@@ -322,6 +322,91 @@ component Overlays inherits Rectangle {
         }
     }
 
+    if Api.edit-conflict.open : Dialog {
+        visible: !Api.locked;
+        title: Api.edit-conflict.deleted ? @tr("File removed on the server") : @tr("File changed on the server");
+        card-width: 520px * Theme.scale;
+        hold: true;
+        under: Api.prompt-open || Api.paste-open || Api.update-open;
+        dismissed => { Api.edit-resolve(Api.edit-conflict.id, "cancel"); }
+        Label {
+            text: Api.edit-conflict.place != ""
+                ? Api.edit-conflict.name + "  ·  " + Api.edit-conflict.place
+                : Api.edit-conflict.name;
+            font-weight: 600;
+            wrap: word-wrap;
+        }
+        Label {
+            text: Api.edit-conflict.remote-path;
+            font-family: Theme.mono;
+            font-size: Theme.t-small;
+            color: Theme.soft;
+            wrap: char-wrap;
+        }
+        Label {
+            text: Api.edit-conflict.deleted
+                ? @tr("This file was removed on the server while you were editing it. Your local copy is still safe.")
+                : @tr("Someone changed this file on the server while you were editing it. Your save was not sent, so neither version has been lost.");
+            color: Theme.soft;
+            wrap: word-wrap;
+        }
+        if Api.edit-conflict.changed-again : Label {
+            text: @tr("The file on the server changed again while you were deciding. Review your choice before continuing.");
+            color: Theme.bad;
+            wrap: word-wrap;
+        }
+        if Api.edit-conflict.local-changed-again : Label {
+            text: @tr("You saved newer changes in your editor. Your choice will apply to the latest local copy.");
+            color: Theme.accent;
+            font-size: Theme.t-small;
+            wrap: word-wrap;
+        }
+        if Api.edit-conflict.local-info != "" : Label {
+            text: Api.edit-conflict.local-info;
+            font-size: Theme.t-small;
+            color: Theme.soft;
+            wrap: word-wrap;
+        }
+        if Api.edit-conflict.remote-info != "" : Label {
+            text: Api.edit-conflict.remote-info;
+            font-size: Theme.t-small;
+            color: Theme.soft;
+            wrap: word-wrap;
+        }
+        if Api.edit-conflict.limited-note != "" : Label {
+            text: Api.edit-conflict.limited-note;
+            font-size: Theme.t-small;
+            color: Theme.faint;
+            wrap: word-wrap;
+        }
+        VerticalLayout {
+            spacing: Theme.s2;
+            Button {
+                text: Api.edit-conflict.deleted ? @tr("Re-create on server") : @tr("Replace server file");
+                danger: !Api.edit-conflict.deleted;
+                primary: Api.edit-conflict.deleted;
+                clicked => { Api.edit-resolve(Api.edit-conflict.id, "overwrite"); }
+            }
+            if !Api.edit-conflict.deleted : Button {
+                text: @tr("Keep server version and reload");
+                clicked => { Api.edit-resolve(Api.edit-conflict.id, "reload"); }
+            }
+            Button {
+                text: @tr("Save as a new file on server");
+                clicked => { Api.edit-resolve(Api.edit-conflict.id, "keep-both"); }
+            }
+            Button {
+                text: @tr("Save a copy on this computer");
+                clicked => { Api.edit-resolve(Api.edit-conflict.id, "save-copy"); }
+            }
+            Button {
+                quiet: true;
+                text: @tr("Decide later");
+                clicked => { Api.edit-resolve(Api.edit-conflict.id, "cancel"); }
+            }
+        }
+    }
+
     if Api.paste-open : Dialog {
         up: Api.paste-open;
         visible: !Api.locked;

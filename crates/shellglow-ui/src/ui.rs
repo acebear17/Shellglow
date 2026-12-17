@@ -333,6 +333,8 @@ pub struct Ui {
     pub jobs_soon: Cell<bool>,
     /// The shared transfer rows model across windows, updated in place.
     pub job_rows: Rc<slint::VecModel<crate::JobRow>>,
+    /// External editing sessions shown on Files and in the file dock.
+    pub edit_rows: Rc<slint::VecModel<crate::EditRow>>,
     /// Transfer job ids aligned with `job_rows` (newest first = descending).
     pub job_ids: RefCell<Vec<shellglow_core::transfer::queue::JobId>>,
     /// Last transfer queue revision reflected in `job_rows`.
@@ -357,10 +359,22 @@ pub struct HostCache {
     pub groups: hosts::GroupTree,
     /// How many hosts each group and the groups inside it hold; one without any isn't named.
     counts: HashMap<Id, usize>,
-    /// Sessions opened before: (id, title, where, icon, when). Only what is shown is kept.
-    pub visits: Vec<(String, String, String, &'static str, i64)>,
+    /// Sessions opened before. Only what is shown is kept.
+    pub visits: Vec<Past>,
     /// Shells and WSL systems of this computer: (id, name, kind).
     pub local: Vec<(String, String, String)>,
+}
+
+/// A session opened before, as History lists it.
+pub struct Past {
+    pub id: String,
+    pub title: String,
+    /// Where it went, as its host card says it.
+    pub what: String,
+    pub icon: &'static str,
+    pub at: i64,
+    /// The saved host when it is still kept, so the card is lit as its host card is; none for this computer.
+    pub host: Option<Host>,
 }
 
 /// One thing the palette can find, with its title in small letters for matching.
@@ -484,6 +498,7 @@ impl Ui {
             labels: RefCell::default(),
             jobs_soon: Cell::new(false),
             job_rows: Rc::new(slint::VecModel::default()),
+            edit_rows: Rc::new(slint::VecModel::default()),
             job_ids: RefCell::default(),
             jobs_rev: Cell::new(0),
             redress_soon: Cell::new(false),
@@ -496,6 +511,7 @@ impl Ui {
         });
         ui.api().set_tabs(ModelRc::from(ui.tab_rows.clone()));
         ui.api().set_jobs(ModelRc::from(ui.job_rows.clone()));
+        ui.api().set_edits(ModelRc::from(ui.edit_rows.clone()));
         // The kinds of content panes can show besides terminals.
         ui.register_desktops();
         let dock =
@@ -560,6 +576,7 @@ impl Ui {
         let mut requeue = Vec::new();
         if on {
             self.core.forget_typed();
+            self.close_edit_conflict();
             if !self.app.global::<Api>().get_locked() {
                 self.restoring.borrow_mut().take();
             }
@@ -1723,6 +1740,7 @@ impl Ui {
             g.name = self.say("managed", "", "");
         }
         let groups = hosts::GroupTree::new(groups);
+        let hosts = self.core.hosts();
         let visits = self
             .core
             .visits()
@@ -1733,10 +1751,10 @@ impl Ui {
                     None => self.say("local", "", ""),
                 };
                 let icon = v.host.as_ref().map_or("terminal", |h| icon(h.protocol));
-                (v.id, v.title, what, icon, v.at)
+                let host = v.host.map(|h| hosts.iter().find(|k| k.id == h.id).cloned().unwrap_or(h));
+                Past { id: v.id, title: v.title, what, icon, at: v.at, host }
             })
             .collect();
-        let hosts = self.core.hosts();
         let counts = groups.counts(&hosts);
         let c = Rc::new(HostCache { hosts, groups, counts, visits, local: self.local_rows() });
         *self.host_cache.borrow_mut() = Some(c.clone());
@@ -1794,17 +1812,29 @@ impl Ui {
         let visits = if on { cache.visits.as_slice() } else { &[] };
         let rows: Vec<HostRow> = visits
             .iter()
-            .filter(|(_, title, what, _, _)| {
-                let t = format!("{title} {what}").to_lowercase();
+            .filter(|p| {
+                let t = format!("{} {}", p.title, p.what).to_lowercase();
                 want.iter().all(|w| t.contains(w))
             })
             .take(12)
-            .map(|(id, title, what, icon, at)| HostRow {
-                id: format!("visit:{id}").into(),
-                title: title.into(),
-                detail: format!("{what}  ·  {}", self.when(*at)).into(),
-                icon: (*icon).into(),
-                ..HostRow::default()
+            .map(|Past { id, title, what, icon, at, host }| {
+                // Online, offline and open the same as the host's own card; a shell of this computer is
+                // available, as the ones under "This computer" are.
+                let (reach, note) = host.as_ref().map_or_else(
+                    || (crate::dots::local_number(shellglow_core::online::Reach::Online), String::new()),
+                    |h| self.reach_of(h, groups),
+                );
+                HostRow {
+                    id: format!("visit:{id}").into(),
+                    title: title.into(),
+                    detail: format!("{what}  ·  {}", self.when(*at)).into(),
+                    icon: (*icon).into(),
+                    tone: host.as_ref().map_or("", |h| h.color.as_str()).into(),
+                    state: host.as_ref().and_then(|h| dots.get(&h.id).copied()).unwrap_or(-1),
+                    reach,
+                    reach_note: note.into(),
+                    ..HostRow::default()
+                }
             })
             .collect();
         a.set_history_shown(on);
@@ -2059,6 +2089,13 @@ impl Ui {
             Event::Toast(Toast::Error(t)) => self.toast(&t, 2),
             Event::StopsUnsaved(on) => self.warn_while("stops", "stops-unsaved", on),
             Event::TransfersUnsaved(on) => self.warn_while("transfers", "transfers-unsaved", on),
+            Event::Edits => {
+                self.refresh_edits();
+                let recovered = self.core.edit_manager.list().iter().filter(|e| e.is_recovered).count();
+                if recovered > 0 {
+                    self.toast(&self.say("edit-recovered-toast", &recovered.to_string(), ""), 1);
+                }
+            }
             Event::Locked => {
                 // What the password managers listed goes with the lock.
                 self.forget_form_logins();

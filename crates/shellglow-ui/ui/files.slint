@@ -161,7 +161,7 @@ export component Side inherits Rectangle {
                 spacing: Theme.s1;
                 Label { text: root.data.chosen == 0 ? @tr("{n} item" | "{n} items" % root.data.files.length) : @tr("{n} item selected" | "{n} items selected" % root.data.chosen); color: Theme.soft; font-size: Theme.t-small; horizontal-stretch: 1; }
                 if !root.picker : IconButton { icon: Icons.folder; tip: @tr("New folder"); clicked => { Api.menu-pick("folder-" + root.which); } }
-                if !root.picker : IconButton { icon: Icons.edit; tip: @tr("Edit"); enabled: root.data.chosen == 1; clicked => { Api.file-edit(root.which); } }
+                if !root.picker : IconButton { icon: Icons.edit; tip: @tr("Edit"); enabled: root.data.can-edit; clicked => { Api.file-edit(root.which); } }
                 if !root.picker : IconButton { icon: Icons.trash; tip: @tr("Delete"); enabled: root.data.chosen > 0; clicked => { Api.file-remove(root.which); } }
                 if !root.picker && !(root.dock && Api.dock-here) : Button { height: Theme.h2; primary: root.data.chosen > 0; enabled: root.data.chosen > 0; text: root.dock ? @tr("Download") : root.which == 0 ? @tr("Copy →") : @tr("← Copy"); clicked => { Api.file-copy(root.which); } }
                 if root.picker : Button { height: Theme.h2; text: @tr("Cancel"); clicked => { Api.picker-open = false; } }
@@ -267,6 +267,63 @@ export component JobList inherits Flickable {
     }
 }
 
+// Active and recovered external editing sessions: on the Files page, and (`compact`) in the terminal's file pane.
+export component EditList inherits Flickable {
+    in property <bool> compact;
+    property <length> row-h: Theme.h4;
+    out property <length> full: rows.preferred-height;
+    content-height: rows.preferred-height;
+    rows := VerticalLayout {
+        width: root.width;
+        height: self.preferred-height;
+        alignment: start;
+        HorizontalLayout {
+            padding-left: Theme.s3;
+            padding-right: Theme.s2;
+            padding-top: Theme.s1;
+            padding-bottom: Theme.s-hair;
+            Label { text: @tr("Open edits"); font-size: Theme.t-small; font-weight: 600; color: Theme.soft; horizontal-stretch: 1; }
+        }
+        for e[i] in Api.edits : Rectangle {
+            height: root.row-h;
+            width: 100%;
+            HorizontalLayout {
+                padding-left: Theme.s3;
+                padding-right: Theme.s2;
+                padding-top: Theme.s-hair;
+                padding-bottom: Theme.s-hair;
+                spacing: Theme.s2;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: Theme.s-hair;
+                    Label {
+                        text: e.place != "" ? (e.folder != "" ? e.name + "  ·  " + e.place + "  ·  " + e.folder : e.name + "  ·  " + e.place) : e.name;
+                        font-size: root.compact ? Theme.t-small : Theme.t-body;
+                    }
+                    Label {
+                        text: e.status;
+                        font-size: Theme.t-small;
+                        color: e.state == 3 || e.state == 4 ? Theme.bad : e.state == 2 || e.state == 5 ? Theme.accent : Theme.soft;
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    HorizontalLayout {
+                        spacing: Theme.s1;
+                        alignment: end;
+                        if e.can-resolve : Button { height: Theme.h1; primary: true; text: @tr("Resolve…"); clicked => { Api.edit-action(e.id, "resolve"); } }
+                        if e.can-open : IconButton { icon: Icons.edit; tip: @tr("Open in editor"); clicked => { Api.edit-action(e.id, "open"); } }
+                        if e.can-retry : IconButton { icon: Icons.refresh; tip: @tr("Send changes"); clicked => { Api.edit-action(e.id, "retry"); } }
+                        if e.can-save-copy : IconButton { icon: Icons.copy; tip: @tr("Save a copy"); clicked => { Api.edit-action(e.id, "save-copy"); } }
+                        IconButton { icon: Icons.close; tip: @tr("Close edit"); clicked => { Api.edit-action(e.id, "finish"); } }
+                    }
+                }
+            }
+        }
+    }
+}
+
 export component FilesPage inherits Rectangle {
     VerticalLayout {
         padding: Theme.s3;
@@ -277,6 +334,15 @@ export component FilesPage inherits Rectangle {
             vertical-stretch: 1;
             Side { data <=> Api.left; which: 0; horizontal-stretch: 1; preferred-width: 100px; }
             Side { data <=> Api.right; which: 1; horizontal-stretch: 1; preferred-width: 100px; }
+        }
+        if Api.edits.length > 0 : Rectangle {
+            height: min(edit-list.full, 3 * Theme.h4 + Theme.h1) + 2 * Theme.s-snug;
+            background: Theme.panel;
+            border-radius: Theme.r2;
+            border-width: Theme.edge;
+            border-color: Theme.line;
+            clip: true;
+            edit-list := EditList { y: Theme.s-snug; height: parent.height - 2 * Theme.s-snug; }
         }
         if Api.jobs.length > 0 : Rectangle {
             height: min(list.full, 4 * Theme.h4) + 2 * Theme.s-snug;

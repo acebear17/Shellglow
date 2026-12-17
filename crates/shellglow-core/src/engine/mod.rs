@@ -48,7 +48,7 @@ use crate::settings::Settings;
 use crate::store::Store;
 use crate::terminal::highlight::profiles;
 use crate::terminal::{Cursor, TermOptions};
-use crate::transfer::queue::{TransferQueue, UnsentEdits};
+use crate::transfer::queue::{EditManager, TransferQueue, UnsentEdits};
 use crate::tunnel::Running;
 use crate::workspace::Visit;
 use crate::{Error, Result, hosts};
@@ -109,6 +109,8 @@ pub enum Event {
     /// `true`: changes to the transfers wait to be written to the queue's file (a full disk). They are tried
     /// again; `false` once all of them are there.
     TransfersUnsaved(bool),
+    /// External editing sessions changed (e.g. recovered at startup).
+    Edits,
 }
 
 /// How long a password manager's value is kept: the person's choice, within the organisation's limit.
@@ -286,6 +288,8 @@ pub struct Core {
     pub transfers: TransferQueue,
     /// Files opened in a program of this computer whose last save isn't on their server yet.
     pub edits: UnsentEdits,
+    /// Managed external editing sessions (lifecycle, conflict resolution, queue uploads, recovery).
+    pub edit_manager: EditManager,
     /// The firewall's way in for each server other computers may reach, open only while it runs (ADR 0024).
     pub firewall: Arc<crate::servers::firewall::Keeper>,
     /// The servers running on this computer (ADR 0024).
@@ -436,6 +440,15 @@ impl Core {
                     }
                 },
             );
+            let edits = UnsentEdits::new();
+            let edit_manager = EditManager::new(
+                p.runtime.clone(),
+                transfers.clone(),
+                Arc::new(crate::transfer::local::LocalFs::new()),
+                p.profile.join("editing"),
+                edits.clone(),
+                p.clock.clone(),
+            );
             Self {
                 me: me.clone(),
                 store: p.store,
@@ -448,7 +461,8 @@ impl Core {
                 bitwarden,
                 keepassxc,
                 transfers,
-                edits: UnsentEdits::new(),
+                edits,
+                edit_manager,
                 firewall,
                 servers,
                 runtime: p.runtime,
@@ -493,8 +507,17 @@ impl Core {
         if let Err(e) = recorded {
             crate::crash::note(&format!("transfers: {e}"));
         }
-        let left = core.editing_folder();
-        core.runtime.spawn_blocking(move || crate::transfer::queue::clear_left_edits(&left));
+        core.edit_manager.set_resolver(Arc::new(transfers::Places(Arc::downgrade(&core))));
+        core.edit_manager.set_locked(core.was_locked.load(Ordering::Acquire));
+        let recovery_core = Arc::downgrade(&core);
+        core.runtime.spawn_blocking(move || {
+            if let Some(c) = recovery_core.upgrade() {
+                let recovered = c.edit_manager.recover_leftovers();
+                if !recovered.is_empty() {
+                    c.tell(Event::Edits);
+                }
+            }
+        });
         let me = Arc::downgrade(&core);
         core.runtime.spawn(core.scrollback.clone().watch(move || me.upgrade().map(|c| c.sessions())));
         Ok(core)
@@ -1929,6 +1952,7 @@ impl Core {
         let locked = self.secrets.tick();
         // Told once, when it locks; whoever locked it, the lock already wiped what was typed.
         let before = self.was_locked.swap(locked, Ordering::AcqRel);
+        self.edit_manager.set_locked(locked);
         if locked && !before {
             self.locked_now();
             self.desktops_locked();
@@ -1943,6 +1967,7 @@ impl Core {
     pub async fn shut_down(&self) {
         self.save_stops();
         // First, while the connections they use are still there.
+        self.edit_manager.stop().await;
         self.transfers.stop().await;
         for s in self.sessions() {
             s.close();

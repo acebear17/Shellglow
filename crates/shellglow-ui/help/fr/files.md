@@ -69,11 +69,13 @@ Faire glisser des fichiers hors de Shellglow vers votre bureau n'est pas encore 
 
 Pour modifier un fichier sur un serveur, double-cliquez dessus, ou choisissez-le et cliquez sur **Modifier** (le bouton en forme de crayon).
 
-Shellglow récupère une copie et l'ouvre dans un programme de votre ordinateur. Chaque fois que vous l'y enregistrez, Shellglow renvoie vos modifications au serveur et indique **Vos modifications ont été envoyées à** suivi du fichier.
+Shellglow récupère une copie et l'ouvre dans un programme de votre ordinateur. Chaque fois que vous l'y enregistrez, Shellglow renvoie vos modifications au serveur via la liste des transferts et indique **Vos modifications ont été envoyées à** suivi du fichier.
 
-Si quelqu'un a modifié le fichier sur le serveur pendant que vous le modifiiez, votre enregistrement n'est pas envoyé, pour que ses modifications ne soient pas perdues. Shellglow vous le signale, et vous pouvez rouvrir le fichier pour repartir de la nouvelle version.
+Les modifications en cours apparaissent dans le panneau **Modifications ouvertes** sur la page **Fichiers** et dans le volet de fichiers du terminal, avec l'hôte, le dossier et l'état de chaque fichier. Vous pouvez y rouvrir le fichier dans votre éditeur, renvoyer des modifications en attente ou en échec, enregistrer une copie sur cet ordinateur ou fermer la session de modification.
 
-La copie est supprimée à la fin de la modification. Si Shellglow a été arrêté brusquement, il supprime les copies inchangées au démarrage suivant. Une copie dont les modifications n'ont jamais atteint le serveur est conservée, dans le dossier **editing** du [dossier de données de Shellglow](#trouble-data).
+Si quelqu'un a modifié ou supprimé le fichier sur le serveur pendant que vous le modifiiez, votre enregistrement n'est pas envoyé, afin qu'aucune des deux versions ne soit perdue. Choisissez **Résoudre…** pour décider de **Remplacer le fichier du serveur** (ou **Recréer sur le serveur**), **Conserver la version du serveur et recharger**, **Enregistrer comme nouveau fichier sur le serveur**, **Enregistrer une copie sur cet ordinateur** ou **Décider plus tard**.
+
+La copie est supprimée lorsque vous fermez la session de modification. Si Shellglow est fermé alors que des modifications n'ont pas encore atteint le serveur, il demande confirmation avant de quitter ; les copies non envoyées restent dans le dossier **editing** du [dossier de données de Shellglow](#trouble-data) et réapparaissent dans **Modifications ouvertes** au démarrage suivant pour vous permettre de les rouvrir, les envoyer, enregistrer une copie ou les supprimer.
 
 #### Quel programme l'ouvre
 

@@ -69,11 +69,13 @@ Ainda não é possível arrastar ficheiros do Shellglow para o seu ambiente de t
 
 Para editar um ficheiro num servidor, faça duplo clique nele, ou escolha-o e clique em **Editar** (o botão do lápis).
 
-O Shellglow vai buscar uma cópia e abre-a num programa do seu computador. Sempre que a guarda nesse programa, o Shellglow envia as suas alterações para o servidor e diz **Alterações enviadas para** o ficheiro.
+O Shellglow vai buscar uma cópia e abre-a num programa do seu computador. Sempre que a guarda nesse programa, o Shellglow envia as suas alterações para o servidor através da lista de transferências e diz **Alterações enviadas para** o ficheiro.
 
-Se alguém alterou o ficheiro no servidor enquanto o editava, a sua gravação não é enviada, para não perder as alterações dessa pessoa. O Shellglow avisa-o, e pode abrir o ficheiro de novo para partir da versão nova.
+As edições ativas aparecem no painel **Edições abertas** na página **Ficheiros** e no painel de ficheiros do terminal, mostrando o anfitrião, a pasta e o estado de cada ficheiro. A partir daí pode voltar a abrir o ficheiro no editor, reenviar alterações pendentes ou falhadas, guardar uma cópia neste computador ou fechar a sessão de edição.
 
-A cópia é removida quando a edição termina. Se o Shellglow foi interrompido de repente, remove as cópias sem alterações no arranque seguinte. Uma cópia com alterações que nunca chegaram ao servidor é mantida, na pasta **editing** da [pasta de dados do Shellglow](#trouble-data).
+Se alguém alterou ou removeu o ficheiro no servidor enquanto o editava, a sua gravação não é enviada, para que nenhuma das versões se perca. Escolha **Resolver…** para decidir entre **Substituir ficheiro do servidor** (ou **Recriar no servidor**), **Manter versão do servidor e recarregar**, **Guardar como novo ficheiro no servidor**, **Guardar uma cópia neste computador** ou **Decidir mais tarde**.
+
+A cópia é removida quando fecha a sessão de edição. Se o Shellglow for fechado enquanto existem alterações ainda não enviadas, pergunta antes de sair; as cópias não enviadas ficam na pasta **editing** da [pasta de dados do Shellglow](#trouble-data) e voltam a aparecer em **Edições abertas** no arranque seguinte para que as possa reabrir, enviar, guardar uma cópia ou descartar.
 
 #### Que programa o abre
 

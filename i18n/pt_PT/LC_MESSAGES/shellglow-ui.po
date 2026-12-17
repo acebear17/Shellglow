@@ -3293,8 +3293,8 @@ msgid "Private keys, password stores and system secrets are always refused."
 msgstr "Chaves privadas, gestores de palavras-passe e segredos do sistema são sempre recusados."
 
 msgctxt "About"
-msgid "An SSH and terminal workspace: your hosts, terminals, files, forwarding and small servers in one place."
-msgstr "Um espaço de trabalho de SSH e terminais: os seus servidores, terminais, ficheiros, reencaminhamentos e pequenos servidores num só lugar."
+msgid "A modern, open-source remote connection manager built for professionals who value performance, privacy and control."
+msgstr "Um gestor de ligações remotas moderno e de código aberto, feito para profissionais que valorizam o desempenho, a privacidade e o controlo."
 
 msgctxt "About"
 msgid "Free software under the GNU General Public License, version 3."
@@ -10381,3 +10381,185 @@ msgid "{n} host still running a snippet"
 msgid_plural "{n} hosts still running a snippet"
 msgstr[0] "{n} servidor ainda a executar um excerto"
 msgstr[1] "{n} servidores ainda a executar um excerto"
+
+#: ui\api.slint:1123
+msgctxt "Words"
+msgid "Opening…"
+msgstr "A abrir…"
+
+#: ui\api.slint:1124
+msgctxt "Words"
+msgid "Up to date"
+msgstr "Atualizado"
+
+#: ui\api.slint:1125
+msgctxt "Words"
+msgid "Changes waiting to be sent"
+msgstr "Alterações à espera de envio"
+
+#: ui\api.slint:1126
+msgctxt "Words"
+msgid "Waiting in the transfer list"
+msgstr "À espera na lista de transferências"
+
+#: ui\api.slint:1127
+msgctxt "Words"
+msgid "Sending changes…"
+msgstr "A enviar alterações…"
+
+#: ui\api.slint:1128
+msgctxt "Words"
+msgid "Changed on the server — choose what to keep"
+msgstr "Alterado no servidor — escolha o que manter"
+
+#: ui\api.slint:1129
+msgctxt "Words"
+msgid "Removed on the server — choose what to keep"
+msgstr "Removido no servidor — escolha o que manter"
+
+#: ui\api.slint:1130
+msgctxt "Words"
+msgid "Couldn't verify the server file — choose what to do"
+msgstr "Não foi possível verificar o ficheiro do servidor — escolha o que fazer"
+
+#: ui\api.slint:1131
+msgctxt "Words"
+msgid "Changed on the server again while you were deciding"
+msgstr "Alterado novamente no servidor enquanto decidia"
+
+#: ui\api.slint:1132
+msgctxt "Words"
+msgid "Unsent copy from an earlier session"
+msgstr "Cópia não enviada de uma sessão anterior"
+
+#: ui\api.slint:1133
+msgctxt "Words"
+msgid "This server only reports times to the second, so a same-size change within the same second can't be detected."
+msgstr "Este servidor só indica horas ao segundo, pelo que uma alteração do mesmo tamanho no mesmo segundo não pode ser detetada."
+
+#: ui\api.slint:1134
+msgctxt "Words"
+msgid "Discard unsent changes?"
+msgstr "Descartar alterações não enviadas?"
+
+#: ui\api.slint:1135
+msgctxt "Words"
+msgid "Your changes to {} haven't reached the server. Closing this edit will delete the local copy."
+msgstr "As suas alterações em {} ainda não chegaram ao servidor. Fechar esta edição irá eliminar a cópia local."
+
+#: ui\api.slint:1137
+msgctxt "Words"
+msgid "Saved a copy of {}"
+msgstr "Cópia de {} guardada"
+
+#: ui\api.slint:1138
+msgctxt "Words"
+msgid "Reloaded {} from the server"
+msgstr "{} recarregado a partir do servidor"
+
+#: ui\api.slint:1139
+msgctxt "Words"
+msgid "Your copy: {}"
+msgstr "A sua cópia: {}"
+
+#: ui\api.slint:1140
+msgctxt "Words"
+msgid "Server file: {}"
+msgstr "Ficheiro do servidor: {}"
+
+#: ui\api.slint:1141
+msgctxt "Words"
+msgid "{n} unsent edited file was found from an earlier session."
+msgid_plural "{n} unsent edited files were found from earlier sessions."
+msgstr[0] "Foi encontrado {n} ficheiro editado não enviado de uma sessão anterior."
+msgstr[1] "Foram encontrados {n} ficheiros editados não enviados de sessões anteriores."
+
+#: ui\app.slint:326
+msgctxt "Overlays"
+msgid "File removed on the server"
+msgstr "Ficheiro removido no servidor"
+
+#: ui\app.slint:326
+msgctxt "Overlays"
+msgid "File changed on the server"
+msgstr "Ficheiro alterado no servidor"
+
+#: ui\app.slint:347
+msgctxt "Overlays"
+msgid "This file was removed on the server while you were editing it. Your local copy is still safe."
+msgstr "Este ficheiro foi removido no servidor enquanto o editava. A sua cópia local continua segura."
+
+#: ui\app.slint:348
+msgctxt "Overlays"
+msgid "Someone changed this file on the server while you were editing it. Your save was not sent, so neither version has been lost."
+msgstr "Alguém alterou este ficheiro no servidor enquanto o editava. A sua gravação não foi enviada, pelo que nenhuma das versões se perdeu."
+
+#: ui\app.slint:353
+msgctxt "Overlays"
+msgid "The file on the server changed again while you were deciding. Review your choice before continuing."
+msgstr "O ficheiro no servidor voltou a mudar enquanto decidia. Reveja a sua escolha antes de continuar."
+
+#: ui\app.slint:358
+msgctxt "Overlays"
+msgid "You saved newer changes in your editor. Your choice will apply to the latest local copy."
+msgstr "Guardou alterações mais recentes no editor. A sua escolha será aplicada à cópia local mais recente."
+
+#: ui\app.slint:384
+msgctxt "Overlays"
+msgid "Re-create on server"
+msgstr "Recriar no servidor"
+
+#: ui\app.slint:384
+msgctxt "Overlays"
+msgid "Replace server file"
+msgstr "Substituir ficheiro do servidor"
+
+#: ui\app.slint:390
+msgctxt "Overlays"
+msgid "Keep server version and reload"
+msgstr "Manter versão do servidor e recarregar"
+
+#: ui\app.slint:394
+msgctxt "Overlays"
+msgid "Save as a new file on server"
+msgstr "Guardar como novo ficheiro no servidor"
+
+#: ui\app.slint:398
+msgctxt "Overlays"
+msgid "Save a copy on this computer"
+msgstr "Guardar uma cópia neste computador"
+
+#: ui\app.slint:403
+msgctxt "Overlays"
+msgid "Decide later"
+msgstr "Decidir mais tarde"
+
+#: ui\files.slint:285
+msgctxt "EditList"
+msgid "Open edits"
+msgstr "Edições abertas"
+
+#: ui\files.slint:315
+msgctxt "EditList"
+msgid "Resolve…"
+msgstr "Resolver…"
+
+#: ui\files.slint:316
+msgctxt "EditList"
+msgid "Open in editor"
+msgstr "Abrir no editor"
+
+#: ui\files.slint:317
+msgctxt "EditList"
+msgid "Send changes"
+msgstr "Enviar alterações"
+
+#: ui\files.slint:318
+msgctxt "EditList"
+msgid "Save a copy"
+msgstr "Guardar uma cópia"
+
+#: ui\files.slint:319
+msgctxt "EditList"
+msgid "Close edit"
+msgstr "Fechar edição"
