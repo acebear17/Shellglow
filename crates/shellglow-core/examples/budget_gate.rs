@@ -28,6 +28,11 @@ fn noise(metric: &str) -> f64 {
         // The single slowest frame of a flood: one interrupted frame decides it.
         "flood_worst_frame_ms" => 2.0,
         "scroll_p95_ms" => 0.15,
+        // A step over compacted scrollback lasts about 2 ms on a hosted machine, and its 95th percentile moves by up
+        // to 0.2 ms (best and median) and 0.25 ms (scrolling, median) between base and change runs of code that
+        // doesn't touch the terminal.
+        "compact_step_p95_ms" => 0.25,
+        "scroll_compacted_p95_ms" => 0.3,
         _ if metric.ends_with("_mb") => 0.1,
         _ => 0.05,
     }
@@ -206,6 +211,17 @@ mod tests {
         let base = runs("scroll_p95_ms", [0.43, 0.43, 0.43, 0.84, 0.43]);
         let now = runs("scroll_p95_ms", [0.43, 0.43, 0.85, 0.85, 0.85]);
         assert!(regressions(&base, &now).is_empty(), "{:?}", regressions(&base, &now));
+    }
+
+    #[test]
+    fn the_compacted_scrollback_s_own_scatter_does_not_fail_the_change() {
+        // Windows, a change that doesn't touch the terminal: +8.8 % median, +6.3 % best.
+        let base = runs("compact_step_p95_ms", [1.80, 1.92, 1.83, 2.30, 1.88]);
+        let now = runs("compact_step_p95_ms", [1.99, 2.37, 2.68, 1.92, 2.05]);
+        assert!(regressions(&base, &now).is_empty(), "{:?}", regressions(&base, &now));
+        // A real slowdown of the step still fails it.
+        let slower = runs("compact_step_p95_ms", [2.30, 2.40, 2.35, 2.80, 2.38]);
+        assert_eq!(regressions(&base, &slower).len(), 1);
     }
 
     #[test]
