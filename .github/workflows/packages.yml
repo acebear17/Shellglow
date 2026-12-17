@@ -125,6 +125,9 @@ jobs:
     # By digest, so every release is built on the same system until this line is changed: almalinux:8.
     container: almalinux@sha256:768bedc30fe0a536adb0a65d2eddb7caad364e514fbddd0ae9e026975f590342
     defaults: { run: { shell: bash } }
+    # rustc overflowed its 8 MB stack while parsing the shellglow-ui tests on ARM (v0.3.1 trial run). 32 MB is the
+    # size rustc itself suggests.
+    env: { RUST_MIN_STACK: "33554432" }
     steps:
       - run: dnf install -y git gcc gcc-c++ make pkgconf fontconfig-devel libxkbcommon-devel rpm-build libxkbcommon-x11 libX11-xcb libXcursor libXi xorg-x11-server-Xvfb dbus-daemon
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
