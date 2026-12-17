@@ -9839,6 +9839,10 @@ msgctxt "PlainWords"
 msgid "The key or certificate differs. The saved choice stays. Edit the host to change it."
 msgstr "La clé ou le certificat diffère. Le choix enregistré est conservé. Modifiez l’hôte pour le changer."
 
+msgctxt "PlainWords"
+msgid "the host was changed while it was connecting, so the sign-in wasn't kept"
+msgstr "l'hôte a été modifié pendant la connexion, l'identification n'a donc pas été mémorisée"
+
 msgctxt "JobList"
 msgid "Remove from the list"
 msgstr "Retirer de la liste"

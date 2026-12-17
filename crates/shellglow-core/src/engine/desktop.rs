@@ -422,15 +422,8 @@ impl Core {
                             h.address
                         )));
                     }
-                    if exposure == crate::desktop::Exposure::Encrypted
-                        && !once_encrypted
-                        && self.store.get::<Host>(&h.id)?.is_some()
-                    {
-                        self.store.edit::<Host>(&h.id, "", |kept| {
-                            if kept.address == h.address && kept.options.port == h.options.port {
-                                kept.extra.insert(VNC_ENCRYPTED.into(), "true".into());
-                            }
-                        })?;
+                    if exposure == crate::desktop::Exposure::Encrypted && !once_encrypted {
+                        self.note_vnc_encrypted(&h.id, &self.basis(h))?;
                     }
                     if asked > 0
                         && let Some(p) = password
@@ -525,10 +518,14 @@ impl Core {
                     }
                     if save && let Ok(core) = self.arc() {
                         let (host, title) = (h.id.clone(), d.title());
+                        // What it connected with: the host may be edited before this is kept.
+                        let from = self.basis(h);
                         self.runtime.spawn(async move {
-                            match core.keep_desktop_sign_in(&host, user, secret).await {
+                            match core.keep_desktop_sign_in(&host, &from, user, secret).await {
                                 Ok(()) => core.tell(Event::Toast(super::Toast::Done(title))),
-                                Err(e) => core.tell(Event::Toast(super::Toast::Error(e.to_string()))),
+                                Err(e) => {
+                                    core.tell(Event::Toast(super::Toast::Error(crate::words::plain(&e))))
+                                }
                             }
                         });
                     }
@@ -544,18 +541,40 @@ impl Core {
         }
     }
 
-    /// Keep the name and password typed for a saved host's desktop, as the person asked.
-    async fn keep_desktop_sign_in(&self, host: &str, user: String, password: Secret) -> Result<()> {
-        if self.store.get::<Host>(host)?.is_none() {
-            return Err(Error::NotFound("that host".into()));
+    /// Keep the name and password typed for a saved host's desktop, as the person asked, while the host still
+    /// reaches the server and signs in the way it did when it connected (`from`).
+    async fn keep_desktop_sign_in(
+        &self,
+        host: &str,
+        from: &hosts::Basis,
+        user: String,
+        password: Secret,
+    ) -> Result<()> {
+        let now = self.store.get::<Host>(host)?.ok_or_else(|| Error::NotFound("that host".into()))?;
+        if !from.same_sign_in(&self.basis(&now)) {
+            return Err(super::changed_while_connecting());
         }
         let r = self.keep_secret("password", password).await?;
-        self.store.edit::<Host>(host, "", |h| {
+        let kept = self.keep_found(host, from, true, |h| {
             h.options.username = Some(user);
             h.options.password = Some(r);
         })?;
-        self.tell(Event::Saved);
+        if !kept {
+            return Err(super::changed_while_connecting());
+        }
         Ok(())
+    }
+
+    /// A VNC server was found to encrypt its sessions: from then on its host asks for that every time. Noted on the
+    /// host as it is saved now, and only while it still reaches the server that was found to (`from`): a host
+    /// edited meanwhile to reach another server isn't told so. Nothing for a host that isn't saved.
+    pub(crate) fn note_vnc_encrypted(&self, host: &str, from: &hosts::Basis) -> Result<()> {
+        match self.keep_found(host, from, false, |h| {
+            h.extra.insert(VNC_ENCRYPTED.into(), "true".into());
+        }) {
+            Ok(_) | Err(Error::NotFound(_)) => Ok(()),
+            Err(e) => Err(e),
+        }
     }
 }
 

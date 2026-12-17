@@ -1039,6 +1039,22 @@ export global Keys {
     }
 }
 
+// Gives a window the keyboard back once nothing covers it any more. What had the keyboard (a dialog's field,
+// the palette, a menu) went away with what covered the window, and nothing had it after that, so the window's
+// own keys didn't work until something was clicked.
+// The window makes something the moment `due` is true, before everything else it holds, and takes the keyboard
+// there (then calls `taken`): what is made at the same moment and takes the keyboard on purpose (a field on a page
+// just opened) is made after it and keeps the keyboard, and what lent the keyboard to a menu or a question (a row,
+// a list) takes it back after it. A terminal takes it after it too. Made by the window itself, not in here: what a
+// component holds is made after what the window holds.
+export component Uncovered {
+    in property <bool> covered;
+    out property <bool> due: !self.covered && self.was;
+    property <bool> was;
+    changed covered => { if (self.covered) { self.was = true; } }
+    public function taken() { self.was = false; }
+}
+
 // A card that floats over everything, in the middle.
 export component Dialog inherits Rectangle {
     in property <string> title;
@@ -1053,19 +1069,23 @@ export component Dialog inherits Rectangle {
     in property <bool> fits;
     // Room kept round the card, so the window behind still shows.
     out property <length> margin: 40px;
+    // Still to be shown: what opens it, given here too. As it closes, what it is closing resets its state (its
+    // step, its question), and what that sets off mustn't take the keyboard into a card that is going away: the
+    // window takes it back then, or the dialog left below.
+    in property <bool> up: true;
     callback dismissed();
     // The keyboard to the card itself, before what has it goes away (its row is replaced, its step ends).
-    public function take-keyboard() { keys.focus(); }
+    public function take-keyboard() { if (root.up) { keys.focus(); } }
     // Enter, when nothing inside took it.
     callback accepted();
     // Which way Tab last went, so the card's first and last stops know whether it is going round.
     property <bool> back;
     init => { if (root.hold && !root.under) { keys.focus(); } }
     // Shown again (the window was covered meanwhile): the keyboard comes back to it, not to what is behind.
-    changed visible => { if (self.visible && !self.under) { keys.focus(); } }
-    changed under => { if (!self.under && self.visible) { keys.focus(); } }
+    changed visible => { if (self.visible && !self.under && self.up) { keys.focus(); } }
+    changed under => { if (!self.under && self.visible && self.up) { keys.focus(); } }
     // Nothing inside to type in any more (its field went), or it isn't to be typed in yet: the card has it.
-    changed hold => { if (self.hold && !self.under && self.visible) { keys.focus(); } }
+    changed hold => { if (self.hold && !self.under && self.visible && self.up) { keys.focus(); } }
     // What took the keyboard is brought into view when the card scrolls (Tab past what shows).
     property <int> seen: Keys.turn;
     changed seen => {

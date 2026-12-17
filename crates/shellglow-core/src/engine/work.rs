@@ -107,16 +107,72 @@ impl Core {
     /// again and a password typed for it stays. Returns the change to undo, `None` when it was there already.
     pub fn move_host(&self, id: &str, group: Option<&str>) -> Result<Option<u64>> {
         refuse_managed(id, group)?;
-        let mut h = self.store.get::<Host>(id)?.ok_or_else(|| Error::NotFound("that host".into()))?;
+        let h = self.store.get::<Host>(id)?.ok_or_else(|| Error::NotFound("that host".into()))?;
         self.group_exists(group)?;
         if h.group.as_deref() == group {
             return Ok(None);
         }
-        h.group = group.map(str::to_string);
+        // Its group, on the host as it is saved when it is written: what was saved since it was read stays.
         let label = format!("Moved {}", h.label);
-        let (_, change) = self.store.batch_undoable(&label, |b| b.put_all(&[h]))?;
+        let change = self.store.try_edit::<Host>(id, &label, |h| {
+            h.group = group.map(str::to_string);
+            Ok(())
+        })?;
         self.tell(Event::Saved);
         Ok(change)
+    }
+    /// What work on a host starts from (connecting to it, signing in), so that what it finds out later is kept only
+    /// while the host still reaches that server ([`hosts::Basis`]).
+    pub fn basis(&self, h: &Host) -> hosts::Basis {
+        let saved = matches!(self.store.get::<Host>(&h.id), Ok(Some(_)));
+        hosts::Basis::of(h, &self.groups(), saved)
+    }
+    /// Keep what work on a saved host found out, read and written in one step: what the person saved meanwhile
+    /// stays, a host removed meanwhile isn't made again ([`Error::NotFound`]), and one edited since the work began
+    /// to reach another server (or, with `sign_in`, to sign in another way) isn't changed: then `false`.
+    pub(crate) fn keep_found(
+        &self,
+        id: &str,
+        from: &hosts::Basis,
+        sign_in: bool,
+        change: impl FnOnce(&mut Host),
+    ) -> Result<bool> {
+        // Read first: the store isn't to be read again while it writes.
+        let groups = self.groups();
+        let mut moved = false;
+        let kept = self.store.try_edit::<Host>(id, "", |h| {
+            let now = hosts::Basis::of(h, &groups, true);
+            if !(if sign_in { from.same_sign_in(&now) } else { from.same_server(&now) }) {
+                moved = true;
+                return Err(Error::Cancelled);
+            }
+            change(h);
+            Ok(())
+        });
+        match kept {
+            Err(Error::Cancelled) if moved => Ok(false),
+            Err(e) => Err(e),
+            Ok(_) => {
+                // Told whether or not it changed anything: no undo number is kept for it to say.
+                self.tell(Event::Saved);
+                Ok(true)
+            }
+        }
+    }
+    /// A host was opened: when, on the host as it is saved then. Never earlier than what is saved, and a host
+    /// that isn't saved (or was removed) isn't made by it.
+    pub(crate) fn note_used(&self, id: &str, at: i64) -> Result<()> {
+        match self.store.try_edit::<Host>(id, "", |h| {
+            h.last_used = h.last_used.max(at);
+            Ok(())
+        }) {
+            Ok(_) => {
+                self.tell(Event::Saved);
+                Ok(())
+            }
+            Err(Error::NotFound(_)) => Ok(()),
+            Err(e) => Err(e),
+        }
     }
     /// Refuses a group that isn't there.
     fn group_exists(&self, group: Option<&str>) -> Result<()> {

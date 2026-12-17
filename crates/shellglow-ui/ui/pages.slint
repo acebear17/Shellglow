@@ -66,6 +66,7 @@ export component ForwardsPage inherits Rectangle {
         }
     }
     if Api.forward-open : Dialog {
+        up: Api.forward-open;
         title: Api.forward-form.id == "" ? @tr("New rule") : @tr("Edit rule");
         keep: true;
         dismissed => { Api.forward-open = false; }
@@ -162,9 +163,10 @@ export component SnippetsPage inherits Rectangle {
             }
         }
     }
-    if Api.run-review-open : RunReview { visible: !Api.locked; }
-    if Api.macro-open : MacroEditor { }
+    if Api.run-review-open : RunReview { visible: !Api.locked; up: Api.run-review-open; }
+    if Api.macro-open : MacroEditor { up: Api.macro-open; }
     if Api.snippet-open : Dialog {
+        up: Api.snippet-open;
         card-width: 620px * Theme.scale;
         title: Api.snippet-form.id == "" ? @tr("New snippet") : @tr("Edit snippet");
         keep: true;
@@ -193,15 +195,13 @@ export component SnippetsPage inherits Rectangle {
 }
 
 export component KeysPage inherits Rectangle {
-    property <bool> making;
-    property <bool> adding;
     VerticalLayout {
         PageHead {
             title: @tr("Keys and sign-ins");
             note: @tr("Secrets stay in Shellglow's encrypted vault or your password manager.");
-            Button { text: @tr("New sign-in"); clicked => { root.adding = true; } }
+            Button { text: @tr("New sign-in"); clicked => { Api.identity-adding = true; } }
             Button { text: @tr("Import key"); clicked => { Api.key-import(); } }
-            Button { text: @tr("New key"); icon: Icons.plus; primary: true; clicked => { root.making = true; } }
+            Button { text: @tr("New key"); icon: Icons.plus; primary: true; clicked => { Api.key-making = true; } }
         }
         HorizontalLayout {
             padding-left: Theme.s4;
@@ -213,7 +213,7 @@ export component KeysPage inherits Rectangle {
                 title: @tr("Keys");
                 horizontal-stretch: 3;
                 preferred-width: 200px;
-                if Api.keys.length == 0 : Empty { icon: Icons.key; title: @tr("No keys"); note: @tr("A key signs you in without a password."); Button { primary: true; text: @tr("New key"); clicked => { root.making = true; } } }
+                if Api.keys.length == 0 : Empty { icon: Icons.key; title: @tr("No keys"); note: @tr("A key signs you in without a password."); Button { primary: true; text: @tr("New key"); clicked => { Api.key-making = true; } } }
                 Rows {
                     count: Api.keys.length;
                     VerticalLayout {
@@ -270,23 +270,25 @@ export component KeysPage inherits Rectangle {
             }
         }
     }
-    if root.making : Dialog {
+    if Api.key-making : Dialog {
+        up: Api.key-making;
         title: @tr("New key");
         keep: true;
-        dismissed => { root.making = false; }
-        kname := Field { label: @tr("Name"); init => { self.grab(); } accepted(_) => { if (kname.text != "") { Api.key-make(kname.text, kkind.index, kpass.text); root.making = false; } } }
+        dismissed => { Api.key-making = false; }
+        kname := Field { label: @tr("Name"); init => { self.grab(); } accepted(_) => { if (kname.text != "") { Api.key-make(kname.text, kkind.index, kpass.text); Api.key-making = false; } } }
         kkind := Choice { label: @tr("Kind"); options: Api.key-kinds; }
-        kpass := Field { label: @tr("Passphrase (optional)"); secret: true; accepted(_) => { if (kname.text != "") { Api.key-make(kname.text, kkind.index, kpass.text); root.making = false; } } }
-        HorizontalLayout { alignment: end; spacing: Theme.s2; Button { text: @tr("Cancel"); clicked => { root.making = false; } } Button { text: @tr("Make key"); primary: true; enabled: kname.text != ""; clicked => { Api.key-make(kname.text, kkind.index, kpass.text); root.making = false; } } }
+        kpass := Field { label: @tr("Passphrase (optional)"); secret: true; accepted(_) => { if (kname.text != "") { Api.key-make(kname.text, kkind.index, kpass.text); Api.key-making = false; } } }
+        HorizontalLayout { alignment: end; spacing: Theme.s2; Button { text: @tr("Cancel"); clicked => { Api.key-making = false; } } Button { text: @tr("Make key"); primary: true; enabled: kname.text != ""; clicked => { Api.key-make(kname.text, kkind.index, kpass.text); Api.key-making = false; } } }
     }
-    if root.adding : Dialog {
+    if Api.identity-adding : Dialog {
+        up: Api.identity-adding;
         title: @tr("New sign-in");
         keep: true;
-        dismissed => { root.adding = false; }
-        iname := Field { label: @tr("Name"); init => { self.grab(); } accepted(_) => { if (iuser.text != "") { Api.identity-save(iname.text, iuser.text, ipass.text); root.adding = false; } } }
-        iuser := Field { label: @tr("Username"); accepted(_) => { if (iuser.text != "") { Api.identity-save(iname.text, iuser.text, ipass.text); root.adding = false; } } }
-        ipass := Field { label: @tr("Password, or a reference such as op://vault/item/password"); secret: true; accepted(_) => { if (iuser.text != "") { Api.identity-save(iname.text, iuser.text, ipass.text); root.adding = false; } } }
-        HorizontalLayout { alignment: end; spacing: Theme.s2; Button { text: @tr("Cancel"); clicked => { root.adding = false; } } Button { text: @tr("Save"); primary: true; enabled: iuser.text != ""; clicked => { Api.identity-save(iname.text, iuser.text, ipass.text); root.adding = false; } } }
+        dismissed => { Api.identity-adding = false; }
+        iname := Field { label: @tr("Name"); init => { self.grab(); } accepted(_) => { if (iuser.text != "") { Api.identity-save(iname.text, iuser.text, ipass.text); Api.identity-adding = false; } } }
+        iuser := Field { label: @tr("Username"); accepted(_) => { if (iuser.text != "") { Api.identity-save(iname.text, iuser.text, ipass.text); Api.identity-adding = false; } } }
+        ipass := Field { label: @tr("Password, or a reference such as op://vault/item/password"); secret: true; accepted(_) => { if (iuser.text != "") { Api.identity-save(iname.text, iuser.text, ipass.text); Api.identity-adding = false; } } }
+        HorizontalLayout { alignment: end; spacing: Theme.s2; Button { text: @tr("Cancel"); clicked => { Api.identity-adding = false; } } Button { text: @tr("Save"); primary: true; enabled: iuser.text != ""; clicked => { Api.identity-save(iname.text, iuser.text, ipass.text); Api.identity-adding = false; } } }
     }
 }
 

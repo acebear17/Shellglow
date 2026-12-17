@@ -971,3 +971,95 @@ async fn locking_the_app_reaches_every_desktop() {
     assert!(!d.holds_keys());
     w.core.close_desktop(&d.id);
 }
+
+// ---- what a connection finds out, noted on the host as it is saved then (#180) ----
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_vnc_server_found_encrypted_is_noted_without_undoing_edits_made_meanwhile() {
+    let w = world(Vec::new());
+    let id = w.host(Protocol::Vnc, 5901, None, None);
+    let from = w.core.basis(&w.core.host(&id).unwrap());
+    // Edited while connecting: renamed, coloured, another setting of its own.
+    let mut h = w.core.host(&id).unwrap();
+    h.label = "renamed meanwhile".into();
+    h.color = "teal".into();
+    h.extra.insert("vnc_quality".into(), "low".into());
+    w.core.save_host(h).unwrap();
+    let edited = w.core.host(&id).unwrap();
+    w.core.note_vnc_encrypted(&id, &from).unwrap();
+    let now = w.core.host(&id).unwrap();
+    assert_eq!(now.extra.get("vnc_encrypted").map(String::as_str), Some("true"));
+    let mut expected = edited;
+    expected.extra.insert("vnc_encrypted".into(), "true".into());
+    assert_eq!(now, expected);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_vnc_server_found_encrypted_isn_t_noted_on_a_host_that_now_goes_elsewhere() {
+    let w = world(Vec::new());
+    let id = w.host(Protocol::Vnc, 5901, None, None);
+    let from = w.core.basis(&w.core.host(&id).unwrap());
+    for (what, change) in [
+        ("address", (|h: &mut Host| h.address = "192.0.2.10".into()) as fn(&mut Host)),
+        ("port", |h| h.options.port = Some(5902)),
+    ] {
+        let mut h = w.core.host(&id).unwrap();
+        let before = h.clone();
+        change(&mut h);
+        w.core.save_host(h).unwrap();
+        let edited = w.core.host(&id).unwrap();
+        w.core.note_vnc_encrypted(&id, &from).unwrap();
+        assert_eq!(w.core.host(&id).unwrap(), edited, "{what}");
+        w.core.save_host(before).unwrap();
+    }
+    // The same server written differently is the same server.
+    let mut h = w.core.host(&id).unwrap();
+    h.address = " LocalHost ".into();
+    w.core.save_host(h).unwrap();
+    w.core.note_vnc_encrypted(&id, &from).unwrap();
+    assert!(w.core.host(&id).unwrap().extra.contains_key("vnc_encrypted"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_vnc_host_removed_or_never_saved_isn_t_made_by_what_its_connection_found() {
+    let w = world(Vec::new());
+    let id = w.host(Protocol::Vnc, 5901, None, None);
+    let from = w.core.basis(&w.core.host(&id).unwrap());
+    w.core.remove_hosts(std::slice::from_ref(&id)).unwrap();
+    w.core.note_vnc_encrypted(&id, &from).unwrap();
+    assert!(w.core.store.get::<Host>(&id).unwrap().is_none());
+    // One opened without saving (a quick connect): nothing saved for it either.
+    let quick = Host {
+        id: "not-saved".into(),
+        address: "localhost".into(),
+        protocol: Protocol::Vnc,
+        ..Host::default()
+    };
+    let unsaved = w.core.basis(&quick);
+    assert!(!unsaved.saved());
+    w.core.note_vnc_encrypted(&quick.id, &unsaved).unwrap();
+    assert!(w.core.store.get::<Host>("not-saved").unwrap().is_none());
+    assert!(w.core.hosts().is_empty());
+}
+
+/// Opening a desktop notes when, never earlier than a time already saved, and nothing else of the host.
+#[tokio::test(flavor = "multi_thread")]
+async fn noting_when_a_host_was_used_keeps_the_rest_and_never_goes_back() {
+    let w = world(Vec::new());
+    let id = w.host(Protocol::Vnc, 5901, None, None);
+    let mut h = w.core.host(&id).unwrap();
+    h.last_used = 2_000;
+    w.core.save_host(h).unwrap();
+    w.core.note_used(&id, 1_000).unwrap();
+    assert_eq!(w.core.host(&id).unwrap().last_used, 2_000);
+    let mut h = w.core.host(&id).unwrap();
+    h.label = "edited meanwhile".into();
+    w.core.save_host(h).unwrap();
+    w.core.note_used(&id, 3_000).unwrap();
+    let now = w.core.host(&id).unwrap();
+    assert_eq!((now.last_used, now.label.as_str()), (3_000, "edited meanwhile"));
+    // Gone: stays gone.
+    w.core.remove_hosts(std::slice::from_ref(&id)).unwrap();
+    w.core.note_used(&id, 4_000).unwrap();
+    assert!(w.core.store.get::<Host>(&id).unwrap().is_none());
+}

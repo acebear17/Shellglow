@@ -212,12 +212,29 @@ impl Store {
     /// Change one saved thing, as one step that can be undone (when `label` is given). What was removed
     /// meanwhile isn't made again ([`Error::NotFound`]), and what can't be read isn't written over.
     pub fn edit<T: Item>(&self, id: &str, label: &str, change: impl FnOnce(&mut T)) -> Result<()> {
-        self.batch(label, |b| {
+        self.try_edit(id, label, |item: &mut T| {
+            change(item);
+            Ok(())
+        })
+        .map(drop)
+    }
+    /// [`Store::edit`] for a change that looks at what is saved now first and may refuse it: then nothing is
+    /// written and its error is returned. Work that took time (signing in, reaching a server) changes only what
+    /// it found out, on what is saved when it is done, never on a copy read before: what was saved meanwhile
+    /// stays. Returns the number to give [`Store::undo`], `None` when nothing changed.
+    pub fn try_edit<T: Item>(
+        &self,
+        id: &str,
+        label: &str,
+        change: impl FnOnce(&mut T) -> Result<()>,
+    ) -> Result<Option<u64>> {
+        self.batch_undoable(label, |b| {
             let mut item: T = b.saved(id)?;
-            change(&mut item);
+            change(&mut item)?;
             item.set_id(id.into());
             b.put_all(&[item]).map(drop)
         })
+        .map(|((), change)| change)
     }
     /// Save several kinds of things as one step: all of it or, when `f` fails, nothing. Undone as one step
     /// (when `label` is given).
@@ -629,6 +646,58 @@ mod tests {
         assert!(rename(&s, &id).is_err());
         assert_eq!(s.with(|db| read_row(db, Group::KIND, &id)).unwrap().as_deref(), Some("{damaged"));
         assert_eq!(s.newest_change(), None);
+    }
+    /// Work that took time changes only what it found out, on what is saved when it is done; it may refuse once it
+    /// sees what is saved now, and then writes nothing at all.
+    #[test]
+    fn a_late_change_goes_on_what_is_saved_now_or_not_at_all() {
+        let dir = std::env::temp_dir().join(format!("sy-store-{}", new_id()));
+        let p = dir.join("p.db");
+        let s = Store::open(&p).unwrap();
+        let id =
+            s.put(&Host { label: "web".into(), address: "10.0.0.1".into(), ..Default::default() }).unwrap();
+        // Read before the work began, as the work would have done.
+        let before = s.get::<Host>(&id).unwrap().unwrap();
+        // Meanwhile the person renames it, from another connection to the same file as well.
+        s.edit::<Host>(&id, "Renamed", |h| h.label = "web-1".into()).unwrap();
+        Store::open(&p).unwrap().edit::<Host>(&id, "", |h| h.os = "linux".into()).unwrap();
+        // The work is done: only what it found is changed, on what is saved now.
+        let change = s
+            .try_edit::<Host>(&id, "Noted", |h| {
+                assert_eq!(h.address, before.address);
+                h.last_used = 7;
+                Ok(())
+            })
+            .unwrap();
+        assert!(change.is_some());
+        let now = s.get::<Host>(&id).unwrap().unwrap();
+        assert_eq!((now.label.as_str(), now.os.as_str(), now.last_used), ("web-1", "linux", 7));
+        // Nothing to change: nothing written, nothing to undo.
+        assert_eq!(
+            s.try_edit::<Host>(&id, "Noted", |h| {
+                h.last_used = 7;
+                Ok(())
+            })
+            .unwrap(),
+            None
+        );
+        // Refused once it saw what is saved now: nothing written, not even what it changed before refusing.
+        let newest = s.newest_change();
+        let refused = s.try_edit::<Host>(&id, "Changed", |h| {
+            h.label = "never".into();
+            Err(Error::Invalid("the host was changed".into()))
+        });
+        assert!(matches!(refused, Err(Error::Invalid(_))));
+        assert_eq!(s.get::<Host>(&id).unwrap().unwrap(), now);
+        assert_eq!(s.newest_change(), newest);
+        // Removed meanwhile: not made again.
+        s.remove::<Host>(std::slice::from_ref(&id), "").unwrap();
+        assert!(matches!(s.try_edit::<Host>(&id, "", |_| Ok(())), Err(Error::NotFound(_))));
+        assert!(s.all::<Host>().unwrap().is_empty());
+        // And all of it as it was after the program starts again.
+        drop(s);
+        assert!(Store::open(&p).unwrap().all::<Host>().unwrap().is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
     }
     #[test]
     fn a_profile_survives_and_a_newer_one_is_refused() {

@@ -12637,6 +12637,11 @@ msgid ""
 "change it."
 msgstr ""
 
+#: ui\plain-words.slint:309
+msgctxt "PlainWords"
+msgid "the host was changed while it was connecting, so the sign-in wasn't kept"
+msgstr ""
+
 #. Over: takes this row off the list, and only it. Still going on: stops it.
 msgctxt "JobList"
 msgid "Remove from the list"

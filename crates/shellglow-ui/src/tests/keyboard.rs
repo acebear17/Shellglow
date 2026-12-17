@@ -4,7 +4,7 @@
 
 use super::{World, labelled, press, three_tabs, titles, world};
 use crate::ui::Ui;
-use crate::{JobRow, Keys};
+use crate::{EditConflictData, JobRow, Keys};
 use i_slint_backend_testing::{AccessibleRole, ElementHandle, ElementQuery};
 use slint::platform::{Key, WindowEvent as E};
 use slint::{ComponentHandle, Model};
@@ -448,6 +448,299 @@ fn the_window_s_keys_go_on_working_once_it_is_unlocked() {
     assert_eq!(settle(), 0);
     with(ui, &[Key::Control], "k");
     assert!(a.get_palette_open());
+}
+
+/// The window's own keys answer: the palette's comes up, once, and goes again.
+fn window_keys_answer(ui: &Ui, after: &str) {
+    let a = ui.api();
+    i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
+    assert!(!a.get_palette_open(), "{after}: open before");
+    with(ui, &[Key::Control], "k");
+    assert!(a.get_palette_open(), "{after}: the window's keys don't answer");
+    key(ui, Key::Escape);
+    assert!(!a.get_palette_open(), "{after}");
+}
+
+/// Up and holding the keyboard, so that keys go to it and not to what is behind.
+fn shown(ui: &Ui, title: &str) {
+    i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
+    assert!(!labelled(ui, title).is_empty(), "{title} isn't shown");
+}
+
+/// The import dialog took the keyboard and went away with it; nothing gave it back until a click (#178).
+#[test]
+fn the_window_s_keys_go_on_working_once_the_import_dialog_closes_by_any_way_out() {
+    let w = world();
+    let ui = &w.ui;
+    let a = ui.api();
+    let title = "Where are your hosts now?";
+    ui.go("hosts");
+    window_keys_answer(ui, "before");
+    let ways: [(&str, &dyn Fn()); 4] = [
+        ("Escape", &|| key(ui, Key::Escape)),
+        ("Cancel", &|| press(ui, "Cancel")),
+        ("closed by the window", &|| ui.import_close()),
+        ("a click beside it", &|| {
+            let win = ui.app.window();
+            let at = slint::LogicalPosition::new(8.0, win.size().height as f32 / win.scale_factor() - 8.0);
+            let button = slint::platform::PointerEventButton::Left;
+            win.dispatch_event(E::PointerPressed { position: at, button });
+            win.dispatch_event(E::PointerReleased { position: at, button });
+        }),
+    ];
+    for (how, close) in ways {
+        // Opened again and again: each time the same.
+        for _ in 0..2 {
+            ui.import_open();
+            shown(ui, title);
+            with(ui, &[Key::Control], "k");
+            assert!(!a.get_palette_open(), "{how}: the window's keys wait while the dialog is up");
+            close();
+            assert_eq!(a.get_import_step(), 0, "{how}: still open");
+            window_keys_answer(ui, how);
+        }
+    }
+    // A step that goes wrong and is put right first: the dialog still gives the keyboard back.
+    ui.import_open();
+    shown(ui, title);
+    a.set_import_step(2);
+    shown(ui, "Cancel");
+    a.set_import_step(1);
+    key(ui, Key::Escape);
+    window_keys_answer(ui, "after another step");
+}
+
+/// Every dialog over the window, by Escape and by the window closing it: its shortcuts work after, without a
+/// click. Each is opened twice, so a second time is no different.
+#[test]
+fn the_window_s_keys_go_on_working_once_any_dialog_closes() {
+    let w = world();
+    let ui = &w.ui;
+    let a = ui.api();
+    // Opened (`true`) or closed by the window, as the code that owns each does it.
+    let set = |name: &str, on: bool| match name {
+        "paste" => a.set_paste_open(on),
+        "passbolt" => a.set_passbolt_open(on),
+        "bitwarden" => a.set_bitwarden_open(on),
+        "proton pass" => a.set_pass_install_open(on),
+        "reservations" => a.set_reservations_open(on),
+        "ai program" => a.set_ai_add_open(on),
+        "picker" => a.set_picker_open(on),
+        "forward" => a.set_forward_open(on),
+        "snippet" => a.set_snippet_open(on),
+        "macro" => a.set_macro_open(on),
+        "edit conflict" if on => a.set_edit_conflict(EditConflictData {
+            open: true,
+            id: "edit-1".into(),
+            name: "notes.txt".into(),
+            ..EditConflictData::default()
+        }),
+        "edit conflict" => ui.close_edit_conflict(),
+        "prompt" if on => ui.prompt("Rename this?", "", Some("old"), "Rename", false, Box::new(|_, _, _| {})),
+        "prompt" => ui.prompt_done(false),
+        "keys" if on => ui.shortcut_record("app.palette"),
+        "keys" => ui.shortcut_cancel(),
+        other => panic!("no dialog {other}"),
+    };
+    let dialogs = [
+        ("paste", "Paste this?"),
+        ("passbolt", "Connect Passbolt"),
+        ("bitwarden", "Connect Bitwarden"),
+        ("proton pass", "Install Proton Pass's program"),
+        ("reservations", "DHCP reservations"),
+        ("ai program", "Add an AI program"),
+        ("picker", "Choose a file"),
+        ("forward", "New rule"),
+        ("snippet", "New snippet"),
+        ("macro", "Edit macro"),
+        ("edit conflict", "File changed on the server"),
+        ("prompt", "Rename this?"),
+        ("keys", "Keys for Command palette"),
+    ];
+    for (name, title) in dialogs {
+        // A page's own dialog is drawn on that page.
+        ui.go(match name {
+            "forward" => "forwards",
+            "snippet" | "macro" => "snippets",
+            _ => "hosts",
+        });
+        let open = || set(name, true);
+        let close = || set(name, false);
+        for (how, by_escape) in [("Escape", true), ("closed by the window", false)] {
+            for _ in 0..2 {
+                open();
+                shown(ui, title);
+                assert!(a.get_covered(), "{name}: not said to cover the window");
+                if by_escape {
+                    key(ui, Key::Escape);
+                } else {
+                    close();
+                }
+                i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
+                assert!(!a.get_covered(), "{name}, {how}: still up");
+                window_keys_answer(ui, &format!("{name}, {how}"));
+            }
+        }
+    }
+    // The Keys page's own, which only its buttons open.
+    ui.go("keys");
+    for (name, opener, title) in [("key", "New key", "New key"), ("sign-in", "New sign-in", "New sign-in")] {
+        for (how, by_escape) in [("Escape", true), ("Cancel", false)] {
+            controls(ui, opener).first().unwrap().invoke_accessible_default_action();
+            shown(ui, title);
+            assert!(a.get_covered(), "{name}: not said to cover the window");
+            if by_escape {
+                key(ui, Key::Escape);
+            } else {
+                press(ui, "Cancel");
+            }
+            assert!(!a.get_covered(), "{name}, {how}: still up");
+            window_keys_answer(ui, &format!("{name}, {how}"));
+        }
+    }
+    // Left open by going to another page, it doesn't stay over the window unseen.
+    controls(ui, "New key").first().unwrap().invoke_accessible_default_action();
+    shown(ui, "New key");
+    ui.go("hosts");
+    ui.app.window().dispatch_event(E::KeyReleased { text: Key::Shift.into() });
+    assert!(!a.get_key_making() && !a.get_covered());
+    window_keys_answer(ui, "another page");
+}
+
+/// A connection's question, answered with Escape or with its button: the window's keys work after.
+#[test]
+fn the_window_s_keys_go_on_working_once_a_connection_s_question_is_answered() {
+    let w = world();
+    let ui = &w.ui;
+    let a = ui.api();
+    ui.go("hosts");
+    for how in ["Escape", "Cancel"] {
+        super::a_question_comes(&w);
+        ui.show_question();
+        assert!(a.get_asking());
+        shown(ui, "Username");
+        if how == "Escape" {
+            key(ui, Key::Escape);
+        } else {
+            press(ui, "Cancel");
+        }
+        assert!(!a.get_asking(), "{how}: still asked");
+        window_keys_answer(ui, how);
+    }
+}
+
+/// One dialog over another: closing the one on top gives the keyboard to the one below, not to the window.
+#[test]
+fn closing_a_dialog_over_another_gives_the_keyboard_to_the_one_below() {
+    let w = world();
+    let ui = &w.ui;
+    let a = ui.api();
+    ui.go("hosts");
+    ui.import_open();
+    shown(ui, "Where are your hosts now?");
+    ui.prompt("Rename this?", "", None, "Yes", false, Box::new(|_, _, _| {}));
+    shown(ui, "Rename this?");
+    key(ui, Key::Escape);
+    assert!(!a.get_prompt_open() && a.get_import_step() > 0);
+    // The window's keys still wait: the import dialog has the keyboard, and Escape reaches it.
+    with(ui, &[Key::Control], "k");
+    assert!(!a.get_palette_open(), "the window's keys answered under a dialog");
+    key(ui, Key::Escape);
+    assert_eq!(a.get_import_step(), 0, "Escape didn't reach the dialog below");
+    window_keys_answer(ui, "both closed");
+}
+
+fn controls(ui: &Ui, label: &str) -> Vec<ElementHandle> {
+    labelled(ui, label).into_iter().filter(|e| e.accessible_enabled().is_some()).collect()
+}
+
+/// What takes the keyboard on purpose as it appears keeps it: the Hosts page's search, opened from the palette.
+#[test]
+fn a_page_opened_as_a_dialog_closes_keeps_the_keyboard_it_takes() {
+    let w = world();
+    let ui = &w.ui;
+    let a = ui.api();
+    // A page by the palette: the palette closes as the page opens.
+    let page = |id: &str, words: &str| {
+        with(ui, &[Key::Control], "k");
+        assert!(a.get_palette_open(), "for {id}");
+        ui.palette_search(words);
+        let found: Vec<String> = a.get_palette().iter().map(|p| p.id.to_string()).collect();
+        let at = found.iter().position(|t| t == id).unwrap_or_else(|| panic!("{found:?}"));
+        a.set_palette_index(at as i32);
+        key(ui, "\n");
+        assert!(!a.get_palette_open());
+    };
+    ui.go("hosts");
+    page("page:tools", "tools");
+    assert_eq!(a.get_page(), "tools");
+    page("page:hosts", "hosts");
+    assert_eq!(a.get_page(), "hosts");
+    for c in ["w", "e", "b"] {
+        key(ui, c);
+    }
+    assert_eq!(a.get_host_search(), "web", "the search didn't keep the keyboard");
+    window_keys_answer(ui, "the search");
+}
+
+/// A terminal behind a dialog takes the keyboard back by itself once it closes, and nothing is typed into it on the
+/// way: the first bytes it gets are the key pressed after.
+#[test]
+fn a_terminal_gets_the_keyboard_back_after_a_dialog_and_nothing_is_typed_on_the_way() {
+    let w = world();
+    let ui = &w.ui;
+    let a = ui.api();
+    let (link, end) = shellglow_core::session::link();
+    let s = {
+        let _in = w._rt.enter();
+        ui.core.open_link("t", link, (80, 24))
+    };
+    ui.show_session(&s);
+    ui.go("terminal");
+    // What the window does between one moment and the next: a terminal takes the keyboard a little after it
+    // could, and only a window that has events makes what is newly shown.
+    let settle = || {
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(200));
+        ui.app.window().dispatch_event(E::KeyReleased { text: Key::Shift.into() });
+    };
+    let rx = std::cell::RefCell::new(end.rx);
+    let sent = || {
+        let mut got = Vec::new();
+        while let Ok(m) = rx.borrow_mut().try_recv() {
+            if let shellglow_core::session::ToRemote::Data(d) = m {
+                got.extend_from_slice(&d);
+            }
+        }
+        got
+    };
+    settle();
+    let typed = |c: &str| {
+        key(ui, c);
+        let began = std::time::Instant::now();
+        while rx.borrow().is_empty() && began.elapsed() < std::time::Duration::from_secs(5) {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        sent()
+    };
+    // Made by the first, taken by its timer at the second.
+    settle();
+    assert_eq!(typed("a"), b"a");
+    for how in ["Escape", "closed by the window"] {
+        a.set_reservations_open(true);
+        shown(ui, "DHCP reservations");
+        if how == "Escape" {
+            key(ui, Key::Escape);
+        } else {
+            a.set_reservations_open(false);
+        }
+        settle();
+        settle();
+        assert!(sent().is_empty(), "{how}: something was typed into the terminal");
+        assert_eq!(typed("b"), b"b", "{how}: the terminal didn't get the keyboard back");
+        // Once, not twice.
+        settle();
+        assert!(sent().is_empty(), "{how}");
+    }
 }
 
 #[test]

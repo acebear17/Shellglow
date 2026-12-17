@@ -3,12 +3,13 @@
 // Test helpers may panic: a failure here is a failed test.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 
+use shellglow_core::Error;
 use shellglow_core::access::{Grant, Mode, Scope, SystemClock, Tool};
 use shellglow_core::engine::{Core, Event, NotRun, Parts};
 use shellglow_core::fs::EntryKind;
 use shellglow_core::live::{Live, State};
 use shellglow_core::model::{
-    Forward, ForwardKind, Host, KnownHost, Macro, MacroStep, Options, Protocol, Snippet,
+    Forward, ForwardKind, Group, Host, KnownHost, Macro, MacroStep, Options, Protocol, Snippet,
 };
 use shellglow_core::secret::Secret;
 use shellglow_core::secrets::MemoryKeychain;
@@ -447,6 +448,7 @@ async fn a_typed_sign_in_is_kept_when_asked_and_reused_on_reconnect() {
     let mut h = w.core.host(&w.host).unwrap();
     h.options.password = None;
     w.core.save_host(h).unwrap();
+    let from = w.core.basis(&w.core.host(&w.host).unwrap());
     let s = w.core.open_host(&w.host, (80, 24)).unwrap();
     let q = sign_in_question(&w.core).await;
     w.core.answer(q.id, Answer::Text(vec![Secret::new("ana"), Secret::new(PASSWORD)]));
@@ -460,13 +462,157 @@ async fn a_typed_sign_in_is_kept_when_asked_and_reused_on_reconnect() {
     until("ready again", || s.state() == State::Ready).await;
     assert!(w.core.questions().is_empty());
     // Kept on request, in the vault only.
-    w.core.keep_sign_in(&s.id, "ana".into(), Secret::new(PASSWORD)).await.unwrap();
+    w.core.keep_sign_in(&s.id, &from, "ana".into(), Secret::new(PASSWORD)).await.unwrap();
     let kept = w.core.host(&w.host).unwrap().options;
     assert!(matches!(kept.password, Some(shellglow_core::secret::SecretRef::Vault(_))));
     assert!(!serde_json::to_string(&kept).unwrap().contains(PASSWORD));
     // Locking forgets what was typed.
     w.core.forget_typed();
     assert!(s.typed.lock().unwrap().is_none());
+}
+
+/// A host without the system found once connected, which is noted on its own (#179) whenever the probe ends.
+fn but_os(h: Host) -> Host {
+    Host { os: String::new(), ..h }
+}
+
+/// A connected session whose host has no password saved, as one that asked for it, and what it started from.
+async fn signed_in(w: &World) -> (Arc<Live>, shellglow_core::hosts::Basis) {
+    trusting(&w.core);
+    let mut h = w.core.host(&w.host).unwrap();
+    h.options.password = None;
+    w.core.save_host(h).unwrap();
+    let from = w.core.basis(&w.core.host(&w.host).unwrap());
+    let s = w.core.open_host(&w.host, (80, 24)).unwrap();
+    let q = sign_in_question(&w.core).await;
+    w.core.answer(q.id, Answer::Text(vec![Secret::new("ana"), Secret::new(PASSWORD)]));
+    until("ready", || s.state() == State::Ready).await;
+    (s, from)
+}
+
+/// The person edits the host while the sign-in it asked to keep is still being kept (#180): it was read in one step
+/// and written whole in another, so what was saved between was lost.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_sign_in_kept_late_keeps_what_was_edited_meanwhile() {
+    let w = world().await;
+    let (s, from) = signed_in(&w).await;
+    let group = w.core.save_group(Group { name: "web".into(), ..Group::default() }).unwrap();
+    // Everything that doesn't change where it goes or how it signs in, in two edits one after the other.
+    let mut h = w.core.host(&w.host).unwrap();
+    h.label = "renamed".into();
+    h.group = Some(group.clone());
+    h.color = "teal".into();
+    h.options.term = Some("vt100".into());
+    h.options.keepalive_secs = Some(15);
+    w.core.save_host(h).unwrap();
+    let mut h = w.core.host(&w.host).unwrap();
+    h.extra.insert("note".into(), "second edit".into());
+    w.core.save_host(h).unwrap();
+    let edited = w.core.host(&w.host).unwrap();
+    w.core.keep_sign_in(&s.id, &from, "ana".into(), Secret::new(PASSWORD)).await.unwrap();
+    let now = w.core.host(&w.host).unwrap();
+    assert!(matches!(now.options.password, Some(shellglow_core::secret::SecretRef::Vault(_))));
+    assert_eq!(now.options.username.as_deref(), Some("ana"));
+    // Everything else as the person left it.
+    let mut expected = edited;
+    expected.options.username.clone_from(&now.options.username);
+    expected.options.password.clone_from(&now.options.password);
+    assert_eq!(but_os(now), but_os(expected));
+}
+
+/// Edited meanwhile to reach another server, or to sign in another way: what was typed for the first isn't given
+/// to it, and what the person saved stays as they saved it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_sign_in_isn_t_kept_for_a_host_edited_meanwhile_to_go_elsewhere() {
+    let w = world().await;
+    let (s, _) = signed_in(&w).await;
+    type Change = fn(&mut Host);
+    let changes: [(&str, Change); 6] = [
+        ("address", |h| h.address = "localhost".into()),
+        ("port", |h| h.options.port = h.options.port.map(|p| p + 1)),
+        ("user", |h| h.options.username = Some("bea".into())),
+        ("password", |h| {
+            h.options.password =
+                Some(shellglow_core::secret::SecretRef::OnePassword("op://vault/web/password".into()))
+        }),
+        ("protocol", |h| h.protocol = Protocol::Telnet),
+        ("jump host", |h| h.options.jump = Some(vec!["gone-around".into()])),
+    ];
+    let before = w.core.host(&w.host).unwrap();
+    for (what, change) in changes {
+        w.core.save_host(before.clone()).unwrap();
+        let from = w.core.basis(&w.core.host(&w.host).unwrap());
+        let mut h = w.core.host(&w.host).unwrap();
+        change(&mut h);
+        h.label = format!("edited {what}");
+        w.core.store.put(&h).unwrap();
+        let edited = w.core.host(&w.host).unwrap();
+        let kept = w.core.keep_sign_in(&s.id, &from, "ana".into(), Secret::new(PASSWORD)).await;
+        assert!(
+            matches!(&kept, Err(Error::Invalid(m)) if m == shellglow_core::engine::CHANGED_WHILE_CONNECTING),
+            "{what}: {kept:?}"
+        );
+        assert_eq!(but_os(w.core.host(&w.host).unwrap()), but_os(edited), "{what}");
+    }
+}
+
+/// Two sign-ins kept in the other order than they began: the one for the host as it was before is refused, the
+/// one for the host as it is now is kept.
+#[tokio::test(flavor = "multi_thread")]
+async fn sign_ins_kept_out_of_order_leave_the_newest() {
+    let w = world().await;
+    let (s, first) = signed_in(&w).await;
+    let mut h = w.core.host(&w.host).unwrap();
+    h.options.username = Some("bea".into());
+    w.core.save_host(h).unwrap();
+    let second = w.core.basis(&w.core.host(&w.host).unwrap());
+    w.core.keep_sign_in(&s.id, &second, "bea".into(), Secret::new("second")).await.unwrap();
+    let newest = w.core.host(&w.host).unwrap();
+    assert!(w.core.keep_sign_in(&s.id, &first, "ana".into(), Secret::new(PASSWORD)).await.is_err());
+    assert_eq!(but_os(w.core.host(&w.host).unwrap()), but_os(newest.clone()));
+    assert_eq!(newest.options.username.as_deref(), Some("bea"));
+}
+
+/// Removed while its sign-in was being kept: it stays removed.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_host_removed_while_its_sign_in_is_kept_stays_removed() {
+    let w = world().await;
+    let (s, from) = signed_in(&w).await;
+    w.core.remove_hosts(std::slice::from_ref(&w.host)).unwrap();
+    let kept = w.core.keep_sign_in(&s.id, &from, "ana".into(), Secret::new(PASSWORD)).await;
+    assert!(matches!(kept, Err(Error::NotFound(_))), "{kept:?}");
+    assert!(w.core.store.get::<Host>(&w.host).unwrap().is_none());
+    assert!(w.core.hosts().iter().all(|h| h.address != "127.0.0.1"));
+}
+
+/// Opening a host notes when, on the host as it is saved: nothing else of it is written, and a later time already
+/// saved isn't put back.
+#[tokio::test(flavor = "multi_thread")]
+async fn opening_a_host_notes_only_when_and_never_earlier() {
+    // The system found once connected is noted on its own; it isn't what this is about.
+    let apart = |h: Host| Host { os: String::new(), last_used: 0, ..h };
+    let w = world().await;
+    trusting(&w.core);
+    let later = w.core.now() + 3_600;
+    let mut h = w.core.host(&w.host).unwrap();
+    h.last_used = later;
+    h.label = "kept as it is".into();
+    w.core.save_host(h).unwrap();
+    let saved = w.core.host(&w.host).unwrap();
+    let s = w.core.open_host(&w.host, (80, 24)).unwrap();
+    let now = w.core.host(&w.host).unwrap();
+    assert_eq!(now.last_used, later, "an earlier time wrote over a later one");
+    assert_eq!(apart(now), apart(saved.clone()));
+    w.core.close_session(&s.id);
+    // A time not later than what is saved: only that is written.
+    let mut h = w.core.host(&w.host).unwrap();
+    h.last_used = 0;
+    w.core.save_host(h).unwrap();
+    let s = w.core.open_host(&w.host, (80, 24)).unwrap();
+    let now = w.core.host(&w.host).unwrap();
+    assert!(now.last_used > 0 && now.last_used < later);
+    assert_eq!(apart(now), apart(saved));
+    w.core.close_session(&s.id);
 }
 
 #[tokio::test(flavor = "multi_thread")]
