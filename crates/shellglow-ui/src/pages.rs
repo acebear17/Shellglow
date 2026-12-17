@@ -137,6 +137,9 @@ const APPROVAL_SETTLE: std::time::Duration = std::time::Duration::from_millis(12
 /// Timers whose 0 shows as "Never". The PIN's hours have their own "Never expire" switch (ADR 0027).
 const NEVER_TIMERS: [&str; 1] = ["vault.auto_lock_minutes"];
 
+/// Settings that are folders on this computer: a button beside them chooses one.
+pub(crate) const FOLDER_SETTINGS: [&str; 2] = ["terminal.log_folder", "ai_access.local_folders"];
+
 impl Ui {
     // ---- forwards ----
 
@@ -2061,7 +2064,8 @@ impl Ui {
             .filter(move |s| s.show && category.is_none_or(|cat| s.category == cat))
             // Its switch is on the Highlighting page, with its profiles.
             .filter(|s| s.key != shellglow_core::terminal::highlight::profiles::ON)
-            // Only what means something here (the tray is Windows-only).
+            // Only what means something here. Some Linux desktops have no tray to leave the window in.
+            .filter(|s| s.key != "ui.close_to_tray" || cfg!(windows) || self.has_tray())
             .filter(|s| s.supports(shellglow_policy::Platform::current()))
             // A setting that only means something with another one comes and goes with it.
             .filter(|s| s.needs.as_deref().is_none_or(|k| self.core.settings.get(k).value.is_on()))
@@ -2497,6 +2501,7 @@ impl Ui {
                 Kind::StringList => 4,
                 Kind::String | Kind::Enum => 2,
             },
+            folder: FOLDER_SETTINGS.contains(&s.key.as_str()),
             index,
             colors: model(colors),
             options: strings(options),
@@ -2652,6 +2657,34 @@ impl Ui {
                 Value::List(text.split(',').map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect())
             }
             _ => Value::Str(text.into()),
+        };
+        if let Err(e) = self.core.change_setting(key, value) {
+            self.toast_error(&e);
+        }
+        self.setting_applied(key);
+    }
+    /// Choose a folder for a folder setting with the system's own window.
+    pub fn setting_folder_pick(self: &Rc<Self>, key: &str) {
+        let key = key.to_owned();
+        self.spawn(crate::outside::pick_folder(), move |ui, p| {
+            if let Some(p) = p {
+                ui.setting_folder_put(&key, &p.to_string_lossy());
+            }
+        });
+    }
+    /// A chosen folder: the setting's value, or one more of a list's when it isn't there yet.
+    pub(crate) fn setting_folder_put(&self, key: &str, folder: &str) {
+        let Some(s) = Schema::embedded().setting(key) else { return };
+        let value = if s.kind == Kind::StringList {
+            let mut list =
+                self.core.settings.get(key).value.as_list().map(<[String]>::to_vec).unwrap_or_default();
+            if list.iter().any(|f| f == folder) {
+                return;
+            }
+            list.push(folder.to_owned());
+            Value::List(list)
+        } else {
+            Value::Str(folder.to_owned())
         };
         if let Err(e) = self.core.change_setting(key, value) {
             self.toast_error(&e);

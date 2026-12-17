@@ -1321,6 +1321,8 @@ export component SettingsPage inherits Rectangle {
                                 if s.kind == 2 || s.kind == 4 : Field {
                                     accessible-label: s.title;
                                     text: s.text;
+                                    folder: s.folder;
+                                    browse => { Api.setting-folder-pick(s.key); }
                                     // Typing ends the tie to `s.text`: a value set afterwards shows still.
                                     property <string> told: s.text;
                                     changed told => { self.text = self.told; }

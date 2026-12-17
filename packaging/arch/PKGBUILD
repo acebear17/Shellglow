@@ -10,6 +10,7 @@ license=('GPL-3.0-only')
 depends=('fontconfig' 'libxkbcommon' 'libxkbcommon-x11' 'wayland' 'libx11' 'libxcursor' 'libxi' 'gcc-libs' 'ca-certificates')
 optdepends=('org.freedesktop.secrets: tie the vault to your login where systemd is older than 256 (gnome-keyring, kwallet, keepassxc)'
             'xdg-desktop-portal: file dialogs and light or dark from the desktop'
+            'gnome-shell-extension-appindicator: the tray icon on GNOME'
             'xdg-utils: open links and files'
             'freerdp: remote desktops (RDP)'
             'mosh: mobile shell'

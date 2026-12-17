@@ -736,14 +736,10 @@ pub fn start_action(ui: &Rc<Ui>, a: &Action) {
                 Err(e) => ui.toast_error(&e),
             }
         }
-        Action::OpenFolder(p) => {
-            if let Some(mut s) = ui.core.shells().into_iter().next() {
-                s.folder = Some(p.to_string_lossy().into_owned());
-                if let Ok(l) = ui.core.open_program(s, (100, 30)) {
-                    ui.show_session(&l);
-                }
-            }
-        }
+        Action::OpenFolder(p) => match ui.core.open_shell("", Some(&p.to_string_lossy()), (100, 30)) {
+            Ok(l) => ui.show_session(&l),
+            Err(e) => ui.toast_error(&e),
+        },
         // Looked at first, like any other import.
         Action::Import(p) => {
             ui.import_open();
@@ -1080,6 +1076,8 @@ fn wire(a: Api<'_>, win: u32) {
         on_compare_pick => |ui, n, folders| ui.compare_pick(n, folders);
         on_compare_choose => |ui| ui.compare_choose();
         on_tool_folder_pick => |ui| ui.tool_folder_pick();
+        on_setting_folder_pick => |ui, key| ui.setting_folder_pick(&key);
+        on_form_folder_pick => |ui| ui.form_folder_pick();
         on_server_copy_key => |ui, id| ui.server_copy_key(&id);
         on_server_toggle => |ui, id| ui.server_toggle(&id);
         on_server_enable => |ui, id, on| ui.server_enable(&id, on);

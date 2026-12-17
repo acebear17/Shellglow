@@ -8749,16 +8749,6 @@ msgid ""
 "input."
 msgstr ""
 
-#: ui\setting-words.slint:63
-msgctxt "SettingWords"
-msgid "Word delimiters"
-msgstr ""
-
-#: ui\setting-words.slint:64
-msgctxt "SettingWords"
-msgid "Characters that end a word when double-clicking to select."
-msgstr ""
-
 #: ui\setting-words.slint:65
 msgctxt "SettingWords"
 msgid "Show bold text in bright colours"
@@ -10283,6 +10273,11 @@ msgstr ""
 #: ui\widgets.slint:428 ui\widgets.slint:443
 msgctxt "Field"
 msgid "Hold to show the password"
+msgstr ""
+
+#: ui\widgets.slint:466
+msgctxt "Field"
+msgid "Browse"
 msgstr ""
 
 #: ui\widgets.slint:499
@@ -12944,4 +12939,20 @@ msgstr ""
 #: ui\files.slint:319
 msgctxt "EditList"
 msgid "Close edit"
+msgstr ""
+
+msgctxt "Words"
+msgid "Skipped workspace panes: {}"
+msgstr ""
+
+msgctxt "Words"
+msgid "No shell was recorded"
+msgstr ""
+
+msgctxt "HostSheet"
+msgid "Scaling"
+msgstr ""
+
+msgctxt "HostSheet"
+msgid "Clipboard"
 msgstr ""

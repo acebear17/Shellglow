@@ -94,7 +94,7 @@ impl Ui {
         let quit = !busy
             && !skip
             && mode != CHECKING
-            && (self.tray.borrow().is_none()
+            && (!self.has_tray()
                 || !matches!(status, VaultStatus::Locked | VaultStatus::PinReady | VaultStatus::Open));
         // Stays, greyed, while it is being tried; not in the middle of the recovery code.
         let account = matches!(mode, PASSWORD | PIN) && self.core.account_unlock_ready();

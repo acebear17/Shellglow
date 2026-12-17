@@ -649,3 +649,34 @@ fn closing_shellglow_names_a_connected_desktop_unless_its_question_is_off() {
     w.ui.core.settings.set("desktop.confirm_close", shellglow_policy::Value::Bool(false)).unwrap();
     assert!(w.ui.closing_loses_nothing());
 }
+
+#[test]
+fn locking_while_the_encryption_question_is_open_recovers() {
+    let w = world();
+    let host = desktop_host(&w, "lab", Protocol::Vnc, vnc_server());
+    let id = open(&w, &host);
+    until(&w, &id, |s| *s == State::Ready);
+    assert!(w.ui.api().get_prompt_open());
+    // Nobody can answer behind the cover: the connection stops, and the pane stays.
+    w.ui.cover(true);
+    until(&w, &id, |s| matches!(s, State::Ended(_)));
+    assert!(w.ui.content(&id).is_some());
+    w.ui.cover(false);
+    w.ui.core.reconnect_desktop(&id).unwrap();
+    until(&w, &id, |s| *s == State::Ready);
+    assert!(w.ui.api().get_prompt_open(), "the new connection is asked about again");
+    w.ui.prompt_done(true);
+    assert_eq!(picture(&w, &id).size().width, u32::from(SIZE.0));
+}
+
+#[test]
+fn a_desktop_host_s_menu_offers_no_files() {
+    let w = world();
+    for protocol in [Protocol::Vnc, Protocol::Rdp] {
+        let host = desktop_host(&w, "lab", protocol, closed_port());
+        w.ui.host_menu(&host);
+        let menu = w.ui.api().get_menu();
+        assert!(menu.row_count() > 0);
+        assert!(menu.iter().all(|r| r.id != "files-here"), "{protocol:?}");
+    }
+}

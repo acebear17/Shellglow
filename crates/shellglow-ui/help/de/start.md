@@ -138,7 +138,7 @@ Ein Arbeitsbereich merkt sich eine Reihe von Tabs mit ihren geteilten Bereichen,
 
 #### Einen Arbeitsbereich öffnen
 
-Gespeicherte Arbeitsbereiche stehen in der Leiste unter **Arbeitsbereiche** (klappen Sie die Leiste aus, wenn Sie nur Symbole sehen). Klicken Sie auf einen, um seine Tabs und Bereiche wieder zu öffnen: Jeder Bereich verbindet sich mit seinem Host oder öffnet seine lokale Shell. Eine Schnellverbindung, die nie als Host gespeichert wurde, kann nicht wieder geöffnet werden und wird daher ausgelassen.
+Gespeicherte Arbeitsbereiche stehen in der Leiste unter **Arbeitsbereiche** (klappen Sie die Leiste aus, wenn Sie nur Symbole sehen). Klicken Sie auf einen, um seine Tabs und Bereiche wieder zu öffnen: Jeder Bereich verbindet sich mit seinem Host oder öffnet seine lokale Shell. Eine Schnellverbindung, die nie als Host gespeichert wurde, kann nicht wieder geöffnet werden und wird daher ausgelassen. Jede lokale Shell öffnet sich mit der Shell, die Sie dafür gewählt haben, in ihrem Ordner. Lässt sich ein Bereich nicht öffnen, etwa weil sein Host gelöscht wurde oder seine Shell nicht mehr installiert ist, öffnen sich die anderen Bereiche trotzdem, und eine Meldung nennt den Tab, in dem er war. Ein Arbeitsbereich aus einer älteren Version gibt nicht an, welche Shell ein lokaler Bereich hatte: Öffnen Sie diese Shells erneut und speichern Sie den Arbeitsbereich.
 
 Um einen Arbeitsbereich zu entfernen, zeigen Sie darauf und klicken auf das erscheinende **×**, oder wählen Sie ihn mit der Tastatur aus und drücken Sie **Entf**.
 
@@ -150,7 +150,7 @@ Wenn Sie Shellglow starten und in Ihrer letzten Sitzung Tabs geöffnet waren, st
 
 ## Infobereich und Schließen {#start-tray}
 
-Unter Windows legt Shellglow ein Symbol in den Infobereich neben der Uhr. Klicken Sie darauf, um das Fenster zurückzuholen. Klicken Sie mit der rechten Maustaste darauf, um ein Menü zu öffnen:
+Shellglow legt ein Symbol in den Infobereich neben der Uhr. Klicken Sie darauf, um das Fenster zurückzuholen. Klicken Sie mit der rechten Maustaste darauf, um ein Menü zu öffnen:
 
 - **Shellglow anzeigen**
 - **Neues Terminal**
@@ -169,6 +169,6 @@ Wenn nur noch Übertragungen laufen, hält **Schließen, wenn die Übertragungen
 
 Ob nach Terminals und Remote-Desktops gefragt wird, richtet sich nach **Vor dem Schließen einer laufenden Sitzung bestätigen** und **Vor dem Schließen eines verbundenen Desktops fragen** in den [Einstellungen](#settings). Nach Übertragungen und nicht zurückgesendeten Bearbeitungen wird immer gefragt.
 
-Unter Linux gibt es noch kein Symbol im Infobereich, daher beendet das Schließen des Fensters Shellglow.
+Unter Linux muss der Desktop einen Infobereich haben. KDE Plasma, Cinnamon, Xfce und Ubuntu haben einen; auf anderen GNOME-Desktops installieren und aktivieren Sie die Erweiterung **AppIndicator and KStatusNotifierItem Support**. Ohne Infobereich beendet das Schließen des Fensters Shellglow.
 
 @index: Infobereich; Taskleiste; Symbol im Infobereich; schließen; beenden; im Hintergrund weiterlaufen; in den Infobereich minimieren

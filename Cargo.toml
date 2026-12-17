@@ -26,6 +26,8 @@ shellglow-script = { path = "crates/shellglow-script" }
 slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "accessibility", "unstable-winit-030"] }
 slint-build = "=1.19.1"
 i-slint-backend-testing = "=1.19.1"
+# The tray on Linux (ADR 0014), in Rust over D-Bus: tray-icon would need GTK there.
+ksni = { version = "0.3.9", default-features = false, features = ["tokio"] }
 tray-icon = { version = "0.28.0", default-features = false }
 tokio = { version = "=1.54.2", features = ["rt-multi-thread", "net", "io-util", "time", "sync", "macros", "process", "fs"] }
 # 0.66 gates algorithms individually. session::ssh::preferred still limits legacy choices.

@@ -231,6 +231,22 @@ pub(crate) fn desktop_settings(groups: &[&str]) -> Option<String> {
     Some(String::from_utf8_lossy(&said).into_owned())
 }
 
+/// Whether the desktop portal picks files here. Waits for a program: never on the thread that draws.
+#[cfg(target_os = "linux")]
+#[must_use]
+pub fn portal_picks_files() -> bool {
+    let args = [
+        "--user",
+        "--timeout=2",
+        "get-property",
+        "org.freedesktop.portal.Desktop",
+        "/org/freedesktop/portal/desktop",
+        "org.freedesktop.portal.FileChooser",
+        "version",
+    ];
+    tool("busctl").is_some_and(|busctl| run(&busctl, &args, b"", QUICK).is_ok())
+}
+
 /// The name a credential is sealed under: part of what it is bound to.
 const CREDENTIAL: &str = "--name=shellglow-vault-binding";
 /// The TPM can take a few seconds.

@@ -31,6 +31,34 @@ struct World {
 
 const PASSWORD: &str = "correct horse";
 
+#[tokio::test(flavor = "multi_thread")]
+async fn workspace_records_shell_choices_and_host_references_only() {
+    let w = world().await;
+    let folder = w.root.to_str().unwrap();
+    let mut panes = Vec::new();
+    for program in w.core.shells() {
+        let session = w.core.open_shell(&program.path, Some(folder), (80, 24)).unwrap();
+        let pane = w.core.saved_terminal(&session.id).unwrap();
+        assert_eq!(pane.shell.as_ref(), Some(&program.path));
+        if program.label != "WSL" {
+            assert!(pane.folder.is_some());
+        }
+        w.core.close_session(&session.id);
+        panes.push(pane);
+    }
+    let host = w.core.open_host(&w.host, (80, 24)).unwrap();
+    let pane = w.core.saved_terminal(&host.id).unwrap();
+    assert_eq!(pane.host.as_ref(), Some(&w.host));
+    assert!(pane.shell.is_none());
+    panes.push(pane);
+    let saved = serde_json::to_string(&panes).unwrap();
+    assert!(!saved.contains(PASSWORD));
+    assert!(!saved.contains("password"));
+    w.core.close_session(&host.id);
+    assert!(w.core.open_shell("no such shell", None, (80, 24)).is_err());
+    assert!(w.core.open_shell("", Some("missing workspace directory"), (80, 24)).is_err());
+}
+
 async fn world() -> World {
     world_with_clock(Arc::new(SystemClock::new())).await
 }

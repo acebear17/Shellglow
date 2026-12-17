@@ -63,6 +63,7 @@ pub struct Desk {
     scaling: Cell<Scaling>,
     focused: Cell<bool>,
     agreed: Cell<Agreed>,
+    exposure_connection: Cell<u64>,
     last_paint: Cell<Instant>,
     queued: Cell<bool>,
     /// The clipboard text last offered to the remote computer, as a number that stands for it.
@@ -166,6 +167,7 @@ impl Desk {
             scaling: Cell::new(scaling),
             focused: Cell::new(false),
             agreed: Cell::new(Agreed::No),
+            exposure_connection: Cell::new(0),
             last_paint: Cell::new(long_ago),
             queued: Cell::new(false),
             offered: Cell::new(0),
@@ -175,7 +177,11 @@ impl Desk {
     /// shown or sent.
     fn open(&self) -> bool {
         match self.d.security() {
-            Some(s) => s.exposure.is_private() || self.agreed.get() == Agreed::Yes,
+            Some(s) => {
+                s.exposure.is_private()
+                    || (self.exposure_connection.get() == self.d.connection_number()
+                        && self.agreed.get() == Agreed::Yes)
+            }
             None => false,
         }
     }
@@ -183,7 +189,11 @@ impl Desk {
     /// Before an unprotected session shows anything or takes a key, the person decides. No ends it.
     fn ask_about_exposure(&self, ui: &Rc<Ui>) {
         let Some(security) = self.d.security() else { return };
-        if security.exposure.is_private() || self.agreed.get() != Agreed::No {
+        let connection = self.d.connection_number();
+        if self.exposure_connection.replace(connection) != connection {
+            self.agreed.set(Agreed::No);
+        }
+        if ui.is_locked() || security.exposure.is_private() || self.agreed.get() != Agreed::No {
             return;
         }
         self.agreed.set(Agreed::Asking);
@@ -199,6 +209,10 @@ impl Desk {
             &ui.say("continue", "", ""),
             true,
             Box::new(move |ui, yes, _| match me.upgrade() {
+                Some(me)
+                    if me.d.connection_number() != connection
+                        || me.d.state() != State::Ready
+                        || ui.is_locked() => {}
                 Some(me) if yes => {
                     me.agreed.set(Agreed::Yes);
                     ui.paint(&id);
@@ -306,12 +320,15 @@ impl Desk {
         if shellglow_core::managed::is_managed(&self.d.host) {
             return false;
         }
+        if ui.core.settings.get(key).locked {
+            return false;
+        }
         let Ok(Some(mut h)) = ui.core.store.get::<Host>(&self.d.host) else { return false };
         if h.extra.get(key).is_some_and(|v| v == value) {
             return true;
         }
         h.extra.insert(key.into(), value.into());
-        ui.core.save_host(h).is_ok()
+        ui.core.edit_host_undoable(h).is_ok()
     }
 
     /// A menu of this desktop's own: what each line does, its words, and whether it is the one in use.
@@ -329,6 +346,9 @@ impl Desk {
     }
 
     fn set_scaling(&self, ui: &Ui, s: Scaling) {
+        if ui.core.settings.get(host_keys::SCALING).locked {
+            return;
+        }
         self.scaling.set(s);
         self.keep_choice(ui, host_keys::SCALING, &s.id());
         ui.touch_pane(&self.d.id);
@@ -468,7 +488,8 @@ impl Content for Desk {
                 }
             }
             Notice::State(s) => {
-                if s == State::Ready {
+                if s == State::Ready && self.d.state() == State::Ready {
+                    self.scaling.set(self.d.plan().scaling);
                     self.ask_about_exposure(ui);
                 } else {
                     self.buttons.set(0);
@@ -588,8 +609,12 @@ impl Content for Desk {
         *self.picture.borrow_mut() = Picture::default();
         *self.pointer.borrow_mut() = (0, Image::default(), 0, 0);
     }
-    fn locked(&self, _ui: &Ui, locked: bool) {
+    fn locked(&self, ui: &Ui, locked: bool) {
         if locked {
+            if self.agreed.get() == Agreed::Asking {
+                self.agreed.set(Agreed::No);
+                ui.core.disconnect_desktop(&self.d.id);
+            }
             // Nothing of the remote screen stays in the window while it is covered.
             *self.picture.borrow_mut() = Picture::default();
             self.buttons.set(0);
@@ -598,7 +623,7 @@ impl Content for Desk {
 
     fn save(&self, ui: &Ui) -> Option<SavedPane> {
         // Only a saved host can be opened again. Nothing of the session itself is kept.
-        ui.core.store.get::<Host>(&self.d.host).ok().flatten()?;
+        ui.core.workspace_host(&self.d.host)?;
         Some(SavedPane {
             id: self.d.id.clone(),
             host: Some(self.d.host.clone()),
@@ -731,9 +756,9 @@ impl Content for Desk {
                     if !self.keep_choice(ui, host_keys::RESOLUTION, size) {
                         return ui.toast(&ui.say("desk-size-unsaved", "", ""), 1);
                     }
-                    match ui.core.open_desktop(&self.d.host, self.d.wanted()) {
-                        Ok(d) => ui.swap_content(&id, Desk::new(d)),
-                        Err(e) => ui.toast_error(&e),
+                    ui.core.disconnect_desktop(&id);
+                    if let Err(e) = ui.core.reconnect_desktop(&id) {
+                        ui.toast_error(&e);
                     }
                 }
             }
@@ -744,13 +769,8 @@ impl Content for Desk {
 /// Opens a saved desktop again from a workspace.
 fn restore(ui: &Rc<Ui>, saved: &SavedPane) -> Option<Rc<dyn Content>> {
     let host = saved.host.as_deref()?;
-    match ui.core.open_desktop(host, ui.desk_size()) {
-        Ok(d) => Some(Desk::new(d)),
-        Err(e) => {
-            ui.toast_error(&e);
-            None
-        }
-    }
+    ui.core.workspace_host(host)?;
+    ui.core.open_desktop(host, ui.desk_size()).ok().map(|d| Desk::new(d) as Rc<dyn Content>)
 }
 
 impl Ui {

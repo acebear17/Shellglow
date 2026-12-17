@@ -15,7 +15,7 @@ The groups and their pages, in order:
 
 The group names are only headings: **Tab** goes from page to page and passes them by. Each page has its own page in this help. Snippets and SSH keys have no settings page of their own: snippets follow the **Terminal** settings, and keys are kept in the vault (see [Keys](#keys)).
 
-Some rows only appear when they mean something: **When the window is closed** is only on Windows, and **When the space is full** only shows while **Space for all logs (MB)** is not 0.
+Some rows only appear when they mean something: **When the window is closed** is only there with a system tray, and **When the space is full** only shows while **Space for all logs (MB)** is not 0.
 
 #### How changes apply
 
@@ -49,7 +49,7 @@ How the window looks.
 - **Accent colour**: the colour of buttons, selections and other highlights. Pick one of the colours, or type one as **#RRGGBB**. **Theme's own**, the first, is the default; so is an empty field. A colour that would be hard to read is made lighter or darker. It can't be changed when your organisation chose one.
 - **Reduce motion**: turns off interface animations. Off by default. If your system asks for less motion, Shellglow does so anyway, and the setting says so: on Windows when **Animation effects** is off, on Linux when your desktop asks for reduced motion or has its animations off (GNOME, KDE Plasma and others that tell programs). A change in your system is noticed when you come back to Shellglow.
 - **Reduce transparency**: replaces see-through surfaces with solid ones. Off by default. On Windows it is also on while **Transparency effects** is off. Linux desktops have no such setting for Shellglow to follow.
-- **When the window is closed** (Windows only): what the close button does. The first time you close it, Shellglow asks and remembers your answer. **Ask** asks every time; **Keep running in the tray** keeps Shellglow in the system tray, so connections, forwarding and servers stay on; **Quit** closes Shellglow.
+- **When the window is closed** (with a system tray): what the close button does. The first time you close it, Shellglow asks and remembers your answer. **Ask** asks every time; **Keep running in the tray** keeps Shellglow in the system tray, so connections, forwarding and servers stay on; **Quit** closes Shellglow.
 - **Text size**: the size of the interface text. **Small** (100%), **Medium** (110%, the default), **Large** (125%) or **Extra large** (150%). If your organisation sets another size, it is shown as its percentage.
 
 The size of the text in terminals is set on the [Terminal](#settings-terminal) page instead.

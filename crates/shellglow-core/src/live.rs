@@ -51,6 +51,8 @@ pub struct Live {
     pub protocol: Protocol,
     /// What to run when it isn't a saved host.
     pub shell: Option<crate::session::local::Program>,
+    /// The shell chooser selection. An empty value follows the default; other programs have no entry.
+    pub(crate) shell_choice: std::sync::OnceLock<String>,
     title: Mutex<String>,
     term: Mutex<Terminal>,
     waiting: AtomicUsize,
@@ -139,6 +141,7 @@ impl Live {
             host,
             protocol,
             shell: None,
+            shell_choice: Default::default(),
             title: Mutex::new(title.into()),
             term: Mutex::new(Terminal::new(size.0, size.1, options)),
             waiting: AtomicUsize::new(0),
@@ -270,6 +273,11 @@ impl Live {
             Some(place) => place.now(told),
             None => told,
         }
+    }
+    /// The folder to reopen it in: where it is, or else where it was last found (at first where it started).
+    /// Quick, so nothing is checked.
+    pub(crate) fn saved_folder(&self) -> Option<String> {
+        self.folder().or_else(|| lock(&self.place).as_ref().map(|p| p.last.clone()))
     }
     /// A folder was said in the terminal. Of a shell of this computer not everyone is believed, but it may be the
     /// moment to look where it is.

@@ -85,7 +85,7 @@ When Shellglow is locked, every window is covered by the lock screen, which says
 #### Locking
 
 - Shellglow locks itself after a time without use: **Lock the vault after (minutes)** in **Settings**, **Vault** (15 at first, or **Never**). Only what you do counts: connections reading a password don't keep it open.
-- To lock now, choose **Lock** in **Go to or run…** (**Ctrl+K**), or **Lock** in the tray menu on Windows.
+- To lock now, choose **Lock** in **Go to or run…** (**Ctrl+K**), or **Lock** in the tray menu.
 - Locking your computer doesn't lock Shellglow: its own time goes on counting. To have both locked, lock Shellglow first or choose a shorter time.
 
 Locking wipes the open vault, and passwords read from password managers, from memory.

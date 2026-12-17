@@ -126,7 +126,7 @@ jobs:
     container: almalinux@sha256:768bedc30fe0a536adb0a65d2eddb7caad364e514fbddd0ae9e026975f590342
     defaults: { run: { shell: bash } }
     steps:
-      - run: dnf install -y git gcc gcc-c++ make pkgconf fontconfig-devel libxkbcommon-devel rpm-build
+      - run: dnf install -y git gcc gcc-c++ make pkgconf fontconfig-devel libxkbcommon-devel rpm-build libxkbcommon-x11 libX11-xcb libXcursor libXi xorg-x11-server-Xvfb dbus-daemon
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Rust
         run: |

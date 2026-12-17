@@ -546,6 +546,7 @@ async fn an_rdp_certificate_is_asked_about_once_and_remembered() {
     assert_eq!(previous, &None);
     w.core.answer(q.id, Answer::Trust);
     ready(&d).await;
+    until("successful desktop in history", || w.core.visit_host(&host) == Some(host.clone())).await;
     let security = d.security().unwrap();
     assert!(security.pinned && security.nla == Some(true));
     assert_eq!(w.core.store.known_key("localhost", port, "rdp-tls"), Some(rdp_server::fingerprint()));
@@ -930,6 +931,31 @@ async fn a_lost_vnc_session_is_tried_again() {
     let d = w.core.open_desktop(&host, PANE).unwrap();
     until("waiting to try again", || matches!(d.state(), State::Retrying(_))).await;
     w.core.close_desktop(&d.id);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn reconnect_reads_the_saved_desktop_again() {
+    let port = vnc_server(true).await;
+    let w = world(Vec::new());
+    let host = w.host(Protocol::Vnc, port, None, None);
+    let d = w.core.open_desktop(&host, PANE).unwrap();
+    ready(&d).await;
+    w.core.disconnect_desktop(&d.id);
+    w.set_extra(&host, "desktop.scaling", "stretch");
+    w.set_extra(&host, "desktop.clipboard", "to_remote");
+    w.core.reconnect_desktop(&d.id).unwrap();
+    ready(&d).await;
+    assert_eq!(d.plan().scaling, Scaling::Stretch);
+    assert_eq!(d.clipboard(), Clipboard::ToRemote);
+    until("history", || w.core.visit_host(&host) == Some(host.clone())).await;
+    assert_eq!(w.core.visits().len(), 1);
+    assert_eq!(w.core.visits()[0].desktop, Some(Protocol::Vnc));
+    assert!(w.core.visits()[0].host.is_none());
+    w.core.close_desktop(&d.id);
+    w.core.store.remove::<Host>(std::slice::from_ref(&host), "").unwrap();
+    assert!(w.core.visit_host(&host).is_none());
+    w.core.clear_history().unwrap();
+    assert!(w.core.visits().is_empty());
 }
 
 #[tokio::test(flavor = "multi_thread")]

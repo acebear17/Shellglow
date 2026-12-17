@@ -1595,6 +1595,49 @@ fn a_setting_typed_in_then_changed_shows_its_new_value() {
 }
 
 #[test]
+fn folder_settings_have_a_browse_button_and_word_delimiters_are_hidden() {
+    let w = world();
+    let ui = &w.ui;
+    ui.go("settings");
+    let keys = Typing::of(ui);
+    let groups = ui.state.borrow().setting_groups.clone();
+    let mut folders = Vec::new();
+    for (i, _) in groups.iter().enumerate() {
+        ui.api().set_setting_group(i as i32);
+        ui.refresh_settings();
+        for s in ui.api().get_settings().iter() {
+            assert_ne!(s.key, "terminal.word_delimiters", "set by policy only");
+            if s.folder {
+                folders.push(s.key.to_string());
+            }
+        }
+    }
+    folders.sort();
+    assert_eq!(folders, ["ai_access.local_folders", "terminal.log_folder"]);
+    // The button is there, named after its setting.
+    let logs = groups.iter().position(|g| g == "Logs").unwrap();
+    ui.api().set_setting_group(logs as i32);
+    ui.refresh_settings();
+    keys.settle();
+    let title = ui.api().get_settings().iter().find(|s| s.key == "terminal.log_folder").unwrap().title;
+    let browse = format!("{title}: Browse");
+    assert_eq!(ElementHandle::find_by_accessible_label(&ui.app, &browse).count(), 1, "{browse}");
+    // A chosen folder is the value; in a list, it is added once.
+    let there = std::env::temp_dir().to_string_lossy().into_owned();
+    ui.setting_folder_put("terminal.log_folder", &there);
+    assert_eq!(ui.core.settings.text("terminal.log_folder"), there);
+    ui.setting_folder_put("ai_access.local_folders", "/one");
+    ui.setting_folder_put("ai_access.local_folders", "/two");
+    ui.setting_folder_put("ai_access.local_folders", "/one");
+    let list = ui.core.settings.get("ai_access.local_folders").value;
+    assert_eq!(list.as_list().unwrap(), ["/one", "/two"]);
+    // The host form's folder too.
+    ui.new_host(5);
+    ui.form_folder_put(&there);
+    assert_eq!(ui.api().get_form().local_folder.as_str(), there);
+}
+
+#[test]
 fn a_key_held_down_presses_once() {
     use slint::platform::{Key, WindowEvent as E};
     let w = world();
@@ -4488,8 +4531,44 @@ fn settings_only_show_what_this_system_has() {
         keys.extend(a.get_settings().iter().map(|s| s.key.to_string()));
     }
     assert!(keys.contains(&"terminal.confirm_close_running".to_string()), "{keys:?}");
-    // The tray is Windows-only.
+    // Windows always has a tray; no Linux desktop does until it shows the icon.
     assert_eq!(keys.contains(&"ui.close_to_tray".to_string()), cfg!(windows), "{keys:?}");
+}
+
+#[test]
+fn a_window_is_only_left_in_a_tray_that_is_there() {
+    let w = world();
+    let ui = &w.ui;
+    let offered = || ui.visible_settings(None).any(|s| s.key == "ui.close_to_tray");
+    ui.app.show().unwrap();
+    ui.core.change_setting("ui.close_to_tray", shellglow_policy::Value::Str("tray".into())).unwrap();
+    *ui.tray.borrow_mut() = Some(crate::tray::Tray::pretend(true));
+    assert!(ui.has_tray());
+    assert_eq!(offered(), cfg!(any(windows, target_os = "linux")));
+    ui.app.hide().unwrap();
+    ui.leave_lost_tray();
+    assert!(!ui.app.window().is_visible(), "its icon brings it back");
+    // The desktop's panel ended, and stays away.
+    ui.tray.borrow().as_ref().unwrap().pretend_there(false);
+    assert!(!ui.has_tray());
+    assert_eq!(offered(), cfg!(windows));
+    ui.leave_lost_tray();
+    assert!(ui.app.window().is_visible(), "nothing else would bring it back");
+}
+
+#[test]
+fn a_tray_lost_behind_the_lock_leaves_quit_on_the_lock_screen() {
+    let w = world();
+    let ui = &w.ui;
+    let a = ui.app.global::<Api>();
+    ui.core.create_vault(&shellglow_core::secret::Secret::new(MASTER)).unwrap();
+    ui.pin_offered.set(true);
+    *ui.tray.borrow_mut() = Some(crate::tray::Tray::pretend(true));
+    ui.action("lock");
+    assert!(a.get_locked() && !a.get_lock_quit(), "the tray has Quit");
+    ui.tray.borrow().as_ref().unwrap().pretend_there(false);
+    ui.tray_changed();
+    assert!(a.get_lock_quit());
 }
 
 #[test]

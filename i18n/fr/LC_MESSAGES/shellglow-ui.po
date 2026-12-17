@@ -5577,14 +5577,6 @@ msgid "Marks pasted text so that programs supporting it do not run it as typed i
 msgstr "Marque le texte collé pour que les programmes qui le gèrent ne l'exécutent pas comme une saisie."
 
 msgctxt "SettingWords"
-msgid "Word delimiters"
-msgstr "Délimiteurs de mots"
-
-msgctxt "SettingWords"
-msgid "Characters that end a word when double-clicking to select."
-msgstr "Caractères qui terminent un mot lors de la sélection par double-clic."
-
-msgctxt "SettingWords"
 msgid "Show bold text in bright colours"
 msgstr "Afficher le texte en gras en couleurs vives"
 
@@ -6439,6 +6431,10 @@ msgstr "Déposez pour copier ici"
 msgctxt "Field"
 msgid "Hold to show the password"
 msgstr "Maintenez pour afficher le mot de passe"
+
+msgctxt "Field"
+msgid "Browse"
+msgstr "Parcourir"
 
 msgctxt "Stepper"
 msgid "More: {}"
@@ -10132,3 +10128,19 @@ msgstr "Enregistrer une copie"
 msgctxt "EditList"
 msgid "Close edit"
 msgstr "Fermer la modification"
+
+msgctxt "Words"
+msgid "Skipped workspace panes: {}"
+msgstr "Volets ignorés dans l’espace de travail : {}"
+
+msgctxt "Words"
+msgid "No shell was recorded"
+msgstr "Aucun shell enregistré"
+
+msgctxt "HostSheet"
+msgid "Scaling"
+msgstr "Mise à l’échelle"
+
+msgctxt "HostSheet"
+msgid "Clipboard"
+msgstr "Presse-papiers"
