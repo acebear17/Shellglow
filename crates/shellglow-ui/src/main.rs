@@ -526,8 +526,14 @@ fn watch_window(window: &slint::Window, win: u32) {
             }
             WindowEvent::Resized(_) => {
                 let full = w.is_maximized();
+                let down = w.is_minimized();
                 let _ = slint::invoke_from_event_loop(move || {
-                    with_ui(|ui| ui.within(win, || ui.api().set_maximized(full)));
+                    with_ui(|ui| {
+                        ui.within(win, || {
+                            ui.api().set_maximized(full);
+                            ui.api().set_minimised(down);
+                        })
+                    });
                 });
             }
             WindowEvent::Moved(_) => {

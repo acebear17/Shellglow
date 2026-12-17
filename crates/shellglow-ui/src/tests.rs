@@ -2610,6 +2610,22 @@ fn a_locked_window_does_nothing_until_the_pin_is_typed() {
 }
 
 #[test]
+fn a_minimised_window_drawn_by_the_system_shows_only_the_logo_and_name() {
+    let w = world();
+    let ui = &w.ui;
+    ui.cover(true);
+    assert!(labelled(ui, "Restore").is_empty(), "nothing extra while the window is up");
+    let names = labelled(ui, "Shellglow").len();
+    ui.app.global::<Api>().set_minimised(true);
+    let restore = labelled(ui, "Restore");
+    assert_eq!(restore.len(), 1);
+    assert_eq!(restore[0].accessible_role(), Some(i_slint_backend_testing::AccessibleRole::Button));
+    assert_eq!(labelled(ui, "Shellglow").len(), names + 1, "the window's name is shown");
+    // A click asks for the window back.
+    restore[0].invoke_accessible_default_action();
+}
+
+#[test]
 fn questions_of_two_windows_do_not_mix() {
     let w = world();
     let ui = &w.ui;

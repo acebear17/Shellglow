@@ -3449,6 +3449,10 @@ msgctxt "WindowButtons"
 msgid "Restore"
 msgstr ""
 
+msgctxt "Minimised"
+msgid "Restore"
+msgstr ""
+
 #: ui\app.slint:685
 msgctxt "WindowButtons"
 msgid "Maximise"

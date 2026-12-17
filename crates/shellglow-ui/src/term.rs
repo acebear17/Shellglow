@@ -751,6 +751,7 @@ impl Ui {
         let act = |w: &slint::Window| match what {
             "min" => w.set_minimized(true),
             "max" => w.set_maximized(!w.is_maximized()),
+            "restore" => crate::raise(w),
             "drag" => {
                 w.with_winit_window(|n| {
                     let _ = n.drag_window();
