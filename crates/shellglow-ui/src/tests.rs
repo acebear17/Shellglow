@@ -25,6 +25,7 @@ mod panes;
 mod quitting;
 mod runs;
 mod shortcuts;
+mod transfers;
 
 struct World {
     ui: Rc<Ui>,
@@ -6358,12 +6359,13 @@ fn the_permissions_word_is_short_and_its_dialog_says_what_to_type() {
     {
         let mut state = ui.state.borrow_mut();
         let side = state.sides.entry(1).or_default();
+        side.fs = Some(transfers::Moded::new(ui.core.local_files(), true));
         side.files = vec![Entry {
             name: "run.sh".into(),
             kind: EntryKind::File,
             size: 1,
             modified: None,
-            mode: Some(0o755),
+            mode: Some(0o100755),
             owner: None,
         }];
         side.chosen = [0].into();
@@ -6379,7 +6381,7 @@ fn the_permissions_word_is_short_and_its_dialog_says_what_to_type() {
     assert!(a.get_prompt_open());
     assert_eq!(a.get_prompt_title(), "Permissions");
     assert_eq!(a.get_prompt_note(), "Three digits, such as 644");
-    assert_eq!(a.get_prompt_text(), "755");
+    assert_eq!(a.get_prompt_text(), "755", "only the permission bits, never the kind of file");
     ui.prompt_done(false);
     // Renaming needs no example.
     ui.side_action(1, "rename");
@@ -6408,26 +6410,28 @@ fn files_dropped_from_other_programs_follow_the_organisation_s_rule() {
         ui.core.settings.set("transfer.allow_external_drag", Value::Bool(yes)).unwrap();
         ui.core.transfer_settings_changed();
     };
-    let held = || ui.state.borrow().sides.get(&1).map_or(0, |s| s.pending.len());
+    let held = || ui.state.borrow().drop_batch.len();
+    let settle = || i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(60));
     far_side(ui, &dir.join("to"));
     allow(false);
     ui.dropped(dir.join("a.txt"));
+    settle();
     assert!(ui.core.transfers.jobs().is_empty());
     assert_eq!(held(), 0, "nothing waits for the rule to change");
     assert!(!ui.state.borrow().toasts.is_empty(), "and it is said");
-    // Dropped while that was allowed, before the side was open.
+    // Dropped while that was allowed; the rule changed while the person chose the side.
     allow(true);
-    let fs = ui.state.borrow_mut().sides.entry(1).or_default().fs.take();
     ui.dropped(dir.join("a.txt"));
-    assert_eq!(held(), 1);
+    settle();
+    assert!(ui.state.borrow().drop_offer.is_some(), "the side is asked for");
     allow(false);
-    ui.state.borrow_mut().sides.entry(1).or_default().fs = fs;
-    ui.send_pending(1);
+    ui.drop_to(1);
     assert!(ui.core.transfers.jobs().is_empty());
-    assert_eq!(held(), 0);
     allow(true);
     ui.dropped(dir.join("a.txt"));
-    assert_eq!(ui.core.transfers.jobs().len(), 1);
+    settle();
+    ui.drop_to(1);
+    wait_until(|| ui.core.transfers.jobs().len() == 1);
     ui.core.transfers.close();
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -6923,16 +6927,19 @@ fn a_transfer_with_a_question_says_what_it_is_about_and_offers_the_right_answers
     };
     let folder = start("README.md");
     let row = until(folder, JobState::AwaitingConflictResolution);
-    assert_eq!(row.detail, "Downloads already has a file called README.md. This one is a folder.");
+    let (said, versions) = row.detail.split_once('\n').unwrap();
+    assert_eq!(said, "Downloads already has a file called README.md. This one is a folder.");
+    assert!(versions.starts_with("This one: a folder. Already there: 4 B, "), "{versions}");
     assert_eq!((row.state, row.asks, row.many), (4, 2, false));
     ui.job(row.id, "keep-both");
     assert_eq!(until(folder, JobState::Completed).asks, 0);
     assert!(dir.join("Downloads/README (1).md").is_dir());
     let file = start("notes");
     let row = until(file, JobState::AwaitingConflictResolution);
-    assert_eq!(row.detail, "Downloads already has a folder called notes. This one is a file.");
+    assert!(row.detail.starts_with("Downloads already has a folder called notes. This one is a file.\n"));
     assert_eq!(row.asks, 3);
     ui.job(row.id, "skip");
-    assert_eq!(until(file, JobState::Skipped).detail, "Skipped");
+    let skipped = until(file, JobState::Skipped);
+    assert_eq!((skipped.status.as_str(), skipped.state), ("Skipped", 5));
     std::fs::remove_dir_all(&dir).unwrap();
 }

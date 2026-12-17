@@ -172,6 +172,16 @@ pub struct State {
     pub job_asks: HashMap<u64, u64>,
     /// Where each transfer is going, to know which sides it changes.
     pub job_dest: HashMap<u64, Arc<dyn FileSystem>>,
+    /// Transfers whose failure was already told away from the Files page, so it is told once.
+    pub told_failed: HashSet<u64>,
+    /// Files dropped on the Files page from another program, gathered until the drop is over, and the side the
+    /// pointer was over when the system said.
+    pub drop_batch: Vec<std::path::PathBuf>,
+    pub drop_side: Option<i32>,
+    /// Where each side would have copied a drop whose side wasn't known, until the person picks one.
+    pub drop_offer: Option<crate::sides::DropOffer>,
+    /// What the transfer history is filtered by.
+    pub history_find: String,
     /// The log search going on, to stop it when another begins.
     pub log_cancel: Option<Arc<std::sync::atomic::AtomicBool>>,
     pub toasts: Vec<(i32, String, i32, String, String)>,
@@ -334,6 +344,9 @@ pub struct Ui {
     pub labels: RefCell<HashMap<String, String>>,
     /// The list of transfers is about to be drawn again.
     pub jobs_soon: Cell<bool>,
+    /// Follows the pointer while files from another program are held over the Files page, to show the side they
+    /// would go to.
+    pub drag_watch: slint::Timer,
     /// The shared transfer rows model across windows, updated in place.
     pub job_rows: Rc<slint::VecModel<crate::JobRow>>,
     /// External editing sessions shown on Files and in the file dock.
@@ -500,6 +513,7 @@ impl Ui {
             logo: RefCell::default(),
             labels: RefCell::default(),
             jobs_soon: Cell::new(false),
+            drag_watch: slint::Timer::default(),
             job_rows: Rc::new(slint::VecModel::default()),
             edit_rows: Rc::new(slint::VecModel::default()),
             job_ids: RefCell::default(),
@@ -1159,6 +1173,12 @@ impl Ui {
         }
         if what.as_deref() == Some("vault:make") {
             return self.setup_vault(crate::vault::After::Nothing);
+        }
+        if what.as_deref() == Some("transfers:show") {
+            return self.in_main(|| {
+                self.api().set_page("files".into());
+                self.refresh_places();
+            });
         }
         if what.as_deref() == Some("crashes:") {
             let folder = self.core.profile().join(shellglow_core::crash::FOLDER);
@@ -2129,6 +2149,11 @@ impl Ui {
             Event::Toast(Toast::Error(t)) => self.toast(&t, 2),
             Event::StopsUnsaved(on) => self.warn_while("stops", "stops-unsaved", on),
             Event::TransfersUnsaved(on) => self.warn_while("transfers", "transfers-unsaved", on),
+            Event::TransfersRestored(n) => self.in_main(|| {
+                self.refresh_jobs();
+                let words = self.say("transfers-restored", &n.to_string(), "");
+                self.toast_with(&words, 1, &self.say("show-transfers", "", ""), "transfers:show");
+            }),
             Event::Edits => {
                 self.refresh_edits();
                 let recovered = self.core.edit_manager.list().iter().filter(|e| e.is_recovered).count();
@@ -2905,6 +2930,7 @@ impl Ui {
                 }
             }
             "side" => self.side_action(rest.parse().unwrap_or(-1), id),
+            "drop" => self.drop_to(id.parse().unwrap_or(-1)),
             "shell" => self.new_shell(id),
             "port" => self.open_port(rest, id),
             "visit" => {

@@ -1,0 +1,443 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! Managing transfers on the Files page: permissions only where a place has them, files dropped from other programs
+//! going to the side meant and no other, Stop all, and how each row says where a transfer is.
+
+use super::{World, far_side, labelled, world};
+use crate::Api;
+use shellglow_core::Result;
+use shellglow_core::fs::{BoxFuture, Capabilities, Capability, Entry, EntryKind, FileSystem};
+use shellglow_core::transfer::queue::{ConflictPolicy, JobId, JobState, TransferRequest};
+use slint::{ComponentHandle, Model};
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+
+/// This computer's files, as a place that has Unix permissions or not, whatever the system the tests run on. The
+/// permissions asked for are written down instead of set.
+pub(super) struct Moded {
+    inner: Arc<dyn FileSystem>,
+    modes: bool,
+    pub set: Mutex<Vec<(String, u32)>>,
+}
+impl Moded {
+    pub fn new(inner: Arc<dyn FileSystem>, modes: bool) -> Arc<Self> {
+        Arc::new(Self { inner, modes, set: Mutex::new(Vec::new()) })
+    }
+}
+impl FileSystem for Moded {
+    fn label(&self) -> String {
+        self.inner.label()
+    }
+    fn identity(&self) -> String {
+        format!("moded:{}", self.modes)
+    }
+    fn home(&self) -> BoxFuture<'_, Result<String>> {
+        self.inner.home()
+    }
+    fn list<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<Vec<Entry>>> {
+        self.inner.list(path)
+    }
+    fn stat<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<Entry>> {
+        self.inner.stat(path)
+    }
+    fn read<'a>(&'a self, path: &'a str, offset: u64, len: usize) -> BoxFuture<'a, Result<Vec<u8>>> {
+        self.inner.read(path, offset, len)
+    }
+    fn write<'a>(&'a self, path: &'a str, offset: u64, data: &'a [u8]) -> BoxFuture<'a, Result<()>> {
+        self.inner.write(path, offset, data)
+    }
+    fn finish<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<()>> {
+        self.inner.finish(path)
+    }
+    fn mkdir<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<()>> {
+        self.inner.mkdir(path)
+    }
+    fn rename<'a>(&'a self, from: &'a str, to: &'a str) -> BoxFuture<'a, Result<()>> {
+        self.inner.rename(from, to)
+    }
+    fn remove<'a>(&'a self, path: &'a str, is_folder: bool) -> BoxFuture<'a, Result<()>> {
+        self.inner.remove(path, is_folder)
+    }
+    fn chmod<'a>(&'a self, path: &'a str, mode: u32) -> BoxFuture<'a, Result<()>> {
+        self.set.lock().unwrap().push((path.to_string(), mode));
+        Box::pin(async { Ok(()) })
+    }
+    fn set_modified<'a>(&'a self, path: &'a str, seconds: i64) -> BoxFuture<'a, Result<()>> {
+        self.inner.set_modified(path, seconds)
+    }
+    fn capabilities(&self) -> Capabilities {
+        if self.modes { Capabilities::basic().with([Capability::Permissions]) } else { Capabilities::basic() }
+    }
+}
+
+fn file(name: &str, mode: u32) -> Entry {
+    Entry { name: name.into(), kind: EntryKind::File, size: 1, modified: None, mode: Some(mode), owner: None }
+}
+
+/// The right side shows `files` of a place that has permissions or not, all of them chosen.
+fn chosen_on(w: &World, dir: &std::path::Path, modes: bool, files: Vec<Entry>) -> Arc<Moded> {
+    let ui = &w.ui;
+    far_side(ui, dir);
+    let fs = Moded::new(ui.core.local_files(), modes);
+    let mut state = ui.state.borrow_mut();
+    let side = state.sides.entry(1).or_default();
+    side.fs = Some(fs.clone());
+    side.chosen = (0..files.len()).collect();
+    side.files = files;
+    fs
+}
+
+fn menu(w: &World) -> Vec<String> {
+    w.ui.api().get_menu().iter().map(|r| r.title.to_string()).collect()
+}
+
+fn toasts(w: &World) -> Vec<String> {
+    w.ui.state.borrow().toasts.iter().map(|t| t.1.clone()).collect()
+}
+
+struct Folder(PathBuf);
+impl Folder {
+    fn new() -> Self {
+        let dir = std::env::temp_dir().join(format!("sy-moves-{}", shellglow_core::model::new_id()));
+        std::fs::create_dir_all(dir.join("left")).unwrap();
+        std::fs::create_dir_all(dir.join("right")).unwrap();
+        Self(dir)
+    }
+    fn at(&self, path: &str) -> String {
+        self.0.join(path).to_string_lossy().replace('\\', "/")
+    }
+}
+impl Drop for Folder {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+#[test]
+fn permissions_are_offered_only_where_the_place_has_them() {
+    let w = world();
+    let dir = Folder::new();
+    chosen_on(&w, &dir.0.join("right"), false, vec![file("a", 0o644)]);
+    w.ui.file_menu(1);
+    assert!(!menu(&w).contains(&"Permissions".to_string()), "{:?}", menu(&w));
+    // Asked for all the same (a shortcut, an older menu): it says why, and asks nothing.
+    w.ui.side_action(1, "mode");
+    assert!(!w.ui.api().get_prompt_open());
+    assert!(!toasts(&w).is_empty());
+    chosen_on(&w, &dir.0.join("right"), true, vec![file("a", 0o644)]);
+    w.ui.file_menu(1);
+    assert!(menu(&w).contains(&"Permissions".to_string()), "{:?}", menu(&w));
+}
+
+#[test]
+fn permissions_of_several_items_start_from_what_they_share_and_are_set_on_each() {
+    let w = world();
+    let dir = Folder::new();
+    let a = w.ui.api();
+    let fs = chosen_on(&w, &dir.0.join("right"), true, vec![file("a", 0o100644), file("b", 0o100644)]);
+    w.ui.side_action(1, "mode");
+    assert!(a.get_prompt_open());
+    assert_eq!(a.get_prompt_title(), "Permissions of 2 items");
+    assert_eq!(a.get_prompt_text(), "644");
+    // What isn't permissions changes nothing, and says what is.
+    super::answer(&w.ui, "9z", true);
+    assert!(fs.set.lock().unwrap().is_empty());
+    assert!(toasts(&w).iter().any(|t| t.contains("such as 644 or 0755")), "{:?}", toasts(&w));
+    w.ui.side_action(1, "mode");
+    super::answer(&w.ui, "600", true);
+    super::wait_until(|| fs.set.lock().unwrap().len() == 2);
+    let set = fs.set.lock().unwrap().clone();
+    assert_eq!(set, vec![(dir.at("right/a"), 0o600), (dir.at("right/b"), 0o600)]);
+    // Different permissions: the box starts empty rather than with one of them.
+    chosen_on(&w, &dir.0.join("right"), true, vec![file("a", 0o644), file("b", 0o755)]);
+    w.ui.side_action(1, "mode");
+    assert_eq!(a.get_prompt_text(), "");
+}
+
+#[test]
+fn what_is_typed_as_permissions_is_read_strictly() {
+    use crate::sides::{mode_start, parse_mode};
+    assert_eq!(parse_mode("644"), Some(0o644));
+    assert_eq!(parse_mode(" 0755 "), Some(0o755));
+    assert_eq!(parse_mode("4755"), Some(0o4755));
+    for bad in ["", "64", "648", "12345", "rwx", "-644", "6 4"] {
+        assert_eq!(parse_mode(bad), None, "{bad}");
+    }
+    assert_eq!(mode_start(&[Some(0o100644)]), "644");
+    assert_eq!(mode_start(&[Some(0o40755), Some(0o100755)]), "755", "a folder and a file alike");
+    assert_eq!(mode_start(&[Some(0o104755)]), "4755");
+    assert_eq!(mode_start(&[Some(0o644), None]), "");
+    assert_eq!(mode_start(&[]), "");
+}
+
+#[test]
+fn time_left_is_said_in_the_largest_units_that_fit() {
+    use crate::sides::span;
+    use std::time::Duration;
+    assert_eq!(span(Duration::from_secs(42)), "42 s");
+    assert_eq!(span(Duration::from_secs(150)), "3 min");
+    assert_eq!(span(Duration::from_secs(2 * 3600 + 5 * 60)), "2 h 05 min");
+    assert_eq!(span(Duration::from_secs(200 * 3600)), "> 99 h");
+}
+
+/// Both sides of the Files page show a folder of this computer.
+fn two_sides(w: &World, dir: &Folder) {
+    let ui = &w.ui;
+    ui.api().set_page("files".into());
+    for (which, name) in [(0, "left"), (1, "right")] {
+        let mut st = ui.state.borrow_mut();
+        let side = st.sides.entry(which).or_default();
+        side.host = None;
+        side.fs = Some(ui.core.local_files());
+        side.path = dir.at(name);
+        side.busy = false;
+    }
+}
+
+fn dropped(w: &World, dir: &Folder, names: &[&str]) {
+    for n in names {
+        std::fs::write(dir.0.join(n), n).unwrap();
+        w.ui.dropped(dir.0.join(n));
+    }
+    // The system tells each file on its own: they are gathered a moment, then go together.
+    i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(60));
+}
+
+fn targets(w: &World) -> Vec<String> {
+    w.ui.core.transfers.jobs().iter().map(|j| j.to.clone()).collect()
+}
+
+/// The transfers of a drop, once they are made: each dropped path is looked at first, away from the window.
+fn targets_of(w: &World, n: usize) -> Vec<String> {
+    super::wait_until(|| w.ui.core.transfers.jobs().len() >= n);
+    let mut to = targets(w);
+    to.sort();
+    to
+}
+
+#[test]
+fn files_dropped_where_the_side_is_known_go_into_its_folder() {
+    let w = world();
+    let dir = Folder::new();
+    two_sides(&w, &dir);
+    // Where the pointer was is what drop_point says; here it is set as it would be.
+    std::fs::write(dir.0.join("x"), "x").unwrap();
+    w.ui.state.borrow_mut().drop_side = Some(0);
+    w.ui.state.borrow_mut().drop_batch = vec![dir.0.join("x")];
+    w.ui.drop_done();
+    assert_eq!(targets_of(&w, 1), vec![dir.at("left/x")]);
+    w.ui.core.transfers.close();
+}
+
+#[test]
+fn when_the_side_isn_t_known_the_person_picks_it_once_for_all_the_files() {
+    let w = world();
+    let dir = Folder::new();
+    two_sides(&w, &dir);
+    dropped(&w, &dir, &["a", "b"]);
+    assert!(w.ui.core.transfers.jobs().is_empty(), "nothing goes anywhere before the side is chosen");
+    let shown = menu(&w);
+    assert_eq!(shown.len(), 2, "{shown:?}");
+    assert!(shown.iter().any(|t| t.starts_with("Left: ")) && shown.iter().any(|t| t.starts_with("Right: ")));
+    w.ui.drop_to(1);
+    assert_eq!(targets_of(&w, 2), vec![dir.at("right/a"), dir.at("right/b")]);
+    // Asked once: picking again does nothing more.
+    w.ui.drop_to(1);
+    assert_eq!(targets(&w).len(), 2);
+    w.ui.core.transfers.close();
+}
+
+#[test]
+fn a_side_that_changed_folder_meanwhile_gets_nothing() {
+    let w = world();
+    let dir = Folder::new();
+    two_sides(&w, &dir);
+    dropped(&w, &dir, &["a"]);
+    w.ui.state.borrow_mut().sides.entry(1).or_default().path = dir.at("left");
+    w.ui.drop_to(1);
+    assert!(w.ui.core.transfers.jobs().is_empty());
+    assert!(toasts(&w).iter().any(|t| t.contains("another folder now")), "{:?}", toasts(&w));
+}
+
+#[test]
+fn a_folder_dropped_into_itself_is_refused_before_anything_starts() {
+    let w = world();
+    let dir = Folder::new();
+    two_sides(&w, &dir);
+    std::fs::create_dir_all(dir.0.join("left/inner")).unwrap();
+    w.ui.state.borrow_mut().sides.entry(0).or_default().path = dir.at("left/inner");
+    w.ui.state.borrow_mut().drop_side = Some(0);
+    w.ui.state.borrow_mut().drop_batch = vec![dir.0.join("left")];
+    w.ui.drop_done();
+    // Given time to be made, nothing is.
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    assert!(w.ui.core.transfers.jobs().is_empty());
+}
+
+#[test]
+fn a_side_still_opening_or_without_a_folder_is_not_dropped_on() {
+    let w = world();
+    let dir = Folder::new();
+    two_sides(&w, &dir);
+    w.ui.state.borrow_mut().sides.entry(1).or_default().busy = true;
+    w.ui.state.borrow_mut().drop_side = Some(1);
+    w.ui.state.borrow_mut().drop_batch = vec![dir.0.join("a")];
+    w.ui.drop_done();
+    assert!(w.ui.core.transfers.jobs().is_empty());
+    assert!(toasts(&w).iter().any(|t| t.contains("still opening its folder")), "{:?}", toasts(&w));
+    // With the side unknown, only the side that is ready is offered.
+    dropped(&w, &dir, &["a"]);
+    assert_eq!(menu(&w).len(), 1);
+    assert!(menu(&w)[0].starts_with("Left: "), "{:?}", menu(&w));
+    // Neither ready: it says so, and asks nothing.
+    w.ui.state.borrow_mut().drop_offer = None;
+    w.ui.api().set_menu(Default::default());
+    w.ui.state.borrow_mut().sides.entry(0).or_default().path = String::new();
+    dropped(&w, &dir, &["a"]);
+    assert!(menu(&w).is_empty());
+    assert!(w.ui.core.transfers.jobs().is_empty());
+}
+
+/// Copies that wait on a question, so they never end by themselves.
+fn waiting(w: &World, dir: &Folder, n: usize) -> Vec<JobId> {
+    let ui = &w.ui;
+    let ids: Vec<JobId> = (0..n)
+        .map(|i| {
+            std::fs::write(dir.0.join(format!("left/f{i}")), "new").unwrap();
+            std::fs::write(dir.0.join(format!("right/f{i}")), "old").unwrap();
+            ui.core.transfers.add(TransferRequest {
+                from: ui.core.local_files(),
+                from_path: dir.at(&format!("left/f{i}")),
+                to: ui.core.local_files(),
+                to_path: dir.at(&format!("right/f{i}")),
+                policy: ConflictPolicy::Ask,
+                preserve_dates: false,
+            })
+        })
+        .collect();
+    for id in &ids {
+        super::wait_until(|| {
+            ui.core.transfers.status(*id).is_ok_and(|s| s.state == JobState::AwaitingConflictResolution)
+        });
+    }
+    ids
+}
+
+#[test]
+fn stop_all_asks_first_then_stops_every_transfer_and_keeps_the_files() {
+    let w = world();
+    let dir = Folder::new();
+    let ids = waiting(&w, &dir, 3);
+    let a = w.ui.app.global::<Api>();
+    w.ui.refresh_jobs();
+    assert_eq!(a.get_jobs_going(), 3);
+    w.ui.jobs_all("stop-all");
+    assert_eq!(a.get_prompt_title(), "Stop every transfer?");
+    w.ui.prompt_done(false);
+    assert!(ids.iter().all(|id| !w.ui.core.transfers.status(*id).unwrap().state.is_over()), "no means no");
+    w.ui.jobs_all("stop-all");
+    w.ui.prompt_done(true);
+    for id in &ids {
+        super::wait_until(|| w.ui.core.transfers.status(*id).unwrap().state == JobState::Cancelled);
+    }
+    w.ui.refresh_jobs();
+    assert_eq!((a.get_jobs_going(), a.get_jobs_failed()), (0, 3));
+    assert_eq!(std::fs::read_to_string(dir.0.join("right/f0")).unwrap(), "old", "what was there stays");
+    let row = a.get_jobs().row_data(0).unwrap();
+    assert_eq!((row.status.as_str(), row.state), ("Stopped before the end", 2));
+    w.ui.go("files");
+    assert!(!labelled(&w.ui, "Try all again").is_empty());
+}
+
+#[test]
+fn a_paused_transfer_lets_the_next_one_finish_and_each_row_says_which() {
+    let w = world();
+    let dir = Folder::new();
+    w.ui.core.transfers.set_parallel(1);
+    let ids = waiting(&w, &dir, 1);
+    std::fs::write(dir.0.join("left/g"), "g").unwrap();
+    let next = w.ui.core.transfers.add(TransferRequest {
+        from: w.ui.core.local_files(),
+        from_path: dir.at("left/g"),
+        to: w.ui.core.local_files(),
+        to_path: dir.at("right/g"),
+        policy: ConflictPolicy::Overwrite,
+        preserve_dates: false,
+    });
+    w.ui.core.transfers.pause(ids[0]).unwrap();
+    super::wait_until(|| w.ui.core.transfers.status(next).unwrap().state.is_over());
+    w.ui.refresh_jobs();
+    let rows = w.ui.app.global::<Api>().get_jobs();
+    let done = rows.iter().find(|r| crate::ui::big(r.id) == Some(next)).unwrap();
+    assert_eq!((done.status.as_str(), done.state), ("Finished", 1));
+    let paused = rows.iter().find(|r| crate::ui::big(r.id) == Some(ids[0])).unwrap();
+    assert_eq!(paused.state, 3);
+    w.ui.core.transfers.close();
+}
+
+/// The organisation sets the checking of copies; everything else about transfers is the person's.
+struct Checking;
+impl shellglow_policy::Source for Checking {
+    fn read(
+        &self,
+        layer: shellglow_policy::Layer,
+    ) -> std::collections::BTreeMap<String, shellglow_policy::RawValue> {
+        if layer != shellglow_policy::Layer::MachineManaged {
+            return Default::default();
+        }
+        [("transfer.minimum_verification".to_string(), shellglow_policy::RawValue::Str("always".into()))]
+            .into()
+    }
+}
+
+fn transfer_settings(w: &World) -> Vec<crate::SettingRow> {
+    w.ui.open_settings("File transfer");
+    w.ui.refresh_settings();
+    w.ui.api().get_settings().iter().collect()
+}
+
+#[test]
+fn limits_checking_and_keeping_are_the_person_s_settings_until_the_organisation_sets_them() {
+    use shellglow_core::transfer::verify::VerifyPolicy;
+    let w = world();
+    let rows = transfer_settings(&w);
+    let titles: Vec<String> = rows.iter().map(|r| r.title.to_string()).collect();
+    for wanted in [
+        "Keep transfers across restarts",
+        "Days to keep the transfer history",
+        "Parallel transfers for each server",
+        "Speed limit for all transfers (KiB/s)",
+        "Speed limit for uploads (KiB/s)",
+        "Speed limit for downloads (KiB/s)",
+        "Speed limit for each server (KiB/s)",
+        "Check copied files",
+        "Automatic retries",
+    ] {
+        assert!(titles.iter().any(|t| t == wanted), "{wanted} in {titles:?}");
+    }
+    assert!(rows.iter().all(|r| !r.locked));
+    // What is set reaches the queue at once.
+    w.ui.set_setting("transfer.bandwidth_kib", "512");
+    w.ui.set_setting("transfer.max_per_host", "2");
+    w.ui.set_setting("transfer.minimum_verification", "when_supported");
+    let p = w.ui.core.transfers.policy();
+    assert_eq!((p.bandwidth.total, p.max_per_host), (512 * 1024, 2));
+    assert_eq!(p.minimum_verification, VerifyPolicy::WhenSupported);
+    assert_eq!(w.ui.core.settings.int("transfer.bandwidth_kib"), 512, "and is kept");
+}
+
+#[test]
+fn the_organisation_s_checking_of_copies_is_shown_locked_and_wins() {
+    use shellglow_core::transfer::verify::VerifyPolicy;
+    let w = super::world_with(shellglow_policy::Policy::load(&Checking));
+    let rows = transfer_settings(&w);
+    let check = rows.iter().find(|r| r.key == "transfer.minimum_verification").unwrap();
+    assert!(check.locked);
+    assert!(
+        w.ui.core
+            .settings
+            .set("transfer.minimum_verification", shellglow_policy::Value::Str("never".into()))
+            .is_err()
+    );
+    assert_eq!(w.ui.core.transfers.policy().minimum_verification, VerifyPolicy::Always);
+    assert!(!rows.iter().find(|r| r.key == "transfer.bandwidth_kib").unwrap().locked);
+}

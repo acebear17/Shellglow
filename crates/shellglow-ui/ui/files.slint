@@ -21,15 +21,18 @@ export component Side inherits Rectangle {
     in property <int> which;
     property <bool> dock: which == 2;
     property <bool> picker: which == 3;
+    // Files from another program are over this side, and would be copied into the folder it shows.
+    property <bool> target: Api.dropping && !dock && !picker && Api.page == "files" && Api.drop-side == which;
     background: Theme.panel;
     border-radius: dock ? 0px : Theme.r2;
-    border-width: dock ? 0px : 1px;
-    border-color: Theme.line;
+    border-width: target ? Theme.edge-strong : dock ? 0px : 1px;
+    border-color: target ? Theme.accent : Theme.line;
     clip: true;
     // Columns drop out as the side narrows, measured in the same scaled units as the columns themselves.
     property <length> w-date: root.width > 520px * Theme.scale ? 132px * Theme.scale : 0px;
     property <length> w-size: 78px * Theme.scale;
-    property <length> w-mode: root.width > 640px * Theme.scale ? 92px * Theme.scale : 0px;
+    // Only where the place has permissions: S3, WebDAV and Windows folders have none.
+    property <length> w-mode: root.data.modes && root.width > 640px * Theme.scale ? 92px * Theme.scale : 0px;
     property <length> w-name: max(root.width - w-date - w-size - w-mode - 12px, 60px * Theme.scale);
     property <length> tall: 30px * Theme.scale;
     VerticalLayout {
@@ -169,6 +172,15 @@ export component Side inherits Rectangle {
             }
         }
     }
+    if root.target : Rectangle {
+        y: parent.height - self.height - Theme.s3;
+        x: Theme.s3;
+        width: parent.width - 2 * Theme.s3;
+        height: drop-words.preferred-height + 2 * Theme.s2;
+        border-radius: Theme.r1;
+        background: Theme.accent;
+        drop-words := Label { x: Theme.s2; width: parent.width - 2 * Theme.s2; text: @tr("Drop to copy into {}", root.data.path); color: Theme.on-accent; wrap: word-wrap; horizontal-alignment: center; }
+    }
 }
 
 // How far a transfer is. Its state is also in words beside it.
@@ -178,7 +190,7 @@ component Bar inherits Rectangle {
     height: 6px * Theme.scale;
     border-radius: self.height / 2;
     background: Theme.press;
-    Rectangle { x: 0; height: 100%; border-radius: parent.border-radius; width: parent.width * clamp(root.part, 0, 1); background: root.state == 1 ? Theme.good : root.state == 2 ? Theme.bad : Theme.accent; animate width { duration: Theme.m-press; } }
+    Rectangle { x: 0; height: 100%; border-radius: parent.border-radius; width: parent.width * clamp(root.part, 0, 1); background: root.state == 1 ? Theme.good : root.state == 2 ? Theme.bad : root.state == 5 ? Theme.soft : Theme.accent; animate width { duration: Theme.m-press; } }
 }
 
 // The transfers and what can be done with each: on the Files page, and (`compact`) in the terminal's file pane.
@@ -194,14 +206,23 @@ export component JobList inherits Flickable {
         width: root.width;
         height: self.preferred-height;
         alignment: start;
-        // Every row that finished well at once, in words, apart from the ✕ of each row.
-        if Api.jobs-done > 0 : HorizontalLayout {
+        // What every transfer is asked at once. Clear completed takes the rows that finished well, apart from the
+        // ✕ of each row; Stop all asks first.
+        HorizontalLayout {
             alignment: end;
+            padding-left: Theme.s3;
             padding-right: Theme.s2;
-            Button { height: Theme.h1; quiet: true; text: @tr("Clear completed"); clicked => { Api.job(-1, "clear-done"); } }
+            spacing: Theme.s1;
+            if !root.compact : Label { horizontal-stretch: 1; vertical-alignment: center; text: @tr("Transfers"); font-size: Theme.t-small; font-weight: 600; color: Theme.soft; }
+            if Api.jobs-going > 0 : Button { height: Theme.h1; quiet: true; text: @tr("Pause all"); clicked => { Api.jobs-all("pause-all"); } }
+            if Api.jobs-paused > 0 : Button { height: Theme.h1; quiet: true; text: @tr("Go on with all"); clicked => { Api.jobs-all("resume-all"); } }
+            if Api.jobs-failed > 0 : Button { height: Theme.h1; quiet: true; text: @tr("Try all again"); clicked => { Api.jobs-all("retry-failed"); } }
+            if Api.jobs-going + Api.jobs-paused > 0 : Button { height: Theme.h1; quiet: true; text: @tr("Stop all"); clicked => { Api.jobs-all("stop-all"); } }
+            if Api.jobs-done > 0 : Button { height: Theme.h1; quiet: true; text: @tr("Clear completed"); clicked => { Api.job(-1, "clear-done"); } }
+            if !root.compact : Button { height: Theme.h1; quiet: true; text: @tr("History"); clicked => { Api.transfer-history-show(true); } }
         }
         for j[i] in Api.jobs : Rectangle {
-            property <bool> told: j.state == 2 || j.state == 4;
+            property <bool> told: j.state == 2 || j.state == 3 || j.state == 4;
             height: !self.told ? root.row-h : max(root.row-h, said.preferred-height + 22px * Theme.scale + Theme.s1 * 3)
                 + (j.asks > 0 ? Theme.h1 + Theme.s1 : 0px) + (j.asks == 1 && j.many ? Theme.h1 + Theme.s1 : 0px);
             width: 100%;
@@ -209,7 +230,7 @@ export component JobList inherits Flickable {
                 self.y + self.height >= -root.content-y - root.row-h * 2
                 && self.y <= -root.content-y + max(root.height, 4 * root.row-h) + root.row-h * 2;
             // Only measured: how tall the words are.
-            said := Label { visible: false; accessible-role: none; width: root.words-w; text: parent.told ? j.detail : ""; font-size: Theme.t-small; wrap: word-wrap; }
+            said := Label { visible: false; accessible-role: none; width: root.words-w; text: parent.told ? j.status + "  ·  " + j.detail : ""; font-size: Theme.t-small; wrap: word-wrap; }
             if near : VerticalLayout {
                 width: 100%;
                 height: 100%;
@@ -224,8 +245,15 @@ export component JobList inherits Flickable {
                         horizontal-stretch: 1;
                         alignment: center;
                         spacing: Theme.s-hair;
-                        Label { text: j.title; font-size: root.compact ? Theme.t-small : Theme.t-body; }
-                        Label { text: j.detail; font-size: Theme.t-small; color: j.state == 2 ? Theme.bad : j.state == 4 ? Theme.text : Theme.soft; wrap: told ? word-wrap : no-wrap; }
+                        Label { text: j.title; font-size: root.compact ? Theme.t-small : Theme.t-body; overflow: elide; }
+                        // The state in words, then what there is to say about it.
+                        Label {
+                            text: j.detail == "" ? j.status : j.status + "  ·  " + j.detail;
+                            font-size: Theme.t-small;
+                            color: j.state == 2 ? Theme.bad : j.state == 4 ? Theme.text : Theme.soft;
+                            wrap: told ? word-wrap : no-wrap;
+                            overflow: elide;
+                        }
                     }
                     if !root.compact : VerticalLayout {
                         alignment: center;
@@ -237,12 +265,14 @@ export component JobList inherits Flickable {
                         HorizontalLayout {
                             spacing: Theme.s1;
                             alignment: end;
+                            if j.waiting : IconButton { icon: Icons.up; tip: @tr("Start next"); clicked => { Api.job(j.id, "first"); } }
                             if j.state == 0 : IconButton { icon: Icons.pause; tip: @tr("Pause"); clicked => { Api.job(j.id, "pause"); } }
-                            if j.state == 3 : IconButton { icon: Icons.play; tip: @tr("Go on"); clicked => { Api.job(j.id, "resume"); } }
+                            if j.anyway : Button { height: Theme.h1; text: @tr("Go on anyway…"); clicked => { Api.job(j.id, "anyway"); } }
+                            if j.state == 3 && !j.anyway : IconButton { icon: Icons.play; tip: @tr("Go on"); clicked => { Api.job(j.id, "resume"); } }
                             if j.state == 2 : IconButton { icon: Icons.refresh; tip: @tr("Try again"); clicked => { Api.job(j.id, "retry"); } }
                             // Over: takes this row off the list, and only it. Still going on: stops it.
-                            if j.state == 1 || j.state == 2 : IconButton { icon: Icons.close; tip: @tr("Remove from the list"); clicked => { Api.job(j.id, "remove"); } }
-                            if j.state != 1 && j.state != 2 : IconButton { icon: Icons.close; tip: @tr("Stop"); clicked => { Api.job(j.id, "cancel"); } }
+                            if j.state == 1 || j.state == 2 || j.state == 5 : IconButton { icon: Icons.close; tip: @tr("Remove from the list"); clicked => { Api.job(j.id, "remove"); } }
+                            if j.state != 1 && j.state != 2 && j.state != 5 : IconButton { icon: Icons.close; tip: @tr("Stop"); clicked => { Api.job(j.id, "cancel"); } }
                         }
                     }
                 }
@@ -252,13 +282,15 @@ export component JobList inherits Flickable {
                     alignment: end;
                     if j.asks == 1 || j.asks == 2 : Button { height: Theme.h1; text: @tr("Replace"); clicked => { Api.job(j.id, "overwrite"); } }
                     if j.asks == 4 : Button { height: Theme.h1; text: @tr("Start over"); clicked => { Api.job(j.id, "overwrite"); } }
-                    if j.asks != 4 : Button { height: Theme.h1; text: @tr("Keep both"); clicked => { Api.job(j.id, "keep-both"); } }
+                    Button { height: Theme.h1; text: @tr("Keep both"); clicked => { Api.job(j.id, "keep-both"); } }
                     Button { height: Theme.h1; quiet: true; text: @tr("Skip"); clicked => { Api.job(j.id, "skip"); } }
+                    Button { height: Theme.h1; quiet: true; text: @tr("Stop"); clicked => { Api.job(j.id, "cancel"); } }
                 }
                 if j.asks == 1 && j.many : HorizontalLayout {
                     spacing: Theme.s1;
                     alignment: end;
                     Button { height: Theme.h1; quiet: true; text: @tr("Replace all"); clicked => { Api.job(j.id, "overwrite-all"); } }
+                    Button { height: Theme.h1; quiet: true; text: @tr("Keep both for all"); clicked => { Api.job(j.id, "keep-both-all"); } }
                     Button { height: Theme.h1; quiet: true; text: @tr("Skip all"); clicked => { Api.job(j.id, "skip-all"); } }
                 }
                 if root.compact : Bar { part: j.part; state: j.state; }
@@ -324,17 +356,65 @@ export component EditList inherits Flickable {
     }
 }
 
+// The finished transfers kept on this computer, newest first, with a way to forget them.
+component History inherits Rectangle {
+    background: Theme.panel;
+    border-radius: Theme.r2;
+    border-width: Theme.edge;
+    border-color: Theme.line;
+    clip: true;
+    VerticalLayout {
+        padding: Theme.s-snug;
+        spacing: Theme.s1;
+        HorizontalLayout {
+            padding-left: Theme.s2;
+            spacing: Theme.s1;
+            Label { horizontal-stretch: 1; vertical-alignment: center; text: @tr("Transfer history"); font-size: Theme.t-small; font-weight: 600; color: Theme.soft; }
+            Field { width: 160px * Theme.scale; placeholder: @tr("Filter"); edited(t) => { Api.transfer-history-find(t); } }
+            Button { height: Theme.h1; quiet: true; enabled: Api.transfer-history.length > 0; text: @tr("Clear history"); clicked => { Api.transfer-history-clear(); } }
+            IconButton { icon: Icons.close; tip: @tr("Close history"); clicked => { Api.transfer-history-show(false); } }
+        }
+        if Api.transfer-history-note != "" : HorizontalLayout { padding-left: Theme.s2; Label { text: Api.transfer-history-note; color: Theme.soft; font-size: Theme.t-small; wrap: word-wrap; } }
+        Flickable {
+            vertical-stretch: 1;
+            content-height: rows.preferred-height;
+            rows := VerticalLayout {
+                width: parent.width;
+                alignment: start;
+                for h in Api.transfer-history : HorizontalLayout {
+                    padding-left: Theme.s2;
+                    padding-right: Theme.s2;
+                    padding-top: Theme.s-hair;
+                    padding-bottom: Theme.s-hair;
+                    VerticalLayout {
+                        spacing: Theme.s-hair;
+                        Label { text: h.title; overflow: elide; }
+                        Label { text: h.detail; font-size: Theme.t-small; color: h.state == 2 ? Theme.bad : Theme.soft; overflow: elide; }
+                    }
+                }
+            }
+        }
+    }
+}
+
 export component FilesPage inherits Rectangle {
+    // Where the right side starts in the window: a drop left of it is for the left side.
+    property <length> split: right-side.absolute-position.x;
+    changed split => { Api.files-split = self.split; }
+    init => { Api.files-split = self.split; }
     VerticalLayout {
         padding: Theme.s3;
         spacing: Theme.s3;
         if Api.sftp-off : Held { text: Words.off("sftp"); }
+        // The system doesn't say where the pointer is: once dropped, the person picks the side.
+        if Api.dropping && Api.drop-side < 0 : Held { text: @tr("Drop the files, then choose which side to copy them to."); }
         HorizontalLayout {
             spacing: Theme.s3;
             vertical-stretch: 1;
             Side { data <=> Api.left; which: 0; horizontal-stretch: 1; preferred-width: 100px; }
-            Side { data <=> Api.right; which: 1; horizontal-stretch: 1; preferred-width: 100px; }
+            right-side := Side { data <=> Api.right; which: 1; horizontal-stretch: 1; preferred-width: 100px; }
         }
+        if Api.transfer-history-open : History { height: 8 * Theme.h2; }
         if Api.edits.length > 0 : Rectangle {
             height: min(edit-list.full, 3 * Theme.h4 + Theme.h1) + 2 * Theme.s-snug;
             background: Theme.panel;
@@ -352,6 +432,11 @@ export component FilesPage inherits Rectangle {
             border-color: Theme.line;
             clip: true;
             list := JobList { y: Theme.s-snug; height: parent.height - 2 * Theme.s-snug; }
+        }
+        // With no transfers in the list, the history is still a click away.
+        if Api.jobs.length == 0 && !Api.transfer-history-open : HorizontalLayout {
+            alignment: end;
+            Button { height: Theme.h1; quiet: true; text: @tr("Transfer history"); clicked => { Api.transfer-history-show(true); } }
         }
     }
 }

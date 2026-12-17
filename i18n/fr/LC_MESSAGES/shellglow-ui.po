@@ -10148,3 +10148,355 @@ msgstr "Mise à l’échelle"
 msgctxt "HostSheet"
 msgid "Clipboard"
 msgstr "Presse-papiers"
+
+msgctxt "Words"
+msgid "{}. Trying again in {}."
+msgstr "{}. Nouvel essai dans {}."
+
+msgctxt "Words"
+msgid "Waiting its turn"
+msgstr "Attend son tour"
+
+msgctxt "Words"
+msgid "Looking at what to copy"
+msgstr "Examine ce qu'il faut copier"
+
+msgctxt "Words"
+msgid "Copying"
+msgstr "Copie en cours"
+
+msgctxt "Words"
+msgid "Checking the copy"
+msgstr "Vérification de la copie"
+
+msgctxt "Words"
+msgid "Putting the files in place"
+msgstr "Mise en place des fichiers"
+
+msgctxt "Words"
+msgid "Paused"
+msgstr "En pause"
+
+msgctxt "Words"
+msgid "Interrupted"
+msgstr "Interrompu"
+
+msgctxt "Words"
+msgid "Waiting for you to sign in"
+msgstr "Attend que vous vous connectiez"
+
+msgctxt "Words"
+msgid "Held by your organisation's policy"
+msgstr "Retenu par la stratégie de votre organisation"
+
+msgctxt "Words"
+msgid "Needs your answer"
+msgstr "Attend votre réponse"
+
+msgctxt "Words"
+msgid "{} left"
+msgstr "encore {}"
+
+msgctxt "Words"
+msgid "{} of {} files"
+msgstr "{} fichiers sur {}"
+
+msgctxt "Words"
+msgid "Press Go on to continue from where it stopped."
+msgstr "Reprendre continue là où elle s'est arrêtée."
+
+msgctxt "Words"
+msgid "Checked: the copy is the same (SHA-256)"
+msgstr "Vérifié : la copie est identique (SHA-256)"
+
+msgctxt "Words"
+msgid "Size checked"
+msgstr "Taille vérifiée"
+
+msgctxt "Words"
+msgid "{} didn't match when checked"
+msgstr "{} ne correspondait pas à la vérification"
+
+msgctxt "Words"
+msgid "{} couldn't be checked"
+msgstr "{} n'a pas pu être vérifié"
+
+msgctxt "Words"
+msgid "Go on anyway only if you know why the server changed."
+msgstr "Ne reprenez quand même que si vous savez pourquoi le serveur a changé."
+
+msgctxt "Words"
+msgid "This one: {}. Already there: {}."
+msgstr "Celui-ci : {}. Déjà présent : {}."
+
+msgctxt "Words"
+msgid "a folder"
+msgstr "un dossier"
+
+msgctxt "Words"
+msgid "Copying {} failed: {}"
+msgstr "La copie de {} a échoué : {}"
+
+msgctxt "Words"
+msgid "{n} transfer didn't finish before Shellglow closed. It waits on the Files page."
+msgid_plural "{n} transfers didn't finish before Shellglow closed. They wait on the Files page."
+msgstr[0] "{n} transfert ne s'est pas terminé avant la fermeture de Shellglow. Il attend sur la page Fichiers."
+msgstr[1] "{n} transferts ne se sont pas terminés avant la fermeture de Shellglow. Ils attendent sur la page Fichiers."
+
+msgctxt "Words"
+msgid "Show"
+msgstr "Afficher"
+
+msgctxt "Words"
+msgid "Stop every transfer?"
+msgstr "Arrêter tous les transferts ?"
+
+msgctxt "Words"
+msgid "Files that are only partly copied are removed. Files already copied stay."
+msgstr "Les fichiers copiés en partie sont supprimés. Les fichiers déjà copiés restent."
+
+msgctxt "Words"
+msgid "Stop all"
+msgstr "Tout arrêter"
+
+msgctxt "Words"
+msgid "Go on with this transfer anyway?"
+msgstr "Reprendre ce transfert quand même ?"
+
+msgctxt "Words"
+msgid "{}. Going on copies to or from it as it is now."
+msgstr "{}. Reprendre copie vers ou depuis celui-ci tel qu'il est maintenant."
+
+msgctxt "Words"
+msgid "Go on anyway"
+msgstr "Reprendre quand même"
+
+msgctxt "Words"
+msgid "Stop without removing the unfinished file?"
+msgstr "Arrêter sans supprimer le fichier inachevé ?"
+
+msgctxt "Words"
+msgid "What this transfer left unfinished couldn't be removed: {}. Stopping it leaves that file where it is."
+msgstr "Ce que ce transfert a laissé inachevé n'a pas pu être supprimé : {}. L'arrêter laisse ce fichier où il est."
+
+msgctxt "Words"
+msgid "Stop anyway"
+msgstr "Arrêter quand même"
+
+msgctxt "Words"
+msgid "Stopped. Unfinished files removed: {}"
+msgstr "Arrêté. Fichiers inachevés supprimés : {}"
+
+msgctxt "Words"
+msgid "Clear the transfer history?"
+msgstr "Effacer l'historique des transferts ?"
+
+msgctxt "Words"
+msgid "Shellglow forgets the finished transfers it keeps: their places, paths and sizes. The files stay, and nothing going on or waiting is stopped."
+msgstr "Shellglow oublie les transferts terminés qu'il conserve : leurs emplacements, chemins et tailles. Les fichiers restent, et rien de ce qui est en cours ou en attente n'est arrêté."
+
+msgctxt "Words"
+msgid "Transfer history cleared"
+msgstr "Historique des transferts effacé"
+
+msgctxt "Words"
+msgid "No finished transfers are kept yet."
+msgstr "Aucun transfert terminé n'est encore conservé."
+
+msgctxt "Words"
+msgid "Finished transfers aren't kept: Settings > File transfer says to keep them for 0 days."
+msgstr "Les transferts terminés ne sont pas conservés : Paramètres > Transfert de fichiers indique de les garder 0 jour."
+
+msgctxt "Words"
+msgid "Transfers aren't kept on this computer, so there is no history."
+msgstr "Les transferts ne sont pas conservés sur cet ordinateur, il n'y a donc pas d'historique."
+
+msgctxt "Words"
+msgid "No finished transfer matches."
+msgstr "Aucun transfert terminé ne correspond."
+
+msgctxt "Words"
+msgid "Left: {}"
+msgstr "Gauche : {}"
+
+msgctxt "Words"
+msgid "Right: {}"
+msgstr "Droite : {}"
+
+msgctxt "Words"
+msgid "Open a folder on that side first, then drop files on it."
+msgstr "Ouvrez d'abord un dossier de ce côté, puis déposez-y les fichiers."
+
+msgctxt "Words"
+msgid "{} is still opening its folder. Drop the files again once it shows."
+msgstr "{} ouvre encore son dossier. Déposez à nouveau les fichiers une fois qu'il s'affiche."
+
+msgctxt "Words"
+msgid "That side shows another folder now, so nothing was copied. Drop the files again."
+msgstr "Ce côté affiche maintenant un autre dossier, rien n'a donc été copié. Déposez à nouveau les fichiers."
+
+msgctxt "Words"
+msgid "{n} transfer that can't go on after a restart"
+msgid_plural "{n} transfers that can't go on after a restart"
+msgstr[0] "{n} transfert qui ne pourra pas reprendre après un redémarrage"
+msgstr[1] "{n} transferts qui ne pourront pas reprendre après un redémarrage"
+
+msgctxt "Words"
+msgid "Permissions of {} items"
+msgstr "Permissions de {} éléments"
+
+msgctxt "Words"
+msgid "Permissions are three or four digits from 0 to 7, such as 644 or 0755"
+msgstr "Les permissions sont trois ou quatre chiffres de 0 à 7, comme 644 ou 0755"
+
+msgctxt "Side"
+msgid "Drop to copy into {}"
+msgstr "Déposez pour copier dans {}"
+
+msgctxt "JobList"
+msgid "Transfers"
+msgstr "Transferts"
+
+msgctxt "JobList"
+msgid "Pause all"
+msgstr "Tout mettre en pause"
+
+msgctxt "JobList"
+msgid "Go on with all"
+msgstr "Tout reprendre"
+
+msgctxt "JobList"
+msgid "Try all again"
+msgstr "Tout réessayer"
+
+msgctxt "JobList"
+msgid "Stop all"
+msgstr "Tout arrêter"
+
+msgctxt "JobList"
+msgid "History"
+msgstr "Historique"
+
+msgctxt "JobList"
+msgid "Start next"
+msgstr "Démarrer ensuite"
+
+msgctxt "JobList"
+msgid "Go on anyway…"
+msgstr "Reprendre quand même…"
+
+msgctxt "JobList"
+msgid "Keep both for all"
+msgstr "Garder les deux pour tous"
+
+msgctxt "History"
+msgid "Transfer history"
+msgstr "Historique des transferts"
+
+msgctxt "History"
+msgid "Filter"
+msgstr "Filtrer"
+
+msgctxt "History"
+msgid "Clear history"
+msgstr "Effacer l'historique"
+
+msgctxt "History"
+msgid "Close history"
+msgstr "Fermer l'historique"
+
+msgctxt "FilesPage"
+msgid "Drop the files, then choose which side to copy them to."
+msgstr "Déposez les fichiers, puis choisissez de quel côté les copier."
+
+msgctxt "FilesPage"
+msgid "Transfer history"
+msgstr "Historique des transferts"
+
+msgctxt "SettingWords"
+msgid "Keep transfers across restarts"
+msgstr "Conserver les transferts entre les redémarrages"
+
+msgctxt "SettingWords"
+msgid "Keeps the transfer queue on this computer so unfinished transfers can go on after Shellglow restarts. Passwords are never kept."
+msgstr "Conserve la file des transferts sur cet ordinateur pour que les transferts inachevés puissent reprendre après le redémarrage de Shellglow. Les mots de passe ne sont jamais conservés."
+
+msgctxt "SettingWords"
+msgid "Days to keep the transfer history"
+msgstr "Jours de conservation de l'historique des transferts"
+
+msgctxt "SettingWords"
+msgid "How long finished transfers stay in the history. 0 keeps none."
+msgstr "Combien de temps les transferts terminés restent dans l'historique. 0 n'en garde aucun."
+
+msgctxt "SettingWords"
+msgid "Parallel transfers for each server"
+msgstr "Transferts simultanés par serveur"
+
+msgctxt "SettingWords"
+msgid "How many files are transferred at the same time with one server. 0 means no limit of its own."
+msgstr "Combien de fichiers sont transférés en même temps avec un serveur. 0 signifie aucune limite propre."
+
+msgctxt "SettingWords"
+msgid "Speed limit for all transfers (KiB/s)"
+msgstr "Limite de vitesse pour tous les transferts (Kio/s)"
+
+msgctxt "SettingWords"
+msgid "The most all transfers together may use. 0 means no limit."
+msgstr "Le maximum que tous les transferts ensemble peuvent utiliser. 0 signifie aucune limite."
+
+msgctxt "SettingWords"
+msgid "Speed limit for uploads (KiB/s)"
+msgstr "Limite de vitesse des envois (Kio/s)"
+
+msgctxt "SettingWords"
+msgid "The most all uploads together may use. 0 means no limit."
+msgstr "Le maximum que tous les envois ensemble peuvent utiliser. 0 signifie aucune limite."
+
+msgctxt "SettingWords"
+msgid "Speed limit for downloads (KiB/s)"
+msgstr "Limite de vitesse des téléchargements (Kio/s)"
+
+msgctxt "SettingWords"
+msgid "The most all downloads together may use. 0 means no limit."
+msgstr "Le maximum que tous les téléchargements ensemble peuvent utiliser. 0 signifie aucune limite."
+
+msgctxt "SettingWords"
+msgid "Speed limit for each server (KiB/s)"
+msgstr "Limite de vitesse par serveur (Kio/s)"
+
+msgctxt "SettingWords"
+msgid "The most the transfers with one server may use together. 0 means no limit."
+msgstr "Le maximum que les transferts avec un serveur peuvent utiliser ensemble. 0 signifie aucune limite."
+
+msgctxt "SettingWords"
+msgid "Check copied files"
+msgstr "Vérifier les fichiers copiés"
+
+msgctxt "SettingWords"
+msgid "The least checking every copied file gets. Always reads each copy back and compares its SHA-256; a file that cannot be checked counts as failed."
+msgstr "La vérification minimale de chaque fichier copié. Toujours relit chaque copie et compare son SHA-256 ; un fichier qui ne peut pas être vérifié compte comme un échec."
+
+msgctxt "SettingWords"
+msgid "Only when asked"
+msgstr "Seulement sur demande"
+
+msgctxt "SettingWords"
+msgid "When the server allows it"
+msgstr "Quand le serveur le permet"
+
+msgctxt "SettingWords"
+msgid "Automatic retries"
+msgstr "Nouvelles tentatives automatiques"
+
+msgctxt "SettingWords"
+msgid "How many times a transfer that failed because of the connection is tried again, waiting longer each time. 0 never retries."
+msgstr "Combien de fois un transfert qui a échoué à cause de la connexion est réessayé, en attendant plus longtemps à chaque fois. 0 ne réessaie jamais."
+
+msgctxt "Words"
+msgid "Finished"
+msgstr "Terminé"
+
+msgctxt "Words"
+msgid "Stopped before the end"
+msgstr "Arrêté avant la fin"

@@ -306,8 +306,63 @@ pub fn fill(ui: &Rc<Ui>) {
             ui.resize_pane(shellglow_core::workspace::Toward::Right);
             ui.grow_pane(1.0);
         }
+        "transfers" | "transfers-history" | "transfers-drop" => transfers(ui, &page),
         p => ui.go(p),
     }
+}
+
+/// The Files page with transfers of this computer in each state: one asking about a file already there, one paused,
+/// one that failed and one finished. Made-up files in a folder of their own, gone when the computer cleans it.
+fn transfers(ui: &Rc<Ui>, page: &str) {
+    use shellglow_core::transfer::queue::{ConflictPolicy, TransferRequest};
+    let dir = std::env::temp_dir().join(format!("shellglow-demo-{}", std::process::id()));
+    let at = |p: &str| dir.join(p).to_string_lossy().replace('\\', "/");
+    for (path, text) in [
+        ("releases/report.pdf", "the new report, longer"),
+        ("backup/report.pdf", "the old one"),
+        ("releases/site.tar", "site"),
+        ("releases/logo.png", "logo"),
+    ] {
+        let file = dir.join(path);
+        if let Some(folder) = file.parent() {
+            let _ = std::fs::create_dir_all(folder);
+        }
+        let _ = std::fs::write(file, text);
+    }
+    let here = ui.core.local_files();
+    let add = |name: &str, policy| {
+        ui.core.transfers.add(TransferRequest {
+            from: here.clone(),
+            from_path: at(&format!("releases/{name}")),
+            to: here.clone(),
+            to_path: at(&format!("backup/{name}")),
+            policy,
+            preserve_dates: true,
+        })
+    };
+    add("logo.png", ConflictPolicy::Overwrite);
+    add("notes.md", ConflictPolicy::Overwrite);
+    let paused = add("site.tar", ConflictPolicy::Overwrite);
+    let _ = ui.core.transfers.pause(paused);
+    add("report.pdf", ConflictPolicy::Ask);
+    ui.go("files");
+    for (which, folder) in [(0, "releases"), (1, "backup")] {
+        ui.file_go(which, &at(folder));
+    }
+    let page = page.to_string();
+    slint::Timer::single_shot(std::time::Duration::from_millis(600), move || {
+        crate::ui::with_ui(|ui| {
+            ui.refresh_jobs();
+            match page.as_str() {
+                "transfers-history" => ui.history_show(true),
+                "transfers-drop" => {
+                    ui.api().set_dropping(true);
+                    ui.api().set_drop_side(1);
+                }
+                _ => {}
+            }
+        });
+    });
 }
 
 /// Files for screenshots of the production comparison and import actions.
