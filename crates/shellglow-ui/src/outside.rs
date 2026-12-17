@@ -31,7 +31,13 @@ pub fn set_secret_clipboard(text: &str, for_how_long: std::time::Duration) -> bo
             use arboard::SetExtWindows;
             c.set().exclude_from_history().exclude_from_cloud().exclude_from_monitoring().text(text)
         }
-        #[cfg(not(windows))]
+        // The mark KDE's and others' clipboard histories leave out.
+        #[cfg(target_os = "linux")]
+        {
+            use arboard::SetExtLinux;
+            c.set().exclude_from_history().text(text)
+        }
+        #[cfg(not(any(windows, target_os = "linux")))]
         c.set_text(text)
     })
     .is_some();
@@ -73,12 +79,19 @@ pub async fn pick_file() -> Option<PathBuf> {
 pub async fn pick_kind(name: &str, kinds: &[&str]) -> Option<PathBuf> {
     let _one = Picking::begin()?;
     let mut d = rfd::AsyncFileDialog::new();
-    // On Linux and macOS a filter for any file becomes `*.*`, which hides files without a dot in their name
-    // (a key file often has none): there, every file is shown instead.
-    if !kinds.is_empty() && cfg!(windows) {
+    if !kinds.is_empty() && any_file_can_be_shown().await {
         d = d.add_filter(name, kinds).add_filter("*", &["*"]);
     }
     d.pick_file().await.map(|f| f.path().to_path_buf())
+}
+/// Whether a picker here has a filter that really shows any file. Outside Windows and the Linux desktop portal it
+/// becomes `*.*`, which hides files without a dot in their name (a key file often has none): there, every file is
+/// shown instead.
+async fn any_file_can_be_shown() -> bool {
+    #[cfg(target_os = "linux")]
+    return tokio::task::spawn_blocking(shellglow_osbind::portal_picks_files).await.unwrap_or(false);
+    #[cfg(not(target_os = "linux"))]
+    return cfg!(windows);
 }
 pub async fn pick_folder() -> Option<PathBuf> {
     let _one = Picking::begin()?;

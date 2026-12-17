@@ -150,7 +150,7 @@ Quando inicia o Shellglow e a última sessão tinha separadores abertos, a pági
 
 ## A área de notificação e fechar {#start-tray}
 
-No Windows, o Shellglow põe um ícone na área de notificação, junto ao relógio. Clique nele para voltar a mostrar a janela. Clique com o botão direito para ver um menu:
+O Shellglow põe um ícone na área de notificação, junto ao relógio. Clique nele para voltar a mostrar a janela. Clique com o botão direito para ver um menu:
 
 - **Mostrar o Shellglow**
 - **Novo terminal**
@@ -169,6 +169,6 @@ Quando só restam transferências, **Fechar quando as transferências terminarem
 
 Se a pergunta inclui terminais e ambientes de trabalho remotos depende de **Confirmar antes de fechar uma sessão em curso** e **Perguntar antes de fechar um ambiente de trabalho ligado** nas [Definições](#settings). As transferências e as edições por enviar são sempre incluídas.
 
-No Linux ainda não há ícone na área de notificação, por isso fechar a janela termina o Shellglow.
+No Linux, o ambiente de trabalho tem de ter uma área de notificação. O KDE Plasma, o Cinnamon, o Xfce e o Ubuntu têm uma; noutros ambientes GNOME, instale e ative a extensão **AppIndicator and KStatusNotifierItem Support**. Sem área de notificação, fechar a janela termina o Shellglow.
 
 @index: área de notificação; ícone; fechar; sair; continuar em segundo plano; minimizar para a área de notificação

@@ -150,7 +150,7 @@ Wenn Sie Shellglow starten und in Ihrer letzten Sitzung Tabs geöffnet waren, st
 
 ## Infobereich und Schließen {#start-tray}
 
-Unter Windows legt Shellglow ein Symbol in den Infobereich neben der Uhr. Klicken Sie darauf, um das Fenster zurückzuholen. Klicken Sie mit der rechten Maustaste darauf, um ein Menü zu öffnen:
+Shellglow legt ein Symbol in den Infobereich neben der Uhr. Klicken Sie darauf, um das Fenster zurückzuholen. Klicken Sie mit der rechten Maustaste darauf, um ein Menü zu öffnen:
 
 - **Shellglow anzeigen**
 - **Neues Terminal**
@@ -169,6 +169,6 @@ Wenn nur noch Übertragungen laufen, hält **Schließen, wenn die Übertragungen
 
 Ob nach Terminals und Remote-Desktops gefragt wird, richtet sich nach **Vor dem Schließen einer laufenden Sitzung bestätigen** und **Vor dem Schließen eines verbundenen Desktops fragen** in den [Einstellungen](#settings). Nach Übertragungen und nicht zurückgesendeten Bearbeitungen wird immer gefragt.
 
-Unter Linux gibt es noch kein Symbol im Infobereich, daher beendet das Schließen des Fensters Shellglow.
+Unter Linux muss der Desktop einen Infobereich haben. KDE Plasma, Cinnamon, Xfce und Ubuntu haben einen; auf anderen GNOME-Desktops installieren und aktivieren Sie die Erweiterung **AppIndicator and KStatusNotifierItem Support**. Ohne Infobereich beendet das Schließen des Fensters Shellglow.
 
 @index: Infobereich; Taskleiste; Symbol im Infobereich; schließen; beenden; im Hintergrund weiterlaufen; in den Infobereich minimieren

@@ -4,17 +4,17 @@
 set -eu
 case "$1" in
     arch)
-        pacman -Syu --noconfirm base-devel git rustup fontconfig ttf-dejavu libxkbcommon libxkbcommon-x11 wayland libx11 libxcursor libxi xorg-server-xvfb
+        pacman -Syu --noconfirm base-devel git rustup fontconfig ttf-dejavu libxkbcommon libxkbcommon-x11 wayland libx11 libxcursor libxi xorg-server-xvfb dbus
         rm -f /var/cache/pacman/pkg/*.pkg.tar.*
         ;;
     debian)
         apt-get update
-        apt-get install -y build-essential curl git pkg-config libfontconfig1-dev libxkbcommon-dev libxkbcommon-x11-0 libwayland-client0 libx11-6 libx11-xcb1 libxcursor1 libxi6 xvfb
+        apt-get install -y build-essential curl git pkg-config libfontconfig1-dev libxkbcommon-dev libxkbcommon-x11-0 libwayland-client0 libx11-6 libx11-xcb1 libxcursor1 libxi6 xvfb dbus
         apt-get clean
         rm -rf /var/lib/apt/lists/*
         ;;
     fedora)
-        dnf install -y tar gcc gcc-c++ make curl git pkgconf fontconfig-devel libxkbcommon-devel libxkbcommon-x11 libwayland-client libX11 libX11-xcb libXcursor libXi xorg-x11-server-Xvfb
+        dnf install -y tar gcc gcc-c++ make curl git pkgconf fontconfig-devel libxkbcommon-devel libxkbcommon-x11 libwayland-client libX11 libX11-xcb libXcursor libXi xorg-x11-server-Xvfb dbus-daemon
         dnf clean all
         ;;
     *) exit 1 ;;

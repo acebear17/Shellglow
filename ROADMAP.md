@@ -10,7 +10,6 @@ What Shellglow doesn't do yet, what it offers in the meantime, and what each ite
 | **A native Bitwarden client** | Shellglow drives `bw` | A Rust client for Bitwarden's identity and sync API and its vault encryption |
 | **Code signing** | The Windows installer is unsigned, so Windows warns when it is opened. Updates are checked against published hashes (ADR 0019) | A code-signing certificate, chosen in its own ADR |
 | **`security.txt` on the website** | Security reports go through the repository's Security tab (SECURITY.md). There is no website yet | The website, serving `/.well-known/security.txt` (RFC 9116) that points to the Security tab and SECURITY.md, with an `Expires` date renewed each year |
-| **Tray icon on Linux** | The tray icon is Windows only (ADR 0014) | StatusNotifierItem support, tried on the supported desktops |
 | **Online status through jump hosts** | Hosts behind a jump host or proxy show as unknown (ADR 0028) | Checking them through the jump host |
 | **Lua scripts** | Nothing in Shellglow runs them yet, and the Scripting policies have no effect (ADR 0049) | Starting the engine in the app, its screens, and the worker program in the installers ([what is left](docs/scripting/implementation-plan.md#left-to-do)) |
 | **The built-in text editor and comparison** | Files open in the editor installed on the computer. The new editor only runs in its demo (ADR 0055, proposed) | Accepting ADR 0055, and using it for remote files, snippets and scripts ([how it is embedded](docs/editor/embedding.md)) |
