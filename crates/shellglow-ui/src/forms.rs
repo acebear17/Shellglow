@@ -473,6 +473,21 @@ impl Ui {
         a.set_sheet_turn(turn);
     }
 
+    /// Choose the folder local shells start in with the system's own window.
+    pub fn form_folder_pick(self: &Rc<Self>) {
+        self.spawn(crate::outside::pick_folder(), |ui, p| {
+            if let Some(p) = p {
+                ui.form_folder_put(&p.to_string_lossy());
+            }
+        });
+    }
+    pub(crate) fn form_folder_put(&self, folder: &str) {
+        let a = self.api();
+        let mut f = a.get_form();
+        f.local_folder = folder.into();
+        a.set_form(f);
+    }
+
     /// Another folder was picked in the form: the X11 choices show what it gives. One the person changed stays,
     /// also once a folder picked in between happened to give the same.
     pub fn form_group_picked(&self, group: i32) {

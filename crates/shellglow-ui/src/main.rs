@@ -1080,6 +1080,8 @@ fn wire(a: Api<'_>, win: u32) {
         on_compare_pick => |ui, n, folders| ui.compare_pick(n, folders);
         on_compare_choose => |ui| ui.compare_choose();
         on_tool_folder_pick => |ui| ui.tool_folder_pick();
+        on_setting_folder_pick => |ui, key| ui.setting_folder_pick(&key);
+        on_form_folder_pick => |ui| ui.form_folder_pick();
         on_server_copy_key => |ui, id| ui.server_copy_key(&id);
         on_server_toggle => |ui, id| ui.server_toggle(&id);
         on_server_enable => |ui, id, on| ui.server_enable(&id, on);

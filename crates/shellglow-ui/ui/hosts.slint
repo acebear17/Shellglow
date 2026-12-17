@@ -509,7 +509,7 @@ export component HostSheet inherits Rectangle {
                         if root.p != 13 && root.p != 9 && root.p != 15 && root.p != 16 && root.p != 17 : Field { width: 84px * Theme.scale; label: @tr("Port"); placeholder: Api.default-ports[root.p]; text <=> Api.form.port; accepted => { Api.save-form(); } }
                     }
                     if root.p == 5 : Field { label: @tr("Program"); text <=> Api.form.address; placeholder: @tr("Default shell"); accepted => { Api.save-form(); } }
-                    if root.p == 5 && !Api.form.is-group : Field { label: @tr("Start in folder"); text <=> Api.form.local-folder; placeholder: Api.form-hints.local-folder; accepted => { Api.save-form(); } }
+                    if root.p == 5 && !Api.form.is-group : Field { label: @tr("Start in folder"); text <=> Api.form.local-folder; placeholder: Api.form-hints.local-folder; folder: true; browse => { Api.form-folder-pick(); } accepted => { Api.save-form(); } }
                     if root.p == 6 : Choice { label: @tr("Distribution"); options: Api.wsl-names; index <=> Api.form.distro; }
                     if root.p == 14 : Field { label: @tr("File, folder or link"); text <=> Api.form.address; problem: root.said(""); accepted => { Api.save-form(); } }
                     if root.p == 4 : HorizontalLayout {
@@ -652,7 +652,7 @@ export component HostSheet inherits Rectangle {
                         open <=> root.files-open;
                         Field { label: @tr("Open in this folder on the server"); text <=> Api.form.remote-folder; placeholder: Api.form-hints.remote-folder; problem: root.said("remote-folder"); accepted => { Api.save-form(); } }
                         if root.p == 0 || Api.form.is-group : Own { label: @tr("Follow the terminal's folder"); hint: Api.form-hints.follow; options: [Words.say("on", "", ""), Words.say("off", "", "")]; index <=> Api.form.follow; }
-                        if Api.form.is-group : Field { label: @tr("Local shells start in folder"); text <=> Api.form.local-folder; placeholder: Api.form-hints.local-folder; accepted => { Api.save-form(); } }
+                        if Api.form.is-group : Field { label: @tr("Local shells start in folder"); text <=> Api.form.local-folder; placeholder: Api.form-hints.local-folder; folder: true; browse => { Api.form-folder-pick(); } accepted => { Api.save-form(); } }
                     }
                     if !Api.form.is-group : Section {
                         title: @tr("Notes and colour");

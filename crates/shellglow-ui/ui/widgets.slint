@@ -344,10 +344,13 @@ export component Field inherits Rectangle {
     in property <string> placeholder;
     in property <string> problem;
     in property <bool> secret;
+    // A folder on this computer: a button in the box opens the system's window to choose one.
+    in property <bool> folder;
     in property <bool> enabled: true;
     in property <bool> mono;
     in property <image> icon;
     in-out property <string> text;
+    callback browse();
     out property <bool> has-focus: input.has-focus;
     // The room its label takes above the box, for what sits beside the box to line up with it.
     out property <length> label-room: label != "" ? 20px * Theme.scale : 0px;
@@ -395,7 +398,7 @@ export component Field inherits Rectangle {
         input := TextInput {
             accessible-role: none;
             x: root.icon.width > 0 ? 32px * Theme.scale : 10px;
-            width: parent.width - self.x - (root.secret ? 36px * Theme.scale : 10px);
+            width: parent.width - self.x - (root.secret || root.folder ? 36px * Theme.scale : 10px);
             height: 100%;
             vertical-alignment: center;
             single-line: true;
@@ -446,6 +449,15 @@ export component Field inherits Rectangle {
                     else { Tip.hide(root.peek-tip); }
                 }
             }
+        }
+        if root.folder && !root.secret : IconButton {
+            x: parent.width - self.width - 3px;
+            y: (parent.height - self.height) / 2;
+            icon: Icons.folder;
+            tip: @tr("Browse");
+            name: root.accessible-label + ": " + @tr("Browse");
+            enabled: root.enabled;
+            clicked => { root.browse(); }
         }
     }
     // Always there, so a screen reader says a problem as soon as it appears.

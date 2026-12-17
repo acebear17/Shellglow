@@ -58,8 +58,8 @@ export struct SettingNavRow { heading: bool, label: string, page: int }
 export struct ShortcutRow { id: string, heading: bool, title: string, detail: string, keys: string, state: string, changed: bool, managed: bool }
 // A policy value as About → Policies lists it (ADR 0004 M8).
 export struct PolicyRow { key: string, value: string, source: string, status: string, ok: bool }
-export struct SettingRow { key: string, title: string, note: string, kind: int, on: bool, text: string, options: [string], picked: [bool], colors: [color], index: int, locked: bool, idle: bool, from: string, action: string, free-action: bool, advice: string, advised: bool }
-// kind: 0 switch, 1 number, 2 text, 3 choice, 4 list, 5 a button only, 6 any of a few (picked says which), 7 a colour (colors beside options, the first the theme's own; index -1 is one typed; only the organisation's when locked). action: the words of a button beside a switch, if it has one.
+export struct SettingRow { key: string, title: string, note: string, kind: int, folder: bool, on: bool, text: string, options: [string], picked: [bool], colors: [color], index: int, locked: bool, idle: bool, from: string, action: string, free-action: bool, advice: string, advised: bool }
+// kind: 0 switch, 1 number, 2 text, 3 choice, 4 list, 5 a button only, 6 any of a few (picked says which), 7 a colour (colors beside options, the first the theme's own; index -1 is one typed; only the organisation's when locked). folder: text or a list of folders on this computer, with a button to choose one. action: the words of a button beside a switch, if it has one.
 // idle: greyed because another setting makes it mean nothing (the PIN's hours while it never expires); not the organisation's.
 // free-action: locked fixes only the switch; the button and the note stay the person's (a manager the organisation turned on).
 // advice: what the organisation recommends for it, or that the system asks for it, in words; advised: the person chose otherwise, and can go back to it.
@@ -564,6 +564,9 @@ export global Api {
     // The folder a file tool (duplicated files, find in files) looks in, picked with the system's window.
     in-out property <string> tool-folder;
     callback tool-folder-pick();
+    // A folder chosen with the system's window: put in a folder setting (added to a list), or in the host form.
+    callback setting-folder-pick(string);
+    callback form-folder-pick();
     in-out property <ServerForm> server-form;
     // The stratum the NTP server gives when none is typed (core's NTP_STRATUM).
     in property <string> ntp-stratum;

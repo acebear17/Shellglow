@@ -3593,14 +3593,6 @@ msgid "Marks pasted text so that programs supporting it do not run it as typed i
 msgstr "Marca o texto colado para que os programas que o suportam não o executem como se tivesse sido escrito."
 
 msgctxt "SettingWords"
-msgid "Word delimiters"
-msgstr "Delimitadores de palavras"
-
-msgctxt "SettingWords"
-msgid "Characters that end a word when double-clicking to select."
-msgstr "Caracteres que terminam uma palavra ao selecionar com duplo clique."
-
-msgctxt "SettingWords"
 msgid "Show bold text in bright colours"
 msgstr "Mostrar texto a negrito em cores vivas"
 
@@ -4232,6 +4224,10 @@ msgstr "Não foi possível passar o desbloqueio com a sua conta para o novo cód
 msgctxt "Field"
 msgid "Hold to show the password"
 msgstr "Mantenha premido para ver a palavra-passe"
+
+msgctxt "Field"
+msgid "Browse"
+msgstr "Procurar"
 
 #: ui/setting-words.slint:25
 msgctxt "SettingWords"

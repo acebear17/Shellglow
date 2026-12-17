@@ -269,6 +269,7 @@ default = " \t()[]{}<>'\",;|"
 example = ' ()[]{}<>",;|:'
 enforced = true
 recommended = true
+show = false
 category = "Terminal"
 title = "Word delimiters"
 description = "Characters that end a word when double-clicking to select."
