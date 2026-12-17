@@ -790,6 +790,24 @@ component LockBar inherits Rectangle {
     HorizontalLayout { alignment: end; WindowButtons { } }
 }
 
+// A minimised window the system still draws, as a small bar while the taskbar is gone for a moment: only the
+// logo and the name, and a click brings it back.
+component Minimised inherits Rectangle {
+    in property <string> name;
+    background: Theme.panel;
+    accessible-role: button;
+    accessible-label: @tr("Restore");
+    accessible-action-default => { Api.window-do("restore"); }
+    TouchArea { clicked => { Api.window-do("restore"); } }
+    HorizontalLayout {
+        padding-left: Theme.s2;
+        padding-right: Theme.s2;
+        spacing: Theme.s2;
+        Image { width: min(Theme.h1, root.height); source: Api.company-logo.width > 0 ? Api.company-logo : Icons.logo; image-fit: contain; }
+        Label { text: root.name; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+    }
+}
+
 // The tabs of a window.
 component Strip inherits Flickable {
     in property <bool> adding;
@@ -908,6 +926,7 @@ export component TabWindow inherits Window {
             }
         }
     }
+    if Api.minimised : Minimised { name: root.name; }
 }
 
 export component App inherits Window {
@@ -1822,4 +1841,5 @@ export component App inherits Window {
         TouchArea { clicked => { Api.splash-shown = false; } }
         Image { width: 160px * Theme.scale; height: 160px * Theme.scale; source: Api.splash-logo; image-fit: contain; }
     }
+    if Api.minimised : Minimised { name: root.title; }
 }

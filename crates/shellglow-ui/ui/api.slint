@@ -313,6 +313,8 @@ export global Api {
     in-out property <length> win-height;
     // Our own title bar: drag, min, max, close.
     in property <bool> maximized;
+    // Minimised, yet drawn: the system shows it as a small bar while the taskbar is gone.
+    in property <bool> minimised;
     callback window-do(string);
     callback new-tab();
     callback split(bool);
