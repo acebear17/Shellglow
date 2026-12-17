@@ -205,8 +205,16 @@ Wie sich der Dateibrowser und Übertragungen verhalten. Siehe auch [Dateien](#fi
 - **Vor dem Überschreiben bestätigen**: fragt nach, bevor eine bereits vorhandene Datei ersetzt wird. Standardmäßig an.
 - **Versteckte Dateien anzeigen**: zeigt versteckte Dateien im Dateibrowser. Standardmäßig aus.
 - **Dem Terminalordner folgen**: bewegt den Dateibrowser in den Ordner, in dem sich das Terminal befindet. Standardmäßig an.
+- **Übertragungen über Neustarts hinweg behalten**: behält unfertige Übertragungen, damit sie beim nächsten Start von Shellglow fortgesetzt werden können. Standardmäßig an. Passwörter werden nie gespeichert.
+- **Tage, die der Übertragungsverlauf aufbewahrt wird**: wie lange abgeschlossene Übertragungen im [Übertragungsverlauf](#files-transfers) bleiben, von 0 bis 3650. Der Standard ist 30; 0 behält keine.
+- **Gleichzeitige Übertragungen pro Server**: wie viele Dateien gleichzeitig mit einem Server gesendet werden. 0, der Standard, bedeutet, dass nur **Parallele Übertragungen** sie begrenzt.
+- **Geschwindigkeitsgrenze für alle Übertragungen**, **für Uploads**, **für Downloads** und **pro Server**, in KiB pro Sekunde: das Höchste, das diese Übertragungen zusammen nutzen dürfen. 0, der Standard, bedeutet keine Grenze.
+- **Kopierte Dateien prüfen**: wie jede kopierte Datei geprüft wird. **Nur auf Anfrage** prüft von sich aus nichts. **Wenn der Server es erlaubt** liest jede Kopie zurück und vergleicht sie, wo der Ort das kann. **Immer** tut das bei jeder Datei, und eine Datei, die nicht geprüft werden kann, gilt als fehlgeschlagen.
+- **Automatische Wiederholungen**: wie oft eine wegen der Verbindung fehlgeschlagene Übertragung von selbst erneut versucht wird, mit jeweils längerer Wartezeit, von 0 bis 20. Der Standard ist 3.
 
-@index: Dateiübertragung; parallele Übertragungen; überschreiben; versteckte Dateien; SFTP
+Änderungen gelten sofort für Wartendes und Laufendes: Grenzen ab dem nächsten Stück, die Prüfung ab der nächsten Datei und Wiederholungen ab dem nächsten Fehler. Eine Übertragung, die gerade eine Datei kopiert, beendet diese Datei so, wie sie sie begonnen hat. Ein Wert, den Ihre Organisation festlegt, wird gesperrt angezeigt.
+
+@index: Dateiübertragung; parallele Übertragungen; überschreiben; versteckte Dateien; SFTP; Übertragungen behalten; Übertragungsverlauf; Geschwindigkeitsgrenze; Bandbreite; Prüfung; Wiederholungen
 
 ## Portweiterleitung {#settings-port-forwarding}
 

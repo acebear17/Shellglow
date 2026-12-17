@@ -39,31 +39,52 @@ Pour copier des fichiers d'un côté à l'autre :
 2. De l'autre côté, choisissez les fichiers ou dossiers à copier.
 3. Cliquez sur **Copier →** (du côté gauche) ou **← Copier** (du côté droit). Vous pouvez aussi faire un clic droit et choisir **Copier**.
 
-Vous pouvez aussi faire glisser des fichiers depuis votre ordinateur (depuis l'Explorateur Windows, par exemple) et les déposer sur la fenêtre : ils sont copiés du côté qui affiche un serveur. Si aucun côté n'en affiche, Shellglow vous dit d'ouvrir d'abord un serveur d'un côté.
+Vous pouvez aussi faire glisser des fichiers depuis votre ordinateur (depuis l'Explorateur Windows, par exemple) et les déposer sur un côté : ils sont copiés dans le dossier que ce côté affiche, qu'il s'agisse d'un serveur ou de cet ordinateur. Sous Windows, le côté sous le pointeur s'éclaire avant que vous lâchiez. Là où le système ne dit pas où se trouve le pointeur, Shellglow demande, une fois les fichiers déposés, de quel côté les copier. Si ce côté ouvre encore son dossier, ou affiche un autre dossier au moment où vous choisissez, rien n'est copié et Shellglow le dit.
 
 #### La liste des transferts
 
-Les transferts apparaissent dans une liste sous les deux côtés, chacun avec une barre de progression. Plusieurs fichiers sont copiés en même temps (quatre, sauf indication contraire dans vos paramètres), et les dates de modification sont conservées.
+Les transferts apparaissent dans une liste sous les deux côtés. Chacun dit ce qu'il copie, de quel emplacement vers lequel, ce qu'il fait (**Attend son tour**, **Copie en cours**, **Vérification de la copie**, **En pause**, **Interrompu**, **Terminé**, **Ignoré**, **Échec** ou **Arrêté avant la fin**), combien est copié, à quelle vitesse et combien de temps il reste. Plusieurs fichiers sont copiés en même temps (quatre, sauf indication contraire dans vos paramètres), et les dates de modification sont conservées.
 
-- **Pause** et **Reprendre** arrêtent et reprennent un transfert.
-- **Réessayer** relance un transfert qui a échoué.
-- **Arrêter** (la croix d'un transfert encore en cours) l'arrête. Il reste dans la liste.
+- **Mettre en pause** et **Reprendre** arrêtent et reprennent un transfert.
+- **Démarrer ensuite** (la flèche d'un transfert qui attend son tour) le place avant les autres qui attendent.
+- **Réessayer** relance un transfert qui a échoué ou a été arrêté. Les fichiers déjà copiés sont conservés.
+- **Arrêter** (la croix d'un transfert encore en cours) l'arrête et supprime le fichier qu'il copiait à moitié. Il reste dans la liste.
 - **Retirer de la liste** (la croix d'un transfert terminé) retire ce seul transfert, et aucun autre. S'il a échoué, le fichier à moitié copié qu'il a laissé est supprimé avec lui.
-- **Effacer les terminés**, en haut de la liste, retire tous les transferts qui se sont bien terminés. Les transferts en échec et arrêtés restent, pour que vous puissiez encore les réessayer.
+
+Au-dessus de la liste, **Tout mettre en pause**, **Tout reprendre**, **Tout réessayer** et **Tout arrêter** agissent sur tous les transferts à la fois ; Shellglow demande avant de tout arrêter. **Effacer les terminés** retire tous les transferts qui se sont bien terminés ou ont été ignorés. Les transferts en échec et arrêtés restent, pour que vous puissiez encore les réessayer.
 
 Retirer un transfert de la liste ne supprime jamais les fichiers qu'il a copiés.
 
-Les transferts inachevés restent dans la liste quand vous fermez Shellglow. À l'ouverture suivante, ils sont en pause : cliquez sur **Reprendre** pour continuer. Avant de compléter un fichier à moitié copié, Shellglow vérifie que le fichier et le serveur sont toujours les mêmes. Sinon, il demande : **Recommencer** copie de nouveau le fichier depuis le début, **Ignorer** le laisse de côté.
+Un transfert qui se termine par **Ignoré** n'a rien copié, parce que le fichier était déjà là et que vous avez choisi de l'ignorer. Quand les copies sont vérifiées (voir [les paramètres de transfert de fichiers](#settings-file-transfer)), un transfert terminé dit que la copie a été vérifiée, ou **Taille vérifiée**, et une copie qui ne correspond pas compte comme un échec. Si un transfert échoue pendant que vous êtes sur une autre page, Shellglow vous le dit, avec **Afficher** pour venir ici.
+
+#### Quand un fichier est déjà là
+
+Quand un fichier du même nom se trouve déjà là où va la copie, Shellglow demande avant de le remplacer. La question nomme le dossier et le fichier, et donne la taille et la date des deux : celui qui est copié et celui qui est déjà là.
+
+- **Remplacer** met le nouveau fichier à la place de l'ancien.
+- **Garder les deux** garde l'ancien fichier et donne au nouveau un nom libre, comme `nom (1)`.
+- **Ignorer** laisse ce fichier de côté.
+- **Arrêter** arrête tout le transfert. Rien de ce qui est déjà là n'est modifié.
+
+Quand un dossier est copié, **Tout remplacer**, **Garder les deux pour tous** et **Tout ignorer** répondent aussi pour ses autres fichiers. Un dossier déjà présent n'est jamais remplacé par un fichier : choisissez **Garder les deux** ou **Ignorer**. Pour qu'on vous le demande à chaque fois, laissez **Confirmer avant d'écraser** activé dans les [Paramètres](#settings-file-transfer).
+
+#### Après un redémarrage
+
+Les transferts inachevés restent dans la liste quand vous fermez Shellglow. À l'ouverture suivante, Shellglow dit combien sont revenus, et ils attendent dans la liste : cliquez sur **Reprendre** pour continuer. Avant de compléter un fichier à moitié copié, Shellglow ouvre de nouveau les deux emplacements, vérifie qu'il s'agit du même serveur et du même compte, et que le fichier et ce qui a déjà été copié n'ont pas changé. Si le fichier a changé, il demande : **Recommencer** copie de nouveau le fichier depuis le début, **Garder les deux** le copie sous un nom libre, **Ignorer** le laisse de côté.
+
+Si un serveur n'est plus le même serveur ou le même compte, le transfert le dit et ne reprend pas tout seul : **Reprendre quand même…** demande d'abord. Arrêter un transfert revenu ouvre ses emplacements pour supprimer le fichier inachevé qu'il a laissé ; si ce n'est pas possible, Shellglow demande avant de l'arrêter en laissant le fichier.
+
+Les transferts avec un hôte non enregistré (ouvert avec la connexion rapide) ne peuvent pas reprendre après un redémarrage. Si vous fermez Shellglow alors qu'il y en a, il le dit d'abord.
 
 Si les modifications de la liste ne peuvent pas être enregistrées, par exemple parce que le disque est plein, un avertissement reste affiché jusqu'à ce qu'elles le soient. Les transferts continuent pendant ce temps. Si vous fermez Shellglow avant, la liste ne sera peut-être pas à jour au prochain démarrage.
 
-Quand un fichier du même nom existe déjà, Shellglow demande : **Remplacer**, **Garder les deux** (le nouveau devient `nom (1)`) ou **Ignorer**. Quand plusieurs fichiers sont copiés, **Tout remplacer** et **Tout ignorer** répondent aussi pour les autres.
+#### Historique des transferts
 
-Il demande aussi quand un dossier porte le nom d'un fichier déjà présent, ou l'inverse. Un dossier déjà présent n'est jamais remplacé par un fichier : choisissez **Garder les deux** ou **Ignorer**.
+Cliquez sur **Historique** au-dessus de la liste, ou sur **Historique des transferts** quand la liste est vide, pour voir les transferts terminés que Shellglow conserve : ce qui a été copié, d'où vers où, comment cela s'est terminé, la taille et la date. Tapez dans **Filtrer** pour en trouver un. **Effacer l'historique** les oublie tous, après confirmation. Cela ne supprime aucun fichier copié et n'arrête rien de ce qui est en cours, en attente ou interrompu. Le nombre de jours de conservation des transferts terminés se règle dans les [Paramètres](#settings-file-transfer).
 
 Faire glisser des fichiers hors de Shellglow vers votre bureau n'est pas encore possible : utilisez plutôt **Copier** vers cet ordinateur.
 
-@index: copier des fichiers; transfert; envoyer; télécharger; glisser-déposer; Remplacer; Ignorer; liste des transferts
+@index: copier des fichiers; transfert; envoyer; télécharger; glisser-déposer; Remplacer; Ignorer; Garder les deux; liste des transferts; tout mettre en pause; tout arrêter; historique des transferts; effacer l'historique; transfert interrompu; reprendre; vérification
 
 ## Modifier des fichiers {#files-edit}
 
@@ -93,11 +114,15 @@ Faites un clic droit sur un fichier ou un dossier pour ouvrir un menu : **Ouvrir
 
 #### Permissions
 
-La colonne **Permissions** indique qui peut lire, écrire et exécuter chaque fichier, comme sous Linux (par exemple **rw-r--r--**). Pour les changer, choisissez le fichier, faites un clic droit, choisissez **Permissions** et saisissez la nouvelle valeur sous forme de trois chiffres :
+La colonne **Permissions** indique qui peut lire, écrire et exécuter chaque fichier, comme sous Linux (par exemple **rw-r--r--**). Elle n'apparaît que sur les emplacements qui ont des permissions : les serveurs SFTP et FTP, et cet ordinateur sous Linux. S3, WebDAV, Azure et Google Cloud Storage n'en ont pas, les dossiers Windows non plus : la colonne et l'action **Permissions** n'y sont donc pas proposées.
+
+Pour les changer, choisissez un ou plusieurs fichiers, faites un clic droit, choisissez **Permissions** et saisissez la nouvelle valeur sous forme de trois ou quatre chiffres de 0 à 7. La case commence avec les permissions actuelles des fichiers, quand ils ont tous les mêmes :
 
 - **644** : le propriétaire peut lire et écrire ; tous les autres peuvent seulement lire.
 - **755** : comme 644, et tout le monde peut aussi l'exécuter (ou ouvrir le dossier).
 - **600** : seul le propriétaire peut le lire et l'écrire.
+
+Seuls les fichiers choisis changent, pas le contenu d'un dossier, et rien d'autre ne change : ni le propriétaire, ni les dates. **Annuler** ne change rien. Votre organisation peut interdire de changer les permissions sur les serveurs.
 
 #### Renommer et créer des dossiers
 

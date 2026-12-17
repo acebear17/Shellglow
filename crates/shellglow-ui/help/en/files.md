@@ -39,31 +39,52 @@ To copy files from one side to the other:
 2. On the other side, choose the files or folders to copy.
 3. Click **Copy →** (on the left side) or **← Copy** (on the right side). You can also right-click and choose **Copy**.
 
-You can also drag files from your computer (from the Windows Explorer, for example) and drop them on the window: they are copied to the side showing a server. If neither side shows one, Shellglow says to open a server on one side first.
+You can also drag files from your computer (from the Windows Explorer, for example) and drop them on a side: they are copied into the folder that side shows, whether it is a server or this computer. On Windows the side under the pointer lights up before you let go. Where the system doesn't say where the pointer is, Shellglow asks which side to copy to once you drop. If that side is still opening its folder, or shows another folder by the time you choose, nothing is copied and Shellglow says so.
 
 #### The transfer list
 
-Transfers appear in a list below the two sides, each with a progress bar. Several files are copied at the same time (four, unless your settings say otherwise), and modification dates are kept.
+Transfers appear in a list below the two sides. Each one says what it copies, from which place to which, what it is doing in words (**Waiting its turn**, **Copying**, **Checking the copy**, **Paused**, **Interrupted**, **Finished**, **Skipped**, **Failed** or **Stopped before the end**), how much is copied, how fast and how long is left. Several files are copied at the same time (four, unless your settings say otherwise), and modification dates are kept.
 
 - **Pause** and **Go on** stop and continue a transfer.
-- **Try again** restarts one that failed.
-- **Stop** (the cross on a transfer that is still going on) stops it. It stays in the list.
+- **Start next** (the arrow on a transfer that waits its turn) moves it before the others that wait.
+- **Try again** restarts one that failed or was stopped. Files already copied are kept.
+- **Stop** (the cross on a transfer that is still going on) stops it and removes the file it was half-way through. It stays in the list.
 - **Remove from the list** (the cross on a finished transfer) takes away that one transfer and no other. If it failed, the half-copied file it left is deleted with it.
-- **Clear completed**, at the top of the list, takes away every transfer that finished well. Failed and stopped transfers stay, so you can still try them again.
+
+Above the list, **Pause all**, **Go on with all**, **Try all again** and **Stop all** act on every transfer at once; Shellglow asks before stopping them all. **Clear completed** takes away every transfer that finished well or was skipped. Failed and stopped transfers stay, so you can still try them again.
 
 Taking a transfer off the list never deletes the files it copied.
 
-Transfers that aren't finished stay in the list when you close Shellglow. The next time you open it they are paused: click **Go on** to continue. Before adding to a half-copied file, Shellglow checks that the file and the server are still the same. If they aren't, it asks: **Start over** copies the file again from the start, **Skip** leaves it out.
+A transfer that ends with **Skipped** copied nothing, because the file was already there and you chose to skip it. When copies are checked (see [File transfer settings](#settings-file-transfer)), a finished transfer says that the copy was checked, or **Size checked**, and a copy that doesn't match counts as failed. If a transfer fails while you are on another page, Shellglow tells you, with **Show** to come here.
+
+#### When a file is already there
+
+When a file of the same name is already where the copy goes, Shellglow asks before replacing it. The question names the folder and the file, and gives the size and the date of both: the one being copied and the one already there.
+
+- **Replace** puts the new file in place of the old one.
+- **Keep both** keeps the old file and gives the new one a free name, such as `name (1)`.
+- **Skip** leaves this file out.
+- **Stop** stops the whole transfer. Nothing already there is changed.
+
+When a folder is copied, **Replace all**, **Keep both for all** and **Skip all** answer for the rest of its files too. A folder that is there is never replaced by a file: choose **Keep both** or **Skip**. To be asked every time, keep **Confirm before overwriting** on in [Settings](#settings-file-transfer).
+
+#### After a restart
+
+Transfers that aren't finished stay in the list when you close Shellglow. The next time you open it, Shellglow says how many came back, and they wait in the list: click **Go on** to continue. Before adding to a half-copied file, Shellglow opens both places again, checks that they are the same server and account, and that the file and what was copied so far are still the same. If the file changed, it asks: **Start over** copies the file again from the start, **Keep both** copies it under a free name, **Skip** leaves it out.
+
+If a server is not the same server or account any more, the transfer says so and doesn't go on by itself: **Go on anyway…** asks first. Stopping a transfer that came back opens its places to remove the unfinished file it left; if that can't be done, Shellglow asks before stopping it and leaving the file.
+
+Transfers with a host that isn't saved (opened with Quick connect) can't go on after a restart. When you close Shellglow while there are such transfers, it says so first.
 
 If changes to the list can't be saved, for example because the disk is full, a warning stays on screen until they are. Transfers go on meanwhile. If you close Shellglow before then, the list may be out of date the next time it starts.
 
-When a file of the same name is already there, Shellglow asks: **Replace**, **Keep both** (the new one becomes `name (1)`) or **Skip**. When several files are copied, **Replace all** and **Skip all** answer for the rest too.
+#### Transfer history
 
-It also asks when a folder has the name of a file that is there, or the other way round. A folder that is there is never replaced by a file: choose **Keep both** or **Skip**.
+Click **History** above the list, or **Transfer history** when the list is empty, to see the finished transfers Shellglow keeps: what was copied, from where to where, how it ended, its size and when. Type in **Filter** to find one. **Clear history** forgets them all, after asking. It doesn't delete any copied file and doesn't stop anything that is going on, waiting or interrupted. How many days finished transfers are kept is set in [Settings](#settings-file-transfer).
 
 Dragging files out of Shellglow onto your desktop isn't possible yet: use **Copy** to this computer instead.
 
-@index: copy files; transfer; upload; download; drag and drop; Replace; Skip; transfer list
+@index: copy files; transfer; upload; download; drag and drop; Replace; Skip; Keep both; transfer list; pause all; stop all; transfer history; clear history; interrupted transfer; resume; verification
 
 ## Editing files {#files-edit}
 
@@ -93,11 +114,15 @@ Right-click a file or folder for a menu: **Open**, **Edit**, **Copy**, **Rename*
 
 #### Permissions
 
-The **Permissions** column shows who may read, write and run each file, as on Linux (for example **rw-r--r--**). To change them, choose the file, right-click, choose **Permissions** and type the new value as three digits:
+The **Permissions** column shows who may read, write and run each file, as on Linux (for example **rw-r--r--**). It is there only on places that have permissions: SFTP and FTP servers, and this computer on Linux. S3, WebDAV, Azure and Google Cloud Storage don't have any, and neither do Windows folders, so the column and the **Permissions** action are left out there.
+
+To change them, choose one or more files, right-click, choose **Permissions** and type the new value as three or four digits from 0 to 7. The box starts with the permissions the files have now, when they all have the same ones:
 
 - **644**: the owner can read and write; everyone else can only read.
 - **755**: as 644, and everyone may also run it (or open the folder).
 - **600**: only the owner can read and write it.
+
+Only the files you chose change, not what is inside a folder, and nothing else about them changes: not the owner, not the dates. **Cancel** changes nothing. Your organisation can forbid changing permissions on servers.
 
 #### Renaming and new folders
 
