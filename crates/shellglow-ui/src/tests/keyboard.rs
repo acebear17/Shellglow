@@ -4,7 +4,7 @@
 
 use super::{World, labelled, press, three_tabs, titles, world};
 use crate::ui::Ui;
-use crate::{JobRow, Keys};
+use crate::{EditConflictData, JobRow, Keys};
 use i_slint_backend_testing::{AccessibleRole, ElementHandle, ElementQuery};
 use slint::platform::{Key, WindowEvent as E};
 use slint::{ComponentHandle, Model};
@@ -529,6 +529,13 @@ fn the_window_s_keys_go_on_working_once_any_dialog_closes() {
         "forward" => a.set_forward_open(on),
         "snippet" => a.set_snippet_open(on),
         "macro" => a.set_macro_open(on),
+        "edit conflict" if on => a.set_edit_conflict(EditConflictData {
+            open: true,
+            id: "edit-1".into(),
+            name: "notes.txt".into(),
+            ..EditConflictData::default()
+        }),
+        "edit conflict" => ui.close_edit_conflict(),
         "prompt" if on => ui.prompt("Rename this?", "", Some("old"), "Rename", false, Box::new(|_, _, _| {})),
         "prompt" => ui.prompt_done(false),
         "keys" if on => ui.shortcut_record("app.palette"),
@@ -546,6 +553,7 @@ fn the_window_s_keys_go_on_working_once_any_dialog_closes() {
         ("forward", "New rule"),
         ("snippet", "New snippet"),
         ("macro", "Edit macro"),
+        ("edit conflict", "File changed on the server"),
         ("prompt", "Rename this?"),
         ("keys", "Keys for Command palette"),
     ];

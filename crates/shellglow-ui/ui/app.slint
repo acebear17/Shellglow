@@ -323,6 +323,7 @@ component Overlays inherits Rectangle {
     }
 
     if Api.edit-conflict.open : Dialog {
+        up: Api.edit-conflict.open;
         visible: !Api.locked;
         title: Api.edit-conflict.deleted ? @tr("File removed on the server") : @tr("File changed on the server");
         card-width: 520px * Theme.scale;
