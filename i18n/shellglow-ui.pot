@@ -12939,6 +12939,7 @@ msgstr ""
 #: ui\files.slint:319
 msgctxt "EditList"
 msgid "Close edit"
+msgstr ""
 
 msgctxt "Words"
 msgid "Skipped workspace panes: {}"
