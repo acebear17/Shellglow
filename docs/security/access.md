@@ -27,6 +27,7 @@ Security reports are visible to administrators only, and to anyone the maintaine
 | Release public key (`SHELLGLOW_RELEASE_KEY`) | Repository variable, public | Every build, which trusts only it (ADR 0019) |
 | Writing releases and attestations (`contents`, `id-token` and `attestations: write`) | Job token | The release workflow's `publish` job, in the `release` environment |
 | Writing CI images to GitHub's container registry (`packages: write`) | Workflow token | `ci-images.yml` |
+| Adding findings to code scanning and publishing the score (`security-events` and `id-token: write`) | Job token | `scorecard.yml` |
 
 No other secret is stored in the repository or its environments.
 

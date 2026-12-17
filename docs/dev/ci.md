@@ -9,6 +9,7 @@ This page is for whoever changes a workflow or has to read a failed one. `CONTRI
 | `packages.yml` | called by the two beside it | builds, installs and starts every package |
 | `release.yml` | a release tag; by hand as a trial | calls `packages.yml`, then signs and publishes |
 | `ci-images.yml` | each Monday, and when its recipe changes | the Linux images the tests run in |
+| `scorecard.yml` | each merge to `main`, each Tuesday, when a branch rule changes, by hand | OpenSSF Scorecard: its findings go to the Security tab's code scanning (category `scorecard`), its score to scorecard.dev. Only reports |
 
 ## What a failure means
 
