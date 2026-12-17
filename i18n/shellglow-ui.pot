@@ -13293,8 +13293,6 @@ msgctxt "History"
 msgid "Close history"
 msgstr ""
 
-The system doesn't say where the pointer is: once dropped, the person 
-picks the side.
 #: ui\files.slint:410
 msgctxt "FilesPage"
 msgid "Drop the files, then choose which side to copy them to."

@@ -406,7 +406,6 @@ export component FilesPage inherits Rectangle {
         padding: Theme.s3;
         spacing: Theme.s3;
         if Api.sftp-off : Held { text: Words.off("sftp"); }
-        // The system doesn't say where the pointer is: once dropped, the person picks the side.
         if Api.dropping && Api.drop-side < 0 : Held { text: @tr("Drop the files, then choose which side to copy them to."); }
         HorizontalLayout {
             spacing: Theme.s3;
