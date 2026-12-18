@@ -386,3 +386,37 @@ async fn approvals_and_history_survive_a_restart_and_keep_no_output() {
     assert!(open().engine.approvals().is_empty());
     assert!(data.path("d/approvals.json.damaged").exists() && data.path("d/history.json.damaged").exists());
 }
+
+#[test]
+fn a_text_is_checked_without_an_engine_and_nothing_of_it_runs() {
+    use shellglow_script::metadata::Severity;
+    let s = shelf();
+    let check = |text: &str| check_source(&s.lib, "1.0.0", text);
+    let wrong = |d: &[shellglow_script::metadata::Diagnostic]| {
+        d.iter().filter(|x| x.severity == Severity::Error).map(|x| x.code.clone()).collect::<Vec<_>>()
+    };
+    // A mistake is found, on a line of the text.
+    let d = check("-- @name Broken\n-- @version 1.0.0\n-- @api 1\nlocal x = \nreturn x +\n");
+    assert_eq!(wrong(&d), ["syntax"], "{d:?}");
+    assert!(d.iter().any(|x| x.code == "syntax" && x.line >= 4), "{d:?}");
+    // Text that would never end, and would fail if it did, has nothing wrong with it: it is read, not run.
+    let d = check("-- @name Endless\n-- @version 1.0.0\n-- @api 1\nwhile true do end\nerror('ran')\n");
+    assert!(wrong(&d).is_empty(), "{d:?}");
+    // What a script uses without saying so in its header is pointed out.
+    let quiet =
+        "-- @name Quiet\n-- @version 1.0.0\n-- @api 1\nlocal s = shellglow.sessions.connect('web01')\n";
+    let d = check(quiet);
+    assert!(d.iter().any(|x| x.message.contains("sessions.connect")), "{d:?}");
+    let said = quiet.replace("-- @api 1\n", "-- @api 1\n-- @permission sessions.connect\n");
+    assert!(!check(&said).iter().any(|x| x.message.contains("sessions.connect")));
+    // So is a module the library doesn't have.
+    let d = check("-- @name Needs\n-- @version 1.0.0\n-- @api 1\nlocal m = require('acme.missing')\n");
+    assert!(d.iter().any(|x| x.message.contains("acme.missing")), "{d:?}");
+    // And a script written for a newer Shellglow.
+    let d = check_source(
+        &s.lib,
+        "0.1.0",
+        "-- @name New\n-- @version 1.0.0\n-- @api 1\n-- @min_shellglow 99.0.0\nreturn 1\n",
+    );
+    assert!(wrong(&d).contains(&"metadata".to_string()), "{d:?}");
+}
