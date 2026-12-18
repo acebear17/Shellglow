@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { Theme } from "theme.slint";
 import { Api, ServerRow, ApprovalRow, Words, Tools, ToolRow } from "api.slint";
+import { ScriptWords } from "script-words.slint";
 import { Icons } from "icons.slint";
 import { Highlight, HighlightPage } from "highlight.slint";
 import { HostPicker, RunView, RunReview } from "run.slint";
@@ -86,6 +87,138 @@ export component ForwardsPage inherits Rectangle {
         Toggle { text: @tr("Start with Shellglow"); value: Api.forward-form.auto-start; changed(v) => { Api.forward-form.auto-start = v; } }
         if Api.forward-problem != "" : Label { text: Api.forward-problem; color: Theme.bad; wrap: word-wrap; }
         HorizontalLayout { alignment: end; spacing: Theme.s2; Button { text: @tr("Cancel"); clicked => { Api.forward-open = false; } } Button { text: @tr("Save"); primary: true; clicked => { Api.forward-save(); } } }
+    }
+}
+
+// Lua scripts (ADR 0056): the person's own, then the ones that came with Shellglow. A script opens in a tab,
+// where it is read, changed and run; nothing here runs one without that tab.
+export component ScriptsPage inherits Rectangle {
+    VerticalLayout {
+        PageHead {
+            title: @tr("Scripts");
+            note: @tr("Lua scripts for work across hosts. They ask before they act and show what they did. For one command use a snippet; a macro replays what you typed.");
+            Field { width: 200px * Theme.scale; icon: Icons.search; placeholder: @tr("Search"); enabled: !Api.scripts-off; text <=> Api.script-search; edited(t) => { Api.script-search-changed(t); } }
+            if Api.scripts-running > 0 : Button { text: @tr("Stop all"); icon: Icons.stop; clicked => { Api.script-do("stop-all", ""); } }
+            Button { text: @tr("Guide"); icon: Icons.help; clicked => { Api.script-do("guide", ""); } }
+            Button { text: @tr("Import"); enabled: Api.scripts-may-import; description: Api.scripts-off ? Words.off("scripts") : Api.scripts-may-import ? "" : Words.off("scripts-import"); clicked => { Api.script-do("import", ""); } }
+            Button { text: @tr("New script"); icon: Icons.plus; primary: true; enabled: Api.scripts-may-create; description: Api.scripts-off ? Words.off("scripts") : Api.scripts-may-create ? "" : Words.off("scripts-change"); clicked => { Api.script-do("new", ""); } }
+        }
+        if Api.scripts-off : HorizontalLayout { padding-left: Theme.s4; padding-right: Theme.s4; padding-bottom: Theme.s2; Held { text: Words.off("scripts"); } }
+        if Api.scripts-problem != "" : HorizontalLayout { padding-left: Theme.s4; padding-right: Theme.s4; padding-bottom: Theme.s2; Label { text: Api.scripts-problem; color: Theme.bad; wrap: word-wrap; } }
+        HorizontalLayout {
+            padding-left: Theme.s4;
+            padding-right: Theme.s4;
+            padding-bottom: Theme.s4;
+            vertical-stretch: 1;
+            Panel {
+                if Api.scripts.length == 0 && !Api.scripts-off && Api.scripts-problem == "" : Empty {
+                    icon: Icons.script;
+                    title: Api.script-search != "" ? @tr("No script matches") : @tr("No scripts yet");
+                    note: Api.script-search != "" ? "" : @tr("A script is a .lua file. Start from an example, or write your own.");
+                }
+                Rows {
+                    count: Api.scripts.length;
+                    VerticalLayout {
+                        alignment: start;
+                        padding: Theme.s-snug;
+                        spacing: Theme.s1;
+                        for s in Api.scripts : VerticalLayout {
+                            if s.head : Label { height: 34px; text: "  " + s.title; color: Theme.soft; font-size: Theme.t-small; font-weight: 600; }
+                            if !s.head : Line {
+                                icon: Icons.script;
+                                state: s.running ? 1 : -2;
+                                state-name: s.running ? @tr("Running") : "";
+                                title: s.title;
+                                detail: s.detail;
+                                room: 176px * Theme.scale;
+                                clicked => { Api.script-do("open", s.id); }
+                                HorizontalLayout {
+                                    x: parent.width - 178px * Theme.scale;
+                                    width: 170px * Theme.scale;
+                                    alignment: end;
+                                    spacing: Theme.s-hair;
+                                    padding-top: (parent.height - 28px * Theme.scale) / 2;
+                                    IconButton { icon: Icons.play; tip: s.running ? @tr("Show its tab") : @tr("Run"); clicked => { Api.script-do(s.running ? "open" : "run", s.id); } }
+                                    if s.kind != 1 : IconButton { icon: Icons.edit; tip: @tr("Rename"); enabled: s.may-change; description: s.may-change ? "" : Words.off("scripts-change"); clicked => { Api.script-do("rename", s.id); } }
+                                    IconButton { icon: Icons.copy; tip: s.kind == 1 ? @tr("Save as my own script") : @tr("Duplicate"); enabled: s.may-copy; description: s.may-copy ? "" : Words.off("scripts-change"); clicked => { Api.script-do("duplicate", s.id); } }
+                                    IconButton { icon: Icons.save; tip: @tr("Export"); enabled: s.may-export; description: s.may-export ? "" : Words.off("scripts-export"); clicked => { Api.script-do("export", s.id); } }
+                                    if s.kind != 1 : IconButton { icon: Icons.trash; tip: @tr("Remove"); enabled: s.may-change; description: s.may-change ? "" : Words.off("scripts-change"); clicked => { Api.script-do("remove", s.id); } }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// The one form a script's run fills: what it needs before it starts (values, hosts), what it may do, and what
+// it asks while it runs. Shellglow draws all of it, under a title that names the script: nothing a script
+// writes can look like it.
+export component ScriptForm inherits Dialog {
+    up: Api.script-form-open;
+    title: Api.script-form-title;
+    keep: true;
+    hold: Api.script-form-first < 0;
+    fits: Api.script-form-hosts;
+    card-width: (Api.script-form-hosts ? 600px : 520px) * Theme.scale;
+    dismissed => { Api.script-form-answer(0); }
+    if Api.script-form-note != "" : Label { text: Api.script-form-note; color: Theme.soft; wrap: word-wrap; }
+    for f[i] in Api.script-form : VerticalLayout {
+        spacing: Theme.s1;
+        if f.kind == 0 : Label {
+            text: f.name != "" ? "•  " + f.label : f.label;
+            color: f.strong ? Theme.warn : Theme.text;
+            font-weight: f.strong ? 600 : 400;
+            wrap: word-wrap;
+        }
+        if f.kind == 1 || f.kind == 2 : Field {
+            label: f.label;
+            problem: f.problem;
+            text: f.text;
+            init => { if (i == Api.script-form-first) { self.grab(); } }
+            edited(t) => { Api.script-form-set(i, t, f.on, f.index); }
+            accepted => { Api.script-form-answer(1); }
+        }
+        if f.kind == 3 : Toggle { text: f.label; note: f.note; value: f.on; changed(v) => { Api.script-form-set(i, f.text, v, f.index); } }
+        if f.kind == 4 : Choice { label: f.label; options: f.options; index: f.index; picked(n) => { Api.script-form-set(i, f.text, f.on, n); } }
+        if f.kind == 5 || f.kind == 6 : Field {
+            label: f.label;
+            problem: f.problem;
+            folder: true;
+            text: f.text;
+            // What the system's window chose replaces what was typed.
+            property <string> chosen: f.text;
+            changed chosen => { self.text = self.chosen; }
+            edited(t) => { Api.script-form-set(i, t, f.on, f.index); }
+            browse => { Api.script-form-browse(i); }
+        }
+        if f.kind == 7 : VerticalLayout {
+            spacing: Theme.s-hair;
+            Label { text: f.label; font-size: Theme.t-small; color: Theme.soft; wrap: word-wrap; }
+            for o[j] in f.options : Toggle { text: o; value: f.picked[j]; changed(v) => { Api.script-form-pick(i, j, v); } }
+        }
+        if f.kind != 0 && f.kind != 3 && f.note != "" : Label { text: f.note; font-size: Theme.t-small; color: Theme.soft; wrap: word-wrap; }
+        if f.problem != "" && f.kind != 1 && f.kind != 2 && f.kind != 5 && f.kind != 6 : Label { text: f.problem; font-size: Theme.t-small; color: Theme.bad; wrap: word-wrap; }
+    }
+    if Api.script-form-hosts : Rectangle {
+        vertical-stretch: 1;
+        min-height: 150px * Theme.scale;
+        preferred-height: 300px * Theme.scale;
+        border-radius: Theme.r2;
+        border-width: Theme.edge;
+        border-color: Theme.line;
+        clip: true;
+        HostPicker { y: Theme.s-wide; height: parent.height - Theme.s-wide; }
+    }
+    if Api.script-form-problem != "" : Label { text: Api.script-form-problem; color: Theme.bad; wrap: word-wrap; }
+    HorizontalLayout {
+        alignment: end;
+        spacing: Theme.s2;
+        Button { text: Api.script-form-no; clicked => { Api.script-form-answer(0); } }
+        if Api.script-form-other != "" : Button { text: Api.script-form-other; clicked => { Api.script-form-answer(2); } }
+        Button { text: Api.script-form-yes; primary: !Api.script-form-danger; danger: Api.script-form-danger; clicked => { Api.script-form-answer(1); } }
     }
 }
 

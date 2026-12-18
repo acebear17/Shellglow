@@ -8120,6 +8120,7 @@ dependencies = [
  "shellglow-mcp",
  "shellglow-osbind",
  "shellglow-policy",
+ "shellglow-script",
  "slint",
  "slint-build",
  "time",

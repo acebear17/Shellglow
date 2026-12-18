@@ -8,7 +8,9 @@ import { Button, IconButton, Field, Choice, Toggle, Label, Icon, Dialog, Line, T
 import { HostsPage, HostSheet } from "hosts.slint";
 import { TerminalPage } from "terminal.slint";
 import { FilesPage, Side } from "files.slint";
-import { ForwardsPage, SnippetsPage, KeysPage, LogsPage, ToolsPage, ServersPage, AiPage, AskBanner, SettingsPage } from "pages.slint";
+import { ForwardsPage, SnippetsPage, ScriptsPage, ScriptForm, KeysPage, LogsPage, ToolsPage, ServersPage, AiPage, AskBanner, SettingsPage } from "pages.slint";
+import { ScriptWords } from "script-words.slint";
+export { ScriptWords }
 
 export { Theme, Look }
 import { SettingWords } from "setting-words.slint";
@@ -1032,6 +1034,7 @@ export component App inherits Window {
                                 RailItem { page: "files"; icon: Icons.files; text: @tr("Files"); reveal(y, h) => { rail-list.reveal(y, h); } }
                                 RailItem { page: "forwards"; icon: Icons.forward; text: @tr("Forwarding"); reveal(y, h) => { rail-list.reveal(y, h); } }
                                 RailItem { page: "snippets"; icon: Icons.snippets; text: @tr("Snippets"); reveal(y, h) => { rail-list.reveal(y, h); } }
+                                RailItem { page: "scripts"; icon: Icons.script; text: @tr("Scripts"); reveal(y, h) => { rail-list.reveal(y, h); } }
                                 RailItem { page: "keys"; icon: Icons.key; text: @tr("Keys"); reveal(y, h) => { rail-list.reveal(y, h); } }
                                 RailItem { page: "logs"; icon: Icons.logs; text: @tr("Logs"); reveal(y, h) => { rail-list.reveal(y, h); } }
                                 RailItem { page: "tools"; icon: Icons.tools; text: @tr("Tools"); reveal(y, h) => { rail-list.reveal(y, h); } }
@@ -1112,6 +1115,7 @@ export component App inherits Window {
                     if Api.page == "files" : FilesPage { width: 100%; height: 100%; }
                     if Api.page == "forwards" : ForwardsPage { width: 100%; height: 100%; }
                     if Api.page == "snippets" : SnippetsPage { width: 100%; height: 100%; }
+                    if Api.page == "scripts" : ScriptsPage { width: 100%; height: 100%; }
                     if Api.page == "keys" : KeysPage { width: 100%; height: 100%; }
                     if Api.page == "logs" : LogsPage { width: 100%; height: 100%; }
                     if Api.page == "tools" : ToolsPage { width: 100%; height: 100%; }
@@ -1213,6 +1217,12 @@ export component App inherits Window {
                 }
             }
         }
+    }
+
+    // What a script's run asks: over whichever page shows, since the script runs from its tab.
+    if Api.script-form-open : ScriptForm {
+        visible: !Api.locked;
+        under: Api.asking || Api.prompt-open || Api.paste-open || Api.update-open;
     }
 
     if Api.import-step > 0 : Dialog {

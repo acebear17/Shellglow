@@ -1,0 +1,153 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// What Shellglow says about Lua scripts (ADR 0056), in the person's language: the Scripts page, a script's
+// tab, what is asked before a run and while it runs, and how a run ended. `scripts.rs` asks for them by id.
+// An id it doesn't know comes back as it is, which is how a capability newer than these words is noticed.
+
+export global ScriptWords {
+    pure public function say(id: string, a: string, b: string) -> string {
+        // The library.
+        if (id == "library-failed") { return @tr("The scripts folder couldn't be read. {}", a); }
+        if (id == "folder-Getting started") { return @tr("Getting started"); }
+        if (id == "folder-Examples") { return @tr("Examples"); }
+        if (id == "yours") { return @tr("Your scripts"); }
+        if (id == "yours-in") { return @tr("Your scripts: {}", a); }
+        if (id == "from-import") { return @tr("Imported"); }
+        if (id == "from-folder") { return @tr("Found in the scripts folder"); }
+        if (id == "conflict") { return @tr("Not changed. {}", a); }
+        if (id == "gone") { return @tr("That script is no longer there."); }
+        if (id == "invalid") { return @tr("That can't be used. {}", a); }
+        if (id == "name") { return @tr("Name"); }
+        if (id == "new-name") { return @tr("New script"); }
+        if (id == "start-from") { return @tr("Start from"); }
+        if (id == "template-Empty script") { return @tr("An empty script"); }
+        if (id == "template-Run a command on the selected hosts") { return @tr("Run a command on the chosen hosts"); }
+        if (id == "name-needed") { return @tr("Give it a name."); }
+        if (id == "new") { return @tr("New script"); }
+        if (id == "new-note") { return @tr("It is kept as a .lua file in your scripts folder."); }
+        if (id == "create") { return @tr("Create"); }
+        if (id == "cancel") { return @tr("Cancel"); }
+        if (id == "rename") { return @tr("Rename {}", a); }
+        if (id == "rename-note") { return @tr("Its file is renamed too."); }
+        if (id == "rename-yes") { return @tr("Rename"); }
+        if (id == "duplicate") { return @tr("Duplicate {}", a); }
+        if (id == "duplicate-note") { return @tr("The copy is yours to change."); }
+        if (id == "copy-of") { return @tr("Copy of {}", a); }
+        if (id == "duplicate-yes") { return @tr("Duplicate"); }
+        if (id == "save-first") { return @tr("Save your changes to {} first.", a); }
+        if (id == "busy") { return @tr("{} is running. Stop it first.", a); }
+        if (id == "remove") { return @tr("Remove {}?", a); }
+        if (id == "remove-note") { return @tr("Its file is deleted from your scripts folder."); }
+        if (id == "remove-yes") { return @tr("Remove"); }
+        if (id == "imported") { return @tr("Imported {}. It asks before it does anything the first time it runs.", a); }
+        if (id == "import-twice") { return @tr("There is a script named {} already", a); }
+        if (id == "import-twice-note") { return @tr("Keep both, and the one you import gets a new name."); }
+        if (id == "keep-both") { return @tr("Keep both"); }
+        if (id == "exported") { return @tr("Saved to {}", a); }
+        if (id == "save-as") { return @tr("Save as a new script"); }
+        if (id == "save-as-note") { return @tr("It is kept in your scripts folder, with what is in the editor now."); }
+        if (id == "save") { return @tr("Save"); }
+        if (id == "a-script") { return @tr("Script"); }
+        // Before a run.
+        if (id == "checking") { return @tr("Checking"); }
+        if (id == "not-run") { return @tr("Not run"); }
+        if (id == "at-line") { return @tr("Line {}: ", a); }
+        if (id == "not-run-problems") { return @tr("Not run: {n} problem to fix first" | "Not run: {n} problems to fix first" % a.to-float()); }
+        if (id == "host-needed") { return @tr("Choose at least one host."); }
+        if (id == "run-title") { return @tr("Run {}", a); }
+        if (id == "run-note-hosts") { return @tr("Choose the hosts it runs on. It reaches no other."); }
+        if (id == "run-note") { return @tr("It runs with these values."); }
+        if (id == "run") { return @tr("Run"); }
+        // While it runs.
+        if (id == "starting") { return @tr("Starting"); }
+        if (id == "stopping") { return @tr("Stopping"); }
+        if (id == "running") { return @tr("Running"); }
+        if (id == "waiting-turn") { return @tr("Waiting for other scripts to finish"); }
+        if (id == "waiting-answer") { return @tr("Waiting for your answer"); }
+        if (id == "progress-of") { return @tr("{} of {}", a, b); }
+        if (id == "table-more") { return @tr("{n} more row. Save the table to see all of it." | "{n} more rows. Save the table to see all of them." % a.to-float()); }
+        if (id == "says") { return @tr("{}: {}", a, b); }
+        if (id == "level-error") { return @tr("Error: "); }
+        if (id == "level-warn") { return @tr("Warning: "); }
+        if (id == "level-debug") { return @tr("Debug: "); }
+        if (id == "missed") { return @tr("Some lines came too fast to show."); }
+        if (id == "lines-dropped") { return @tr("{n} line was left out: the script wrote more than is kept." | "{n} lines were left out: the script wrote more than is kept." % a.to-float()); }
+        if (id == "result") { return @tr("Result: {}", a); }
+        // How it ended. `a` is how long it took.
+        if (id == "done") { return @tr("Done in {}", a); }
+        if (id == "stopped") { return @tr("Stopped after {}", a); }
+        if (id == "timed-out") { return @tr("Stopped: it ran longer than allowed ({})", a); }
+        if (id == "not-allowed") { return @tr("Not run: it isn't allowed here"); }
+        if (id == "failed") { return @tr("Failed after {}", a); }
+        // Why. `a` is what the engine says, `b` its code (or who manages this computer).
+        if (id == "error-syntax") { return @tr("The script has a mistake. {}", a); }
+        if (id == "error-runtime") { return @tr("The script stopped at an error. {}", a); }
+        if (id == "error-value") { return @tr("A value isn't right. {}", a); }
+        if (id == "error-permission") { return @tr("It wasn't allowed to do that. {}", a); }
+        if (id == "error-policy") { return @tr("That is turned off here. {} {}.", a, b); }
+        if (id == "error-stopped") { return @tr("It was stopped. {}", a); }
+        if (id == "error-time") { return @tr("It ran longer than allowed. {}", a); }
+        if (id == "error-locked") { return @tr("Shellglow is locked. Unlock it, then run the script again."); }
+        if (id == "error-unsupported") { return @tr("That can't be done on this computer. {}", a); }
+        if (id == "error-internal") { return @tr("Something went wrong in Shellglow, not in the script. {}", a); }
+        if (id == "error-limit") { return @tr("It reached a limit. {}", a); }
+        if (id == "error-other") { return @tr("{} ({})", a, b); }
+        if (id == "no-table") { return @tr("The last run showed no table."); }
+        // What a script may ask to do.
+        if (id == "cap-hosts.read") { return @tr("See the names and addresses of your hosts"); }
+        if (id == "cap-groups.read") { return @tr("See your host groups"); }
+        if (id == "cap-sessions.connect") { return @tr("Open its own connections to the hosts below"); }
+        if (id == "cap-sessions.execute") { return @tr("Run any command on the hosts below, with your account there"); }
+        if (id == "cap-sessions.interactive") { return @tr("Type into the terminals below"); }
+        if (id == "cap-sessions.output") { return @tr("Read what the terminals below show"); }
+        if (id == "cap-files.remote.read") { return @tr("Read files on the hosts below"); }
+        if (id == "cap-files.remote.write") { return @tr("Create, change and rename files on the hosts below"); }
+        if (id == "cap-files.local.read") { return @tr("Read files in the folders below on this computer"); }
+        if (id == "cap-files.local.write") { return @tr("Create and change files in the folders below on this computer"); }
+        if (id == "cap-transfers.upload") { return @tr("Send files from the folders below to the hosts below"); }
+        if (id == "cap-transfers.download") { return @tr("Fetch files from the hosts below into the folders below"); }
+        if (id == "cap-reports.export") { return @tr("Save its reports to a file"); }
+        if (id == "cap-notifications.show") { return @tr("Show notifications"); }
+        if (id == "cap-schedules.create") { return @tr("Set itself to run later"); }
+        if (id == "asks-for") { return @tr("It asks to:"); }
+        if (id == "optional") { return @tr("It can run without this."); }
+        if (id == "on-hosts") { return @tr("Hosts: {}", a); }
+        if (id == "on-terminals") { return @tr("Terminals: {}", a); }
+        if (id == "reads") { return @tr("Reads in: {}", a); }
+        if (id == "writes") { return @tr("Writes in: {}", a); }
+        if (id == "signed-by") { return @tr("Signed by {}", a); }
+        if (id == "version-of") { return a != "" ? @tr("Version {}, fingerprint {}", a, b) : @tr("Fingerprint {}", b); }
+        if (id == "allow-title") { return @tr("Let {} run?", a); }
+        if (id == "allow-note") { return @tr("Nothing has run yet. Shellglow holds it to what is listed here."); }
+        if (id == "allow-once") { return @tr("Allow once"); }
+        if (id == "allow-version") { return @tr("Always allow this version"); }
+        if (id == "allow-no") { return @tr("Don't allow"); }
+        // What a script asks while it runs.
+        if (id == "asks-title") { return @tr("{} asks", a); }
+        if (id == "asks-note") { return @tr("The script waits for your answer. Don't type passwords here: it can read what you answer."); }
+        if (id == "answer") { return @tr("Answer"); }
+        if (id == "yes") { return @tr("Yes"); }
+        if (id == "no") { return @tr("No"); }
+        if (id == "number-needed") { return @tr("Type a number."); }
+        if (id == "reaches-what") { return @tr("On: {}", a); }
+        if (id == "reaches-title") { return @tr("{} wants to go further", a); }
+        if (id == "reaches-note") { return @tr("This wasn't part of what you allowed when it started."); }
+        if (id == "allow-run") { return @tr("Allow for this run"); }
+        if (id == "allow-this") { return @tr("Allow this once"); }
+        // A script's tab.
+        if (id == "close-running") { return @tr("{} is still running", a); }
+        if (id == "close-running-note") { return @tr("Closing the tab stops it."); }
+        if (id == "close-running-yes") { return @tr("Stop and close"); }
+        if (id == "script-run") { return @tr("Run script"); }
+        if (id == "script-stop") { return @tr("Stop script"); }
+        if (id == "script-copy") { return @tr("Save as my own script"); }
+        if (id == "script-table") { return @tr("Save the table as CSV"); }
+        if (id == "script-adopt") { return @tr("Add to my scripts"); }
+        // The palette and the quit question.
+        if (id == "do-new") { return @tr("New script"); }
+        if (id == "do-import") { return @tr("Import a script"); }
+        if (id == "do-stop-all") { return @tr("Stop all scripts"); }
+        if (id == "do-guide") { return @tr("Scripting guide"); }
+        if (id == "do-folder") { return @tr("Open the scripts folder"); }
+        return id;
+    }
+}

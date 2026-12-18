@@ -251,6 +251,8 @@ pub struct Doc {
     reading: Cell<u32>,
     /// Where what was read of a comparison's files arrives, from the thread that read them.
     arriving: RefCell<Option<Receiver<Read>>>,
+    /// The script of the library it shows, with how its run stands (`scripts.rs`). None for any other document.
+    pub(crate) script: RefCell<Option<crate::scripts::Link>>,
 }
 
 /// What a reading of a comparison's two files came to: which reading it was, and each side.
@@ -273,8 +275,20 @@ impl Documents {
     fn languages(&self) -> Arc<LanguageRegistry> {
         self.languages.get_or_init(|| Arc::new(LanguageRegistry::builtin())).clone()
     }
-    fn services(&self) -> Arc<LanguageServices> {
-        self.services.get_or_init(|| Arc::new(LanguageServices::new())).clone()
+    /// What the editor knows about a language beyond its colours. For Lua: what is wrong with the text, found
+    /// without running it, and in a script of the library what Shellglow lets a script call.
+    fn services(&self, ui: &Ui) -> Arc<LanguageServices> {
+        let made = || {
+            let shared = ui.scripts.shared.clone();
+            let api = Arc::new(crate::scripts::LuaApi::new(shared.clone()));
+            let mut services = LanguageServices::new();
+            services.register_diagnostics("lua", Arc::new(crate::scripts::LuaProblems(shared)));
+            services.register_completion("lua", api.clone());
+            services.register_signature("lua", api.clone());
+            services.register_hover("lua", api);
+            Arc::new(services)
+        };
+        self.services.get_or_init(made).clone()
     }
     /// A window's editor parts are there: its documents are drawn by them from now on.
     pub fn window_opened(&self, win: u32, hub: Rc<dyn Sessions>) {
@@ -313,6 +327,7 @@ impl Doc {
             going_to: RefCell::default(),
             reading: Cell::new(0),
             arriving: RefCell::default(),
+            script: RefCell::default(),
         });
         ui.documents.open.borrow_mut().insert(doc.id.clone(), doc.clone());
         doc
@@ -370,7 +385,19 @@ impl Doc {
         self.with_editor(ui, |e| e.run(action)).unwrap_or(false)
     }
 
+    /// The script it shows, while a run of it has not ended.
+    pub(crate) fn busy_script(&self) -> Option<String> {
+        self.script.borrow().as_ref().filter(|link| link.busy).map(|link| link.id.clone())
+    }
+
     fn label(&self, ui: &Ui) -> String {
+        if let Some(link) = self.script.borrow().as_ref() {
+            return if link.title.is_empty() {
+                ui.script_word("a-script", "", "")
+            } else {
+                link.title.clone()
+            };
+        }
         match self.view.get() {
             View::Compare => {
                 let sides = self.sides.borrow();
@@ -399,9 +426,12 @@ impl Doc {
             SessionEvent::Opened => {
                 self.dirty.set(false);
                 ui.content_renamed(&self.id);
+                ui.script_read(self);
             }
             SessionEvent::NewRequested => ui.new_document(),
             SessionEvent::OpenRequested => ui.pick_document(),
+            // A script is saved under another name in the library, not in a folder of this computer.
+            SessionEvent::SaveAsRequested if self.script.borrow().is_some() => ui.script_save_as(self),
             SessionEvent::SaveAsRequested => self.ask_where(ui),
             // The editor's own question about closing isn't used, except after a save it was asked to
             // close behind: then this is its answer.
@@ -452,7 +482,10 @@ impl Doc {
                     ui.open_in_program(&file);
                 }
             }
-            _ => {}
+            // A script's own: run it, stop it, copy it.
+            other => {
+                ui.script_asked(self, other);
+            }
         }
     }
 
@@ -480,7 +513,7 @@ impl Doc {
     }
 
     /// Uses the editor wherever it is kept: in a window, or out of them all while the app is locked.
-    fn with_editor_kept<R>(&self, ui: &Ui, f: impl FnOnce(&mut EditorSession) -> R) -> Option<R> {
+    pub(crate) fn with_editor_kept<R>(&self, ui: &Ui, f: impl FnOnce(&mut EditorSession) -> R) -> Option<R> {
         if let Some(Session::Editor(editor)) = self.parked.borrow_mut().as_mut() {
             return Some(f(editor));
         }
@@ -698,6 +731,9 @@ impl Content for Doc {
         if self.dirty.get() { format!("● {label}") } else { label }
     }
     fn icon(&self) -> &'static str {
+        if self.script.borrow().is_some() {
+            return if self.busy_script().is_some() { "play" } else { "script" };
+        }
         match self.view.get() {
             View::Text | View::Bytes => "file",
             View::Compare => "splitv",
@@ -762,7 +798,7 @@ impl Content for Doc {
             // The document's own (the Documents part of the keyboard shortcuts): the editor has the same keys
             // and does them itself when they reach it. While the pane only shows, with the keyboard somewhere
             // else in the window, they are done from here.
-            own if own.starts_with("editor.") => {
+            own if own.starts_with("editor.") || own.starts_with("script.") => {
                 let typing = ui.state.borrow().typing_in.as_deref() == Some(self.id.as_str());
                 if typing || self.view.get() != View::Text {
                     return false;
@@ -784,6 +820,14 @@ impl Content for Doc {
                 title: ui.say("doc-unsaved-title", &name, ""),
                 name,
                 text: ui.say("doc-unsaved-text", "", ""),
+            };
+        }
+        // Closing the tab of a script that runs stops it: said first, since what a server did stays done.
+        if self.busy_script().is_some() {
+            let name = self.label(ui);
+            return Closing::Ask {
+                title: ui.script_word("close-running", &name, ""),
+                text: ui.script_word("close-running-note", "", ""),
             };
         }
         Closing::Free
@@ -813,6 +857,11 @@ impl Content for Doc {
         *self.sides.borrow_mut() = None;
         *self.waiting.borrow_mut() = None;
         *self.arriving.borrow_mut() = None;
+        // A script's run ends with its tab: nothing is left running that nobody can see or stop.
+        if let Some(link) = self.script.borrow_mut().take() {
+            let id = self.id.clone();
+            crate::ui::with_ui(move |ui| ui.script_closed(&id, &link));
+        }
         ui.typing_in(&self.id, false);
         ui.documents.open.borrow_mut().remove(&self.id);
     }
@@ -844,6 +893,12 @@ impl Content for Doc {
             data.insert(format!("{at}path"), file.path.clone());
             Some(data)
         };
+        // A script is found again by the library's name for it. Only that it was open is kept: it is read again,
+        // and never run, when the workspace opens.
+        if let Some(link) = self.script.borrow().as_ref() {
+            let data = BTreeMap::from([("script".to_string(), link.id.clone())]);
+            return Some(SavedPane { id: self.id.clone(), kind: KIND.into(), data, ..SavedPane::default() });
+        }
         let mut data = match self.view.get() {
             View::Text | View::Bytes => place(self.file.borrow().as_ref()?, "")?,
             View::Compare => {
@@ -887,15 +942,45 @@ impl Content for Doc {
             View::Bytes => &[("outside", "link")],
         };
         let has_file = self.file.borrow().is_some();
-        all.iter()
+        let mut actions: Vec<ContentAction> = all
+            .iter()
             .filter(|(id, _)| has_file || !matches!(*id, "reload" | "compare" | "bytes" | "outside"))
             .map(|(id, icon)| ContentAction { id, title: ui.say(&format!("doc-do-{id}"), "", ""), icon })
-            .collect()
+            .collect();
+        // What a script adds, first: running it, stopping it, and what its last run left.
+        let own: &[(&str, &str)] = match self.script.borrow().as_ref() {
+            Some(link) if link.busy => &[("script-stop", "stop")],
+            Some(link) if link.builtin => &[("script-run", "play"), ("script-copy", "copy")],
+            Some(_) => &[("script-run", "play")],
+            None => &[],
+        };
+        let table = self.script.borrow().as_ref().is_some_and(|link| link.report.is_some());
+        let table: &[(&str, &str)] = if table { &[("script-table", "save")] } else { &[] };
+        // A Lua file of this computer can be kept among the scripts, where it can be run.
+        let lua = self.view.get() == View::Text
+            && self.file.borrow().as_ref().is_some_and(|f| f.is_here() && f.name().ends_with(".lua"));
+        let adopt: &[(&str, &str)] =
+            if lua && !ui.scripts_off() { &[("script-adopt", "script")] } else { &[] };
+        let scripts = own.iter().chain(table).chain(adopt);
+        let scripts = scripts.map(|(id, icon)| ContentAction { id, title: ui.script_word(id, "", ""), icon });
+        actions.splice(0..0, scripts);
+        actions
     }
 
     fn act(&self, ui: &Rc<Ui>, what: &str) {
         let Some(me) = ui.document(&self.id) else { return };
         match (self.view.get(), what) {
+            (View::Text, "script-run") => ui.script_run(&me),
+            (View::Text, "script-stop") => ui.script_stop(&me),
+            (View::Text, "script-copy") => {
+                ui.script_asked(&me, crate::scripts::COPY);
+            }
+            (View::Text, "script-table") => ui.script_export_report(&me),
+            (View::Text, "script-adopt") => {
+                if let Some(file) = self.file().filter(FileRef::is_here) {
+                    ui.script_import(&file.local(), shellglow_script::registry::OnConflict::Stop);
+                }
+            }
             (View::Text, "save") => {
                 self.run(ui, ids::SAVE);
             }
@@ -968,6 +1053,13 @@ fn restore(ui: &Rc<Ui>, saved: &SavedPane) -> Option<Rc<dyn Content>> {
             None => FileRef::here(Path::new(&path)),
         })
     };
+    if let Some(script) = saved.data.get("script") {
+        // Where scripts are turned off none is opened, and one open already keeps the one tab it has.
+        if ui.scripts_off() || ui.script_document(script).is_some() {
+            return None;
+        }
+        return Some(ui.script_document_for(script, "")?);
+    }
     let doc = match saved.data.get("view").map(String::as_str) {
         Some("compare") => {
             // Both places first: a host that is gone leaves nothing behind.
@@ -1099,8 +1191,63 @@ impl Ui {
             Action::new(OUTSIDE, self.say("doc-do-outside", "", ""), "file").enabled_when(kept),
             None,
         );
+        // A script's own (`scripts.rs`): shown only in a script's document, and each only while it can be done.
+        use crate::scripts::{COPY, RUN, STOP};
+        type State = shellglow_editor::actions::ActionState;
+        let script = |s: &State| s.flag("script");
+        actions.register(
+            Action::new(RUN, self.script_word("script-run", "", ""), "script")
+                .icon("play")
+                .in_toolbar()
+                .visible_when(script)
+                .enabled_when(|s: &State| !s.flag("running")),
+            None,
+        );
+        actions.register(
+            Action::new(STOP, self.script_word("script-stop", "", ""), "script")
+                .icon("stop")
+                .in_toolbar()
+                .visible_when(script)
+                .enabled_when(|s: &State| s.flag("running")),
+            None,
+        );
+        actions.register(
+            Action::new(COPY, self.script_word("script-copy", "", ""), "script")
+                .icon("copy")
+                .in_toolbar()
+                .visible_when(|s: &State| s.flag("builtin")),
+            None,
+        );
         self.editor_keys(&mut actions);
         actions
+    }
+
+    /// A document read and saved through something of the app's own rather than a file: a script of the
+    /// library. `panels` gives it the panel under its text, where a run writes. Not yet in a tab; None when the
+    /// editor can't be made (its font is missing).
+    pub(crate) fn document_through(
+        &self,
+        name: &str,
+        provider: Arc<dyn DocumentProvider>,
+        read_only: bool,
+        panels: bool,
+    ) -> Option<Rc<Doc>> {
+        let config = self.editor_config();
+        let options = SessionOptions { panels, ..self.editor_options() };
+        let mut editor = EditorSession::new(Document::untitled(name.to_string()), options)?;
+        editor.open(
+            provider,
+            OpenOptions {
+                read_only,
+                force_text: true,
+                limits: config.large_files,
+                history: config.history,
+                ..OpenOptions::default()
+            },
+        );
+        let doc = Doc::new(self, View::Text, Some(Session::Editor(Box::new(editor))));
+        doc.read_only.set(read_only);
+        Some(doc)
     }
 
     fn editor_options(&self) -> SessionOptions {
@@ -1108,7 +1255,7 @@ impl Ui {
             config: self.editor_config(),
             actions: self.editor_actions(),
             languages: self.documents.languages(),
-            services: self.documents.services(),
+            services: self.documents.services(self),
             clipboard: Box::new(AppClipboard),
             // Nothing unsaved is written to this computer's disk: there is no recovery copy to find, to
             // leak, or to forget.
