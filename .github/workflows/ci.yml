@@ -171,7 +171,11 @@ jobs:
       # and the three processes with the most memory, so a slow build says what it was short of.
       - run: |
           (while sleep 300; do sysctl vm.swapusage; ps -axo rss=,etime=,args= | sort -rn | head -3 | cut -c1-160; done) &
-          cargo build --locked --workspace --all-targets --keep-going --jobs ${{ matrix.arch == 'arm64' && 2 || 4 }}
+          watching=$!
+          built=0
+          cargo build --locked --workspace --all-targets --keep-going --jobs ${{ matrix.arch == 'arm64' && 2 || 4 }} || built=$?
+          kill "$watching" || true
+          exit "$built"
       - if: success() || failure()
         run: cargo test --locked --workspace --no-fail-fast --jobs ${{ matrix.arch == 'arm64' && 2 || 4 }}
   # The merge rules require a check from each platform by name. A matrix job skipped as a whole never takes those

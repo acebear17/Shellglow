@@ -104,6 +104,35 @@ fn saving_keeps_versions_and_never_overwrites_someone_elses_change() {
     assert_eq!(files_below(&s.folder.path("s/versions")).len(), 50);
 }
 
+/// A link under the name asked for is something else than the script, whatever it leads to: never replaced.
+#[cfg(unix)]
+#[test]
+fn a_link_under_the_new_name_is_never_replaced() {
+    fn find(dir: &Path, name: &str) -> Option<std::path::PathBuf> {
+        std::fs::read_dir(dir).unwrap().map(|e| e.unwrap().path()).find_map(|p| {
+            if p.is_dir() { find(&p, name) } else { p.file_name().is_some_and(|n| n == name).then_some(p) }
+        })
+    }
+    let s = shelf();
+    let a = s.lib.create("one", "", ONE).unwrap();
+    let file = find(&s.folder.path("s"), "one.lua").unwrap();
+    for (name, leads_to) in [("Linked", "one.lua"), ("Nowhere", "nothing-here")] {
+        let link = file.with_file_name(format!("{name}.lua"));
+        std::os::unix::fs::symlink(leads_to, &link).unwrap();
+        assert!(matches!(s.lib.rename(&a.id, name, ""), Err(Error::Conflict(_))), "{name}");
+        // Where the file system ignores case, another case of the link's name finds the link.
+        if cfg!(target_os = "macos") {
+            assert!(
+                matches!(s.lib.rename(&a.id, &name.to_uppercase(), ""), Err(Error::Conflict(_))),
+                "{name}"
+            );
+        }
+        assert!(std::fs::symlink_metadata(&link).unwrap().file_type().is_symlink(), "{name}");
+        assert_eq!(std::fs::read_link(&link).unwrap(), Path::new(leads_to));
+    }
+    assert!(file.is_file());
+}
+
 #[test]
 fn rename_duplicate_and_delete() {
     let s = shelf();

@@ -85,11 +85,18 @@ pub(crate) fn home_of(uid: u32) -> std::io::Result<std::path::PathBuf> {
     // getpwuid_r has filled it in.
     let mut entry: libc::passwd = unsafe { std::mem::zeroed() };
     let mut found: *mut libc::passwd = std::ptr::null_mut();
-    // SAFETY: `entry`, `text` and `found` are owned here and outlive the call. getpwuid_r writes the entry
-    // into `entry`, its strings into `text` and never past the length given, and into `found` either null or
-    // the address of `entry`.
-    let said =
-        unsafe { libc::getpwuid_r(uid, &raw mut entry, text.as_mut_ptr(), text.len(), &raw mut found) };
+    let mut said = libc::EINTR;
+    // A signal may interrupt the question: asked again, a few times.
+    for _ in 0..4 {
+        // SAFETY: `entry`, `text` and `found` are owned here and outlive the call. getpwuid_r writes the entry
+        // into `entry`, its strings into `text` and never past the length given, and into `found` either null
+        // or the address of `entry`.
+        said =
+            unsafe { libc::getpwuid_r(uid, &raw mut entry, text.as_mut_ptr(), text.len(), &raw mut found) };
+        if said != libc::EINTR {
+            break;
+        }
+    }
     if said != 0 {
         return Err(std::io::Error::from_raw_os_error(said));
     }
