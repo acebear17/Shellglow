@@ -30,26 +30,61 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 /// beside their own code (docs/editor/embedding.md). Slint takes one file for each language, so the two are put
 /// together in the build's own folder, one language at a time. A language the editor's parts don't have yet
 /// shows them in English.
+///
+/// Slint has Cargo watch the folder it is given, and Cargo takes whatever is newer than this script's start
+/// for a change: files written here would have the whole window compiled again by every later command, though
+/// nothing changed. So what is written gets the time of the newest file it was made from.
 fn translations() -> Result<std::path::PathBuf, Box<dyn std::error::Error>> {
     const OWN: &str = "../../i18n";
     const EDITOR: &str = "../shellglow-editor-ui/i18n";
     println!("cargo:rerun-if-changed={OWN}");
     println!("cargo:rerun-if-changed={EDITOR}");
     let out = std::path::PathBuf::from(std::env::var("OUT_DIR")?).join("i18n");
+    let mut newest = std::time::SystemTime::UNIX_EPOCH;
+    let mut read = |path: &std::path::Path| -> std::io::Result<String> {
+        newest = newest.max(std::fs::metadata(path)?.modified()?);
+        std::fs::read_to_string(path)
+    };
     for entry in std::fs::read_dir(OWN)? {
         let entry = entry?;
         if !entry.file_type()?.is_dir() {
             continue;
         }
         let language = entry.file_name();
-        let own = std::fs::read_to_string(entry.path().join("LC_MESSAGES/shellglow-ui.po"))?;
+        let own = read(&entry.path().join("LC_MESSAGES/shellglow-ui.po"))?;
         let editor = std::path::Path::new(EDITOR).join(&language).join("LC_MESSAGES/shellglow-editor-ui.po");
-        let editor = std::fs::read_to_string(editor).unwrap_or_default();
+        let editor = read(&editor).unwrap_or_default();
         let to = out.join(&language).join("LC_MESSAGES");
         std::fs::create_dir_all(&to)?;
         std::fs::write(to.join("shellglow-ui.po"), joined(&own, &editor))?;
     }
+    if let Err(e) = dated(&out, newest) {
+        // Not an error: the build is right, only the next one does more than it needs to.
+        println!(
+            "cargo:warning=translations keep the time they were written ({e}): the next build compiles the window again"
+        );
+    }
     Ok(out)
+}
+
+/// Gives a folder, and all that is in it, one time of last change.
+fn dated(path: &std::path::Path, time: std::time::SystemTime) -> std::io::Result<()> {
+    if path.is_dir() {
+        for entry in std::fs::read_dir(path)? {
+            dated(&entry?.path(), time)?;
+        }
+    }
+    let mut how = std::fs::OpenOptions::new();
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        // The right to change a file's times (FILE_WRITE_ATTRIBUTES), and the flag without which Windows
+        // opens no folder (FILE_FLAG_BACKUP_SEMANTICS).
+        how.access_mode(0x0100).custom_flags(0x0200_0000);
+    }
+    #[cfg(not(windows))]
+    how.read(true);
+    how.open(path)?.set_modified(time)
 }
 
 /// The entries of one translation file, followed by those of another that the first doesn't have: where
