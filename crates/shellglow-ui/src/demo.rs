@@ -175,6 +175,11 @@ fn scripts(ui: &Rc<Ui>, page: &str) {
             "scripts-new" => |ui| ui.script_do("new", ""),
             "script-open" => |ui| ui.script_do("open", "builtin:hello-world"),
             "script-run" => |ui| ui.script_do("run", "builtin:hello-world"),
+            // The same run in the worker program beside Shellglow, shut in by the system.
+            "script-contained" => |ui| {
+                ui.set_setting("scripts.require_process_isolation", "true");
+                ui.script_do("run", "builtin:hello-world");
+            },
             "script-values" => |ui| ui.script_do("run", "builtin:parameters"),
             "script-allow" => |ui| ui.script_do("run", "builtin:uptime"),
             _ => |_| {},
@@ -244,7 +249,8 @@ fn pages(ui: &Rc<Ui>, page: &str) {
             }
         }
         "dock" => ui.toggle_dock(),
-        "scripts" | "scripts-new" | "script-open" | "script-run" | "script-values" | "script-allow" => {
+        "scripts" | "scripts-new" | "script-open" | "script-run" | "script-contained" | "script-values"
+        | "script-allow" => {
             scripts(ui, page);
         }
         "scripts-settings" => ui.open_settings("Scripting"),
