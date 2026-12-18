@@ -90,7 +90,7 @@ Faire glisser des fichiers hors de Shellglow vers votre bureau n'est pas encore 
 
 Pour modifier un fichier, double-cliquez dessus, ou choisissez-le et cliquez sur **Modifier** (le bouton en forme de crayon). Il s'ouvre dans un onglet à côté de vos terminaux, qu'il soit sur cet ordinateur ou sur un serveur.
 
-L'onglet porte le nom du fichier, avec son hôte quand le fichier est sur un serveur, pour que deux fichiers du même nom sur des serveurs différents ne se confondent pas. Un fichier déjà ouvert est affiché là où il est, et n'est pas ouvert deux fois. Un point devant le nom signale des modifications non enregistrées.
+L'onglet porte le nom du fichier, avec son hôte quand le fichier est sur un serveur, pour que deux fichiers du même nom sur des serveurs différents ne se confondent pas. Le même nom figure à droite de la barre d'outils du document. Un fichier déjà ouvert est affiché là où il est, et n'est pas ouvert deux fois. Un point devant le nom signale des modifications non enregistrées.
 
 Un document est du texte brut. Vous pouvez taper, sélectionner, copier et coller, annuler et rétablir, rechercher (**Ctrl+F**), remplacer (**Ctrl+H**) et aller à une ligne (**Ctrl+G**). Sa barre d'outils propose les mêmes actions, et la ligne du bas indique où se trouve le curseur, l'encodage du fichier et ses fins de ligne. Shellglow conserve l'encodage et les fins de ligne du fichier : un enregistrement ne change donc que ce que vous avez changé.
 
@@ -128,7 +128,7 @@ La croix ferme la ligne et laisse tout tel quel. Si le fichier n'existe plus, la
 
 Fermer un onglet, une fenêtre ou Shellglow demande d'abord **Enregistrer les modifications de** suivi du document : **Enregistrer**, **Ne pas enregistrer** ou **Annuler**. Avec plusieurs documents, la question est posée une seule fois, pour tous : **Tout enregistrer**, **Ne pas enregistrer** ou **Annuler**. Si un enregistrement échoue, rien ne se ferme.
 
-Le texte non enregistré n'existe que dans son onglet, jamais dans un fichier à lui : il ne peut donc pas être récupéré si Shellglow s'arrête de façon inattendue. Un espace de travail enregistré retient quels fichiers étaient ouverts, pas ce qui y a été tapé.
+Le texte non enregistré n'existe que dans son onglet, jamais dans un fichier à lui : il ne peut donc pas être récupéré si Shellglow s'arrête de façon inattendue. Un espace de travail enregistré retient quels fichiers étaient ouverts, pas ce qui y a été tapé. Un fichier sur un hôte non enregistré (ouvert avec la connexion rapide) n'est pas retenu.
 
 Tant que Shellglow est verrouillé, les documents sont masqués, et rien n'est ouvert, enregistré ni fermé.
 

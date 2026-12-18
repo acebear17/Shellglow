@@ -90,7 +90,7 @@ Ainda não é possível arrastar ficheiros do Shellglow para o ambiente de traba
 
 Para editar um ficheiro, faça duplo clique nele, ou escolha-o e clique em **Editar** (o botão do lápis). Abre num separador, ao lado dos seus terminais, quer esteja neste computador quer num servidor.
 
-O separador tem o nome do ficheiro, com o do servidor quando o ficheiro está num servidor, para que dois ficheiros com o mesmo nome em servidores diferentes não se confundam. Um ficheiro que já está aberto é mostrado onde está, não é aberto duas vezes. Um ponto antes do nome assinala alterações por guardar.
+O separador tem o nome do ficheiro, com o do servidor quando o ficheiro está num servidor, para que dois ficheiros com o mesmo nome em servidores diferentes não se confundam. O mesmo nome está à direita na barra de ferramentas do documento. Um ficheiro que já está aberto é mostrado onde está, não é aberto duas vezes. Um ponto antes do nome assinala alterações por guardar.
 
 Um documento é texto simples. Pode escrever, selecionar, copiar e colar, anular e refazer, procurar (**Ctrl+F**), substituir (**Ctrl+H**) e ir para uma linha (**Ctrl+G**). A barra de ferramentas do documento tem as mesmas ações, e a linha ao fundo mostra onde está o cursor, a codificação do ficheiro e os seus fins de linha. O Shellglow mantém a codificação e os fins de linha que o ficheiro tinha, por isso guardar só muda o que alterou.
 
@@ -128,7 +128,7 @@ A cruz fecha a linha e deixa tudo como está. Se o ficheiro já não existir, a 
 
 Ao fechar um separador, uma janela ou o Shellglow, aparece primeiro a pergunta **Guardar as alterações a** com o nome do documento: **Guardar**, **Não guardar** ou **Cancelar**. Com vários documentos pergunta uma só vez, por todos: **Guardar tudo**, **Não guardar** ou **Cancelar**. Se não for possível guardar, nada se fecha.
 
-O texto que não está guardado só existe no seu separador, nunca num ficheiro próprio, por isso não pode ser recuperado se o Shellglow parar inesperadamente. Uma área de trabalho guardada lembra-se de que ficheiros estavam abertos, não do que foi escrito neles.
+O texto que não está guardado só existe no seu separador, nunca num ficheiro próprio, por isso não pode ser recuperado se o Shellglow parar inesperadamente. Uma área de trabalho guardada lembra-se de que ficheiros estavam abertos, não do que foi escrito neles. Um ficheiro num anfitrião que não está guardado (aberto com a ligação rápida) não é lembrado.
 
 Enquanto o Shellglow está bloqueado, os documentos ficam escondidos, e nada é aberto, guardado ou fechado.
 

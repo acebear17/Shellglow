@@ -90,7 +90,7 @@ Dateien aus Shellglow auf den Desktop zu ziehen, ist noch nicht möglich: Verwen
 
 Um eine Datei zu bearbeiten, doppelklicken Sie darauf, oder wählen Sie sie aus und klicken Sie auf **Bearbeiten** (die Stift-Schaltfläche). Sie öffnet sich in einem Tab neben Ihren Terminals, ob sie auf diesem Computer oder auf einem Server liegt.
 
-Der Tab trägt den Namen der Datei, bei einer Datei auf einem Server zusammen mit ihrem Host, sodass zwei gleichnamige Dateien auf verschiedenen Servern unterscheidbar bleiben. Eine bereits geöffnete Datei wird dort gezeigt, wo sie ist, und nicht zweimal geöffnet. Ein Punkt vor dem Namen kennzeichnet nicht gespeicherte Änderungen.
+Der Tab trägt den Namen der Datei, bei einer Datei auf einem Server zusammen mit ihrem Host, sodass zwei gleichnamige Dateien auf verschiedenen Servern unterscheidbar bleiben. Derselbe Name steht rechts in der Symbolleiste des Dokuments. Eine bereits geöffnete Datei wird dort gezeigt, wo sie ist, und nicht zweimal geöffnet. Ein Punkt vor dem Namen kennzeichnet nicht gespeicherte Änderungen.
 
 Ein Dokument ist reiner Text. Sie können tippen, markieren, kopieren und einfügen, rückgängig machen und wiederholen, suchen (**Strg+F**), ersetzen (**Strg+H**) und zu einer Zeile gehen (**Strg+G**). Seine Symbolleiste enthält dieselben Aktionen, und die Zeile ganz unten zeigt, wo der Cursor steht, die Kodierung der Datei und ihre Zeilenenden. Shellglow behält die Kodierung und die Zeilenenden bei, die die Datei hatte, sodass ein Speichern nur ändert, was Sie geändert haben.
 
@@ -128,7 +128,7 @@ Das Kreuz schließt die Zeile und lässt alles, wie es ist. Ist die Datei nicht 
 
 Beim Schließen eines Tabs, eines Fensters oder von Shellglow wird zuerst gefragt: **Änderungen an** dem Dokument **speichern?** Zur Wahl stehen **Speichern**, **Nicht speichern** oder **Abbrechen**. Bei mehreren Dokumenten wird einmal gefragt, für alle zusammen: **Alle speichern**, **Nicht speichern** oder **Abbrechen**. Gelingt ein Speichern nicht, wird nichts geschlossen.
 
-Nicht gespeicherter Text steht nur in seinem Tab, nie in einer eigenen Datei, und lässt sich daher nicht zurückholen, wenn Shellglow unerwartet beendet wird. Ein gespeicherter Arbeitsbereich merkt sich, welche Dateien offen waren, nicht, was in sie getippt wurde.
+Nicht gespeicherter Text steht nur in seinem Tab, nie in einer eigenen Datei, und lässt sich daher nicht zurückholen, wenn Shellglow unerwartet beendet wird. Ein gespeicherter Arbeitsbereich merkt sich, welche Dateien offen waren, nicht, was in sie getippt wurde. Eine Datei auf einem nicht gespeicherten Host (mit Schnellverbindung geöffnet) merkt er sich nicht.
 
 Solange Shellglow gesperrt ist, sind Dokumente ausgeblendet, und nichts wird geöffnet, gespeichert oder geschlossen.
 

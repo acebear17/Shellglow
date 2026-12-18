@@ -90,7 +90,7 @@ Dragging files out of Shellglow onto your desktop isn't possible yet: use **Copy
 
 To edit a file, double-click it, or choose it and click **Edit** (the pencil button). It opens in a tab beside your terminals, whether it is on this computer or on a server.
 
-The tab is named after the file, with its host when the file is on a server, so two files of the same name on different servers stay apart. A file that is already open is shown where it is, not opened twice. A dot before the name marks changes that aren't saved.
+The tab is named after the file, with its host when the file is on a server, so two files of the same name on different servers stay apart. The same name is at the right of the document's toolbar. A file that is already open is shown where it is, not opened twice. A dot before the name marks changes that aren't saved.
 
 A document is plain text. You can type, select, copy and paste, undo and redo, find (**Ctrl+F**), replace (**Ctrl+H**) and go to a line (**Ctrl+G**). Its toolbar has the same actions, and the line at the bottom shows where the cursor is, the file's encoding and its line endings. Shellglow keeps the encoding and the line endings the file had, so a save changes only what you changed.
 
@@ -128,7 +128,7 @@ The cross closes the line and leaves everything as it is. If the file is no long
 
 Closing a tab, a window or Shellglow first asks **Save the changes to** the document: **Save**, **Don't save** or **Cancel**. With several documents it asks once, for all of them: **Save all**, **Don't save** or **Cancel**. If a save doesn't work, nothing closes.
 
-Text that isn't saved is only in its tab, never in a file of its own, so it can't be brought back if Shellglow stops unexpectedly. A saved workspace remembers which files were open, not what was typed in them.
+Text that isn't saved is only in its tab, never in a file of its own, so it can't be brought back if Shellglow stops unexpectedly. A saved workspace remembers which files were open, not what was typed in them. A file on a host that isn't saved (opened with Quick connect) is not remembered.
 
 While Shellglow is locked, documents are hidden, and nothing is opened, saved or closed.
 
