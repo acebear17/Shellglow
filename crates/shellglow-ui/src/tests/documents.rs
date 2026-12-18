@@ -701,12 +701,7 @@ fn a_save_goes_only_over_the_version_that_was_read() {
     let first = read.version.unwrap();
     let second = p.save(b"two\n", Some(&first)).unwrap().unwrap();
     assert_eq!(std::fs::read(&path).unwrap(), b"two\n");
-    // Asked about a version that is no longer the one held, the answer is that it changed: what the server
-    // has is not what whoever asks is looking at.
     assert!(matches!(p.check_external_changes(Some(&second)), Ok(ExternalChange::Unchanged)));
-    assert!(
-        matches!(p.check_external_changes(Some(&first)), Ok(ExternalChange::Modified(Some(v))) if v == second)
-    );
     // A save that finishes late, of a version that is no longer the one held, writes nothing and marks
     // nothing saved.
     let stale = shellglow_editor::provider::VersionToken("a version from before".into());
@@ -719,8 +714,15 @@ fn a_save_goes_only_over_the_version_that_was_read() {
     assert!(matches!(p.save(b"mine\n", Some(&second)), Err(ProviderError::Conflict { .. })));
     assert_eq!(std::fs::read(&path).unwrap(), theirs);
     // Only when no version is named, which is the person saying to write over it.
-    p.save(b"mine\n", None).unwrap();
+    let mine = p.save(b"mine\n", None).unwrap().unwrap();
     assert_eq!(std::fs::read(&path).unwrap(), b"mine\n");
+    // Asked about a version that is no longer the one held, the answer is that it changed: what the server
+    // has is not what whoever asks is looking at. (A version of another length: two of one length written
+    // within one tick of the clock can't be told apart by anyone.)
+    assert!(matches!(p.check_external_changes(Some(&mine)), Ok(ExternalChange::Unchanged)));
+    assert!(
+        matches!(p.check_external_changes(Some(&second)), Ok(ExternalChange::Modified(Some(v))) if v == mine)
+    );
     std::fs::remove_file(&path).unwrap();
     assert!(matches!(p.check_external_changes(None), Ok(ExternalChange::Deleted)));
 }
