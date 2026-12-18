@@ -1,0 +1,34 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-only
+"""Display actual local OS counters alongside synthetic application events."""
+import time,os,shutil,random
+slot=int(os.ttyname(0).split('/')[-1])
+role=['api','worker','redis','proxy','auth','queue','events','search'][slot%8]
+tint=[81,114,215,147,80,117,180,111][slot%8]
+def color(k,s):
+    return f'\033[38;5;{k}m{s}\033[0m'
+def line():
+    stamp=time.strftime('%H:%M:%S')
+    if slot%3==0 or slot==2:
+        msg=random.choice(['GET /orders','GET /health','GET /status','GET /assets'])
+        return stamp+' '+color(114,'200')+' '+msg+' '+color(81,str(random.randrange(6,31))+'ms')
+    if slot%3==1:
+        with open('/proc/meminfo') as f:
+            mem={a.split(':')[0]:int(a.split()[1]) for a in f if a.startswith(('MemTotal','MemAvailable'))}
+        pct=100*(1-mem['MemAvailable']/mem['MemTotal'])
+        return stamp+' '+color(tint,'RAM')+f' {pct:4.1f}%  '+color(114,'|'*int(pct/5))+color(60,'|'*(20-int(pct/5)))
+    return stamp+' '+color(tint,'load')+'  '+'  '.join(f'{v:.2f}' for v in os.getloadavg())
+buf=[]
+print('\033[?25l',end='')
+while True:
+    w,h=shutil.get_terminal_size()
+    if not buf: buf=[line() for _ in range(22)]
+    buf=buf[-25:]+[line()]
+    lines=[color(tint,'â— '+role.upper()+f'  /  stream {slot:02}')]+buf[-min(24,max(1,h-2)):]
+    if w>=64:
+        lines=[lines[0]]+[s+'    '+color(147,'orbit/'+role)+'    '+color(244,'trace '+str(k+1708)) for k,s in enumerate(lines[1:])]
+    if w<42:
+        lines=[lines[0]]+[s[:8]+' '+color(tint,role)+' '+color(114,'200') if slot%3==0 or slot==2 else s[:8]+' '+color(tint,'system')+' '+color(114,str(os.getloadavg()[0].__round__(2))) for s in lines[1:]]
+    print('\033[H'+'\r\n'.join('\033[K'+s for s in lines)+'\033[J',end='',flush=True)
+    time.sleep(.65+slot%5*.08)
+

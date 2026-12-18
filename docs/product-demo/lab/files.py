@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-3.0-only
+from take import *
+move(897,401)
+def run_take():
+    click(44,115,.72)
+    sleep(.5)
+    click(850,58,.8)
+    click(591,241,.62)
+    sleep(.8)
+    move(593,207)
+    x('click','--repeat',2,'--delay',110,1)
+    sleep(1)
+    move(637,185)
+    x('mousedown',1)
+    sleep(.22)
+    move(301,214,.88)
+    sleep(.2)
+    x('mouseup',1)
+    sleep(3.2)
+record('files',run_take)

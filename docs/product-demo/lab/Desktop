@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
+FROM sg-film:031
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends dbus-x11 pcmanfm xfce4-taskmanager xfce4-panel mousepad adwaita-icon-theme fonts-noto-core && rm -rf /var/lib/apt/lists/*
+
