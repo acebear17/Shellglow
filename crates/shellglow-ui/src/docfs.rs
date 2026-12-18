@@ -39,7 +39,27 @@ pub struct FsProvider {
     path: String,
     /// The most that is read or written as one document.
     limit: usize,
+    /// It is asked for the file's text: the editor's look at how the file starts ([`LOOK`]) is a part which the
+    /// reading of the whole file follows. When not, parts are all that is ever read of the file.
+    text: bool,
     held: Mutex<Held>,
+}
+
+/// How much the editor reads of a file's start to see whether it is text, before it reads the file.
+const LOOK: usize = shellglow_editor::encoding::SNIFF_LEN;
+
+/// What the record of transfers has of the parts read of the file.
+#[derive(Default)]
+enum Parts {
+    /// Nothing was read in parts.
+    #[default]
+    None,
+    /// The file's start was looked at, this many bytes of it, where the whole file is expected to follow. It
+    /// is not written down yet: the whole file's reading is the one download the person made, and says it.
+    /// Nothing of a look is shown to anyone.
+    Looked(u64),
+    /// Reading parts of the file was written down, once.
+    Recorded,
 }
 
 #[derive(Default)]
@@ -51,8 +71,7 @@ struct Held {
     given: Option<VersionToken>,
     /// How many saves could not learn which version they left: each has a name no other version has.
     unconfirmed: u64,
-    /// Reading parts of the file was written down once.
-    parts_recorded: bool,
+    parts: Parts,
 }
 
 impl Held {
@@ -100,8 +119,15 @@ impl FsProvider {
             label: label.into(),
             path: path.into(),
             limit,
+            text: true,
             held: Mutex::new(Held { files, ..Held::default() }),
         }
+    }
+
+    /// For a view of the file's bytes: parts are all that is read through it.
+    pub fn for_bytes(mut self) -> Self {
+        self.text = false;
+        self
     }
 
     /// The server was reached again, as a saved host is when its files are asked for after their connection
@@ -175,7 +201,16 @@ impl FsProvider {
         if !files.is_this_computer() {
             self.core.may_download().map_err(|e| told(&e))?;
         }
-        match RemoteDocument::open(files.clone(), &self.path, self.limit).await {
+        let read = RemoteDocument::open(files.clone(), &self.path, self.limit).await;
+        // The look at how the file starts was part of this reading, which is written down now, however it went.
+        let looked = match held.parts {
+            Parts::Looked(bytes) => {
+                held.parts = Parts::None;
+                bytes
+            }
+            Parts::None | Parts::Recorded => 0,
+        };
+        match read {
             Ok(document) => {
                 self.record(
                     Direction::Download,
@@ -190,12 +225,23 @@ impl FsProvider {
                 held.document = Some(document);
                 Ok(Loaded { bytes, version: Some(version) })
             }
-            Err(OpenError::TooLarge { size, .. }) => Err(ProviderError::TooLarge { size }),
-            Err(e) => {
-                let e = Error::from(e);
-                self.record(Direction::Download, files.as_ref(), &self.path, 0, Some(&e));
-                Err(told(&e))
-            }
+            Err(e) => Err(self.not_read(files.as_ref(), e, looked)),
+        }
+    }
+
+    /// A whole file could not be read: written down, as some of it may have left the server before it failed
+    /// (a file that grew past what a document may be while it was read), and said in the editor's words.
+    /// `looked` is how much of its start was read before, and not written down yet.
+    fn not_read(&self, files: &dyn FileSystem, e: OpenError, looked: u64) -> ProviderError {
+        let too_large = match &e {
+            OpenError::TooLarge { size, .. } => Some(*size),
+            _ => None,
+        };
+        let e = Error::from(e);
+        self.record(Direction::Download, files, &self.path, looked, Some(&e));
+        match too_large {
+            Some(size) => ProviderError::TooLarge { size },
+            None => told(&e),
         }
     }
 
@@ -228,8 +274,7 @@ impl FsProvider {
                     self.record(Direction::Download, files.as_ref(), &self.path, size, None);
                     held.document = Some(there);
                 }
-                Err(OpenError::TooLarge { size, .. }) => return Err(ProviderError::TooLarge { size }),
-                Err(e) => return Err(told(&Error::from(e))),
+                Err(e) => return Err(self.not_read(files.as_ref(), e, 0)),
             }
         }
         let Some(document) = held.document.as_mut() else { return Err(ProviderError::Unsupported) };
@@ -297,14 +342,27 @@ impl FsProvider {
                 document: Some(document),
                 given: given.clone(),
                 unconfirmed: u64::from(version.is_none()),
-                parts_recorded: false,
+                parts: Parts::None,
             }),
+            text: true,
         };
         Ok(SavedCopy { provider: Arc::new(copy), version: given })
     }
 
-    async fn look(&self, held: &mut Held) -> std::result::Result<ExternalChange, ProviderError> {
+    async fn look(
+        &self,
+        held: &mut Held,
+        known: Option<&VersionToken>,
+    ) -> std::result::Result<ExternalChange, ProviderError> {
         self.unlocked().map_err(|e| told(&e))?;
+        // The editor shows another version than the one held here (it was read again while something was
+        // typed, and the person hasn't said yet which to keep): whatever the server has now, it isn't what
+        // the editor shows.
+        if let (Some(known), Some(given)) = (known, held.given.as_ref())
+            && known != given
+        {
+            return Ok(ExternalChange::Modified(Some(given.clone())));
+        }
         // Nobody asked for this look: it never connects again by itself, which could ask for a password. The
         // save does, and asks the place before it writes.
         if held.files.as_ref().is_none_or(|f| f.is_closed()) {
@@ -351,6 +409,11 @@ impl FsProvider {
         let mut read = Vec::new();
         let mut failed = None;
         while read.len() < len {
+            // Locked meanwhile: no more of it is asked for.
+            if let Err(e) = self.unlocked() {
+                failed = Some(e);
+                break;
+            }
             match files.read(&self.path, offset + read.len() as u64, len - read.len()).await {
                 Ok(more) if more.is_empty() => break,
                 Ok(more) => read.extend(more),
@@ -362,12 +425,40 @@ impl FsProvider {
         }
         // The server keeps nothing open for a next part that may never be asked for.
         files.done_reading(&self.path).await;
-        if !std::mem::replace(&mut held.parts_recorded, true) || failed.is_some() {
-            self.record(Direction::Download, files.as_ref(), &self.path, read.len() as u64, failed.as_ref());
+        let bytes = read.len() as u64;
+        match (&failed, std::mem::take(&mut held.parts)) {
+            (Some(e), parts) => {
+                held.parts = parts;
+                self.record(Direction::Download, files.as_ref(), &self.path, bytes, Some(e));
+            }
+            (None, Parts::None) if self.text && offset == 0 && len == LOOK => {
+                held.parts = Parts::Looked(bytes);
+            }
+            (None, Parts::None) => {
+                held.parts = Parts::Recorded;
+                self.record(Direction::Download, files.as_ref(), &self.path, bytes, None);
+            }
+            // No whole file followed the look at its start: parts are what is read of it after all.
+            (None, Parts::Looked(before)) => {
+                held.parts = Parts::Recorded;
+                self.record(Direction::Download, files.as_ref(), &self.path, before + bytes, None);
+            }
+            (None, Parts::Recorded) => held.parts = Parts::Recorded,
         }
         match failed {
             Some(e) => Err(told(&e)),
             None => Ok(read),
+        }
+    }
+}
+
+impl Drop for FsProvider {
+    /// A look at how the file starts that nothing followed (it wasn't text, and its tab was closed) is a part
+    /// that was read, and is written down before it is forgotten.
+    fn drop(&mut self) {
+        let held = self.held.get_mut().unwrap_or_else(PoisonError::into_inner);
+        if let (Parts::Looked(bytes), Some(files)) = (std::mem::take(&mut held.parts), held.files.clone()) {
+            self.record(Direction::Download, files.as_ref(), &self.path, bytes, None);
         }
     }
 }
@@ -420,10 +511,10 @@ impl DocumentProvider for FsProvider {
 
     fn check_external_changes(
         &self,
-        _known: Option<&VersionToken>,
+        known: Option<&VersionToken>,
     ) -> std::result::Result<ExternalChange, ProviderError> {
         let mut held = self.held();
-        self.core.runtime.block_on(self.look(&mut held))
+        self.core.runtime.block_on(self.look(&mut held, known))
     }
 
     fn read_range(&self, offset: u64, len: usize) -> std::result::Result<Vec<u8>, ProviderError> {

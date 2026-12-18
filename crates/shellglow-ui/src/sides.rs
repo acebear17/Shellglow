@@ -1005,6 +1005,8 @@ impl Ui {
     pub fn compare_sides(self: &Rc<Self>, a: &str, b: &str) {
         let places = self.state.borrow().compare.clone();
         let file = |place: &Option<Id>, path: &str| {
+            // What was typed or pasted often ends in a blank that is no part of the name.
+            let typed = path;
             let path = path.trim();
             if path.is_empty() {
                 return None;
@@ -1015,7 +1017,12 @@ impl Ui {
                     files: None,
                     label: self.core.host(host).map(|h| h.label).unwrap_or_default(),
                     path: path.into(),
+                    native: None,
                 },
+                // Unless a file of this computer has exactly that name, blanks and all.
+                None if typed != path && std::path::Path::new(typed).is_file() => {
+                    FileRef::here(std::path::Path::new(typed))
+                }
                 None => FileRef::here(std::path::Path::new(path)),
             })
         };

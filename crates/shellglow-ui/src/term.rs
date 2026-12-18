@@ -949,8 +949,13 @@ impl Ui {
     }
     /// What these panes hold and never saved is asked about before they close: save it, lose it, or stay.
     /// `then` runs once none of it stands in the way: it was saved, or the person chose to lose it. A save
-    /// that fails, or isn't given a place, keeps everything open.
+    /// that fails, or isn't given a place, keeps everything open. It runs in the window that asked, whichever
+    /// window the last document saved is in.
     pub fn ask_unsaved(self: &Rc<Self>, panes: &[Id], then: impl FnOnce(&Rc<Self>) + 'static) {
+        self.ask_unsaved_then(panes, Box::new(then));
+    }
+    fn ask_unsaved_then(self: &Rc<Self>, panes: &[Id], then: AfterAll) {
+        let win = self.win.get();
         let unsaved = self.unsaved_in(panes);
         if unsaved.is_empty() {
             return then(self);
@@ -964,6 +969,7 @@ impl Ui {
             return;
         }
         let ids: Vec<Id> = unsaved.into_iter().map(|u| u.id).collect();
+        let panes = panes.to_vec();
         let lose = self.say("doc-lose", "", "");
         self.prompt_with_other(
             &title,
@@ -972,9 +978,14 @@ impl Ui {
             &lose,
             Box::new(move |ui, yes, other| {
                 if yes {
-                    ui.save_each(ids, Box::new(then));
+                    // Saving takes a while, and asks where to: what was typed meanwhile into a document
+                    // that was saved already, or had nothing to save, is asked about before anything closes.
+                    ui.save_each(
+                        ids,
+                        Box::new(move |ui| ui.within(win, || ui.ask_unsaved_then(&panes, then))),
+                    );
                 } else if other == crate::ui::OTHER {
-                    then(ui);
+                    ui.within(win, || then(ui));
                 }
             }),
         );

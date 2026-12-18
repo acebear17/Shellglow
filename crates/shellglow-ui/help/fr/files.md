@@ -105,11 +105,11 @@ Un fichier qui ne ressemble pas à du texte le dit et propose **Afficher ses oct
 
 Pour commencer un document vide, ou pour ouvrir un fichier de cet ordinateur sans passer par la page **Fichiers**, ouvrez la palette de commandes et choisissez **Nouveau document** ou **Ouvrir un fichier à modifier**. En ligne de commande, **shellglow --edit** suivi d'un fichier l'ouvre de la même façon.
 
-Si vous préférez qu'un double-clic ouvre les fichiers dans vos propres programmes, désactivez **Ouvrir les fichiers dans Shellglow** dans [Paramètres › Documents](#settings-documents).
+Si vous préférez qu'un double-clic ouvre les fichiers dans vos propres programmes, désactivez **Ouvrir les fichiers dans Shellglow** dans [Paramètres › Documents](#settings-documents). **shellglow --edit** ouvre alors lui aussi le fichier dans son programme.
 
 #### Enregistrer
 
-**Ctrl+S** enregistre le document là où se trouve son fichier : le fichier d'un serveur retourne sur son serveur. **Ctrl+Maj+S** l'enregistre sous un autre nom sur cet ordinateur, et l'onglet appartient alors à ce fichier. Un nouveau document demande où l'enregistrer la première fois. Un fichier ouvert dans un autre onglet ne peut pas être écrasé depuis celui-ci.
+**Ctrl+S** enregistre le document là où se trouve son fichier : le fichier d'un serveur retourne sur son serveur. **Ctrl+Maj+S** l'enregistre sous un autre nom sur cet ordinateur, et l'onglet appartient alors à ce fichier. Un nouveau document demande où l'enregistrer la première fois. Un fichier ouvert pour être modifié dans un autre onglet ne peut pas être écrasé depuis celui-ci.
 
 Si un enregistrement échoue, une ligne au-dessus du texte dit pourquoi et vos modifications restent dans l'onglet. Choisissez **Réessayer**, ou **Enregistrer sous** pour les garder sur cet ordinateur.
 

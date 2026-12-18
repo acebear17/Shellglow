@@ -78,18 +78,36 @@ pub struct FileRef {
     pub files: Option<Arc<dyn FileSystem>>,
     /// What the server is called. Empty for this computer.
     pub label: String,
-    /// On a server its path there, with `/`. On this computer the system's own path.
+    /// On a server its path there, with `/`. On this computer the system's own path, as it can be shown.
     pub path: String,
+    /// On this computer, the path as the system has it: a name that isn't valid text can't be written in
+    /// `path`, and the file is read and written by this one.
+    pub native: Option<PathBuf>,
 }
 
 impl FileRef {
     /// A file of this computer.
     pub fn here(path: &Path) -> Self {
-        Self { host: None, files: None, label: String::new(), path: path.to_string_lossy().into_owned() }
+        Self {
+            host: None,
+            files: None,
+            label: String::new(),
+            path: path.to_string_lossy().into_owned(),
+            native: Some(path.to_path_buf()),
+        }
     }
     /// A file of a server whose files are open.
     pub fn there(host: Option<Id>, files: Arc<dyn FileSystem>, label: &str, path: &str) -> Self {
-        Self { host, files: Some(files), label: label.into(), path: path.into() }
+        Self { host, files: Some(files), label: label.into(), path: path.into(), native: None }
+    }
+    /// A file of this computer, as the system names it.
+    pub fn local(&self) -> PathBuf {
+        self.native.clone().unwrap_or_else(|| PathBuf::from(&self.path))
+    }
+    /// Its place can be written down and found again by what is written. Not so for a file of this computer
+    /// whose name isn't valid text: what would be written is the name of another file, or of none.
+    fn can_be_kept(&self) -> bool {
+        self.native.as_ref().is_none_or(|path| path.to_str().is_some())
     }
     pub fn is_here(&self) -> bool {
         self.host.is_none() && self.files.is_none()
@@ -113,8 +131,17 @@ impl FileRef {
     /// What tells it from every other file: the same file reached twice has one key.
     pub fn key(&self) -> String {
         if self.is_here() {
-            let path = self.path.replace('\\', "/");
-            return format!("here:{}", if cfg!(windows) { path.to_lowercase() } else { path });
+            // A name that isn't valid text is told from every other by its bytes, which `path` has lost.
+            let path = match self.native.as_ref().filter(|path| path.to_str().is_none()) {
+                Some(odd) => format!("{odd:?}"),
+                None => self.path.clone(),
+            };
+            // Windows takes either slash and tells no capital from a small letter. Elsewhere a backslash is
+            // a letter of a name like any other: `a\b` and `a/b` are two files.
+            return format!(
+                "here:{}",
+                if cfg!(windows) { path.replace('\\', "/").to_lowercase() } else { path }
+            );
         }
         let place = match (&self.host, &self.files) {
             (Some(host), _) => format!("host:{host}"),
@@ -123,20 +150,21 @@ impl FileRef {
         };
         format!("{place}:{}", self.path)
     }
-    /// What reads and writes it for the editor.
-    fn provider(&self, ui: &Ui, config: &EditorConfig) -> Arc<dyn DocumentProvider> {
+    /// What reads and writes it for the editor: for its text, or (`bytes`) only for parts of it.
+    fn provider(&self, ui: &Ui, config: &EditorConfig, bytes: bool) -> Arc<dyn DocumentProvider> {
         if self.is_here() {
-            return Arc::new(LocalFileProvider::new(PathBuf::from(&self.path)));
+            return Arc::new(LocalFileProvider::new(self.local()));
         }
         let limit = usize::try_from(config.large_files.max_text_bytes).unwrap_or(usize::MAX);
-        Arc::new(FsProvider::new(
+        let provider = FsProvider::new(
             ui.core.clone(),
             self.host.clone(),
             self.files.clone(),
             &self.label,
             &self.path,
             limit,
-        ))
+        );
+        Arc::new(if bytes { provider.for_bytes() } else { provider })
     }
 }
 
@@ -440,7 +468,9 @@ impl Doc {
             None => self.with_editor(ui, |e| e.document().name().to_string()).unwrap_or_default(),
         };
         let id = self.id.clone();
-        ui.spawn(async move { crate::outside::pick_save(&name).await }, move |ui, chosen| {
+        // Someone waits for this answer (a close, a quit): it is taken even when the window that asked is gone
+        // by then, its tab having been dragged to another.
+        ui.spawn_kept(async move { crate::outside::pick_save(&name).await }, move |ui, chosen| {
             let Some(doc) = ui.document(&id) else { return };
             match chosen {
                 Some(path) => doc.save_here(ui, &path),
@@ -465,15 +495,32 @@ impl Doc {
         self.answer(ui, false);
     }
 
-    /// Saves under a name on this computer. A file that is open in another tab is never written from here.
+    /// The file with this key is this document's to change: it is its own, or the one it is being saved to
+    /// under another name (also while a save there that failed can still be tried again).
+    fn edits(&self, ui: &Ui, key: &str) -> bool {
+        if self.view.get() != View::Text || self.read_only.get() {
+            return false;
+        }
+        if self.file.borrow().as_ref().is_some_and(|f| f.key() == key) {
+            return true;
+        }
+        let Some(to) = self.going_to.borrow().clone().filter(|to| to.key() == key) else { return false };
+        let place = to.location();
+        self.with_editor_kept(ui, |e| e.saving_to() == Some(place.as_str())).unwrap_or(false)
+    }
+
+    /// Saves under a name on this computer. A file that is open to be changed in another tab, or being saved
+    /// to from one, is never written from here.
     pub fn save_here(&self, ui: &Rc<Ui>, path: &Path) {
         let to = FileRef::here(path);
-        let taken = ui.documents.all().iter().any(|d| {
-            d.id != self.id
-                && d.view.get() == View::Text
-                && !d.read_only.get()
-                && d.file().is_some_and(|f| f.key() == to.key())
-        });
+        if !to.can_be_kept() {
+            // The editor names in text the place it saves to: a name that isn't valid text would be read as
+            // another file's.
+            ui.toast(&ui.say("fail", &to.name(), ""), 2);
+            return self.not_saved(ui);
+        }
+        let key = to.key();
+        let taken = ui.documents.all().iter().any(|d| d.id != self.id && d.edits(ui, &key));
         if taken {
             ui.toast(&ui.say("doc-open-elsewhere", &to.name(), ""), 1);
             return self.not_saved(ui);
@@ -552,7 +599,7 @@ impl Doc {
                     read_only: true,
                     ..OpenOptions::default()
                 };
-                (file.title(), Ok((file.provider(ui, &config), options)))
+                (file.title(), Ok((file.provider(ui, &config, false), options)))
             }
             Side::Text { name, text, .. } => (name.clone(), Err((name, text))),
         });
@@ -661,6 +708,9 @@ impl Content for Doc {
     }
     fn dirty(&self) -> bool {
         self.dirty.get()
+    }
+    fn revision(&self, ui: &Ui) -> u64 {
+        self.with_editor_kept(ui, |e| e.document().version()).unwrap_or(0)
     }
 
     fn fill(&self, ui: &Ui, row: &mut PaneRow) {
@@ -782,6 +832,9 @@ impl Content for Doc {
         // a server's file only when its host is a saved one, which is how it is found again. A connection
         // made once, from the address bar or the command line, is in no list to be asked later.
         let place = |file: &FileRef, at: &str| {
+            if !file.can_be_kept() {
+                return None;
+            }
             let mut data = BTreeMap::new();
             if !file.is_here() {
                 let host = file.host.clone().filter(|h| ui.core.workspace_host(h).is_some())?;
@@ -910,7 +963,7 @@ fn restore(ui: &Rc<Ui>, saved: &SavedPane) -> Option<Rc<dyn Content>> {
             Some(host) => {
                 // A host that is no longer saved can't be asked for its files.
                 let label = ui.core.workspace_host(host).map(|h| h.label)?;
-                FileRef { host: Some(host.clone()), files: None, label, path }
+                FileRef { host: Some(host.clone()), files: None, label, path, native: None }
             }
             None => FileRef::here(Path::new(&path)),
         })
@@ -1113,7 +1166,7 @@ impl Ui {
     /// A document for a file, not yet in a tab. None when the editor can't be made (its font is missing).
     fn make_document(&self, file: FileRef, how: Open) -> Option<Rc<Doc>> {
         let config = self.editor_config();
-        let provider = file.provider(self, &config);
+        let provider = file.provider(self, &config, how == Open::Bytes);
         let (view, session) = match how {
             Open::Bytes => {
                 let bytes = HexSession::new(&file.title(), Arc::new(ProviderBytes(provider)), &config)?;
@@ -1139,15 +1192,16 @@ impl Ui {
         Some(doc)
     }
 
-    /// The document a file is already open in, for what it is asked for now: its bytes, or its text. Text
-    /// that is asked for to be changed isn't found in a tab that only reads it.
+    /// The document a file is already open in, for what it is asked for now: its bytes, its text to read, or
+    /// its text to change. Each is a tab of its own: text asked for only to read isn't found in the tab that
+    /// changes it, which could change it, nor the other way round.
     fn document_of(&self, file: &FileRef, how: Open) -> Option<Rc<Doc>> {
         let key = file.key();
-        let view = if how == Open::Bytes { View::Bytes } else { View::Text };
-        self.documents.all().into_iter().find(|d| {
-            d.view.get() == view
-                && (how != Open::Edit || !d.read_only.get())
-                && d.file().is_some_and(|f| f.key() == key)
+        let shows = |d: &Doc| d.file.borrow().as_ref().is_some_and(|f| f.key() == key);
+        self.documents.all().into_iter().find(|d| match how {
+            Open::Bytes => d.view.get() == View::Bytes && shows(d),
+            Open::Read => d.view.get() == View::Text && d.read_only.get() && shows(d),
+            Open::Edit => d.edits(self, &key),
         })
     }
 
@@ -1241,7 +1295,7 @@ impl Ui {
     /// page does it, through a copy that is sent back when it is saved.
     pub fn open_in_program(self: &Rc<Self>, file: &FileRef) {
         if file.is_here() {
-            return self.open_file(Path::new(&file.path));
+            return self.open_file(&file.local());
         }
         let (label, path, host, files) =
             (file.label.clone(), file.path.clone(), file.host.clone(), file.files.clone());

@@ -105,11 +105,11 @@ Eine Datei, die nicht nach Text aussieht, sagt das und bietet **Bytes anzeigen**
 
 Um ein leeres Dokument zu beginnen oder eine Datei dieses Computers ohne die Seite **Dateien** zu öffnen, öffnen Sie die Befehlspalette und wählen Sie **Neues Dokument** oder **Datei zum Bearbeiten öffnen**. Von einer Befehlszeile aus öffnet **shellglow --edit** mit einer Datei sie auf dieselbe Weise.
 
-Soll ein Doppelklick Dateien lieber in Ihren eigenen Programmen öffnen, schalten Sie **Dateien in Shellglow öffnen** unter [Einstellungen › Dokumente](#settings-documents) aus.
+Soll ein Doppelklick Dateien lieber in Ihren eigenen Programmen öffnen, schalten Sie **Dateien in Shellglow öffnen** unter [Einstellungen › Dokumente](#settings-documents) aus. Auch **shellglow --edit** öffnet die Datei dann in ihrem Programm.
 
 #### Speichern
 
-**Strg+S** speichert das Dokument dort, wo seine Datei liegt: Die Datei eines Servers geht zurück an ihren Server. **Strg+Umschalt+S** speichert es unter einem anderen Namen auf diesem Computer, und der Tab gehört dann zu dieser Datei. Ein neues Dokument fragt beim ersten Mal, wo gespeichert werden soll. Eine Datei, die in einem anderen Tab geöffnet ist, kann von diesem aus nicht überschrieben werden.
+**Strg+S** speichert das Dokument dort, wo seine Datei liegt: Die Datei eines Servers geht zurück an ihren Server. **Strg+Umschalt+S** speichert es unter einem anderen Namen auf diesem Computer, und der Tab gehört dann zu dieser Datei. Ein neues Dokument fragt beim ersten Mal, wo gespeichert werden soll. Eine Datei, die in einem anderen Tab zum Bearbeiten geöffnet ist, kann von diesem aus nicht überschrieben werden.
 
 Gelingt ein Speichern nicht, sagt eine Zeile über dem Text, warum, und Ihre Änderungen bleiben im Tab. Wählen Sie **Erneut versuchen**, oder **Speichern unter**, um sie auf diesem Computer zu behalten.
 

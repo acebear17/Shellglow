@@ -105,11 +105,11 @@ A file that doesn't look like text says so and offers **Show its bytes**. Openin
 
 To start an empty document, or to open a file of this computer without the **Files** page, open the command palette and choose **New document** or **Open a file to edit**. From a command line, **shellglow --edit** and a file opens it the same way.
 
-If you would rather have a double-click open files in your own programs, turn off **Open files in Shellglow** in [Settings › Documents](#settings-documents).
+If you would rather have a double-click open files in your own programs, turn off **Open files in Shellglow** in [Settings › Documents](#settings-documents). **shellglow --edit** then opens the file in its program too.
 
 #### Saving
 
-**Ctrl+S** saves the document where its file is: a server's file goes back to its server. **Ctrl+Shift+S** saves it under another name on this computer, and the tab then belongs to that file. A new document asks where to save the first time. A file that is open in another tab can't be saved over from this one.
+**Ctrl+S** saves the document where its file is: a server's file goes back to its server. **Ctrl+Shift+S** saves it under another name on this computer, and the tab then belongs to that file. A new document asks where to save the first time. A file that is open to be changed in another tab can't be saved over from this one.
 
 If a save doesn't work, a line above the text says why and your changes stay in the tab. Choose **Try again**, or **Save as** to keep them on this computer.
 

@@ -570,6 +570,15 @@ impl EditorSession {
         }
     }
 
+    /// Where a save under another name is going, or would go if it were tried again: until it got there, or
+    /// what was said about its failing was answered or put away.
+    pub fn saving_to(&self) -> Option<&str> {
+        match self.saving_as.as_ref().map(|running| &running.request).or(self.failed.as_ref()) {
+            Some(Request::SaveAs { location, .. }) => Some(location),
+            _ => None,
+        }
+    }
+
     /// The place asked for was not chosen: a close that waited for the save doesn't happen.
     pub fn save_cancelled(&mut self) {
         self.stay_open();

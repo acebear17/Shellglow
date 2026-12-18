@@ -105,11 +105,11 @@ Um ficheiro que não parece ser texto diz isso e oferece **Mostrar os bytes**. A
 
 Para começar um documento vazio, ou para abrir um ficheiro deste computador sem a página **Ficheiros**, abra a paleta de comandos e escolha **Novo documento** ou **Abrir um ficheiro para editar**. Numa linha de comandos, **shellglow --edit** seguido de um ficheiro abre-o da mesma forma.
 
-Se preferir que um duplo clique abra os ficheiros nos seus próprios programas, desligue **Abrir ficheiros no Shellglow** em [Definições › Documentos](#settings-documents).
+Se preferir que um duplo clique abra os ficheiros nos seus próprios programas, desligue **Abrir ficheiros no Shellglow** em [Definições › Documentos](#settings-documents). **shellglow --edit** passa então a abrir também o ficheiro no programa dele.
 
 #### Guardar
 
-**Ctrl+S** guarda o documento onde está o seu ficheiro: um ficheiro de um servidor volta para o seu servidor. **Ctrl+Shift+S** guarda-o com outro nome neste computador, e o separador passa a pertencer a esse ficheiro. Um documento novo pergunta onde guardar da primeira vez. Não se pode guardar por cima de um ficheiro que está aberto noutro separador.
+**Ctrl+S** guarda o documento onde está o seu ficheiro: um ficheiro de um servidor volta para o seu servidor. **Ctrl+Shift+S** guarda-o com outro nome neste computador, e o separador passa a pertencer a esse ficheiro. Um documento novo pergunta onde guardar da primeira vez. Não se pode guardar por cima de um ficheiro que está aberto para editar noutro separador.
 
 Se não for possível guardar, uma linha por cima do texto diz porquê e as suas alterações ficam no separador. Escolha **Tentar de novo**, ou **Guardar como** para as guardar neste computador.
 

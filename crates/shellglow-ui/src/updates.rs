@@ -89,8 +89,12 @@ impl Ui {
                 // asked about what wasn't saved then; what was typed in another document since is asked
                 // about now. Cancelled, or behind the lock where nobody is asked, Shellglow stays open: the
                 // update is done with once the person closes it.
-                let asked = std::mem::take(&mut self.state.borrow_mut().update_gave_up);
-                let panes: Vec<_> = self.content_panes().into_iter().filter(|p| !asked.contains(p)).collect();
+                let panes = self.update_still_asks();
+                self.state.borrow_mut().update_gave_up.clear();
+                if !self.unsaved_in(&panes).is_empty() {
+                    // The question is the window's own, and would be under the update's steps.
+                    self.api().set_update_open(false);
+                }
                 self.ask_unsaved(&panes, |ui| {
                     if let Err(e) = shellglow_core::engine::reopen_after_update() {
                         ui.toast_error(&e);
@@ -178,6 +182,18 @@ impl Ui {
         self.refresh_update();
     }
 
+    /// The panes whose unsaved changes the person hasn't said to lose: all of them, but those given up when
+    /// installing was agreed to and not touched since. What was typed into one of those afterwards was never
+    /// asked about.
+    pub(crate) fn update_still_asks(&self) -> Vec<shellglow_core::model::Id> {
+        let gave_up = self.state.borrow().update_gave_up.clone();
+        let same = |pane: &shellglow_core::model::Id| {
+            let now = self.content(pane).map(|c| c.revision(self));
+            gave_up.iter().any(|(id, then)| id == pane && Some(*then) == now)
+        };
+        self.content_panes().into_iter().filter(|p| !same(p)).collect()
+    }
+
     /// The person chose, in the update window, to close what is open and install.
     pub fn update_install_now(self: &Rc<Self>) {
         let panes = self.content_panes();
@@ -188,7 +204,11 @@ impl Ui {
         }
         self.ask_unsaved(&panes.clone(), move |ui| {
             // What the person chose not to save is theirs to lose: it isn't asked about a second time.
-            let gave_up = ui.unsaved_in(&panes).into_iter().map(|u| u.id).collect();
+            let gave_up = ui
+                .unsaved_in(&panes)
+                .into_iter()
+                .filter_map(|u| ui.content(&u.id).map(|c| (u.id, c.revision(ui))))
+                .collect();
             ui.api().set_update_open(open);
             // The person agreed to close the open sessions; that holds when the install is done.
             ui.api().set_update_agreed(true);

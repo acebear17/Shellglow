@@ -357,6 +357,74 @@ fn a_file_is_open_once_however_often_it_is_opened() {
     assert_eq!(bytes.view(), View::Bytes);
     w.ui.open_document(FileRef::here(&path), Open::Bytes);
     assert_eq!(ids(&w).len(), 2);
+    // Only to read is a tab of its own too: asked for while the file is open to be changed, it isn't the
+    // tab that could change it.
+    let read = open(&w, FileRef::here(&path), Open::Read);
+    assert_ne!(read.id(), doc.id());
+    type_in(&w, &read, "x");
+    assert_eq!(text(&w, &read), "a\n", "nothing is typed into it");
+    w.ui.open_document(FileRef::here(&path), Open::Read);
+    w.ui.open_document(FileRef::here(&path), Open::Edit);
+    assert_eq!(ids(&w).len(), 3);
+}
+
+/// A save under another name that failed can be tried again for as long as the editor says so. Until then
+/// the file it goes to is this document's to change, and nobody else's.
+#[test]
+fn a_file_a_document_is_being_saved_to_isn_t_opened_to_be_changed_in_another_tab() {
+    let w = world();
+    let dir = Folder::new();
+    let (doc, _a) = changed(&w, &dir, "a.txt");
+    // A place nothing can be written to as a file.
+    let to = dir.0.join("taken");
+    std::fs::create_dir_all(&to).unwrap();
+    doc.save_here(&w.ui, &to);
+    until(&w, "the failure is said", || banner(&w, &doc).is_some());
+    assert!(banner(&w, &doc).unwrap().1.contains(&"retry"), "{:?}", banner(&w, &doc));
+    let before = ids(&w);
+    w.ui.open_document(FileRef::here(&to), Open::Edit);
+    assert_eq!(ids(&w), before, "the tab that is saving there is shown");
+    // Nor is it saved to from a third tab.
+    let (other, _b) = changed(&w, &dir, "b.txt");
+    other.save_here(&w.ui, &to);
+    assert!(toasts(&w).iter().any(|t| t.contains("taken is open in another tab")), "{:?}", toasts(&w));
+    // Put away, it is a place like any other again.
+    doc.with_editor(&w.ui, |e| e.answer_banner("dismiss"));
+    let before = ids(&w);
+    w.ui.open_document(FileRef::here(&to), Open::Edit);
+    assert_eq!(ids(&w).len(), before.len() + 1);
+}
+
+/// A name the system has and text can't write (`a\xFF.txt`) is not the file whose name looks the same once
+/// it is shown (`a�.txt`): each is read and written as itself.
+#[cfg(unix)]
+#[test]
+fn a_file_whose_name_isn_t_valid_text_is_read_and_saved_as_itself() {
+    use std::os::unix::ffi::OsStrExt;
+    let w = world();
+    let dir = Folder::new();
+    let odd = dir.0.join(std::ffi::OsStr::from_bytes(b"a\xFF.txt"));
+    // Not every system keeps such a name.
+    if std::fs::write(&odd, b"odd\n").is_err() {
+        return;
+    }
+    let like = dir.file("a\u{FFFD}.txt", b"like\n");
+    let doc = open(&w, FileRef::here(&odd), Open::Edit);
+    assert_eq!(text(&w, &doc), "odd\n");
+    let other = open(&w, FileRef::here(&like), Open::Edit);
+    assert_eq!(text(&w, &other), "like\n", "a tab of its own, with its own file");
+    type_in(&w, &doc, "x");
+    until(&w, "the change is known", || doc.dirty());
+    doc.act(&w.ui, "save");
+    until(&w, "it is saved", || !doc.dirty());
+    assert_eq!(std::fs::read(&odd).unwrap(), b"xodd\n");
+    assert_eq!(std::fs::read(&like).unwrap(), b"like\n");
+    // A workspace writes places down as text: it keeps none that would lead to another file.
+    assert!(doc.save(&w.ui).is_none() && other.save(&w.ui).is_some());
+    // Nor is anything saved under such a name, which the editor would have to name in text.
+    other.save_here(&w.ui, &odd);
+    a_while(&w);
+    assert_eq!(std::fs::read(&odd).unwrap(), b"xodd\n");
 }
 
 #[test]
@@ -387,10 +455,15 @@ fn what_is_saved_is_byte_for_byte_what_was_read_with_the_change() {
         until(&w, "it is saved", || !doc.dirty());
         assert_eq!(std::fs::read(&path).unwrap(), wanted, "{name}");
         // Read again from the disk, it is what the document holds: nothing was lost on the way back either.
+        // With the file as it first was in between, so each reading is one that happened.
         let held = text(&w, &doc);
+        std::fs::write(&path, &was).unwrap();
         doc.act(&w.ui, "reload");
-        until(&w, "it is read again", || doc.with_editor(&w.ui, |e| !e.busy()).unwrap_or(false));
-        assert_eq!(text(&w, &doc), held, "{name}");
+        until(&w, "what is there now is read", || text(&w, &doc) != held);
+        assert_eq!(std::fs::read(&path).unwrap(), was, "{name}: reading writes nothing");
+        std::fs::write(&path, &wanted).unwrap();
+        doc.act(&w.ui, "reload");
+        until(&w, "it is read again", || text(&w, &doc) == held);
         assert_eq!(std::fs::read(&path).unwrap(), wanted, "{name}: reading writes nothing");
     }
 }
@@ -628,6 +701,12 @@ fn a_save_goes_only_over_the_version_that_was_read() {
     let first = read.version.unwrap();
     let second = p.save(b"two\n", Some(&first)).unwrap().unwrap();
     assert_eq!(std::fs::read(&path).unwrap(), b"two\n");
+    // Asked about a version that is no longer the one held, the answer is that it changed: what the server
+    // has is not what whoever asks is looking at.
+    assert!(matches!(p.check_external_changes(Some(&second)), Ok(ExternalChange::Unchanged)));
+    assert!(
+        matches!(p.check_external_changes(Some(&first)), Ok(ExternalChange::Modified(Some(v))) if v == second)
+    );
     // A save that finishes late, of a version that is no longer the one held, writes nothing and marks
     // nothing saved.
     let stale = shellglow_editor::provider::VersionToken("a version from before".into());
@@ -723,6 +802,76 @@ fn a_server_s_file_says_what_it_is_and_gives_its_parts() {
     // One larger than documents may be is refused before it is read.
     let small = FsProvider::new(w.ui.core.clone(), None, Some(far.clone()), "web1", &dir.at("app.conf"), 4);
     assert!(matches!(small.load(), Err(ProviderError::TooLarge { .. })));
+}
+
+/// The record of transfers, kept where a test can read it.
+#[derive(Default)]
+struct Book(std::sync::Mutex<Vec<shellglow_core::transfer::queue::AuditRecord>>);
+impl shellglow_core::transfer::queue::TransferAudit for Book {
+    fn record(&self, record: shellglow_core::transfer::queue::AuditRecord) {
+        self.0.lock().unwrap().push(record);
+    }
+}
+impl Book {
+    /// What was written down about a file: how many bytes, and whether it went well, one for each time.
+    fn of(&self, name: &str) -> Vec<(u64, bool)> {
+        let all = self.0.lock().unwrap();
+        all.iter().filter(|r| r.from.ends_with(name)).map(|r| (r.bytes, r.error.is_none())).collect()
+    }
+}
+
+#[test]
+fn reading_a_server_s_file_is_written_down_once_for_each_time_it_is_read() {
+    let w = world();
+    let book = Arc::new(Book::default());
+    w.ui.core.transfers.audit_to(book.clone());
+    let dir = Folder::new();
+    dir.file("app.conf", b"one two three\n");
+    let far = Far::new(&w, "web1");
+    // Text is looked at before it is read (is it text at all?): one download, of the whole file.
+    let look = shellglow_editor::encoding::SNIFF_LEN;
+    let text = provider(&w, &far, &dir.at("app.conf"));
+    text.read_range(0, look).unwrap();
+    assert_eq!(book.of("app.conf"), [], "not yet: the file itself follows");
+    text.load().unwrap();
+    assert_eq!(book.of("app.conf"), [(14, true)]);
+    // Read again, it is one more.
+    text.read_range(0, look).unwrap();
+    text.load().unwrap();
+    assert_eq!(book.of("app.conf"), [(14, true), (14, true)]);
+    drop(text);
+    assert_eq!(book.of("app.conf").len(), 2, "nothing is left to write down");
+    // A file that turned out not to be text, and was looked at no further: what was read of it.
+    dir.file("a.bin", b"0123456789");
+    let looked = provider(&w, &far, &dir.at("a.bin"));
+    looked.read_range(0, look).unwrap();
+    assert_eq!(book.of("a.bin"), []);
+    drop(looked);
+    assert_eq!(book.of("a.bin"), [(10, true)]);
+    // Its bytes shown after all: the look and the first of them are one reading, written down once.
+    dir.file("b.bin", b"0123456789");
+    let shown = provider(&w, &far, &dir.at("b.bin"));
+    shown.read_range(0, look).unwrap();
+    shown.read_range(0, 6).unwrap();
+    assert_eq!(book.of("b.bin"), [(16, true)]);
+    shown.read_range(6, 4).unwrap();
+    drop(shown);
+    assert_eq!(book.of("b.bin").len(), 1);
+    // Any other part is shown to someone, and is written down as it is read.
+    let part = provider(&w, &far, &dir.at("b.bin"));
+    part.read_range(0, 6).unwrap();
+    assert_eq!(book.of("b.bin"), [(16, true), (6, true)]);
+    // Opened for its bytes, the first part read is written down at once.
+    dir.file("c.bin", b"0123456789");
+    let bytes = provider(&w, &far, &dir.at("c.bin")).for_bytes();
+    bytes.read_range(0, 4).unwrap();
+    assert_eq!(book.of("c.bin"), [(4, true)]);
+    bytes.read_range(4, 4).unwrap();
+    assert_eq!(book.of("c.bin"), [(4, true)]);
+    // One that is too large for a document is said to be, and that is written down as a reading that failed.
+    let small = FsProvider::new(w.ui.core.clone(), None, Some(far.clone()), "web1", &dir.at("c.bin"), 4);
+    assert!(matches!(small.load(), Err(ProviderError::TooLarge { .. })));
+    assert_eq!(book.of("c.bin"), [(4, true), (0, false)]);
 }
 
 // ---- what the organisation allows ----
@@ -1234,6 +1383,37 @@ fn leaving_asks_once_about_every_document_that_isn_t_saved() {
     assert!(w.ui.may_quit(), "nothing stands in the way now");
 }
 
+/// Saving takes a while and may ask where to. What is typed meanwhile into a document that was saved a
+/// moment ago is asked about like anything else that isn't saved: it is not closed with the rest.
+#[test]
+fn what_is_typed_while_the_others_are_saved_is_asked_about_before_leaving() {
+    let w = world();
+    let dir = Folder::new();
+    let (one, a) = changed(&w, &dir, "a.txt");
+    let before = ids(&w);
+    w.ui.new_document();
+    let new = fresh(&w, &before);
+    type_in(&w, &new, "n");
+    until(&w, "the change is known", || new.dirty());
+    assert!(!w.ui.may_quit());
+    assert_eq!(asked(&w).as_deref(), Some("Save the changes to 2 documents?"));
+    w.ui.prompt_done(true);
+    // The first is saved; the second has no file yet and waits to be given one.
+    until(&w, "the first is saved", || !one.dirty());
+    assert_eq!(std::fs::read(&a).unwrap(), b"xone\n");
+    a_while(&w);
+    assert!(new.dirty());
+    type_in(&w, &one, "y");
+    until(&w, "the change is known", || one.dirty());
+    new.save_here(&w.ui, &dir.0.join("new.txt"));
+    until(&w, "the second is saved", || !new.dirty());
+    until(&w, "it is asked about", || asked(&w).is_some());
+    assert_eq!(asked(&w).as_deref(), Some("Save the changes to a.txt?"));
+    w.ui.prompt_done(false);
+    assert!(one.dirty() && w.ui.document(one.id()).is_some());
+    assert_eq!(std::fs::read(&a).unwrap(), b"xone\n", "nothing was written that nobody said to write");
+}
+
 #[test]
 fn leaving_without_saving_writes_nothing() {
     let w = world();
@@ -1309,6 +1489,17 @@ fn installing_an_update_asks_about_what_isn_t_saved_first() {
     // With nothing unsaved nothing is asked.
     ui.update_install_now();
     assert_eq!(asked(&w), None);
+    // Told to lose what isn't saved, it isn't asked about a second time when the install is done. What is
+    // typed after that answer was never asked about, and is.
+    type_in(&w, &doc, "y");
+    until(&w, "the change is known", || doc.dirty());
+    ui.update_install_now();
+    assert_eq!(asked(&w).as_deref(), Some("Save the changes to a.txt?"));
+    ui.prompt_other();
+    let asks = || ui.update_still_asks().iter().any(|p| p == doc.id());
+    assert!(!asks(), "what the person said to lose");
+    type_in(&w, &doc, "z");
+    assert!(asks(), "what was typed since");
 }
 
 #[test]

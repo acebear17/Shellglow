@@ -233,7 +233,7 @@ pub struct State {
     pub update_told: bool,
     /// The documents the person chose not to save when they agreed to install: not asked about again when
     /// the install is done.
-    pub update_gave_up: Vec<Id>,
+    pub update_gave_up: Vec<(Id, u64)>,
     /// A password manager to connect, whose dialog waits for what is open to close.
     pub manager_waiting: Option<String>,
     /// Proton Pass was just turned on: its install dialog shows if its program turns out not to be found.

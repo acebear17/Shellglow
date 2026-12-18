@@ -124,6 +124,11 @@ pub trait Content {
     fn dirty(&self) -> bool {
         false
     }
+    /// Which state of what it holds this is: another number once anything in it was changed. An answer about
+    /// losing its changes is about the ones that were there when it was given.
+    fn revision(&self, _ui: &Ui) -> u64 {
+        0
+    }
 
     // ---- drawing ----
 

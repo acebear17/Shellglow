@@ -40,6 +40,7 @@ Every method has a default except identity, `fill` and `close`. Implement what y
 | State | `state()` | `live::State`. A document is always `Ready`. Drives the tab's dot and the pane's banner. |
 | | `can_retry()`, `retry(ui)` | "Connect again" in the banner. |
 | | `dirty()` | Unsaved changes. Counts as "still running" when a window is closed while locked. |
+| | `revision(ui)` | A number that is another one once anything it holds was changed. An answer to lose its changes holds for the changes that were there when it was given (an update asks again about what was typed since). |
 | Drawing | `fill(ui, row)` | Put what your kind shows into the pane's row. The generic fields are already filled. |
 | | `resized(ui, w, h, scale)` | The pane's body has this size (logical units, and device pixels per unit). |
 | | `paint(ui)` | Bring it up to date. Only called while the pane can be seen and the app is not locked. |
@@ -68,8 +69,9 @@ Every method has a default except identity, `fill` and `close`. Implement what y
   locked nothing is asked, and a window holding a `Ready` or `dirty()` content is minimised instead of closed.
 - **Unsaved changes**: what answers `Closing::Unsaved` is asked about first and apart, with Save, Don't save
   and Cancel (`Ui::ask_unsaved`). Several are asked about in one question, and saved one after another, each
-  shown while it is. A save that fails, or that isn't given a place, keeps everything open. Leaving
-  Shellglow asks the same way before it asks about anything else.
+  shown while it is. A save that fails, or that isn't given a place, keeps everything open. What was
+  typed while the others were saved is asked about again before anything closes, and what follows runs in
+  the window that asked. Leaving Shellglow asks the same way before it asks about anything else.
 - **Closing Shellglow**: every way out (the window's close button, Quit in the tray, the lock screen, an update or
   installer) asks one question that counts what would end (`quit.rs`, `Ui::activity`). Each content whose
   `closing()` asks is counted: a remote desktop as a desktop, anything else as a document with unsaved changes.
@@ -96,7 +98,7 @@ These are the only changes to shared types. All are additive.
 | `shellglow_core::workspace::SavedPane` | `kind: String` (empty = terminal) and `data: BTreeMap<String, String>`, both skipped when empty, so older workspaces read and write unchanged. |
 | `shellglow_core::live::Notice` | `Clipboard` variant. |
 | `shellglow_core::shortcuts::Scope` | `Desktop` variant: actions a key-capturing content answers itself. `Document` variant: a document's own actions (`editor.save`…), in the area `Area::Editor`. |
-| `Content` (`content.rs`) | `takes_text`, `save_then`, and `Closing::Unsaved`, each with a default that changes nothing for other kinds. |
+| `Content` (`content.rs`) | `takes_text`, `save_then`, `revision`, and `Closing::Unsaved`, each with a default that changes nothing for other kinds. |
 | `PaneRow` (`ui/api.slint`) | `kind: string` (empty = terminal), `desk: DeskData` and `doc: DocData`. A new kind adds its own struct field the same way. |
 | `Api` (`ui/api.slint`) | `pane-kind`, `fullscreen`, `content-key`, `content-pointer`, `content-wheel`, `content-action`. |
 | `ui/terminal.slint` | The panes loop picks the component by `p.kind`. |
@@ -116,7 +118,8 @@ which file it is (`FileRef`: a path here, or a host and a path there) and answer
   document's, and every app shortcut still works.
 - `shortcut` does the `Scope::Document` actions, whose keys Settings lists and changes.
 - `closing` answers `Closing::Unsaved` while there are changes, and `save_then` saves and says how it went.
-- `save` keeps where the file is and which view, never the text. `restore` opens the file again.
+- `save` keeps where the file is and which view, never the text. `restore` opens the file again. A file of
+  this computer whose name isn't valid text is not kept: written down, its name would be another file's.
 - `locked(true)` takes its session out of every window, so nothing of it is drawn. `close` drops it.
 - `actions` and `act` are its lines in the palette and its toolbar's buttons.
 
