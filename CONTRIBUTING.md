@@ -29,13 +29,16 @@ cargo test --workspace                   # every test
 | `shellglow-core` | All behaviour: sessions, terminals, transfers, tunnels, the vault, secret providers, permissions and the audit record. Headless, and owns the Tokio runtime. |
 | `shellglow-ui` | The Slint window. Draws what core reports and passes on what the person asks for. Holds no behaviour. |
 | `shellglow-mcp` | The MCP server that AI programs connect to. Talks to the same core interface as the window. Holds no behaviour. |
+| `shellglow-script` | The Lua automation engine. Reaches hosts only through core. Not started by the app yet (see `ROADMAP.md`). |
 | `shellglow-policy` | The policy schema, the generators (ADMX, ADML, Linux JSON schema, docs) and the policy reader. |
-| `shellglow-osbind` | OS calls that need unsafe code: binding the vault to the signed-in user, and the Windows AI pipe's access list. The only crate allowed `unsafe`. |
+| `shellglow-osbind` | OS calls that need unsafe code: binding the vault to the signed-in user, the Windows AI pipe's access list, who may open a file, replacing a file in one step, and the contained process scripts run in. The only crate allowed `unsafe`. |
+| `shellglow-editor`, `shellglow-editor-ui` | The text editor, the comparison and the hex viewer: the engine, and its Slint components. `shellglow-editor-demo` shows them in a window of its own and isn't shipped. |
 
 Other folders:
 
 - `docs/adr/`: the decisions behind the design. Read the ones about an area before changing it. The index is [`docs/adr/table-of-contents.md`](docs/adr/table-of-contents.md).
 - `docs/design-principles.md`: the standard UI and motion changes are reviewed against.
+- [`docs/dev/engineering-standards.md`](docs/dev/engineering-standards.md): what a change needs before it is done, by kind of change, and how to say what was checked.
 - [`docs/dev/workspace-content.md`](docs/dev/workspace-content.md): how something other than a terminal becomes a tab or a pane.
 - `policy/`: the policy schema and the files generated from it.
 - `i18n/`: translations (`shellglow-ui.pot`, and one `.po` per language).
@@ -53,7 +56,8 @@ Other folders:
 6. **Everything is themed and translatable.** Colours, sizes, spacing and motion come from the `Theme` global. Every string a person sees goes through `@tr()`.
 7. **Motion is restrained.** Terminal output, typing and keyboard actions never animate. Reduced-motion settings are always honoured.
 8. **Policy can only tighten.** Every setting has a policy key, and an enterprise policy outranks the person's own setting.
-9. **Licences.** Shellglow is GPL-3.0-only. A dependency's licence must be on the `deny.toml` allowlist. Every source file starts with `// SPDX-License-Identifier: GPL-3.0-only`.
+9. **A feature is done when a person can use it.** Code in core, a demo or a button with nothing behind it isn't a feature yet: it also needs its place in the shipped app, its settings and policy, its words in every language and its page in the manual. The list is in [the engineering standards](docs/dev/engineering-standards.md#1-whole-features).
+10. **Licences.** Shellglow is GPL-3.0-only. A dependency's licence must be on the `deny.toml` allowlist. Every source file starts with `// SPDX-License-Identifier: GPL-3.0-only`.
 
 ## Tests
 
@@ -72,7 +76,7 @@ The performance budgets are in ADR 0004 #1. A change may not make them more than
 
 ## Before you send a change
 
-Run every check CI runs:
+A change to documentation alone needs no build: check its links, paths and commands. For a change to code, run every check CI runs:
 
 ```sh
 cargo fmt --check
@@ -89,6 +93,8 @@ Also check that:
 - new words are in `i18n/shellglow-ui.pot` (CI regenerates it with `slint-tr-extractor` and fails if it differs);
 - a change to what the app does is described in the manual under `crates/shellglow-ui/help/`.
 
+The budgets matter when a change can affect speed or memory. What each kind of change needs is in [the engineering standards](docs/dev/engineering-standards.md#2-definition-of-done).
+
 ## Translations
 
 The window is in English, European Portuguese, German and French. New words go into every language: a test fails while one has a word missing, and the manual falls back to English for a page a language lacks.
@@ -104,7 +110,7 @@ To add a language, say `es`:
 
 ## Decisions
 
-A new dependency, protocol, storage format, crate boundary, policy shape or security change needs an ADR. Add one to `docs/adr/` with the next free number and the status `Proposed`, list it in `docs/adr/table-of-contents.md`, and open it as its own pull request or as part of the change it explains. Small changes and fixes need no ADR.
+A new dependency, protocol, storage format, crate boundary, policy shape or security change needs an ADR. Add one to `docs/adr/` with the next free number and the status `Proposed`, list it in `docs/adr/table-of-contents.md`, and open it as its own pull request or as part of the change it explains. Small changes and fixes need no ADR. A coding agent stops after writing the ADR and waits for the maintainer, unless its task says otherwise. An accepted ADR is changed only by a new one that names it.
 
 ## Sending a change
 
@@ -112,7 +118,7 @@ A new dependency, protocol, storage format, crate boundary, policy shape or secu
 2. Branch from `main`. Keep each pull request to one change. `main` is protected: nobody pushes to it directly or force-pushes it, maintainers included.
 3. Write every commit message as a [Conventional Commit](https://www.conventionalcommits.org/en/v1.0.0/) (see below).
 4. Sign every commit with `git commit -s`. It adds a `Signed-off-by:` line under the [Developer Certificate of Origin](https://developercertificate.org/). There is no CLA.
-5. Give the pull request a Conventional Commit title too, since it becomes the commit message when the pull request is squashed. Say what changed and why, and link the issue. For a change you can see, add a screenshot.
+5. Give the pull request a Conventional Commit title too, since it becomes the commit message when the pull request is squashed. Say what changed and why, and link the issue. For a change you can see, add a screenshot. Say what you checked and how, and what you couldn't: tests passing don't show that it works in the app, or on another system.
 
 CI refuses a pull request with a commit that isn't signed off, or whose subject or title isn't a Conventional Commit.
 
