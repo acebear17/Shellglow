@@ -310,7 +310,10 @@ jobs:
           cargo llvm-cov --locked --workspace --no-report --test i18n &&
             cargo llvm-cov --locked --workspace --no-report --bin shellglow &&
             cargo llvm-cov --locked --workspace --no-report || measured=$?
+          # Its sleep too, which would outlive it holding this step's output.
+          pkill -P "$watching" || true
           kill "$watching" || true
+          wait "$watching" 2>/dev/null || true
           exit "$measured"
       - name: collect
         run: |
