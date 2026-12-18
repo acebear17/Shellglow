@@ -165,7 +165,7 @@ fn rename_duplicate_and_delete() {
 fn built_in_scripts_are_there_and_cannot_be_changed() {
     let s = shelf();
     let all = s.lib.list().unwrap();
-    assert_eq!(all.len(), EXAMPLES.len());
+    assert_eq!(all.len(), builtins().count());
     let id = "builtin:uptime";
     let hash = s.lib.get(id).unwrap().info.content_hash;
     assert!(s.lib.save(id, ONE, &hash).is_err());

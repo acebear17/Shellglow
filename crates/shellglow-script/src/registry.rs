@@ -224,16 +224,41 @@ pub struct Exported {
 pub struct Builtin {
     pub file_name: &'static str,
     pub source: &'static str,
+    /// The folder a list shows it in.
+    pub folder: &'static str,
 }
 
 macro_rules! builtin {
-    ($($name:literal),* $(,)?) => {
-        &[$(Builtin { file_name: $name, source: include_str!(concat!("../library/", $name)) }),*]
+    ($folder:literal, $dir:literal: $($name:literal),* $(,)?) => {
+        &[$(Builtin {
+            file_name: $name,
+            source: include_str!(concat!("../library/", $dir, $name)),
+            folder: $folder,
+        }),*]
     };
 }
 
+/// The folder the first scripts are listed in.
+pub const STARTERS_FOLDER: &str = "Getting started";
+/// The folder the scripts for servers are listed in.
+pub const EXAMPLES_FOLDER: &str = "Examples";
+
+/// First scripts to read and run: each shows one thing, asks for no permission and reaches nothing. They are
+/// read-only like the examples: duplicate one to change it.
+pub const STARTERS: &[Builtin] = builtin![
+    "Getting started", "starters/":
+    "hello-world.lua",
+    "format-data.lua",
+    "log-summary.lua",
+    "parameters.lua",
+    "selected-hosts.lua",
+    "error-handling.lua",
+    "long-running.lua",
+];
+
 /// The example scripts Shellglow ships. They are read-only: duplicate one to change it.
 pub const EXAMPLES: &[Builtin] = builtin![
+    "Examples", "":
     "certificate-expiration.lua",
     "compare-configuration.lua",
     "compare-file-checksum.lua",
@@ -367,15 +392,15 @@ impl ScriptLibrary {
         let mut all: Vec<ScriptInfo> =
             ids.iter().filter_map(|id| self.get(id).ok()).map(|s| s.info).collect();
         all.sort_by_key(|s| (s.folder.to_lowercase(), s.name.to_lowercase()));
-        all.extend(EXAMPLES.iter().filter_map(|b| self.get(&builtin_id(b)).ok()).map(|s| s.info));
+        all.extend(builtins().filter_map(|b| self.get(&builtin_id(b)).ok()).map(|s| s.info));
         Ok(all)
     }
 
     pub fn get(&self, id: &str) -> Result<Script> {
         let i = lock(&self.index);
         let marks = i.marks.get(id).cloned().unwrap_or_default();
-        if let Some(b) = EXAMPLES.iter().find(|b| builtin_id(b) == id) {
-            let rel = format!("Examples/{}", b.file_name);
+        if let Some(b) = builtins().find(|b| builtin_id(b) == id) {
+            let rel = format!("{}/{}", b.folder, b.file_name);
             return Ok(build(id, &rel, Origin::Builtin, b.source.into(), None, marks));
         }
         let e = i.scripts.get(id).cloned().ok_or_else(|| Error::NotFound(format!("script {id}")))?;
@@ -628,7 +653,7 @@ impl ScriptLibrary {
 
     fn mark(&self, id: &str, change: impl FnOnce(&mut Marks)) -> Result<()> {
         let mut i = lock(&self.index);
-        if !i.scripts.contains_key(id) && !EXAMPLES.iter().any(|b| builtin_id(b) == id) {
+        if !i.scripts.contains_key(id) && !builtins().any(|b| builtin_id(b) == id) {
             return Err(Error::NotFound(format!("script {id}")));
         }
         change(i.marks.entry(id.to_string()).or_default());
@@ -773,6 +798,11 @@ impl ScriptLibrary {
         names.sort();
         Ok(names)
     }
+}
+
+/// Every script that comes with Shellglow: the first ones, then the ones for servers.
+pub fn builtins() -> impl Iterator<Item = &'static Builtin> {
+    STARTERS.iter().chain(EXAMPLES)
 }
 
 fn builtin_id(b: &Builtin) -> String {
