@@ -79,6 +79,7 @@ These are told apart: **no baseline** (said, nothing compared), **another compil
 - GitHub keeps 10 GB of caches and the tests' and budgets' caches fill most of it. New jobs don't cache.
 - Tests are run with `cargo test`. cargo-nextest was tried and not taken: see the end of this page.
 - A change of documentation, or of workflows and `scripts/quality/` alone, builds nothing. The required checks still report, through `check-skipped`.
+- The window's crate takes several GB to compile, as the program and again as its tests, and the two side by side don't always fit in a machine's 16 GB. So every job that runs the tests builds the program first, through one small test (`--test i18n`).
 
 ## Why not cargo-nextest
 

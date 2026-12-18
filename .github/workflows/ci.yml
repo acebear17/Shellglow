@@ -136,6 +136,11 @@ jobs:
       # Clippy sees different code on Windows and on Linux; once for each.
       - if: matrix.name == 'windows' || matrix.name == 'debian'
         run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      # The window's crate is compiled twice, as the program and as its tests, and each takes several GB (over 8
+      # when measured, see coverage). Side by side they fit in the machine's 16 GB on some runs and not on others:
+      # fedora was shut down in the middle of them. So the program is built first, through one of its small
+      # tests: the dependencies keep the same features, and nothing is compiled a second time.
+      - run: cargo test --locked --workspace --test i18n
       - run: cargo test --locked --workspace
   # macOS isn't supported yet: this only shows how far the build and the tests get there, on Apple silicon and on
   # Intel. It never stops a merge (continue-on-error), and the merge rules don't name it. Every crate is built and

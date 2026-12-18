@@ -62,7 +62,11 @@ jobs:
             if ($p.ExitCode -ne 0) { throw "LLVM install ended with $($p.ExitCode)" }
             "$env:ProgramFiles\LLVM\bin" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
           }
-      # Tests launch Git's POSIX utilities on Windows, just as the regular CI job does.
+      # Tests launch Git's POSIX utilities on Windows, just as the regular CI job does. The program is built
+      # first, through one of its small tests: compiled beside its own tests, the window's crate may not fit in
+      # the machine's memory (see ci.yml).
+      - run: cargo test --locked --workspace --test i18n
+        shell: bash
       - run: cargo test --locked --workspace
         shell: bash
       - run: cargo build --locked --release
@@ -148,7 +152,9 @@ jobs:
       - name: Room on the machine
         run: nproc && grep -E "MemTotal|MemAvailable|SwapTotal" /proc/meminfo && df -h /
       # The ARM machine was shut down twice while compiling every test at once, most likely for lack of memory
-      # (v0.3.0). Fewer at a time need less of it.
+      # (v0.3.0). Fewer at a time need less of it. The program is built first, through one of its small tests:
+      # compiled beside its own tests, the window's crate may not fit either (see ci.yml).
+      - run: cargo test --locked --workspace --test i18n --jobs ${{ matrix.os == 'ubuntu-24.04-arm' && 2 || 4 }}
       - run: cargo test --locked --workspace --jobs ${{ matrix.os == 'ubuntu-24.04-arm' && 2 || 4 }}
       - run: cargo build --locked --release
       - run: cargo deb -p shellglow-ui --no-build
