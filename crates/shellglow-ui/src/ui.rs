@@ -1930,6 +1930,10 @@ impl Ui {
     /// What this computer offers without being set up: shells and WSL systems (id, name, kind).
     pub fn local_rows(&self) -> Vec<(String, String, String)> {
         let mut v: Vec<(String, String, String)> = Vec::new();
+        // The README's pictures show a made-up company, never this computer's shells or WSL systems.
+        if crate::showcase::ON.load(std::sync::atomic::Ordering::Relaxed) {
+            return v;
+        }
         if self.core.allowed(Protocol::Shell).is_ok() {
             // WSL systems are listed one by one, so the plain "WSL" shell would be a repeat.
             for s in self.core.shells().into_iter().filter(|s| s.label != "WSL") {

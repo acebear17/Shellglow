@@ -5,10 +5,8 @@
 <h1 align="center">Shellglow</h1>
 
 <p align="center">
-  <strong>A modern, open-source remote connection manager built for professionals who value performance, privacy and control.</strong><br />
-  Keep your hosts in groups, open terminals and remote desktops (RDP, VNC) in tabs and split
-  panes, move files, forward ports and run snippets from one fast window. Companies can manage it with policy, and AI programs
-  can work through it only as far as you allow.
+  <strong>Your infrastructure. One workspace.</strong><br />
+  A fast, open-source remote connection manager for SSH, RDP, VNC, file transfers and AI-assisted infrastructure management. Built with Rust. Designed for privacy, performance and control.
 </p>
 
 <div align="center">
@@ -20,61 +18,138 @@
 
 </div>
 
-<p align="center">
-  <a href="https://github.com/acebear17/Shellglow/releases/latest">Download</a> ·
-  <a href="crates/shellglow-ui/help/en/start.md">Documentation</a> ·
-  <a href="docs/policy-reference.md">Policy reference</a> ·
-  <a href="ROADMAP.md">Roadmap</a> ·
-  <a href="docs/adr/table-of-contents.md">Decisions</a> ·
-  <a href="CONTRIBUTING.md">Contributing</a> ·
-  <a href="https://github.com/acebear17/Shellglow/issues">Issues</a>
-</p>
+![Shellglow showing server metrics and a deployment log in SSH panes alongside a remote Linux desktop](docs/screenshots/hero.png)
 
-## Install
+## Why Shellglow?
 
-Download from the [latest release][releases]. `x64` and `x86_64` are Intel/AMD; `arm64` and `aarch64` are ARM.
+Watch server load, follow a deployment log and test the release on a remote desktop, all in one window. Save the workspace to reopen the same layout next time.
+
+## Feature highlights
+
+- **Compare servers.** Split a tab into panes and type into multiple SSH sessions at once.
+- **Reach private services.** Forward a local port through SSH to open an internal dashboard in your browser.
+- **Reuse commands.** Save a frequent command as a snippet and run it from a terminal.
+- **Control AI access.** Choose which hosts, commands and file paths an AI program can use through the Model Context Protocol (MCP).
+
+## Visual showcase
+
+<details>
+<summary><strong>View 7 screenshots</strong> · From host groups to AI permissions and themes</summary>
+
+### Your entire infrastructure, organized.
+
+Group hosts by environment and use tags to find a server across groups. Open the hosts you need in tabs or split panes.
+
+![Hosts grouped into Production, Development and Homelab](docs/screenshots/hosts.png)
+
+### Go beyond SSH.
+
+Open an RDP or VNC session in a tab. Drag it beside a terminal to watch the desktop while you troubleshoot.
+
+![The remote Linux desktop on dev-workstation-31 in a Shellglow tab](docs/screenshots/desktop.png)
+
+### Manage files without leaving your workspace.
+
+Browse a local build and a remote release directory side by side. You can also copy files between two servers or open a file browser beside a terminal.
+
+![Two-pane file browser with the release directory on api-prod-01](docs/screenshots/files.png)
+
+### Your secrets stay yours.
+
+Choose a matching login from 1Password, Bitwarden, KeePassXC, Passbolt or Proton Pass when you connect. Shellglow reads the password only when needed and keeps a reference on the host.
+
+![Sign-in dialog offering matching logins from password managers](docs/screenshots/secrets.png)
+
+### AI with boundaries.
+
+Claude Code wants to run `docker compose restart worker` on `api-prod-01`. Review the command and its target, then deny it, allow it once or save a rule for future requests.
+
+![Claude Code requesting permission to restart the worker containers on api-prod-01](docs/screenshots/ai.png)
+
+### Built for teams.
+
+Set recommended defaults or enforce settings through Windows Group Policy or Linux JSON files. Here, locked SSH settings show which choices the organization controls.
+
+![Managed SSH settings for host keys, legacy algorithms and agent forwarding](docs/screenshots/policy-ssh.png)
+
+### Make it your own.
+
+Follow the system theme or choose dark, light or high contrast. Adjust the accent color and terminal font to suit your setup.
+
+![One workspace shown in dark mode on the left and light mode on the right](docs/screenshots/themes.png)
+
+</details>
+
+## Security and privacy
+
+Shellglow requires no account and collects no analytics. Saved credentials live in an encrypted vault bound by default to your operating system account.
+
+AI access is **off by default**. When you enable it, Shellglow records permission decisions in a local audit log. You can stop all AI access at once.
+
+Shellglow checks GitHub for updates and can check whether saved hosts respond. Your organization can also configure background downloads. The [privacy policy](PRIVACY.md) explains what leaves your computer and how to control it.
+
+## Performance
+
+Shellglow runs network operations and file transfers off the UI thread. The [release tests](crates/shellglow-core/tests/budgets.rs) target local keystroke rendering within one frame at 120 Hz, smooth scrolling through 100,000 lines and less than 15 MB per idle SSH tab.
+
+## Download and installation
+
+Download from the [latest release][releases]. `x64` and `x86_64` are Intel/AMD. `arm64` and `aarch64` are ARM.
 
 | System | File | How |
 | --- | --- | --- |
-| Windows, just you | `Shellglow-<version>-<arch>-user.msi` | Run it; no administrator needed |
-| Windows, everyone | `Shellglow-<version>-<arch>.msi` | Run it; Windows asks for an administrator |
+| Windows, just you | `Shellglow-<version>-<arch>-user.msi` | Run without administrator rights |
+| Windows, everyone | `Shellglow-<version>-<arch>.msi` | Run as an administrator |
 | Windows, no install | `Shellglow-<version>-windows-<arch>.zip` | Unzip and run `shellglow.exe` |
 | Debian, Ubuntu | the `.deb` | `sudo apt install ./<file>.deb` |
 | Fedora, RHEL | the `.rpm` | `sudo dnf install ./<file>.rpm` |
 | Arch and others | `Shellglow-<version>-<arch>.AppImage` | `chmod +x <file>`, then run it |
 
-The Windows installers are not code-signed, so SmartScreen may warn: choose **More info**, then **Run anyway**.
+Windows installers are unsigned, so SmartScreen may warn you. Verify the download before running the installer.
 
-#### Check a download
+### Verify a download
 
-Each release is signed. With `SHA256SUMS` and `SHA256SUMS.sig` from the release beside the file you downloaded, check that the project made the list (Linux, or Git Bash on Windows; OpenSSL 3):
+Download `SHA256SUMS` and `SHA256SUMS.sig` from the same release into the directory containing your package. Verify the signature with OpenSSL 3 on Linux or in Git Bash on Windows.
 
-```
+```sh
 printf -- '-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAtivY6MEilmd1KNmYGu0ao8IGsrI4KtPRCC6KlyCPfN0=\n-----END PUBLIC KEY-----\n' > shellglow.pem
 base64 -d SHA256SUMS.sig > SHA256SUMS.bin
 openssl pkeyutl -verify -pubin -inkey shellglow.pem -rawin -in SHA256SUMS -sigfile SHA256SUMS.bin
 ```
 
-It has to say `Signature Verified Successfully`. Then check that the file is the one on the list:
+Continue only if you see `Signature Verified Successfully`. Then check that your package appears in the output with `OK`.
 
-```
+```sh
 sha256sum --ignore-missing -c SHA256SUMS
 ```
 
-Shellglow's own updates do both by themselves. Releases after 0.1.0 also record how they were built: `gh attestation verify <file> --repo acebear17/Shellglow`.
+The built-in updater performs both checks automatically. For releases after 0.1.0, you can also verify build provenance with `gh attestation verify <file> --repo acebear17/Shellglow`.
 
 To uninstall, open Windows **Settings > Apps > Installed apps**, select **Shellglow**, and choose **Uninstall**.
 
-Shellglow checks GitHub for updates and checks whether saved hosts answer, and an organisation can set sources it fetches in the background. Nothing else is sent unless you use a feature that connects. The [privacy policy](PRIVACY.md) lists each transfer and how to turn it off.
+## Documentation
 
-## Build
-```
+Press **F1** or select **?** in Shellglow for help with the current screen.
+
+- [Getting started](crates/shellglow-ui/help/en/start.md) · [Keyboard shortcuts](crates/shellglow-ui/help/en/shortcuts.md) · [File transfers](crates/shellglow-ui/help/en/files.md)
+- [Password managers](crates/shellglow-ui/help/en/managers.md) · [AI permissions](crates/shellglow-ui/help/en/ai.md) · [Policy reference](docs/policy-reference.md)
+- [Architecture decisions](docs/adr/table-of-contents.md) · [Threat model](docs/threat-model.md)
+
+## Roadmap
+
+The [roadmap](ROADMAP.md) covers planned features, current limitations and available workarounds.
+
+## Build from source
+
+On Debian or Ubuntu, install `libfontconfig1-dev`, `libxkbcommon-dev` and `pkg-config` first. From the repository root, run
+
+```sh
 cargo build --release
 ```
-Linux needs: `libfontconfig1-dev libxkbcommon-dev pkg-config`.
 
-## Check
-```
+### Run the checks
+
+```sh
 cargo fmt --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
@@ -83,19 +158,12 @@ cargo deny check
 cargo run -p shellglow-policy --bin shellglow-policy-gen -- --check
 ```
 
-## Where things are
-- Rules for every change: `AGENTS.md`
-- Decisions: `docs/adr/`
-- What is not built yet: `ROADMAP.md`
-- Company policy: `policy/`, `docs/policy-reference.md`
-- Password managers (1Password, Proton Pass, Passbolt, Bitwarden): hosts keep references to their items; logins whose address matches a host are offered when it signs in and in the host editor (`docs/adr/0025-logins-from-password-managers-matched-to-hosts.md`)
-- Help: the (?) button or F1 opens the manual at the page about what is on screen; its pages are `crates/shellglow-ui/help/` (`docs/adr/0026-help-window.md`)
-
 ## Contributing
-Help is welcome. [CONTRIBUTING.md](CONTRIBUTING.md) covers how to build and test, how the code is laid out, the rules every change follows, and how to send a change. Bugs and ideas go in [GitHub issues](https://github.com/acebear17/Shellglow/issues).
 
-## Licence
-Shellglow is licensed under the [GNU General Public License v3.0 only](LICENSE). The bundled font is JetBrains Mono (OFL-1.1, see `assets/fonts/OFL.txt`).
+[Report a bug or suggest a feature](https://github.com/acebear17/Shellglow/issues). For code changes, read the [contribution guide](CONTRIBUTING.md) and [repository rules](AGENTS.md).
+
+## License
+Shellglow is licensed under the [GNU General Public License v3.0 only](LICENSE). The bundled font is JetBrains Mono (OFL-1.1, see [font license](assets/fonts/OFL.txt)).
 
 [releases]: https://github.com/acebear17/Shellglow/releases/latest
 [ci]: https://github.com/acebear17/Shellglow/actions/workflows/ci.yml

@@ -82,6 +82,11 @@ fn many_hosts(ui: &Rc<Ui>, page: &str) {
 }
 
 pub fn fill(ui: &Rc<Ui>) {
+    let page = std::env::var("SHELLGLOW_DEMO_PAGE").unwrap_or_default();
+    if crate::showcase::is_showcase(&page) {
+        crate::showcase::stage(ui, &page);
+        return looks(ui);
+    }
     let s = &ui.core.store;
     let g = |name: &str| s.put(&Group { name: name.into(), ..Group::default() }).unwrap_or_default();
     let (prod, _lab) = (g("Production"), g("Lab"));
@@ -128,8 +133,20 @@ pub fn fill(ui: &Rc<Ui>) {
     ui.show_session(&a);
     ui.demo_join(&b.id);
     ui.refresh_hosts();
+    looks(ui);
+    // Which page to picture, for checking every screen.
+    let page = std::env::var("SHELLGLOW_DEMO_PAGE").unwrap_or_default();
+    pages(ui, &page);
+}
+
+/// The look, the language and the size of the window the picture is taken of.
+fn looks(ui: &Rc<Ui>) {
     // The look and the language come first, so the page is drawn and worded in them.
-    for (k, v) in [("ui.theme", "SHELLGLOW_DEMO_LOOK"), ("ui.language", "SHELLGLOW_DEMO_LANGUAGE")] {
+    for (k, v) in [
+        ("ui.theme", "SHELLGLOW_DEMO_LOOK"),
+        ("ui.language", "SHELLGLOW_DEMO_LANGUAGE"),
+        ("ui.accent", "SHELLGLOW_DEMO_ACCENT"),
+    ] {
         if let Ok(v) = std::env::var(v) {
             ui.set_setting(k, &v);
         }
@@ -141,9 +158,10 @@ pub fn fill(ui: &Rc<Ui>) {
     {
         ui.app.window().set_size(slint::LogicalSize::new(w, h));
     }
-    // Which page to picture, for checking every screen.
-    let page = std::env::var("SHELLGLOW_DEMO_PAGE").unwrap_or_default();
-    match page.as_str() {
+}
+
+fn pages(ui: &Rc<Ui>, page: &str) {
+    match page {
         "" => {}
         "sheet" => {
             ui.go("hosts");
@@ -184,7 +202,7 @@ pub fn fill(ui: &Rc<Ui>) {
         }
         "server" | "compare" | "subnet" => {
             ui.go(if page == "server" { "servers" } else { "tools" });
-            match page.as_str() {
+            match page {
                 "server" => {
                     ui.server_enable("DHCP", true);
                     ui.api().set_server_at(7);
@@ -290,7 +308,7 @@ pub fn fill(ui: &Rc<Ui>) {
             }
         }
         "snippets-pick" | "snippets-none" | "snippets-review" | "snippets-run" | "snippets-stopped" => {
-            many_hosts(ui, &page);
+            many_hosts(ui, page);
         }
         // Three panes of different sizes.
         "panes" => {
@@ -306,7 +324,7 @@ pub fn fill(ui: &Rc<Ui>) {
             ui.resize_pane(shellglow_core::workspace::Toward::Right);
             ui.grow_pane(1.0);
         }
-        "transfers" | "transfers-history" | "transfers-drop" => transfers(ui, &page),
+        "transfers" | "transfers-history" | "transfers-drop" => transfers(ui, page),
         p => ui.go(p),
     }
 }

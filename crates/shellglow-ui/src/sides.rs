@@ -86,6 +86,10 @@ impl Ui {
     fn is_turn(&self, which: i32, n: i32) -> bool {
         self.state.borrow().sides.get(&which).is_some_and(|s| s.turn == n)
     }
+    /// Shows a made-up place on one side, for pictures of the window: what it was showing is let go of.
+    pub fn demo_side(self: &Rc<Self>, which: i32, host: Option<Id>, fs: Arc<dyn FileSystem>) {
+        self.side(which, |s| *s = Side { host, fs: Some(fs), hidden: s.hidden, ..Side::default() });
+    }
     fn open_place(self: &Rc<Self>, which: i32, host: Option<Id>) {
         self.side(which, |s| {
             *s = Side {
