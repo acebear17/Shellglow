@@ -41,6 +41,7 @@ package() {
   cd "Shellglow-$pkgver"
   install -Dm755 target/release/shellglow "$pkgdir/usr/bin/shellglow"
   install -Dm755 target/release/shellglow-mcp "$pkgdir/usr/bin/shellglow-mcp"
+  install -Dm755 target/release/shellglow-script-worker "$pkgdir/usr/bin/shellglow-script-worker"
   install -Dm644 packaging/shellglow.desktop "$pkgdir/usr/share/applications/shellglow.desktop"
   install -Dm644 packaging/shellglow.metainfo.xml "$pkgdir/usr/share/metainfo/shellglow.metainfo.xml"
   install -Dm644 crates/shellglow-ui/ui/icons/logo.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/shellglow.svg"

@@ -41,7 +41,7 @@ foreach ($scope in @(@{ Name = 'perMachine'; Suffix = '' }, @{ Name = 'perUser';
 $stage = Join-Path ([System.IO.Path]::GetTempPath()) "shellglow-portable-$Arch"
 if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
 New-Item -ItemType Directory -Force "$stage\Shellglow\fonts" | Out-Null
-Copy-Item ..\..\target\release\shellglow.exe, ..\..\target\release\shellglow-mcp.exe, ..\..\LICENSE "$stage\Shellglow\"
+Copy-Item ..\..\target\release\shellglow.exe, ..\..\target\release\shellglow-mcp.exe, ..\..\target\release\shellglow-script-worker.exe, ..\..\LICENSE "$stage\Shellglow\"
 Copy-Item ..\..\assets\fonts\OFL.txt "$stage\Shellglow\fonts\"
 # A Shellglow-Data folder beside the program makes the copy keep its settings there, not in the account.
 New-Item -ItemType Directory -Force "$stage\Shellglow\Shellglow-Data" | Out-Null

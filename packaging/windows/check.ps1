@@ -17,6 +17,9 @@ function Invoke-Msi([string[]] $Arguments) {
 
 function Test-Starts([string] $Exe) {
     if (-not (Test-Path -LiteralPath $Exe)) { throw "not installed: $Exe" }
+    # Scripts run in the worker, which Shellglow looks for beside itself.
+    $worker = Join-Path (Split-Path -Parent $Exe) 'shellglow-script-worker.exe'
+    if (-not (Test-Path -LiteralPath $worker)) { throw "not installed: $worker" }
     # A windowed program: its output is only seen when redirected.
     $file = Join-Path $env:RUNNER_TEMP 'version.txt'
     $p = Start-Process -FilePath $Exe -ArgumentList '--version' -RedirectStandardOutput $file -Wait -PassThru -NoNewWindow

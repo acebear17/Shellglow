@@ -35,7 +35,7 @@ chmod +x "$work/appimagetool"
 app="$work/Shellglow.AppDir"
 mkdir -p "$app/usr/bin" "$app/usr/share/applications" "$app/usr/share/metainfo" \
     "$app/usr/share/icons/hicolor/scalable/apps" "$app/usr/share/doc/shellglow/fonts"
-install -m 755 target/release/shellglow target/release/shellglow-mcp "$app/usr/bin/"
+install -m 755 target/release/shellglow target/release/shellglow-mcp target/release/shellglow-script-worker "$app/usr/bin/"
 install -m 644 packaging/shellglow.desktop "$app/usr/share/applications/shellglow.desktop"
 install -m 644 packaging/shellglow.metainfo.xml "$app/usr/share/metainfo/shellglow.appdata.xml"
 install -m 644 crates/shellglow-ui/ui/icons/logo.svg "$app/usr/share/icons/hicolor/scalable/apps/shellglow.svg"
