@@ -6956,3 +6956,72 @@ fn a_transfer_with_a_question_says_what_it_is_about_and_offers_the_right_answers
     assert_eq!((skipped.status.as_str(), skipped.state), ("Skipped", 5));
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn clicking_a_workspace_remove_button_removes_it_instead_of_opening_it() {
+    use slint::LogicalPosition;
+    use slint::platform::{PointerEventButton as B, WindowEvent as E};
+    let w = world();
+    let ui = &w.ui;
+    ui.api().invoke_new_tab();
+    ui.workspace_save("teste 1");
+    let tab_id = ui.api().get_tabs().row_data(0).expect("one open tab").id;
+    ui.close_tab(&tab_id);
+    assert_eq!(ui.api().get_tabs().row_count(), 0);
+    assert_eq!(ui.api().get_workspaces().row_count(), 1);
+    i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(100));
+
+    let rows: Vec<_> = labelled(ui, "teste 1")
+        .into_iter()
+        .filter(|e| e.accessible_role() == Some(i_slint_backend_testing::AccessibleRole::Button))
+        .collect();
+    assert_eq!(rows.len(), 1, "one workspace row in the rail");
+    let (p, size) = (rows[0].absolute_position(), rows[0].size());
+    let row_mid = LogicalPosition::new(p.x + 24.0, p.y + size.height / 2.0);
+    // The 24px remove button sits 4px from the right edge of the row.
+    let close_at = LogicalPosition::new(p.x + size.width - 16.0, p.y + size.height / 2.0);
+    let close_nudge = LogicalPosition::new(close_at.x + 1.0, close_at.y);
+
+    let win = ui.app.window();
+    win.dispatch_event(E::PointerMoved { position: row_mid });
+    win.dispatch_event(E::PointerMoved { position: close_at });
+    win.dispatch_event(E::PointerMoved { position: close_nudge });
+    win.dispatch_event(E::PointerPressed { position: close_nudge, button: B::Left });
+    win.dispatch_event(E::PointerReleased { position: close_nudge, button: B::Left });
+    i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(100));
+
+    assert_eq!(ui.api().get_workspaces().row_count(), 0, "workspace should be removed");
+    assert_eq!(ui.api().get_tabs().row_count(), 0, "removing must not open the workspace");
+}
+
+#[test]
+fn clicking_an_inactive_tab_close_button_closes_it() {
+    use slint::LogicalPosition;
+    use slint::platform::{PointerEventButton as B, WindowEvent as E};
+    let w = world();
+    let ui = &w.ui;
+    ui.api().invoke_new_tab();
+    ui.api().invoke_new_tab();
+    assert_eq!(ui.api().get_tabs().row_count(), 2);
+    let first = ui.api().get_tabs().row_data(0).expect("first tab");
+    assert!(!first.active, "first tab should be inactive");
+    i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(100));
+
+    let tabs = labelled(ui, first.title.as_str());
+    assert!(!tabs.is_empty(), "inactive tab present in strip");
+    let (p, size) = (tabs[0].absolute_position(), tabs[0].size());
+    let tab_mid = LogicalPosition::new(p.x + 24.0, p.y + size.height / 2.0);
+    // The 22px close button sits 6px from the right edge of the tab.
+    let close_at = LogicalPosition::new(p.x + size.width - 17.0, p.y + size.height / 2.0);
+    let close_nudge = LogicalPosition::new(close_at.x + 1.0, close_at.y);
+
+    let win = ui.app.window();
+    win.dispatch_event(E::PointerMoved { position: tab_mid });
+    win.dispatch_event(E::PointerMoved { position: close_at });
+    win.dispatch_event(E::PointerMoved { position: close_nudge });
+    win.dispatch_event(E::PointerPressed { position: close_nudge, button: B::Left });
+    win.dispatch_event(E::PointerReleased { position: close_nudge, button: B::Left });
+    i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(100));
+
+    assert_eq!(ui.api().get_tabs().row_count(), 1, "inactive tab should be closed");
+}
