@@ -58,6 +58,11 @@ pub static MENU: &[Group] = &[
                 label: "Highlighting",
                 note: "The words terminals colour: profiles, their rules, and how they look.",
             },
+            Page {
+                id: "Documents",
+                label: "Documents",
+                note: "Files opened in a tab: where they open, wrapping, line numbers and indentation.",
+            },
         ],
     },
     Group {

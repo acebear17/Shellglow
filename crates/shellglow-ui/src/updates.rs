@@ -74,6 +74,7 @@ impl Ui {
         if !matches!(view.step, UpdateStep::Ready(_) | UpdateStep::Installing | UpdateStep::Close) {
             // Agreeing to close sessions held for that one install only.
             self.api().set_update_agreed(false);
+            self.state.borrow_mut().update_gave_up.clear();
         }
         if view.step == UpdateStep::Close {
             if self.api().get_update_closing() {
@@ -84,10 +85,22 @@ impl Ui {
             // sessions opened meanwhile, they aren't closed under the person; Shellglow opens as the new
             // version once they close it.
             if cfg!(windows) || self.closing_loses_nothing() || self.api().get_update_agreed() {
-                if let Err(e) = shellglow_core::engine::reopen_after_update() {
-                    self.toast_error(&e);
+                // What was typed and never saved is lost only to someone who said so. Agreeing to install
+                // asked about what wasn't saved then; what was typed in another document since is asked
+                // about now. Cancelled, or behind the lock where nobody is asked, Shellglow stays open: the
+                // update is done with once the person closes it.
+                let panes = self.update_still_asks();
+                self.state.borrow_mut().update_gave_up.clear();
+                if !self.unsaved_in(&panes).is_empty() {
+                    // The question is the window's own, and would be under the update's steps.
+                    self.api().set_update_open(false);
                 }
-                let _ = slint::quit_event_loop();
+                self.ask_unsaved(&panes, |ui| {
+                    if let Err(e) = shellglow_core::engine::reopen_after_update() {
+                        ui.toast_error(&e);
+                    }
+                    let _ = slint::quit_event_loop();
+                });
             } else {
                 self.core.update_installed();
                 self.api().set_update_open(false);
@@ -169,12 +182,40 @@ impl Ui {
         self.refresh_update();
     }
 
+    /// The panes whose unsaved changes the person hasn't said to lose: all of them, but those given up when
+    /// installing was agreed to and not touched since. What was typed into one of those afterwards was never
+    /// asked about.
+    pub(crate) fn update_still_asks(&self) -> Vec<shellglow_core::model::Id> {
+        let gave_up = self.state.borrow().update_gave_up.clone();
+        let same = |pane: &shellglow_core::model::Id| {
+            let now = self.content(pane).map(|c| c.revision(self));
+            gave_up.iter().any(|(id, then)| id == pane && Some(*then) == now)
+        };
+        self.content_panes().into_iter().filter(|p| !same(p)).collect()
+    }
+
     /// The person chose, in the update window, to close what is open and install.
     pub fn update_install_now(self: &Rc<Self>) {
-        // The person agreed to close the open sessions; that holds when the install is done.
-        self.api().set_update_agreed(true);
-        self.core.install_ready();
-        self.refresh_update();
+        let panes = self.content_panes();
+        let open = self.api().get_update_open();
+        if !self.unsaved_in(&panes).is_empty() {
+            // The question about what isn't saved is the window's own: the update's steps aside for it.
+            self.api().set_update_open(false);
+        }
+        self.ask_unsaved(&panes.clone(), move |ui| {
+            // What the person chose not to save is theirs to lose: it isn't asked about a second time.
+            let gave_up = ui
+                .unsaved_in(&panes)
+                .into_iter()
+                .filter_map(|u| ui.content(&u.id).map(|c| (u.id, c.revision(ui))))
+                .collect();
+            ui.api().set_update_open(open);
+            // The person agreed to close the open sessions; that holds when the install is done.
+            ui.api().set_update_agreed(true);
+            ui.core.install_ready();
+            ui.refresh_update();
+            ui.state.borrow_mut().update_gave_up = gave_up;
+        });
     }
 
     /// The person chose to keep working; the update waits for another time.

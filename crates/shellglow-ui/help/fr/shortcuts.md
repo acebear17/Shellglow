@@ -63,6 +63,24 @@ Toutes les autres touches, y compris les touches de fonction, vont au programme 
 
 @index: copier; coller; Ctrl+Maj+C; Ctrl+Maj+V; rechercher dans le terminal; historique de défilement; suggestions de commandes; se reconnecter
 
+## Dans un document {#shortcuts-documents}
+
+Ces raccourcis fonctionnent dans un fichier ouvert dans un onglet (voir [Modifier des fichiers](#files-edit)). Ils figurent sous **Documents** dans [Paramètres › Raccourcis clavier](#settings-keyboard-shortcuts).
+
+- **Ctrl+S** : enregistre le document là où se trouve son fichier.
+- **Ctrl+Maj+S** : l'enregistre sous un autre nom.
+- **Ctrl+F** : recherche du texte dans le document. **Ctrl+H** recherche et remplace.
+- **Ctrl+G** : va à une ligne d'après son numéro.
+- **Alt+Z** : renvoie à la ligne les lignes plus larges que le volet, ou cesse de le faire.
+- **Ctrl+W** : ferme le document. Demande d'abord quand des modifications ne sont pas enregistrées.
+- **Relire** et **Comparer avec la version enregistrée** n'ont pas de touches tant que vous ne leur en attribuez pas.
+
+Les touches pour se déplacer dans le texte, sélectionner, copier, coller et annuler sont les touches habituelles et ne peuvent pas être modifiées. Les touches des onglets et des volets continuent de fonctionner pendant que vous tapez dans un document.
+
+Dans une comparaison, **F8** ou **Alt+Flèche bas** va à la modification suivante, et **Maj+F8** ou **Alt+Flèche haut** à la précédente (voir [Comparaison de fichiers](#files-compare)).
+
+@index: touches des documents; raccourcis des documents; Ctrl+S; enregistrer; Ctrl+F; rechercher; remplacer; aller à la ligne; renvoi à la ligne; Ctrl+W; F8; modification suivante
+
 ## Dans un bureau à distance {#shortcuts-desktops}
 
 Tant qu'un bureau à distance a le clavier, toutes les autres touches vont à l'ordinateur distant.

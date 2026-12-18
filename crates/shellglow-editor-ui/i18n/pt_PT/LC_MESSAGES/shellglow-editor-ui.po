@@ -473,6 +473,10 @@ msgid "Comment or uncomment"
 msgstr "Comentar ou descomentar"
 
 msgctxt "EditorWords"
+msgid "Compare with what is saved"
+msgstr "Comparar com o que está guardado"
+
+msgctxt "EditorWords"
 msgid "Select line"
 msgstr "Selecionar a linha"
 
@@ -779,6 +783,10 @@ msgstr "Este registo cresceu demasiado para continuar a ser acompanhado."
 msgctxt "EditorWords"
 msgid "Overwrite"
 msgstr "Substituir o ficheiro"
+
+msgctxt "EditorWords"
+msgid "Compare"
+msgstr "Comparar"
 
 msgctxt "EditorWords"
 msgid "Try again"

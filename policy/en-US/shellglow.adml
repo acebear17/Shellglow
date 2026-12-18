@@ -918,6 +918,43 @@ Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="transfer_audit">Keep a record of transfers</string>
+      <string id="Cat_Documents">Documents</string>
+      <string id="editor_open_files_help">Opens a file from the Files page in a tab in Shellglow. When off, it opens in the program your system has for it. Edit and Open in another program stay in the file&apos;s menu either way.
+
+Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
+
+When set, users cannot change it.</string>
+      <string id="editor_open_files">Open files in Shellglow</string>
+      <string id="editor_word_wrap_help">Wraps lines that are wider than the pane when a document opens. Each document can be changed from its toolbar.
+
+Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
+
+When set, users cannot change it.</string>
+      <string id="editor_word_wrap">Wrap long lines</string>
+      <string id="editor_line_numbers_help">Numbers the lines of a document.
+
+Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
+
+When set, users cannot change it.</string>
+      <string id="editor_line_numbers">Show line numbers</string>
+      <string id="editor_tab_width_help">How many columns a tab takes in a document.
+
+Default: 4
+Allowed: 1 to 16
+Example: 4
+
+When set, users cannot change it.</string>
+      <string id="editor_tab_width">Tab width</string>
+      <string id="editor_insert_spaces_help">The Tab key adds spaces in a new document. When off, it adds a tab. A file that already has its own indentation keeps it.
+
+Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
+
+When set, users cannot change it.</string>
+      <string id="editor_insert_spaces">Indent with spaces</string>
       <string id="Cat_Port_forwarding">Port forwarding</string>
       <string id="forwarding_enabled_help">Allows local, remote and dynamic SSH port forwarding.
 
@@ -2610,6 +2647,43 @@ Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="transfer_audit_recommended">Keep a record of transfers</string>
+      <string id="Cat_Documents_recommended">Documents</string>
+      <string id="editor_open_files_recommended_help">Opens a file from the Files page in a tab in Shellglow. When off, it opens in the program your system has for it. Edit and Open in another program stay in the file&apos;s menu either way.
+
+Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
+
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
+      <string id="editor_open_files_recommended">Open files in Shellglow</string>
+      <string id="editor_word_wrap_recommended_help">Wraps lines that are wider than the pane when a document opens. Each document can be changed from its toolbar.
+
+Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
+
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
+      <string id="editor_word_wrap_recommended">Wrap long lines</string>
+      <string id="editor_line_numbers_recommended_help">Numbers the lines of a document.
+
+Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
+
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
+      <string id="editor_line_numbers_recommended">Show line numbers</string>
+      <string id="editor_tab_width_recommended_help">How many columns a tab takes in a document.
+
+Default: 4
+Allowed: 1 to 16
+Example: 4
+
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
+      <string id="editor_tab_width_recommended">Tab width</string>
+      <string id="editor_insert_spaces_recommended_help">The Tab key adds spaces in a new document. When off, it adds a tab. A file that already has its own indentation keeps it.
+
+Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
+
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
+      <string id="editor_insert_spaces_recommended">Indent with spaces</string>
       <string id="Cat_Port_forwarding_recommended">Port forwarding</string>
       <string id="forwarding_enabled_recommended_help">Allows local, remote and dynamic SSH port forwarding.
 
@@ -3777,6 +3851,13 @@ It only chooses the starting value: the user&apos;s own choice and managed polic
         <decimalTextBox refId="transfer_retries_value" defaultValue="3">Automatic retries:</decimalTextBox>
       </presentation>
       <presentation id="transfer_audit" />
+      <presentation id="editor_open_files" />
+      <presentation id="editor_word_wrap" />
+      <presentation id="editor_line_numbers" />
+      <presentation id="editor_tab_width">
+        <decimalTextBox refId="editor_tab_width_value" defaultValue="4">Tab width:</decimalTextBox>
+      </presentation>
+      <presentation id="editor_insert_spaces" />
       <presentation id="forwarding_enabled" />
       <presentation id="forwarding_allow_non_loopback_bind" />
       <presentation id="forwarding_auto_start" />
@@ -4292,6 +4373,13 @@ It only chooses the starting value: the user&apos;s own choice and managed polic
         <decimalTextBox refId="transfer_retries_recommended_value" defaultValue="3">Automatic retries:</decimalTextBox>
       </presentation>
       <presentation id="transfer_audit_recommended" />
+      <presentation id="editor_open_files_recommended" />
+      <presentation id="editor_word_wrap_recommended" />
+      <presentation id="editor_line_numbers_recommended" />
+      <presentation id="editor_tab_width_recommended">
+        <decimalTextBox refId="editor_tab_width_recommended_value" defaultValue="4">Tab width:</decimalTextBox>
+      </presentation>
+      <presentation id="editor_insert_spaces_recommended" />
       <presentation id="forwarding_enabled_recommended" />
       <presentation id="forwarding_allow_non_loopback_bind_recommended" />
       <presentation id="forwarding_auto_start_recommended" />

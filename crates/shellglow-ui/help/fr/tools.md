@@ -170,7 +170,7 @@ C'est pratique quand quelqu'un qui vous aide demande quel ordinateur vous avez.
 
 **shellglow --compare-files "a 1" "b 2"** · **shellglow --compare-folders a b**
 
-Les deux chemins sont locaux. Les chemins relatifs partent du dossier où vous lancez la commande.
+Les deux chemins sont locaux. Les chemins relatifs partent du dossier où vous lancez la commande. **--compare-files** affiche les deux fichiers côte à côte dans un onglet (voir [Comparaison de fichiers](#files-compare)) ; **--compare-folders** ouvre [Comparer des dossiers](#tools-compare-folders).
 
 **Comparer des fichiers** montre les différences entre deux fichiers texte, qui peuvent se trouver sur cet ordinateur ou sur vos serveurs.
 
@@ -183,7 +183,9 @@ Appuyez sur **Comparer**. Si les fichiers sont identiques, la réponse est un si
 
 Les fichiers jusqu'à 16 Mo peuvent être comparés. Quand les fichiers diffèrent trop, une note indique que certaines modifications sont affichées comme des blocs plus grands qu'ils ne le sont réellement.
 
-@index: comparer des fichiers; diff; différences; comparaison de texte; fichier sur un serveur
+**Côte à côte** ouvre les deux mêmes fichiers dans un onglet, l'un à côté de l'autre, avec les lignes qui diffèrent marquées et des touches pour aller d'une modification à l'autre. Voir [Comparaison de fichiers](#files-compare).
+
+@index: comparer des fichiers; diff; différences; comparaison de texte; fichier sur un serveur; côte à côte
 
 ## Comparer des dossiers {#tools-compare-folders}
 

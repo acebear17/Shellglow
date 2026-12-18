@@ -380,6 +380,9 @@ pub enum Scope {
     Help,
     /// While a remote desktop has the keyboard. Every other key goes to the remote computer then.
     Desktop,
+    /// While a document has the keyboard. The keys that move through its text and change it are the editor's
+    /// own and aren't listed here.
+    Document,
 }
 
 /// The areas the Keyboard shortcuts page groups actions by, in its order.
@@ -393,11 +396,12 @@ pub enum Area {
     Files,
     Assist,
     Desktop,
+    Editor,
     Help,
 }
 
 impl Area {
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::App,
         Self::Hosts,
         Self::Tabs,
@@ -406,6 +410,7 @@ impl Area {
         Self::Files,
         Self::Assist,
         Self::Desktop,
+        Self::Editor,
         Self::Help,
     ];
     /// Its name, in English; the window translates it.
@@ -420,6 +425,7 @@ impl Area {
             Self::Files => "Files",
             Self::Assist => "AI Assist",
             Self::Desktop => "Remote desktops",
+            Self::Editor => "Documents",
             Self::Help => "Help window",
         }
     }
@@ -726,6 +732,72 @@ pub static ACTIONS: &[Action] = &[
         "Send Ctrl+Alt+Del",
         "Sends Ctrl+Alt+Del to the remote computer. This computer never sees it."
     ),
+    // A document in a tab. The ids are the editor's own, so its toolbar and these keys name one thing.
+    act!("editor.save", Editor, Document, Some("Ctrl+S"), "Save", "Saves the document where its file is."),
+    act!(
+        "editor.save_as",
+        Editor,
+        Document,
+        Some("Ctrl+Shift+S"),
+        "Save as",
+        "Saves the document under another name."
+    ),
+    act!(
+        "editor.reload",
+        Editor,
+        Document,
+        None,
+        "Read again",
+        "Reads the document's file again, as it is saved now."
+    ),
+    act!(
+        "editor.find",
+        Editor,
+        Document,
+        Some("Ctrl+F"),
+        "Find in the document",
+        "Finds text in the document."
+    ),
+    act!(
+        "editor.replace",
+        Editor,
+        Document,
+        Some("Ctrl+H"),
+        "Replace",
+        "Finds text in the document and replaces it."
+    ),
+    act!(
+        "editor.go_to_line",
+        Editor,
+        Document,
+        Some("Ctrl+G"),
+        "Go to line",
+        "Goes to a line of the document by its number."
+    ),
+    act!(
+        "editor.word_wrap",
+        Editor,
+        Document,
+        Some("Alt+Z"),
+        "Word wrap",
+        "Wraps lines that are wider than the pane, or stops wrapping them."
+    ),
+    act!(
+        "editor.compare",
+        Editor,
+        Document,
+        None,
+        "Compare with what is saved",
+        "Shows your changes beside the file as it is saved."
+    ),
+    act!(
+        "editor.close",
+        Editor,
+        Document,
+        Some("Ctrl+W"),
+        "Close document",
+        "Closes the document. It asks first when changes aren't saved."
+    ),
     act!("help.back", Help, Help, Some("Alt+Left"), "Back", "Goes back to the help page you saw before."),
     act!(
         "help.forward",
@@ -955,7 +1027,8 @@ impl Shortcuts {
             return Err(Refusal::Types);
         }
         let taken_by = self.action_for(chord).filter(|a| a.id != id);
-        let contextual = action(id).is_some_and(|a| a.scope == Scope::WhileShown);
+        // Asked only of what shows or of a document: a terminal's programs keep these keys either way.
+        let contextual = action(id).is_some_and(|a| matches!(a.scope, Scope::WhileShown | Scope::Document));
         Ok(Check { taken_by, from_terminal: chord.reaches_programs() && !contextual })
     }
 
@@ -1053,7 +1126,10 @@ impl Shortcuts {
     /// on purpose, they are taken from the terminal.
     fn keep(&mut self, at: usize, chord: Option<Chord>) {
         let default = self.defaults.get(at).copied().flatten();
-        if chord == default && !chord.is_some_and(|c| c.reaches_programs()) {
+        // A document's keys are never taken from a terminal: its default is no change, whatever the keys.
+        let from_terminal = chord.is_some_and(|c| c.reaches_programs())
+            && ACTIONS.get(at).is_none_or(|a| a.scope != Scope::Document);
+        if chord == default && !from_terminal {
             self.changes.remove(&at);
         } else {
             self.changes.insert(at, chord);

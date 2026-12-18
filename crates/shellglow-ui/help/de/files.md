@@ -88,9 +88,57 @@ Dateien aus Shellglow auf den Desktop zu ziehen, ist noch nicht möglich: Verwen
 
 ## Dateien bearbeiten {#files-edit}
 
-Um eine Datei auf einem Server zu bearbeiten, doppelklicken Sie darauf, oder wählen Sie sie aus und klicken Sie auf **Bearbeiten** (die Stift-Schaltfläche).
+Um eine Datei zu bearbeiten, doppelklicken Sie darauf, oder wählen Sie sie aus und klicken Sie auf **Bearbeiten** (die Stift-Schaltfläche). Sie öffnet sich in einem Tab neben Ihren Terminals, ob sie auf diesem Computer oder auf einem Server liegt.
 
-Shellglow holt eine Kopie und öffnet sie in einem Programm auf Ihrem Computer. Jedes Mal, wenn Sie sie dort speichern, sendet Shellglow Ihre Änderungen über die Übertragungsliste zurück an den Server und meldet **Ihre Änderungen wurden an** die Datei **gesendet**.
+Der Tab trägt den Namen der Datei, bei einer Datei auf einem Server zusammen mit ihrem Host, sodass zwei gleichnamige Dateien auf verschiedenen Servern unterscheidbar bleiben. Derselbe Name steht rechts in der Symbolleiste des Dokuments. Eine bereits geöffnete Datei wird dort gezeigt, wo sie ist, und nicht zweimal geöffnet. Ein Punkt vor dem Namen kennzeichnet nicht gespeicherte Änderungen.
+
+Ein Dokument ist reiner Text. Sie können tippen, markieren, kopieren und einfügen, rückgängig machen und wiederholen, suchen (**Strg+F**), ersetzen (**Strg+H**) und zu einer Zeile gehen (**Strg+G**). Seine Symbolleiste enthält dieselben Aktionen, und die Zeile ganz unten zeigt, wo der Cursor steht, die Kodierung der Datei und ihre Zeilenenden. Shellglow behält die Kodierung und die Zeilenenden bei, die die Datei hatte, sodass ein Speichern nur ändert, was Sie geändert haben.
+
+Ein Rechtsklick auf eine Datei zeigt die anderen Möglichkeiten, sie zu öffnen:
+
+- **Bearbeiten**: in einem Tab, um sie zu ändern.
+- **Als Text anzeigen**: in einem Tab, nur zum Lesen.
+- **Als Bytes anzeigen**: was die Datei enthält, Byte für Byte, für Dateien, die kein Text sind. Dort lässt sich nichts ändern.
+- **In anderem Programm öffnen**: in einem Programm auf Ihrem Computer (siehe unten).
+
+Eine Datei, die nicht nach Text aussieht, sagt das und bietet **Bytes anzeigen** an. Das Öffnen einer Datei führt sie nie aus.
+
+Um ein leeres Dokument zu beginnen oder eine Datei dieses Computers ohne die Seite **Dateien** zu öffnen, öffnen Sie die Befehlspalette und wählen Sie **Neues Dokument** oder **Datei zum Bearbeiten öffnen**. Von einer Befehlszeile aus öffnet **shellglow --edit** mit einer Datei sie auf dieselbe Weise.
+
+Soll ein Doppelklick Dateien lieber in Ihren eigenen Programmen öffnen, schalten Sie **Dateien in Shellglow öffnen** unter [Einstellungen › Dokumente](#settings-documents) aus. Auch **shellglow --edit** öffnet die Datei dann in ihrem Programm.
+
+#### Speichern
+
+**Strg+S** speichert das Dokument dort, wo seine Datei liegt: Die Datei eines Servers geht zurück an ihren Server. **Strg+Umschalt+S** speichert es unter einem anderen Namen auf diesem Computer, und der Tab gehört dann zu dieser Datei. Ein neues Dokument fragt beim ersten Mal, wo gespeichert werden soll. Eine Datei, die in einem anderen Tab zum Bearbeiten geöffnet ist, kann von diesem aus nicht überschrieben werden.
+
+Gelingt ein Speichern nicht, sagt eine Zeile über dem Text, warum, und Ihre Änderungen bleiben im Tab. Wählen Sie **Erneut versuchen**, oder **Speichern unter**, um sie auf diesem Computer zu behalten.
+
+#### Wenn die Datei an anderer Stelle geändert wurde
+
+Vor dem Speichern prüft Shellglow, ob die Datei noch die ist, die es gelesen hat. Wurde sie inzwischen geändert, wird nichts überschrieben: Eine Zeile über dem Text sagt das und bietet an:
+
+- **Überschreiben**: speichert Ihren Text über die Datei, wie sie jetzt ist.
+- **Neu einlesen**: übernimmt die Datei, wie sie jetzt ist. Ihre Änderungen hier gehen verloren.
+- **Vergleichen**: zeigt die gespeicherte Datei neben Ihrem Text, in einem weiteren Tab, damit Sie nachsehen können, bevor Sie wählen (siehe [Dateien nebeneinander vergleichen](#files-compare)).
+- **Speichern unter**: behält Ihren Text in einer anderen Datei auf diesem Computer.
+
+Das Kreuz schließt die Zeile und lässt alles, wie es ist. Ist die Datei nicht mehr da, bietet die Zeile **Speichern** und **Speichern unter** an.
+
+#### Schließen mit nicht gespeicherten Änderungen
+
+Beim Schließen eines Tabs, eines Fensters oder von Shellglow wird zuerst gefragt: **Änderungen an** dem Dokument **speichern?** Zur Wahl stehen **Speichern**, **Nicht speichern** oder **Abbrechen**. Bei mehreren Dokumenten wird einmal gefragt, für alle zusammen: **Alle speichern**, **Nicht speichern** oder **Abbrechen**. Gelingt ein Speichern nicht, wird nichts geschlossen.
+
+Nicht gespeicherter Text steht nur in seinem Tab, nie in einer eigenen Datei, und lässt sich daher nicht zurückholen, wenn Shellglow unerwartet beendet wird. Ein gespeicherter Arbeitsbereich merkt sich, welche Dateien offen waren, nicht, was in sie getippt wurde. Eine Datei auf einem nicht gespeicherten Host (mit Schnellverbindung geöffnet) merkt er sich nicht.
+
+Solange Shellglow gesperrt ist, sind Dokumente ausgeblendet, und nichts wird geöffnet, gespeichert oder geschlossen.
+
+#### Was Ihre Organisation festlegt
+
+Das Öffnen der Datei eines Servers liest sie, und das Speichern sendet sie zurück. Wo Ihre Organisation Downloads, Uploads oder das Ändern von Dateien auf Servern ausgeschaltet hat, wird die Datei nicht geöffnet oder nicht gespeichert, und eine Meldung sagt das. Wo eine Aufzeichnung der Übertragungen geführt wird, steht jedes Lesen und jedes Speichern der Datei eines Servers darin.
+
+#### In anderem Programm öffnen
+
+**In anderem Programm öffnen** holt eine Kopie der Datei eines Servers und öffnet sie in einem Programm auf Ihrem Computer. Jedes Mal, wenn Sie sie dort speichern, sendet Shellglow Ihre Änderungen über die Übertragungsliste zurück an den Server und meldet **Ihre Änderungen wurden an** die Datei **gesendet**.
 
 Aktive Bearbeitungen erscheinen im Bereich **Offene Bearbeitungen** auf der Seite **Dateien** sowie im Dateibereich des Terminals mit Host, Ordner und Status jeder Datei. Dort können Sie die Datei erneut im Editor öffnen, ausstehende oder fehlgeschlagene Änderungen erneut senden, eine Kopie auf diesem Computer speichern oder die Bearbeitung schließen.
 
@@ -98,7 +146,7 @@ Hat jemand die Datei auf dem Server geändert oder entfernt, während Sie sie be
 
 Die Kopie wird entfernt, wenn Sie die Bearbeitung schließen. Wird Shellglow geschlossen, während Änderungen den Server noch nicht erreicht haben, fragt es vorher nach; ungesendete Kopien bleiben im Ordner **editing** im [Datenordner von Shellglow](#trouble-data) erhalten und erscheinen beim nächsten Start wieder unter **Offene Bearbeitungen**, sodass Sie sie erneut öffnen, senden, als Kopie speichern oder verwerfen können.
 
-#### Welches Programm sie öffnet
+Welches Programm sie öffnet:
 
 - Gewöhnliche Dateien öffnen sich in dem Programm, das Ihr System für sie verwendet.
 - Skripte und andere Dateien, die beim Öffnen ausgeführt würden (etwa .bat, .ps1, .sh oder Webseiten), öffnen sich stattdessen in einem einfachen Texteditor: unter Windows im Editor (Notepad).
@@ -106,11 +154,36 @@ Die Kopie wird entfernt, wenn Sie die Bearbeitung schließen. Wird Shellglow ges
 
 Dateien auf diesem Computer öffnen sich direkt, auf dieselbe Weise.
 
-@index: Datei bearbeiten; entfernt bearbeiten; Notepad; Editor; Texteditor; auf dem Server speichern; Datei öffnen
+@index: Datei bearbeiten; Texteditor; Editor; Dokument; entfernt bearbeiten; auf dem Server speichern; Datei öffnen; als Text anzeigen; als Bytes anzeigen; Hex; nicht gespeicherte Änderungen; Datei auf dem Server geändert; überschreiben; neu einlesen; Notepad; in anderem Programm öffnen
+
+## Dateien nebeneinander vergleichen {#files-compare}
+
+Shellglow zeigt zwei Textdateien nebeneinander in einem Tab, mit markierten abweichenden Zeilen. Die Dateien können auf diesem Computer liegen, auf einem Server oder eine hier und eine dort. Das Vergleichen ändert keine der beiden Dateien.
+
+- Zwei Dateien im selben Ordner: Wählen Sie beide aus, klicken Sie mit der rechten Maustaste und wählen Sie **Nebeneinander vergleichen**.
+- Zwei Dateien an verschiedenen Orten: Klicken Sie mit der rechten Maustaste auf die erste und wählen Sie **Zum Vergleichen auswählen**. Klicken Sie dann mit der rechten Maustaste auf die andere, auf einer der beiden Seiten oder auf einem anderen Host, und wählen Sie **Vergleichen mit**: Das Menü nennt die Datei, die Sie zuerst gewählt haben.
+- Auf der Seite **Werkzeuge** hat [Dateien vergleichen](#tools-compare-files) eine Schaltfläche **Nebeneinander** für die beiden Dateien in seinen Feldern.
+- Von einer Befehlszeile aus: **shellglow --compare-files** und zwei Dateien dieses Computers.
+- In einem Dokument zeigt **Mit gespeicherter Fassung vergleichen** in der Symbolleiste Ihre Änderungen neben der Datei, wie sie gespeichert ist.
+
+Die erste Datei steht links und die zweite rechts, jede unter ihrem Namen. Die Zeile darüber sagt, wo beide liegen.
+
+- **F8** oder **Alt+Pfeil unten** geht zur nächsten Änderung, **Umschalt+F8** oder **Alt+Pfeil oben** zur vorherigen. Die Pfeilschaltflächen über den Dateien tun dasselbe, neben **Änderung 2 von 5** und den Zahlen der hinzugefügten, entfernten und geänderten Zeilen.
+- **Leerzeichen ignorieren**, **Groß-/Kleinschreibung ignorieren** und **Zeilenenden ignorieren** lassen diese Unterschiede weg.
+- **Als eine Liste** zeigt beide Dateien in einer Spalte; **Nebeneinander** stellt sie wieder nebeneinander.
+- **Diese Änderung kopieren** und **Den ganzen Vergleich kopieren** kopieren, was Sie sehen, als Text.
+- **Seiten tauschen** setzt die linke Datei nach rechts.
+- **Beide Dateien neu einlesen** vergleicht die Dateien, wie sie jetzt sind.
+
+Gibt es nichts zu zeigen, meldet der Tab **Keine Unterschiede**. Eine Datei, die kein Text ist oder die zu groß ist, wird nicht verglichen, und der Tab sagt, welche.
+
+Der Vergleich einer Datei auf einem Server liest sie: Wo Ihre Organisation Downloads ausgeschaltet hat, wird sie nicht verglichen.
+
+@index: Dateien vergleichen; nebeneinander; diff; Unterschiede; nächste Änderung; vorherige Änderung; Seiten tauschen; mit gespeicherter Fassung vergleichen; F8
 
 ## Berechtigungen, umbenennen und löschen {#files-permissions}
 
-Ein Rechtsklick auf eine Datei oder einen Ordner öffnet ein Menü: **Öffnen**, **Bearbeiten**, **Kopieren**, **Umbenennen**, **Berechtigungen**, **Neuer Ordner** und **Löschen**.
+Ein Rechtsklick auf eine Datei oder einen Ordner öffnet ein Menü: **Öffnen**, **Bearbeiten**, **Kopieren**, **Umbenennen**, **Berechtigungen**, **Neuer Ordner** und **Löschen**. Eine Datei hat außerdem **Als Text anzeigen**, **Als Bytes anzeigen**, **In anderem Programm öffnen** und **Zum Vergleichen auswählen** (siehe [Dateien bearbeiten](#files-edit) und [Dateien nebeneinander vergleichen](#files-compare)).
 
 #### Berechtigungen
 

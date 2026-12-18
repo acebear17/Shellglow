@@ -18,6 +18,9 @@ use slint::{ComponentHandle, Image, Model, ModelRc, Rgb8Pixel, SharedPixelBuffer
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
+/// What is done once every document that was to be saved has been ([`Ui::ask_unsaved`]).
+type AfterAll = Box<dyn FnOnce(&Rc<Ui>)>;
+
 pub struct Tab {
     pub id: String,
     pub title: String,
@@ -921,12 +924,103 @@ impl Ui {
             }
             return false;
         }
+        // What isn't saved is asked about first, by itself: it can be saved, which nothing else here can.
+        if !self.unsaved_in(&panes).is_empty() {
+            self.within(win, || self.ask_unsaved(&panes, move |ui| ui.close_window_asked(win)));
+            return false;
+        }
         let Some(question) = self.closing_question(&panes) else {
             self.window_closed(win);
             return true;
         };
         self.within(win, || self.ask_stop(question, move |ui| ui.window_closed(win)));
         false
+    }
+    /// The rest of closing a window, once nothing unsaved in it stands in the way.
+    fn close_window_asked(self: &Rc<Self>, win: u32) {
+        let panes: Vec<Id> = {
+            let st = self.state.borrow();
+            st.tabs.iter().filter(|t| t.win == win).flat_map(|t| t.layout.panes()).collect()
+        };
+        match self.closing_question(&panes) {
+            Some(question) => self.within(win, || self.ask_stop(question, move |ui| ui.window_closed(win))),
+            None => self.window_closed(win),
+        }
+    }
+    /// What these panes hold and never saved is asked about before they close: save it, lose it, or stay.
+    /// `then` runs once none of it stands in the way: it was saved, or the person chose to lose it. A save
+    /// that fails, or isn't given a place, keeps everything open. It runs in the window that asked, whichever
+    /// window the last document saved is in.
+    pub fn ask_unsaved(self: &Rc<Self>, panes: &[Id], then: impl FnOnce(&Rc<Self>) + 'static) {
+        self.ask_unsaved_then(panes, Box::new(then));
+    }
+    fn ask_unsaved_then(self: &Rc<Self>, panes: &[Id], then: AfterAll) {
+        let win = self.win.get();
+        let unsaved = self.unsaved_in(panes);
+        if unsaved.is_empty() {
+            return then(self);
+        }
+        // Nothing unsaved is thrown away behind the lock, and nobody is there to ask: it stays open.
+        if self.is_locked() {
+            return;
+        }
+        let (title, text, yes) = self.unsaved_question(&unsaved);
+        if self.is_asking(self.win.get(), &title) {
+            return;
+        }
+        let ids: Vec<Id> = unsaved.into_iter().map(|u| u.id).collect();
+        let panes = panes.to_vec();
+        let lose = self.say("doc-lose", "", "");
+        self.prompt_with_other(
+            &title,
+            &text,
+            &yes,
+            &lose,
+            Box::new(move |ui, yes, other| {
+                if yes {
+                    // Saving takes a while, and asks where to: what was typed meanwhile into a document
+                    // that was saved already, or had nothing to save, is asked about before anything closes.
+                    ui.save_each(
+                        ids,
+                        Box::new(move |ui| ui.within(win, || ui.ask_unsaved_then(&panes, then))),
+                    );
+                } else if other == crate::ui::OTHER {
+                    ui.within(win, || then(ui));
+                }
+            }),
+        );
+    }
+    /// The words of that question: about the one document by its name, about several by their names in a list.
+    pub fn unsaved_question(&self, unsaved: &[crate::content::Unsaved]) -> (String, String, String) {
+        match unsaved {
+            [one] => (one.title.clone(), one.text.clone(), self.say("doc-do-save", "", "")),
+            many => {
+                let names: Vec<String> = many.iter().map(|u| format!("•  {}", u.name)).collect();
+                (
+                    self.say("docs-unsaved-title", &many.len().to_string(), ""),
+                    format!("{}\n\n{}", names.join("\n"), self.say("doc-unsaved-text", "", "")),
+                    self.say("docs-save-all", "", ""),
+                )
+            }
+        }
+    }
+    /// Saves these one after another, each shown while it is: what it asks (where to, what about a change
+    /// made elsewhere) is asked where the person sees it. The first that isn't saved ends it there.
+    fn save_each(self: &Rc<Self>, mut ids: Vec<Id>, then: AfterAll) {
+        if ids.is_empty() {
+            return then(self);
+        }
+        let id = ids.remove(0);
+        let Some(c) = self.content(&id) else { return self.save_each(ids, then) };
+        self.show_pane(&id);
+        c.save_then(
+            self,
+            Box::new(move |ui, saved| {
+                if saved {
+                    ui.save_each(ids, then);
+                }
+            }),
+        );
     }
     fn terminals_running(&self, panes: &[Id]) -> bool {
         panes.iter().filter_map(|p| self.core.session(p)).any(|s| s.state() == LiveState::Ready)
@@ -949,7 +1043,7 @@ impl Ui {
         }
         match self.content_closing(panes) {
             Closing::Ask { title, text } => Some((title, text)),
-            Closing::Free => None,
+            Closing::Unsaved { .. } | Closing::Free => None,
         }
     }
     fn ask_stop(&self, (title, text): (String, String), then: impl FnOnce(&Rc<Self>) + 'static) {
@@ -979,6 +1073,8 @@ impl Ui {
         self.drop_window(win);
     }
     fn drop_window(&self, win: u32) {
+        // Before the window goes: what its documents drew in it goes to the windows their tabs are in now.
+        self.documents_leave(win);
         let w = self.wins.borrow_mut().remove(&win);
         self.tab_lists.borrow_mut().remove(&win);
         {
@@ -1072,11 +1168,49 @@ impl Ui {
     }
     /// The window a session is in.
     pub fn win_of(&self, session: &str) -> u32 {
+        self.pane_win(session).unwrap_or(0)
+    }
+    /// The window a pane is in. None while it is in no tab.
+    pub fn pane_win(&self, pane: &str) -> Option<u32> {
         let st = self.state.borrow();
-        st.tabs.iter().find(|t| holds(&t.layout, session)).map_or(0, |t| t.win)
+        st.tabs.iter().find(|t| holds(&t.layout, pane)).map(|t| t.win)
+    }
+    /// A content is called something else now (its file was saved under another name, it has changes or no
+    /// longer has): the tab it is in front of says so, unless the person named that tab.
+    pub fn content_renamed(&self, id: &str) {
+        let Some(c) = self.content(id) else { return };
+        let title = c.title(self);
+        {
+            let mut st = self.state.borrow_mut();
+            if let Some(t) = st.tabs.iter_mut().find(|t| t.active == id && !t.renamed) {
+                t.title = title;
+            }
+        }
+        self.refresh_tabs();
+        self.touch_pane(id);
+    }
+    /// Bring a pane in front: its window, its tab, and itself among the panes of that tab.
+    pub fn show_pane(self: &Rc<Self>, id: &str) {
+        let found = {
+            let st = self.state.borrow();
+            st.tabs
+                .iter()
+                .position(|t| holds(&t.layout, id))
+                .map(|i| (i, st.tabs.get(i).map_or(0, |t| t.win)))
+        };
+        let Some((i, win)) = found else { return };
+        self.pick_tab(i);
+        self.within(win, || self.pick_pane(id));
     }
 
     pub fn close_tab(self: &Rc<Self>, id: &str) {
+        let Some(i) = self.tab_index(id) else { return };
+        let panes = self.state.borrow().tabs.get(i).map(|t| t.layout.panes()).unwrap_or_default();
+        let id = id.to_string();
+        self.ask_unsaved(&panes, move |ui| ui.close_tab_asked(&id));
+    }
+    /// The rest of closing a tab, once nothing unsaved in it stands in the way.
+    fn close_tab_asked(self: &Rc<Self>, id: &str) {
         let Some(i) = self.tab_index(id) else { return };
         let panes = self.state.borrow().tabs.get(i).map(|t| t.layout.panes()).unwrap_or_default();
         // One terminal in a tab closes like a page in a browser; several at once are asked about.
@@ -1088,7 +1222,7 @@ impl Ui {
         } else {
             match self.content_closing(&panes) {
                 Closing::Ask { title, text } => Some((title, text)),
-                Closing::Free => None,
+                Closing::Unsaved { .. } | Closing::Free => None,
             }
         };
         if let Some(question) = question {
@@ -1277,6 +1411,7 @@ impl Ui {
         Some(PaneRow {
             kind: "".into(),
             desk: crate::DeskData::default(),
+            doc: crate::DocData::default(),
             id: id.into(),
             title: self.pane_title(&s).into(),
             x: a.x,
@@ -1324,6 +1459,7 @@ impl Ui {
                     let same = new.state == old.state
                         && new.kind == old.kind
                         && new.desk == old.desk
+                        && new.doc == old.doc
                         && new.can_retry == old.can_retry
                         && new.state_text == old.state_text
                         && new.offset == old.offset
@@ -1766,6 +1902,14 @@ impl Ui {
         self.refresh_panes();
     }
     pub fn close_pane(self: &Rc<Self>, id: &str) {
+        let id = id.to_string();
+        self.ask_unsaved(std::slice::from_ref(&id), {
+            let id = id.clone();
+            move |ui| ui.close_pane_asked(&id)
+        });
+    }
+    /// The rest of closing a pane, once nothing unsaved in it stands in the way.
+    fn close_pane_asked(self: &Rc<Self>, id: &str) {
         let tab = {
             let st = self.state.borrow();
             st.tabs.iter().position(|t| holds(&t.layout, id))
@@ -1774,7 +1918,7 @@ impl Ui {
         let single = self.state.borrow().tabs.get(i).is_some_and(|t| t.layout.panes().len() == 1);
         if single {
             let tid = self.state.borrow().tabs.get(i).map(|t| t.id.clone()).unwrap_or_default();
-            return self.close_tab(&tid);
+            return self.close_tab_asked(&tid);
         }
         // What isn't a terminal says for itself whether it asks first.
         if !self.is_locked()

@@ -6,7 +6,7 @@ The page has two columns. On the left is the list of settings pages, in groups; 
 
 The groups and their pages, in order:
 
-- **General**: **Interface**, **Terminal** and **Keyboard shortcuts**.
+- **General**: **Interface**, **Terminal**, **Keyboard shortcuts**, **Highlighting** and **Documents**.
 - **Connections**: **Hosts**, **SSH**, **Remote desktops**, **File transfer** and **Port forwarding**.
 - **Tools**: **Network tools** and **Local servers**.
 - **Data**: **History** and **Session logs**.
@@ -84,7 +84,7 @@ How terminals look and how copying and pasting behave. See also [Terminals](#ter
 
 ## Keyboard shortcuts {#settings-keyboard-shortcuts}
 
-Every action a key can start, grouped by area (**App**, **Hosts**, **Tabs**, **Panes**, **Terminal**, **Files**, **AI Assist** and **Help window**), with its keys now. The list of keys is in [Keyboard shortcuts](#shortcuts).
+Every action a key can start, grouped by area (**App**, **Hosts**, **Tabs**, **Panes**, **Terminal**, **Files**, **AI Assist**, **Remote desktops**, **Documents** and **Help window**), with its keys now. The list of keys is in [Keyboard shortcuts](#shortcuts).
 
 - **Find an action or keys**: type part of an action's name, of what it does, or of its keys, such as **Ctrl+Shift**.
 - **Change**: a small window asks for the new keys. Press them: they show as you press, and the line under them says what they mean. **Save** uses them. If another action has them, it is named and the button says **Replace**, which leaves that action with none; **Cancel** keeps everything as it was. **Esc** cancels too, and **Try again** listens for other keys. Nothing changes until you save, and the keyboard comes back to the action's row afterwards.
@@ -145,6 +145,22 @@ Where two rules match the same text, the higher one colours it: use the arrows t
 **Export** saves the profile shown to a file. **Import** reads one, and shows what is in it before anything changes: where you already have a profile of that name, choose **Replace it**, **Keep both** or **Skip**. These files hold only rules, never anything that runs.
 
 @index: highlighting; keyword highlighting; profiles; rules; regular expression; colours in output; import profiles; export profiles
+
+## Documents {#settings-documents}
+
+Files opened in a tab: where they open, wrapping, line numbers and indentation. See [Editing files](#files-edit).
+
+- **Open files in Shellglow**: a file you double-click on the **Files** page opens in a tab in Shellglow. On by default. Off, it opens in the program your system has for it. **Edit** and **Open in another program** stay in the file's menu either way.
+- **Wrap long lines**: wraps lines that are wider than the pane when a document opens. Off by default. Each document can be changed from its toolbar, or with **Alt+Z**.
+- **Show line numbers**: numbers the lines of a document. On by default. Documents that are open follow at once.
+- **Tab width**: how many columns a tab takes in a document, from 1 to 16. 4 by default.
+- **Indent with spaces**: the **Tab** key adds spaces in a new document. On by default. Off, it adds a tab. A file that already has its own indentation keeps it.
+
+Apart from line numbers, a change is used by the documents you open from then on.
+
+The keys documents use are in [Keyboard shortcuts](#settings-keyboard-shortcuts), under **Documents**.
+
+@index: documents; text editor; word wrap; line numbers; tab width; indentation; spaces or tabs; open files in Shellglow
 
 ## Hosts {#settings-hosts}
 

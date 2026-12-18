@@ -63,6 +63,22 @@ pub enum Closing {
     Free,
     /// The person is asked first, with this title and these words.
     Ask { title: String, text: String },
+    /// It holds changes that were never saved. The person chooses, with this title and these words: save them
+    /// ([`Content::save_then`]) and close, close without them, or stay. `name` is what it is called where
+    /// several are asked about at once.
+    Unsaved { name: String, title: String, text: String },
+}
+
+/// What is done once a save has ended, told whether it went well ([`Content::save_then`]).
+pub type AfterSave = Box<dyn FnOnce(&Rc<Ui>, bool)>;
+
+/// A pane that holds changes never saved, with the question it has about them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Unsaved {
+    pub id: Id,
+    pub name: String,
+    pub title: String,
+    pub text: String,
 }
 
 /// Something the content offers in the command palette, by its own name for it.
@@ -108,6 +124,11 @@ pub trait Content {
     fn dirty(&self) -> bool {
         false
     }
+    /// Which state of what it holds this is: another number once anything in it was changed. An answer about
+    /// losing its changes is about the ones that were there when it was given.
+    fn revision(&self, _ui: &Ui) -> u64 {
+        0
+    }
 
     // ---- drawing ----
 
@@ -130,7 +151,14 @@ pub trait Content {
     fn captures_keys(&self) -> bool {
         false
     }
-    /// An app shortcut pressed while it has the keyboard and captures keys: true when it was its own.
+    /// Text is typed and marked in it. While it has the keyboard, the keys that move through text and mark
+    /// it are its own, unless the person gave them to something else on purpose.
+    fn takes_text(&self) -> bool {
+        false
+    }
+    /// An app shortcut pressed while it has the keyboard: true when it was its own. What captures keys is
+    /// asked about the shortcuts made for it; what doesn't is asked first about every shortcut, and the app
+    /// does what it leaves.
     fn shortcut(&self, _ui: &Rc<Ui>, _action: &str) -> bool {
         false
     }
@@ -158,6 +186,12 @@ pub trait Content {
     /// What closing takes, asked before [`Content::close`]. Not asked while the app is locked.
     fn closing(&self, _ui: &Ui) -> Closing {
         Closing::Free
+    }
+    /// Save what it holds, then say whether that went well. Asked of what answers [`Closing::Unsaved`], when
+    /// the person chose to save before closing. `false` keeps everything open: the save failed, or the
+    /// person thought better of it. What has nothing to save says `true` at once.
+    fn save_then(&self, ui: &Rc<Ui>, then: AfterSave) {
+        then(ui, true);
     }
     /// End it and let go of everything it holds: its connection, its pictures, what it kept in memory. It
     /// has already been taken out of its tab, and is never asked anything again.
@@ -232,14 +266,28 @@ impl Ui {
         self.hold_content(c.clone());
         Some(c)
     }
-    /// What closing these panes takes: the first question any of their contents has.
+    /// What closing these panes takes besides saving: the first question any of their contents has. What is
+    /// unsaved in them is asked about before, and apart ([`Ui::unsaved_in`]).
     pub fn content_closing(&self, panes: &[Id]) -> Closing {
         panes
             .iter()
             .filter_map(|p| self.content(p))
             .map(|c| c.closing(self))
-            .find(|c| *c != Closing::Free)
+            .find(|c| matches!(c, Closing::Ask { .. }))
             .unwrap_or(Closing::Free)
+    }
+    /// The panes among these that hold changes never saved, each with the question it has about them.
+    pub fn unsaved_in(&self, panes: &[Id]) -> Vec<Unsaved> {
+        panes
+            .iter()
+            .filter_map(|p| self.content(p))
+            .filter_map(|c| match c.closing(self) {
+                Closing::Unsaved { name, title, text } => {
+                    Some(Unsaved { id: c.id().to_string(), name, title, text })
+                }
+                Closing::Ask { .. } | Closing::Free => None,
+            })
+            .collect()
     }
     /// The content that has the keyboard in the window being worked in, if content has it.
     pub fn content_typing(&self) -> Option<Rc<dyn Content>> {

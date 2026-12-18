@@ -15,9 +15,14 @@ export struct TabRow { id: string, title: string, icon: string, state: int, acti
 // secure: 0 not protected, 1 encrypted, 2 through an SSH tunnel. clipboard, clipboard-most: 0 off, 1 to the
 // remote computer, 2 from it, 3 both; most is what the organisation allows.
 export struct DeskData { picture: image, pointer: int, cursor: image, hot-x: int, hot-y: int, scaling: int, zoom: int, view-only: bool, captured: bool, secure: int, security: string, clipboard: int, clipboard-most: int, since: string, size: string }
+// A document, a comparison or a file's bytes in a pane (ADR 0055). view: 0 text, 1 a comparison, 2 bytes; the
+// editor's own parts show it, found by the pane's id. busy: what it shows is still being read. note: why it
+// could not be read, in the person's language. sides: both sides of a comparison can be read again.
+export struct DocData { view: int, busy: bool, note: string, place: string, sides: bool }
 // kind: what the pane shows. Empty for a terminal; otherwise the kind its content registered
-// (docs/dev/workspace-content.md), whose own data is in the struct of its name: desk for "desktop".
-export struct PaneRow { kind: string, desk: DeskData, id: string, title: string, x: float, y: float, w: float, h: float, rows: [image], cell-h: int, state: int, state-text: string, active: bool, chosen: bool, offset: int, history: int, cut: bool, lines: int, read-only: bool, recording: bool, ground: color, can-retry: bool, cell-w: int, ghost: image, ghost-col: int, ghost-row: int, ghost-on: bool, remark: image, remark-row: int, remark-level: int, remark-on: bool, lift: bool, assist-text: string }
+// (docs/dev/workspace-content.md), whose own data is in the struct of its name: desk for "desktop", doc for
+// "document".
+export struct PaneRow { kind: string, desk: DeskData, doc: DocData, id: string, title: string, x: float, y: float, w: float, h: float, rows: [image], cell-h: int, state: int, state-text: string, active: bool, chosen: bool, offset: int, history: int, cut: bool, lines: int, read-only: bool, recording: bool, ground: color, can-retry: bool, cell-w: int, ghost: image, ghost-col: int, ghost-row: int, ghost-on: bool, remark: image, remark-row: int, remark-level: int, remark-on: bool, lift: bool, assist-text: string }
 export struct DividerRow { path: string, columns: bool, x: float, y: float, w: float, h: float, at: float }
 export struct ServerRow { id: string, title: string, note: string, address: string, running: bool, enabled: bool, locked: bool, folder: bool, password: bool, dhcp: bool, writes: bool, list: bool, port: string, reach: string, reach-warn: bool, fingerprint: string }
 // state: 0 left, 1 connected, 2 answered, 3 not answered, 4 heard
@@ -658,6 +663,8 @@ export global Api {
     callback open-web(string);
     in property <bool> speed-busy;
     callback tool-run(string, string, string);
+    // Tools, Compare files: the two files side by side in a tab.
+    callback compare-sides(string, string);
     callback tool-stop();
     callback server-toggle(string);
 
@@ -1422,6 +1429,45 @@ export global Words {
         if (id == "stop-title") { return @tr("Close this tab?"); }
         if (id == "stop-text") { return @tr("Something is still connected in it."); }
         if (id == "close") { return @tr("Close"); }
+        // Documents in tabs (doc.rs): a file's text, two files side by side, a file's bytes.
+        if (id == "doc-untitled") { return @tr("Untitled"); }
+        if (id == "doc-new") { return @tr("New document"); }
+        if (id == "doc-open") { return @tr("Open a file to edit"); }
+        if (id == "doc-busy") { return @tr("{} is still being read or saved. Try again in a moment.", a); }
+        if (id == "quit-again-unsaved") { return @tr("{n} document has changes that aren't saved. Unlock to save them, or select Quit Shellglow again to lose them." | "{n} documents have changes that aren't saved. Unlock to save them, or select Quit Shellglow again to lose them." % a.to-float()); }
+        if (id == "doc-not-opened") { return @tr("{} couldn't be opened.", a); }
+        if (id == "doc-open-elsewhere") { return @tr("{} is open in another tab. Save under another name, or close that tab first.", a); }
+        if (id == "doc-as-saved") { return @tr("{} as saved", a); }
+        if (id == "doc-as-here") { return @tr("{} with your changes", a); }
+        if (id == "doc-compare-binary") { return @tr("{} isn't text, so it can't be compared here.", a); }
+        if (id == "doc-compare-large") { return @tr("{} is too large to compare here.", a); }
+        if (id == "doc-compare-failed") { return @tr("{} couldn't be read. {}", a, b); }
+        if (id == "doc-compare-same") { return @tr("Choose two different files to compare."); }
+        if (id == "doc-compare-chosen") { return @tr("{} is chosen. Now choose Compare with on the other file.", a); }
+        if (id == "doc-unsaved-title") { return @tr("Save the changes to {}?", a); }
+        if (id == "docs-unsaved-title") { return @tr("Save the changes to {n} document?" | "Save the changes to {n} documents?" % a.to-float()); }
+        if (id == "doc-unsaved-text") { return @tr("Changes you don't save are lost."); }
+        if (id == "doc-lose") { return @tr("Don't save"); }
+        if (id == "docs-save-all") { return @tr("Save all"); }
+        if (id == "doc-do-save") { return @tr("Save"); }
+        if (id == "doc-do-save-as") { return @tr("Save as"); }
+        if (id == "doc-do-reload") { return @tr("Read again"); }
+        if (id == "doc-do-find") { return @tr("Find"); }
+        if (id == "doc-do-replace") { return @tr("Replace"); }
+        if (id == "doc-do-go-to-line") { return @tr("Go to line"); }
+        if (id == "doc-do-compare") { return @tr("Compare with what is saved"); }
+        if (id == "doc-do-bytes") { return @tr("View as bytes"); }
+        if (id == "show-bytes") { return @tr("View as bytes"); }
+        if (id == "show-text") { return @tr("View as text"); }
+        if (id == "edit-outside") { return @tr("Open in another program"); }
+        if (id == "compare-two") { return @tr("Compare side by side"); }
+        if (id == "compare-choose") { return @tr("Choose for comparing"); }
+        if (id == "compare-with") { return @tr("Compare with"); }
+        if (id == "doc-do-outside") { return @tr("Open in another program"); }
+        if (id == "doc-do-next") { return @tr("Next change"); }
+        if (id == "doc-do-previous") { return @tr("Previous change"); }
+        if (id == "doc-do-swap") { return @tr("Swap sides"); }
+        if (id == "doc-do-refresh") { return @tr("Read both files again"); }
         if (id == "local") { return @tr("This computer"); }
         if (id == "managed-locked") { return Api.company != "" ? @tr("Hosts managed by {} can't be changed. Duplicate one to make your own copy.", Api.company) : @tr("Hosts managed by your organisation can't be changed. Duplicate one to make your own copy."); }
         if (id == "none") { return @tr("None"); }

@@ -79,6 +79,8 @@ These are told apart: **no baseline** (said, nothing compared), **another compil
 - GitHub keeps 10 GB of caches. The tests' and budgets' caches take about 7.8 GB of it and the two macOS caches most of the rest. New jobs don't cache.
 - Tests are run with `cargo test`. cargo-nextest was tried and not taken: see the end of this page.
 - A change of documentation, or of workflows and `scripts/quality/` alone, builds nothing. The required checks still report, through `check-skipped`.
+- Compiling the window's crate takes about 10 GB of memory, as the program and again as its tests (measured on Linux with four jobs: 9.6 GB before documents were part of the window, 10.5 GB with them). Side by side the two don't always fit in a machine's 16 GB. So every job that runs the tests builds each alone first: the program through one small test (`--test i18n`), then its own tests (`--bin shellglow`).
+- A build script must not write inside a folder Cargo watches for it (`rerun-if-changed`, which Slint also asks for the translations it is given): Cargo takes what is newer than the script's start for a change, and compiles the crate again on every command. `crates/shellglow-ui/build.rs` gives the translations it joins the time of their sources.
 
 ## Why not cargo-nextest
 

@@ -716,11 +716,15 @@ fn a_terminal_gets_the_keyboard_back_after_a_dialog_and_nothing_is_typed_on_the_
     settle();
     let typed = |c: &str| {
         key(ui, c);
+        // Until the bytes are here, not until anything is: a terminal also says on this line that its size
+        // changed, and that coming first ended the wait with nothing typed yet.
         let began = std::time::Instant::now();
-        while rx.borrow().is_empty() && began.elapsed() < std::time::Duration::from_secs(5) {
+        let mut got = sent();
+        while got.is_empty() && began.elapsed() < std::time::Duration::from_secs(5) {
             std::thread::sleep(std::time::Duration::from_millis(5));
+            got = sent();
         }
-        sent()
+        got
     };
     // Made by the first, taken by its timer at the second.
     settle();
@@ -818,6 +822,8 @@ fn a_cut_label_says_all_of_it_when_pointed_at() {
     use slint::LogicalPosition;
     let w = world();
     let ui = &w.ui;
+    // Tall enough for the whole menu of Settings: the page pointed at is far down it.
+    ui.app.window().set_size(slint::PhysicalSize::new(1280, 1000));
     ui.app.show().unwrap();
     slint::select_bundled_translation("fr").unwrap();
     ui.go("settings");

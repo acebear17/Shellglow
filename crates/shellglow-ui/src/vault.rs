@@ -129,7 +129,7 @@ impl Ui {
             return;
         }
         self.quit_armed.set(true);
-        let problem = self.say("quit-again", "", "");
+        let problem = self.quit_again_words();
         self.each_window(|a| a.set_lock_problem(problem.as_str().into()));
     }
     /// What the lock screen asks for now.

@@ -63,6 +63,24 @@ Jede andere Taste, einschließlich der Funktionstasten, geht an das Programm im 
 
 @index: kopieren; einfügen; Strg+Umschalt+C; Strg+Umschalt+V; im Terminal suchen; Verlauf; Verlaufszeilen; Befehlsvorschläge; erneut verbinden
 
+## In einem Dokument {#shortcuts-documents}
+
+Diese funktionieren in einer Datei, die in einem Tab geöffnet ist (siehe [Dateien bearbeiten](#files-edit)). Sie stehen unter **Dokumente** in [Einstellungen › Tastenkürzel](#settings-keyboard-shortcuts).
+
+- **Strg+S**: speichert das Dokument dort, wo seine Datei liegt.
+- **Strg+Umschalt+S**: speichert es unter einem anderen Namen.
+- **Strg+F**: sucht Text im Dokument. **Strg+H** sucht und ersetzt.
+- **Strg+G**: geht zu einer Zeile anhand ihrer Nummer.
+- **Alt+Z**: bricht Zeilen um, die breiter als der Bereich sind, oder hebt den Umbruch auf.
+- **Strg+W**: schließt das Dokument. Bei nicht gespeicherten Änderungen wird vorher gefragt.
+- **Neu einlesen** und **Mit gespeicherter Fassung vergleichen** haben keine Tasten, bis Sie ihnen welche zuweisen.
+
+Die Tasten zum Bewegen im Text, Markieren, Kopieren, Einfügen und Rückgängigmachen sind die üblichen und können nicht geändert werden. Die Tasten für Tabs und Bereiche funktionieren weiter, während Sie in einem Dokument tippen.
+
+In einem Vergleich geht **F8** oder **Alt+Pfeil unten** zur nächsten Änderung und **Umschalt+F8** oder **Alt+Pfeil oben** zur vorherigen (siehe [Dateien nebeneinander vergleichen](#files-compare)).
+
+@index: Tasten für Dokumente; Strg+S; speichern; Strg+F; suchen; ersetzen; gehe zu Zeile; Zeilenumbruch; Strg+W; F8; nächste Änderung
+
 ## In einem Remotedesktop {#shortcuts-desktops}
 
 Solange ein Remotedesktop die Tastatur hat, gehen alle anderen Tasten an den entfernten Computer.

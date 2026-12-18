@@ -10931,3 +10931,283 @@ msgstr "Concluída"
 msgctxt "Words"
 msgid "Stopped before the end"
 msgstr "Parou antes do fim"
+
+msgctxt "Words"
+msgid "Untitled"
+msgstr "Sem título"
+
+msgctxt "Words"
+msgid "New document"
+msgstr "Novo documento"
+
+msgctxt "Words"
+msgid "Open a file to edit"
+msgstr "Abrir um ficheiro para editar"
+
+msgctxt "Words"
+msgid "{} couldn't be opened."
+msgstr "Não foi possível abrir {}."
+
+msgctxt "Words"
+msgid "{} is open in another tab. Save under another name, or close that tab first."
+msgstr "{} está aberto noutro separador. Guarde com outro nome, ou feche primeiro esse separador."
+
+msgctxt "Words"
+msgid "{} as saved"
+msgstr "{} como está guardado"
+
+msgctxt "Words"
+msgid "{} with your changes"
+msgstr "{} com as suas alterações"
+
+msgctxt "Words"
+msgid "{} isn't text, so it can't be compared here."
+msgstr "{} não é texto, por isso não pode ser comparado aqui."
+
+msgctxt "Words"
+msgid "{} is too large to compare here."
+msgstr "{} é demasiado grande para ser comparado aqui."
+
+msgctxt "Words"
+msgid "{} couldn't be read. {}"
+msgstr "Não foi possível ler {}. {}"
+
+msgctxt "Words"
+msgid "Choose two different files to compare."
+msgstr "Escolha dois ficheiros diferentes para comparar."
+
+msgctxt "Words"
+msgid "{} is chosen. Now choose Compare with on the other file."
+msgstr "Escolheu {}. Agora, no outro ficheiro, use Comparar com."
+
+msgctxt "Words"
+msgid "Save the changes to {}?"
+msgstr "Guardar as alterações a {}?"
+
+msgctxt "Words"
+msgid "Save the changes to {n} document?"
+msgid_plural "Save the changes to {n} documents?"
+msgstr[0] "Guardar as alterações a {n} documento?"
+msgstr[1] "Guardar as alterações a {n} documentos?"
+
+msgctxt "Words"
+msgid "Changes you don't save are lost."
+msgstr "As alterações que não guardar perdem-se."
+
+msgctxt "Words"
+msgid "Don't save"
+msgstr "Não guardar"
+
+msgctxt "Words"
+msgid "Save all"
+msgstr "Guardar tudo"
+
+msgctxt "Words"
+msgid "Save"
+msgstr "Guardar"
+
+msgctxt "Words"
+msgid "Save as"
+msgstr "Guardar como"
+
+msgctxt "Words"
+msgid "Read again"
+msgstr "Ler de novo"
+
+msgctxt "Words"
+msgid "Go to line"
+msgstr "Ir para a linha"
+
+msgctxt "Words"
+msgid "Compare with what is saved"
+msgstr "Comparar com o que está guardado"
+
+msgctxt "Words"
+msgid "View as bytes"
+msgstr "Ver como bytes"
+
+msgctxt "Words"
+msgid "View as text"
+msgstr "Ver como texto"
+
+msgctxt "Words"
+msgid "Open in another program"
+msgstr "Abrir noutro programa"
+
+msgctxt "Words"
+msgid "Compare side by side"
+msgstr "Comparar lado a lado"
+
+msgctxt "Words"
+msgid "Choose for comparing"
+msgstr "Escolher para comparar"
+
+msgctxt "Words"
+msgid "Compare with"
+msgstr "Comparar com"
+
+msgctxt "Words"
+msgid "Next change"
+msgstr "Alteração seguinte"
+
+msgctxt "Words"
+msgid "Previous change"
+msgstr "Alteração anterior"
+
+msgctxt "Words"
+msgid "Swap sides"
+msgstr "Trocar os lados"
+
+msgctxt "Words"
+msgid "Read both files again"
+msgstr "Ler de novo os dois ficheiros"
+
+msgctxt "DocPane"
+msgid "Swap sides"
+msgstr "Trocar os lados"
+
+msgctxt "DocPane"
+msgid "Read both files again"
+msgstr "Ler de novo os dois ficheiros"
+
+msgctxt "DocPane"
+msgid "Reading…"
+msgstr "A ler…"
+
+msgctxt "KeyWords"
+msgid "Documents"
+msgstr "Documentos"
+
+msgctxt "KeyWords"
+msgid "Save"
+msgstr "Guardar"
+
+msgctxt "KeyWords"
+msgid "Saves the document where its file is."
+msgstr "Guarda o documento onde está o seu ficheiro."
+
+msgctxt "KeyWords"
+msgid "Save as"
+msgstr "Guardar como"
+
+msgctxt "KeyWords"
+msgid "Saves the document under another name."
+msgstr "Guarda o documento com outro nome."
+
+msgctxt "KeyWords"
+msgid "Read again"
+msgstr "Ler de novo"
+
+msgctxt "KeyWords"
+msgid "Reads the document's file again, as it is saved now."
+msgstr "Lê de novo o ficheiro do documento, tal como está guardado agora."
+
+msgctxt "KeyWords"
+msgid "Find in the document"
+msgstr "Procurar no documento"
+
+msgctxt "KeyWords"
+msgid "Finds text in the document."
+msgstr "Procura texto no documento."
+
+msgctxt "KeyWords"
+msgid "Replace"
+msgstr "Substituir"
+
+msgctxt "KeyWords"
+msgid "Finds text in the document and replaces it."
+msgstr "Procura texto no documento e substitui-o."
+
+msgctxt "KeyWords"
+msgid "Go to line"
+msgstr "Ir para a linha"
+
+msgctxt "KeyWords"
+msgid "Goes to a line of the document by its number."
+msgstr "Vai para uma linha do documento pelo seu número."
+
+msgctxt "KeyWords"
+msgid "Word wrap"
+msgstr "Quebra de linhas"
+
+msgctxt "KeyWords"
+msgid "Wraps lines that are wider than the pane, or stops wrapping them."
+msgstr "Quebra as linhas mais largas do que o painel, ou deixa de as quebrar."
+
+msgctxt "KeyWords"
+msgid "Compare with what is saved"
+msgstr "Comparar com o que está guardado"
+
+msgctxt "KeyWords"
+msgid "Shows your changes beside the file as it is saved."
+msgstr "Mostra as suas alterações ao lado do ficheiro tal como está guardado."
+
+msgctxt "KeyWords"
+msgid "Close document"
+msgstr "Fechar documento"
+
+msgctxt "KeyWords"
+msgid "Closes the document. It asks first when changes aren't saved."
+msgstr "Fecha o documento. Pergunta primeiro quando há alterações por guardar."
+
+msgctxt "NavWords"
+msgid "Files opened in a tab: where they open, wrapping, line numbers and indentation."
+msgstr "Ficheiros abertos num separador: onde abrem, quebra de linhas, números de linha e indentação."
+
+msgctxt "ToolsPage"
+msgid "Side by side"
+msgstr "Lado a lado"
+
+msgctxt "SettingWords"
+msgid "Documents"
+msgstr "Documentos"
+
+msgctxt "SettingWords"
+msgid "Open files in Shellglow"
+msgstr "Abrir ficheiros no Shellglow"
+
+msgctxt "SettingWords"
+msgid "Opens a file from the Files page in a tab in Shellglow. When off, it opens in the program your system has for it. Edit and Open in another program stay in the file's menu either way."
+msgstr "Abre num separador do Shellglow um ficheiro da página Ficheiros. Quando desligado, abre no programa que o seu sistema tem para ele. Editar e Abrir noutro programa continuam no menu do ficheiro em qualquer dos casos."
+
+msgctxt "SettingWords"
+msgid "Wrap long lines"
+msgstr "Quebrar linhas compridas"
+
+msgctxt "SettingWords"
+msgid "Wraps lines that are wider than the pane when a document opens. Each document can be changed from its toolbar."
+msgstr "Quebra as linhas mais largas do que o painel quando um documento abre. Cada documento pode ser alterado na sua barra de ferramentas."
+
+msgctxt "SettingWords"
+msgid "Show line numbers"
+msgstr "Mostrar números de linha"
+
+msgctxt "SettingWords"
+msgid "Numbers the lines of a document."
+msgstr "Numera as linhas de um documento."
+
+msgctxt "SettingWords"
+msgid "Tab width"
+msgstr "Largura da tabulação"
+
+msgctxt "SettingWords"
+msgid "How many columns a tab takes in a document."
+msgstr "Quantas colunas ocupa uma tabulação num documento."
+
+msgctxt "SettingWords"
+msgid "Indent with spaces"
+msgstr "Indentar com espaços"
+
+msgctxt "SettingWords"
+msgid "The Tab key adds spaces in a new document. When off, it adds a tab. A file that already has its own indentation keeps it."
+msgstr "A tecla Tab acrescenta espaços num documento novo. Quando desligado, acrescenta uma tabulação. Um ficheiro que já tem a sua própria indentação mantém-na."
+
+msgctxt "Words"
+msgid "{} is still being read or saved. Try again in a moment."
+msgstr "{} ainda está a ser lido ou guardado. Tente de novo daqui a pouco."
+
+msgctxt "Words"
+msgid "{n} document has changes that aren't saved. Unlock to save them, or select Quit Shellglow again to lose them."
+msgid_plural "{n} documents have changes that aren't saved. Unlock to save them, or select Quit Shellglow again to lose them."
+msgstr[0] "{n} documento tem alterações por guardar. Desbloqueie para as guardar, ou selecione Sair do Shellglow de novo para as perder."
+msgstr[1] "{n} documentos têm alterações por guardar. Desbloqueie para as guardar, ou selecione Sair do Shellglow de novo para as perder."

@@ -137,6 +137,13 @@ jobs:
       # Clippy sees different code on Windows and on Linux; once for each.
       - if: matrix.name == 'windows' || matrix.name == 'debian'
         run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      # The window's crate is compiled twice, as the program and as its tests, and each time the compiler takes
+      # about 10 GB of the machine's 16 (docs/dev/ci.md). Side by side they fit on some runs and not on others:
+      # fedora was shut down in the middle of them. So each is built alone before the rest: the program through
+      # one of its small tests, then its own tests. Both keep the features of the full run, which compiles
+      # neither again.
+      - run: cargo test --locked --workspace --test i18n --no-run
+      - run: cargo test --locked --workspace --bin shellglow --no-run
       - run: cargo test --locked --workspace
   # macOS isn't supported yet: this only shows how far the build and the tests get there, on Apple silicon and on
   # Intel. It never stops a merge (continue-on-error), and the merge rules don't name it. Every crate is built and
@@ -286,8 +293,28 @@ jobs:
       - run: rustup component add llvm-tools
       - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
         with: { tool: cargo-llvm-cov@0.9.4, fallback: none }
+      - name: Room on the machine
+        run: nproc && grep -E "MemTotal|MemAvailable|SwapTotal" /proc/meminfo && df -h /
+      # The window's crate is compiled twice, as the program and as its tests, and each time the compiler takes
+      # about 10 GB of the machine's 16: side by side they don't fit, and the machine was shut down in the middle
+      # of them, with no error of its own. So each is built alone before the rest, as in the tests' own job: the
+      # program through one of its small tests, then its own tests (which this tool can only build by running
+      # them, so they run twice). A run with --no-report keeps what the one before built and measured. Cargo
+      # says nothing while one crate compiles for many minutes: every five, the log gets the memory left and the
+      # three processes with the most, so a build that ends this way again says what it was short of.
       - name: run every test, measured
-        run: cargo llvm-cov --locked --workspace --no-report
+        run: |
+          (while sleep 300; do grep -E "MemAvailable|SwapFree" /proc/meminfo; ps -eo rss=,etime=,args= --sort=-rss | head -3 | cut -c1-160; done) &
+          watching=$!
+          measured=0
+          cargo llvm-cov --locked --workspace --no-report --test i18n &&
+            cargo llvm-cov --locked --workspace --no-report --bin shellglow &&
+            cargo llvm-cov --locked --workspace --no-report || measured=$?
+          # Its sleep too, which would outlive it holding this step's output.
+          pkill -P "$watching" || true
+          kill "$watching" || true
+          wait "$watching" 2>/dev/null || true
+          exit "$measured"
       - name: collect
         run: |
           mkdir coverage

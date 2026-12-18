@@ -180,6 +180,7 @@ fn pages(ui: &Rc<Ui>, page: &str) {
         "terminal-settings" => ui.open_settings("Terminal"),
         "logs" => ui.open_settings("Logs"),
         "highlighting" => ui.open_settings(crate::nav::HIGHLIGHTING),
+        "documents-settings" => ui.open_settings("Documents"),
         "highlighting-rule" => {
             ui.open_settings(crate::nav::HIGHLIGHTING);
             ui.highlight_rule_pick(0);
@@ -383,7 +384,7 @@ fn transfers(ui: &Rc<Ui>, page: &str) {
     });
 }
 
-/// Files for screenshots of the production comparison and import actions.
+/// Files for screenshots of the production comparison, document and import actions.
 /// The picture mode never takes real inputs or uses the account's vault.
 pub struct Examples(std::path::PathBuf);
 
@@ -397,7 +398,10 @@ pub fn examples(ui: &Rc<Ui>) -> shellglow_core::Result<Option<Examples>> {
     use shellglow_core::cli::Cli;
     use std::fs;
     let page = std::env::var("SHELLGLOW_DEMO_PAGE").unwrap_or_default();
-    if !matches!(page.as_str(), "compare-files" | "compare-folders" | "ssh-refresh" | "ssh-settings") {
+    if !matches!(
+        page.as_str(),
+        "compare-files" | "compare-folders" | "edit-file" | "file-bytes" | "ssh-refresh" | "ssh-settings"
+    ) {
         return Ok(None);
     }
     let dir = std::env::temp_dir().join(shellglow_core::model::new_id());
@@ -416,6 +420,17 @@ pub fn examples(ui: &Rc<Ui>) -> shellglow_core::Result<Option<Examples>> {
         }
         let cli = Cli::parse([format!("--{page}"), a.display().to_string(), b.display().to_string()])?;
         ui.start_vault(cli.action);
+    } else if page == "edit-file" || page == "file-bytes" {
+        let file = dir.join("site.conf");
+        fs::write(
+            &file,
+            "# Where the site answers.\nPort 2222\nUser ana\n\n[paths]\nlogs = \"/var/log/site\"\n",
+        )?;
+        if page == "edit-file" {
+            ui.start_vault(Cli::parse(["--edit".to_string(), file.display().to_string()])?.action);
+        } else {
+            ui.open_document(crate::doc::FileRef::here(&file), crate::doc::Open::Bytes);
+        }
     } else {
         let file = dir.join("config");
         fs::write(&file, "Host coast-api\n HostName old.example\nHost archive\n")?;

@@ -34,6 +34,9 @@
     <category name="Cat_File_transfer" displayName="$(string.Cat_File_transfer)">
       <parentCategory ref="Shellglow" />
     </category>
+    <category name="Cat_Documents" displayName="$(string.Cat_Documents)">
+      <parentCategory ref="Shellglow" />
+    </category>
     <category name="Cat_Port_forwarding" displayName="$(string.Cat_Port_forwarding)">
       <parentCategory ref="Shellglow" />
     </category>
@@ -98,6 +101,9 @@
       <parentCategory ref="Shellglow_recommended" />
     </category>
     <category name="Cat_File_transfer_recommended" displayName="$(string.Cat_File_transfer_recommended)">
+      <parentCategory ref="Shellglow_recommended" />
+    </category>
+    <category name="Cat_Documents_recommended" displayName="$(string.Cat_Documents_recommended)">
       <parentCategory ref="Shellglow_recommended" />
     </category>
     <category name="Cat_Port_forwarding_recommended" displayName="$(string.Cat_Port_forwarding_recommended)">
@@ -982,6 +988,37 @@
     </policy>
     <policy name="transfer_audit" class="Both" displayName="$(string.transfer_audit)" explainText="$(string.transfer_audit_help)" presentation="$(presentation.transfer_audit)" key="SOFTWARE\Policies\Shellglow" valueName="transfer.audit">
       <parentCategory ref="Cat_File_transfer" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="editor_open_files" class="Both" displayName="$(string.editor_open_files)" explainText="$(string.editor_open_files_help)" presentation="$(presentation.editor_open_files)" key="SOFTWARE\Policies\Shellglow" valueName="editor.open_files">
+      <parentCategory ref="Cat_Documents" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="editor_word_wrap" class="Both" displayName="$(string.editor_word_wrap)" explainText="$(string.editor_word_wrap_help)" presentation="$(presentation.editor_word_wrap)" key="SOFTWARE\Policies\Shellglow" valueName="editor.word_wrap">
+      <parentCategory ref="Cat_Documents" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="editor_line_numbers" class="Both" displayName="$(string.editor_line_numbers)" explainText="$(string.editor_line_numbers_help)" presentation="$(presentation.editor_line_numbers)" key="SOFTWARE\Policies\Shellglow" valueName="editor.line_numbers">
+      <parentCategory ref="Cat_Documents" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="editor_tab_width" class="Both" displayName="$(string.editor_tab_width)" explainText="$(string.editor_tab_width_help)" presentation="$(presentation.editor_tab_width)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Documents" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="editor_tab_width_value" valueName="editor.tab_width" required="true" minValue="1" maxValue="16" />
+      </elements>
+    </policy>
+    <policy name="editor_insert_spaces" class="Both" displayName="$(string.editor_insert_spaces)" explainText="$(string.editor_insert_spaces_help)" presentation="$(presentation.editor_insert_spaces)" key="SOFTWARE\Policies\Shellglow" valueName="editor.insert_spaces">
+      <parentCategory ref="Cat_Documents" />
       <supportedOn ref="SUPPORTED_Shellglow" />
       <enabledValue><decimal value="1" /></enabledValue>
       <disabledValue><decimal value="0" /></disabledValue>
@@ -2486,6 +2523,37 @@
     </policy>
     <policy name="transfer_audit_recommended" class="Both" displayName="$(string.transfer_audit_recommended)" explainText="$(string.transfer_audit_recommended_help)" presentation="$(presentation.transfer_audit_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="transfer.audit">
       <parentCategory ref="Cat_File_transfer_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="editor_open_files_recommended" class="Both" displayName="$(string.editor_open_files_recommended)" explainText="$(string.editor_open_files_recommended_help)" presentation="$(presentation.editor_open_files_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="editor.open_files">
+      <parentCategory ref="Cat_Documents_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="editor_word_wrap_recommended" class="Both" displayName="$(string.editor_word_wrap_recommended)" explainText="$(string.editor_word_wrap_recommended_help)" presentation="$(presentation.editor_word_wrap_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="editor.word_wrap">
+      <parentCategory ref="Cat_Documents_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="editor_line_numbers_recommended" class="Both" displayName="$(string.editor_line_numbers_recommended)" explainText="$(string.editor_line_numbers_recommended_help)" presentation="$(presentation.editor_line_numbers_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="editor.line_numbers">
+      <parentCategory ref="Cat_Documents_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="editor_tab_width_recommended" class="Both" displayName="$(string.editor_tab_width_recommended)" explainText="$(string.editor_tab_width_recommended_help)" presentation="$(presentation.editor_tab_width_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Documents_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="editor_tab_width_recommended_value" valueName="editor.tab_width" required="true" minValue="1" maxValue="16" />
+      </elements>
+    </policy>
+    <policy name="editor_insert_spaces_recommended" class="Both" displayName="$(string.editor_insert_spaces_recommended)" explainText="$(string.editor_insert_spaces_recommended_help)" presentation="$(presentation.editor_insert_spaces_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="editor.insert_spaces">
+      <parentCategory ref="Cat_Documents_recommended" />
       <supportedOn ref="SUPPORTED_Shellglow" />
       <enabledValue><decimal value="1" /></enabledValue>
       <disabledValue><decimal value="0" /></disabledValue>

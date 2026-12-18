@@ -6,7 +6,7 @@ La page a deux colonnes. À gauche se trouve la liste des pages de paramètres, 
 
 Les groupes et leurs pages, dans l'ordre :
 
-- **Général** : **Interface**, **Terminal** et **Raccourcis clavier**.
+- **Général** : **Interface**, **Terminal**, **Raccourcis clavier**, **Surlignage** et **Documents**.
 - **Connexions** : **Hôtes**, **SSH**, **Bureaux à distance**, **Transfert de fichiers** et **Redirection de ports**.
 - **Outils** : **Outils réseau** et **Serveurs locaux**.
 - **Données** : **Historique** et **Journaux de session**.
@@ -84,7 +84,7 @@ L'apparence des terminaux et le comportement du copier-coller. Voir aussi [Termi
 
 ## Raccourcis clavier {#settings-keyboard-shortcuts}
 
-Chaque action qu'une touche peut lancer, groupée par domaine (**Application**, **Hôtes**, **Onglets**, **Volets**, **Terminal**, **Fichiers**, **Assistant IA** et **Fenêtre d'aide**), avec ses touches actuelles. La liste des touches se trouve dans [Raccourcis clavier](#shortcuts).
+Chaque action qu'une touche peut lancer, groupée par domaine (**Application**, **Hôtes**, **Onglets**, **Volets**, **Terminal**, **Fichiers**, **Assistant IA**, **Bureaux à distance**, **Documents** et **Fenêtre d'aide**), avec ses touches actuelles. La liste des touches se trouve dans [Raccourcis clavier](#shortcuts).
 
 - **Rechercher une action ou des touches** : tapez une partie du nom d'une action, de ce qu'elle fait ou de ses touches, comme **Ctrl+Maj**.
 - **Modifier** : une petite fenêtre demande les nouvelles touches. Appuyez dessus : elles s'affichent pendant que vous appuyez, et la ligne en dessous dit ce qu'elles signifient. **Enregistrer** les utilise. Si une autre action les a déjà, elle est nommée et le bouton indique **Remplacer**, ce qui laisse cette action sans touches ; **Annuler** garde tout comme avant. **Échap** annule aussi, et **Réessayer** attend d'autres touches. Rien ne change tant que vous n'enregistrez pas, et le clavier revient ensuite sur la ligne de l'action.
@@ -145,6 +145,22 @@ L'**Aperçu** montre les règles à l'œuvre, dessinées comme dans un terminal.
 **Exporter** enregistre le profil affiché dans un fichier. **Importer** en lit un et montre son contenu avant tout changement : là où vous avez déjà un profil de ce nom, choisissez **Remplacer**, **Garder les deux** ou **Ignorer**. Ces fichiers ne contiennent que des règles, jamais rien qui s'exécute.
 
 @index: surlignage; surligner les mots-clés; profils; règles; expression régulière; couleurs dans la sortie; importer des profils; exporter des profils
+
+## Documents {#settings-documents}
+
+Les fichiers ouverts dans un onglet : où ils s'ouvrent, renvoi à la ligne, numéros de ligne et indentation. Voir [Modifier des fichiers](#files-edit).
+
+- **Ouvrir les fichiers dans Shellglow** : un fichier sur lequel vous double-cliquez sur la page **Fichiers** s'ouvre dans un onglet de Shellglow. Activé par défaut. Désactivé, il s'ouvre dans le programme que votre système utilise pour lui. **Modifier** et **Ouvrir dans un autre programme** restent dans le menu du fichier dans les deux cas.
+- **Renvoyer les longues lignes** : renvoie à la ligne les lignes plus larges que le volet à l'ouverture d'un document. Désactivé par défaut. Chaque document peut être réglé depuis sa barre d'outils, ou avec **Alt+Z**.
+- **Afficher les numéros de ligne** : numérote les lignes d'un document. Activé par défaut. Les documents ouverts suivent aussitôt.
+- **Largeur de tabulation** : nombre de colonnes qu'occupe une tabulation dans un document, de 1 à 16. Par défaut, 4.
+- **Indenter avec des espaces** : la touche **Tab** ajoute des espaces dans un nouveau document. Activé par défaut. Désactivé, elle ajoute une tabulation. Un fichier qui a déjà sa propre indentation la conserve.
+
+Hormis les numéros de ligne, un changement s'applique aux documents que vous ouvrez ensuite.
+
+Les touches qu'utilisent les documents se trouvent dans [Raccourcis clavier](#settings-keyboard-shortcuts), sous **Documents**.
+
+@index: documents; éditeur de texte; renvoi à la ligne; retour à la ligne automatique; numéros de ligne; largeur de tabulation; indentation; espaces ou tabulations; ouvrir les fichiers dans Shellglow
 
 ## Hôtes {#settings-hosts}
 

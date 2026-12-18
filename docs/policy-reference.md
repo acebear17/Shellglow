@@ -218,6 +218,16 @@ setting stricter.
 | `transfer.retries` | number | 3 | 0 to 20 | managed, recommended | How many times a transfer that failed because of the connection is tried again, waiting longer each time. 0 never retries. Example: `3` |
 | `transfer.audit` | on/off | off |  | managed, recommended | Writes down each transfer's places, paths, size and result in a file in the profile. Never what a file holds. Applies from the next start. |
 
+## Documents
+
+| Key | Type | Default | Allowed | Policy | Description |
+|---|---|---|---|---|---|
+| `editor.open_files` | on/off | on |  | managed, recommended | Opens a file from the Files page in a tab in Shellglow. When off, it opens in the program your system has for it. Edit and Open in another program stay in the file's menu either way. |
+| `editor.word_wrap` | on/off | off |  | managed, recommended | Wraps lines that are wider than the pane when a document opens. Each document can be changed from its toolbar. |
+| `editor.line_numbers` | on/off | on |  | managed, recommended | Numbers the lines of a document. |
+| `editor.tab_width` | number | 4 | 1 to 16 | managed, recommended | How many columns a tab takes in a document. Example: `4` |
+| `editor.insert_spaces` | on/off | on |  | managed, recommended | The Tab key adds spaces in a new document. When off, it adds a tab. A file that already has its own indentation keeps it. |
+
 ## Port forwarding
 
 | Key | Type | Default | Allowed | Policy | Description |

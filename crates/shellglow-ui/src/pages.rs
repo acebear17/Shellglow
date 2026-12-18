@@ -2722,6 +2722,9 @@ impl Ui {
         if key.starts_with("ai_assist.") {
             self.refresh_assist();
         }
+        if key.starts_with("editor.") {
+            self.documents_follow_settings();
+        }
         self.refresh_settings();
     }
 

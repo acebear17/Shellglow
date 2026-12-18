@@ -797,6 +797,53 @@
       "title": "VNC encoding",
       "type": "string"
     },
+    "editor.insert_spaces": {
+      "default": true,
+      "description": "The Tab key adds spaces in a new document. When off, it adds a tab. A file that already has its own indentation keeps it.",
+      "examples": [
+        true
+      ],
+      "title": "Indent with spaces",
+      "type": "boolean"
+    },
+    "editor.line_numbers": {
+      "default": true,
+      "description": "Numbers the lines of a document.",
+      "examples": [
+        true
+      ],
+      "title": "Show line numbers",
+      "type": "boolean"
+    },
+    "editor.open_files": {
+      "default": true,
+      "description": "Opens a file from the Files page in a tab in Shellglow. When off, it opens in the program your system has for it. Edit and Open in another program stay in the file's menu either way.",
+      "examples": [
+        true
+      ],
+      "title": "Open files in Shellglow",
+      "type": "boolean"
+    },
+    "editor.tab_width": {
+      "default": 4,
+      "description": "How many columns a tab takes in a document.",
+      "examples": [
+        4
+      ],
+      "maximum": 16,
+      "minimum": 1,
+      "title": "Tab width",
+      "type": "integer"
+    },
+    "editor.word_wrap": {
+      "default": false,
+      "description": "Wraps lines that are wider than the pane when a document opens. Each document can be changed from its toolbar.",
+      "examples": [
+        true
+      ],
+      "title": "Wrap long lines",
+      "type": "boolean"
+    },
     "forwarding.allow_non_loopback_bind": {
       "default": false,
       "description": "Allows forwarded ports to listen on addresses other computers can reach.",

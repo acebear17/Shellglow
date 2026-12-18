@@ -3,7 +3,8 @@
 
 - **Status:** Proposed
 - **Date:** 2026-12-12
-- **Relates to:** ADR 0002 (stack), ADR 0004 (#1 budgets, #7 design tokens), ADR 0012 (files opened outside), ADR 0021 (renderer, unsafe code), ADR 0033 (keyboard shortcuts)
+- **Amended:** 2026-12-18 — the application shows files in tabs with it (*In the application*).
+- **Relates to:** ADR 0002 (stack), ADR 0004 (#1 budgets, #7 design tokens), ADR 0012 (files opened outside), ADR 0021 (renderer, unsafe code), ADR 0033 (keyboard shortcuts), ADR 0038 (what a pane can show), ADR 0050 (versions of files on servers)
 
 ## Context
 
@@ -23,7 +24,7 @@ The editor must not know what it is used for: no protocol, file manager, script 
 
 `AGENTS.md` puts behaviour in `shellglow-core`. The editor's behaviour is in `shellglow-editor` instead: it needs none of the core's SSH, vault or Tokio, and its tests should not have to build them. `shellglow-core` doesn't depend on it.
 
-Nothing in the application uses the editor yet. `docs/editor/embedding.md` says how it can.
+The application shows files in tabs with it (*In the application*, below). `docs/editor/embedding.md` says how an application takes it in.
 
 ### Text, undo and saving
 
@@ -57,7 +58,21 @@ There are interfaces for completion, signature help, hover, diagnostics, definit
 
 ### No app settings and no policy keys
 
-Tab width, wrapping, sizes and limits come from whoever embeds the editor, in `EditorConfig`. When a feature turns one into a setting, that setting gets its policy key with it, as `AGENTS.md` asks.
+Tab width, wrapping, sizes and limits come from whoever embeds the editor, in `EditorConfig`. When a feature turns one into a setting, that setting gets its policy key with it, as `AGENTS.md` asks. The application has five (*In the application*); the crates themselves still have none.
+
+### In the application
+
+Shellglow opens files in tabs with these crates (`crates/shellglow-ui/src/doc.rs`; `docs/dev/workspace-content.md` has the detail).
+
+- **One kind of pane, three views.** A document is a workspace content (ADR 0038) of the kind `document`: a text to edit or read, two texts side by side, or a file's bytes. Tabs, splits, windows, closing, workspaces and the palette are the ones every pane has. There is no second workspace, and no state of the editor outside its pane.
+- **Where files are.** A file of this computer uses the editor's `LocalFileProvider`. A server's file goes through one provider (`docfs.rs`) over the engine's `RemoteDocument` (ADR 0050): the vault must be open, downloads must be allowed to read and uploads and changes to save, a save is checked against the version that was read, the destination is claimed as a transfer claims it, and each read and save is written to the transfer record. A document has no other way to a server. When the connection closes, a saved host is reached again for the next save and the document goes on through the new connection, to the same server only: one that answers with another key holds a file nobody read, and nothing is written over it until the person reads it or says to.
+- **A file that changed elsewhere.** A save over it is refused and says so. The person overwrites, reads it again, saves somewhere else, or first looks at both side by side. A save that ends after the text changed again leaves the document marked as changed.
+- **Nothing unsaved on disk.** The application gives the editor no recovery folder, and a server's file is sensitive. Text that isn't saved is in its tab only; a workspace keeps which file, which view and whether it was opened only to read, never the text, and a server's file only when its host is a saved one (a connection made once is in no list to be asked later). A file that is already open is not opened a second time to be changed. Bringing unsaved text back after a crash needs storage of its own, encrypted and tied to the vault, and an ADR of its own.
+- **Closing.** Documents with changes are asked about before anything else that closing would end: save, don't save, or cancel, once for all of them. A save that fails keeps the tab, the window and the application open. The same is asked before an update is installed and when an installer needs Shellglow closed. Behind the lock nobody can be asked, so leaving has to be asked for twice there, and the first time says how many documents would lose their changes.
+- **Locked.** A document's session is taken out of every window, so nothing of it is drawn. Nothing is opened, saved or closed until the vault is open again.
+- **Settings and keys.** Five settings (`editor.open_files`, `editor.word_wrap`, `editor.line_numbers`, `editor.tab_width`, `editor.insert_spaces`), each with its policy key. A document's actions are in the application's list of shortcuts (ADR 0033) under a scope of their own, `Document`; the editor's registry takes its keys from that list, so there is one place to see and change them, and a key the window uses is never also the editor's.
+- **Open in another program** (ADR 0012) stays an action of its own.
+- **Translations.** The application's build joins the editor's translation files with its own (`crates/shellglow-ui/build.rs`), so the editor's words are translated in one place.
 
 ## Libraries
 
@@ -99,5 +114,5 @@ New in what would be shipped: `ropey`, `str_indices` and `similar`. None needs a
 
 - We own the highlighting tables and the encodings. A wrong colour is ours to fix, and the tests for each language say what is expected.
 - An application must name two Slint library paths and export four globals.
-- The editor's words have their own translation files in `crates/shellglow-editor-ui/i18n/`. Slint bundles one file per language, so an application merges them into its own.
+- The editor's words have their own translation files in `crates/shellglow-editor-ui/i18n/`. Slint bundles one file per language, so an application merges them into its own; Shellglow's build does.
 - Known limits and gaps are in `docs/editor/performance.md`.

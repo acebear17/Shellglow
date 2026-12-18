@@ -110,10 +110,21 @@ pub fn action_here(keys: &Shortcuts, chord: Chord, page: &str, in_terminal: bool
         Scope::Window => true,
         Scope::Terminals => page == "terminal",
         // The terminal asks for its own, the help window for its own; Assist's only while something shows.
-        // A remote desktop's too: asked of the pane that shows it.
-        Scope::Terminal | Scope::WhileShown | Scope::Help | Scope::Desktop => false,
+        // A remote desktop's and a document's too: asked of the pane that shows it.
+        Scope::Terminal | Scope::WhileShown | Scope::Help | Scope::Desktop | Scope::Document => false,
     };
     (here && !(in_terminal && keys.leaves_to_terminal(action, chord))).then_some(action)
+}
+
+/// Keys that move through text or mark it: the arrows, Home, End and the page keys, alone or with Ctrl and
+/// Shift. Where text is typed they are the text's, whatever else has them by default.
+pub fn moves_in_text(chord: Chord) -> bool {
+    !chord.alt
+        && !chord.meta
+        && matches!(
+            chord.key,
+            Key::Left | Key::Right | Key::Up | Key::Down | Key::Home | Key::End | Key::PageUp | Key::PageDown
+        )
 }
 
 /// The terminal's own action for keys pressed in it, if any.
@@ -173,6 +184,8 @@ impl Ui {
             v.window.set_back_keys(self.keys_of("help.back").into());
             v.window.set_forward_keys(self.keys_of("help.forward").into());
         }
+        // The documents that are open go by the new keys too, and say them in their toolbars.
+        self.rebind_documents();
     }
 
     // ---- keys pressed ----
@@ -208,20 +221,38 @@ impl Ui {
         // shortcuts that are its own: the rest are typed there.
         let typing = self.content_typing();
         let own = |c: &Rc<dyn crate::content::Content>| {
-            keys.action_for(chord).is_some_and(|a| a.scope == Scope::Desktop && c.shortcut(self, a.id))
+            keys.action_for(chord).is_some_and(|a| {
+                matches!(a.scope, Scope::Desktop | Scope::Document) && c.shortcut(self, a.id)
+            })
         };
         if let Some(c) = typing.as_ref().filter(|c| c.captures_keys()) {
             return own(c);
         }
         let in_terminal = typing.is_none() && self.state.borrow().typing_in.is_some();
         let page = self.api().get_page();
+        // What the keys are pressed in: the content with the keyboard, or the one in front on this page (its
+        // own shortcuts work while it only shows, too).
+        let here = typing.clone().or_else(|| {
+            (page == "terminal").then(|| self.active().and_then(|id| self.content(&id))).flatten()
+        });
         match action_here(&keys, chord, &page, in_terminal) {
-            Some(a) => self.run_action(a.id),
-            // Its own shortcuts work while it only shows, too.
-            None if page == "terminal" => {
-                typing.or_else(|| self.active().and_then(|id| self.content(&id))).is_some_and(|c| own(&c))
+            Some(a) => {
+                if let Some(c) = &here {
+                    // Where text is typed, the keys that move through it stay the text's, unless the person
+                    // gave them to this action on purpose.
+                    let on_purpose = keys.changed(a.id) || keys.managed(a.id);
+                    if c.takes_text() && moves_in_text(chord) && !on_purpose {
+                        return false;
+                    }
+                    // It is asked first: an action may mean something of its own there (finding, in a
+                    // document, is finding in the document).
+                    if c.shortcut(self, a.id) {
+                        return true;
+                    }
+                }
+                self.run_action(a.id)
             }
-            None => false,
+            None => here.is_some_and(|c| own(&c)),
         }
     }
 

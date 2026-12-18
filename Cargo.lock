@@ -8115,6 +8115,8 @@ dependencies = [
  "rfd",
  "serde_json",
  "shellglow-core",
+ "shellglow-editor",
+ "shellglow-editor-ui",
  "shellglow-mcp",
  "shellglow-osbind",
  "shellglow-policy",

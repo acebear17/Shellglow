@@ -10500,3 +10500,283 @@ msgstr "Fertig"
 msgctxt "Words"
 msgid "Stopped before the end"
 msgstr "Vor dem Ende gestoppt"
+
+msgctxt "Words"
+msgid "Untitled"
+msgstr "Unbenannt"
+
+msgctxt "Words"
+msgid "New document"
+msgstr "Neues Dokument"
+
+msgctxt "Words"
+msgid "Open a file to edit"
+msgstr "Datei zum Bearbeiten öffnen"
+
+msgctxt "Words"
+msgid "{} couldn't be opened."
+msgstr "{} konnte nicht geöffnet werden."
+
+msgctxt "Words"
+msgid "{} is open in another tab. Save under another name, or close that tab first."
+msgstr "{} ist in einem anderen Tab geöffnet. Speichern Sie unter einem anderen Namen oder schließen Sie zuerst den anderen Tab."
+
+msgctxt "Words"
+msgid "{} as saved"
+msgstr "{} wie gespeichert"
+
+msgctxt "Words"
+msgid "{} with your changes"
+msgstr "{} mit Ihren Änderungen"
+
+msgctxt "Words"
+msgid "{} isn't text, so it can't be compared here."
+msgstr "{} ist kein Text und kann daher hier nicht verglichen werden."
+
+msgctxt "Words"
+msgid "{} is too large to compare here."
+msgstr "{} ist zu groß, um hier verglichen zu werden."
+
+msgctxt "Words"
+msgid "{} couldn't be read. {}"
+msgstr "{} konnte nicht gelesen werden. {}"
+
+msgctxt "Words"
+msgid "Choose two different files to compare."
+msgstr "Wählen Sie zwei verschiedene Dateien zum Vergleichen."
+
+msgctxt "Words"
+msgid "{} is chosen. Now choose Compare with on the other file."
+msgstr "{} ist ausgewählt. Wählen Sie jetzt im Menü der anderen Datei Vergleichen mit."
+
+msgctxt "Words"
+msgid "Save the changes to {}?"
+msgstr "Änderungen an {} speichern?"
+
+msgctxt "Words"
+msgid "Save the changes to {n} document?"
+msgid_plural "Save the changes to {n} documents?"
+msgstr[0] "Änderungen an {n} Dokument speichern?"
+msgstr[1] "Änderungen an {n} Dokumenten speichern?"
+
+msgctxt "Words"
+msgid "Changes you don't save are lost."
+msgstr "Nicht gespeicherte Änderungen gehen verloren."
+
+msgctxt "Words"
+msgid "Don't save"
+msgstr "Nicht speichern"
+
+msgctxt "Words"
+msgid "Save all"
+msgstr "Alle speichern"
+
+msgctxt "Words"
+msgid "Save"
+msgstr "Speichern"
+
+msgctxt "Words"
+msgid "Save as"
+msgstr "Speichern unter"
+
+msgctxt "Words"
+msgid "Read again"
+msgstr "Neu einlesen"
+
+msgctxt "Words"
+msgid "Go to line"
+msgstr "Gehe zu Zeile"
+
+msgctxt "Words"
+msgid "Compare with what is saved"
+msgstr "Mit gespeicherter Fassung vergleichen"
+
+msgctxt "Words"
+msgid "View as bytes"
+msgstr "Als Bytes anzeigen"
+
+msgctxt "Words"
+msgid "View as text"
+msgstr "Als Text anzeigen"
+
+msgctxt "Words"
+msgid "Open in another program"
+msgstr "In anderem Programm öffnen"
+
+msgctxt "Words"
+msgid "Compare side by side"
+msgstr "Nebeneinander vergleichen"
+
+msgctxt "Words"
+msgid "Choose for comparing"
+msgstr "Zum Vergleichen auswählen"
+
+msgctxt "Words"
+msgid "Compare with"
+msgstr "Vergleichen mit"
+
+msgctxt "Words"
+msgid "Next change"
+msgstr "Nächste Änderung"
+
+msgctxt "Words"
+msgid "Previous change"
+msgstr "Vorherige Änderung"
+
+msgctxt "Words"
+msgid "Swap sides"
+msgstr "Seiten tauschen"
+
+msgctxt "Words"
+msgid "Read both files again"
+msgstr "Beide Dateien neu einlesen"
+
+msgctxt "DocPane"
+msgid "Swap sides"
+msgstr "Seiten tauschen"
+
+msgctxt "DocPane"
+msgid "Read both files again"
+msgstr "Beide Dateien neu einlesen"
+
+msgctxt "DocPane"
+msgid "Reading…"
+msgstr "Wird gelesen…"
+
+msgctxt "KeyWords"
+msgid "Documents"
+msgstr "Dokumente"
+
+msgctxt "KeyWords"
+msgid "Save"
+msgstr "Speichern"
+
+msgctxt "KeyWords"
+msgid "Saves the document where its file is."
+msgstr "Speichert das Dokument dort, wo seine Datei liegt."
+
+msgctxt "KeyWords"
+msgid "Save as"
+msgstr "Speichern unter"
+
+msgctxt "KeyWords"
+msgid "Saves the document under another name."
+msgstr "Speichert das Dokument unter einem anderen Namen."
+
+msgctxt "KeyWords"
+msgid "Read again"
+msgstr "Neu einlesen"
+
+msgctxt "KeyWords"
+msgid "Reads the document's file again, as it is saved now."
+msgstr "Liest die Datei des Dokuments neu ein, so wie sie jetzt gespeichert ist."
+
+msgctxt "KeyWords"
+msgid "Find in the document"
+msgstr "Im Dokument suchen"
+
+msgctxt "KeyWords"
+msgid "Finds text in the document."
+msgstr "Sucht Text im Dokument."
+
+msgctxt "KeyWords"
+msgid "Replace"
+msgstr "Ersetzen"
+
+msgctxt "KeyWords"
+msgid "Finds text in the document and replaces it."
+msgstr "Sucht Text im Dokument und ersetzt ihn."
+
+msgctxt "KeyWords"
+msgid "Go to line"
+msgstr "Gehe zu Zeile"
+
+msgctxt "KeyWords"
+msgid "Goes to a line of the document by its number."
+msgstr "Geht zu einer Zeile des Dokuments anhand ihrer Nummer."
+
+msgctxt "KeyWords"
+msgid "Word wrap"
+msgstr "Zeilenumbruch"
+
+msgctxt "KeyWords"
+msgid "Wraps lines that are wider than the pane, or stops wrapping them."
+msgstr "Bricht Zeilen um, die breiter als der Bereich sind, oder hebt den Umbruch auf."
+
+msgctxt "KeyWords"
+msgid "Compare with what is saved"
+msgstr "Mit gespeicherter Fassung vergleichen"
+
+msgctxt "KeyWords"
+msgid "Shows your changes beside the file as it is saved."
+msgstr "Zeigt Ihre Änderungen neben der Datei, wie sie gespeichert ist."
+
+msgctxt "KeyWords"
+msgid "Close document"
+msgstr "Dokument schließen"
+
+msgctxt "KeyWords"
+msgid "Closes the document. It asks first when changes aren't saved."
+msgstr "Schließt das Dokument. Bei nicht gespeicherten Änderungen wird vorher gefragt."
+
+msgctxt "NavWords"
+msgid "Files opened in a tab: where they open, wrapping, line numbers and indentation."
+msgstr "In einem Tab geöffnete Dateien: wo sie geöffnet werden, Zeilenumbruch, Zeilennummern und Einrückung."
+
+msgctxt "ToolsPage"
+msgid "Side by side"
+msgstr "Nebeneinander"
+
+msgctxt "SettingWords"
+msgid "Documents"
+msgstr "Dokumente"
+
+msgctxt "SettingWords"
+msgid "Open files in Shellglow"
+msgstr "Dateien in Shellglow öffnen"
+
+msgctxt "SettingWords"
+msgid "Opens a file from the Files page in a tab in Shellglow. When off, it opens in the program your system has for it. Edit and Open in another program stay in the file's menu either way."
+msgstr "Öffnet eine Datei von der Seite Dateien in einem Tab in Shellglow. Wenn aus, öffnet sie sich in dem Programm, das Ihr System dafür vorsieht. Bearbeiten und In anderem Programm öffnen bleiben in jedem Fall im Menü der Datei."
+
+msgctxt "SettingWords"
+msgid "Wrap long lines"
+msgstr "Lange Zeilen umbrechen"
+
+msgctxt "SettingWords"
+msgid "Wraps lines that are wider than the pane when a document opens. Each document can be changed from its toolbar."
+msgstr "Bricht Zeilen um, die breiter als der Bereich sind, wenn ein Dokument geöffnet wird. Jedes Dokument lässt sich über seine Symbolleiste umstellen."
+
+msgctxt "SettingWords"
+msgid "Show line numbers"
+msgstr "Zeilennummern anzeigen"
+
+msgctxt "SettingWords"
+msgid "Numbers the lines of a document."
+msgstr "Nummeriert die Zeilen eines Dokuments."
+
+msgctxt "SettingWords"
+msgid "Tab width"
+msgstr "Tabulatorbreite"
+
+msgctxt "SettingWords"
+msgid "How many columns a tab takes in a document."
+msgstr "Wie viele Spalten ein Tabulator in einem Dokument einnimmt."
+
+msgctxt "SettingWords"
+msgid "Indent with spaces"
+msgstr "Mit Leerzeichen einrücken"
+
+msgctxt "SettingWords"
+msgid "The Tab key adds spaces in a new document. When off, it adds a tab. A file that already has its own indentation keeps it."
+msgstr "Die Tab-Taste fügt in einem neuen Dokument Leerzeichen ein. Wenn aus, fügt sie einen Tabulator ein. Eine Datei, die bereits eine eigene Einrückung hat, behält sie."
+
+msgctxt "Words"
+msgid "{} is still being read or saved. Try again in a moment."
+msgstr "{} wird noch gelesen oder gespeichert. Versuchen Sie es gleich noch einmal."
+
+msgctxt "Words"
+msgid "{n} document has changes that aren't saved. Unlock to save them, or select Quit Shellglow again to lose them."
+msgid_plural "{n} documents have changes that aren't saved. Unlock to save them, or select Quit Shellglow again to lose them."
+msgstr[0] "{n} Dokument hat ungespeicherte Änderungen. Entsperren Sie, um sie zu speichern, oder wählen Sie erneut Shellglow beenden, um sie zu verwerfen."
+msgstr[1] "{n} Dokumente haben ungespeicherte Änderungen. Entsperren Sie, um sie zu speichern, oder wählen Sie erneut Shellglow beenden, um sie zu verwerfen."

@@ -570,6 +570,15 @@ impl EditorSession {
         }
     }
 
+    /// Where a save under another name is going, or would go if it were tried again: until it got there, or
+    /// what was said about its failing was answered or put away.
+    pub fn saving_to(&self) -> Option<&str> {
+        match self.saving_as.as_ref().map(|running| &running.request).or(self.failed.as_ref()) {
+            Some(Request::SaveAs { location, .. }) => Some(location),
+            _ => None,
+        }
+    }
+
     /// The place asked for was not chosen: a close that waited for the save doesn't happen.
     pub fn save_cancelled(&mut self) {
         self.stay_open();
@@ -595,7 +604,9 @@ impl EditorSession {
             SaveError::Conflict if matches!(request, Request::SaveAs { .. }) => {
                 ("conflict", String::new(), vec!["retry", "save-as"])
             }
-            SaveError::Conflict => ("conflict", String::new(), vec!["overwrite", "reload", "save-as"]),
+            SaveError::Conflict => {
+                ("conflict", String::new(), self.with_compare(vec!["overwrite", "reload", "save-as"]))
+            }
             SaveError::ReadOnly(_) => ("save-read-only", String::new(), vec!["save-as"]),
             SaveError::Encode(e) => ("cannot-encode", e.to_string(), vec!["encoding"]),
             SaveError::Provider(p) => (provider_code(p), provider_detail(p), vec!["retry", "save-as"]),
@@ -859,8 +870,23 @@ impl EditorSession {
         self.banner.as_ref()
     }
 
+    /// What can be done about a stored document that is no longer the one that was read, with a look at both
+    /// when the application can show one ([`ids::COMPARE`]), after reading it again.
+    fn with_compare(&self, mut actions: Vec<&'static str>) -> Vec<&'static str> {
+        if self.actions.get(ids::COMPARE).is_some() {
+            let at = actions.iter().position(|a| *a == "reload").map_or(actions.len(), |i| i + 1);
+            actions.insert(at, "compare");
+        }
+        actions
+    }
+
     /// One of the banner's actions, or `dismiss`.
     pub fn answer_banner(&mut self, action: &str) {
+        if action == "compare" {
+            // Looking changes nothing: what was said stays, with everything that can still be done about it.
+            self.run(ids::COMPARE);
+            return;
+        }
         let failed = self.failed.take();
         let warned = self.banner.as_ref().is_some_and(|b| matches!(b.code, "reload-dirty" | "changed-dirty"));
         self.clear_banner();
@@ -1240,8 +1266,10 @@ impl EditorSession {
         let (code, actions) = match c.found {
             // Said already, by a save that was refused for it, and with more that can be done about it.
             Ok(ExternalChange::Modified(_)) if conflict => return false,
-            Ok(ExternalChange::Modified(_)) if doc.is_dirty() => ("changed-dirty", vec!["reload", "save-as"]),
-            Ok(ExternalChange::Modified(_)) => ("changed", vec!["reload"]),
+            Ok(ExternalChange::Modified(_)) if doc.is_dirty() => {
+                ("changed-dirty", self.with_compare(vec!["reload", "save-as"]))
+            }
+            Ok(ExternalChange::Modified(_)) => ("changed", self.with_compare(vec!["reload"])),
             Ok(ExternalChange::Deleted) => ("deleted", vec!["save", "save-as"]),
             Ok(ExternalChange::Unchanged) | Err(_) => return false,
         };

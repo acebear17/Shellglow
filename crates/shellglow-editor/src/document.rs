@@ -505,6 +505,11 @@ impl Document {
 
     /// Has changes that are not stored. A never-saved document is dirty once it has any text.
     pub fn is_dirty(&self) -> bool {
+        // Replacement characters stand for what couldn't be read: none of it is the person's, and none of it
+        // could be saved. Nothing asks about saving it, and nothing calls it unsaved.
+        if self.read_only == Some(ReadOnlyReason::DecodePreview) {
+            return false;
+        }
         match self.saved_state {
             Some(s) => s != self.history.state() || self.saved_format != self.format,
             None => !self.text.is_empty() || self.history.can_undo(),
@@ -1041,6 +1046,8 @@ mod tests {
             Err(OpenError::Decode { preview, .. }) => {
                 assert_eq!(preview.read_only(), Some(ReadOnlyReason::DecodePreview));
                 assert_eq!(preview.text().to_string(), "caf\u{FFFD}");
+                assert!(!preview.is_dirty(), "nothing in it was changed, and nothing of it can be saved");
+                assert_eq!(preview.close_check(), CloseCheck::Clean);
             }
             other => panic!("expected a decode error, got {other:?}"),
         }

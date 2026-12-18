@@ -14,6 +14,7 @@ use std::sync::Arc;
 
 mod desktops;
 mod dock;
+mod documents;
 mod edits;
 mod find;
 mod highlight;
@@ -3817,8 +3818,8 @@ fn what_another_start_hands_over_waits_for_the_lock() {
     let w = world_at(Default::default(), shellglow_core::secrets::VaultPlace::pretend(&folder));
     let ui = &w.ui;
     let a = ui.app.global::<Api>();
-    let compare = || shellglow_core::instance::Handed {
-        action: Action::CompareFiles("a".into(), "b".into()),
+    let compare = |old: &str, new: &str| shellglow_core::instance::Handed {
+        action: Action::CompareFiles(old.into(), new.into()),
         hidden: false,
         updated: false,
     };
@@ -3826,18 +3827,25 @@ fn what_another_start_hands_over_waits_for_the_lock() {
     ui.go("hosts");
     ui.core.lock();
     ui.start_vault(Action::Open);
-    ui.handed(compare());
+    ui.handed(compare("a", "b"));
     assert!(a.get_locked() && a.get_page() == "hosts", "nothing is done behind the lock");
     assert_eq!(ui.waiting.borrow().len(), 2, "what this one was started with isn't pushed out");
     a.invoke_unlock(MASTER.into());
     assert!(!a.get_locked() && ui.waiting.borrow().is_empty());
-    assert_eq!(a.get_page(), "tools");
+    // Two files are compared side by side, in a tab: the two that were named, the older one first.
+    let compared = || -> Vec<String> {
+        let open = ui.documents_open();
+        let compared = open.iter().filter(|d| d.view() == crate::doc::View::Compare);
+        compared.map(|d| crate::content::Content::title(d.as_ref(), ui)).collect()
+    };
+    assert_eq!((a.get_page().as_str(), compared()), ("terminal", vec!["a ↔ b".to_string()]));
     // Open: at once.
     ui.go("hosts");
-    ui.handed(compare());
-    assert_eq!(a.get_page(), "tools");
-    assert_eq!(a.get_tool_at(), 11);
-    assert_eq!((a.get_compare_a(), a.get_compare_b()), ("a".into(), "b".into()));
+    ui.handed(compare("c", "d"));
+    assert_eq!(
+        (a.get_page().as_str(), compared()),
+        ("terminal", vec!["a ↔ b".to_string(), "c ↔ d".to_string()])
+    );
     ui.state.borrow_mut().compare = [Some("stale".into()), Some("other".into())];
     ui.handed(shellglow_core::instance::Handed {
         action: Action::CompareFolders("one two".into(), "三".into()),

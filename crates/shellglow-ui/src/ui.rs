@@ -231,6 +231,9 @@ pub struct State {
     pub update_waiting: bool,
     /// The person was told the update waits, so they are told only once.
     pub update_told: bool,
+    /// The documents the person chose not to save when they agreed to install: not asked about again when
+    /// the install is done.
+    pub update_gave_up: Vec<(Id, u64)>,
     /// A password manager to connect, whose dialog waits for what is open to close.
     pub manager_waiting: Option<String>,
     /// Proton Pass was just turned on: its install dialog shows if its program turns out not to be found.
@@ -300,6 +303,8 @@ pub struct Ui {
     pub carry: RefCell<Option<Carry>>,
     /// What panes show that isn't a terminal, and the kinds of it that exist (see `content.rs`).
     pub contents: RefCell<crate::content::Contents>,
+    /// The documents open in panes, and the editor's parts of each window (see `doc.rs`).
+    pub documents: crate::doc::Documents,
     /// What the command line asked for, and other starts since (ADR 0057), until the person has unlocked.
     pub waiting: RefCell<Vec<shellglow_core::cli::Action>>,
     /// A PIN was offered this run (ADR 0020 D12): it is offered once.
@@ -412,6 +417,8 @@ fn also(id: &str) -> &'static str {
         "do:record" => "log script",
         "do:stop-ai" => "mcp",
         "do:files-on-host" => "sftp",
+        "do:new-document" => "editor notepad text file",
+        "do:open-document" => "editor edit text file",
         "tool:ports" => "nmap",
         "tool:network" => "ip scanner",
         "tool:ping" => "ping tcping",
@@ -492,6 +499,7 @@ impl Ui {
             held: Cell::new(false),
             carry: RefCell::default(),
             contents: RefCell::default(),
+            documents: crate::doc::Documents::default(),
             waiting: RefCell::default(),
             pin_offered: Cell::default(),
             pin_pending: Cell::default(),
@@ -531,6 +539,7 @@ impl Ui {
         ui.api().set_edits(ModelRc::from(ui.edit_rows.clone()));
         // The kinds of content panes can show besides terminals.
         ui.register_desktops();
+        ui.register_documents();
         let dock =
             ui.core.store.settings().ok().and_then(|s| s.into_iter().find(|(k, _)| k == "window.dock"));
         ui.api().set_dock_open(dock.is_some_and(|(_, v)| v == serde_json::Value::Bool(true)));
@@ -867,7 +876,7 @@ impl Ui {
                         return;
                     }
                     self.quit_armed.set(true);
-                    let problem = self.say("quit-again", "", "");
+                    let problem = self.quit_again_words();
                     self.each_window(|a| {
                         a.set_lock_quit(true);
                         a.set_lock_problem(problem.as_str().into());
@@ -883,28 +892,64 @@ impl Ui {
     /// whatever the person chose for closing it themselves: then they are asked here.
     #[cfg_attr(not(windows), allow(dead_code, reason = "only Windows' installer asks"))]
     pub fn setup_may_close(self: &Rc<Self>) -> bool {
-        use shellglow_core::live::State;
-        use shellglow_core::transfer::queue::JobState;
         let a = self.app.global::<Api>();
         // In the middle of opening or writing the vault.
         if a.get_lock_busy() {
             return false;
         }
+        if !self.setup_loses(true) {
+            return true;
+        }
+        // Nothing is asked of whoever is at a locked window.
+        if self.is_locked() {
+            return false;
+        }
+        // What isn't saved is asked about first, by itself: it can be saved, which nothing else here can.
+        let panes = self.content_panes();
+        let unsaved = self.unsaved_in(&panes);
+        if unsaved.is_empty() {
+            self.setup_ask();
+            return false;
+        }
+        let (title, ..) = self.unsaved_question(&unsaved);
+        if !self.is_asking(0, &title) {
+            self.show_main();
+            self.in_main(|| {
+                self.ask_unsaved(&panes, |ui| {
+                    // Saved or given up. The installer is waiting: the rest is asked about now.
+                    if ui.setup_loses(false) {
+                        ui.setup_ask();
+                    } else {
+                        let _ = slint::quit_event_loop();
+                    }
+                });
+            });
+        }
+        false
+    }
+    /// Whether closing for an installer would end or lose something; `unsaved` leaves out what isn't saved,
+    /// once the person has said what becomes of that.
+    #[cfg_attr(not(windows), allow(dead_code, reason = "only Windows' installer asks"))]
+    fn setup_loses(&self, unsaved: bool) -> bool {
+        use shellglow_core::live::State;
+        use shellglow_core::transfer::queue::JobState;
+        let a = self.app.global::<Api>();
         let moving = |s: JobState| {
             matches!(s, JobState::Preparing | JobState::Running | JobState::Verifying | JobState::Finalising)
         };
-        let lost = !self.activity().is_empty()
+        !self.activity_with(unsaved).is_empty()
             || self.core.sessions().iter().any(|s| s.state() == State::Ready)
             || self.core.transfers.jobs().iter().any(|j| moving(j.state))
             || self.core.servers.any_running()
             || a.get_sheet_open()
-            || a.get_import_step() > 0;
-        if !lost {
-            return true;
-        }
+            || a.get_import_step() > 0
+    }
+    /// Asks whether Shellglow may close for an installer, once however often the installer tries.
+    #[cfg_attr(not(windows), allow(dead_code, reason = "only Windows' installer asks"))]
+    fn setup_ask(self: &Rc<Self>) {
+        let a = self.app.global::<Api>();
         let title = self.say("quit-title", "", "");
-        // Asked once, however often the installer tries. Nothing is asked of whoever is at a locked window.
-        if !self.is_locked() && !(a.get_prompt_open() && a.get_prompt_title() == title.as_str()) {
+        if !(a.get_prompt_open() && a.get_prompt_title() == title.as_str()) {
             self.show_main();
             self.in_main(|| {
                 let then: Then = Box::new(|_, yes, _| {
@@ -922,7 +967,6 @@ impl Ui {
                 );
             });
         }
-        false
     }
     /// Open a file with the system's own program. Programs aren't started, only looked into.
     pub fn open_file(&self, path: &std::path::Path) {
@@ -1417,6 +1461,8 @@ impl Ui {
         self.dress_help(dark);
         self.show_key_hints();
         self.reword_tray();
+        // What documents drew is theirs to draw again in the new colours.
+        self.recolour_documents();
     }
     /// Ask the system again what the person wants of it: at start, and each time a window comes back to the
     /// front, which it does after its settings were changed. Off the window's thread.
@@ -2660,6 +2706,9 @@ impl Ui {
             ("record", word("record-output"), recording, "logs"),
             ("broadcast", word("broadcast-input"), String::new(), "terminal"),
             ("stop-ai", word("tray-stop-ai"), ai, "ai"),
+            // A document in a tab (ADR 0055): an empty one, or a file of this computer.
+            ("new-document", word("doc-new"), String::new(), "file"),
+            ("open-document", word("doc-open"), String::new(), "file"),
         ] {
             items.push((format!("do:{id}"), title, detail, icon, None));
         }
@@ -2813,6 +2862,8 @@ impl Ui {
             "settings" => self.go("settings"),
             "lock" => self.lock_app(),
             "help" => self.help_open(),
+            "new-document" => self.new_document(),
+            "open-document" => self.pick_document(),
             "export-hosts" if self.core.may_export().is_err() => self.say_off("exports"),
             "export-hosts" => self.export_file(),
             "files-on-host" => {

@@ -28,6 +28,8 @@ export component HexView inherits Rectangle {
     in property <HexData> data;
     property <HexState> s: data.state;
     public function take-focus() { keys.focus(); }
+    // The bytes have the keyboard: for an application that keeps track of which of its parts does.
+    out property <bool> has-keyboard: keys.has-focus;
     forward-focus: keys;
     background: EditorColors.ground;
     clip: true;
