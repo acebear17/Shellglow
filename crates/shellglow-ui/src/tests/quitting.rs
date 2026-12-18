@@ -292,3 +292,22 @@ fn the_lock_screen_asks_twice_while_transfers_go_on() {
     assert!(w.ui.quit_armed.get(), "the first click only warns");
     assert_eq!(a.get_lock_problem(), "Something is still running: select Quit Shellglow again to end it.");
 }
+
+#[test]
+fn with_keeping_off_unfinished_transfers_are_named_as_lost() {
+    let w = world();
+    let dir = Folder::new();
+    w.ui.core.settings.set("transfer.keep_queue", shellglow_policy::Value::Bool(false)).unwrap();
+    w.ui.core.transfer_settings_changed();
+    let ids = waiting_transfers(&w, &dir, 2);
+    w.ui.core.transfers.pause(ids[0]).unwrap();
+    until_state(&w, ids[0], |s| s == JobState::Paused);
+    // The paused one is lost too: nothing is kept for the next start.
+    assert_eq!(w.ui.activity(), Activity { transfers: 1, lost: 2, ..Default::default() });
+    assert!(!w.ui.closing_loses_nothing());
+    assert!(!w.ui.may_quit());
+    let note = asked(&w).expect("asked");
+    assert!(note.contains("2 transfers that can't go on after a restart"), "{note}");
+    assert!(!note.contains("go on from where they stopped"), "{note}");
+    assert!(labelled(&w.ui, "Close when transfers finish").is_empty(), "the paused one never ends by itself");
+}

@@ -35,35 +35,56 @@ Se uma pasta não puder ser lida, o lado diz **Não foi possível abrir esta pas
 
 Para copiar ficheiros de um lado para o outro:
 
-1. Abra, num dos lados, a pasta para onde quer copiar.
+1. Abra, num lado, a pasta para onde quer copiar.
 2. No outro lado, escolha os ficheiros ou pastas a copiar.
 3. Clique em **Copiar →** (no lado esquerdo) ou **← Copiar** (no lado direito). Também pode clicar com o botão direito e escolher **Copiar**.
 
-Também pode arrastar ficheiros do seu computador (do Explorador do Windows, por exemplo) e largá-los na janela: são copiados para o lado que mostra um servidor. Se nenhum dos lados mostrar um, o Shellglow pede para abrir primeiro um servidor num dos lados.
+Também pode arrastar ficheiros do seu computador (do Explorador do Windows, por exemplo) e largá-los num lado: são copiados para a pasta que esse lado mostra, seja um servidor ou este computador. No Windows, o lado debaixo do ponteiro acende-se antes de largar. Onde o sistema não diz onde está o ponteiro, o Shellglow pergunta, depois de largar, para que lado copiar. Se esse lado ainda estiver a abrir a pasta, ou mostrar outra pasta quando escolher, nada é copiado e o Shellglow diz porquê.
 
 #### A lista de transferências
 
-As transferências aparecem numa lista por baixo dos dois lados, cada uma com uma barra de progresso. São copiados vários ficheiros ao mesmo tempo (quatro, a não ser que as definições digam outra coisa), e as datas de modificação são mantidas.
+As transferências aparecem numa lista por baixo dos dois lados. Cada uma diz o que copia, de que sítio para qual, o que está a fazer (**À espera da sua vez**, **A copiar**, **A verificar a cópia**, **Em pausa**, **Interrompida**, **Concluída**, **Ignorado**, **Falhou** ou **Parou antes do fim**), quanto já foi copiado, a que velocidade e quanto tempo falta. Vários ficheiros são copiados ao mesmo tempo (quatro, salvo indicação em contrário nas definições), e as datas de modificação são mantidas.
 
 - **Pausar** e **Retomar** param e continuam uma transferência.
-- **Tentar de novo** recomeça uma que falhou.
-- **Parar** (a cruz de uma transferência ainda em curso) para-a. Ela fica na lista.
-- **Remover da lista** (a cruz de uma transferência que terminou) tira essa transferência, e nenhuma outra. Se falhou, o ficheiro meio copiado que deixou é apagado com ela.
-- **Limpar concluídas**, no topo da lista, tira todas as transferências que terminaram bem. As que falharam ou foram paradas ficam, para as poder tentar de novo.
+- **Iniciar a seguir** (a seta de uma transferência à espera da sua vez) passa-a para a frente das outras que esperam.
+- **Tentar de novo** recomeça uma transferência que falhou ou foi parada. Os ficheiros já copiados são mantidos.
+- **Parar** (a cruz de uma transferência ainda em curso) para-a e remove o ficheiro que estava a meio. Fica na lista.
+- **Remover da lista** (a cruz de uma transferência terminada) retira só essa transferência, e nenhuma outra. Se falhou, o ficheiro copiado a meio que deixou é eliminado com ela.
 
-Tirar uma transferência da lista nunca apaga os ficheiros que ela copiou.
+Por cima da lista, **Pausar todas**, **Retomar todas**, **Tentar todas de novo** e **Parar todas** atuam em todas as transferências de uma vez; o Shellglow pergunta antes de parar todas. **Limpar concluídas** retira todas as transferências que terminaram bem ou foram ignoradas. As que falharam ou foram paradas ficam, para que as possa tentar de novo.
 
-As transferências por terminar ficam na lista quando fecha o Shellglow. Da próxima vez que o abrir, estão em pausa: clique em **Retomar** para continuar. Antes de completar um ficheiro copiado a meio, o Shellglow verifica se o ficheiro e o servidor ainda são os mesmos. Se não forem, pergunta: **Recomeçar** copia o ficheiro de novo desde o início, **Ignorar** deixa-o de fora.
+Retirar uma transferência da lista nunca elimina os ficheiros que copiou.
 
-Se não for possível guardar as alterações à lista, por exemplo porque o disco está cheio, um aviso permanece no ecrã até serem guardadas. Entretanto, as transferências continuam. Se fechar o Shellglow antes disso, a lista pode estar desatualizada no próximo arranque.
+Uma transferência que termina como **Ignorado** não copiou nada, porque o ficheiro já lá estava e escolheu ignorá-lo. Quando as cópias são verificadas (consulte [as definições de transferência de ficheiros](#settings-file-transfer)), uma transferência concluída diz que a cópia foi verificada, ou **Tamanho verificado**, e uma cópia que não coincide conta como falhada. Se uma transferência falhar enquanto está noutra página, o Shellglow avisa, com **Mostrar** para vir aqui.
 
-Quando já existe um ficheiro com o mesmo nome, o Shellglow pergunta: **Substituir**, **Manter ambos** (o novo passa a chamar-se `nome (1)`) ou **Ignorar**. Quando são copiados vários ficheiros, **Substituir tudo** e **Ignorar tudo** respondem também pelos restantes.
+#### Quando um ficheiro já lá está
 
-Também pergunta quando uma pasta tem o nome de um ficheiro que já lá está, ou o contrário. Uma pasta que já lá está nunca é substituída por um ficheiro: escolha **Manter ambos** ou **Ignorar**.
+Quando já existe um ficheiro com o mesmo nome onde a cópia vai ficar, o Shellglow pergunta antes de o substituir. A pergunta diz a pasta e o ficheiro, e o tamanho e a data dos dois: o que está a ser copiado e o que já lá está.
 
-Ainda não é possível arrastar ficheiros do Shellglow para o seu ambiente de trabalho: use antes **Copiar** para este computador.
+- **Substituir** põe o ficheiro novo no lugar do antigo.
+- **Manter ambos** mantém o ficheiro antigo e dá ao novo um nome livre, como `nome (1)`.
+- **Ignorar** deixa este ficheiro de fora.
+- **Parar** para a transferência toda. Nada do que já lá está é alterado.
 
-@index: copiar ficheiros; transferência; enviar; transferir; arrastar e largar; Substituir; Ignorar; lista de transferências
+Quando se copia uma pasta, **Substituir tudo**, **Manter ambos em todos** e **Ignorar tudo** respondem também pelos restantes ficheiros. Uma pasta que já lá está nunca é substituída por um ficheiro: escolha **Manter ambos** ou **Ignorar**. Para lhe perguntarem sempre, mantenha **Confirmar antes de substituir** ligado nas [Definições](#settings-file-transfer).
+
+#### Depois de reiniciar
+
+As transferências por terminar ficam na lista quando fecha o Shellglow. Da vez seguinte que o abrir, o Shellglow diz quantas voltaram, e elas esperam na lista: clique em **Retomar** para continuar. Antes de acrescentar a um ficheiro copiado a meio, o Shellglow volta a abrir os dois sítios, confirma que são o mesmo servidor e a mesma conta, e que o ficheiro e o que já foi copiado não mudaram. Se o ficheiro mudou, pergunta: **Recomeçar** copia o ficheiro outra vez desde o início, **Manter ambos** copia-o com um nome livre, **Ignorar** deixa-o de fora.
+
+Se um servidor já não for o mesmo servidor ou a mesma conta, a transferência diz isso e não continua sozinha: **Retomar mesmo assim…** pergunta primeiro. Parar uma transferência que voltou abre os seus sítios para remover o ficheiro por terminar que deixou; se isso não for possível, o Shellglow pergunta antes de a parar e deixar o ficheiro.
+
+As transferências com um anfitrião que não está guardado (aberto com a ligação rápida) não podem continuar depois de reiniciar. Se fechar o Shellglow enquanto houver transferências destas, ele avisa primeiro.
+
+Se as alterações à lista não puderem ser guardadas, por exemplo porque o disco está cheio, fica um aviso no ecrã até serem guardadas. Entretanto as transferências continuam. Se fechar o Shellglow antes disso, a lista pode estar desatualizada no próximo arranque.
+
+#### Histórico de transferências
+
+Clique em **Histórico** por cima da lista, ou em **Histórico de transferências** quando a lista está vazia, para ver as transferências concluídas que o Shellglow guarda: o que foi copiado, de onde para onde, como terminou, o tamanho e quando. Escreva em **Filtrar** para encontrar uma. **Limpar histórico** esquece-as todas, depois de perguntar. Não elimina nenhum ficheiro copiado nem para nada do que está em curso, à espera ou interrompido. Quantos dias as transferências concluídas são guardadas define-se nas [Definições](#settings-file-transfer).
+
+Ainda não é possível arrastar ficheiros do Shellglow para o ambiente de trabalho: use **Copiar** para este computador.
+
+@index: copiar ficheiros; transferência; enviar; transferir; arrastar e largar; Substituir; Ignorar; Manter ambos; lista de transferências; pausar todas; parar todas; histórico de transferências; limpar histórico; transferência interrompida; retomar; verificação
 
 ## Editar ficheiros {#files-edit}
 
@@ -93,11 +114,15 @@ Clique com o botão direito num ficheiro ou pasta para ver um menu: **Abrir**, *
 
 #### Permissões
 
-A coluna **Permissões** mostra quem pode ler, escrever e executar cada ficheiro, como no Linux (por exemplo **rw-r--r--**). Para as alterar, escolha o ficheiro, clique com o botão direito, escolha **Permissões** e escreva o novo valor com três algarismos:
+A coluna **Permissões** mostra quem pode ler, escrever e executar cada ficheiro, como no Linux (por exemplo **rw-r--r--**). Só aparece nos sítios que têm permissões: servidores SFTP e FTP, e este computador no Linux. S3, WebDAV, Azure e Google Cloud Storage não têm, nem as pastas do Windows, por isso aí não há a coluna nem a ação **Permissões**.
+
+Para as alterar, escolha um ou mais ficheiros, clique com o botão direito, escolha **Permissões** e escreva o novo valor com três ou quatro algarismos de 0 a 7. A caixa começa com as permissões atuais dos ficheiros, quando todos têm as mesmas:
 
 - **644**: o dono pode ler e escrever; todos os outros só podem ler.
 - **755**: como 644, e todos podem também executá-lo (ou abrir a pasta).
 - **600**: só o dono pode ler e escrever.
+
+Só mudam os ficheiros escolhidos, não o que está dentro de uma pasta, e nada mais muda neles: nem o dono, nem as datas. **Cancelar** não muda nada. A sua organização pode proibir alterar permissões em servidores.
 
 #### Mudar o nome e novas pastas
 

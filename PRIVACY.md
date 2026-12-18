@@ -24,7 +24,7 @@ Everything here is in your profile folder unless the table says otherwise. None 
 | Sessions you opened (`shellglow.db`) | The 40 newest | **Clear history** |
 | Commands you typed (`shellglow.db`). Lines that look like they hold a secret, and lines that start with a space, are not kept. | The 5,000 newest | **Clear history**; turn the history off in **Settings > History** |
 | Session and terminal logs (`logs`, or the folder you chose) | 90 days and 2 GB at first; both can be changed. Logs you marked to keep, and each host's newest, stay. | **Remove** beside the log |
-| Transfer queue and finished transfers: places, paths, sizes and results (`transfers`) | Finished ones 30 days at first (`transfer.history_days`) | Clear them on the Files page |
+| Transfer queue and finished transfers: places, paths, sizes and results (`transfers`) | Finished ones 30 days at first (`transfer.history_days`) | Finished ones: **Transfer history** on the Files page, then **Clear history**. Unfinished ones: stop them in the transfer list |
 | Transfer record (`transfer-audit.jsonl`). Off by default. | No limit | Close Shellglow and delete the file |
 | What AI programs did (`audit.jsonl`): program, tool, host, commands and paths. Text typed into a session is kept as its length only. | No limit: it is there to be checked later | Close Shellglow and delete the file |
 | Copies of remote files you are editing (`editing`) | Until the editing ends. After a crash, unchanged copies are removed at the next start; one with changes the server never got stays. | Delete the folder while Shellglow is closed |

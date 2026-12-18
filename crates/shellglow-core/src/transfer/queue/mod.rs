@@ -1514,6 +1514,24 @@ impl TransferQueue {
         self.inner.store.get().map_or_else(|| Ok(Vec::new()), |s| s.history(text, limit))
     }
 
+    /// Forgets every finished transfer kept on disk: their places, paths, sizes and results. Nothing that is not
+    /// over is touched, neither on disk nor in the list, so what is going on, waiting or can still be continued
+    /// after a restart stays; the files that were copied stay too. Waits until it is written.
+    pub fn clear_history(&self) -> Result<()> {
+        let Some(store) = self.inner.store.get() else { return Ok(()) };
+        store.prune(i64::MAX);
+        store.flush()
+    }
+
+    /// Whether the job would still be there after a restart: it is written down, and its places can be found
+    /// again. A job on a place opened without a saved host, or while policy keeps nothing, ends with the app.
+    pub fn is_kept(&self, id: JobId) -> bool {
+        if lock(&self.inner.restored).contains_key(&id) {
+            return true;
+        }
+        lock(&self.inner.jobs).get(&id).is_some_and(|j| j.kept.load(Ordering::SeqCst))
+    }
+
     /// What happened to each file of a job, folders that could not be read included.
     pub fn results(&self, id: JobId) -> Result<Vec<FileResult>> {
         let job = self.job(id)?;
@@ -1636,7 +1654,7 @@ impl TransferQueue {
     }
 
     /// Whether there is a file the queue is kept in.
-    pub fn is_kept(&self) -> bool {
+    pub fn has_store(&self) -> bool {
         self.inner.store.get().is_some()
     }
 

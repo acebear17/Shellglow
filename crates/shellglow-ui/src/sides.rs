@@ -512,12 +512,24 @@ impl Ui {
                 }
             }
         } else if page == "files" {
-            // Onto the side that is another computer.
-            let remote = [1, 0].into_iter().find(|w| self.side(*w, |s| s.host.is_some()) == Some(true));
-            match remote {
-                Some(w) => w,
-                None => return self.toast(&self.say("drop-where", "", ""), 1),
+            if let Err(no) = self.core.transfers.policy().check(Operation::ExternalDrag) {
+                return self.toast_error(&no.into());
             }
+            // The system tells each dropped file on its own, one after the other: they are gathered, and go
+            // together to the side the pointer was over, or the person is asked once which side.
+            let first = {
+                let mut st = self.state.borrow_mut();
+                st.drop_batch.push(path);
+                st.drop_batch.len() == 1
+            };
+            if first {
+                let side = self.drop_point().and_then(|(x, _)| self.side_at(x));
+                self.state.borrow_mut().drop_side = side;
+                slint::Timer::single_shot(std::time::Duration::from_millis(40), || {
+                    crate::ui::with_ui(|ui| ui.drop_done());
+                });
+            }
+            return;
         } else {
             return;
         };
@@ -529,6 +541,161 @@ impl Ui {
             return self.toggle_dock();
         }
         self.send_pending(which);
+    }
+    /// Where the pointer is in the main window, in its own units, when the system says (see
+    /// [`shellglow_osbind::pointer_on_screen`]): only the main window has the Files page.
+    pub(crate) fn drop_point(&self) -> Option<(f32, f32)> {
+        if self.win.get() != 0 {
+            return None;
+        }
+        let (x, y) = shellglow_osbind::pointer_on_screen()?;
+        let w = slint::ComponentHandle::window(&self.app);
+        let corner = slint::winit_030::WinitWindowAccessor::with_winit_window(w, |n| n.inner_position().ok())
+            .flatten()?;
+        let scale = f64::from(w.scale_factor()).max(0.1);
+        let at = |p: i32, c: i32| (f64::from(p.saturating_sub(c)) / scale) as f32;
+        Some((at(x, corner.x), at(y, corner.y)))
+    }
+    /// The side of the Files page at `x` in the window: the right one from where it starts.
+    pub(crate) fn side_at(&self, x: f32) -> Option<i32> {
+        let split = self.api().get_files_split();
+        (split > 0.0).then_some(if x >= split { 1 } else { 0 })
+    }
+    /// Files from another program are held over the window: on the Files page, the side they would go to is lit
+    /// while the system says where the pointer is.
+    pub fn drag_over(self: &Rc<Self>) {
+        self.api().set_dropping(true);
+        let follow = || {
+            crate::ui::with_ui(|ui| {
+                let side = (ui.api().get_dropping() && ui.api().get_page() == "files")
+                    .then(|| ui.drop_point().and_then(|(x, _)| ui.side_at(x)))
+                    .flatten();
+                if ui.api().get_drop_side() != side.unwrap_or(-1) {
+                    ui.api().set_drop_side(side.unwrap_or(-1));
+                }
+                if !ui.api().get_dropping() {
+                    ui.drag_watch.stop();
+                }
+            });
+        };
+        follow();
+        if self.drop_point().is_some() {
+            self.drag_watch.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(80), follow);
+        }
+    }
+    /// Nothing is held over the window any more.
+    pub fn drag_left(&self) {
+        self.drag_watch.stop();
+        self.api().set_dropping(false);
+        self.api().set_drop_side(-1);
+    }
+    /// Where files dropped on a side of the Files page would go now: its place and the folder it shows, taken
+    /// at once so that nothing that happens later sends them elsewhere. The words that say why not otherwise.
+    fn drop_target(&self, which: i32) -> Result<DropTarget, String> {
+        let found = self.side(which, |s| {
+            let label = self.place_label(&s.fs.as_ref().map(|f| f.label()).unwrap_or_default());
+            if s.busy {
+                return Err(self.say("drop-not-ready", &label, ""));
+            }
+            match s.fs.clone() {
+                Some(fs) if !s.path.is_empty() && s.problem.is_empty() => {
+                    Ok(DropTarget { which, host: s.host.clone(), fs, folder: s.path.clone(), label })
+                }
+                _ => Err(self.say("drop-no-side", "", "")),
+            }
+        });
+        found.unwrap_or_else(|| Err(self.say("drop-no-side", "", "")))
+    }
+    /// Whether a side still shows what a drop was meant for: the same place, reached the same way, and the same
+    /// folder.
+    fn still_there(&self, t: &DropTarget) -> bool {
+        self.side(t.which, |s| {
+            s.host == t.host
+                && s.path == t.folder
+                && s.fs.as_ref().is_some_and(|f| Arc::ptr_eq(f, &t.fs) || f.identity() == t.fs.identity())
+        }) == Some(true)
+    }
+    /// The files of one drop on the Files page are all there: they go to the side the pointer was over, or the
+    /// person picks the side when the system didn't say where that was.
+    pub(crate) fn drop_done(self: &Rc<Self>) {
+        let (paths, side) = {
+            let mut st = self.state.borrow_mut();
+            (std::mem::take(&mut st.drop_batch), st.drop_side.take())
+        };
+        self.drag_left();
+        if paths.is_empty() {
+            return;
+        }
+        if let Some(which) = side {
+            return match self.drop_target(which) {
+                Ok(t) => self.send_dropped(&t, paths),
+                Err(why) => self.toast(&why, 1),
+            };
+        }
+        let targets: Vec<DropTarget> = [0, 1].into_iter().filter_map(|w| self.drop_target(w).ok()).collect();
+        if targets.is_empty() {
+            return self.toast(&self.drop_target(1).err().unwrap_or_default(), 1);
+        }
+        let rows = targets
+            .iter()
+            .map(|t| crate::PlainRow {
+                id: t.which.to_string().into(),
+                title: self
+                    .say(if t.which == 0 { "drop-to-left" } else { "drop-to-right" }, &t.label, "")
+                    .into(),
+                detail: t.folder.as_str().into(),
+                on: false,
+                icon: "folder".into(),
+            })
+            .collect();
+        self.state.borrow_mut().drop_offer = Some(DropOffer { paths, targets });
+        self.menu_rows("drop:", rows);
+    }
+    /// The person picked the side of a drop whose side wasn't known.
+    pub(crate) fn drop_to(&self, which: i32) {
+        let Some(offer) = self.state.borrow_mut().drop_offer.take() else { return };
+        let Some(t) = offer.targets.into_iter().find(|t| t.which == which) else { return };
+        if !self.still_there(&t) {
+            return self.toast(&self.say("drop-changed", "", ""), 1);
+        }
+        self.send_dropped(&t, offer.paths);
+    }
+    /// Copies dropped files into the folder a drop was meant for, and nowhere else. Core's drop planning makes the
+    /// transfers: each path is looked at once, and a folder dropped into itself is refused before anything starts.
+    fn send_dropped(&self, t: &DropTarget, paths: Vec<std::path::PathBuf>) {
+        use shellglow_core::transfer::dnd;
+        // Looked at again: the rules may have changed while the person chose.
+        if let Err(no) = self.core.transfers.policy().check(Operation::ExternalDrag) {
+            return self.toast_error(&no.into());
+        }
+        let options = dnd::DropOptions {
+            policy: if self.core.settings.bool("sftp.confirm_overwrite") {
+                ConflictPolicy::Ask
+            } else {
+                ConflictPolicy::Overwrite
+            },
+            preserve_dates: self.core.settings.bool("sftp.preserve_dates"),
+            allow_external: true,
+            mode: dnd::DropMode::Copy,
+        };
+        let target = dnd::DropTarget { place: t.fs.clone(), folder: t.folder.clone() };
+        let q = self.core.transfers.clone();
+        self.spawn(
+            async move {
+                let payload = dnd::DragPayload::from_local_paths(paths).await?;
+                let plan = dnd::prepare_drop(&payload, &target, options)?;
+                for r in plan.requests {
+                    q.add(r);
+                }
+                Ok::<_, shellglow_core::Error>(())
+            },
+            |ui, r| {
+                if let Err(e) = r {
+                    ui.toast_error(&e);
+                }
+                ui.refresh_jobs();
+            },
+        );
     }
     /// Copy what was dropped, once there is a folder to copy to.
     pub(crate) fn send_pending(&self, which: i32) {
@@ -640,6 +807,7 @@ impl Ui {
                 sort: s.sort,
                 down: s.down,
                 place,
+                modes: s.fs.as_deref().is_some_and(has_modes),
             }
         }) else {
             return;
@@ -935,6 +1103,10 @@ impl Ui {
         if self.beside_here(which) {
             items.retain(|i| i.0 != "download");
         }
+        // Only where the place has permissions: S3, WebDAV and Windows folders have none to change.
+        if !self.side(which, |s| s.fs.as_deref().is_some_and(has_modes)).unwrap_or(false) {
+            items.retain(|i| i.0 != "mode");
+        }
         self.menu(&format!("side:{which}"), &items);
     }
     pub fn side_action(self: &Rc<Self>, which: i32, what: &str) {
@@ -949,28 +1121,22 @@ impl Ui {
             "copy" | "download" => self.file_copy(which),
             "delete" => self.file_remove(which),
             "new-folder" => self.ask_folder(which),
-            "rename" | "mode" => {
+            "mode" => self.ask_mode(which),
+            "rename" => {
                 let list = self.chosen(which);
                 let [(path, name, _)] = list.as_slice() else { return };
-                let (path, name, is_mode) = (path.clone(), name.clone(), what == "mode");
-                let mode = self
-                    .side(which, |s| s.files.iter().find(|f| f.name == name).and_then(|f| f.mode))
-                    .flatten();
+                let (path, name) = (path.clone(), name.clone());
                 let title = self.say(what, "", "");
-                // The example of what to type belongs in the dialog, not in the menu's word.
-                let note = if is_mode { self.say("mode-hint", "", "") } else { String::new() };
                 let yes_word = self.say("ok", "", "");
-                let start =
-                    if is_mode { mode.map_or_else(|| "644".into(), |m| format!("{m:o}")) } else { name };
                 self.prompt(
                     &title,
-                    &note,
-                    Some(&start),
+                    "",
+                    Some(&name),
                     &yes_word,
                     false,
                     Box::new(move |ui, yes, text| {
                         if yes {
-                            ui.rename_or_mode(which, path, text.trim().to_string(), is_mode);
+                            ui.rename_or_mode(which, vec![path.clone()], text.trim().to_string(), false);
                         }
                     }),
                 );
@@ -978,19 +1144,71 @@ impl Ui {
             _ => {}
         }
     }
-    fn rename_or_mode(&self, which: i32, path: String, text: String, is_mode: bool) {
+    /// Asks for the permissions of the chosen files and folders, starting from what they have now. Only where the
+    /// place has permissions, and policy lets them be changed; nothing changes until the person says OK.
+    pub fn ask_mode(&self, which: i32) {
+        let Some(Some((fs, list))) = self.side(which, |s| {
+            let fs = s.fs.clone()?;
+            let list: Vec<(String, Option<u32>)> = s
+                .chosen
+                .iter()
+                .filter_map(|i| s.files.get(*i))
+                .map(|f| (join(&s.path, &f.name), f.mode))
+                .collect();
+            Some((fs, list))
+        }) else {
+            return;
+        };
+        if list.is_empty() {
+            return self.toast(&self.say("nothing-chosen", "", ""), 1);
+        }
+        if !has_modes(fs.as_ref()) {
+            return self
+                .toast_error(&fs.unavailable(shellglow_core::transfer::capability::Capability::Permissions));
+        }
+        if let Err(no) = self.core.transfers.policy().check_change(fs.as_ref(), Operation::ChangePermissions)
+        {
+            return self.toast_error(&no.into());
+        }
+        let modes: Vec<Option<u32>> = list.iter().map(|(_, m)| *m).collect();
+        let title = match list.as_slice() {
+            [_] => self.say("mode", "", ""),
+            many => self.say("mode-many", &many.len().to_string(), ""),
+        };
+        // The example of what to type belongs in the dialog, not in the menu's word.
+        let note = self.say("mode-hint", "", "");
+        let yes_word = self.say("ok", "", "");
+        let paths: Vec<String> = list.into_iter().map(|(p, _)| p).collect();
+        self.prompt(
+            &title,
+            &note,
+            Some(&mode_start(&modes)),
+            &yes_word,
+            false,
+            Box::new(move |ui, yes, text| {
+                if yes {
+                    ui.rename_or_mode(which, paths.clone(), text.trim().to_string(), true);
+                }
+            }),
+        );
+    }
+    fn rename_or_mode(&self, which: i32, paths: Vec<String>, text: String, is_mode: bool) {
         let Some(fs) = self.side(which, |s| s.fs.clone()).flatten() else { return };
-        let mode = u32::from_str_radix(&text, 8).ok().filter(|m| *m <= 0o7777);
+        let mode = if is_mode { parse_mode(&text) } else { None };
         if (is_mode && mode.is_none()) || (!is_mode && (text.is_empty() || text.contains(['/', '\\']))) {
-            let hint = if is_mode { self.say("mode-hint", "", "") } else { name_refused() };
+            let hint = if is_mode { self.say("mode-bad", "", "") } else { name_refused() };
             return self.toast(&hint, 2);
         }
         self.spawn(
             async move {
-                match mode {
-                    Some(m) if is_mode => fs.chmod(&path, m).await,
-                    _ => fs.rename(&path, &join(&parent(&path), &text)).await,
+                // One after the other; the first that is refused stops the rest, and what was changed stays.
+                for path in &paths {
+                    match mode {
+                        Some(m) => fs.chmod(path, m).await?,
+                        None => fs.rename(path, &join(&parent(path), &text)).await?,
+                    }
                 }
+                Ok::<_, shellglow_core::Error>(())
             },
             move |ui, r| {
                 if let Err(e) = r {
@@ -1269,6 +1487,9 @@ impl Ui {
                 });
             });
         }
+        if let TransferEvent::Changed(s) = e {
+            self.tell_failure(s);
+        }
         if let TransferEvent::Changed(s) = e
             && s.state == JobState::Completed
         {
@@ -1284,18 +1505,49 @@ impl Ui {
         // Waiting to close until the transfers are done.
         self.check_quit_wait();
     }
+    /// A transfer that failed is told once, when the Files page, where its row is red, isn't the one on screen.
+    fn tell_failure(&self, s: &JobStatus) {
+        if s.state != JobState::Failed {
+            self.state.borrow_mut().told_failed.remove(&s.id);
+            return;
+        }
+        if !self.state.borrow_mut().told_failed.insert(s.id) || self.main_api().get_page() == "files" {
+            return;
+        }
+        let why = s.error.clone().unwrap_or_default();
+        self.toast_with(
+            &self.say("transfer-failed", &file_name(&s.from), &why),
+            2,
+            &self.say("show-transfers", "", ""),
+            "transfers:show",
+        );
+    }
     pub fn refresh_jobs(&self) {
         self.refresh_job_rows();
-        let done = self.jobs_done();
+        let count = |f: fn(i32) -> bool| {
+            i32::try_from(self.job_rows.iter().filter(|r| f(r.state)).count()).unwrap_or(i32::MAX)
+        };
+        let (done, going, paused, failed) =
+            (count(|s| s == 1 || s == 5), count(|s| s == 0 || s == 4), count(|s| s == 3), count(|s| s == 2));
         self.each_window(|a| {
             if a.get_jobs_done() != done {
                 a.set_jobs_done(done);
             }
+            if a.get_jobs_going() != going {
+                a.set_jobs_going(going);
+            }
+            if a.get_jobs_paused() != paused {
+                a.set_jobs_paused(paused);
+            }
+            if a.get_jobs_failed() != failed {
+                a.set_jobs_failed(failed);
+            }
         });
     }
-    /// What "Clear completed" would take away: the rows that finished well.
+    /// What "Clear completed" would take away: the rows that finished well, or had nothing to copy.
     pub fn jobs_done(&self) -> i32 {
-        i32::try_from(self.job_rows.iter().filter(|r| r.state == 1).count()).unwrap_or(i32::MAX)
+        i32::try_from(self.job_rows.iter().filter(|r| r.state == 1 || r.state == 5).count())
+            .unwrap_or(i32::MAX)
     }
     fn refresh_job_rows(&self) {
         match self.core.transfers.changes_since(self.jobs_rev.get()) {
@@ -1360,7 +1612,7 @@ impl Ui {
             }
         }
     }
-    pub fn job(&self, id: i32, what: &str) {
+    pub fn job(self: &Rc<Self>, id: i32, what: &str) {
         let q = &self.core.transfers;
         // The list's own button, for no row in particular: failed and stopped transfers stay.
         if what == "clear-done" {
@@ -1379,9 +1631,15 @@ impl Ui {
             "pause" => q.pause(id),
             "resume" => q.resume(id),
             "retry" => q.retry(id),
+            // Waiting its turn: it goes before every other one that waits.
+            "first" => q.move_to(id, 0),
+            "anyway" => return self.ask_anyway(id),
+            // Put back after a restart: what it left half-written is dealt with first.
+            "cancel" if q.is_restored(id) => return self.stop_restored(id),
             "overwrite" => answer(ConflictPolicy::Overwrite, false),
             "overwrite-all" => answer(ConflictPolicy::Overwrite, true),
             "keep-both" => answer(ConflictPolicy::Rename, false),
+            "keep-both-all" => answer(ConflictPolicy::Rename, true),
             "skip" => answer(ConflictPolicy::Skip, false),
             "skip-all" => answer(ConflictPolicy::Skip, true),
             // Only this row. Gone already (a second click), or tried again meanwhile: the list shows how it is now.
@@ -1396,6 +1654,281 @@ impl Ui {
             self.toast_error(&e);
         }
         self.refresh_jobs();
+    }
+
+    /// What every transfer is asked at once, from the buttons over the list.
+    pub fn jobs_all(self: &Rc<Self>, what: &str) {
+        let q = self.core.transfers.clone();
+        match what {
+            "pause-all" => q.pause_all(),
+            "resume-all" => q.resume_all(),
+            "retry-failed" => {
+                // Those that failed and those that were stopped: each row of either has the same button.
+                let over: Vec<_> = q
+                    .jobs()
+                    .into_iter()
+                    .filter(|j| matches!(j.state, JobState::Failed | JobState::Cancelled))
+                    .map(|j| j.id)
+                    .collect();
+                q.retry_selected(&over);
+            }
+            "stop-all" => {
+                let (t, n, y) = (
+                    self.say("stop-all-title", "", ""),
+                    self.say("stop-all-note", "", ""),
+                    self.say("stop-all", "", ""),
+                );
+                return self.prompt(
+                    &t,
+                    &n,
+                    None,
+                    &y,
+                    true,
+                    Box::new(|ui, yes, _| {
+                        if !yes {
+                            return;
+                        }
+                        let q = ui.core.transfers.clone();
+                        for j in q.jobs().into_iter().filter(|j| !j.state.is_over()) {
+                            if q.is_restored(j.id) {
+                                ui.stop_restored(j.id);
+                            } else {
+                                // One that ended meanwhile is no problem.
+                                let _ = q.cancel(j.id);
+                            }
+                        }
+                        ui.refresh_jobs();
+                    }),
+                );
+            }
+            _ => return,
+        }
+        self.refresh_jobs();
+    }
+
+    /// Stops a transfer put back after a restart. Its places are opened to remove what it left half-written, only
+    /// what can be shown to be its own; when that can't be done the person is asked before the file is left behind.
+    fn stop_restored(self: &Rc<Self>, id: shellglow_core::transfer::queue::JobId) {
+        let q = self.core.transfers.clone();
+        self.spawn(async move { q.remove_restored_partials(id).await }, move |ui, r| match r {
+            Ok(removed) => {
+                let _ = ui.core.transfers.cancel(id);
+                if removed > 0 {
+                    ui.toast(&ui.say("half-removed", &removed.to_string(), ""), 0);
+                }
+                ui.refresh_jobs();
+            }
+            // Gone meanwhile: nothing left to stop.
+            Err(shellglow_core::Error::NotFound(_)) => ui.refresh_jobs(),
+            Err(e) => {
+                let why = ui.explain(&e);
+                let (t, n, y) = (
+                    ui.say("half-left-title", "", ""),
+                    ui.say("half-left-note", why.trim_end_matches('.'), ""),
+                    ui.say("half-left", "", ""),
+                );
+                ui.prompt(
+                    &t,
+                    &n,
+                    None,
+                    &y,
+                    true,
+                    Box::new(move |ui, yes, _| {
+                        if yes {
+                            if let Err(e) = ui.core.transfers.cancel(id) {
+                                ui.toast_error(&e);
+                            }
+                            ui.refresh_jobs();
+                        }
+                    }),
+                );
+            }
+        });
+    }
+
+    /// A transfer put back after a restart whose server or account is not the same any more goes on only when the
+    /// person says so, knowing which one changed.
+    fn ask_anyway(&self, id: shellglow_core::transfer::queue::JobId) {
+        let q = &self.core.transfers;
+        if !q.place_changed(id) {
+            return;
+        }
+        let why = q.status(id).ok().and_then(|s| s.error).unwrap_or_default();
+        let (t, n, y) = (
+            self.say("anyway-title", "", ""),
+            self.say("anyway-note", why.trim_end_matches('.'), ""),
+            self.say("anyway", "", ""),
+        );
+        self.prompt(
+            &t,
+            &n,
+            None,
+            &y,
+            true,
+            Box::new(move |ui, yes, _| {
+                if yes {
+                    if let Err(e) = ui.core.transfers.resume_anyway(id) {
+                        ui.toast_error(&e);
+                    }
+                    ui.refresh_jobs();
+                }
+            }),
+        );
+    }
+
+    // ---- transfer history ----
+
+    pub fn history_show(&self, open: bool) {
+        self.api().set_transfer_history_open(open);
+        if open {
+            self.history_load();
+        }
+    }
+    pub fn history_find(&self, text: &str) {
+        self.state.borrow_mut().history_find = text.to_string();
+        self.history_load();
+    }
+    /// Reads the finished transfers kept on this computer, away from the window's thread: the file may be busy.
+    pub fn history_load(&self) {
+        let q = self.core.transfers.clone();
+        let text = self.state.borrow().history_find.clone();
+        let kept = q.has_store();
+        let days = q.policy().history_days;
+        self.spawn(
+            async move {
+                let read = tokio::task::spawn_blocking(move || q.history(&text, 500)).await;
+                read.map_err(|e| shellglow_core::Error::Invalid(e.to_string())).and_then(|r| r)
+            },
+            move |ui, r| {
+                let found = match r {
+                    Ok(found) => found,
+                    Err(e) => return ui.toast_error(&e),
+                };
+                let filtered = !ui.state.borrow().history_find.is_empty();
+                let note = match () {
+                    _ if !kept => ui.say("history-unkept", "", ""),
+                    _ if days == 0 => ui.say("history-off", "", ""),
+                    _ if found.is_empty() && filtered => ui.say("history-none", "", ""),
+                    _ if found.is_empty() => ui.say("history-empty", "", ""),
+                    _ => String::new(),
+                };
+                let rows: Vec<crate::HistoryRow> = found.iter().map(|h| ui.history_row(h)).collect();
+                let a = ui.main_api();
+                a.set_transfer_history_note(note.into());
+                a.set_transfer_history(model(rows));
+            },
+        );
+    }
+    fn history_row(&self, h: &shellglow_core::transfer::queue::HistoryEntry) -> crate::HistoryRow {
+        let (state, word) = match h.state.as_str() {
+            "completed" => (1, "job-done"),
+            "skipped" => (5, "job-skipped"),
+            "cancelled" => (2, "job-cancelled"),
+            _ => (2, "job-failed"),
+        };
+        let mut parts = vec![self.say(word, "", ""), human(h.bytes as f64)];
+        if h.files > 1 {
+            parts.push(self.say("job-files", &h.files.to_string(), &(h.files + h.failed).to_string()));
+        }
+        parts.push(date(h.finished));
+        if let Some(e) = h.error.as_deref().filter(|e| !e.is_empty()) {
+            parts.push(e.to_string());
+        }
+        crate::HistoryRow {
+            title: route(
+                &file_name(&h.from),
+                &self.place_label(&h.from_label),
+                &self.place_label(&h.to_label),
+            )
+            .into(),
+            detail: parts.join("  ·  ").into(),
+            state,
+        }
+    }
+    /// Asks, then forgets the finished transfers kept on this computer, and nothing else.
+    pub fn history_clear(&self) {
+        let (t, n, y) = (
+            self.say("transfer-history-title", "", ""),
+            self.say("transfer-history-note", "", ""),
+            self.say("history-clear", "", ""),
+        );
+        self.prompt(
+            &t,
+            &n,
+            None,
+            &y,
+            true,
+            Box::new(|ui, yes, _| {
+                if !yes {
+                    return;
+                }
+                let q = ui.core.transfers.clone();
+                ui.spawn(
+                    async move {
+                        tokio::task::spawn_blocking(move || q.clear_history())
+                            .await
+                            .map_err(|e| shellglow_core::Error::Invalid(e.to_string()))
+                            .and_then(|r| r)
+                    },
+                    |ui, r| {
+                        match r {
+                            Ok(()) => ui.toast(&ui.say("transfer-history-cleared", "", ""), 0),
+                            Err(e) => ui.toast_error(&e),
+                        }
+                        ui.history_load();
+                    },
+                );
+            }),
+        );
+    }
+}
+
+/// Where a drop on a side of the Files page goes: that side's place, as it was reached, and the folder it showed
+/// when the files were let go.
+#[derive(Clone)]
+pub struct DropTarget {
+    which: i32,
+    host: Option<Id>,
+    fs: Arc<dyn FileSystem>,
+    folder: String,
+    label: String,
+}
+
+/// Files dropped where the side wasn't known, and where each side would copy them.
+pub struct DropOffer {
+    paths: Vec<std::path::PathBuf>,
+    targets: Vec<DropTarget>,
+}
+
+/// Whether a place has Unix permissions that can be changed, as far as is known: one that only trying tells is
+/// offered, and says so if it refuses.
+pub(crate) fn has_modes(fs: &dyn FileSystem) -> bool {
+    use shellglow_core::transfer::capability::{Capability, Support};
+    fs.capabilities().support(Capability::Permissions) != Support::No
+}
+
+/// Permissions as typed: three or four octal digits, such as 644 or 0755.
+pub(crate) fn parse_mode(text: &str) -> Option<u32> {
+    let t = text.trim();
+    ((3..=4).contains(&t.len()) && t.bytes().all(|b| (b'0'..=b'7').contains(&b)))
+        .then(|| u32::from_str_radix(t, 8).ok())
+        .flatten()
+        .filter(|m| *m <= 0o7777)
+}
+
+/// What the permissions box starts with for these entries: their permissions when they all have the same ones
+/// (only the permission bits, never the kind of file), otherwise nothing.
+pub(crate) fn mode_start(modes: &[Option<u32>]) -> String {
+    let bits: Vec<Option<u32>> = modes.iter().map(|m| m.map(|m| m & 0o7777)).collect();
+    match bits.first().copied().flatten() {
+        Some(first) if bits.iter().all(|m| *m == Some(first)) => {
+            if first > 0o777 {
+                format!("{first:04o}")
+            } else {
+                format!("{first:03o}")
+            }
+        }
+        _ => String::new(),
     }
 }
 
@@ -1449,7 +1982,12 @@ fn name_refused() -> String {
     plain(&shellglow_core::Error::Invalid("that name isn't allowed".into()))
 }
 impl Ui {
-    /// The question a transfer waits with, in words, and which answers it has (see `JobRow`).
+    /// The window the Files page is in.
+    fn main_api(&self) -> crate::Api<'_> {
+        slint::ComponentHandle::global::<crate::Api>(&self.app)
+    }
+    /// The question a transfer waits with, in words, and which answers it has (see `JobRow`). A file in the way is
+    /// named with the folder it is in, and both versions are described, so neither is replaced blind.
     fn question(&self, j: &JobStatus) -> Option<(String, i32)> {
         let name = |path: &str| path.trim_end_matches('/').rsplit('/').next().unwrap_or_default().to_string();
         Some(match j.asks.as_deref()? {
@@ -1461,7 +1999,8 @@ impl Ui {
                     (EntryKind::Folder, _) => ("clash-for-folder", 2),
                     _ => ("clash-file", 1),
                 };
-                (self.say(id, &folder, &name(&c.to)), asks)
+                let versions = self.say("clash-versions", &self.version(&c.new), &self.version(&c.existing));
+                (format!("{}\n{versions}", self.say(id, &folder, &name(&c.to))), asks)
             }
             Asked::Resume(q) => {
                 let id = match q.problem {
@@ -1477,57 +2016,179 @@ impl Ui {
     fn place_label(&self, label: &str) -> String {
         if label == "This computer" { self.say("local", "", "") } else { label.into() }
     }
-    fn job_row(&self, j: &JobStatus) -> JobRow {
-        let mut row = format_job_row(j, &self.place_label(&j.to_label));
-        row.many = j.files_total > 1;
-        if let Some((words, asks)) = self.question(j) {
-            (row.detail, row.asks) = (words.into(), asks);
-        } else if j.state == JobState::Skipped && j.error.is_none() {
-            row.detail = self.say("left-out", "", "").into();
-        } else if let (Some(why), Some(_)) = (&j.error, j.next_try) {
-            row.detail = self.say("trying-again", why.trim_end_matches('.'), "").into();
+    /// One version of a file in the way: its size and when it changed, or that it is a folder.
+    fn version(&self, e: &shellglow_core::fs::Entry) -> String {
+        if e.kind == EntryKind::Folder {
+            return self.say("clash-a-folder", "", "");
         }
-        row
+        match e.modified {
+            Some(t) => format!("{}, {}", human(e.size as f64), date(t)),
+            None => human(e.size as f64),
+        }
+    }
+    /// The state of a transfer in a word or two, never only as a colour.
+    fn job_status(&self, j: &JobStatus) -> String {
+        let id = match j.state {
+            JobState::Queued => "job-queued",
+            JobState::Preparing => "job-preparing",
+            JobState::Running => "job-running",
+            JobState::Verifying => "job-verifying",
+            JobState::Finalising => "job-finalising",
+            JobState::Paused => "job-paused",
+            JobState::Interrupted => "job-interrupted",
+            JobState::AwaitingAuthentication => "job-sign-in",
+            JobState::AwaitingConflictResolution => "job-asks",
+            JobState::AwaitingPolicyApproval => "job-held",
+            JobState::Completed => "job-done",
+            JobState::Skipped => "job-skipped",
+            JobState::Failed => "job-failed",
+            JobState::Cancelled => "job-cancelled",
+        };
+        self.say(id, "", "")
+    }
+    /// How far it got: bytes of how many (when that is known), how fast, how long still, and how many files.
+    fn job_progress(&self, j: &JobStatus, moving: bool) -> String {
+        let mut parts = Vec::new();
+        if j.total_bytes > 0 {
+            parts.push(format!("{} / {}", human(j.bytes as f64), human(j.total_bytes as f64)));
+        } else if j.bytes > 0 {
+            parts.push(human(j.bytes as f64));
+        }
+        if moving && j.speed > 0 {
+            parts.push(format!("{}/s", human(j.speed as f64)));
+            if let Some(eta) = j.eta.filter(|_| j.total_bytes > 0) {
+                parts.push(self.say("job-left", &span(eta), ""));
+            }
+        }
+        if j.files_total > 1 {
+            parts.push(self.say("job-files", &j.files_done.to_string(), &j.files_total.to_string()));
+        }
+        parts.join("  ·  ")
+    }
+    /// How the copies were checked, when they were: a failed check is never hidden behind a success.
+    fn job_checks(&self, j: &JobStatus) -> Vec<String> {
+        let v = &j.verification;
+        let mut out = Vec::new();
+        if v.failed > 0 {
+            out.push(self.say("job-check-failed", &v.failed.to_string(), ""));
+        }
+        if v.unsupported + v.inconclusive > 0 {
+            out.push(self.say("job-not-checked", &(v.unsupported + v.inconclusive).to_string(), ""));
+        }
+        if v.verified > 0 && v.failed == 0 {
+            out.push(self.say("job-checked", "", ""));
+        } else if v.size_only > 0 && v.failed == 0 {
+            out.push(self.say("job-size-checked", "", ""));
+        }
+        out
+    }
+    pub(crate) fn job_row(&self, j: &JobStatus) -> JobRow {
+        let q = &self.core.transfers;
+        let state = row_state(j.state);
+        let anyway = j.state == JobState::Interrupted && q.place_changed(j.id);
+        let error = j.error.clone().filter(|e| !e.is_empty());
+        let (detail, asks) = if let Some((words, asks)) = self.question(j) {
+            (words, asks)
+        } else {
+            let detail = match j.state {
+                JobState::Queued => match (&error, j.next_try) {
+                    (Some(why), Some(wait)) => {
+                        self.say("trying-again-in", why.trim_end_matches('.'), &span(wait))
+                    }
+                    (Some(why), None) => why.clone(),
+                    _ => self.job_progress(j, false),
+                },
+                JobState::Preparing | JobState::Running | JobState::Verifying | JobState::Finalising => {
+                    self.job_progress(j, true)
+                }
+                JobState::Paused => self.job_progress(j, false),
+                JobState::Interrupted if anyway => {
+                    format!("{} {}", error.clone().unwrap_or_default(), self.say("job-changed-place", "", ""))
+                }
+                JobState::Interrupted => error.clone().unwrap_or_else(|| self.say("job-go-on", "", "")),
+                JobState::Completed => {
+                    let mut parts = vec![human(j.total_bytes as f64)];
+                    if j.files_total > 1 || j.files_skipped > 0 {
+                        parts.push(self.say(
+                            "job-files",
+                            &j.files_done.to_string(),
+                            &j.files_total.to_string(),
+                        ));
+                    }
+                    parts.extend(self.job_checks(j));
+                    parts.join("  ·  ")
+                }
+                JobState::Failed => {
+                    let mut parts: Vec<String> = error.clone().into_iter().collect();
+                    parts.extend(self.job_checks(j).into_iter().filter(|_| j.verification.failed > 0));
+                    parts.join("  ·  ")
+                }
+                _ => error.clone().unwrap_or_default(),
+            };
+            (detail, 0)
+        };
+        let part = match j.state {
+            JobState::Completed => 1.0,
+            // Nothing was copied: an empty bar, not a full green one.
+            JobState::Skipped => 0.0,
+            _ if j.total_bytes == 0 => 0.0,
+            _ => (j.bytes as f64 / j.total_bytes as f64).clamp(0.0, 1.0) as f32,
+        };
+        JobRow {
+            id: crate::ui::small(j.id).unwrap_or(-1),
+            title: route(
+                &file_name(&j.from),
+                &self.place_label(&j.from_label),
+                &self.place_label(&j.to_label),
+            )
+            .into(),
+            status: self.job_status(j).into(),
+            detail: detail.into(),
+            part,
+            state,
+            asks,
+            many: j.files_total > 1,
+            waiting: j.state == JobState::Queued && j.next_try.is_none(),
+            anyway,
+        }
     }
 }
-fn format_job_row(j: &JobStatus, to_label: &str) -> JobRow {
-    let part = if j.total_bytes == 0 { 0.0 } else { j.bytes as f32 / j.total_bytes as f32 };
-    let state = match j.state {
+
+/// The row of a transfer's state, as `JobRow` says.
+fn row_state(s: JobState) -> i32 {
+    match s {
         JobState::Queued
         | JobState::Preparing
         | JobState::Running
         | JobState::Verifying
         | JobState::Finalising
         | JobState::AwaitingPolicyApproval => 0,
-        JobState::Completed | JobState::Skipped => 1,
+        JobState::Completed => 1,
+        JobState::Skipped => 5,
         JobState::Failed | JobState::Cancelled => 2,
         JobState::Paused | JobState::Interrupted | JobState::AwaitingAuthentication => 3,
         JobState::AwaitingConflictResolution => 4,
-    };
-    let detail = match (&j.error, state) {
-        (Some(e), 2 | 3) => e.clone(),
-        (Some(e), 1) if j.state == JobState::Skipped => e.clone(),
-        (Some(e), 0) if j.state == JobState::AwaitingPolicyApproval => e.clone(),
-        (_, 0) => {
-            let eta = j.eta.map(|e| format!("  ·  {} s", e.as_secs())).unwrap_or_default();
-            format!(
-                "{} / {}  ·  {}/s{eta}",
-                human(j.bytes as f64),
-                human(j.total_bytes as f64),
-                human(j.speed as f64)
-            )
-        }
-        _ => format!("{}  ·  {}/{}", human(j.total_bytes as f64), j.files_done, j.files_total),
-    };
-    let name = j.from.rsplit('/').next().unwrap_or("");
-    JobRow {
-        id: crate::ui::small(j.id).unwrap_or(-1),
-        title: format!("{name}  →  {to_label}").into(),
-        detail: detail.into(),
-        part: if state == 1 { 1.0 } else { part },
-        state,
-        asks: 0,
-        many: false,
+    }
+}
+
+/// The last part of a path.
+fn file_name(path: &str) -> String {
+    path.trim_end_matches('/').rsplit('/').next().unwrap_or_default().to_string()
+}
+
+/// What a transfer copies, from where to where.
+fn route(name: &str, from: &str, to: &str) -> String {
+    format!("{name}   {from}  →  {to}")
+}
+
+/// A time to wait, as people say it: seconds under a minute, minutes under an hour, then hours and minutes.
+pub(crate) fn span(d: std::time::Duration) -> String {
+    let s = d.as_secs();
+    match s {
+        0..60 => format!("{} s", s.max(1)),
+        60..3600 => format!("{} min", (s + 30) / 60),
+        3600..360_000 => format!("{} h {:02} min", s / 3600, (s % 3600) / 60),
+        _ => "> 99 h".into(),
     }
 }
 

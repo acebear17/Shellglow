@@ -109,6 +109,9 @@ pub enum Event {
     /// `true`: changes to the transfers wait to be written to the queue's file (a full disk). They are tried
     /// again; `false` once all of them are there.
     TransfersUnsaved(bool),
+    /// Transfers that were not over when Shellglow last closed came back, this many. They wait, interrupted or
+    /// paused, until a person goes on with them.
+    TransfersRestored(usize),
     /// External editing sessions changed (e.g. recovered at startup).
     Edits,
 }

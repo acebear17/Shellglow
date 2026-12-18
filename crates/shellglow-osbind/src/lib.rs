@@ -23,6 +23,7 @@
 //! - On Windows, [`on_setup`] and [`reopen_after_setup`]: an installer closes Shellglow when nothing would be lost, and
 //!   Windows opens it again (ADR 0034).
 //! - [`system_looks`]: whether the person asked the whole system for less motion and nothing see-through.
+//! - [`pointer_on_screen`]: where the pointer is while files from another program are dragged over a window.
 //! - [`ContainedProgram`] on Windows and [`contained_start`] on Linux: the process a script runs in, shut in by
 //!   the system (ADR 0056).
 #![deny(unsafe_op_in_unsafe_fn, clippy::undocumented_unsafe_blocks)]
@@ -34,6 +35,7 @@ mod linux;
 #[cfg(target_os = "linux")]
 mod linux_contain;
 mod looks;
+mod pointer;
 #[cfg(unix)]
 mod unix_group;
 #[cfg(unix)]
@@ -55,6 +57,7 @@ pub use linux::portal_picks_files;
 #[cfg(target_os = "linux")]
 pub use linux_contain::contained_start;
 pub use looks::{SystemLooks, system_looks};
+pub use pointer::pointer_on_screen;
 #[cfg(unix)]
 pub use unix_group::{effective_uid, own_session, own_session_outliving, stop_group};
 #[cfg(unix)]

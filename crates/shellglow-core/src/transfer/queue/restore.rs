@@ -31,6 +31,9 @@ pub struct Restored {
     opening: bool,
     /// Places that are not the same ones are taken as they are: a person said so.
     trust: bool,
+    /// Its places opened last time, but one of them is not the server or account the job was made for: going on
+    /// needs a person to say so ([`TransferQueue::resume_anyway`]).
+    changed: bool,
 }
 
 /// What came back from disk.
@@ -232,7 +235,8 @@ pub(super) fn restore(
         let paused = saved.state == JobState::Paused.name();
         let spec = saved.spec.clone();
         let state = if paused { JobState::Paused } else { JobState::Interrupted };
-        lock(&inner.restored).insert(id, Restored { saved, state, why: None, opening: false, trust: false });
+        lock(&inner.restored)
+            .insert(id, Restored { saved, state, why: None, opening: false, trust: false, changed: false });
         change(inner, id, |_| {});
         if let Some(s) = status(inner, id) {
             audit(inner, &spec, &s, AuditAction::Restored);
@@ -257,6 +261,7 @@ pub(super) fn go_on(queue: &TransferQueue, id: JobId, trust: bool) -> bool {
         r.state = JobState::Interrupted;
         r.why = None;
         r.trust |= trust;
+        r.changed = false;
         opening = std::mem::replace(&mut r.opening, true);
     });
     if !here || opening {
@@ -269,9 +274,10 @@ pub(super) fn go_on(queue: &TransferQueue, id: JobId, trust: bool) -> bool {
             let asked = lock(&queue.inner.restored).get(&id).map(|r| (r.saved.spec.clone(), r.trust));
             // Cancelled meanwhile.
             let Some((spec, trust)) = asked else { return };
-            let why = match open(&queue.inner, &spec, trust).await {
+            let (why, changed) = match open(&queue.inner, &spec, trust).await {
                 Ok((from, to)) => return hand_over(&queue, id, from, to),
-                Err(e) => e,
+                Err(Opened::Changed(e)) => (e, true),
+                Err(Opened::Failed(e)) => (e, false),
             };
             let mut once_more = false;
             change(&queue.inner, id, |r| {
@@ -285,6 +291,7 @@ pub(super) fn go_on(queue: &TransferQueue, id: JobId, trust: bool) -> bool {
                     };
                 }
                 r.why = (!once_more).then(|| words::plain(&why));
+                r.changed = changed && !once_more;
                 if !once_more {
                     r.trust = false;
                 }
@@ -299,17 +306,34 @@ pub(super) fn go_on(queue: &TransferQueue, id: JobId, trust: bool) -> bool {
 
 type Places = (Arc<dyn FileSystem>, Arc<dyn FileSystem>);
 
-async fn open(inner: &Inner, spec: &Spec, trust: bool) -> Result<Places> {
-    let resolver =
-        inner.resolver.get().ok_or_else(|| Error::Invalid(say("nothing can open its places again")))?;
-    let from = resolver.resolve(&spec.from).await?;
-    let to = resolver.resolve(&spec.to).await?;
+/// Why a job's places could not be taken.
+enum Opened {
+    /// They opened, but one is not the server or account the job was made for.
+    Changed(Error),
+    Failed(Error),
+}
+
+impl From<Opened> for Error {
+    fn from(o: Opened) -> Self {
+        match o {
+            Opened::Changed(e) | Opened::Failed(e) => e,
+        }
+    }
+}
+
+async fn open(inner: &Inner, spec: &Spec, trust: bool) -> std::result::Result<Places, Opened> {
+    let resolver = inner
+        .resolver
+        .get()
+        .ok_or_else(|| Opened::Failed(Error::Invalid(say("nothing can open its places again"))))?;
+    let from = resolver.resolve(&spec.from).await.map_err(Opened::Failed)?;
+    let to = resolver.resolve(&spec.to).await.map_err(Opened::Failed)?;
     for (fs, place) in [(&from, &spec.from), (&to, &spec.to)] {
         if !trust && fs.identity() != place.identity {
-            return Err(Error::Invalid(fill(
+            return Err(Opened::Changed(Error::Invalid(fill(
                 "{} is not the same server or account as when this transfer was made",
                 &[&place.label],
-            )));
+            ))));
         }
     }
     Ok((from, to))
@@ -424,6 +448,17 @@ fn to_job(
 }
 
 impl TransferQueue {
+    /// Whether the job came back from before a restart and waits for its places to be opened again.
+    pub fn is_restored(&self, id: JobId) -> bool {
+        lock(&self.inner.restored).contains_key(&id)
+    }
+
+    /// Whether the job came back from before a restart and one of its places is no longer the server or account
+    /// it was made for. Only a person can let it go on then ([`TransferQueue::resume_anyway`]).
+    pub fn place_changed(&self, id: JobId) -> bool {
+        lock(&self.inner.restored).get(&id).is_some_and(|r| r.changed)
+    }
+
     /// Removes the hidden unfinished files a job from before the restart left at its destination, once its
     /// places open and are the same ones. Files that are whole stay, and so do those that can't be shown to be from
     /// this job.

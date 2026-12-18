@@ -205,8 +205,16 @@ Le comportement du navigateur de fichiers et des transferts. Voir aussi [Fichier
 - **Confirmer avant d'écraser** : demande confirmation avant de remplacer un fichier qui existe déjà. Activé par défaut.
 - **Afficher les fichiers cachés** : affiche les fichiers cachés dans le navigateur de fichiers. Désactivé par défaut.
 - **Suivre le dossier du terminal** : amène le navigateur de fichiers dans le dossier où se trouve le terminal. Activé par défaut.
+- **Conserver les transferts entre les redémarrages** : conserve les transferts inachevés pour qu'ils puissent reprendre au prochain démarrage de Shellglow. Activé par défaut. Les mots de passe ne sont jamais conservés.
+- **Jours de conservation de l'historique des transferts** : combien de temps les transferts terminés restent dans l'[historique des transferts](#files-transfers), de 0 à 3650. La valeur par défaut est 30 ; 0 n'en garde aucun.
+- **Transferts simultanés par serveur** : combien de fichiers sont envoyés en même temps avec un même serveur. 0, la valeur par défaut, signifie que seul **Transferts simultanés** les limite.
+- **Limite de vitesse pour tous les transferts**, **des envois**, **des téléchargements** et **par serveur**, en Kio par seconde : le maximum que ces transferts peuvent utiliser ensemble. 0, la valeur par défaut, signifie aucune limite.
+- **Vérifier les fichiers copiés** : comment chaque fichier copié est vérifié. **Seulement sur demande** ne vérifie rien de lui-même. **Quand le serveur le permet** relit chaque copie et la compare quand l'emplacement le peut. **Toujours** le fait pour chaque fichier, et un fichier qui ne peut pas être vérifié compte comme un échec.
+- **Nouvelles tentatives automatiques** : combien de fois un transfert qui a échoué à cause de la connexion est réessayé tout seul, en attendant plus longtemps à chaque fois, de 0 à 20. La valeur par défaut est 3.
 
-@index: transfert de fichiers; transferts simultanés; écraser; fichiers cachés; SFTP
+Les changements s'appliquent tout de suite à ce qui attend et à ce qui est en cours : les limites dès le morceau suivant, la vérification dès le fichier suivant et les nouvelles tentatives dès l'échec suivant. Un transfert qui copie déjà un fichier termine ce fichier comme il l'a commencé. Une valeur fixée par votre organisation est affichée verrouillée.
+
+@index: transfert de fichiers; transferts simultanés; écraser; fichiers cachés; SFTP; conserver les transferts; historique des transferts; limite de vitesse; bande passante; vérification; nouvelles tentatives
 
 ## Redirection de ports {#settings-port-forwarding}
 

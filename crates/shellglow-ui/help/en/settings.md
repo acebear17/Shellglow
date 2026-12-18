@@ -205,8 +205,16 @@ How the file browser and transfers behave. See also [Files](#files).
 - **Confirm before overwriting**: asks before replacing a file that already exists. On by default.
 - **Show hidden files**: shows hidden files in the file browser. Off by default.
 - **Follow the terminal folder**: moves the file browser to the folder the terminal is in. On by default.
+- **Keep transfers across restarts**: keeps unfinished transfers so they can go on the next time Shellglow starts. On by default. Passwords are never kept.
+- **Days to keep the transfer history**: how long finished transfers stay in the [transfer history](#files-transfers), from 0 to 3650. The default is 30; 0 keeps none.
+- **Parallel transfers for each server**: how many files are sent at the same time with one server. 0, the default, means only **Parallel transfers** limits them.
+- **Speed limit for all transfers**, **for uploads**, **for downloads** and **for each server**, in KiB per second: the most those transfers may use together. 0, the default, means no limit.
+- **Check copied files**: how each copied file is checked. **Only when asked** checks nothing by itself. **When the server allows it** reads each copy back and compares it when the place can. **Always** does that for every file, and a file that can't be checked counts as failed.
+- **Automatic retries**: how many times a transfer that failed because of the connection is tried again by itself, waiting longer each time, from 0 to 20. The default is 3.
 
-@index: file transfer; parallel transfers; overwrite; hidden files; SFTP
+Changes apply at once to what is waiting and going on: limits from the next piece, checking from the next file and retries from the next failure. A transfer already copying a file finishes that file as it started it. A value your organisation sets is shown locked.
+
+@index: file transfer; parallel transfers; overwrite; hidden files; SFTP; keep transfers; transfer history; speed limit; bandwidth; verification; retries
 
 ## Port forwarding {#settings-port-forwarding}
 

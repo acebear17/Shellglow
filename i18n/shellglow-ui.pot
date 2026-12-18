@@ -12960,3 +12960,464 @@ msgstr ""
 msgctxt "HostSheet"
 msgid "Clipboard"
 msgstr ""
+
+#: ui\api.slint:1664
+msgctxt "Words"
+msgid "{}. Trying again in {}."
+msgstr ""
+
+#: ui\api.slint:1665
+msgctxt "Words"
+msgid "Waiting its turn"
+msgstr ""
+
+#: ui\api.slint:1666
+msgctxt "Words"
+msgid "Looking at what to copy"
+msgstr ""
+
+#: ui\api.slint:1667
+msgctxt "Words"
+msgid "Copying"
+msgstr ""
+
+#: ui\api.slint:1668
+msgctxt "Words"
+msgid "Checking the copy"
+msgstr ""
+
+#: ui\api.slint:1669
+msgctxt "Words"
+msgid "Putting the files in place"
+msgstr ""
+
+#: ui\api.slint:1670
+msgctxt "Words"
+msgid "Paused"
+msgstr ""
+
+#: ui\api.slint:1671
+msgctxt "Words"
+msgid "Interrupted"
+msgstr ""
+
+#: ui\api.slint:1672
+msgctxt "Words"
+msgid "Waiting for you to sign in"
+msgstr ""
+
+#: ui\api.slint:1673
+msgctxt "Words"
+msgid "Held by your organisation's policy"
+msgstr ""
+
+#: ui\api.slint:1674
+msgctxt "Words"
+msgid "Needs your answer"
+msgstr ""
+
+#: ui\api.slint:1679
+msgctxt "Words"
+msgid "{} left"
+msgstr ""
+
+#: ui\api.slint:1680
+msgctxt "Words"
+msgid "{} of {} files"
+msgstr ""
+
+#: ui\api.slint:1681
+msgctxt "Words"
+msgid "Press Go on to continue from where it stopped."
+msgstr ""
+
+#: ui\api.slint:1682
+msgctxt "Words"
+msgid "Checked: the copy is the same (SHA-256)"
+msgstr ""
+
+#: ui\api.slint:1683
+msgctxt "Words"
+msgid "Size checked"
+msgstr ""
+
+#: ui\api.slint:1684
+msgctxt "Words"
+msgid "{} didn't match when checked"
+msgstr ""
+
+#: ui\api.slint:1685
+msgctxt "Words"
+msgid "{} couldn't be checked"
+msgstr ""
+
+#: ui\api.slint:1686
+msgctxt "Words"
+msgid "Go on anyway only if you know why the server changed."
+msgstr ""
+
+#: ui\api.slint:1687
+msgctxt "Words"
+msgid "This one: {}. Already there: {}."
+msgstr ""
+
+#: ui\api.slint:1688
+msgctxt "Words"
+msgid "a folder"
+msgstr ""
+
+#: ui\api.slint:1689
+msgctxt "Words"
+msgid "Copying {} failed: {}"
+msgstr ""
+
+#: ui\api.slint:1690
+msgctxt "Words"
+msgid ""
+"{n} transfer didn't finish before Shellglow closed. It waits on the Files "
+"page."
+msgid_plural ""
+"{n} transfers didn't finish before Shellglow closed. They wait on the Files "
+"page."
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui\api.slint:1691
+msgctxt "Words"
+msgid "Show"
+msgstr ""
+
+#: ui\api.slint:1692
+msgctxt "Words"
+msgid "Stop every transfer?"
+msgstr ""
+
+#: ui\api.slint:1693
+msgctxt "Words"
+msgid ""
+"Files that are only partly copied are removed. Files already copied stay."
+msgstr ""
+
+#: ui\api.slint:1694
+msgctxt "Words"
+msgid "Stop all"
+msgstr ""
+
+#: ui\api.slint:1695
+msgctxt "Words"
+msgid "Go on with this transfer anyway?"
+msgstr ""
+
+#: ui\api.slint:1696
+msgctxt "Words"
+msgid "{}. Going on copies to or from it as it is now."
+msgstr ""
+
+#: ui\api.slint:1697
+msgctxt "Words"
+msgid "Go on anyway"
+msgstr ""
+
+#: ui\api.slint:1698
+msgctxt "Words"
+msgid "Stop without removing the unfinished file?"
+msgstr ""
+
+#: ui\api.slint:1699
+msgctxt "Words"
+msgid ""
+"What this transfer left unfinished couldn't be removed: {}. Stopping it "
+"leaves that file where it is."
+msgstr ""
+
+#: ui\api.slint:1700
+msgctxt "Words"
+msgid "Stop anyway"
+msgstr ""
+
+#: ui\api.slint:1701
+msgctxt "Words"
+msgid "Stopped. Unfinished files removed: {}"
+msgstr ""
+
+#: ui\api.slint:1702
+msgctxt "Words"
+msgid "Clear the transfer history?"
+msgstr ""
+
+#: ui\api.slint:1703
+msgctxt "Words"
+msgid ""
+"Shellglow forgets the finished transfers it keeps: their places, paths and "
+"sizes. The files stay, and nothing going on or waiting is stopped."
+msgstr ""
+
+#: ui\api.slint:1704
+msgctxt "Words"
+msgid "Transfer history cleared"
+msgstr ""
+
+#: ui\api.slint:1705
+msgctxt "Words"
+msgid "No finished transfers are kept yet."
+msgstr ""
+
+#: ui\api.slint:1706
+msgctxt "Words"
+msgid ""
+"Finished transfers aren't kept: Settings > File transfer says to keep them "
+"for 0 days."
+msgstr ""
+
+#: ui\api.slint:1707
+msgctxt "Words"
+msgid "Transfers aren't kept on this computer, so there is no history."
+msgstr ""
+
+#: ui\api.slint:1708
+msgctxt "Words"
+msgid "No finished transfer matches."
+msgstr ""
+
+#: ui\api.slint:1709
+msgctxt "Words"
+msgid "Left: {}"
+msgstr ""
+
+#: ui\api.slint:1710
+msgctxt "Words"
+msgid "Right: {}"
+msgstr ""
+
+#: ui\api.slint:1711
+msgctxt "Words"
+msgid "Open a folder on that side first, then drop files on it."
+msgstr ""
+
+#: ui\api.slint:1712
+msgctxt "Words"
+msgid "{} is still opening its folder. Drop the files again once it shows."
+msgstr ""
+
+#: ui\api.slint:1713
+msgctxt "Words"
+msgid ""
+"That side shows another folder now, so nothing was copied. Drop the files "
+"again."
+msgstr ""
+
+#: ui\api.slint:1714
+msgctxt "Words"
+msgid "{n} transfer that can't go on after a restart"
+msgid_plural "{n} transfers that can't go on after a restart"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui\api.slint:1715
+msgctxt "Words"
+msgid "Permissions of {} items"
+msgstr ""
+
+#: ui\api.slint:1716
+msgctxt "Words"
+msgid "Permissions are three or four digits from 0 to 7, such as 644 or 0755"
+msgstr ""
+
+#: ui\files.slint:182
+msgctxt "Side"
+msgid "Drop to copy into {}"
+msgstr ""
+
+#: ui\files.slint:216
+msgctxt "JobList"
+msgid "Transfers"
+msgstr ""
+
+#: ui\files.slint:217
+msgctxt "JobList"
+msgid "Pause all"
+msgstr ""
+
+#: ui\files.slint:218
+msgctxt "JobList"
+msgid "Go on with all"
+msgstr ""
+
+#: ui\files.slint:219
+msgctxt "JobList"
+msgid "Try all again"
+msgstr ""
+
+#: ui\files.slint:220
+msgctxt "JobList"
+msgid "Stop all"
+msgstr ""
+
+#: ui\files.slint:222
+msgctxt "JobList"
+msgid "History"
+msgstr ""
+
+#: ui\files.slint:268
+msgctxt "JobList"
+msgid "Start next"
+msgstr ""
+
+#: ui\files.slint:270
+msgctxt "JobList"
+msgid "Go on anyway…"
+msgstr ""
+
+#: ui\files.slint:293
+msgctxt "JobList"
+msgid "Keep both for all"
+msgstr ""
+
+#: ui\files.slint:372
+msgctxt "History"
+msgid "Transfer history"
+msgstr ""
+
+#: ui\files.slint:373
+msgctxt "History"
+msgid "Filter"
+msgstr ""
+
+#: ui\files.slint:374
+msgctxt "History"
+msgid "Clear history"
+msgstr ""
+
+#: ui\files.slint:375
+msgctxt "History"
+msgid "Close history"
+msgstr ""
+
+#: ui\files.slint:410
+msgctxt "FilesPage"
+msgid "Drop the files, then choose which side to copy them to."
+msgstr ""
+
+#: ui\files.slint:439
+msgctxt "FilesPage"
+msgid "Transfer history"
+msgstr ""
+
+#: ui\setting-words.slint:191
+msgctxt "SettingWords"
+msgid "Keep transfers across restarts"
+msgstr ""
+
+#: ui\setting-words.slint:192
+msgctxt "SettingWords"
+msgid ""
+"Keeps the transfer queue on this computer so unfinished transfers can go on "
+"after Shellglow restarts. Passwords are never kept."
+msgstr ""
+
+#: ui\setting-words.slint:193
+msgctxt "SettingWords"
+msgid "Days to keep the transfer history"
+msgstr ""
+
+#: ui\setting-words.slint:194
+msgctxt "SettingWords"
+msgid "How long finished transfers stay in the history. 0 keeps none."
+msgstr ""
+
+#: ui\setting-words.slint:195
+msgctxt "SettingWords"
+msgid "Parallel transfers for each server"
+msgstr ""
+
+#: ui\setting-words.slint:196
+msgctxt "SettingWords"
+msgid ""
+"How many files are transferred at the same time with one server. 0 means no "
+"limit of its own."
+msgstr ""
+
+#: ui\setting-words.slint:197
+msgctxt "SettingWords"
+msgid "Speed limit for all transfers (KiB/s)"
+msgstr ""
+
+#: ui\setting-words.slint:198
+msgctxt "SettingWords"
+msgid "The most all transfers together may use. 0 means no limit."
+msgstr ""
+
+#: ui\setting-words.slint:199
+msgctxt "SettingWords"
+msgid "Speed limit for uploads (KiB/s)"
+msgstr ""
+
+#: ui\setting-words.slint:200
+msgctxt "SettingWords"
+msgid "The most all uploads together may use. 0 means no limit."
+msgstr ""
+
+#: ui\setting-words.slint:201
+msgctxt "SettingWords"
+msgid "Speed limit for downloads (KiB/s)"
+msgstr ""
+
+#: ui\setting-words.slint:202
+msgctxt "SettingWords"
+msgid "The most all downloads together may use. 0 means no limit."
+msgstr ""
+
+#: ui\setting-words.slint:203
+msgctxt "SettingWords"
+msgid "Speed limit for each server (KiB/s)"
+msgstr ""
+
+#: ui\setting-words.slint:204
+msgctxt "SettingWords"
+msgid ""
+"The most the transfers with one server may use together. 0 means no limit."
+msgstr ""
+
+#: ui\setting-words.slint:205
+msgctxt "SettingWords"
+msgid "Check copied files"
+msgstr ""
+
+#: ui\setting-words.slint:206
+msgctxt "SettingWords"
+msgid ""
+"The least checking every copied file gets. Always reads each copy back and "
+"compares its SHA-256; a file that cannot be checked counts as failed."
+msgstr ""
+
+#: ui\setting-words.slint:207
+msgctxt "SettingWords"
+msgid "Only when asked"
+msgstr ""
+
+#: ui\setting-words.slint:208
+msgctxt "SettingWords"
+msgid "When the server allows it"
+msgstr ""
+
+#: ui\setting-words.slint:210
+msgctxt "SettingWords"
+msgid "Automatic retries"
+msgstr ""
+
+#: ui\setting-words.slint:211
+msgctxt "SettingWords"
+msgid ""
+"How many times a transfer that failed because of the connection is tried "
+"again, waiting longer each time. 0 never retries."
+msgstr ""
+
+#: ui\api.slint:1675
+msgctxt "Words"
+msgid "Finished"
+msgstr ""
+
+#: ui\api.slint:1678
+msgctxt "Words"
+msgid "Stopped before the end"
+msgstr ""

@@ -287,8 +287,10 @@ fn run(cli: &Cli, started: Instant, only: Option<&Only>) -> Result<(), Fail> {
         }
     });
     ui.refresh_edits();
-    // Once somebody listens to what it puts back.
-    core.keep_transfers_soon();
+    // Once somebody listens to what it puts back. A picture keeps none: its folder is shared by every picture taken.
+    if cli.screenshot.is_none() {
+        core.keep_transfers_soon();
+    }
     let blink = slint::Timer::default();
     blink.start(slint::TimerMode::Repeated, Duration::from_millis(530), || {
         with_ui(|ui| {
@@ -510,10 +512,8 @@ fn watch_window(window: &slint::Window, win: u32) {
             WindowEvent::KeyboardInput { .. } | WindowEvent::MouseWheel { .. } => {
                 with_ui(|ui| ui.core.secrets.touch());
             }
-            WindowEvent::HoveredFile(_) => with_ui(|ui| ui.within(win, || ui.api().set_dropping(true))),
-            WindowEvent::HoveredFileCancelled => {
-                with_ui(|ui| ui.within(win, || ui.api().set_dropping(false)))
-            }
+            WindowEvent::HoveredFile(_) => with_ui(|ui| ui.within(win, || ui.drag_over())),
+            WindowEvent::HoveredFileCancelled => with_ui(|ui| ui.within(win, || ui.drag_left())),
             WindowEvent::DroppedFile(p) => {
                 let p = p.clone();
                 let _ = slint::invoke_from_event_loop(move || {
@@ -1030,6 +1030,10 @@ fn wire(a: Api<'_>, win: u32) {
         on_file_sort => |ui, l, i| ui.file_sort(ui.which(l), i);
         on_file_place => |ui, l, i| ui.file_place(ui.which(l), i);
         on_job => |ui, id, w| ui.job(id, &w);
+        on_jobs_all => |ui, w| ui.jobs_all(&w);
+        on_transfer_history_show => |ui, open| ui.history_show(open);
+        on_transfer_history_find => |ui, t| ui.history_find(&t);
+        on_transfer_history_clear => |ui| ui.history_clear();
         on_edit_action => |ui, id, w| ui.edit_action(&id, &w);
         on_edit_resolve => |ui, id, how| ui.edit_resolve(&id, &how);
         on_forward_edit => |ui, id| ui.forward_edit(&id);

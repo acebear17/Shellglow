@@ -791,21 +791,25 @@ fn the_dock_s_transfers_can_be_paused_resumed_and_say_why_they_failed() {
     let ui = &w.ui;
     three_tabs(&w);
     ui.toggle_dock();
-    let job = |id, detail: &str, state| JobRow {
+    let job = |id, status: &str, detail: &str, state| JobRow {
         id,
         title: format!("file{id}  →  far").into(),
+        status: status.into(),
         detail: detail.into(),
         part: 0.5,
         state,
         asks: 0,
         many: false,
+        waiting: false,
+        anyway: false,
     };
-    let jobs = vec![job(1, "half", 0), job(2, "half", 3), job(3, "No room left", 2)];
+    let jobs =
+        vec![job(1, "Running", "half", 0), job(2, "Paused", "half", 3), job(3, "Failed", "No room left", 2)];
     ui.api().set_jobs(Rc::new(slint::VecModel::from(jobs)).into());
     for button in ["Pause", "Go on", "Try again"] {
         assert!(!labelled(ui, button).is_empty(), "{button}");
     }
-    assert!(!labelled(ui, "No room left").is_empty(), "the reason is shown");
+    assert!(!labelled(ui, "Failed  ·  No room left").is_empty(), "the reason is shown");
 }
 
 /// A long label is cut with an ellipsis, never mid-word, and pointing at it says all of it.

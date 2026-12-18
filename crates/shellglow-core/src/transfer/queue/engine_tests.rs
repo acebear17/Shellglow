@@ -1487,3 +1487,69 @@ async fn a_transfer_taken_off_the_list_stays_in_the_history() {
     kept.sort_unstable();
     assert_eq!(kept, [one, two]);
 }
+
+#[tokio::test]
+async fn clearing_the_history_forgets_what_finished_and_keeps_what_goes_on() {
+    let f = fixture();
+    let dir = TempDir::new();
+    let store = QueueStore::open(&dir.0.join("queue.db")).unwrap();
+    f.queue.restore(store, places(&f), true).unwrap();
+    f.a.put("/done", b"x", 1);
+    let done = f.add("/done", ConflictPolicy::Overwrite, f.kept());
+    assert_eq!(over(&f.queue, done).await.state, JobState::Completed);
+    f.a.put("/later", &bytes(3_000_000), 1);
+    f.a.set_delay(Duration::from_millis(30));
+    let going = f.add("/later", ConflictPolicy::Overwrite, f.kept());
+    until(&f.queue, going, |s| s.bytes > 0).await;
+    f.queue.pause(going).unwrap();
+    in_state(&f.queue, going, JobState::Paused).await;
+    assert!(f.queue.is_kept(going), "a kept job is said to be kept");
+    assert_eq!(f.queue.history("", 10).unwrap().len(), 1);
+    f.queue.clear_history().unwrap();
+    assert!(f.queue.history("", 10).unwrap().is_empty());
+    // The paused one is still on record, and comes back after a restart.
+    let store = f.queue.inner.store.get().unwrap();
+    assert_eq!(store.unfinished().unwrap().0.len(), 1);
+    f.a.set_delay(Duration::ZERO);
+    f.queue.resume(going).unwrap();
+    assert_eq!(over(&f.queue, going).await.state, JobState::Completed);
+}
+
+#[tokio::test]
+async fn a_job_not_kept_is_said_so_and_clearing_without_a_file_does_nothing() {
+    let f = fixture();
+    f.a.put("/f", b"x", 1);
+    let id = f.add("/f", ConflictPolicy::Overwrite, JobOptions::default());
+    assert!(!f.queue.is_kept(id));
+    assert!(!f.queue.has_store());
+    f.queue.clear_history().unwrap();
+    over(&f.queue, id).await;
+}
+
+#[tokio::test]
+async fn a_restored_job_whose_place_changed_says_so_until_a_person_agrees() {
+    let f = fixture();
+    let dir = TempDir::new();
+    let id = interrupted(&f, &dir, f.kept()).await;
+    let other = Arc::new(f.b.rekeyed("another key", "b"));
+    let queue = TransferQueue::new(2, Handle::current());
+    queue.restore(after_crash(&dir), Arc::new(Places(vec![f.a.clone(), other], true)), true).unwrap();
+    until(&queue, id, |s| s.error.is_some()).await;
+    assert!(queue.is_restored(id) && queue.is_kept(id));
+    assert!(queue.place_changed(id), "the row offers to go on anyway");
+    queue.resume_anyway(id).unwrap();
+    assert!(!queue.place_changed(id));
+    over(&queue, id).await;
+}
+
+#[tokio::test]
+async fn a_restored_job_that_only_waits_for_sign_in_has_no_changed_place() {
+    let f = fixture();
+    let dir = TempDir::new();
+    let id = interrupted(&f, &dir, f.kept()).await;
+    let queue = TransferQueue::new(2, Handle::current());
+    queue.restore(after_crash(&dir), Arc::new(Places(vec![], false)), true).unwrap();
+    in_state(&queue, id, JobState::AwaitingAuthentication).await;
+    assert!(queue.is_restored(id));
+    assert!(!queue.place_changed(id));
+}

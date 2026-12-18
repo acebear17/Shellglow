@@ -22,6 +22,9 @@ pub struct Activity {
     pub documents: usize,
     /// Transfers going on or waiting their turn. Paused and interrupted ones lose nothing.
     pub transfers: usize,
+    /// Of the transfers that are not over, those that can't go on after a restart: their server isn't saved, or
+    /// policy keeps nothing. Closing loses them, paused or not.
+    pub lost: usize,
     /// Files edited in a program of this computer whose last save isn't on their server yet.
     pub edits: usize,
     /// Hosts a snippet or script run is still going on, or waiting, on.
@@ -34,6 +37,7 @@ impl Activity {
     }
     /// Only transfers, which end by themselves: closing can wait for them.
     pub fn can_wait(&self) -> bool {
+        // One that can't be kept may be paused, and would be waited for forever.
         self.transfers > 0 && Self { transfers: 0, ..*self }.is_empty()
     }
     /// Each kind there is, by the words that name it, with how many, in the order the question says them.
@@ -43,6 +47,7 @@ impl Activity {
             ("quit-desktops", self.desktops),
             ("quit-documents", self.documents),
             ("quit-transfers", self.transfers),
+            ("quit-transfers-lost", self.lost),
             ("quit-edits", self.edits),
             ("quit-runs", self.runs),
         ]
@@ -79,7 +84,15 @@ impl Ui {
                 a.documents += 1;
             }
         }
-        a.transfers = self.core.transfers.jobs().iter().filter(|j| cut_short(j.state)).count();
+        let q = &self.core.transfers;
+        let jobs = q.jobs();
+        a.transfers = jobs.iter().filter(|j| cut_short(j.state)).count();
+        // With keeping turned off none is kept; with it on, those whose places can't be found again (a host that
+        // isn't saved). Until the queue's file is open, which is soon after the start, nothing is said to be lost.
+        let keeping = q.policy().check(shellglow_core::transfer::policy::Operation::Persist).is_ok();
+        if !keeping || q.has_store() {
+            a.lost = jobs.iter().filter(|j| !j.state.is_over() && !(keeping && q.is_kept(j.id))).count();
+        }
         a.edits = self.core.edits.count();
         // A run on many hosts, from the snippets page: those not done with it yet.
         if let Some(run) = self.state.borrow().snippets.run.as_ref().filter(|r| !r.is_over()) {
@@ -99,7 +112,8 @@ impl Ui {
             lines.push(format!("•  {}", self.say(words, &n.to_string(), "")));
         }
         let mut after = Vec::new();
-        if a.transfers > 0 {
+        // Only when some of them will be there next time.
+        if a.transfers > a.lost {
             after.push(self.say("quit-transfers-after", "", ""));
         }
         if a.edits > 0 {
@@ -197,7 +211,8 @@ mod tests {
 
     #[test]
     fn each_kind_is_named_with_its_count_in_order() {
-        let a = Activity { terminals: 2, desktops: 0, documents: 1, transfers: 3, edits: 4, runs: 5 };
+        let a =
+            Activity { terminals: 2, desktops: 0, documents: 1, transfers: 3, lost: 0, edits: 4, runs: 5 };
         assert!(!a.is_empty());
         assert_eq!(
             a.parts(),
@@ -220,6 +235,8 @@ mod tests {
         assert!(!Activity { transfers: 1, edits: 1, ..Default::default() }.can_wait());
         assert!(!Activity { edits: 1, ..Default::default() }.can_wait());
         assert!(!Activity { transfers: 1, runs: 1, ..Default::default() }.can_wait());
+        assert!(!Activity { transfers: 1, lost: 1, ..Default::default() }.can_wait(), "it may never end");
+        assert!(!Activity { lost: 1, ..Default::default() }.is_empty(), "closing loses it");
     }
 
     #[test]

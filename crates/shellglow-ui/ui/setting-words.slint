@@ -188,6 +188,27 @@ export global SettingWords {
         if (text == "Shows hidden files in the file browser.") { return @tr("Shows hidden files in the file browser."); }
         if (text == "Follow the terminal folder") { return @tr("Follow the terminal folder"); }
         if (text == "Moves the file browser to the folder the terminal is in.") { return @tr("Moves the file browser to the folder the terminal is in."); }
+        if (text == "Keep transfers across restarts") { return @tr("Keep transfers across restarts"); }
+        if (text == "Keeps the transfer queue on this computer so unfinished transfers can go on after Shellglow restarts. Passwords are never kept.") { return @tr("Keeps the transfer queue on this computer so unfinished transfers can go on after Shellglow restarts. Passwords are never kept."); }
+        if (text == "Days to keep the transfer history") { return @tr("Days to keep the transfer history"); }
+        if (text == "How long finished transfers stay in the history. 0 keeps none.") { return @tr("How long finished transfers stay in the history. 0 keeps none."); }
+        if (text == "Parallel transfers for each server") { return @tr("Parallel transfers for each server"); }
+        if (text == "How many files are transferred at the same time with one server. 0 means no limit of its own.") { return @tr("How many files are transferred at the same time with one server. 0 means no limit of its own."); }
+        if (text == "Speed limit for all transfers (KiB/s)") { return @tr("Speed limit for all transfers (KiB/s)"); }
+        if (text == "The most all transfers together may use. 0 means no limit.") { return @tr("The most all transfers together may use. 0 means no limit."); }
+        if (text == "Speed limit for uploads (KiB/s)") { return @tr("Speed limit for uploads (KiB/s)"); }
+        if (text == "The most all uploads together may use. 0 means no limit.") { return @tr("The most all uploads together may use. 0 means no limit."); }
+        if (text == "Speed limit for downloads (KiB/s)") { return @tr("Speed limit for downloads (KiB/s)"); }
+        if (text == "The most all downloads together may use. 0 means no limit.") { return @tr("The most all downloads together may use. 0 means no limit."); }
+        if (text == "Speed limit for each server (KiB/s)") { return @tr("Speed limit for each server (KiB/s)"); }
+        if (text == "The most the transfers with one server may use together. 0 means no limit.") { return @tr("The most the transfers with one server may use together. 0 means no limit."); }
+        if (text == "Check copied files") { return @tr("Check copied files"); }
+        if (text == "The least checking every copied file gets. Always reads each copy back and compares its SHA-256; a file that cannot be checked counts as failed.") { return @tr("The least checking every copied file gets. Always reads each copy back and compares its SHA-256; a file that cannot be checked counts as failed."); }
+        if (text == "Only when asked") { return @tr("Only when asked"); }
+        if (text == "When the server allows it") { return @tr("When the server allows it"); }
+        if (text == "Always") { return @tr("Always"); }
+        if (text == "Automatic retries") { return @tr("Automatic retries"); }
+        if (text == "How many times a transfer that failed because of the connection is tried again, waiting longer each time. 0 never retries.") { return @tr("How many times a transfer that failed because of the connection is tried again, waiting longer each time. 0 never retries."); }
         if (text == "Port forwarding") { return @tr("Port forwarding"); }
         if (text == "Allow forwards reachable from the network") { return @tr("Allow forwards reachable from the network"); }
         if (text == "Allows forwarded ports to listen on addresses other computers can reach.") { return @tr("Allows forwarded ports to listen on addresses other computers can reach."); }
@@ -258,7 +279,6 @@ export global SettingWords {
         if (text == "Seconds a password read from a password manager stays in memory, so it isn't asked for again. 0 asks each time. It is wiped when Shellglow locks or closes, and never written anywhere.") { return @tr("Seconds a password read from a password manager stays in memory, so it isn't asked for again. 0 asks each time. It is wiped when Shellglow locks or closes, and never written anywhere."); }
         if (text == "Save passwords") { return @tr("Save passwords"); }
         if (text == "Whether passwords typed when connecting are saved in the vault.") { return @tr("Whether passwords typed when connecting are saved in the vault."); }
-        if (text == "Always") { return @tr("Always"); }
         if (text == "Never") { return @tr("Never"); }
         if (text == "AI access") { return @tr("AI access"); }
         if (text == "Allow AI access") { return @tr("Allow AI access"); }

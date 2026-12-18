@@ -205,8 +205,16 @@ O comportamento do explorador de ficheiros e das transferências. Consulte tamb�
 - **Confirmar antes de substituir**: pergunta antes de substituir um ficheiro que já existe. Ligado por predefinição.
 - **Mostrar ficheiros ocultos**: mostra os ficheiros ocultos no explorador de ficheiros. Desligado por predefinição.
 - **Acompanhar a pasta do terminal**: leva o explorador de ficheiros para a pasta em que o terminal está. Ligado por predefinição.
+- **Manter as transferências entre reinícios**: guarda as transferências por terminar para que possam continuar da próxima vez que o Shellglow arrancar. Ligado por predefinição. As palavras-passe nunca são guardadas.
+- **Dias a guardar o histórico de transferências**: quanto tempo as transferências concluídas ficam no [histórico de transferências](#files-transfers), de 0 a 3650. O predefinido é 30; 0 não guarda nenhuma.
+- **Transferências em simultâneo por servidor**: quantos ficheiros são enviados ao mesmo tempo com um mesmo servidor. 0, o predefinido, significa que só **Transferências em simultâneo** as limita.
+- **Limite de velocidade de todas as transferências**, **dos envios**, **das transferências para este computador** e **por servidor**, em KiB por segundo: o máximo que essas transferências podem usar em conjunto. 0, o predefinido, significa sem limite.
+- **Verificar os ficheiros copiados**: como cada ficheiro copiado é verificado. **Só quando pedido** não verifica nada por si. **Quando o servidor o permite** volta a ler cada cópia e compara-a quando o sítio o permite. **Sempre** faz isso com todos os ficheiros, e um ficheiro que não possa ser verificado conta como falhado.
+- **Novas tentativas automáticas**: quantas vezes uma transferência que falhou por causa da ligação é tentada de novo sozinha, esperando mais de cada vez, de 0 a 20. O predefinido é 3.
 
-@index: transferência de ficheiros; transferências em simultâneo; substituir; ficheiros ocultos; SFTP
+As alterações aplicam-se logo ao que está à espera e em curso: os limites a partir do próximo bloco, a verificação a partir do próximo ficheiro e as novas tentativas a partir da próxima falha. Uma transferência que já está a copiar um ficheiro termina-o como o começou. Um valor definido pela sua organização aparece bloqueado.
+
+@index: transferência de ficheiros; transferências em simultâneo; substituir; ficheiros ocultos; SFTP; manter transferências; histórico de transferências; limite de velocidade; largura de banda; verificação; novas tentativas
 
 ## Reencaminhamento de portas {#settings-port-forwarding}
 

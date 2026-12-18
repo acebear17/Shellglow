@@ -35,35 +35,56 @@ Kann ein Ordner nicht gelesen werden, zeigt die Seite **Dieser Ordner konnte nic
 
 So kopieren Sie Dateien von einer Seite auf die andere:
 
-1. Öffnen Sie auf einer Seite den Ordner, in den Sie kopieren möchten.
-2. Wählen Sie auf der anderen Seite die zu kopierenden Dateien oder Ordner aus.
+1. Öffnen Sie auf einer Seite den Ordner, in den kopiert werden soll.
+2. Wählen Sie auf der anderen Seite die Dateien oder Ordner aus, die kopiert werden sollen.
 3. Klicken Sie auf **Kopieren →** (auf der linken Seite) oder **← Kopieren** (auf der rechten Seite). Sie können auch mit der rechten Maustaste klicken und **Kopieren** wählen.
 
-Sie können auch Dateien von Ihrem Computer (zum Beispiel aus dem Windows-Explorer) ziehen und auf dem Fenster ablegen: Sie werden auf die Seite kopiert, die einen Server zeigt. Zeigt keine Seite einen, weist Shellglow Sie darauf hin, zuerst auf einer Seite einen Server zu öffnen.
+Sie können auch Dateien von Ihrem Computer (zum Beispiel aus dem Windows-Explorer) auf eine Seite ziehen und dort ablegen: Sie werden in den Ordner kopiert, den diese Seite zeigt, ob Server oder dieser Computer. Unter Windows leuchtet die Seite unter dem Zeiger auf, bevor Sie loslassen. Wo das System nicht sagt, wo der Zeiger ist, fragt Shellglow nach dem Ablegen, auf welche Seite kopiert werden soll. Öffnet diese Seite ihren Ordner noch, oder zeigt sie bis zu Ihrer Wahl einen anderen Ordner, wird nichts kopiert, und Shellglow sagt es.
 
 #### Die Übertragungsliste
 
-Übertragungen erscheinen in einer Liste unter den beiden Seiten, jede mit einem Fortschrittsbalken. Mehrere Dateien werden gleichzeitig kopiert (vier, sofern Ihre Einstellungen nichts anderes sagen), und die Änderungsdaten bleiben erhalten.
+Übertragungen erscheinen in einer Liste unter den beiden Seiten. Jede sagt, was sie kopiert, von welchem Ort zu welchem, was sie gerade tut (**Wartet, bis sie an der Reihe ist**, **Wird kopiert**, **Kopie wird geprüft**, **Angehalten**, **Unterbrochen**, **Fertig**, **Übersprungen**, **Fehlgeschlagen** oder **Vor dem Ende gestoppt**), wie viel kopiert ist, wie schnell und wie lange es noch dauert. Mehrere Dateien werden gleichzeitig kopiert (vier, sofern Ihre Einstellungen nichts anderes sagen), und Änderungsdaten bleiben erhalten.
 
 - **Pausieren** und **Fortsetzen** halten eine Übertragung an und setzen sie fort.
-- **Erneut versuchen** startet eine fehlgeschlagene neu.
-- **Stoppen** (das Kreuz bei einer Übertragung, die noch läuft) hält sie an. Sie bleibt in der Liste.
-- **Aus der Liste entfernen** (das Kreuz bei einer abgeschlossenen Übertragung) entfernt genau diese eine Übertragung und keine andere. Ist sie fehlgeschlagen, wird die halb kopierte Datei, die sie hinterlassen hat, mit ihr gelöscht.
-- **Abgeschlossene entfernen** oben in der Liste entfernt alle Übertragungen, die erfolgreich beendet wurden. Fehlgeschlagene und gestoppte Übertragungen bleiben, damit Sie sie erneut versuchen können.
+- **Als Nächste starten** (der Pfeil bei einer wartenden Übertragung) stellt sie vor die anderen wartenden.
+- **Erneut versuchen** startet eine fehlgeschlagene oder gestoppte Übertragung neu. Bereits kopierte Dateien bleiben.
+- **Stoppen** (das Kreuz bei einer laufenden Übertragung) stoppt sie und entfernt die halb kopierte Datei. Sie bleibt in der Liste.
+- **Aus der Liste entfernen** (das Kreuz bei einer beendeten Übertragung) entfernt genau diese eine Übertragung und keine andere. Ist sie fehlgeschlagen, wird die halb kopierte Datei, die sie hinterlassen hat, mit gelöscht.
 
-Wenn Sie eine Übertragung aus der Liste entfernen, werden die kopierten Dateien nie gelöscht.
+Über der Liste wirken **Alle anhalten**, **Alle fortsetzen**, **Alle erneut versuchen** und **Alle stoppen** auf alle Übertragungen auf einmal; vor dem Stoppen aller fragt Shellglow nach. **Abgeschlossene entfernen** entfernt jede Übertragung, die gut geendet hat oder übersprungen wurde. Fehlgeschlagene und gestoppte bleiben, damit Sie sie erneut versuchen können.
 
-Nicht abgeschlossene Übertragungen bleiben in der Liste, wenn Sie Shellglow schließen. Beim nächsten Öffnen sind sie pausiert: Klicken Sie auf **Fortsetzen**, um weiterzumachen. Bevor Shellglow eine halb kopierte Datei ergänzt, prüft es, ob die Datei und der Server noch dieselben sind. Wenn nicht, fragt es: **Von vorn beginnen** kopiert die Datei noch einmal von Anfang an, **Überspringen** lässt sie aus.
+Das Entfernen einer Übertragung aus der Liste löscht nie die Dateien, die sie kopiert hat.
 
-Wenn Änderungen an der Liste nicht gespeichert werden können, etwa weil der Datenträger voll ist, bleibt eine Warnung sichtbar, bis sie gespeichert sind. Übertragungen laufen inzwischen weiter. Wenn Sie Shellglow vorher schließen, ist die Liste beim nächsten Start möglicherweise veraltet.
+Eine Übertragung, die mit **Übersprungen** endet, hat nichts kopiert, weil die Datei schon da war und Sie sie übersprungen haben. Werden Kopien geprüft (siehe [Einstellungen für die Dateiübertragung](#settings-file-transfer)), sagt eine beendete Übertragung, dass die Kopie geprüft wurde, oder **Größe geprüft**, und eine Kopie, die nicht übereinstimmt, gilt als fehlgeschlagen. Schlägt eine Übertragung fehl, während Sie auf einer anderen Seite sind, sagt Shellglow es Ihnen, mit **Anzeigen**, um hierher zu kommen.
 
-Ist eine Datei mit demselben Namen bereits vorhanden, fragt Shellglow: **Ersetzen**, **Beide behalten** (die neue heißt dann `Name (1)`) oder **Überspringen**. Werden mehrere Dateien kopiert, gelten **Alle ersetzen** und **Alle überspringen** auch für die übrigen.
+#### Wenn eine Datei schon da ist
 
-Shellglow fragt auch, wenn ein Ordner den Namen einer vorhandenen Datei hat oder umgekehrt. Ein vorhandener Ordner wird nie durch eine Datei ersetzt: Wählen Sie **Beide behalten** oder **Überspringen**.
+Ist am Ziel schon eine Datei mit demselben Namen, fragt Shellglow, bevor sie ersetzt wird. Die Frage nennt den Ordner und die Datei und gibt Größe und Datum beider an: der kopierten und der bereits vorhandenen.
 
-Dateien aus Shellglow auf Ihren Desktop zu ziehen, ist noch nicht möglich: Verwenden Sie stattdessen **Kopieren** auf diesen Computer.
+- **Ersetzen** legt die neue Datei an die Stelle der alten.
+- **Beide behalten** behält die alte Datei und gibt der neuen einen freien Namen, etwa `name (1)`.
+- **Überspringen** lässt diese Datei aus.
+- **Stoppen** stoppt die ganze Übertragung. Nichts Vorhandenes wird geändert.
 
-@index: Dateien kopieren; Übertragung; hochladen; herunterladen; Upload; Download; Drag and Drop; Ersetzen; Überspringen; Übertragungsliste
+Wird ein Ordner kopiert, antworten **Alle ersetzen**, **Bei allen beide behalten** und **Alle überspringen** auch für seine übrigen Dateien. Ein vorhandener Ordner wird nie durch eine Datei ersetzt: Wählen Sie **Beide behalten** oder **Überspringen**. Damit jedes Mal gefragt wird, lassen Sie **Vor dem Überschreiben bestätigen** in den [Einstellungen](#settings-file-transfer) an.
+
+#### Nach einem Neustart
+
+Nicht beendete Übertragungen bleiben in der Liste, wenn Sie Shellglow schließen. Beim nächsten Öffnen sagt Shellglow, wie viele zurückgekommen sind, und sie warten in der Liste: Klicken Sie auf **Fortsetzen**, um weiterzumachen. Bevor an eine halb kopierte Datei angefügt wird, öffnet Shellglow beide Orte erneut, prüft, dass es derselbe Server und dasselbe Konto sind und dass die Datei und das bisher Kopierte noch gleich sind. Hat sich die Datei geändert, fragt es: **Von vorn beginnen** kopiert die Datei noch einmal von vorn, **Beide behalten** kopiert sie unter einem freien Namen, **Überspringen** lässt sie aus.
+
+Ist ein Server nicht mehr derselbe Server oder dasselbe Konto, sagt die Übertragung das und setzt sich nicht von selbst fort: **Trotzdem fortsetzen…** fragt zuerst. Wird eine zurückgekommene Übertragung gestoppt, öffnet Shellglow ihre Orte, um die unfertige Datei zu entfernen; geht das nicht, fragt Shellglow, bevor es sie stoppt und die Datei liegen lässt.
+
+Übertragungen mit einem nicht gespeicherten Host (mit Schnellverbindung geöffnet) können nach einem Neustart nicht fortgesetzt werden. Schließen Sie Shellglow, während es solche Übertragungen gibt, sagt es das vorher.
+
+Können Änderungen an der Liste nicht gespeichert werden, etwa weil die Festplatte voll ist, bleibt eine Warnung sichtbar, bis sie gespeichert sind. Übertragungen laufen inzwischen weiter. Schließen Sie Shellglow vorher, kann die Liste beim nächsten Start veraltet sein.
+
+#### Übertragungsverlauf
+
+Klicken Sie über der Liste auf **Verlauf**, oder auf **Übertragungsverlauf**, wenn die Liste leer ist, um die abgeschlossenen Übertragungen zu sehen, die Shellglow aufbewahrt: was kopiert wurde, von wo nach wo, wie es endete, die Größe und wann. Tippen Sie in **Filtern**, um eine zu finden. **Verlauf löschen** vergisst sie alle, nach einer Rückfrage. Es löscht keine kopierte Datei und stoppt nichts, was läuft, wartet oder unterbrochen ist. Wie viele Tage abgeschlossene Übertragungen aufbewahrt werden, legen Sie in den [Einstellungen](#settings-file-transfer) fest.
+
+Dateien aus Shellglow auf den Desktop zu ziehen, ist noch nicht möglich: Verwenden Sie stattdessen **Kopieren** auf diesen Computer.
+
+@index: Dateien kopieren; Übertragung; hochladen; herunterladen; Upload; Download; Drag and Drop; Ersetzen; Überspringen; Beide behalten; Übertragungsliste; alle anhalten; alle stoppen; Übertragungsverlauf; Verlauf löschen; unterbrochene Übertragung; fortsetzen; Prüfung
 
 ## Dateien bearbeiten {#files-edit}
 
@@ -93,11 +114,15 @@ Ein Rechtsklick auf eine Datei oder einen Ordner öffnet ein Menü: **Öffnen**,
 
 #### Berechtigungen
 
-Die Spalte **Berechtigungen** zeigt, wer jede Datei lesen, schreiben und ausführen darf, wie unter Linux (zum Beispiel **rw-r--r--**). Um sie zu ändern, wählen Sie die Datei aus, klicken Sie mit der rechten Maustaste, wählen Sie **Berechtigungen** und geben Sie den neuen Wert als drei Ziffern ein:
+Die Spalte **Berechtigungen** zeigt, wer jede Datei lesen, schreiben und ausführen darf, wie unter Linux (zum Beispiel **rw-r--r--**). Sie erscheint nur an Orten, die Berechtigungen haben: SFTP- und FTP-Server und dieser Computer unter Linux. S3, WebDAV, Azure und Google Cloud Storage haben keine, Windows-Ordner auch nicht, daher fehlen dort die Spalte und die Aktion **Berechtigungen**.
 
-- **644**: Der Eigentümer darf lesen und schreiben; alle anderen dürfen nur lesen.
-- **755**: wie 644, und alle dürfen sie außerdem ausführen (bzw. den Ordner öffnen).
-- **600**: Nur der Eigentümer darf sie lesen und schreiben.
+Um sie zu ändern, wählen Sie eine oder mehrere Dateien aus, klicken mit der rechten Maustaste, wählen **Berechtigungen** und geben den neuen Wert als drei oder vier Ziffern von 0 bis 7 ein. Das Feld beginnt mit den jetzigen Berechtigungen der Dateien, wenn alle dieselben haben:
+
+- **644**: Der Besitzer darf lesen und schreiben, alle anderen nur lesen.
+- **755**: wie 644, und alle dürfen sie auch ausführen (oder den Ordner öffnen).
+- **600**: Nur der Besitzer darf sie lesen und schreiben.
+
+Nur die gewählten Dateien ändern sich, nicht der Inhalt eines Ordners, und sonst ändert sich nichts an ihnen: weder der Besitzer noch die Daten. **Abbrechen** ändert nichts. Ihre Organisation kann das Ändern von Berechtigungen auf Servern verbieten.
 
 #### Umbenennen und neue Ordner
 

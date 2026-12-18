@@ -26,10 +26,16 @@ export struct ServerForm { list: string, folder: string, password: string, port:
 export struct MarkRow { line: int, start: int, len: int, gone: bool }
 export struct MeterRow { text: string, level: int, value: float, system: string }
 export struct FileRow { name: string, kind: int, size: string, date: string, mode: string, chosen: bool, hidden: bool }
-export struct SideData { host: string, path: string, files: [FileRow], busy: bool, problem: string, chosen: int, can-edit: bool, filter: string, hidden: bool, sort: int, down: bool, place: int, cursor: int }
+// modes: the place has Unix permissions, so their column and the Permissions action mean something there.
+export struct SideData { host: string, path: string, files: [FileRow], busy: bool, problem: string, chosen: int, can-edit: bool, filter: string, hidden: bool, sort: int, down: bool, place: int, cursor: int, modes: bool }
 // asks: 0 nothing, 1 a file is in the way, 2 a file is in a folder's way, 3 a folder is in a file's way, 4 a
 // half-copied file has to start over
-export struct JobRow { id: int, title: string, detail: string, part: float, state: int, asks: int, many: bool }
+// state: 0 going on or waiting its turn, 1 done, 2 failed or stopped, 3 paused or interrupted, 4 asks something,
+// 5 skipped (nothing copied; not a success). status: the state in words. waiting: in the queue, not started yet, so it
+// can go first. anyway: put back after a restart, and one of its places is not the same server or account any more.
+export struct JobRow { id: int, title: string, status: string, detail: string, part: float, state: int, asks: int, many: bool, waiting: bool, anyway: bool }
+// A finished transfer kept in the history. state as JobRow's.
+export struct HistoryRow { title: string, detail: string, state: int }
 // state: 0 preparing, 1 watching/synced, 2 local changes or uploading, 3 conflict, 4 failed, 5 recovered
 export struct EditRow { id: string, name: string, place: string, folder: string, state: int, status: string, unsent: bool, can-open: bool, can-retry: bool, can-resolve: bool, can-save-copy: bool }
 export struct EditConflictData { open: bool, id: string, name: string, place: string, remote-path: string, deleted: bool, changed-again: bool, limited-note: string, local-info: string, remote-info: string, local-changed-again: bool }
@@ -405,11 +411,29 @@ export global Api {
     callback paste-done(bool);
     // A file from outside is held over the window.
     in property <bool> dropping;
+    // Which side of the Files page it is over (0 left, 1 right), when the system says where the pointer is; -1
+    // when it doesn't, and the person is asked once it is dropped.
+    in property <int> drop-side: -1;
+    // Where the right side of the Files page starts, in the window, to tell the two sides apart under a drop.
+    in-out property <length> files-split;
     callback toggle-dock();
     callback set-follow(bool);
     in property <[JobRow]> jobs;
     // How many transfers finished well, for "Clear completed".
     in property <int> jobs-done;
+    // For the buttons over the list: how many are going on or waiting, paused, and failed.
+    in property <int> jobs-going;
+    in property <int> jobs-paused;
+    in property <int> jobs-failed;
+    // What every transfer is asked at once: pause-all, resume-all, stop-all, retry-failed.
+    callback jobs-all(string);
+    // The finished transfers kept on this computer, newest first.
+    in-out property <bool> transfer-history-open;
+    in property <[HistoryRow]> transfer-history;
+    in property <string> transfer-history-note;
+    callback transfer-history-show(bool);
+    callback transfer-history-find(string);
+    callback transfer-history-clear();
     // Active and recovered external remote file editing sessions.
     in property <[EditRow]> edits;
     in property <EditConflictData> edit-conflict;
@@ -1637,6 +1661,59 @@ export global Words {
         if (id == "half-not-here") { return @tr("{} can't be continued there, so it has to start over", a); }
         if (id == "left-out") { return @tr("Skipped"); }
         if (id == "trying-again") { return @tr("{}. Trying again soon.", a); }
+        if (id == "trying-again-in") { return @tr("{}. Trying again in {}.", a, b); }
+        if (id == "job-queued") { return @tr("Waiting its turn"); }
+        if (id == "job-preparing") { return @tr("Looking at what to copy"); }
+        if (id == "job-running") { return @tr("Copying"); }
+        if (id == "job-verifying") { return @tr("Checking the copy"); }
+        if (id == "job-finalising") { return @tr("Putting the files in place"); }
+        if (id == "job-paused") { return @tr("Paused"); }
+        if (id == "job-interrupted") { return @tr("Interrupted"); }
+        if (id == "job-sign-in") { return @tr("Waiting for you to sign in"); }
+        if (id == "job-held") { return @tr("Held by your organisation's policy"); }
+        if (id == "job-asks") { return @tr("Needs your answer"); }
+        if (id == "job-done") { return @tr("Finished"); }
+        if (id == "job-skipped") { return @tr("Skipped"); }
+        if (id == "job-failed") { return @tr("Failed"); }
+        if (id == "job-cancelled") { return @tr("Stopped before the end"); }
+        if (id == "job-left") { return @tr("{} left", a); }
+        if (id == "job-files") { return @tr("{} of {} files", a, b); }
+        if (id == "job-go-on") { return @tr("Press Go on to continue from where it stopped."); }
+        if (id == "job-checked") { return @tr("Checked: the copy is the same (SHA-256)"); }
+        if (id == "job-size-checked") { return @tr("Size checked"); }
+        if (id == "job-check-failed") { return @tr("{} didn't match when checked", a); }
+        if (id == "job-not-checked") { return @tr("{} couldn't be checked", a); }
+        if (id == "job-changed-place") { return @tr("Go on anyway only if you know why the server changed."); }
+        if (id == "clash-versions") { return @tr("This one: {}. Already there: {}.", a, b); }
+        if (id == "clash-a-folder") { return @tr("a folder"); }
+        if (id == "transfer-failed") { return @tr("Copying {} failed: {}", a, b); }
+        if (id == "transfers-restored") { return @tr("{n} transfer didn't finish before Shellglow closed. It waits on the Files page." | "{n} transfers didn't finish before Shellglow closed. They wait on the Files page." % a.to-float()); }
+        if (id == "show-transfers") { return @tr("Show"); }
+        if (id == "stop-all-title") { return @tr("Stop every transfer?"); }
+        if (id == "stop-all-note") { return @tr("Files that are only partly copied are removed. Files already copied stay."); }
+        if (id == "stop-all") { return @tr("Stop all"); }
+        if (id == "anyway-title") { return @tr("Go on with this transfer anyway?"); }
+        if (id == "anyway-note") { return @tr("{}. Going on copies to or from it as it is now.", a); }
+        if (id == "anyway") { return @tr("Go on anyway"); }
+        if (id == "half-left-title") { return @tr("Stop without removing the unfinished file?"); }
+        if (id == "half-left-note") { return @tr("What this transfer left unfinished couldn't be removed: {}. Stopping it leaves that file where it is.", a); }
+        if (id == "half-left") { return @tr("Stop anyway"); }
+        if (id == "half-removed") { return @tr("Stopped. Unfinished files removed: {}", a); }
+        if (id == "transfer-history-title") { return @tr("Clear the transfer history?"); }
+        if (id == "transfer-history-note") { return @tr("Shellglow forgets the finished transfers it keeps: their places, paths and sizes. The files stay, and nothing going on or waiting is stopped."); }
+        if (id == "transfer-history-cleared") { return @tr("Transfer history cleared"); }
+        if (id == "history-empty") { return @tr("No finished transfers are kept yet."); }
+        if (id == "history-off") { return @tr("Finished transfers aren't kept: Settings > File transfer says to keep them for 0 days."); }
+        if (id == "history-unkept") { return @tr("Transfers aren't kept on this computer, so there is no history."); }
+        if (id == "history-none") { return @tr("No finished transfer matches."); }
+        if (id == "drop-to-left") { return @tr("Left: {}", a); }
+        if (id == "drop-to-right") { return @tr("Right: {}", a); }
+        if (id == "drop-no-side") { return @tr("Open a folder on that side first, then drop files on it."); }
+        if (id == "drop-not-ready") { return @tr("{} is still opening its folder. Drop the files again once it shows.", a); }
+        if (id == "drop-changed") { return @tr("That side shows another folder now, so nothing was copied. Drop the files again."); }
+        if (id == "quit-transfers-lost") { return @tr("{n} transfer that can't go on after a restart" | "{n} transfers that can't go on after a restart" % a.to-float()); }
+        if (id == "mode-many") { return @tr("Permissions of {} items", a); }
+        if (id == "mode-bad") { return @tr("Permissions are three or four digits from 0 to 7, such as 644 or 0755"); }
         if (id == "files-on-host") { return @tr("Files on a host"); }
         if (id == "record-output") { return @tr("Record output"); }
         if (id == "broadcast-input") { return @tr("Type into all panes"); }

@@ -108,9 +108,13 @@ results into text.
 
 The engine and its APIs are complete. These front-end pieces are still needed:
 
-1. **Queue view.** Show the new states, priority and reordering, pause and resume for one job or all, retry
-   selected or failed, and history with a text filter. The UI maps the states but has no controls for them yet.
-2. **Resume questions.** The transfer list asks and offers Start over, Skip and cancel. Rename is not offered yet.
+1. **Queue view.** Done on the Files page: each row names its state in words, with progress, speed, time left,
+   retry waits and verification; pause, go on, retry and stop for one job or all; **Start next** (`move_to` 0) for
+   a waiting job; and the history with a text filter and **Clear history** (`TransferQueue::clear_history`, which
+   leaves unfinished jobs alone). Free reordering and priorities are not shown.
+2. **Resume questions.** The transfer list offers Start over, Keep both (`ConflictPolicy::Rename`), Skip and Stop.
+   A restored job whose place is not the same server or account any more waits for **Go on anyway…**
+   (`resume_anyway`); stopping a restored job removes its own partial file first (`remove_restored_partials`).
 3. **Options when starting a transfer.** Verification policy, priority, move or copy, schedule and quiet
    periods, bandwidth for the job, and server-side copy.
 4. **Verification results.** Show `Verified` (SHA-256, independent or not), `Size` only, `Unsupported` and
@@ -118,8 +122,10 @@ The engine and its APIs are complete. These front-end pieces are still needed:
 5. **Comparison window.** Show `transfer::diff` results, let the person pick from the plan, and send it to the
    queue.
 6. **File operations.** Search, bulk rename with preview and collisions, recursive permissions, folder size.
-7. **Settings.** Concurrency per host and per protocol, and bandwidth limits. Policy keys exist; the user-facing
-   settings and their pages do not.
+   Permissions of several chosen items (not recursive) are set from the file menu, only where the place reports
+   `Capability::Permissions`.
+7. **Settings.** Concurrency per protocol. Per-host concurrency, bandwidth limits, retries, verification,
+   keeping the queue and history days are on the Settings page under File transfer.
 8. **Drag and drop.** The platform work listed in [drag-and-drop.md](drag-and-drop.md).
 9. **Capabilities.** Disable or explain actions a place reports as `No`, and warn before overwriting where atomic
    replace is not available.

@@ -41,3 +41,12 @@ pub(crate) fn memory() -> Option<u64> {
     // SAFETY: `status` is a whole MEMORYSTATUSEX with its length set, as Windows asks, and lives for the call.
     (unsafe { GlobalMemoryStatusEx(&raw mut status) } != 0).then_some(status.ullTotalPhys)
 }
+
+/// Where the pointer is on the screen, in physical pixels.
+pub(crate) fn pointer() -> Option<(i32, i32)> {
+    use windows_sys::Win32::Foundation::POINT;
+    use windows_sys::Win32::UI::WindowsAndMessaging::GetCursorPos;
+    let mut at = POINT { x: 0, y: 0 };
+    // SAFETY: GetCursorPos writes one POINT, for which `at` has room and lives through the call.
+    (unsafe { GetCursorPos(&raw mut at) } != 0).then_some((at.x, at.y))
+}
