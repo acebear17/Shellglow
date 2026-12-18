@@ -243,6 +243,17 @@ impl RemoteDocument {
         self.mode
     }
 
+    /// Goes on through another connection to the place the file was read from, once the first is closed.
+    /// Only to that place: the version held was learned there, and says nothing of another place's file. It
+    /// stays the version held, so the next save still asks whether the file is the one that was read.
+    pub fn reconnect(&mut self, fs: Arc<dyn FileSystem>) -> Result<()> {
+        if fs.identity() != self.fs.identity() {
+            return Err(Error::Invalid("the file was read from another place".into()));
+        }
+        self.fs = fs;
+        Ok(())
+    }
+
     /// How the file there now compares with the version held.
     pub async fn changed(&self) -> Result<ChangeState> {
         let state = state(self.fs.as_ref(), &self.path, &self.version).await?;
@@ -552,6 +563,33 @@ mod tests {
         let options = SaveOptions { overwrite_changed: true, claims: None };
         saved(doc.save(b"again", options).await.unwrap());
         assert_eq!(memory.get("/a").unwrap(), b"again");
+    }
+
+    #[tokio::test]
+    async fn a_document_goes_on_through_a_new_connection_to_the_place_it_was_read_from() {
+        let (memory, fs) = place();
+        memory.put("/a", b"mine", 100);
+        let mut doc = RemoteDocument::open(fs, "/a", 1024).await.unwrap();
+        // The same server, reached again: the version held is still the one a save is checked against.
+        let again: Arc<dyn FileSystem> = Arc::new(memory.same_files_as("server, again"));
+        doc.reconnect(again).unwrap();
+        assert_eq!(doc.changed().await.unwrap(), ChangeState::Unchanged);
+        memory.put("/a", b"theirs!", 160);
+        let outcome = doc.save(b"mine, edited", SaveOptions::default()).await.unwrap();
+        assert!(matches!(outcome, SaveOutcome::Conflict(ConflictState::ModifiedElsewhere { .. })));
+        assert_eq!(memory.get("/a").unwrap(), b"theirs!");
+        let options = SaveOptions { overwrite_changed: true, claims: None };
+        saved(doc.save(b"mine, edited", options).await.unwrap());
+        assert_eq!(memory.get("/a").unwrap(), b"mine, edited");
+        // Another place is refused, whatever it is called and however alike its files: what is held was
+        // never read from it.
+        let other = Arc::new(MemFs::new("server"));
+        other.put("/a", b"mine, edited", 100);
+        let rekeyed: Arc<dyn FileSystem> = Arc::new(other.rekeyed("another key", "the same way"));
+        assert!(matches!(doc.reconnect(rekeyed), Err(Error::Invalid(_))));
+        saved(doc.save(b"still the first place", SaveOptions::default()).await.unwrap());
+        assert_eq!(memory.get("/a").unwrap(), b"still the first place");
+        assert_eq!(other.get("/a").unwrap(), b"mine, edited");
     }
 
     async fn fs_remove(memory: &Arc<MemFs>, path: &str) {

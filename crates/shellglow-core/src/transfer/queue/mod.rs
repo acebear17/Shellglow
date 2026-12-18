@@ -1128,6 +1128,43 @@ impl TransferQueue {
         let _ = self.inner.audit.set(audit);
     }
 
+    /// Writes down a file read from a place or written to it whole without a job of the queue, as an editor
+    /// does (ADR 0050), so the record misses nothing that left a server or reached one. `by` says what did it
+    /// (`editor`); `error` why it failed, when it did. Never what the file holds. Nothing is recorded for this
+    /// computer's own files, as nothing is transferred, nor when no record is kept.
+    pub fn record_outside(
+        &self,
+        direction: Direction,
+        place: &dyn FileSystem,
+        path: &str,
+        by: &str,
+        bytes: u64,
+        error: Option<String>,
+    ) {
+        let Some(audit) = self.inner.audit.get() else { return };
+        if place.is_this_computer() {
+            return;
+        }
+        let action = if error.is_some() { AuditAction::Failed } else { AuditAction::Completed };
+        let (there, here) = ((place.label(), path.to_string()), ("Shellglow".to_string(), by.to_string()));
+        let ((from_label, from), (to_label, to)) =
+            if direction == Direction::Upload { (here, there) } else { (there, here) };
+        audit.record(AuditRecord {
+            at: self.inner.now(),
+            job: self.inner.last_id.fetch_add(1, Ordering::SeqCst) + 1,
+            action,
+            direction,
+            from_label,
+            from,
+            to_label,
+            to,
+            bytes,
+            files: usize::from(error.is_none()),
+            failed: usize::from(error.is_some()),
+            error,
+        });
+    }
+
     /// The time used for schedules, the history and the audit. The first call counts.
     pub fn with_clock(&self, clock: Arc<dyn Clock>) {
         let _ = self.inner.clock.set(clock);

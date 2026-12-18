@@ -859,6 +859,54 @@ async fn every_job_is_written_down_without_what_it_holds() {
     assert!(!format!("{all:?}").contains("private"));
 }
 
+#[tokio::test]
+async fn a_file_read_or_written_outside_the_queue_is_written_down_too() {
+    let f = fixture();
+    let book = Arc::new(Book::default());
+    // Nothing is said while no record is kept.
+    f.queue.record_outside(Direction::Download, f.a.as_ref(), "/etc/app.conf", "editor", 12, None);
+    f.queue.audit_to(book.clone());
+    f.queue.record_outside(Direction::Download, f.a.as_ref(), "/etc/app.conf", "editor", 12, None);
+    f.queue.record_outside(
+        Direction::Upload,
+        f.a.as_ref(),
+        "/etc/app.conf",
+        "editor",
+        15,
+        Some("refused".into()),
+    );
+    // Nothing is transferred to or from this computer by its own files.
+    f.queue.record_outside(Direction::Upload, &LocalFs::new(), "/home/me/notes.txt", "editor", 3, None);
+    let all = lock(&book.0).clone();
+    let [read, written] = all.as_slice() else { panic!("two records, not {}", all.len()) };
+    let server = f.a.label();
+    assert_eq!(
+        (read.action, read.direction, read.bytes, read.files, read.failed, read.error.as_deref()),
+        (AuditAction::Completed, Direction::Download, 12, 1, 0, None)
+    );
+    assert_eq!(
+        (read.from_label.as_str(), read.from.as_str(), read.to_label.as_str(), read.to.as_str()),
+        (server.as_str(), "/etc/app.conf", "Shellglow", "editor")
+    );
+    assert_eq!(
+        (
+            written.action,
+            written.direction,
+            written.bytes,
+            written.files,
+            written.failed,
+            written.error.as_deref()
+        ),
+        (AuditAction::Failed, Direction::Upload, 15, 0, 1, Some("refused"))
+    );
+    assert_eq!(
+        (written.from_label.as_str(), written.from.as_str(), written.to_label.as_str(), written.to.as_str()),
+        ("Shellglow", "editor", server.as_str(), "/etc/app.conf")
+    );
+    // Each has a number of its own, as a job has.
+    assert_ne!(read.job, written.job);
+}
+
 // ---- names, links and rights ----
 
 #[tokio::test]
