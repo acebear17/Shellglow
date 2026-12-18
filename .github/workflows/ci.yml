@@ -261,8 +261,25 @@ jobs:
       - run: rustup component add llvm-tools
       - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
         with: { tool: cargo-llvm-cov@0.9.4, fallback: none }
+      - name: Room on the machine
+        run: nproc && grep -E "MemTotal|MemAvailable|SwapTotal" /proc/meminfo && df -h /
+      # The window's crate is compiled twice, as the program and as its tests, and so is the editor's demo, which
+      # has the same components. Measured, each takes several GB, and with documents in the window all four side
+      # by side most likely no longer fit: the machine was shut down twice in the middle of them, with no error
+      # of its own. So the program is built first, through one of its small tests (as for macOS above: the
+      # dependencies keep the same features and aren't compiled again), and the rest two crates at a time. The
+      # second run keeps what the first built and measured (--no-clean). Cargo says nothing while one crate
+      # compiles for many minutes: every five, the log gets the memory left and the three processes with the
+      # most, so a build that ends this way again says what it was short of.
       - name: run every test, measured
-        run: cargo llvm-cov --locked --workspace --no-report
+        run: |
+          (while sleep 300; do grep -E "MemAvailable|SwapFree" /proc/meminfo; ps -eo rss=,etime=,args= --sort=-rss | head -3 | cut -c1-160; done) &
+          watching=$!
+          measured=0
+          cargo llvm-cov --locked --workspace --no-report --test i18n &&
+            cargo llvm-cov --locked --workspace --no-report --no-clean --jobs 2 || measured=$?
+          kill "$watching" || true
+          exit "$measured"
       - name: collect
         run: |
           mkdir coverage
