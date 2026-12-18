@@ -500,6 +500,8 @@ fn watch_window(window: &slint::Window, win: u32) {
                     ui.held.set(down);
                     if down {
                         ui.core.secrets.touch();
+                        // The mouse has the pointer again.
+                        ui.finger.set(None);
                     }
                 });
                 if !down {
@@ -512,6 +514,22 @@ fn watch_window(window: &slint::Window, win: u32) {
                         });
                     });
                 }
+            }
+            // A finger or a pen: no mouse moves come with it, so where it is is kept here.
+            WindowEvent::Touch(t) => {
+                let k = w.scale_factor();
+                let corner = w.with_winit_window(|n| n.inner_position().ok()).flatten();
+                let at = corner.map(|c| (c.x + t.location.x as i32, c.y + t.location.y as i32));
+                let (id, phase) = (t.id, t.phase);
+                let near = (t.location.x as f32 / k, t.location.y as f32 / k);
+                with_ui(|ui| {
+                    ui.pointer.set(near);
+                    if let Some(at) = at {
+                        ui.screen.set(at);
+                    }
+                    ui.core.secrets.touch();
+                    ui.touched(win, id, phase, at);
+                });
             }
             WindowEvent::KeyboardInput { .. } | WindowEvent::MouseWheel { .. } => {
                 with_ui(|ui| ui.core.secrets.touch());
@@ -649,6 +667,18 @@ pub fn raise(w: &slint::Window) {
             w.request_user_attention(Some(UserAttentionType::Informational));
         }
     });
+}
+/// The system carries the window with the pointer, as when its title bar is dragged.
+pub fn carry_window(n: &slint::winit_030::winit::window::Window) {
+    // On Windows a move that never began (the button was up before the system looked) would stop every later one.
+    #[cfg(windows)]
+    {
+        use slint::winit_030::winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
+        if let Ok(RawWindowHandle::Win32(h)) = n.window_handle().map(|h| h.as_raw()) {
+            shellglow_osbind::window_move_ended(h.hwnd.get());
+        }
+    }
+    let _ = n.drag_window();
 }
 /// A window for one tab, with the same callbacks as the main one.
 pub fn new_window(ui: &Ui, win: u32) -> Option<TabWindow> {

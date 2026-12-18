@@ -1854,6 +1854,47 @@ fn click_at(ui: &Ui, x: f32, y: f32) {
 }
 
 #[test]
+fn the_locked_window_moves_from_the_first_press_on_its_top() {
+    use slint::LogicalPosition;
+    use slint::platform::{PointerEventButton as B, WindowEvent as E};
+    let w = world();
+    let ui = &w.ui;
+    let a = ui.api();
+    a.set_locked(true);
+    a.set_lock_mode(1);
+    i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(100));
+    let asked = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+    let said = asked.clone();
+    a.on_window_do(move |what| said.borrow_mut().push(what.to_string()));
+    // The top of the window, clear of its buttons, pressed and pulled once: nothing has been pressed before.
+    let win = ui.app.window();
+    let at = LogicalPosition::new(600.0, 20.0);
+    win.dispatch_event(E::PointerMoved { position: at });
+    win.dispatch_event(E::PointerPressed { position: at, button: B::Left });
+    win.dispatch_event(E::PointerMoved { position: LogicalPosition::new(620.0, 30.0) });
+    win.dispatch_event(E::PointerReleased { position: LogicalPosition::new(620.0, 30.0), button: B::Left });
+    assert_eq!(*asked.borrow(), ["drag"], "the first press on the top of the lock screen moves the window");
+}
+
+#[test]
+fn a_finger_holds_the_pointer_until_it_is_lifted() {
+    use slint::winit_030::winit::event::TouchPhase as T;
+    let w = world();
+    let ui = &w.ui;
+    ui.touched(0, 7, T::Started, Some((100, 100)));
+    assert_eq!(ui.finger.get().map(|f| (f.win, f.id)), Some((0, 7)), "the finger is kept while it is down");
+    // A second finger doesn't take over, nor does its lifting let the first one go.
+    ui.touched(0, 8, T::Started, Some((300, 100)));
+    ui.touched(0, 8, T::Ended, Some((300, 100)));
+    assert_eq!(ui.finger.get().map(|f| f.id), Some(7));
+    // Moving it carries nothing that wasn't asked to be carried.
+    ui.touched(0, 7, T::Moved, Some((150, 120)));
+    assert_eq!(ui.finger.get().and_then(|f| f.carries), None);
+    ui.touched(0, 7, T::Ended, Some((150, 120)));
+    assert_eq!(ui.finger.get(), None, "lifted, it lets go");
+}
+
+#[test]
 fn the_master_password_shows_only_while_the_eye_is_held() {
     use slint::LogicalPosition;
     use slint::platform::{PointerEventButton as B, WindowEvent as E};

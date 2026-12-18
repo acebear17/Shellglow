@@ -8,6 +8,7 @@ pub(crate) mod job;
 pub(crate) mod looks;
 pub(crate) mod pipe_acl;
 pub(crate) mod setup;
+pub(crate) mod window_move;
 
 use crate::binding::BindingError;
 use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};

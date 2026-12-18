@@ -719,13 +719,62 @@ impl Ui {
             self.let_go(win);
         }
     }
+    /// A finger or a pen on window `win` came down, moved or lifted, at `at` on the screen. A window it carries
+    /// follows it; lifted, the window is let go as a mouse would let it go.
+    pub fn touched(
+        self: &Rc<Self>,
+        win: u32,
+        id: u64,
+        phase: slint::winit_030::winit::event::TouchPhase,
+        at: Option<(i32, i32)>,
+    ) {
+        use slint::winit_030::WinitWindowAccessor;
+        use slint::winit_030::winit::event::TouchPhase;
+        let mine = |f: &crate::ui::Finger| f.win == win && f.id == id;
+        match phase {
+            TouchPhase::Started => {
+                if self.finger.get().is_none() {
+                    self.finger.set(Some(crate::ui::Finger { win, id, carries: None }));
+                }
+            }
+            TouchPhase::Moved => {
+                let Some(f) = self.finger.get().filter(mine) else { return };
+                let (Some((cw, dx, dy)), Some((x, y))) = (f.carries, at) else { return };
+                let to = slint::winit_030::winit::dpi::PhysicalPosition::new(x - dx, y - dy);
+                let go = |n: &slint::winit_030::winit::window::Window| n.set_outer_position(to);
+                let w = self.wins.borrow().get(&cw).map(ComponentHandle::clone_strong);
+                match w {
+                    Some(w) => w.window().with_winit_window(go),
+                    None if cw == 0 => self.app.window().with_winit_window(go),
+                    None => None,
+                };
+            }
+            TouchPhase::Ended | TouchPhase::Cancelled => {
+                if self.finger.get().is_some_and(|f| mine(&f)) {
+                    self.finger.set(None);
+                    // After the window has seen it.
+                    let ui = self.clone();
+                    slint::Timer::single_shot(Duration::ZERO, move || ui.land());
+                }
+            }
+        }
+    }
+    /// A finger or a pen holds the pointer: window `win` (its system window `n`) follows it from now on. False
+    /// for the mouse, or where a window can't be placed (Wayland): then the system carries it.
+    fn carried_by_finger(&self, win: u32, n: &slint::winit_030::winit::window::Window) -> bool {
+        let Some(f) = self.finger.get() else { return false };
+        let Ok(o) = n.outer_position() else { return false };
+        let (x, y) = self.screen.get();
+        self.finger.set(Some(crate::ui::Finger { carries: Some((win, x - o.x, y - o.y)), ..f }));
+        true
+    }
     /// Let a new window hang on the pointer by its tab.
     fn follow(&self, win: u32, n: &slint::winit_030::winit::window::Window, (gx, gy): (f32, f32)) {
         let k = n.scale_factor() as f32;
         let (Ok(o), Ok(i)) = (n.outer_position(), n.inner_position()) else {
             // No positions here (Wayland): the system can still carry it.
             if self.held.get() {
-                let _ = n.drag_window();
+                crate::carry_window(n);
             }
             return;
         };
@@ -733,10 +782,12 @@ impl Ui {
         let dy = i.y - o.y + ((6.0 + gy) * k) as i32;
         let (x, y) = self.screen.get();
         n.set_outer_position(slint::winit_030::winit::dpi::PhysicalPosition::new(x - dx, y - dy));
-        if self.held.get() {
+        if self.held.get() || self.finger.get().is_some() {
             let s = n.inner_size();
             *self.carry.borrow_mut() = Some(crate::ui::Carry { win, dx, dy, size: (s.width, s.height) });
-            let _ = n.drag_window();
+            if !self.carried_by_finger(win, n) {
+                crate::carry_window(n);
+            }
         }
     }
     /// Bring the main window up and forward, from the tray or wherever it was (where the PIN is typed).
@@ -757,7 +808,9 @@ impl Ui {
             "restore" => crate::raise(w),
             "drag" => {
                 w.with_winit_window(|n| {
-                    let _ = n.drag_window();
+                    if !self.carried_by_finger(win, n) {
+                        crate::carry_window(n);
+                    }
                 });
             }
             _ => {}
@@ -792,7 +845,9 @@ impl Ui {
                 let c = crate::ui::Carry { win, dx: x - o.x, dy: y - o.y, size: (s.width, s.height) };
                 *self.carry.borrow_mut() = Some(c);
             }
-            let _ = n.drag_window();
+            if !self.carried_by_finger(win, n) {
+                crate::carry_window(n);
+            }
         });
     }
     /// The window and place among its tabs that a carried window is held over; `-1` is over its terminals.

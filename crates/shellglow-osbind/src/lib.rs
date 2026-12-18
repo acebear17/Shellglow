@@ -24,6 +24,8 @@
 //!   Windows opens it again (ADR 0034).
 //! - [`system_looks`]: whether the person asked the whole system for less motion and nothing see-through.
 //! - [`pointer_on_screen`]: where the pointer is while files from another program are dragged over a window.
+//! - On Windows, [`window_move_ended`]: a window carried by its title bar once may be carried again, even when
+//!   that move never began.
 //! - [`ContainedProgram`] on Windows and [`contained_start`] on Linux: the process a script runs in, shut in by
 //!   the system (ADR 0056).
 #![deny(unsafe_op_in_unsafe_fn, clippy::undocumented_unsafe_blocks)]
@@ -72,3 +74,5 @@ pub use windows::pipe_acl::{
 };
 #[cfg(windows)]
 pub use windows::setup::{on_setup, reopen_after_setup};
+#[cfg(windows)]
+pub use windows::window_move::window_move_ended;
