@@ -462,6 +462,8 @@ export component EditorView inherits Rectangle {
     function act(what: string, text: string, n: int) { EditorApi.act(root.data.id, what, text, n); }
     // Puts the keyboard in the text.
     public function take-focus() { keys.focus(); EditorApi.focused(root.data.id, keys.has-focus); }
+    // The text has the keyboard: for an application that keeps track of which of its parts does.
+    out property <bool> has-keyboard: keys.has-focus;
     forward-focus: keys;
     background: EditorColors.ground;
     clip: true;

@@ -473,6 +473,10 @@ msgid "Comment or uncomment"
 msgstr "Commenter ou décommenter"
 
 msgctxt "EditorWords"
+msgid "Compare with what is saved"
+msgstr "Comparer avec la version enregistrée"
+
+msgctxt "EditorWords"
 msgid "Select line"
 msgstr "Sélectionner la ligne"
 
@@ -779,6 +783,10 @@ msgstr "Ce journal est devenu trop volumineux pour être suivi plus longtemps."
 msgctxt "EditorWords"
 msgid "Overwrite"
 msgstr "Écraser"
+
+msgctxt "EditorWords"
+msgid "Compare"
+msgstr "Comparer"
 
 msgctxt "EditorWords"
 msgid "Try again"

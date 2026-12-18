@@ -70,6 +70,10 @@ pub mod ids {
     pub const HOVER: &str = "editor.hover";
     pub const DEFINITION: &str = "editor.go_to_definition";
     pub const TAB_FOCUS: &str = "editor.tab_moves_focus";
+    /// Show the stored document beside this one. Not a standard action: an application that can do it
+    /// registers it, and then a save that was refused offers it too. It comes as
+    /// `SessionEvent::Action`, and changes nothing.
+    pub const COMPARE: &str = "editor.compare";
 }
 
 /// A key with the modifiers held.
@@ -406,6 +410,26 @@ impl ActionRegistry {
         }
     }
 
+    /// Takes a key away from whichever action has it: the application uses that key for something of its
+    /// own. The action keeps its other keys, and the first of them in order is the one shown for it.
+    pub fn release(&mut self, chord: &Chord) {
+        let Some(id) = self.keys.remove(chord) else { return };
+        if self.shown.get(&id) != Some(chord) {
+            return;
+        }
+        let mut left: Vec<&Chord> = self.keys.iter().filter(|(_, v)| **v == id).map(|(c, _)| c).collect();
+        left.sort_by_key(|c| c.to_string());
+        match left.first() {
+            Some(next) => {
+                let next = (*next).clone();
+                self.shown.insert(id, next);
+            }
+            None => {
+                self.shown.remove(&id);
+            }
+        }
+    }
+
     pub fn actions(&self) -> &[Action] {
         &self.actions
     }
@@ -642,6 +666,17 @@ mod tests {
             .visible_when(|s| s.language == "lua")
             .enabled_when(|s| !s.flag("running"));
         r.register(run, Some("F5"));
+        // A key the application keeps for itself goes from the action that had it, and only that key.
+        let (y, z) = (Chord::parse("Ctrl+Y"), Chord::parse("Ctrl+Shift+Z"));
+        if let (Some(y), Some(z)) = (y, z) {
+            r.release(&y);
+            assert_eq!(r.action_for(&y), None);
+            assert_eq!(r.action_for(&z), Some(ids::REDO));
+            assert_eq!(r.shortcut_of(ids::REDO), Some(&z), "the key it has left is the one shown");
+            r.release(&z);
+            assert_eq!(r.shortcut_of(ids::REDO), None);
+            r.release(&z);
+        }
         let e = Editor::new(Document::from_text("a.lua", "x"), EditorConfig::default());
         let st = ActionState::of(&e, "lua", &[]);
         let bar = r.toolbar(&st);

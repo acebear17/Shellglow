@@ -15,7 +15,8 @@ export global EditorWords {
         : id == "editor.line_ending" ? @tr("Line endings") : id == "editor.close" ? @tr("Close")
         : id == "editor.cut" ? @tr("Cut") : id == "editor.copy" ? @tr("Copy") : id == "editor.paste" ? @tr("Paste")
         : id == "editor.select_all" ? @tr("Select all") : id == "editor.go_to_definition" ? @tr("Go to definition")
-        : id == "editor.toggle_comment" ? @tr("Comment or uncomment") : command(id, given)
+        : id == "editor.toggle_comment" ? @tr("Comment or uncomment")
+        : id == "editor.compare" ? @tr("Compare with what is saved") : command(id, given)
     }
     // The ones with no button of their own, which an application can give one.
     pure function command(id: string, given: string) -> string {
@@ -108,6 +109,7 @@ export global EditorWords {
     }
     pure public function answer(a: string) -> string {
         a == "reload" ? @tr("Read again") : a == "overwrite" ? @tr("Overwrite") : a == "save" ? @tr("Save")
+        : a == "compare" ? @tr("Compare")
         : a == "save-as" ? @tr("Save as") : a == "retry" ? @tr("Try again") : a == "encoding" ? @tr("Choose an encoding")
         : a == "hex" ? @tr("Show its bytes") : a == "open" ? @tr("Open") : a == "as-text" ? @tr("Show as text") : a
     }

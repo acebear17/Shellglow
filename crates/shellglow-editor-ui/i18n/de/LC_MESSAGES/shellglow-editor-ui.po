@@ -473,6 +473,10 @@ msgid "Comment or uncomment"
 msgstr "Ein- oder auskommentieren"
 
 msgctxt "EditorWords"
+msgid "Compare with what is saved"
+msgstr "Mit gespeicherter Fassung vergleichen"
+
+msgctxt "EditorWords"
 msgid "Select line"
 msgstr "Zeile auswählen"
 
@@ -779,6 +783,10 @@ msgstr "Dieses Protokoll ist zu groß geworden, um es weiter zu verfolgen."
 msgctxt "EditorWords"
 msgid "Overwrite"
 msgstr "Überschreiben"
+
+msgctxt "EditorWords"
+msgid "Compare"
+msgstr "Vergleichen"
 
 msgctxt "EditorWords"
 msgid "Try again"
