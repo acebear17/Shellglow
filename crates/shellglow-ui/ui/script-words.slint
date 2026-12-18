@@ -78,18 +78,18 @@ export global ScriptWords {
         if (id == "timed-out") { return @tr("Stopped: it ran longer than allowed ({})", a); }
         if (id == "not-allowed") { return @tr("Not run: it isn't allowed here"); }
         if (id == "failed") { return @tr("Failed after {}", a); }
-        // Why. `a` is what the engine says, `b` its code (or who manages this computer).
-        if (id == "error-syntax") { return @tr("The script has a mistake. {}", a); }
-        if (id == "error-runtime") { return @tr("The script stopped at an error. {}", a); }
-        if (id == "error-value") { return @tr("A value isn't right. {}", a); }
-        if (id == "error-permission") { return @tr("It wasn't allowed to do that. {}", a); }
-        if (id == "error-policy") { return @tr("That is turned off here. {} {}.", a, b); }
-        if (id == "error-stopped") { return @tr("It was stopped. {}", a); }
-        if (id == "error-time") { return @tr("It ran longer than allowed. {}", a); }
+        // Why. `a` is what the engine says, `b` its code.
+        if (id == "error-syntax") { return @tr("The script has a mistake: {}", a); }
+        if (id == "error-runtime") { return @tr("The script stopped at an error: {}", a); }
+        if (id == "error-value") { return @tr("A value isn't right: {}", a); }
+        if (id == "error-permission") { return @tr("It wasn't allowed to do that: {}", a); }
+        if (id == "error-policy") { return @tr("It isn't allowed here: {}", a); }
+        if (id == "error-stopped") { return @tr("It was stopped: {}", a); }
+        if (id == "error-time") { return @tr("It ran longer than allowed: {}", a); }
         if (id == "error-locked") { return @tr("Shellglow is locked. Unlock it, then run the script again."); }
-        if (id == "error-unsupported") { return @tr("That can't be done on this computer. {}", a); }
-        if (id == "error-internal") { return @tr("Something went wrong in Shellglow, not in the script. {}", a); }
-        if (id == "error-limit") { return @tr("It reached a limit. {}", a); }
+        if (id == "error-unsupported") { return @tr("That can't be done on this computer: {}", a); }
+        if (id == "error-internal") { return @tr("Something went wrong in Shellglow, not in the script: {}", a); }
+        if (id == "error-limit") { return @tr("It reached a limit: {}", a); }
         if (id == "error-other") { return @tr("{} ({})", a, b); }
         if (id == "no-table") { return @tr("The last run showed no table."); }
         // What a script may ask to do.

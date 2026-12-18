@@ -96,13 +96,14 @@ export component ScriptsPage inherits Rectangle {
     VerticalLayout {
         PageHead {
             title: @tr("Scripts");
-            note: @tr("Lua scripts for work across hosts. They ask before they act and show what they did. For one command use a snippet; a macro replays what you typed.");
+            note: @tr("Lua scripts for work across hosts.");
             Field { width: 200px * Theme.scale; icon: Icons.search; placeholder: @tr("Search"); enabled: !Api.scripts-off; text <=> Api.script-search; edited(t) => { Api.script-search-changed(t); } }
             if Api.scripts-running > 0 : Button { text: @tr("Stop all"); icon: Icons.stop; clicked => { Api.script-do("stop-all", ""); } }
             Button { text: @tr("Guide"); icon: Icons.help; clicked => { Api.script-do("guide", ""); } }
             Button { text: @tr("Import"); enabled: Api.scripts-may-import; description: Api.scripts-off ? Words.off("scripts") : Api.scripts-may-import ? "" : Words.off("scripts-import"); clicked => { Api.script-do("import", ""); } }
             Button { text: @tr("New script"); icon: Icons.plus; primary: true; enabled: Api.scripts-may-create; description: Api.scripts-off ? Words.off("scripts") : Api.scripts-may-create ? "" : Words.off("scripts-change"); clicked => { Api.script-do("new", ""); } }
         }
+        HorizontalLayout { padding-left: Theme.s5; padding-right: Theme.s5; padding-bottom: Theme.s3; Label { text: @tr("A script asks before it acts and shows what it did. For one command use a snippet; a macro replays what you typed."); font-size: Theme.t-small; color: Theme.soft; wrap: word-wrap; } }
         if Api.scripts-off : HorizontalLayout { padding-left: Theme.s4; padding-right: Theme.s4; padding-bottom: Theme.s2; Held { text: Words.off("scripts"); } }
         if Api.scripts-problem != "" : HorizontalLayout { padding-left: Theme.s4; padding-right: Theme.s4; padding-bottom: Theme.s2; Label { text: Api.scripts-problem; color: Theme.bad; wrap: word-wrap; } }
         HorizontalLayout {
@@ -226,7 +227,7 @@ export component SnippetsPage inherits Rectangle {
     VerticalLayout {
         PageHead {
             title: @tr("Snippets");
-            note: @tr("Scripts and macros you run often.");
+            note: @tr("Commands and macros you run often.");
             Field { width: 220px * Theme.scale; icon: Icons.search; placeholder: @tr("Search"); text <=> Api.snippet-search; edited(t) => { Api.snippet-search-changed(t); } }
             Button { text: @tr("New snippet"); icon: Icons.plus; primary: true; enabled: !Api.snippets-off; description: Api.snippets-off ? Words.off("snippets") : ""; clicked => { Api.snippet-edit(""); } }
         }

@@ -1974,8 +1974,7 @@ impl Ui {
             limit if limit.starts_with("limit.") || limit == code::LIMIT_SIZE => "error-limit",
             _ => "error-other",
         };
-        let second = if kind == "error-policy" { self.say("managed", "", "") } else { e.code.clone() };
-        self.script_word(kind, &e.message, &second)
+        self.script_word(kind, &e.message, &e.code)
     }
 
     /// Writes the table a script's last run showed to a file of this computer, as CSV.
