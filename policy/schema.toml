@@ -1392,6 +1392,63 @@ description = "Writes down each transfer's places, paths, size and result in a f
 platforms = ["windows", "linux"]
 
 [[setting]]
+key = "editor.open_files"
+type = "bool"
+default = true
+enforced = true
+recommended = true
+category = "Documents"
+title = "Open files in Shellglow"
+description = "Opens a file from the Files page in a tab in Shellglow. When off, it opens in the program your system has for it. Edit and Open in another program stay in the file's menu either way."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "editor.word_wrap"
+type = "bool"
+default = false
+enforced = true
+recommended = true
+category = "Documents"
+title = "Wrap long lines"
+description = "Wraps lines that are wider than the pane when a document opens. Each document can be changed from its toolbar."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "editor.line_numbers"
+type = "bool"
+default = true
+enforced = true
+recommended = true
+category = "Documents"
+title = "Show line numbers"
+description = "Numbers the lines of a document."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "editor.tab_width"
+type = "int"
+default = 4
+min = 1
+max = 16
+enforced = true
+recommended = true
+category = "Documents"
+title = "Tab width"
+description = "How many columns a tab takes in a document."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "editor.insert_spaces"
+type = "bool"
+default = true
+enforced = true
+recommended = true
+category = "Documents"
+title = "Indent with spaces"
+description = "The Tab key adds spaces in a new document. When off, it adds a tab. A file that already has its own indentation keeps it."
+platforms = ["windows", "linux"]
+
+[[setting]]
 key = "forwarding.enabled"
 type = "bool"
 default = true
