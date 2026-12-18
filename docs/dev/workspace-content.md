@@ -2,13 +2,14 @@
 # Workspace content: what a pane can show
 
 This is the interface for putting something other than a terminal into a tab or a split pane. Remote
-desktops (RDP and VNC, ADR 0038) are its first user. A file manager, an editor document, a Lua document, a
-recording or a diagnostics view would be the next ones, and none of them needs to change the code that
-moves tabs and panes around.
+desktops (RDP and VNC, ADR 0038) were its first user. Documents are the second: a file's text, two files
+side by side, or a file's bytes (ADR 0055). A file manager, a Lua document, a recording or a diagnostics
+view would be the next ones, and none of them needs to change the code that moves tabs and panes around.
 
 It lives in `crates/shellglow-ui/src/content.rs` (the trait and the registry) and
-`crates/shellglow-ui/ui/pane.slint` (the frame every non-terminal pane sits in). `desk.rs` and
-`ui/desktop.slint` are the worked example.
+`crates/shellglow-ui/ui/pane.slint` (the frame every non-terminal pane sits in). `desk.rs` with
+`ui/desktop.slint`, and `doc.rs` with `ui/document.slint`, are the two worked examples: one captures the
+keyboard, the other doesn't.
 
 ## The idea in one paragraph
 
@@ -44,12 +45,14 @@ Every method has a default except identity, `fill` and `close`. Implement what y
 | | `paint(ui)` | Bring it up to date. Only called while the pane can be seen and the app is not locked. |
 | | `notice(ui, notice)` | An engine `Event::Session(id, notice)` for your id. |
 | Keyboard, pointer | `focus(ui, has)` | Focus acquired or released. |
-| | `captures_keys()` | `true`: while focused, the app's shortcuts do not run; only `Scope::Desktop`-style actions you accept in `shortcut` do. An editor returns `false` and keeps every app shortcut. |
-| | `shortcut(ui, action)` | An app action pressed while you capture keys. Return `true` if it was yours. |
+| | `captures_keys()` | `true`: while focused, the app's shortcuts do not run; only `Scope::Desktop`-style actions you accept in `shortcut` do. A document returns `false` and keeps every app shortcut. |
+| | `takes_text()` | `true`: text is typed and marked in it, so while it has the keyboard the keys that move through text stay its own, unless the person gave one of them to an action. |
+| | `shortcut(ui, action)` | An app action pressed while you have the keyboard. What captures keys is asked about the shortcuts made for it; what doesn't is asked first about every shortcut, and the app does what it leaves. Return `true` if it was yours. |
 | | `key(ui, key)`, `pointer(ui, at)`, `wheel(ui, dx, dy, x, y)` | Input, from `Api.content-key` / `content-pointer` / `content-wheel`. |
 | Clipboard | `clipboard()` | Whether Copy and Paste apply now. |
 | | `copy(ui)`, `paste(ui, text)` | Called by the generic Copy and Paste actions. |
-| Ending | `closing(ui)` | `Closing::Free`, or `Closing::Ask { title, text }` to confirm first (unsaved changes, a live session). |
+| Ending | `closing(ui)` | `Closing::Free`; `Closing::Ask { title, text }` to confirm first (a live session); or `Closing::Unsaved { name, title, text }` when it holds changes that were never saved. |
+| | `save_then(ui, then)` | Asked of what answered `Closing::Unsaved`, when the person chose to save: save, then call `then` with whether it went well. `false` keeps everything open. |
 | | `close(ui)` | Release everything: connection, pictures, memory. Called once, after the pane left its tab. |
 | | `locked(ui, locked)` | The app locked or unlocked. Drop anything sensitive you show. |
 | Workspaces | `save(ui)` | A `SavedPane { kind, data, .. }` to reopen it, or `None` to be left out. Never a secret. |
@@ -63,6 +66,10 @@ Every method has a default except identity, `fill` and `close`. Implement what y
   or window, swapping panes, focus mode and closing work as for terminals.
 - **Close confirmation**: closing a pane, a tab or a window asks your `closing()` question. While the app is
   locked nothing is asked, and a window holding a `Ready` or `dirty()` content is minimised instead of closed.
+- **Unsaved changes**: what answers `Closing::Unsaved` is asked about first and apart, with Save, Don't save
+  and Cancel (`Ui::ask_unsaved`). Several are asked about in one question, and saved one after another, each
+  shown while it is. A save that fails, or that isn't given a place, keeps everything open. Leaving
+  Shellglow asks the same way before it asks about anything else.
 - **Closing Shellglow**: every way out (the window's close button, Quit in the tray, the lock screen, an update or
   installer) asks one question that counts what would end (`quit.rs`, `Ui::activity`). Each content whose
   `closing()` asks is counted: a remote desktop as a desktop, anything else as a document with unsaved changes.
@@ -88,110 +95,37 @@ These are the only changes to shared types. All are additive.
 |---|---|
 | `shellglow_core::workspace::SavedPane` | `kind: String` (empty = terminal) and `data: BTreeMap<String, String>`, both skipped when empty, so older workspaces read and write unchanged. |
 | `shellglow_core::live::Notice` | `Clipboard` variant. |
-| `shellglow_core::shortcuts::Scope` | `Desktop` variant: actions a key-capturing content answers itself. |
-| `PaneRow` (`ui/api.slint`) | `kind: string` (empty = terminal) and `desk: DeskData`. A new kind adds its own struct field the same way. |
+| `shellglow_core::shortcuts::Scope` | `Desktop` variant: actions a key-capturing content answers itself. `Document` variant: a document's own actions (`editor.save`…), in the area `Area::Editor`. |
+| `Content` (`content.rs`) | `takes_text`, `save_then`, and `Closing::Unsaved`, each with a default that changes nothing for other kinds. |
+| `PaneRow` (`ui/api.slint`) | `kind: string` (empty = terminal), `desk: DeskData` and `doc: DocData`. A new kind adds its own struct field the same way. |
 | `Api` (`ui/api.slint`) | `pane-kind`, `fullscreen`, `content-key`, `content-pointer`, `content-wheel`, `content-action`. |
 | `ui/terminal.slint` | The panes loop picks the component by `p.kind`. |
 
-## Adding a kind: an editor document (example only, not implemented)
+## Adding a kind: what documents touch
 
-Nothing below exists in the tree. It shows the five places a new kind touches.
+Documents are the worked example of a kind that doesn't capture the keyboard. The five places they touch are
+the ones any new kind does.
 
-**1. The content** (`crates/shellglow-ui/src/doc.rs`):
+**1. The content** (`crates/shellglow-ui/src/doc.rs`). `Doc` implements `Content` for one kind,
+`"document"`, with three views (`View::Text`, `View::Compare`, `View::Bytes`), so the generic code and
+saved workspaces know one name. The editor's sessions (`shellglow-editor-ui`) do the work; `Doc` knows
+which file it is (`FileRef`: a path here, or a host and a path there) and answers the trait:
 
-```rust
-pub const KIND: &str = "document";
+- `title` is the file's name, with its host's for a server's file, and a dot in front while it is `dirty()`.
+- `takes_text()` is true and `captures_keys()` false: typing and the keys that move in text are the
+  document's, and every app shortcut still works.
+- `shortcut` does the `Scope::Document` actions, whose keys Settings lists and changes.
+- `closing` answers `Closing::Unsaved` while there are changes, and `save_then` saves and says how it went.
+- `save` keeps where the file is and which view, never the text. `restore` opens the file again.
+- `locked(true)` takes its session out of every window, so nothing of it is drawn. `close` drops it.
+- `actions` and `act` are its lines in the palette and its toolbar's buttons.
 
-pub struct Doc {
-    id: Id,
-    path: PathBuf,
-    text: RefCell<Buffer>,          // the editor component's own type
-    changed: Cell<bool>,
-}
+**2. Register it** once, beside `ui.register_desktops()` in `Ui::start` (`ui.rs`): `ui.register_documents()`.
 
-impl Content for Doc {
-    fn id(&self) -> &str { &self.id }
-    fn kind(&self) -> &'static str { KIND }
-    fn title(&self, _ui: &Ui) -> String {
-        let name = self.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        if self.changed.get() { format!("{name} •") } else { name }
-    }
-    fn icon(&self) -> &'static str { "file" }
+**3. Its row data** in `ui/api.slint`: the `DocData` struct, and `doc: DocData` in `PaneRow`.
 
-    fn dirty(&self) -> bool { self.changed.get() }
-    fn fill(&self, _ui: &Ui, row: &mut PaneRow) {
-        row.doc = DocData { lines: self.text.borrow().lines_model(), ..Default::default() };
-    }
-
-    // An editor keeps the app's shortcuts: it does not capture keys.
-    fn key(&self, ui: &Rc<Ui>, key: &KeyPress<'_>) -> bool {
-        let used = key.down && self.text.borrow_mut().type_key(key);
-        if used { self.changed.set(true); ui.touch_pane(&self.id); ui.refresh_tabs(); }
-        used
-    }
-    fn clipboard(&self) -> ClipboardUse { ClipboardUse { copy: self.text.borrow().has_selection(), paste: true } }
-    fn copy(&self, _ui: &Ui) -> Option<String> { self.text.borrow().selected() }
-    fn paste(&self, ui: &Rc<Ui>, text: String) { self.text.borrow_mut().insert(&text); ui.touch_pane(&self.id); }
-
-    fn closing(&self, ui: &Ui) -> Closing {
-        if !self.changed.get() { return Closing::Free; }
-        Closing::Ask { title: ui.say("doc-close-title", &self.title(ui), ""), text: ui.say("doc-close-text", "", "") }
-    }
-    fn close(&self, _ui: &Ui) { self.text.borrow_mut().clear(); }
-
-    fn save(&self, _ui: &Ui) -> Option<SavedPane> {
-        let mut data = BTreeMap::new();
-        data.insert("path".into(), self.path.to_string_lossy().into_owned());
-        Some(SavedPane { id: self.id.clone(), kind: KIND.into(), data, ..SavedPane::default() })
-    }
-    fn actions(&self, ui: &Ui) -> Vec<ContentAction> {
-        vec![ContentAction { id: "save", title: ui.say("doc-save", "", ""), icon: "save" }]
-    }
-    fn act(&self, ui: &Rc<Ui>, what: &str) {
-        if what == "save" { /* write the file off the UI thread with ui.attempt(..) */ }
-    }
-}
-
-fn restore(ui: &Rc<Ui>, saved: &SavedPane) -> Option<Rc<dyn Content>> {
-    let path = PathBuf::from(saved.data.get("path")?);
-    Doc::open(ui, &path).ok().map(|d| d as Rc<dyn Content>)
-}
-
-impl Ui {
-    pub fn register_documents(&self) { self.register_content(KIND, restore); }
-    pub fn open_document(self: &Rc<Self>, path: &Path) {
-        match Doc::open(self, path) {
-            Ok(d) => self.add_content_tab(d),
-            Err(e) => self.toast_error(&e),
-        }
-    }
-}
-```
-
-**2. Register it** once, beside `ui.register_desktops()` in `Ui::start` (`ui.rs`):
-
-```rust
-ui.register_documents();
-```
-
-**3. Its row data** in `ui/api.slint`: a `DocData` struct, and `doc: DocData` in `PaneRow`.
-
-**4. Its component** (`ui/document.slint`), inside the shared frame:
-
-```slint
-import { PaneFrame } from "pane.slint";
-
-export component DocPane inherits PaneFrame {
-    keys := FocusScope {
-        y: root.head;
-        height: root.height - root.head;
-        key-pressed(e) => { return Api.content-key(root.data.id, e.text, true, e.repeat, e.modifiers.control, e.modifiers.alt, e.modifiers.shift, e.modifiers.meta) ? accept : reject; }
-        focus-changed-event => { Api.focus-changed(root.data.id, self.has-focus); }
-        // … the document's lines …
-    }
-    take-keyboard => { keys.focus(); }
-}
-```
+**4. Its component** (`ui/document.slint`): `DocPane inherits PaneFrame`, which shows the editor's own
+`EditorView`, `DiffView` or `HexView`, found by the pane's id among those its window has.
 
 **5. One line** in the panes loop of `ui/terminal.slint`:
 
@@ -199,9 +133,23 @@ export component DocPane inherits PaneFrame {
 if p.kind == "document" : DocPane { data: p; alone: Api.panes.length == 1; }
 ```
 
-That is all. Tabs, splits, drag and drop, close confirmation for unsaved changes, workspace save and
-restore, the palette entry for "save", and Copy/Paste from the generic shortcuts come from the code that is
-already there.
+Tabs, splits, drag and drop, the question about unsaved changes, workspace save and restore, and the
+palette's lines come from the code that is already there.
+
+Two things are particular to documents:
+
+- **The editor's parts belong to a window.** Each window has a hub (`hubs.rs`, the trait `Sessions`) with the
+  sessions drawn in it. A document goes to the hub of the window its pane is in (`Doc::settle`), and is kept
+  outside every hub while the app is locked.
+- **A server's files** are read and written by `docfs.rs` (`FsProvider`), a `DocumentProvider` over the
+  engine's `RemoteDocument`: the same lock, policy, version check, claim on the destination and transfer
+  record as every transfer. Don't add another way from a document to a server.
+
+What opens a document is in `doc.rs` too: `Ui::open_document`, `new_document`, `compare_files` and
+`compare`. The Files page (`sides.rs`), Tools, the palette and the command line (`main.rs`) call them.
+Something that shows a script would call the same ones: `Ui::document(id)` finds the document, and
+`Doc::with_editor` gives its `EditorSession`, which has `set_language`, `set_diagnostics`, `select` and
+`run`. Nothing there runs what a document holds.
 
 ## Rules
 
