@@ -6963,7 +6963,8 @@ fn clicking_a_workspace_remove_button_removes_it_instead_of_opening_it() {
     use slint::platform::{PointerEventButton as B, WindowEvent as E};
     let w = world();
     let ui = &w.ui;
-    ui.api().invoke_new_tab();
+    let _in = w._rt.enter();
+    ui.local_shell();
     ui.workspace_save("teste 1");
     let tab_id = ui.api().get_tabs().row_data(0).expect("one open tab").id;
     ui.close_tab(&tab_id);
@@ -6983,9 +6984,22 @@ fn clicking_a_workspace_remove_button_removes_it_instead_of_opening_it() {
     let close_nudge = LogicalPosition::new(close_at.x + 1.0, close_at.y);
 
     let win = ui.app.window();
+    // A first touch on the unhovered right edge opens the workspace rather than removing it.
+    win.dispatch_event(E::PointerPressed { position: close_at, button: B::Left });
+    win.dispatch_event(E::PointerReleased { position: close_at, button: B::Left });
+    win.dispatch_event(E::PointerExited);
+    i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(100));
+    assert_eq!(ui.api().get_workspaces().row_count(), 1, "unhovered touch must not remove workspace");
+    assert_eq!(ui.api().get_tabs().row_count(), 1, "unhovered touch opens the workspace");
+    let opened = ui.api().get_tabs().row_data(0).expect("reopened tab").id;
+    ui.close_tab(&opened);
+    i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(100));
+
+    // Once hovered, the Remove button stays clickable and names its target.
     win.dispatch_event(E::PointerMoved { position: row_mid });
     win.dispatch_event(E::PointerMoved { position: close_at });
     win.dispatch_event(E::PointerMoved { position: close_nudge });
+    assert_eq!(labelled(ui, "Remove: teste 1").len(), 1, "remove button names its workspace");
     win.dispatch_event(E::PointerPressed { position: close_nudge, button: B::Left });
     win.dispatch_event(E::PointerReleased { position: close_nudge, button: B::Left });
     i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(100));
@@ -7016,9 +7030,24 @@ fn clicking_an_inactive_tab_close_button_closes_it() {
     let close_nudge = LogicalPosition::new(close_at.x + 1.0, close_at.y);
 
     let win = ui.app.window();
+    // A first touch on the unhovered right edge selects the tab rather than closing it.
+    win.dispatch_event(E::PointerPressed { position: close_at, button: B::Left });
+    win.dispatch_event(E::PointerReleased { position: close_at, button: B::Left });
+    win.dispatch_event(E::PointerExited);
+    i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(100));
+    assert_eq!(ui.api().get_tabs().row_count(), 2, "unhovered touch must not close tab");
+    assert!(ui.api().get_tabs().row_data(0).expect("first tab").active, "unhovered touch selects tab");
+
+    // Switch back to the second tab so the first is inactive again, then hover and close it.
+    let second = ui.api().get_tabs().row_data(1).expect("second tab").id;
+    ui.api().invoke_pick_tab(second);
+    i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(100));
+    assert!(!ui.api().get_tabs().row_data(0).expect("first tab").active);
+
     win.dispatch_event(E::PointerMoved { position: tab_mid });
     win.dispatch_event(E::PointerMoved { position: close_at });
     win.dispatch_event(E::PointerMoved { position: close_nudge });
+    assert!(!labelled(ui, &format!("Close tab: {}", first.title)).is_empty(), "close button names its tab");
     win.dispatch_event(E::PointerPressed { position: close_nudge, button: B::Left });
     win.dispatch_event(E::PointerReleased { position: close_nudge, button: B::Left });
     i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(100));

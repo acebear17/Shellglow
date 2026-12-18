@@ -220,7 +220,7 @@ component Tab inherits Rectangle {
     }
     Label { x: (root.data.ai-used ? 44px : 26px) * Theme.scale; width: max(0px, parent.width - (parent.width > 84px * Theme.scale ? 58px : 32px) * Theme.scale - (root.data.ai-used ? 18px : 0px) * Theme.scale); text: root.data.panes > 1 ? root.data.title + "  +" + (root.data.panes - 1) : root.data.title; color: root.data.active ? Theme.text : Theme.soft; font-weight: root.data.unseen ? 700 : 500; }
     if root.data.unseen : Rectangle { x: parent.width - 40px * Theme.scale; width: 7px * Theme.scale; height: self.width; border-radius: self.width / 2; background: Theme.accent; }
-    close-btn := IconButton { visible: root.width > 84px * Theme.scale; size: 22px * Theme.scale; x: parent.width - self.width - 6px * Theme.scale; icon: Icons.close; tip: @tr("Close tab"); skipped: !root.data.active || root.width <= 84px * Theme.scale; opacity: t.has-hover || self.hot || self.focused || root.data.active ? 1 : 0; clicked => { Api.close-tab(root.data.id); } }
+    close-btn := IconButton { visible: (t.has-hover || self.hot || self.focused || root.data.active) && root.width > 84px * Theme.scale; size: 22px * Theme.scale; x: parent.width - self.width - 6px * Theme.scale; icon: Icons.close; tip: @tr("Close tab"); name: self.tip + ": " + root.data.title; skipped: !root.data.active || root.width <= 84px * Theme.scale; clicked => { Api.close-tab(root.data.id); } }
     if root.front : Rectangle { y: parent.height - 2px; height: 2px; x: Theme.s2; width: parent.width - 16px; background: Theme.accent; border-radius: 1px; }
 }
 
@@ -1050,7 +1050,7 @@ export component App inherits Window {
                                         if wf.has-focus : Rectangle { border-width: Theme.edge-strong; border-color: Theme.accent; border-radius: Theme.r1; }
                                         Icon { x: Theme.s3; source: Icons.grid; tone: Theme.faint; size: 14px * Theme.scale; }
                                         Label { x: 40px * Theme.scale; width: parent.width - self.x - 34px * Theme.scale; text: w.title; color: Theme.soft; }
-                                        wr := IconButton { size: 24px * Theme.scale; x: parent.width - self.width - 4px; icon: Icons.close; tip: @tr("Remove"); skipped: true; opacity: wt.has-hover || self.hot || wf.has-focus ? 1 : 0; clicked => { Api.workspace-remove(w.id); } }
+                                        wr := IconButton { visible: wt.has-hover || self.hot || wf.has-focus; size: 24px * Theme.scale; x: parent.width - self.width - 4px; icon: Icons.close; tip: @tr("Remove"); name: self.tip + ": " + w.title; skipped: true; clicked => { Api.workspace-remove(w.id); } }
                                     }
                                 }
                             }
