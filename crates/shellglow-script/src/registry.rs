@@ -501,11 +501,7 @@ impl ScriptLibrary {
         let entry = editable(&mut i, id)?;
         if entry.path != rel {
             let (from, to) = (self.file(&entry.path), self.file(&rel));
-            // Only the case may differ, and then a file system that ignores case (Windows, macOS) finds the
-            // script itself under the new name.
-            let itself = entry.path.eq_ignore_ascii_case(&rel)
-                && matches!((from.canonicalize(), to.canonicalize()), (Ok(a), Ok(b)) if a == b);
-            if to.exists() && !itself {
+            if to.exists() && !only_the_case_differs(&from, &to) {
                 return Err(Error::Conflict(format!("'{rel}' exists already")));
             }
             if let Some(dir) = to.parent() {
@@ -887,6 +883,22 @@ fn signature_fits(sig: Option<&str>) -> Result<()> {
         Some(s) if s.len() > MAX_SIGNATURE => Err(Error::Invalid("the signature file is too large".into())),
         _ => Ok(()),
     }
+}
+
+/// Whether `to` is `from` itself, found under a name of another case by a file system that ignores case
+/// (Windows, macOS): the same folder, nothing in it called exactly that, and both names lead to one file. A
+/// link or another file called `to` is something else, and a folder is never given another case this way: the
+/// file would stay where it is, under a path the library no longer has.
+fn only_the_case_differs(from: &Path, to: &Path) -> bool {
+    let (Some(folder), Some(name)) = (to.parent(), to.file_name()) else { return false };
+    if from.parent() != Some(folder) {
+        return false;
+    }
+    let Ok(mut there) = std::fs::read_dir(folder) else { return false };
+    if there.any(|e| e.map_or(true, |e| e.file_name() == name)) {
+        return false;
+    }
+    matches!((from.canonicalize(), to.canonicalize()), (Ok(a), Ok(b)) if a == b)
 }
 
 fn sig_path(path: &Path) -> PathBuf {

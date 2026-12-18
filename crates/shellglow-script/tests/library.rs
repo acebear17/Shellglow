@@ -117,6 +117,10 @@ fn rename_duplicate_and_delete() {
     assert_eq!(moved.content_hash, a.content_hash);
     assert!(matches!(s.lib.rename(&a.id, "other", ""), Err(Error::Conflict(_))));
     assert_eq!(s.lib.rename(&a.id, "First", "Kept").unwrap().file_name, "First.lua");
+    // Not a folder's case: where the file system ignores it, the file would stay under the folder's old name.
+    if cfg!(any(windows, target_os = "macos")) {
+        assert!(matches!(s.lib.rename(&a.id, "First", "kept"), Err(Error::Conflict(_))));
+    }
     let copy = s.lib.duplicate(&other.id, "copy", "").unwrap();
     assert_ne!(copy.id, other.id);
     assert!(matches!(s.lib.delete_folder("Kept"), Err(Error::Conflict(_))));

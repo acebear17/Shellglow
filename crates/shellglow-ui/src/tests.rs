@@ -1389,12 +1389,16 @@ fn tab_goes_round_a_dialog_and_never_behind_it() {
     // presses; through what is behind it too, far less often.
     let visits = |key: Key| {
         let mut visits = 0;
+        // Only a return counts: a keyboard that never left would take every letter.
+        let mut stayed = true;
         for letter in "abcdefghijklmnopqrstuvwxyz0123456789".chars() {
             press(key.into());
             press(letter.to_string().into());
-            if client().is_some_and(|v| v.ends_with(letter)) {
+            let here = client().is_some_and(|v| v.ends_with(letter));
+            if here && !stayed {
                 visits += 1;
             }
+            stayed = here;
         }
         visits
     };
