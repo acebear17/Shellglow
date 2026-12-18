@@ -610,6 +610,16 @@ mod tests {
         assert!(seen.contains(&Notice::Term(TermEvent::Progress(1, 99))));
     }
     #[test]
+    fn a_title_restored_to_none_keeps_what_was_set_however_the_bytes_arrive() {
+        let (whole, _) = live();
+        whole.feed(b"\x1b[22t\x1b]2;new\x07\x1b[23t");
+        let (split, _) = live();
+        split.feed(b"\x1b[22t\x1b]2;new\x07");
+        split.feed(b"\x1b[23t");
+        assert_eq!(split.title(), "new");
+        assert_eq!(whole.title(), split.title());
+    }
+    #[test]
     fn recording_failure_notifies_once_and_keeps_the_terminal_running() {
         let (session, events) = live();
         let path = std::env::temp_dir().join(crate::model::new_id());

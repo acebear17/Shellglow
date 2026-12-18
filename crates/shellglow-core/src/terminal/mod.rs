@@ -46,16 +46,18 @@ pub enum TermEvent {
 }
 
 /// The same request many times over comes down to what is left at the end, so a program that asks in a loop can't
-/// bury the window in work: one title, one bell, the last folder, progress and copy. Each answer, and each folder
-/// that brings a code, is checked on its own and kept. Of the commands that ended, the first and the last are kept:
-/// the first closes what Assist ran, the last says how things stand now.
+/// bury the window in work: one bell, and the last title, folder, progress and copy. A reset of the title is a kind of
+/// its own, so the last title set is never lost to one: the title shown is the same however the bytes arrive. Each
+/// answer, and each folder that brings a code, is checked on its own and kept. Of the commands that ended, the first
+/// and the last are kept: the first closes what Assist ran, the last says how things stand now.
 pub(crate) fn collapse(events: Vec<TermEvent>) -> Vec<TermEvent> {
     let first_done = events.iter().position(|e| matches!(e, TermEvent::CommandDone(_)));
     let mut seen = 0u8;
     let mut kept = Vec::with_capacity(events.len().min(16));
     for (i, e) in events.into_iter().enumerate().rev() {
         let kind = match e {
-            TermEvent::Title(_) | TermEvent::ResetTitle => Some(0),
+            TermEvent::Title(_) => Some(0),
+            TermEvent::ResetTitle => Some(7),
             TermEvent::Bell => Some(1),
             TermEvent::Folder(_) => Some(2),
             TermEvent::Progress(..) => Some(3),
@@ -1678,6 +1680,7 @@ mod tests {
                 Reply(b"1".to_vec()),
                 coded("/x"),
                 Bell,
+                ResetTitle,
                 CommandDone(Some(2)),
                 Reply(b"2".to_vec()),
                 coded("/y"),
