@@ -9,6 +9,7 @@ use crate::content::{Closing, Content};
 use crate::doc::{Doc, FileRef, Open, View};
 use crate::docfs::FsProvider;
 use shellglow_core::fs::{BoxFuture, Capabilities, Entry, EntryKind, FileSystem, VersionToken};
+use shellglow_core::model::Host;
 use shellglow_core::{Error, Result};
 use shellglow_editor::provider::{DocumentProvider, ExternalChange, ProviderError, Sensitivity};
 use slint::Model;
@@ -52,6 +53,8 @@ struct Far {
     refuses: AtomicBool,
     /// Its connection is gone: nothing is read or written through it any more.
     closed: AtomicBool,
+    /// It takes its time: nothing that is read of it arrives until this is over.
+    waits: AtomicBool,
 }
 impl Far {
     fn new(w: &World, name: &str) -> Arc<Self> {
@@ -60,6 +63,7 @@ impl Far {
             name: name.into(),
             refuses: AtomicBool::new(false),
             closed: AtomicBool::new(false),
+            waits: AtomicBool::new(false),
         })
     }
     fn gone<T: Send + 'static>(&self) -> Option<BoxFuture<'static, Result<T>>> {
@@ -118,7 +122,12 @@ impl FileSystem for Far {
         if let Some(gone) = self.gone() {
             return gone;
         }
-        self.inner.read(path, offset, len)
+        Box::pin(async move {
+            while self.waits.load(Ordering::SeqCst) {
+                tokio::time::sleep(Duration::from_millis(2)).await;
+            }
+            self.inner.read(path, offset, len).await
+        })
     }
     fn done_reading<'a>(&'a self, path: &'a str) -> BoxFuture<'a, ()> {
         self.inner.done_reading(path)
@@ -415,18 +424,23 @@ fn saving_under_another_name_makes_that_file_the_document_s() {
 fn a_place_given_while_the_document_is_still_read_is_said_to_be_too_soon() {
     let w = world();
     let dir = Folder::new();
-    let path = dir.file("a.txt", b"one\n");
+    dir.file("a.txt", b"one\n");
+    // Its server takes its time, for as long as is said here: how fast this computer is decides nothing.
+    let far = Far::new(&w, "web1");
+    far.waits.store(true, Ordering::SeqCst);
     let before = ids(&w);
-    w.ui.open_document(FileRef::here(&path), Open::Edit);
+    w.ui.open_document(far.file(&dir, "a.txt"), Open::Edit);
     let doc = w.ui.documents_open().into_iter().find(|d| !before.contains(&d.id().to_string())).unwrap();
-    assert_eq!(doc.with_editor(&w.ui, |e| e.busy()), Some(true), "nothing was taken in yet");
+    a_while(&w);
+    assert_eq!(doc.with_editor(&w.ui, |e| e.busy()), Some(true), "it is still being read");
     let copy = dir.0.join("copy.txt");
     doc.save_here(&w.ui, &copy);
     assert!(
-        toasts(&w).iter().any(|t| t == "a.txt is still being read or saved. Try again in a moment."),
+        toasts(&w).iter().any(|t| t == "a.txt · web1 is still being read or saved. Try again in a moment."),
         "{:?}",
         toasts(&w)
     );
+    far.waits.store(false, Ordering::SeqCst);
     settled(&w, &doc);
     a_while(&w);
     assert!(!copy.exists(), "nothing was written");
@@ -509,6 +523,9 @@ fn files_of_one_name_on_two_servers_are_told_apart() {
     assert_eq!((a.title(&w.ui), b.title(&w.ui)), ("app.conf · alpha".into(), "app.conf · beta".into()));
     assert_ne!(a.file().unwrap().key(), b.file().unwrap().key());
     assert_eq!((text(&w, &a), text(&w, &b)), ("alpha\n".into(), "beta\n".into()));
+    // A tab can be too narrow for the whole of its name: the document says whose it is as well.
+    let named = |doc: &Doc| doc.with_editor(&w.ui, |e| e.view().name).unwrap();
+    assert_eq!((named(&a), named(&b)), ("app.conf · alpha".into(), "app.conf · beta".into()));
     // One path on two servers is two files.
     let same = one.file(&dir, "a/app.conf");
     let elsewhere = FileRef::there(None, two, "beta", &same.path);
@@ -690,7 +707,7 @@ fn a_server_s_file_says_what_it_is_and_gives_its_parts() {
     let far = Far::new(&w, "web1");
     let p = provider(&w, &far, &dir.at("app.conf"));
     let about = p.metadata().unwrap();
-    assert_eq!(about.name, "app.conf");
+    assert_eq!(about.name, "app.conf · web1", "its name says whose it is");
     assert_eq!(about.location, format!("web1:{}", dir.at("app.conf")));
     assert_eq!(about.size, Some(14));
     assert!(!about.read_only);
@@ -1138,6 +1155,28 @@ fn closing_a_tab_asks_about_what_isn_t_saved_and_does_what_is_answered() {
 }
 
 #[test]
+fn a_file_that_can_t_be_read_as_text_is_shown_and_never_called_unsaved() {
+    let w = world();
+    let dir = Folder::new();
+    let path = dir.file("latin.txt", b"caf\xe9\n");
+    let doc = open(&w, FileRef::here(&path), Open::Edit);
+    let id = doc.id().to_string();
+    // What couldn't be read is shown replaced, with what can be done about it.
+    assert_eq!(text(&w, &doc), "caf\u{FFFD}\n");
+    assert_eq!(banner(&w, &doc), Some(("decode", vec!["encoding", "hex"])));
+    // None of it is the person's: it isn't called unsaved, typing changes nothing, and leaving asks nothing.
+    type_in(&w, &doc, "x");
+    a_while(&w);
+    assert!(!doc.dirty());
+    assert_eq!(doc.title(&w.ui), "latin.txt");
+    assert_eq!(text(&w, &doc), "caf\u{FFFD}\n");
+    assert!(w.ui.may_quit(), "nothing here keeps Shellglow open");
+    w.ui.close_tab(&id);
+    assert!(w.ui.document(&id).is_none() && asked(&w).is_none());
+    assert_eq!(std::fs::read(&path).unwrap(), b"caf\xe9\n");
+}
+
+#[test]
 fn a_save_that_fails_keeps_the_tab_open() {
     let w = world();
     let dir = Folder::new();
@@ -1320,6 +1359,17 @@ fn a_workspace_keeps_where_a_document_s_file_is_and_never_what_it_holds() {
     dir.file("app.conf", b"one\n");
     let far = Far::new(&w, "web1");
     assert!(open(&w, far.file(&dir, "app.conf"), Open::Edit).save(&w.ui).is_none());
+    // Nor can one connected to once, by its address: that host is in no list. A saved host's file is kept.
+    dir.file("once.conf", b"one\n");
+    let once = FileRef::there(Some("connected once".into()), far.clone(), "web1", &dir.at("once.conf"));
+    assert!(open(&w, once, Open::Edit).save(&w.ui).is_none());
+    let host = Host { label: "web2".into(), address: "web2.example".into(), ..Host::default() };
+    let host = w.ui.core.store.put(&host).unwrap();
+    dir.file("kept.conf", b"one\n");
+    let of_host = FileRef::there(Some(host.clone()), far.clone(), "web2", &dir.at("kept.conf"));
+    let kept_there = open(&w, of_host, Open::Edit).save(&w.ui).expect("a saved host is found again");
+    assert_eq!(kept_there.data.get("host"), Some(&host));
+    assert_eq!(kept_there.data.get("path"), Some(&dir.at("kept.conf")));
     // Two files side by side are kept as their two places.
     let other = dir.file("b.txt", b"two\n");
     let before = ids(&w);

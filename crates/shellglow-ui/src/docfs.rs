@@ -120,6 +120,12 @@ impl FsProvider {
         format!("{label}:{path}")
     }
 
+    /// What a tab and the document itself call the file: its name and whose it is. Two files of one name on
+    /// two servers are told apart by it wherever either is named, also when a tab is too narrow for it all.
+    pub fn title(label: &str, path: &str) -> String {
+        format!("{} · {label}", name_of(path))
+    }
+
     /// Nothing of a server is read or written while Shellglow is locked.
     fn unlocked(&self) -> Result<()> {
         if self.core.secrets.is_locked() {
@@ -322,7 +328,7 @@ impl FsProvider {
             .and_then(|s| u64::try_from(s).ok())
             .map(|s| std::time::UNIX_EPOCH + std::time::Duration::from_secs(s));
         Ok(Metadata {
-            name: name_of(&self.path),
+            name: Self::title(&self.label, &self.path),
             location: Self::location(&self.label, &self.path),
             size: Some(entry.size),
             modified,

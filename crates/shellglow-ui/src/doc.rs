@@ -104,7 +104,7 @@ impl FileRef {
     /// What a tab says: the name, and whose it is when it isn't this computer's. Two files of one name on two
     /// servers are told apart by it.
     pub fn title(&self) -> String {
-        if self.is_here() { self.name() } else { format!("{} · {}", self.name(), self.label) }
+        if self.is_here() { self.name() } else { FsProvider::title(&self.label, &self.path) }
     }
     /// Where it is, in full.
     pub fn location(&self) -> String {
@@ -434,7 +434,11 @@ impl Doc {
         if cfg!(test) {
             return;
         }
-        let name = self.with_editor(ui, |e| e.document().name().to_string()).unwrap_or_default();
+        // A server's file is offered under its own name: what the document calls it also says whose it is.
+        let name = match self.file() {
+            Some(file) => file.name(),
+            None => self.with_editor(ui, |e| e.document().name().to_string()).unwrap_or_default(),
+        };
         let id = self.id.clone();
         ui.spawn(async move { crate::outside::pick_save(&name).await }, move |ui, chosen| {
             let Some(doc) = ui.document(&id) else { return };
@@ -511,11 +515,7 @@ impl Doc {
     /// Shows what is kept of this document's file beside what is here now. Nothing is changed by it.
     fn compare_with_saved(&self, ui: &Rc<Ui>) {
         let Some(file) = self.file() else { return };
-        let now = self.with_editor(ui, |e| {
-            let d = e.document();
-            (d.snapshot(), d.name().to_string())
-        });
-        let Some((snapshot, name)) = now else { return };
+        let Some(snapshot) = self.with_editor(ui, |e| e.document().snapshot()) else { return };
         let old = Side::File {
             title: ui.say("doc-as-saved", &file.title(), ""),
             encoding: Some(snapshot.format.encoding),
@@ -524,7 +524,7 @@ impl Doc {
         let new = Side::Text {
             title: ui.say("doc-as-here", &file.title(), ""),
             place: file.location(),
-            name,
+            name: file.name(),
             text: snapshot.text.to_string().into(),
         };
         ui.compare(old, new);
@@ -777,13 +777,15 @@ impl Content for Doc {
         }
     }
 
-    fn save(&self, _ui: &Ui) -> Option<SavedPane> {
+    fn save(&self, ui: &Ui) -> Option<SavedPane> {
         // Only where the file is, never what the document holds: one that was never saved isn't kept, and
-        // a server's file only when its host is a saved one, which is how it is found again.
+        // a server's file only when its host is a saved one, which is how it is found again. A connection
+        // made once, from the address bar or the command line, is in no list to be asked later.
         let place = |file: &FileRef, at: &str| {
             let mut data = BTreeMap::new();
             if !file.is_here() {
-                data.insert(format!("{at}host"), file.host.clone()?);
+                let host = file.host.clone().filter(|h| ui.core.workspace_host(h).is_some())?;
+                data.insert(format!("{at}host"), host);
                 data.insert(format!("{at}label"), file.label.clone());
             }
             data.insert(format!("{at}path"), file.path.clone());
