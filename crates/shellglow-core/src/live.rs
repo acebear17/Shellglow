@@ -438,7 +438,7 @@ impl Live {
             let mut t = lock(&self.term);
             t.feed(bytes);
             self.weigh(&t);
-            t.take_events()
+            crate::terminal::collapse(t.take_events())
         };
         let ms = u64::try_from(self.started.elapsed().as_millis()).unwrap_or(u64::MAX);
         self.last_output.store(ms, Ordering::Relaxed);
@@ -588,6 +588,36 @@ mod tests {
         let s2 = seen.clone();
         let tell: Tell = Arc::new(move |_, n| lock(&s2).push(n));
         (Live::new("1", "t", None, Protocol::Shell, (40, 5), TermOptions::default(), tell), seen)
+    }
+    #[test]
+    fn a_flood_of_titles_and_bells_reaches_the_window_once_each() {
+        let (l, seen) = live();
+        let mut flood = Vec::new();
+        for i in 0..2000 {
+            flood.extend(
+                format!("\x1b]2;t{i}\x07\x07\x1b]9;4;1;{}\x07\x1b]7;file://h/tmp/{i}\x07", i % 100).bytes(),
+            );
+        }
+        l.feed(&flood);
+        let seen = lock(&seen);
+        let count = |f: fn(&Notice) -> bool| seen.iter().filter(|n| f(n)).count();
+        assert_eq!(count(|n| matches!(n, Notice::Term(TermEvent::Title(_)))), 1);
+        assert_eq!(count(|n| matches!(n, Notice::Term(TermEvent::Bell))), 1);
+        assert_eq!(count(|n| matches!(n, Notice::Term(TermEvent::Progress(..)))), 1);
+        assert_eq!(count(|n| matches!(n, Notice::Term(TermEvent::Folder(_)))), 1);
+        assert_eq!(l.title(), "t1999");
+        assert!(seen.contains(&Notice::Term(TermEvent::Folder("/tmp/1999".into()))));
+        assert!(seen.contains(&Notice::Term(TermEvent::Progress(1, 99))));
+    }
+    #[test]
+    fn a_title_restored_to_none_keeps_what_was_set_however_the_bytes_arrive() {
+        let (whole, _) = live();
+        whole.feed(b"\x1b[22t\x1b]2;new\x07\x1b[23t");
+        let (split, _) = live();
+        split.feed(b"\x1b[22t\x1b]2;new\x07");
+        split.feed(b"\x1b[23t");
+        assert_eq!(split.title(), "new");
+        assert_eq!(whole.title(), split.title());
     }
     #[test]
     fn recording_failure_notifies_once_and_keeps_the_terminal_running() {
