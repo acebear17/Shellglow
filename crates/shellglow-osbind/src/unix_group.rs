@@ -74,6 +74,37 @@ pub fn effective_uid() -> u32 {
     unsafe { libc::geteuid() }
 }
 
+/// The home folder the user database has for `uid`, where there is no `getent` to ask (macOS).
+#[cfg(not(target_os = "linux"))]
+pub(crate) fn home_of(uid: u32) -> std::io::Result<std::path::PathBuf> {
+    use std::os::unix::ffi::OsStringExt;
+    let unknown = || std::io::Error::other("this account isn't in the user database");
+    // Room for the longest entry a user database gives.
+    let mut text = vec![0; 64 * 1024];
+    // SAFETY: passwd is integers and pointers, so all zeros is one of its values; it is only read after
+    // getpwuid_r has filled it in.
+    let mut entry: libc::passwd = unsafe { std::mem::zeroed() };
+    let mut found: *mut libc::passwd = std::ptr::null_mut();
+    // SAFETY: `entry`, `text` and `found` are owned here and outlive the call. getpwuid_r writes the entry
+    // into `entry`, its strings into `text` and never past the length given, and into `found` either null or
+    // the address of `entry`.
+    let said =
+        unsafe { libc::getpwuid_r(uid, &raw mut entry, text.as_mut_ptr(), text.len(), &raw mut found) };
+    if said != 0 {
+        return Err(std::io::Error::from_raw_os_error(said));
+    }
+    if found.is_null() || entry.pw_dir.is_null() || entry.pw_uid != uid {
+        return Err(unknown());
+    }
+    // SAFETY: getpwuid_r succeeded, so `pw_dir` is a NUL-terminated string inside `text`, which is still
+    // alive and unchanged; the bytes are copied before either is dropped.
+    let home = unsafe { std::ffi::CStr::from_ptr(entry.pw_dir) }.to_bytes().to_vec();
+    if home.first() != Some(&b'/') {
+        return Err(std::io::Error::other("no home folder"));
+    }
+    Ok(std::path::PathBuf::from(std::ffi::OsString::from_vec(home)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

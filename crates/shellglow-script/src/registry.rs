@@ -501,8 +501,11 @@ impl ScriptLibrary {
         let entry = editable(&mut i, id)?;
         if entry.path != rel {
             let (from, to) = (self.file(&entry.path), self.file(&rel));
-            // Only the case may differ, and then Windows finds the script itself under the new name.
-            if to.exists() && !(cfg!(windows) && entry.path.eq_ignore_ascii_case(&rel)) {
+            // Only the case may differ, and then a file system that ignores case (Windows, macOS) finds the
+            // script itself under the new name.
+            let itself = entry.path.eq_ignore_ascii_case(&rel)
+                && matches!((from.canonicalize(), to.canonicalize()), (Ok(a), Ok(b)) if a == b);
+            if to.exists() && !itself {
                 return Err(Error::Conflict(format!("'{rel}' exists already")));
             }
             if let Some(dir) = to.parent() {

@@ -8,17 +8,17 @@ use std::path::Path;
 /// Moves `from` to `to` unless anything is called `to`: a file, a folder (empty or not) or a link, which is
 /// then left as it is, and the error's kind is [`io::ErrorKind::AlreadyExists`].
 ///
-/// The system does it in one step (`renameat2` with `RENAME_NOREPLACE`), so nothing made under that name at any
-/// moment is replaced. Where it can't (some network file systems; a Unix other than Linux, which Shellglow is
-/// not built for) nothing is moved and the system's refusal is given: imitating it in steps would leave moments
-/// in which someone else's file is replaced.
+/// The system does it in one step (`renameat2` with `RENAME_NOREPLACE` on Linux, `renamex_np` with `RENAME_EXCL`
+/// on macOS), so nothing made under that name at any moment is replaced. Where it can't (some network file
+/// systems; another Unix, which Shellglow is not built for) nothing is moved and the system's refusal is given:
+/// imitating it in steps would leave moments in which someone else's file is replaced.
 ///
 /// # Errors
 /// When the name is taken, or the system can't or won't do it. Nothing has moved then.
 pub fn rename_no_replace(from: &Path, to: &Path) -> io::Result<()> {
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     return at_once(from, to);
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
     {
         let _ = (from, to);
         Err(io::Error::from(io::ErrorKind::Unsupported))
@@ -49,7 +49,21 @@ fn at_once(from: &Path, to: &Path) -> io::Result<()> {
     if done == 0 { Ok(()) } else { Err(io::Error::last_os_error()) }
 }
 
-#[cfg(all(test, target_os = "linux"))]
+#[cfg(target_os = "macos")]
+fn at_once(from: &Path, to: &Path) -> io::Result<()> {
+    use std::os::unix::ffi::OsStrExt;
+    let name = |path: &Path| {
+        std::ffi::CString::new(path.as_os_str().as_bytes())
+            .map_err(|_| io::Error::from(io::ErrorKind::InvalidInput))
+    };
+    let (from, to) = (name(from)?, name(to)?);
+    // SAFETY: renamex_np only reads its two names, which are NUL-terminated strings owned here until after the
+    // call, and the flags, an integer.
+    let done = unsafe { libc::renamex_np(from.as_ptr(), to.as_ptr(), libc::RENAME_EXCL) };
+    if done == 0 { Ok(()) } else { Err(io::Error::last_os_error()) }
+}
+
+#[cfg(all(test, any(target_os = "linux", target_os = "macos")))]
 mod tests {
     #![allow(clippy::unwrap_used)] // Tests: a failure is the finding.
     use super::*;
