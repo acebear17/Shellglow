@@ -164,16 +164,19 @@ jobs:
       # the caches share (see there).
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with: { prefix-key: v1-rust, key: "macos-${{ matrix.arch }}", cache-on-failure: true, save-if: "${{ github.ref == 'refs/heads/main' }}" }
-      # The Apple silicon machine has 7 GB of memory, half of the Intel one's. Compiling the window's crate and
-      # its tests three at a time needs more, and the build then never ended within the hour: so two at a time
-      # there.
-      # Cargo says nothing while one crate compiles for many minutes: every five, the log gets the swap in use
-      # and the three processes with the most memory, so a slow build says what it was short of.
-      - run: |
+      # The window's crate is compiled twice, as the program and as its tests, and each takes several GB. Side by
+      # side they don't fit in the 7 GB of the Apple silicon machine: it swapped for over half an hour and the
+      # build never ended. So the programs are built first and the tests after, and that machine compiles two
+      # crates at a time. Cargo says nothing while one crate compiles for many minutes: every five, the log gets
+      # the swap in use and the three processes with the most memory, so a slow build says what it was short of.
+      - env:
+          JOBS: ${{ matrix.arch == 'arm64' && 2 || 4 }}
+        run: |
           (while sleep 300; do sysctl vm.swapusage; ps -axo rss=,etime=,args= | sort -rn | head -3 | cut -c1-160; done) &
           watching=$!
           built=0
-          cargo build --locked --workspace --all-targets --keep-going --jobs ${{ matrix.arch == 'arm64' && 2 || 4 }} || built=$?
+          cargo build --locked --workspace --keep-going --jobs "$JOBS" || built=$?
+          cargo build --locked --workspace --all-targets --keep-going --jobs "$JOBS" || built=$?
           kill "$watching" || true
           exit "$built"
       - if: success() || failure()
