@@ -6,7 +6,9 @@ Shellglow runs Lua 5.4 scripts on your computer. A script can connect to your sa
 - [Metadata header](metadata.md): name, permissions and parameters
 - [API reference](api.md)
 - [Integration guide](integration.md), for people working on Shellglow itself
-- Examples: 20 read-only scripts in `crates/shellglow-script/library/`, in the app as built-in scripts
+- Examples: 20 read-only scripts in `crates/shellglow-script/library/`, and 7 getting-started scripts in `library/starters/` that reach nothing. Both are on the **Scripts** page
+
+In Shellglow: open **Scripts** in the bar on the left, press **New script**, write, and press **Run script** (F5). The help that comes with Shellglow has a chapter on it.
 
 ## A first script
 
@@ -67,7 +69,7 @@ end
 | Calls into Shellglow | 100 000 | |
 | Lua instructions | 2 000 million | |
 
-Policy can lower these, never raise them.
+Policy can lower these, never raise them. Time, memory, hosts and log output are also on the **Scripts** page of Settings.
 
 ## Completion in other editors
 
