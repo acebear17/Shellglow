@@ -622,3 +622,62 @@ impl Judge for Pins<'_> {
         })
     }
 }
+
+/// A remote computer that isn't there: what pictures of the window show as a remote desktop.
+struct Pretend;
+
+impl Remote for Pretend {
+    fn send(&self, _input: crate::desktop::Input) -> Result<()> {
+        Ok(())
+    }
+    fn security(&self) -> crate::desktop::Security {
+        crate::desktop::Security {
+            kind: Kind::Rdp,
+            exposure: crate::desktop::Exposure::Encrypted,
+            protection: "TLS 1.3".into(),
+            nla: Some(true),
+            fingerprint: None,
+            pinned: false,
+        }
+    }
+    fn name(&self) -> String {
+        String::new()
+    }
+    fn resizes(&self) -> bool {
+        false
+    }
+    fn close(&self) {}
+}
+
+impl Core {
+    /// A made-up remote desktop for a saved host, showing what `paint` draws: only for pictures of the window.
+    /// Nothing connects anywhere.
+    pub fn desktop_example(
+        &self,
+        host: &str,
+        (width, height): (u16, u16),
+        paint: impl FnOnce(&mut crate::desktop::Frame),
+    ) -> Result<Arc<Desktop>> {
+        let h = self.host(host).ok_or_else(|| Error::NotFound("that host".into()))?;
+        let kind = Kind::of(h.protocol).ok_or_else(|| Error::NotFound("that desktop".into()))?;
+        let mut plan = Plan::new(kind);
+        plan.resolution = Some((width, height));
+        plan.scaling = Scaling::Fit;
+        let me = self.me.clone();
+        let tell: crate::live::Tell = Arc::new(move |id, n| {
+            if let Some(c) = me.upgrade() {
+                c.tell(Event::Session(id.into(), n));
+            }
+        });
+        let title = if h.label.is_empty() { h.address.clone() } else { h.label.clone() };
+        let d = Desktop::new(&new_id(), &h.id, &title, plan, (width, height, 100), tell)?;
+        {
+            let mut frame = d.screen().lock();
+            paint(&mut frame);
+        }
+        d.screen().damage(crate::desktop::Rect { x: 0, y: 0, width, height });
+        lock(&self.desktops).push(d.clone());
+        d.attach(Arc::new(Pretend));
+        Ok(d)
+    }
+}

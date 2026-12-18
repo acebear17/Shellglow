@@ -18,6 +18,7 @@ mod content;
 mod demo;
 mod desk;
 mod dots;
+mod showcase;
 /// Files of hosts made under the program's earlier name.
 const LEGACY_FILE: &str = shellglow_core::legacy::FILE_MARK;
 mod forms;
@@ -211,7 +212,7 @@ fn run(cli: &Cli, started: Instant, only: Option<&Only>) -> Result<(), Fail> {
         // Pictures use made-up data, never the person's own.
         Parts {
             store: Store::memory()?,
-            policy: Default::default(),
+            policy: showcase::policy(&std::env::var("SHELLGLOW_DEMO_PAGE").unwrap_or_default()),
             keychain: Arc::new(MemoryKeychain::new()),
             vault: shellglow_core::secrets::VaultPlace::pretend(
                 std::env::temp_dir().join("shellglow-picture").join(shellglow_core::model::new_id()),
