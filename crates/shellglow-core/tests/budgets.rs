@@ -235,9 +235,14 @@ fn resident() -> u64 {
         let last = text.trim().rsplit("\",\"").next().unwrap_or("").to_string();
         let digits: String = last.chars().filter(char::is_ascii_digit).collect();
         digits.parse::<u64>().unwrap() * 1024
-    } else {
+    } else if cfg!(target_os = "linux") {
         let s = std::fs::read_to_string("/proc/self/statm").unwrap();
         s.split_whitespace().nth(1).unwrap().parse::<u64>().unwrap() * 4096
+    } else {
+        // Without /proc (macOS): what `ps` says, in kilobytes.
+        let out =
+            std::process::Command::new("ps").args(["-o", "rss=", "-p", &pid.to_string()]).output().unwrap();
+        String::from_utf8_lossy(&out.stdout).trim().parse::<u64>().unwrap() * 1024
     }
 }
 
