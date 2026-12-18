@@ -99,7 +99,9 @@ async fn the_log_summary_counts_by_path_and_puts_what_fails_first() {
     assert_eq!((&customers["requests"], &customers["state"]), (&json!(3), &json!("ok")));
     let logs = bed.engine.logs(&id, &Default::default()).unwrap();
     assert!(logs.iter().any(|l| l.level == Level::Warn && l.message.contains("this line is not a request")));
-    assert!(logs.iter().any(|l| l.level == Level::Error && l.message == "Failing most: /api/reports/monthly"));
+    assert!(
+        logs.iter().any(|l| l.level == Level::Error && l.message == "Failing most: /api/reports/monthly")
+    );
 
     // The parameter changes what counts as slow.
     let result = bed.ok(request("log-summary", &[], json!({ "slow_ms": 40000 }))).await;
@@ -116,7 +118,8 @@ async fn parameters_arrive_typed_and_a_wrong_one_is_refused_before_anything_runs
         result,
         json!({ "service": "nginx", "threshold": 80, "window_minutes": 15, "samples": 5, "over_threshold": 2 })
     );
-    let given = json!({ "service": "sshd", "threshold": "50", "window": "2h", "format": "json", "verbose": true });
+    let given =
+        json!({ "service": "sshd", "threshold": "50", "window": "2h", "format": "json", "verbose": true });
     let result = bed.ok(request("parameters", &[], given)).await;
     assert_eq!((&result["service"], &result["over_threshold"]), (&json!("sshd"), &json!(4)));
     assert_eq!(result["window_minutes"], 120);
