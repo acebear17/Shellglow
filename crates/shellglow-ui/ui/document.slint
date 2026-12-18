@@ -1,0 +1,120 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// A document, a comparison or a file's bytes in a pane (ADR 0055). The editor's own parts show it
+// (crates/shellglow-editor-ui); each is found by the pane's id among those its window has. Here is only what
+// a pane adds: the frame, who has the keyboard, and what is said while there is nothing to show yet.
+import { Theme } from "theme.slint";
+import { Api, PaneRow, DocData } from "api.slint";
+import { Icons } from "icons.slint";
+import { IconButton, Label, Spinner, Icon } from "widgets.slint";
+import { PaneFrame } from "pane.slint";
+import { EditorView, EditorApi, EditorData } from "@shellglow-editor/editor.slint";
+import { DiffView, DiffApi, DiffData } from "@shellglow-editor/diff.slint";
+import { HexView, HexApi, HexData } from "@shellglow-editor/hex.slint";
+
+// Each of the three says the same to its pane: that it is there, and whether its text has the keyboard. `turn`
+// goes up when the pane wants the keyboard in it.
+component TextPart inherits Rectangle {
+    in property <EditorData> data;
+    in property <int> turn;
+    callback arrived();
+    callback keyboard(bool);
+    view := EditorView { data: root.data; }
+    property <bool> has: view.has-keyboard;
+    changed has => { root.keyboard(self.has); }
+    changed turn => { view.take-focus(); }
+    init => { root.arrived(); }
+}
+
+component ComparePart inherits Rectangle {
+    in property <DiffData> data;
+    in property <int> turn;
+    callback arrived();
+    callback keyboard(bool);
+    view := DiffView { data: root.data; }
+    property <bool> has: view.has-keyboard;
+    changed has => { root.keyboard(self.has); }
+    changed turn => { view.take-focus(); }
+    init => { root.arrived(); }
+}
+
+component BytesPart inherits Rectangle {
+    in property <HexData> data;
+    in property <int> turn;
+    callback arrived();
+    callback keyboard(bool);
+    view := HexView { data: root.data; }
+    property <bool> has: view.has-keyboard;
+    changed has => { root.keyboard(self.has); }
+    changed turn => { view.take-focus(); }
+    init => { root.arrived(); }
+}
+
+export component DocPane inherits PaneFrame {
+    property <DocData> d: root.data.doc;
+    // Goes up each time the keyboard should be in what the pane shows.
+    property <int> turn;
+    // A comparison has a line of its own above it: which two files, and what can be done with both.
+    property <length> bar: root.d.view == 1 ? 32px * Theme.scale : 0px;
+    take-keyboard => { root.turn += 1; }
+    function keyboard(has: bool) {
+        if (has && !root.data.active) { Api.pick-pane(root.data.id); }
+        Api.focus-changed(root.data.id, has);
+    }
+
+    if root.d.view == 1 : Rectangle {
+        x: 0;
+        y: 0;
+        height: root.bar;
+        background: Theme.panel;
+        clip: true;
+        Rectangle { y: parent.height - Theme.edge; height: Theme.edge; background: Theme.line; }
+        HorizontalLayout {
+            padding-left: Theme.s3;
+            padding-right: Theme.s2;
+            spacing: Theme.s-hair;
+            VerticalLayout { alignment: center; horizontal-stretch: 1; Label { text: root.d.place; color: Theme.soft; font-size: Theme.t-small; overflow: elide; } }
+            VerticalLayout { alignment: center; IconButton { icon: Icons.splitv; tip: @tr("Swap sides"); enabled: !root.d.busy; clicked => { Api.content-action(root.data.id, "swap"); } } }
+            VerticalLayout { alignment: center; IconButton { icon: Icons.refresh; tip: @tr("Read both files again"); enabled: root.d.sides && !root.d.busy; clicked => { Api.content-action(root.data.id, "refresh"); } } }
+        }
+    }
+    Rectangle {
+        x: 0;
+        y: root.bar;
+        height: parent.height - root.bar;
+        // Nothing of a document is in the window while it is covered.
+        if !Api.locked && root.d.view == 0 : Rectangle {
+            for e in EditorApi.editors : Rectangle {
+                if e.id == root.data.id : TextPart { data: e; turn: root.turn; arrived => { root.due = true; } keyboard(has) => { root.keyboard(has); } }
+            }
+        }
+        if !Api.locked && root.d.view == 1 && !root.d.busy && root.d.note == "" : Rectangle {
+            for e in DiffApi.diffs : Rectangle {
+                if e.id == root.data.id : ComparePart { data: e; turn: root.turn; arrived => { root.due = true; } keyboard(has) => { root.keyboard(has); } }
+            }
+        }
+        if !Api.locked && root.d.view == 2 : Rectangle {
+            for e in HexApi.hexes : Rectangle {
+                if e.id == root.data.id : BytesPart { data: e; turn: root.turn; arrived => { root.due = true; } keyboard(has) => { root.keyboard(has); } }
+            }
+        }
+        // Still being read, or it couldn't be: said in the middle, where the files would be.
+        if root.d.busy || root.d.note != "" : VerticalLayout {
+            alignment: center;
+            padding: Theme.s4;
+            spacing: Theme.s2;
+            if root.d.busy : HorizontalLayout { alignment: center; Spinner { tone: Theme.soft; } }
+            if root.d.busy : Label { horizontal-alignment: center; text: @tr("Reading…"); color: Theme.soft; accessible-live-region: polite; }
+            if !root.d.busy : HorizontalLayout { alignment: center; Icon { source: Icons.warn; tone: Theme.warn; size: 18px * Theme.scale; } }
+            if !root.d.busy : Label { horizontal-alignment: center; text: root.d.note; wrap: word-wrap; accessible-live-region: assertive; }
+        }
+    }
+    // The pane in front takes the keyboard when it comes forward, or when what covered it is gone. Never while
+    // something else is open.
+    property <bool> wanted: root.data.active && Api.page == "terminal" && !Api.locked && !Api.palette-open && !Api.prompt-open && !Api.paste-open && !Api.picker-open && Api.import-step == 0 && !Api.update-open && !Api.passbolt-open && !Api.bitwarden-open && !Api.reservations-open && !Api.ai-add-open && !Api.asking && !Api.menu-open && !Api.sheet-open;
+    property <bool> due: true;
+    changed wanted => { self.due = true; }
+    Timer { interval: 60ms; running: root.due && root.wanted; triggered => { root.due = false; root.turn += 1; } }
+    // Escape on a divider hands the keyboard back too.
+    property <int> handed-back: Api.back-to-pane;
+    changed handed-back => { self.due = true; }
+}

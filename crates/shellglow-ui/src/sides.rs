@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The file page: two sides and the list of transfers.
 
+use crate::doc::{FileRef, Open};
 use crate::ui::{Side, Ui, model, strings};
 use crate::{EditConflictData, EditRow, FileRow, JobRow, SideData};
 use shellglow_core::fs::{EntryKind, FileSystem, join, parent};
@@ -957,8 +958,71 @@ impl Ui {
             if !self.api().get_compare_folders() {
                 self.compare_chosen(path);
             }
+        } else if self.core.settings.bool("editor.open_files") {
+            if let Some(file) = self.file_ref(which, path) {
+                self.open_document(file, Open::Edit);
+            }
         } else {
             self.file_edit(which);
+        }
+    }
+    /// A file of a side as documents open it: whose it is, and where.
+    fn file_ref(&self, which: i32, path: &str) -> Option<FileRef> {
+        let files = self.side(which, |s| s.fs.clone()).flatten()?;
+        if files.is_this_computer() {
+            // As the system names it, so a share of another computer (//server/share/file) stays one.
+            return match shellglow_core::transfer::local::native(path) {
+                Ok(native) => native.map(|p| FileRef::here(&p)),
+                Err(e) => {
+                    self.toast_error(&e);
+                    None
+                }
+            };
+        }
+        let (host, session) = self.side(which, |s| (s.host.clone(), s.session.clone()))?;
+        // Beside a terminal the files are its host's.
+        let host =
+            host.or_else(|| session.and_then(|id| self.core.session(&id)).and_then(|s| s.host.clone()));
+        let label = host
+            .as_deref()
+            .and_then(|id| self.core.host(id))
+            .map_or_else(|| files.label().to_string(), |h| h.label);
+        Some(FileRef::there(host, files, &label, path))
+    }
+    /// The one chosen file of a side, when one file is chosen and nothing else.
+    fn chosen_file(&self, which: i32) -> Option<FileRef> {
+        let list = self.chosen(which);
+        let [(path, _, false)] = list.as_slice() else { return None };
+        self.file_ref(which, path)
+    }
+    /// Open the chosen file in a tab: its text to change or only to read, or its bytes.
+    pub fn file_show(self: &Rc<Self>, which: i32, how: Open) {
+        if let Some(file) = self.chosen_file(which) {
+            self.open_document(file, how);
+        }
+    }
+    /// Tools, Compare files: the two files side by side in a tab.
+    pub fn compare_sides(self: &Rc<Self>, a: &str, b: &str) {
+        let places = self.state.borrow().compare.clone();
+        let file = |place: &Option<Id>, path: &str| {
+            let path = path.trim();
+            if path.is_empty() {
+                return None;
+            }
+            Some(match place {
+                Some(host) => FileRef {
+                    host: Some(host.clone()),
+                    files: None,
+                    label: self.core.host(host).map(|h| h.label).unwrap_or_default(),
+                    path: path.into(),
+                },
+                None => FileRef::here(std::path::Path::new(path)),
+            })
+        };
+        let [x, y] = &places;
+        match (file(x, a), file(y, b)) {
+            (Some(old), Some(new)) => self.compare_files(old, new),
+            _ => self.toast(&self.say("nothing-chosen", "", ""), 1),
         }
     }
     pub fn file_filter(&self, which: i32, t: &str) {
@@ -1092,7 +1156,11 @@ impl Ui {
         });
     }
     pub fn file_menu(&self, which: i32) {
-        let can_edit = matches!(self.chosen(which).as_slice(), [(_, _, false)]);
+        let chosen = self.chosen(which);
+        let can_edit = matches!(chosen.as_slice(), [(_, _, false)]);
+        let two_files = matches!(chosen.as_slice(), [(_, _, false), (_, _, false)]);
+        // The file chosen for comparing, by its name, while another than it is chosen here.
+        let kept = self.compare_kept().filter(|_| can_edit).map(|f| f.title());
         let mut items = vec![
             ("open", "folder", "", false),
             (if which > 1 { "download" } else { "copy" }, "copy", "", false),
@@ -1102,7 +1170,21 @@ impl Ui {
             ("delete", "trash", "", true),
         ];
         if can_edit {
-            items.insert(1, ("edit", "edit", "", false));
+            // In Shellglow first; the program the system has for the file stays one line away.
+            let mut own = vec![
+                ("edit", "edit", "", false),
+                ("show-text", "file", "", false),
+                ("show-bytes", "grid", "", false),
+                ("edit-outside", "link", "", false),
+                ("compare-choose", "splitv", "", false),
+            ];
+            if let Some(name) = kept.as_deref() {
+                own.push(("compare-with", "splitv", name, false));
+            }
+            items.splice(1..1, own);
+        }
+        if two_files {
+            items.insert(1, ("compare-two", "splitv", "", false));
         }
         if self.beside_here(which) {
             items.retain(|i| i.0 != "download");
@@ -1121,7 +1203,27 @@ impl Ui {
                     self.file_open(which, i as i32);
                 }
             }
-            "edit" => self.file_edit(which),
+            "edit" => self.file_show(which, Open::Edit),
+            "show-text" => self.file_show(which, Open::Read),
+            "show-bytes" => self.file_show(which, Open::Bytes),
+            "edit-outside" => self.file_edit(which),
+            "compare-choose" => {
+                if let Some(file) = self.chosen_file(which) {
+                    self.compare_keep(file);
+                }
+            }
+            "compare-with" => {
+                if let (Some(old), Some(new)) = (self.compare_kept(), self.chosen_file(which)) {
+                    self.compare_files(old, new);
+                }
+            }
+            "compare-two" => {
+                let list = self.chosen(which);
+                let [(a, _, false), (b, _, false)] = list.as_slice() else { return };
+                if let (Some(old), Some(new)) = (self.file_ref(which, a), self.file_ref(which, b)) {
+                    self.compare_files(old, new);
+                }
+            }
             "copy" | "download" => self.file_copy(which),
             "delete" => self.file_remove(which),
             "new-folder" => self.ask_folder(which),

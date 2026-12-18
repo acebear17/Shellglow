@@ -17,6 +17,8 @@ mod assist;
 mod content;
 mod demo;
 mod desk;
+mod doc;
+mod docfs;
 mod dots;
 mod showcase;
 /// Files of hosts made under the program's earlier name.
@@ -24,6 +26,7 @@ const LEGACY_FILE: &str = shellglow_core::legacy::FILE_MARK;
 mod forms;
 mod help;
 mod highlight;
+mod hubs;
 mod keys;
 mod logins;
 mod macros;
@@ -655,6 +658,8 @@ pub fn new_window(ui: &Ui, win: u32) -> Option<TabWindow> {
     w.global::<Api>().set_jobs_done(ui.jobs_done());
     wire(w.global::<Api>(), win);
     wire_keys(&w);
+    // Documents in this window's tabs are drawn by its own editor parts.
+    ui.documents.window_opened(win, hubs::of_tabs(&w));
     w.window().on_close_requested(move || {
         let mut go = true;
         with_ui(|ui| go = ui.ask_close_window(win));
@@ -762,19 +767,25 @@ pub fn start_action(ui: &Rc<Ui>, a: &Action) {
                 ui.toast_error(&e);
             }
         }
-        Action::CompareFiles(x, y) | Action::CompareFolders(x, y) => {
-            let folders = matches!(a, Action::CompareFolders(..));
+        // Two files of this computer side by side, in a tab.
+        Action::CompareFiles(x, y) => {
+            let here = |p: &std::path::Path| {
+                crate::doc::FileRef::here(&std::path::absolute(p).unwrap_or_else(|_| p.into()))
+            };
+            ui.compare_files(here(x), here(y));
+        }
+        Action::CompareFolders(x, y) => {
             let (x, y) = (x.to_string_lossy(), y.to_string_lossy());
             ui.go("tools");
             let api = ui.api();
-            // The order of the two comparison tools in ToolsPage.
-            api.set_tool_at(if folders { 12 } else { 11 });
+            // The place of the folder comparison among the tools of ToolsPage.
+            api.set_tool_at(12);
             ui.state.borrow_mut().compare = [None, None];
             api.set_compare_left(0);
             api.set_compare_right(0);
             api.set_compare_a(x.as_ref().into());
             api.set_compare_b(y.as_ref().into());
-            ui.tool_run(if folders { "folders" } else { "diff" }, &x, &y);
+            ui.tool_run("folders", &x, &y);
         }
         Action::RunMacro(name) => {
             let all = ui.core.store.all::<shellglow_core::model::Macro>().unwrap_or_default();
@@ -783,6 +794,11 @@ pub fn start_action(ui: &Rc<Ui>, a: &Action) {
                 let id = m.id;
                 slint::Timer::single_shot(Duration::from_secs(1), move || with_ui(|ui| ui.macro_play(&id)));
             }
+        }
+        // In a tab here, unless the person has files open in the programs of their system.
+        Action::Edit(p) if ui.core.settings.bool("editor.open_files") => {
+            let file = crate::doc::FileRef::here(&std::path::absolute(p).unwrap_or_else(|_| p.clone()));
+            ui.open_document(file, crate::doc::Open::Edit);
         }
         Action::Edit(p) | Action::View(p) => {
             ui.open_file(p);
@@ -1025,7 +1041,8 @@ fn wire(a: Api<'_>, win: u32) {
         on_file_refresh => |ui, l| ui.file_refresh(ui.which(l));
         on_file_copy => |ui, l| ui.file_copy(ui.which(l));
         on_file_remove => |ui, l| ui.file_remove(ui.which(l));
-        on_file_edit => |ui, l| ui.file_edit(ui.which(l));
+        on_file_edit => |ui, l| ui.file_show(ui.which(l), crate::doc::Open::Edit);
+        on_compare_sides => |ui, a, b| ui.compare_sides(&a, &b);
         on_file_filter => |ui, l, t| ui.file_filter(ui.which(l), &t);
         on_file_hidden => |ui, l| ui.file_hidden(ui.which(l));
         on_file_sort => |ui, l, i| ui.file_sort(ui.which(l), i);

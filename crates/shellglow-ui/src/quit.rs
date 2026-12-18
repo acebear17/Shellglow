@@ -8,6 +8,7 @@
 use crate::content::Closing;
 use crate::ui::{OTHER, Then, Ui};
 use shellglow_core::live::State;
+use shellglow_core::model::Id;
 use shellglow_core::transfer::queue::JobState;
 use std::rc::Rc;
 
@@ -69,14 +70,20 @@ const WAITING: &str = "while:quit";
 impl Ui {
     /// What closing now would end.
     pub fn activity(&self) -> Activity {
+        self.activity_with(true)
+    }
+    /// The same, with or without what is unsaved: the person may already have said what becomes of that.
+    pub(crate) fn activity_with(&self, unsaved: bool) -> Activity {
         let mut a = Activity::default();
         if self.core.settings.bool("terminal.confirm_close_running") {
             a.terminals = self.core.sessions().iter().filter(|s| s.state() == State::Ready).count();
         }
         // Each pane says for itself whether closing it asks, and with that, what the person chose for it.
         for c in self.contents_open() {
-            if c.closing(self) == Closing::Free {
-                continue;
+            match c.closing(self) {
+                Closing::Free => continue,
+                Closing::Unsaved { .. } if !unsaved => continue,
+                Closing::Unsaved { .. } | Closing::Ask { .. } => {}
             }
             if c.kind() == crate::desk::KIND && !c.dirty() {
                 a.desktops += 1;
@@ -105,6 +112,18 @@ impl Ui {
     pub fn closing_loses_nothing(&self) -> bool {
         self.activity().is_empty()
     }
+    /// Every pane that isn't a terminal, in every window.
+    pub(crate) fn content_panes(&self) -> Vec<Id> {
+        self.contents_open().iter().map(|c| c.id().to_string()).collect()
+    }
+    /// What the lock screen says when leaving has to be asked for once more. Nobody can be asked behind the
+    /// lock whether to save, so what isn't saved is named: asking again is choosing to lose it.
+    pub fn quit_again_words(&self) -> String {
+        match self.unsaved_in(&self.content_panes()).len() {
+            0 => self.say("quit-again", "", ""),
+            n => self.say("quit-again-unsaved", &n.to_string(), ""),
+        }
+    }
     /// The question's words: what would end, one line for each kind, and what becomes of it.
     pub fn quit_words(&self, a: &Activity) -> String {
         let mut lines = vec![self.say("quit-ends", "", "")];
@@ -130,8 +149,34 @@ impl Ui {
     pub fn may_quit(self: &Rc<Self>) -> bool {
         // Trying again takes the place of waiting: what is there now is asked about.
         self.stop_quit_wait();
-        let a = self.activity();
-        if a.is_empty() || self.is_locked() {
+        if self.activity().is_empty() || self.is_locked() {
+            return true;
+        }
+        // What isn't saved is asked about first, by itself: it can be saved, which nothing else here can.
+        // Saved or given up, the rest is asked about; a save that fails keeps Shellglow open.
+        let panes: Vec<String> = self.contents_open().iter().map(|c| c.id().to_string()).collect();
+        let unsaved = self.unsaved_in(&panes);
+        if unsaved.is_empty() {
+            return self.may_quit_rest();
+        }
+        let (title, ..) = self.unsaved_question(&unsaved);
+        if self.is_asking(0, &title) {
+            self.show_main();
+            return false;
+        }
+        self.in_main(|| {
+            self.ask_unsaved(&panes, |ui| {
+                if ui.may_quit_rest() {
+                    let _ = slint::quit_event_loop();
+                }
+            });
+        });
+        false
+    }
+    /// The same question about everything but what is unsaved, which was asked about before.
+    fn may_quit_rest(self: &Rc<Self>) -> bool {
+        let a = self.activity_with(false);
+        if a.is_empty() {
             return true;
         }
         let title = self.say("quit-title", "", "");

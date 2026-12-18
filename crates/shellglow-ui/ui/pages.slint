@@ -390,6 +390,11 @@ export component ToolsPage inherits Rectangle {
                             alignment: end;
                             Button { primary: !Api.tool-busy; text: Api.tool-busy ? @tr("Stop") : @tr("Compare"); clicked => { if (Api.tool-busy) { Api.tool-stop(); } else { Api.tool-run(root.list[root.at].id, Api.compare-a, Api.compare-b); } } }
                         }
+                        // The same two files in a tab, one beside the other.
+                        if root.list[root.at].id == "diff" : VerticalLayout {
+                            alignment: end;
+                            Button { text: @tr("Side by side"); enabled: !Api.tool-busy; clicked => { Api.compare-sides(Api.compare-a, Api.compare-b); } }
+                        }
                     }
                     if root.list[root.at].id == "subnet" : HorizontalLayout {
                         spacing: Theme.s2;

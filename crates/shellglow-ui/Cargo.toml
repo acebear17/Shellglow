@@ -21,6 +21,9 @@ shellglow-mcp.workspace = true
 # What the system is set to for motion and transparency; on Windows, also an installer that closes Shellglow
 # while Windows opens it again (ADR 0034).
 shellglow-osbind.workspace = true
+# The text editor, the comparison and the bytes viewer that open in tabs (ADR 0055).
+shellglow-editor.workspace = true
+shellglow-editor-ui.workspace = true
 slint.workspace = true
 tokio.workspace = true
 png.workspace = true

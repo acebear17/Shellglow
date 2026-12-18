@@ -22,6 +22,11 @@ import { KeyWords } from "key-words.slint";
 export { NavWords, KeyWords }
 export { Keys }
 export * from "api.slint";
+// The editor's parts (ADR 0055), for the code that keeps what they show (docs/editor/embedding.md).
+export { EditorApi } from "@shellglow-editor/editor.slint";
+export { DiffApi } from "@shellglow-editor/diff.slint";
+export { HexApi } from "@shellglow-editor/hex.slint";
+export { EditorColors } from "@shellglow-editor/colors.slint";
 
 component RailItem inherits Rectangle {
     in property <image> icon;

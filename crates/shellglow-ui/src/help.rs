@@ -463,6 +463,8 @@ pub struct Place {
     pub tool: Option<usize>,
     /// On Local servers, which server is shown.
     pub server: Option<shellglow_core::servers::ServerKind>,
+    /// Among the tabs, what the pane in front shows when it is a file: "document", "compare" or "bytes".
+    pub pane: &'static str,
 }
 
 /// The Tools page's tools in its order (the `list` of `Tools` in `api.slint`): each one's id there and
@@ -530,6 +532,11 @@ pub fn section_for(place: &Place) -> String {
         && let Some(kind) = place.server
     {
         return server_section(kind).into();
+    }
+    match (place.page.as_str(), place.pane) {
+        ("terminal", "document" | "bytes") => return "files-edit".into(),
+        ("terminal", "compare") => return "files-compare".into(),
+        _ => {}
     }
     match place.page.as_str() {
         "settings" if !place.group.is_empty() => format!("settings-{}", slug(&place.group)),
@@ -974,6 +981,12 @@ impl crate::ui::Ui {
             .flatten()
             .and_then(|i| shellglow_core::servers::setup::KINDS.get(i))
             .map(|(k, _)| *k);
+        let pane = match self.active().and_then(|id| self.document(&id)).map(|d| d.view()) {
+            Some(crate::doc::View::Text) => "document",
+            Some(crate::doc::View::Compare) => "compare",
+            Some(crate::doc::View::Bytes) => "bytes",
+            None => "",
+        };
         Place {
             page,
             group,
@@ -982,6 +995,7 @@ impl crate::ui::Ui {
             dialog: open_dialog(&a, sheet).into(),
             tool,
             server,
+            pane,
         }
     }
     /// Open the help at the page about where the person is, or bring it forward there if it is open.
@@ -1158,6 +1172,11 @@ mod tests {
         assert_eq!(section_for(&at("nowhere", "")), "start");
         assert_eq!(section_for(&Place { locked: true, ..at("keys", "") }), "vault-lock");
         assert_eq!(section_for(&Place { sheet: true, ..at("hosts", "") }), "hosts-add");
+        // A file in the pane in front has its own page; on another page it is not what is looked at.
+        assert_eq!(section_for(&Place { pane: "document", ..at("terminal", "") }), "files-edit");
+        assert_eq!(section_for(&Place { pane: "bytes", ..at("terminal", "") }), "files-edit");
+        assert_eq!(section_for(&Place { pane: "compare", ..at("terminal", "") }), "files-compare");
+        assert_eq!(section_for(&Place { pane: "compare", ..at("hosts", "") }), "hosts");
     }
 
     /// Every place in the window, from the window's own description of its pages and the settings it shows.
@@ -1179,6 +1198,9 @@ mod tests {
         }
         for kind in shellglow_core::servers::ServerKind::ALL {
             places.push(Place { page: "servers".into(), server: Some(kind), ..Default::default() });
+        }
+        for pane in ["document", "compare", "bytes"] {
+            places.push(Place { page: "terminal".into(), pane, ..Default::default() });
         }
         for d in every_dialog() {
             places.push(Place {
