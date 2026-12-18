@@ -170,7 +170,7 @@ It's handy when someone helping you asks what computer you have.
 
 **shellglow --compare-files "a 1" "b 2"** · **shellglow --compare-folders a b**
 
-Both paths are local and start in the folder where you ran the command unless absolute.
+Both paths are local and start in the folder where you ran the command unless absolute. **--compare-files** shows the two files side by side in a tab (see [Comparing files](#files-compare)); **--compare-folders** opens [Compare folders](#tools-compare-folders).
 
 **Compare files** shows the differences between two text files, which can be on this computer or on your servers.
 
@@ -183,7 +183,9 @@ Press **Compare**. If the files are the same, the answer is a single =. Otherwis
 
 Files up to 16 MB can be compared. When files differ too much, a note says that some changes are shown as bigger blocks than they really are.
 
-@index: compare files; diff; differences; text comparison; file on server
+**Side by side** opens the same two files in a tab, one beside the other, with the lines that differ marked and keys to go from change to change. See [Comparing files](#files-compare).
+
+@index: compare files; diff; differences; text comparison; file on server; side by side
 
 ## Compare folders {#tools-compare-folders}
 

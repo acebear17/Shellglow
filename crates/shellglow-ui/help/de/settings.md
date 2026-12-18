@@ -6,7 +6,7 @@ Die Seite hat zwei Spalten. Links steht die Liste der Einstellungsseiten, in Gru
 
 Die Gruppen und ihre Seiten, der Reihe nach:
 
-- **Allgemein**: **Oberfläche**, **Terminal** und **Tastenkürzel**.
+- **Allgemein**: **Oberfläche**, **Terminal**, **Tastenkürzel**, **Hervorhebung** und **Dokumente**.
 - **Verbindungen**: **Hosts**, **SSH**, **Remotedesktops**, **Dateiübertragung** und **Portweiterleitung**.
 - **Werkzeuge**: **Netzwerkwerkzeuge** und **Lokale Server**.
 - **Daten**: **Verlauf** und **Sitzungsprotokolle**.
@@ -84,7 +84,7 @@ Wie Terminals aussehen und wie sich Kopieren und Einfügen verhalten. Siehe auch
 
 ## Tastenkürzel {#settings-keyboard-shortcuts}
 
-Jede Aktion, die eine Taste auslösen kann, nach Bereich gruppiert (**Anwendung**, **Hosts**, **Tabs**, **Bereiche**, **Terminal**, **Dateien**, **KI-Assistent** und **Hilfefenster**), mit ihren aktuellen Tasten. Die Liste der Tasten steht unter [Tastenkürzel](#shortcuts).
+Jede Aktion, die eine Taste auslösen kann, nach Bereich gruppiert (**Anwendung**, **Hosts**, **Tabs**, **Bereiche**, **Terminal**, **Dateien**, **KI-Assistent**, **Remotedesktops**, **Dokumente** und **Hilfefenster**), mit ihren aktuellen Tasten. Die Liste der Tasten steht unter [Tastenkürzel](#shortcuts).
 
 - **Aktion oder Tasten suchen**: Geben Sie einen Teil des Namens einer Aktion, ihrer Wirkung oder ihrer Tasten ein, etwa **Strg+Umschalt**.
 - **Ändern**: Ein kleines Fenster fragt nach den neuen Tasten. Drücken Sie sie: Sie erscheinen, während Sie sie drücken, und die Zeile darunter sagt, was sie bedeuten. **Speichern** übernimmt sie. Hat eine andere Aktion diese Tasten, wird sie genannt, und die Schaltfläche heißt **Ersetzen**, womit diese Aktion keine Tasten mehr hat; **Abbrechen** lässt alles, wie es war. **Esc** bricht ebenfalls ab, und **Erneut versuchen** wartet auf andere Tasten. Nichts ändert sich, bevor Sie speichern, und die Tastatur kehrt danach zur Zeile der Aktion zurück.
@@ -145,6 +145,22 @@ Die **Vorschau** zeigt die Regeln bei der Arbeit, gezeichnet wie in einem Termin
 **Exportieren** speichert das angezeigte Profil in einer Datei. **Importieren** liest eine Datei und zeigt, was darin steht, bevor sich etwas ändert: Gibt es bereits ein Profil mit diesem Namen, wählen Sie **Ersetzen**, **Beide behalten** oder **Überspringen**. Diese Dateien enthalten nur Regeln, nie etwas, das ausgeführt wird.
 
 @index: Hervorhebung; Schlüsselwörter hervorheben; Profile; Regeln; regulärer Ausdruck; Farben in der Ausgabe; Profile importieren; Profile exportieren
+
+## Dokumente {#settings-documents}
+
+In einem Tab geöffnete Dateien: wo sie geöffnet werden, Zeilenumbruch, Zeilennummern und Einrückung. Siehe [Dateien bearbeiten](#files-edit).
+
+- **Dateien in Shellglow öffnen**: Eine Datei, auf die Sie auf der Seite **Dateien** doppelklicken, öffnet sich in einem Tab in Shellglow. Standardmäßig an. Ausgeschaltet öffnet sie sich in dem Programm, das Ihr System dafür vorsieht. **Bearbeiten** und **In anderem Programm öffnen** bleiben in jedem Fall im Menü der Datei.
+- **Lange Zeilen umbrechen**: bricht Zeilen um, die breiter als der Bereich sind, wenn ein Dokument geöffnet wird. Standardmäßig aus. Jedes Dokument lässt sich über seine Symbolleiste oder mit **Alt+Z** umstellen.
+- **Zeilennummern anzeigen**: nummeriert die Zeilen eines Dokuments. Standardmäßig an. Offene Dokumente folgen sofort.
+- **Tabulatorbreite**: wie viele Spalten ein Tabulator in einem Dokument einnimmt, von 1 bis 16. Der Standard ist 4.
+- **Mit Leerzeichen einrücken**: Die Taste **Tab** fügt in einem neuen Dokument Leerzeichen ein. Standardmäßig an. Ausgeschaltet fügt sie einen Tabulator ein. Eine Datei, die bereits eine eigene Einrückung hat, behält sie.
+
+Abgesehen von den Zeilennummern gilt eine Änderung für die Dokumente, die Sie von da an öffnen.
+
+Die Tasten für Dokumente stehen unter [Tastenkürzel](#settings-keyboard-shortcuts), unter **Dokumente**.
+
+@index: Dokumente; Texteditor; Zeilenumbruch; Zeilennummern; Tabulatorbreite; Einrückung; Leerzeichen oder Tabulatoren; Dateien in Shellglow öffnen
 
 ## Hosts {#settings-hosts}
 

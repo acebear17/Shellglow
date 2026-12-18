@@ -88,9 +88,57 @@ Ainda não é possível arrastar ficheiros do Shellglow para o ambiente de traba
 
 ## Editar ficheiros {#files-edit}
 
-Para editar um ficheiro num servidor, faça duplo clique nele, ou escolha-o e clique em **Editar** (o botão do lápis).
+Para editar um ficheiro, faça duplo clique nele, ou escolha-o e clique em **Editar** (o botão do lápis). Abre num separador, ao lado dos seus terminais, quer esteja neste computador quer num servidor.
 
-O Shellglow vai buscar uma cópia e abre-a num programa do seu computador. Sempre que a guarda nesse programa, o Shellglow envia as suas alterações para o servidor através da lista de transferências e diz **Alterações enviadas para** o ficheiro.
+O separador tem o nome do ficheiro, com o do servidor quando o ficheiro está num servidor, para que dois ficheiros com o mesmo nome em servidores diferentes não se confundam. Um ficheiro que já está aberto é mostrado onde está, não é aberto duas vezes. Um ponto antes do nome assinala alterações por guardar.
+
+Um documento é texto simples. Pode escrever, selecionar, copiar e colar, anular e refazer, procurar (**Ctrl+F**), substituir (**Ctrl+H**) e ir para uma linha (**Ctrl+G**). A barra de ferramentas do documento tem as mesmas ações, e a linha ao fundo mostra onde está o cursor, a codificação do ficheiro e os seus fins de linha. O Shellglow mantém a codificação e os fins de linha que o ficheiro tinha, por isso guardar só muda o que alterou.
+
+Clique com o botão direito num ficheiro para ver as outras formas de o abrir:
+
+- **Editar**: num separador, para o alterar.
+- **Ver como texto**: num separador, só para ler.
+- **Ver como bytes**: o que o ficheiro contém, byte a byte, para ficheiros que não são texto. Aí nada pode ser alterado.
+- **Abrir noutro programa**: num programa do seu computador (veja abaixo).
+
+Um ficheiro que não parece ser texto diz isso e oferece **Mostrar os bytes**. Abrir um ficheiro nunca o executa.
+
+Para começar um documento vazio, ou para abrir um ficheiro deste computador sem a página **Ficheiros**, abra a paleta de comandos e escolha **Novo documento** ou **Abrir um ficheiro para editar**. Numa linha de comandos, **shellglow --edit** seguido de um ficheiro abre-o da mesma forma.
+
+Se preferir que um duplo clique abra os ficheiros nos seus próprios programas, desligue **Abrir ficheiros no Shellglow** em [Definições › Documentos](#settings-documents).
+
+#### Guardar
+
+**Ctrl+S** guarda o documento onde está o seu ficheiro: um ficheiro de um servidor volta para o seu servidor. **Ctrl+Shift+S** guarda-o com outro nome neste computador, e o separador passa a pertencer a esse ficheiro. Um documento novo pergunta onde guardar da primeira vez. Não se pode guardar por cima de um ficheiro que está aberto noutro separador.
+
+Se não for possível guardar, uma linha por cima do texto diz porquê e as suas alterações ficam no separador. Escolha **Tentar de novo**, ou **Guardar como** para as guardar neste computador.
+
+#### Quando o ficheiro foi alterado noutro sítio
+
+Antes de guardar, o Shellglow confirma que o ficheiro ainda é o que leu. Se foi alterado entretanto, nada é substituído: uma linha por cima do texto diz isso e oferece:
+
+- **Substituir o ficheiro**: guarda o seu texto por cima do ficheiro como está agora.
+- **Ler de novo**: fica com o ficheiro como está agora. As suas alterações aqui perdem-se.
+- **Comparar**: mostra o ficheiro como está guardado ao lado do seu texto, noutro separador, para poder ver antes de escolher (consulte [Comparar ficheiros lado a lado](#files-compare)).
+- **Guardar como**: guarda o seu texto noutro ficheiro neste computador.
+
+A cruz fecha a linha e deixa tudo como está. Se o ficheiro já não existir, a linha oferece **Guardar** e **Guardar como**.
+
+#### Fechar com alterações por guardar
+
+Ao fechar um separador, uma janela ou o Shellglow, aparece primeiro a pergunta **Guardar as alterações a** com o nome do documento: **Guardar**, **Não guardar** ou **Cancelar**. Com vários documentos pergunta uma só vez, por todos: **Guardar tudo**, **Não guardar** ou **Cancelar**. Se não for possível guardar, nada se fecha.
+
+O texto que não está guardado só existe no seu separador, nunca num ficheiro próprio, por isso não pode ser recuperado se o Shellglow parar inesperadamente. Uma área de trabalho guardada lembra-se de que ficheiros estavam abertos, não do que foi escrito neles.
+
+Enquanto o Shellglow está bloqueado, os documentos ficam escondidos, e nada é aberto, guardado ou fechado.
+
+#### O que a sua organização decide
+
+Abrir um ficheiro de um servidor lê-o, e guardar envia-o de volta. Onde a sua organização desligou as transferências para este computador, os envios ou a alteração de ficheiros em servidores, o ficheiro não é aberto ou não é guardado, e uma mensagem diz isso. Onde é mantido um registo de transferências, cada leitura e cada gravação de um ficheiro de um servidor fica lá.
+
+#### Abrir noutro programa
+
+**Abrir noutro programa** vai buscar uma cópia de um ficheiro de um servidor e abre-a num programa do seu computador. Sempre que a guarda nesse programa, o Shellglow envia as suas alterações para o servidor através da lista de transferências e diz **Alterações enviadas para** o ficheiro.
 
 As edições ativas aparecem no painel **Edições abertas** na página **Ficheiros** e no painel de ficheiros do terminal, mostrando o anfitrião, a pasta e o estado de cada ficheiro. A partir daí pode voltar a abrir o ficheiro no editor, reenviar alterações pendentes ou falhadas, guardar uma cópia neste computador ou fechar a sessão de edição.
 
@@ -98,7 +146,7 @@ Se alguém alterou ou removeu o ficheiro no servidor enquanto o editava, a sua g
 
 A cópia é removida quando fecha a sessão de edição. Se o Shellglow for fechado enquanto existem alterações ainda não enviadas, pergunta antes de sair; as cópias não enviadas ficam na pasta **editing** da [pasta de dados do Shellglow](#trouble-data) e voltam a aparecer em **Edições abertas** no arranque seguinte para que as possa reabrir, enviar, guardar uma cópia ou descartar.
 
-#### Que programa o abre
+Que programa o abre:
 
 - Os ficheiros simples abrem no programa que o sistema usa para eles.
 - Os scripts e outros ficheiros que seriam executados ao abrir (como .bat, .ps1, .sh ou páginas Web) abrem antes num editor de texto simples: o Bloco de Notas, no Windows.
@@ -106,11 +154,36 @@ A cópia é removida quando fecha a sessão de edição. Se o Shellglow for fech
 
 Os ficheiros deste computador abrem diretamente, da mesma forma.
 
-@index: editar ficheiro; edição remota; Bloco de Notas; editor de texto; guardar no servidor; abrir ficheiro
+@index: editar ficheiro; editor de texto; documento; edição remota; guardar no servidor; abrir ficheiro; ver como texto; ver como bytes; hexadecimal; alterações por guardar; ficheiro alterado no servidor; substituir o ficheiro; ler de novo; Bloco de Notas; abrir noutro programa
+
+## Comparar ficheiros lado a lado {#files-compare}
+
+O Shellglow mostra dois ficheiros de texto lado a lado num separador, com as linhas diferentes assinaladas. Os ficheiros podem estar neste computador, num servidor, ou um em cada. Comparar não altera nenhum dos ficheiros.
+
+- Dois ficheiros na mesma pasta: escolha os dois, clique com o botão direito e escolha **Comparar lado a lado**.
+- Dois ficheiros em sítios diferentes: clique com o botão direito no primeiro e escolha **Escolher para comparar**. Depois clique com o botão direito no outro, em qualquer dos lados ou noutro servidor, e escolha **Comparar com**: o menu diz o nome do ficheiro que escolheu primeiro.
+- Na página **Ferramentas**, [Comparar ficheiros](#tools-compare-files) tem um botão **Lado a lado** para os dois ficheiros indicados nos seus campos.
+- Numa linha de comandos, **shellglow --compare-files** seguido de dois ficheiros deste computador.
+- Num documento, **Comparar com o que está guardado**, na barra de ferramentas, mostra as suas alterações ao lado do ficheiro tal como está guardado.
+
+O primeiro ficheiro fica à esquerda e o segundo à direita, cada um por baixo do seu nome. A linha por cima deles diz onde estão os dois.
+
+- **F8** ou **Alt+Baixo** vai para a alteração seguinte, **Shift+F8** ou **Alt+Cima** para a anterior. Os botões de seta por cima dos ficheiros fazem o mesmo, ao lado de **Alteração 2 de 5** e dos números de linhas acrescentadas, retiradas e alteradas.
+- **Ignorar espaços**, **Ignorar maiúsculas** e **Ignorar fins de linha** deixam essas diferenças de fora.
+- **Numa só lista** mostra os dois ficheiros numa só coluna; **Lado a lado** volta a pô-los um ao lado do outro.
+- **Copiar esta alteração** e **Copiar toda a comparação** copiam o que vê como texto.
+- **Trocar os lados** põe o ficheiro da esquerda à direita.
+- **Ler de novo os dois ficheiros** compara os ficheiros como estão agora.
+
+Quando não há nada para mostrar, o separador diz **Sem diferenças**. Um ficheiro que não é texto, ou que é demasiado grande, não é comparado, e o separador diz qual.
+
+Comparar um ficheiro de um servidor lê-o: onde a sua organização desligou as transferências para este computador, não é comparado.
+
+@index: comparar ficheiros; lado a lado; diff; diferenças; alteração seguinte; alteração anterior; trocar os lados; comparar com o que está guardado; F8
 
 ## Permissões, mudar o nome e eliminar {#files-permissions}
 
-Clique com o botão direito num ficheiro ou pasta para ver um menu: **Abrir**, **Editar**, **Copiar**, **Mudar o nome**, **Permissões**, **Nova pasta** e **Eliminar**.
+Clique com o botão direito num ficheiro ou pasta para ver um menu: **Abrir**, **Editar**, **Copiar**, **Mudar o nome**, **Permissões**, **Nova pasta** e **Eliminar**. Um ficheiro tem também **Ver como texto**, **Ver como bytes**, **Abrir noutro programa** e **Escolher para comparar** (consulte [Editar ficheiros](#files-edit) e [Comparar ficheiros lado a lado](#files-compare)).
 
 #### Permissões
 

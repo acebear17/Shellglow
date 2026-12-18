@@ -6,7 +6,7 @@ A página tem duas colunas. À esquerda está a lista de páginas de definiçõe
 
 Os grupos e as suas páginas, por ordem:
 
-- **Geral**: **Interface**, **Terminal** e **Atalhos de teclado**.
+- **Geral**: **Interface**, **Terminal**, **Atalhos de teclado**, **Realce** e **Documentos**.
 - **Ligações**: **Servidores**, **SSH**, **Ambientes de trabalho remotos**, **Transferência de ficheiros** e **Reencaminhamento de portas**.
 - **Ferramentas**: **Ferramentas de rede** e **Servidores locais**.
 - **Dados**: **Histórico** e **Registos de sessões**.
@@ -84,7 +84,7 @@ O aspeto dos terminais e o comportamento de copiar e colar. Consulte também [Te
 
 ## Atalhos de teclado {#settings-keyboard-shortcuts}
 
-Todas as ações que uma tecla pode iniciar, agrupadas por área (**Aplicação**, **Servidores**, **Separadores**, **Painéis**, **Terminal**, **Ficheiros**, **Assistente IA** e **Janela de ajuda**), com as teclas que têm agora. A lista das teclas está em [Atalhos de teclado](#shortcuts).
+Todas as ações que uma tecla pode iniciar, agrupadas por área (**Aplicação**, **Servidores**, **Separadores**, **Painéis**, **Terminal**, **Ficheiros**, **Assistente IA**, **Ambientes de trabalho remotos**, **Documentos** e **Janela de ajuda**), com as teclas que têm agora. A lista das teclas está em [Atalhos de teclado](#shortcuts).
 
 - **Procurar uma ação ou teclas**: escreva parte do nome de uma ação, do que faz, ou das suas teclas, como **Ctrl+Shift**.
 - **Alterar**: uma pequena janela pede as novas teclas. Prima-as: aparecem à medida que as prime, e a linha por baixo diz o que significam. **Guardar** passa a usá-las. Se outra ação as tiver, é indicada pelo nome e o botão diz **Substituir**, que deixa essa ação sem teclas; **Cancelar** deixa tudo como estava. **Esc** também cancela, e **Tentar de novo** espera por outras teclas. Nada muda até guardar, e o teclado volta depois à linha da ação.
@@ -145,6 +145,22 @@ A **Pré-visualização** mostra as regras a funcionar, desenhadas como num term
 **Exportar** guarda num ficheiro o perfil mostrado. **Importar** lê um ficheiro e mostra o que contém antes de mudar seja o que for: onde já tiver um perfil com esse nome, escolha **Substituir**, **Manter ambos** ou **Ignorar**. Estes ficheiros só contêm regras, nunca algo que seja executado.
 
 @index: realce; realçar palavras-chave; perfis; regras; expressão regular; cores no terminal; importar perfis; exportar perfis
+
+## Documentos {#settings-documents}
+
+Ficheiros abertos num separador: onde abrem, quebra de linhas, números de linha e indentação. Consulte [Editar ficheiros](#files-edit).
+
+- **Abrir ficheiros no Shellglow**: um ficheiro em que faz duplo clique na página **Ficheiros** abre num separador do Shellglow. Ligado por predefinição. Desligado, abre no programa que o seu sistema tem para ele. **Editar** e **Abrir noutro programa** continuam no menu do ficheiro em qualquer dos casos.
+- **Quebrar linhas compridas**: quebra as linhas mais largas do que o painel quando um documento abre. Desligado por predefinição. Cada documento pode ser alterado na sua barra de ferramentas, ou com **Alt+Z**.
+- **Mostrar números de linha**: numera as linhas de um documento. Ligado por predefinição. Os documentos abertos acompanham logo.
+- **Largura da tabulação**: quantas colunas ocupa uma tabulação num documento, de 1 a 16. 4 por predefinição.
+- **Indentar com espaços**: a tecla **Tab** acrescenta espaços num documento novo. Ligado por predefinição. Desligado, acrescenta uma tabulação. Um ficheiro que já tem a sua própria indentação mantém-na.
+
+Tirando os números de linha, uma alteração é usada pelos documentos que abrir a partir daí.
+
+As teclas que os documentos usam estão em [Atalhos de teclado](#settings-keyboard-shortcuts), em **Documentos**.
+
+@index: documentos; editor de texto; quebra de linhas; números de linha; largura da tabulação; indentação; espaços ou tabulações; abrir ficheiros no Shellglow
 
 ## Servidores {#settings-hosts}
 

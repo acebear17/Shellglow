@@ -88,9 +88,57 @@ Dragging files out of Shellglow onto your desktop isn't possible yet: use **Copy
 
 ## Editing files {#files-edit}
 
-To edit a file on a server, double-click it, or choose it and click **Edit** (the pencil button).
+To edit a file, double-click it, or choose it and click **Edit** (the pencil button). It opens in a tab beside your terminals, whether it is on this computer or on a server.
 
-Shellglow fetches a copy and opens it in a program on your computer. Each time you save it there, Shellglow sends your changes back to the server through the transfer list and says **Sent your changes to** the file.
+The tab is named after the file, with its host when the file is on a server, so two files of the same name on different servers stay apart. A file that is already open is shown where it is, not opened twice. A dot before the name marks changes that aren't saved.
+
+A document is plain text. You can type, select, copy and paste, undo and redo, find (**Ctrl+F**), replace (**Ctrl+H**) and go to a line (**Ctrl+G**). Its toolbar has the same actions, and the line at the bottom shows where the cursor is, the file's encoding and its line endings. Shellglow keeps the encoding and the line endings the file had, so a save changes only what you changed.
+
+Right-click a file for the other ways to open it:
+
+- **Edit**: in a tab, to change it.
+- **View as text**: in a tab, to read only.
+- **View as bytes**: what the file holds, byte by byte, for files that aren't text. Nothing can be changed there.
+- **Open in another program**: in a program on your computer (see below).
+
+A file that doesn't look like text says so and offers **Show its bytes**. Opening a file never runs it.
+
+To start an empty document, or to open a file of this computer without the **Files** page, open the command palette and choose **New document** or **Open a file to edit**. From a command line, **shellglow --edit** and a file opens it the same way.
+
+If you would rather have a double-click open files in your own programs, turn off **Open files in Shellglow** in [Settings › Documents](#settings-documents).
+
+#### Saving
+
+**Ctrl+S** saves the document where its file is: a server's file goes back to its server. **Ctrl+Shift+S** saves it under another name on this computer, and the tab then belongs to that file. A new document asks where to save the first time. A file that is open in another tab can't be saved over from this one.
+
+If a save doesn't work, a line above the text says why and your changes stay in the tab. Choose **Try again**, or **Save as** to keep them on this computer.
+
+#### When the file changed somewhere else
+
+Before it saves, Shellglow checks that the file is still the one it read. If it was changed meanwhile, nothing is overwritten: a line above the text says so and offers:
+
+- **Overwrite**: saves your text over the file as it is now.
+- **Read again**: takes the file as it is now. Your changes here are lost.
+- **Compare**: shows the file as saved beside your text, in another tab, so you can look before you choose (see [Comparing files](#files-compare)).
+- **Save as**: keeps your text in another file on this computer.
+
+The cross closes the line and leaves everything as it is. If the file is no longer there, the line offers **Save** and **Save as**.
+
+#### Closing with changes that aren't saved
+
+Closing a tab, a window or Shellglow first asks **Save the changes to** the document: **Save**, **Don't save** or **Cancel**. With several documents it asks once, for all of them: **Save all**, **Don't save** or **Cancel**. If a save doesn't work, nothing closes.
+
+Text that isn't saved is only in its tab, never in a file of its own, so it can't be brought back if Shellglow stops unexpectedly. A saved workspace remembers which files were open, not what was typed in them.
+
+While Shellglow is locked, documents are hidden, and nothing is opened, saved or closed.
+
+#### What your organisation decides
+
+Opening a server's file reads it, and saving sends it back. Where your organisation has turned off downloads, uploads or changing files on servers, the file isn't opened or isn't saved, and a message says so. Where a transfer record is kept, each read and each save of a server's file is in it.
+
+#### Open in another program
+
+**Open in another program** fetches a copy of a server's file and opens it in a program on your computer. Each time you save it there, Shellglow sends your changes back to the server through the transfer list and says **Sent your changes to** the file.
 
 Active edits appear in the **Open edits** panel on the **Files** page and in the terminal's file pane, showing each file's host, folder and status. From there you can reopen the file in your editor, send pending or failed changes again, save a copy on this computer, or close the editing session.
 
@@ -98,7 +146,7 @@ If someone changed or removed the file on the server while you were editing, you
 
 The copy is removed when you close the editing session. If Shellglow is closed while changes haven't reached the server yet, it asks before quitting; unsent copies stay in the **editing** folder of [Shellglow's data folder](#trouble-data) and reappear in **Open edits** the next time Shellglow starts so you can reopen, send, save a copy or discard them.
 
-#### Which program opens it
+Which program opens it:
 
 - Plain files open in the program your system uses for them.
 - Scripts and other files that would run when opened (such as .bat, .ps1, .sh or web pages) open in a plain text editor instead: Notepad on Windows.
@@ -106,11 +154,36 @@ The copy is removed when you close the editing session. If Shellglow is closed w
 
 Files on this computer open directly, in the same way.
 
-@index: edit file; remote editing; Notepad; text editor; save back to server; open file
+@index: edit file; text editor; document; remote editing; save back to server; open file; view as text; view as bytes; hex; unsaved changes; file changed on the server; overwrite; read again; Notepad; open in another program
+
+## Comparing files {#files-compare}
+
+Shellglow shows two text files side by side in a tab, with the lines that differ marked. The files can be on this computer, on a server, or one on each. Comparing changes neither file.
+
+- Two files in the same folder: choose both, right-click and choose **Compare side by side**.
+- Two files in different places: right-click the first and choose **Choose for comparing**. Then right-click the other, on either side or on another host, and choose **Compare with**: the menu names the file you chose first.
+- On the **Tools** page, [Compare files](#tools-compare-files) has a **Side by side** button for the two files in its fields.
+- From a command line, **shellglow --compare-files** and two files of this computer.
+- In a document, **Compare with what is saved** on the toolbar shows your changes beside the file as it is saved.
+
+The first file is on the left and the second on the right, each under its name. The line above them says where both are.
+
+- **F8** or **Alt+Down** goes to the next change, **Shift+F8** or **Alt+Up** to the one before. The arrow buttons above the files do the same, beside **Change 2 of 5** and the numbers of lines added, removed and changed.
+- **Ignore spaces**, **Ignore capitals** and **Ignore line endings** leave those differences out.
+- **As one list** shows both files in one column; **Side by side** puts them back.
+- **Copy this change** and **Copy the whole comparison** copy what you see as text.
+- **Swap sides** puts the left file on the right.
+- **Read both files again** compares the files as they are now.
+
+When there is nothing to show, the tab says **No differences**. A file that isn't text, or that is too large, isn't compared, and the tab says which one.
+
+Comparing a server's file reads it: where your organisation has turned off downloads, it isn't compared.
+
+@index: compare files; side by side; diff; differences; next change; previous change; swap sides; compare with what is saved; F8
 
 ## Permissions, renaming and deleting {#files-permissions}
 
-Right-click a file or folder for a menu: **Open**, **Edit**, **Copy**, **Rename**, **Permissions**, **New folder** and **Delete**.
+Right-click a file or folder for a menu: **Open**, **Edit**, **Copy**, **Rename**, **Permissions**, **New folder** and **Delete**. A file also has **View as text**, **View as bytes**, **Open in another program** and **Choose for comparing** (see [Editing files](#files-edit) and [Comparing files](#files-compare)).
 
 #### Permissions
 

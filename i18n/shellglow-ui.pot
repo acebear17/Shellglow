@@ -13421,3 +13421,360 @@ msgstr ""
 msgctxt "Words"
 msgid "Stopped before the end"
 msgstr ""
+
+#: ui\api.slint:1433
+msgctxt "Words"
+msgid "Untitled"
+msgstr ""
+
+#: ui\api.slint:1434
+msgctxt "Words"
+msgid "New document"
+msgstr ""
+
+#: ui\api.slint:1435
+msgctxt "Words"
+msgid "Open a file to edit"
+msgstr ""
+
+#: ui\api.slint:1436
+msgctxt "Words"
+msgid "{} couldn't be opened."
+msgstr ""
+
+#: ui\api.slint:1437
+msgctxt "Words"
+msgid ""
+"{} is open in another tab. Save under another name, or close that tab first."
+msgstr ""
+
+#: ui\api.slint:1438
+msgctxt "Words"
+msgid "{} as saved"
+msgstr ""
+
+#: ui\api.slint:1439
+msgctxt "Words"
+msgid "{} with your changes"
+msgstr ""
+
+#: ui\api.slint:1440
+msgctxt "Words"
+msgid "{} isn't text, so it can't be compared here."
+msgstr ""
+
+#: ui\api.slint:1441
+msgctxt "Words"
+msgid "{} is too large to compare here."
+msgstr ""
+
+#: ui\api.slint:1442
+msgctxt "Words"
+msgid "{} couldn't be read. {}"
+msgstr ""
+
+#: ui\api.slint:1443
+msgctxt "Words"
+msgid "Choose two different files to compare."
+msgstr ""
+
+#: ui\api.slint:1444
+msgctxt "Words"
+msgid "{} is chosen. Now choose Compare with on the other file."
+msgstr ""
+
+#: ui\api.slint:1445
+msgctxt "Words"
+msgid "Save the changes to {}?"
+msgstr ""
+
+#: ui\api.slint:1446
+msgctxt "Words"
+msgid "Save the changes to {n} document?"
+msgid_plural "Save the changes to {n} documents?"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui\api.slint:1447
+msgctxt "Words"
+msgid "Changes you don't save are lost."
+msgstr ""
+
+#: ui\api.slint:1448
+msgctxt "Words"
+msgid "Don't save"
+msgstr ""
+
+#: ui\api.slint:1449
+msgctxt "Words"
+msgid "Save all"
+msgstr ""
+
+#: ui\api.slint:1450
+msgctxt "Words"
+msgid "Save"
+msgstr ""
+
+#: ui\api.slint:1451
+msgctxt "Words"
+msgid "Save as"
+msgstr ""
+
+#: ui\api.slint:1452
+msgctxt "Words"
+msgid "Read again"
+msgstr ""
+
+#: ui\api.slint:1455
+msgctxt "Words"
+msgid "Go to line"
+msgstr ""
+
+#: ui\api.slint:1456
+msgctxt "Words"
+msgid "Compare with what is saved"
+msgstr ""
+
+#: ui\api.slint:1457 ui\api.slint:1458
+msgctxt "Words"
+msgid "View as bytes"
+msgstr ""
+
+#: ui\api.slint:1459
+msgctxt "Words"
+msgid "View as text"
+msgstr ""
+
+#: ui\api.slint:1460 ui\api.slint:1464
+msgctxt "Words"
+msgid "Open in another program"
+msgstr ""
+
+#: ui\api.slint:1461
+msgctxt "Words"
+msgid "Compare side by side"
+msgstr ""
+
+#: ui\api.slint:1462
+msgctxt "Words"
+msgid "Choose for comparing"
+msgstr ""
+
+#: ui\api.slint:1463
+msgctxt "Words"
+msgid "Compare with"
+msgstr ""
+
+#: ui\api.slint:1465
+msgctxt "Words"
+msgid "Next change"
+msgstr ""
+
+#: ui\api.slint:1466
+msgctxt "Words"
+msgid "Previous change"
+msgstr ""
+
+#: ui\api.slint:1467
+msgctxt "Words"
+msgid "Swap sides"
+msgstr ""
+
+#: ui\api.slint:1468
+msgctxt "Words"
+msgid "Read both files again"
+msgstr ""
+
+#: ui\document.slint:76
+msgctxt "DocPane"
+msgid "Swap sides"
+msgstr ""
+
+#: ui\document.slint:77
+msgctxt "DocPane"
+msgid "Read both files again"
+msgstr ""
+
+#: ui\document.slint:106
+msgctxt "DocPane"
+msgid "Reading…"
+msgstr ""
+
+#: ui\key-words.slint:151
+msgctxt "KeyWords"
+msgid "Documents"
+msgstr ""
+
+#: ui\key-words.slint:152
+msgctxt "KeyWords"
+msgid "Save"
+msgstr ""
+
+#: ui\key-words.slint:153
+msgctxt "KeyWords"
+msgid "Saves the document where its file is."
+msgstr ""
+
+#: ui\key-words.slint:154
+msgctxt "KeyWords"
+msgid "Save as"
+msgstr ""
+
+#: ui\key-words.slint:155
+msgctxt "KeyWords"
+msgid "Saves the document under another name."
+msgstr ""
+
+#: ui\key-words.slint:156
+msgctxt "KeyWords"
+msgid "Read again"
+msgstr ""
+
+#: ui\key-words.slint:157
+msgctxt "KeyWords"
+msgid "Reads the document's file again, as it is saved now."
+msgstr ""
+
+#: ui\key-words.slint:158
+msgctxt "KeyWords"
+msgid "Find in the document"
+msgstr ""
+
+#: ui\key-words.slint:159
+msgctxt "KeyWords"
+msgid "Finds text in the document."
+msgstr ""
+
+#: ui\key-words.slint:160
+msgctxt "KeyWords"
+msgid "Replace"
+msgstr ""
+
+#: ui\key-words.slint:161
+msgctxt "KeyWords"
+msgid "Finds text in the document and replaces it."
+msgstr ""
+
+#: ui\key-words.slint:162
+msgctxt "KeyWords"
+msgid "Go to line"
+msgstr ""
+
+#: ui\key-words.slint:163
+msgctxt "KeyWords"
+msgid "Goes to a line of the document by its number."
+msgstr ""
+
+#: ui\key-words.slint:164
+msgctxt "KeyWords"
+msgid "Word wrap"
+msgstr ""
+
+#: ui\key-words.slint:165
+msgctxt "KeyWords"
+msgid "Wraps lines that are wider than the pane, or stops wrapping them."
+msgstr ""
+
+#: ui\key-words.slint:166
+msgctxt "KeyWords"
+msgid "Compare with what is saved"
+msgstr ""
+
+#: ui\key-words.slint:167
+msgctxt "KeyWords"
+msgid "Shows your changes beside the file as it is saved."
+msgstr ""
+
+#: ui\key-words.slint:168
+msgctxt "KeyWords"
+msgid "Close document"
+msgstr ""
+
+#: ui\key-words.slint:169
+msgctxt "KeyWords"
+msgid "Closes the document. It asks first when changes aren't saved."
+msgstr ""
+
+#: ui\nav-words.slint:15
+msgctxt "NavWords"
+msgid ""
+"Files opened in a tab: where they open, wrapping, line numbers and "
+"indentation."
+msgstr ""
+
+#: ui\pages.slint:396
+msgctxt "ToolsPage"
+msgid "Side by side"
+msgstr ""
+
+#: ui\setting-words.slint:212
+msgctxt "SettingWords"
+msgid "Documents"
+msgstr ""
+
+#: ui\setting-words.slint:213
+msgctxt "SettingWords"
+msgid "Open files in Shellglow"
+msgstr ""
+
+#: ui\setting-words.slint:214
+msgctxt "SettingWords"
+msgid ""
+"Opens a file from the Files page in a tab in Shellglow. When off, it opens "
+"in the program your system has for it. Edit and Open in another program stay "
+"in the file's menu either way."
+msgstr ""
+
+#: ui\setting-words.slint:215
+msgctxt "SettingWords"
+msgid "Wrap long lines"
+msgstr ""
+
+#: ui\setting-words.slint:216
+msgctxt "SettingWords"
+msgid ""
+"Wraps lines that are wider than the pane when a document opens. Each "
+"document can be changed from its toolbar."
+msgstr ""
+
+#: ui\setting-words.slint:217
+msgctxt "SettingWords"
+msgid "Show line numbers"
+msgstr ""
+
+#: ui\setting-words.slint:218
+msgctxt "SettingWords"
+msgid "Numbers the lines of a document."
+msgstr ""
+
+#: ui\setting-words.slint:219
+msgctxt "SettingWords"
+msgid "Tab width"
+msgstr ""
+
+#: ui\setting-words.slint:220
+msgctxt "SettingWords"
+msgid "How many columns a tab takes in a document."
+msgstr ""
+
+#: ui\setting-words.slint:221
+msgctxt "SettingWords"
+msgid "Indent with spaces"
+msgstr ""
+
+#: ui\setting-words.slint:222
+msgctxt "SettingWords"
+msgid ""
+"The Tab key adds spaces in a new document. When off, it adds a tab. A file "
+"that already has its own indentation keeps it."
+msgstr ""
+
+msgctxt "Words"
+msgid "{} is still being read or saved. Try again in a moment."
+msgstr ""
+
+msgctxt "Words"
+msgid "{n} document has changes that aren't saved. Unlock to save them, or select Quit Shellglow again to lose them."
+msgid_plural "{n} documents have changes that aren't saved. Unlock to save them, or select Quit Shellglow again to lose them."
+msgstr[0] ""
+msgstr[1] ""

@@ -63,6 +63,24 @@ Every other key, including the function keys, goes to the program in the termina
 
 @index: copy; paste; Ctrl+Shift+C; Ctrl+Shift+V; find in terminal; scrollback; command suggestions; reconnect
 
+## In a document {#shortcuts-documents}
+
+These work in a file opened in a tab (see [Editing files](#files-edit)). They are listed under **Documents** in [Settings › Keyboard shortcuts](#settings-keyboard-shortcuts).
+
+- **Ctrl+S**: saves the document where its file is.
+- **Ctrl+Shift+S**: saves it under another name.
+- **Ctrl+F**: finds text in the document. **Ctrl+H** finds and replaces.
+- **Ctrl+G**: goes to a line by its number.
+- **Alt+Z**: wraps lines that are wider than the pane, or stops wrapping them.
+- **Ctrl+W**: closes the document. It asks first when changes aren't saved.
+- **Read again** and **Compare with what is saved** have no keys until you give them some.
+
+The keys for moving in text, selecting, copying, pasting and undoing are the usual ones and can't be changed. The keys for tabs and panes go on working while you type in a document.
+
+In a comparison, **F8** or **Alt+Down** goes to the next change, and **Shift+F8** or **Alt+Up** to the one before (see [Comparing files](#files-compare)).
+
+@index: document keys; Ctrl+S; save; Ctrl+F; find; replace; go to line; word wrap; Ctrl+W; F8; next change
+
 ## In a remote desktop {#shortcuts-desktops}
 
 While a remote desktop has the keyboard, every other key goes to the remote computer.

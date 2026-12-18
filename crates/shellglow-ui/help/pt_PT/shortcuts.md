@@ -63,6 +63,24 @@ Todas as outras teclas, incluindo as teclas de função, vão para o programa no
 
 @index: copiar; colar; Ctrl+Shift+C; Ctrl+Shift+V; procurar no terminal; histórico do ecrã; sugestões de comandos; ligar de novo
 
+## Num documento {#shortcuts-documents}
+
+Funcionam num ficheiro aberto num separador (consulte [Editar ficheiros](#files-edit)). Estão listados em **Documentos**, em [Definições › Atalhos de teclado](#settings-keyboard-shortcuts).
+
+- **Ctrl+S**: guarda o documento onde está o seu ficheiro.
+- **Ctrl+Shift+S**: guarda-o com outro nome.
+- **Ctrl+F**: procura texto no documento. **Ctrl+H** procura e substitui.
+- **Ctrl+G**: vai para uma linha pelo seu número.
+- **Alt+Z**: quebra as linhas mais largas do que o painel, ou deixa de as quebrar.
+- **Ctrl+W**: fecha o documento. Pergunta primeiro quando há alterações por guardar.
+- **Ler de novo** e **Comparar com o que está guardado** não têm teclas até lhes dar algumas.
+
+As teclas para andar no texto, selecionar, copiar, colar e anular são as habituais e não podem ser alteradas. As teclas dos separadores e dos painéis continuam a funcionar enquanto escreve num documento.
+
+Numa comparação, **F8** ou **Alt+Baixo** vai para a alteração seguinte, e **Shift+F8** ou **Alt+Cima** para a anterior (consulte [Comparar ficheiros lado a lado](#files-compare)).
+
+@index: teclas dos documentos; Ctrl+S; guardar; Ctrl+F; procurar; substituir; ir para a linha; quebra de linhas; Ctrl+W; F8; alteração seguinte
+
 ## Num ambiente de trabalho remoto {#shortcuts-desktops}
 
 Enquanto um ambiente de trabalho remoto tem o teclado, todas as outras teclas vão para o computador remoto.

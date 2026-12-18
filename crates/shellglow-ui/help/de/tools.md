@@ -170,7 +170,7 @@ Das ist praktisch, wenn jemand, der Ihnen hilft, wissen will, was für einen Com
 
 **shellglow --compare-files "a 1" "b 2"** · **shellglow --compare-folders a b**
 
-Beide Pfade sind lokal. Relative Pfade beginnen im aktuellen Verzeichnis des Aufrufs.
+Beide Pfade sind lokal. Relative Pfade beginnen im aktuellen Verzeichnis des Aufrufs. **--compare-files** zeigt die beiden Dateien nebeneinander in einem Tab (siehe [Dateien nebeneinander vergleichen](#files-compare)); **--compare-folders** öffnet [Ordner vergleichen](#tools-compare-folders).
 
 **Dateien vergleichen** zeigt die Unterschiede zwischen zwei Textdateien, die auf diesem Computer oder auf Ihren Servern liegen können.
 
@@ -183,7 +183,9 @@ Klicken Sie auf **Vergleichen**. Sind die Dateien gleich, besteht die Antwort au
 
 Dateien bis 16 MB lassen sich vergleichen. Wenn Dateien sich zu stark unterscheiden, weist ein Hinweis darauf hin, dass manche Änderungen als größere Blöcke gezeigt werden, als sie wirklich sind.
 
-@index: Dateien vergleichen; diff; Unterschiede; Textvergleich; Datei auf dem Server
+**Nebeneinander** öffnet dieselben beiden Dateien in einem Tab, eine neben der anderen, mit markierten abweichenden Zeilen und Tasten, um von Änderung zu Änderung zu gehen. Siehe [Dateien nebeneinander vergleichen](#files-compare).
+
+@index: Dateien vergleichen; diff; Unterschiede; Textvergleich; Datei auf dem Server; nebeneinander
 
 ## Ordner vergleichen {#tools-compare-folders}
 

@@ -88,9 +88,57 @@ Faire glisser des fichiers hors de Shellglow vers votre bureau n'est pas encore 
 
 ## Modifier des fichiers {#files-edit}
 
-Pour modifier un fichier sur un serveur, double-cliquez dessus, ou choisissez-le et cliquez sur **Modifier** (le bouton en forme de crayon).
+Pour modifier un fichier, double-cliquez dessus, ou choisissez-le et cliquez sur **Modifier** (le bouton en forme de crayon). Il s'ouvre dans un onglet à côté de vos terminaux, qu'il soit sur cet ordinateur ou sur un serveur.
 
-Shellglow récupère une copie et l'ouvre dans un programme de votre ordinateur. Chaque fois que vous l'y enregistrez, Shellglow renvoie vos modifications au serveur via la liste des transferts et indique **Vos modifications ont été envoyées à** suivi du fichier.
+L'onglet porte le nom du fichier, avec son hôte quand le fichier est sur un serveur, pour que deux fichiers du même nom sur des serveurs différents ne se confondent pas. Un fichier déjà ouvert est affiché là où il est, et n'est pas ouvert deux fois. Un point devant le nom signale des modifications non enregistrées.
+
+Un document est du texte brut. Vous pouvez taper, sélectionner, copier et coller, annuler et rétablir, rechercher (**Ctrl+F**), remplacer (**Ctrl+H**) et aller à une ligne (**Ctrl+G**). Sa barre d'outils propose les mêmes actions, et la ligne du bas indique où se trouve le curseur, l'encodage du fichier et ses fins de ligne. Shellglow conserve l'encodage et les fins de ligne du fichier : un enregistrement ne change donc que ce que vous avez changé.
+
+Faites un clic droit sur un fichier pour les autres façons de l'ouvrir :
+
+- **Modifier** : dans un onglet, pour le modifier.
+- **Voir comme texte** : dans un onglet, en lecture seule.
+- **Voir comme octets** : ce que contient le fichier, octet par octet, pour les fichiers qui ne sont pas du texte. Rien ne peut y être modifié.
+- **Ouvrir dans un autre programme** : dans un programme de votre ordinateur (voir ci-dessous).
+
+Un fichier qui ne ressemble pas à du texte le dit et propose **Afficher ses octets**. Ouvrir un fichier ne l'exécute jamais.
+
+Pour commencer un document vide, ou pour ouvrir un fichier de cet ordinateur sans passer par la page **Fichiers**, ouvrez la palette de commandes et choisissez **Nouveau document** ou **Ouvrir un fichier à modifier**. En ligne de commande, **shellglow --edit** suivi d'un fichier l'ouvre de la même façon.
+
+Si vous préférez qu'un double-clic ouvre les fichiers dans vos propres programmes, désactivez **Ouvrir les fichiers dans Shellglow** dans [Paramètres › Documents](#settings-documents).
+
+#### Enregistrer
+
+**Ctrl+S** enregistre le document là où se trouve son fichier : le fichier d'un serveur retourne sur son serveur. **Ctrl+Maj+S** l'enregistre sous un autre nom sur cet ordinateur, et l'onglet appartient alors à ce fichier. Un nouveau document demande où l'enregistrer la première fois. Un fichier ouvert dans un autre onglet ne peut pas être écrasé depuis celui-ci.
+
+Si un enregistrement échoue, une ligne au-dessus du texte dit pourquoi et vos modifications restent dans l'onglet. Choisissez **Réessayer**, ou **Enregistrer sous** pour les garder sur cet ordinateur.
+
+#### Quand le fichier a été modifié ailleurs
+
+Avant d'enregistrer, Shellglow vérifie que le fichier est toujours celui qu'il a lu. S'il a été modifié entre-temps, rien n'est écrasé : une ligne au-dessus du texte le dit et propose :
+
+- **Écraser** : enregistre votre texte par-dessus le fichier tel qu'il est maintenant.
+- **Relire** : reprend le fichier tel qu'il est maintenant. Vos modifications ici sont perdues.
+- **Comparer** : affiche le fichier tel qu'il est enregistré à côté de votre texte, dans un autre onglet, pour que vous puissiez regarder avant de choisir (voir [Comparaison de fichiers](#files-compare)).
+- **Enregistrer sous** : garde votre texte dans un autre fichier sur cet ordinateur.
+
+La croix ferme la ligne et laisse tout tel quel. Si le fichier n'existe plus, la ligne propose **Enregistrer** et **Enregistrer sous**.
+
+#### Fermer avec des modifications non enregistrées
+
+Fermer un onglet, une fenêtre ou Shellglow demande d'abord **Enregistrer les modifications de** suivi du document : **Enregistrer**, **Ne pas enregistrer** ou **Annuler**. Avec plusieurs documents, la question est posée une seule fois, pour tous : **Tout enregistrer**, **Ne pas enregistrer** ou **Annuler**. Si un enregistrement échoue, rien ne se ferme.
+
+Le texte non enregistré n'existe que dans son onglet, jamais dans un fichier à lui : il ne peut donc pas être récupéré si Shellglow s'arrête de façon inattendue. Un espace de travail enregistré retient quels fichiers étaient ouverts, pas ce qui y a été tapé.
+
+Tant que Shellglow est verrouillé, les documents sont masqués, et rien n'est ouvert, enregistré ni fermé.
+
+#### Ce que décide votre organisation
+
+Ouvrir le fichier d'un serveur le lit, et l'enregistrer le renvoie. Là où votre organisation a désactivé les téléchargements, les envois ou la modification des fichiers sur les serveurs, le fichier n'est pas ouvert ou n'est pas enregistré, et un message le dit. Là où un registre des transferts est tenu, chaque lecture et chaque enregistrement du fichier d'un serveur y figure.
+
+#### Ouvrir dans un autre programme
+
+**Ouvrir dans un autre programme** récupère une copie du fichier d'un serveur et l'ouvre dans un programme de votre ordinateur. Chaque fois que vous l'y enregistrez, Shellglow renvoie vos modifications au serveur via la liste des transferts et indique **Vos modifications ont été envoyées à** suivi du fichier.
 
 Les modifications en cours apparaissent dans le panneau **Modifications ouvertes** sur la page **Fichiers** et dans le volet de fichiers du terminal, avec l'hôte, le dossier et l'état de chaque fichier. Vous pouvez y rouvrir le fichier dans votre éditeur, renvoyer des modifications en attente ou en échec, enregistrer une copie sur cet ordinateur ou fermer la session de modification.
 
@@ -98,7 +146,7 @@ Si quelqu'un a modifié ou supprimé le fichier sur le serveur pendant que vous 
 
 La copie est supprimée lorsque vous fermez la session de modification. Si Shellglow est fermé alors que des modifications n'ont pas encore atteint le serveur, il demande confirmation avant de quitter ; les copies non envoyées restent dans le dossier **editing** du [dossier de données de Shellglow](#trouble-data) et réapparaissent dans **Modifications ouvertes** au démarrage suivant pour vous permettre de les rouvrir, les envoyer, enregistrer une copie ou les supprimer.
 
-#### Quel programme l'ouvre
+Quel programme l'ouvre :
 
 - Les fichiers ordinaires s'ouvrent dans le programme que votre système utilise pour eux.
 - Les scripts et autres fichiers qui s'exécuteraient à l'ouverture (comme .bat, .ps1, .sh ou les pages web) s'ouvrent plutôt dans un simple éditeur de texte : le Bloc-notes sous Windows.
@@ -106,11 +154,36 @@ La copie est supprimée lorsque vous fermez la session de modification. Si Shell
 
 Les fichiers de cet ordinateur s'ouvrent directement, de la même façon.
 
-@index: modifier un fichier; édition à distance; Bloc-notes; éditeur de texte; renvoyer au serveur; ouvrir un fichier
+@index: modifier un fichier; éditeur de texte; document; édition à distance; renvoyer au serveur; ouvrir un fichier; voir comme texte; voir comme octets; hexadécimal; hex; modifications non enregistrées; fichier modifié sur le serveur; écraser; relire; Bloc-notes; ouvrir dans un autre programme
+
+## Comparaison de fichiers {#files-compare}
+
+Shellglow affiche deux fichiers texte côte à côte dans un onglet, en marquant les lignes qui diffèrent. Les fichiers peuvent se trouver sur cet ordinateur, sur un serveur, ou l'un ici et l'autre sur un serveur. Comparer ne modifie aucun des deux fichiers.
+
+- Deux fichiers du même dossier : choisissez-les tous les deux, faites un clic droit et choisissez **Comparer côte à côte**.
+- Deux fichiers à des endroits différents : faites un clic droit sur le premier et choisissez **Choisir pour la comparaison**. Faites ensuite un clic droit sur l'autre, d'un côté ou de l'autre ou sur un autre hôte, et choisissez **Comparer avec** : le menu nomme le fichier choisi en premier.
+- Sur la page **Outils**, [Comparer des fichiers](#tools-compare-files) a un bouton **Côte à côte** pour les deux fichiers de ses champs.
+- En ligne de commande, **shellglow --compare-files** suivi de deux fichiers de cet ordinateur.
+- Dans un document, **Comparer avec la version enregistrée**, dans la barre d'outils, affiche vos modifications à côté du fichier tel qu'il est enregistré.
+
+Le premier fichier est à gauche et le second à droite, chacun sous son nom. La ligne au-dessus indique où se trouvent les deux.
+
+- **F8** ou **Alt+Flèche bas** va à la modification suivante, **Maj+F8** ou **Alt+Flèche haut** à la précédente. Les boutons fléchés au-dessus des fichiers font de même, à côté de **Modification 2 sur 5** et du nombre de lignes ajoutées, supprimées et modifiées.
+- **Ignorer les espaces**, **Ignorer la casse** et **Ignorer les fins de ligne** laissent ces différences de côté.
+- **En une seule liste** affiche les deux fichiers dans une seule colonne ; **Côte à côte** les remet l'un à côté de l'autre.
+- **Copier cette modification** et **Copier toute la comparaison** copient ce que vous voyez sous forme de texte.
+- **Inverser les côtés** met le fichier de gauche à droite.
+- **Relire les deux fichiers** compare les fichiers tels qu'ils sont maintenant.
+
+Quand il n'y a rien à montrer, l'onglet indique **Aucune différence**. Un fichier qui n'est pas du texte, ou qui est trop volumineux, n'est pas comparé, et l'onglet dit lequel.
+
+Comparer le fichier d'un serveur le lit : là où votre organisation a désactivé les téléchargements, il n'est pas comparé.
+
+@index: comparer des fichiers; comparaison; côte à côte; diff; différences; modification suivante; modification précédente; inverser les côtés; comparer avec la version enregistrée; F8
 
 ## Permissions, renommage et suppression {#files-permissions}
 
-Faites un clic droit sur un fichier ou un dossier pour ouvrir un menu : **Ouvrir**, **Modifier**, **Copier**, **Renommer**, **Permissions**, **Nouveau dossier** et **Supprimer**.
+Faites un clic droit sur un fichier ou un dossier pour ouvrir un menu : **Ouvrir**, **Modifier**, **Copier**, **Renommer**, **Permissions**, **Nouveau dossier** et **Supprimer**. Un fichier a aussi **Voir comme texte**, **Voir comme octets**, **Ouvrir dans un autre programme** et **Choisir pour la comparaison** (voir [Modifier des fichiers](#files-edit) et [Comparaison de fichiers](#files-compare)).
 
 #### Permissions
 

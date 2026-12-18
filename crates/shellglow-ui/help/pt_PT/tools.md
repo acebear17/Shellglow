@@ -170,7 +170,7 @@ Vê o nome, o sistema operativo e a versão, o tipo de máquina, o processador, 
 
 **shellglow --compare-files "a 1" "b 2"** · **shellglow --compare-folders a b**
 
-Ambos os caminhos são locais. Os caminhos relativos partem da pasta onde executou o comando.
+Ambos os caminhos são locais. Os caminhos relativos partem da pasta onde executou o comando. **--compare-files** mostra os dois ficheiros lado a lado num separador (consulte [Comparar ficheiros lado a lado](#files-compare)); **--compare-folders** abre [Comparar pastas](#tools-compare-folders).
 
 **Comparar ficheiros** mostra as diferenças entre dois ficheiros de texto, que podem estar neste computador ou nos seus servidores.
 
@@ -183,7 +183,9 @@ Prima **Comparar**. Se os ficheiros forem iguais, a resposta é um simples =. Ca
 
 É possível comparar ficheiros até 16 MB. Quando os ficheiros diferem demasiado, uma nota avisa que algumas alterações aparecem como blocos maiores do que realmente são.
 
-@index: comparar ficheiros; diff; diferenças; comparação de texto; ficheiro no servidor
+**Lado a lado** abre os mesmos dois ficheiros num separador, um ao lado do outro, com as linhas diferentes assinaladas e teclas para ir de alteração em alteração. Consulte [Comparar ficheiros lado a lado](#files-compare).
+
+@index: comparar ficheiros; diff; diferenças; comparação de texto; ficheiro no servidor; lado a lado
 
 ## Comparar pastas {#tools-compare-folders}
 
