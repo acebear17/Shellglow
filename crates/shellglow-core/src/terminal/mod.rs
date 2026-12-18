@@ -45,6 +45,42 @@ pub enum TermEvent {
     CopyRefused,
 }
 
+/// The same request many times over comes down to what is left at the end, so a program that asks in a loop can't
+/// bury the window in work: one bell, and the last title, folder, progress and copy. A reset of the title is a kind of
+/// its own, so the last title set is never lost to one: the title shown is the same however the bytes arrive. Each
+/// answer, and each folder that brings a code, is checked on its own and kept. Of the commands that ended, the first
+/// and the last are kept: the first closes what Assist ran, the last says how things stand now.
+pub(crate) fn collapse(events: Vec<TermEvent>) -> Vec<TermEvent> {
+    let first_done = events.iter().position(|e| matches!(e, TermEvent::CommandDone(_)));
+    let mut seen = 0u8;
+    let mut kept = Vec::with_capacity(events.len().min(16));
+    for (i, e) in events.into_iter().enumerate().rev() {
+        let kind = match e {
+            TermEvent::Title(_) => Some(0),
+            TermEvent::ResetTitle => Some(7),
+            TermEvent::Bell => Some(1),
+            TermEvent::Folder(_) => Some(2),
+            TermEvent::Progress(..) => Some(3),
+            TermEvent::Copy(_) => Some(4),
+            TermEvent::CopyRefused => Some(5),
+            TermEvent::CommandDone(_) if Some(i) == first_done => None,
+            TermEvent::CommandDone(_) => Some(6),
+            TermEvent::Reply(_) | TermEvent::FolderWithCode { .. } => None,
+        };
+        let new = kind.is_none_or(|k| {
+            let bit = 1u8 << k;
+            let first = seen & bit == 0;
+            seen |= bit;
+            first
+        });
+        if new {
+            kept.push(e);
+        }
+    }
+    kept.reverse();
+    kept
+}
+
 #[derive(Clone)]
 struct Proxy(Arc<Mutex<Vec<AEvent>>>);
 impl EventListener for Proxy {
@@ -1608,6 +1644,55 @@ mod tests {
         x.feed(format!("\x1b]133;D;7{}\x07shown", " ".repeat(MAX_OSC)).as_bytes());
         assert!(x.take_events().is_empty());
         assert_eq!(x.row_text(0), "shown");
+    }
+    #[test]
+    fn repeats_come_down_to_what_is_left_at_the_end() {
+        use TermEvent::{
+            Bell, CommandDone, Copy, CopyRefused, Folder, FolderWithCode, Progress, Reply, ResetTitle, Title,
+        };
+        let coded = |f: &str| FolderWithCode { code: "c".into(), folder: f.into() };
+        let all = vec![
+            Title("a".into()),
+            Bell,
+            CommandDone(Some(0)),
+            Reply(b"1".to_vec()),
+            coded("/x"),
+            Folder("/a".into()),
+            Copy("one".into()),
+            CommandDone(Some(1)),
+            Progress(1, 10),
+            Bell,
+            CopyRefused,
+            ResetTitle,
+            CommandDone(Some(2)),
+            Reply(b"2".to_vec()),
+            coded("/y"),
+            Folder("/b".into()),
+            Copy("two".into()),
+            CopyRefused,
+            Progress(1, 20),
+            Title("b".into()),
+        ];
+        assert_eq!(
+            collapse(all),
+            [
+                CommandDone(Some(0)),
+                Reply(b"1".to_vec()),
+                coded("/x"),
+                Bell,
+                ResetTitle,
+                CommandDone(Some(2)),
+                Reply(b"2".to_vec()),
+                coded("/y"),
+                Folder("/b".into()),
+                Copy("two".into()),
+                CopyRefused,
+                Progress(1, 20),
+                Title("b".into()),
+            ]
+        );
+        assert_eq!(collapse(vec![CommandDone(None)]), [CommandDone(None)]);
+        assert!(collapse(Vec::new()).is_empty());
     }
     #[test]
     fn colour_questions_are_answered_from_the_screen() {

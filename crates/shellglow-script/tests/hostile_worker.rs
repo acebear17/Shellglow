@@ -466,6 +466,11 @@ async fn app(folder: &str) {
 }
 
 fn main() {
+    // Only Windows and Linux can contain a script's process, so only they have a worker to stand in for.
+    if cfg!(not(any(windows, target_os = "linux"))) {
+        println!("skipped: no contained worker on this system");
+        return;
+    }
     let args: Vec<String> = std::env::args().collect();
     if let [_, role, how, folder] = args.as_slice()
         && role == "worker"

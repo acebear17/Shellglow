@@ -355,6 +355,10 @@ async fn a_shell_of_this_computer_says_where_it_is() {
 #[tokio::test(flavor = "multi_thread")]
 async fn the_shells_of_this_computer_are_followed() {
     use shellglow_core::session::local;
+    // Nothing says where another process is on macOS yet (Linux has /proc), so no shell is followed there.
+    if cfg!(target_os = "macos") {
+        return;
+    }
     let w = world().await;
     let root = w.root.to_string_lossy().replace('\\', "/");
     let inside = format!("{root}/in side é");

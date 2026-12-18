@@ -76,7 +76,7 @@ These are told apart: **no baseline** (said, nothing compared), **another compil
 - A pull request's code never runs with a secret or a token that can write. So `pull_request_target` and `workflow_run` aren't used, and the lint refuses them.
 - The release key is a secret of the `release` environment. Only `release.yml` names it, in jobs a maintainer approves.
 - Actions are pinned to a commit. Programs fetched by hand are checked against a SHA-256 beside their address.
-- GitHub keeps 10 GB of caches and the tests' and budgets' caches fill most of it. New jobs don't cache.
+- GitHub keeps 10 GB of caches. The tests' and budgets' caches take about 7.8 GB of it and the two macOS caches most of the rest. New jobs don't cache.
 - Tests are run with `cargo test`. cargo-nextest was tried and not taken: see the end of this page.
 - A change of documentation, or of workflows and `scripts/quality/` alone, builds nothing. The required checks still report, through `check-skipped`.
 - Compiling the window's crate takes about 10 GB of memory, as the program and again as its tests (measured on Linux with four jobs: 9.6 GB before documents were part of the window, 10.5 GB with them). Side by side the two don't always fit in a machine's 16 GB. So every job that runs the tests builds each alone first: the program through one small test (`--test i18n`), then its own tests (`--bin shellglow`).

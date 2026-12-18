@@ -2,6 +2,9 @@
 //! The vault's binding and file checks on Linux (ADR 0020 D1, D4, D5). Nothing here needs `unsafe`: the effective
 //! user comes from `/proc`, the home folder from the user database (`getent`), and the binding from
 //! `systemd-creds --user` or the Secret Service.
+//!
+//! Another Unix (macOS, which Shellglow isn't released for yet) has neither `/proc` nor `getent`: there the C
+//! library says who the user is and where their home is (`unix_group`).
 
 use crate::binding::{BindingError, BindingKind, UserBinding};
 use crate::files::Access;
@@ -13,6 +16,7 @@ use std::time::{Duration, Instant};
 use zeroize::Zeroizing;
 
 /// The effective user id, as the kernel says: never `$USER` or `$HOME`, which `sudo` may keep.
+#[cfg(target_os = "linux")]
 pub(crate) fn uid() -> io::Result<u32> {
     let status = std::fs::read_to_string("/proc/self/status")?;
     status
@@ -21,6 +25,13 @@ pub(crate) fn uid() -> io::Result<u32> {
         .and_then(|l| l.split_whitespace().nth(1))
         .and_then(|n| n.parse().ok())
         .ok_or_else(|| io::Error::other("the effective user can't be read"))
+}
+
+/// The effective user id, as the C library says.
+#[cfg(not(target_os = "linux"))]
+#[allow(clippy::unnecessary_wraps, reason = "as on Linux, where reading it can fail")]
+pub(crate) fn uid() -> io::Result<u32> {
+    Ok(crate::unix_group::effective_uid())
 }
 
 pub(crate) fn account() -> io::Result<String> {
@@ -46,6 +57,7 @@ const NO_MACHINE_ID: &str = "no-machine-id";
 
 /// The home folder of the effective user, from the user database (`getpwuid(geteuid())` through `getent`, which
 /// asks the same sources the C library would), never from `$HOME`.
+#[cfg(target_os = "linux")]
 pub(crate) fn home() -> io::Result<PathBuf> {
     let uid = uid()?;
     let line = tool("getent")
@@ -64,6 +76,12 @@ pub(crate) fn home() -> io::Result<PathBuf> {
         return Err(io::Error::other("the user database answered for someone else"));
     }
     Ok(PathBuf::from(home))
+}
+
+/// The home folder of the effective user, from the user database (`getpwuid_r`), never from `$HOME`.
+#[cfg(not(target_os = "linux"))]
+pub(crate) fn home() -> io::Result<PathBuf> {
+    crate::unix_group::home_of(uid()?)
 }
 
 /// `$XDG_DATA_HOME/shellglow`, when it is inside this user's home, else `~/.local/share/shellglow`.

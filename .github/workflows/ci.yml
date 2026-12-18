@@ -121,7 +121,8 @@ jobs:
       # every pull request starts from main's. All of them together must stay well under the 10 GB GitHub keeps:
       # past that it drops some, and a job without its cache takes over twice as long (Windows: 40 minutes, not
       # 15). So the short jobs (i18n, openssh, binding) keep none. Check with `gh cache list` before
-      # adding one. What is left over from older dependencies adds up too: a new prefix-key, in both jobs, starts
+      # adding one: the eight of these jobs and their budgets take about 7.8 GB, the two of macOS below about
+      # 1 GB each. What is left over from older dependencies adds up too: a new prefix-key, in both jobs, starts
       # afresh.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with: { prefix-key: v1-rust, key: "${{ matrix.name }}", cache-on-failure: true, save-if: "${{ github.ref == 'refs/heads/main' }}" }
@@ -146,7 +147,7 @@ jobs:
       - run: cargo test --locked --workspace
   # macOS isn't supported yet: this only shows how far the build and the tests get there, on Apple silicon and on
   # Intel. It never stops a merge (continue-on-error), and the merge rules don't name it. Every crate is built and
-  # every test run even after one fails, so one run lists all that is wrong. No cache: the caches are near the limit.
+  # every test run even after one fails, so one run lists all that is wrong.
   macos:
     needs: baseline
     if: needs.baseline.outputs.code == 'true'
@@ -158,13 +159,37 @@ jobs:
           - { arch: arm64, os: macos-latest }
           - { arch: x64, os: macos-15-intel }
     name: macos ${{ matrix.arch }} (not required)
-    timeout-minutes: 60
+    # With its cache a run takes well under an hour. One that starts without (the first after the dependencies
+    # changed) compiles them all first.
+    timeout-minutes: 90
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: cargo build --locked --workspace --all-targets --keep-going
+      - name: Room on the machine
+        run: sysctl hw.ncpu hw.memsize && df -h /
+      # The compiled dependencies, as for the other platforms: saved by main only, and counted in the 10 GB all
+      # the caches share (see there).
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with: { prefix-key: v1-rust, key: "macos-${{ matrix.arch }}", cache-on-failure: true, save-if: "${{ github.ref == 'refs/heads/main' }}" }
+      # The window's crate is compiled twice, as the program and as its tests, and each takes several GB. Side by
+      # side they don't fit in the 7 GB of the Apple silicon machine: it swapped for over half an hour and the
+      # build never ended. So the program is built first, and that machine compiles two crates at a time. It is
+      # asked for through one of its small tests: built without any test, its dependencies have other features,
+      # and everything would be compiled again for the tests. Cargo says nothing while one crate compiles for
+      # many minutes: every five, the log gets the swap in use and the three processes with the most memory, so
+      # a slow build says what it was short of.
+      - env:
+          JOBS: ${{ matrix.arch == 'arm64' && 2 || 4 }}
+        run: |
+          (while sleep 300; do sysctl vm.swapusage; ps -axo rss=,etime=,args= | sort -rn | head -3 | cut -c1-160; done) &
+          watching=$!
+          built=0
+          cargo build --locked --workspace --test i18n --keep-going --jobs "$JOBS" || built=$?
+          cargo build --locked --workspace --all-targets --keep-going --jobs "$JOBS" || built=$?
+          kill "$watching" || true
+          exit "$built"
       - if: success() || failure()
-        run: cargo test --locked --workspace --no-fail-fast
+        run: cargo test --locked --workspace --no-fail-fast --jobs ${{ matrix.arch == 'arm64' && 2 || 4 }}
   # The merge rules require a check from each platform by name. A matrix job skipped as a whole never takes those
   # names, so when there is nothing to build this reports them instead.
   check-skipped:
