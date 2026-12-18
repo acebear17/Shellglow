@@ -23,6 +23,7 @@ Com o Shellglow pode:
 - navegar e copiar ficheiros entre o seu computador e um servidor;
 - abrir túneis para chegar a serviços que só se veem do outro lado (**Reencaminhamento**);
 - guardar comandos que usa muitas vezes como **Excertos** e gravar macros;
+- escrever **Scripts** que trabalham em muitos servidores e relatam o que encontraram;
 - criar e gerir chaves SSH, guardar registos, usar ferramentas de rede e pôr a funcionar pequenos servidores neste computador;
 - deixar que programas de IA o ajudem, mas só com a sua autorização.
 
@@ -38,7 +39,7 @@ A janela do Shellglow tem três partes.
 
 #### A barra lateral
 
-Do lado esquerdo está a barra lateral, com uma entrada para cada página: **Servidores**, **Terminais**, **Ficheiros**, **Reencaminhamento**, **Excertos**, **Chaves**, **Registos**, **Ferramentas** e **Servidores locais**. Em baixo ficam **Acesso de IA** e **Definições**. O número ao lado de **Terminais** indica quantos terminais estão abertos.
+Do lado esquerdo está a barra lateral, com uma entrada para cada página: **Servidores**, **Terminais**, **Ficheiros**, **Reencaminhamento**, **Excertos**, **Scripts**, **Chaves**, **Registos**, **Ferramentas** e **Servidores locais**. Em baixo ficam **Acesso de IA** e **Definições**. O número ao lado de **Terminais** indica quantos terminais estão abertos.
 
 Clique no logótipo do Shellglow, no topo, para reduzir a barra aos ícones, e clique de novo para voltar a mostrar os nomes. Numa janela estreita, a barra reduz-se sozinha. Quando está aberta, mostra também as suas **Áreas de trabalho** guardadas (consulte [Áreas de trabalho](#start-workspaces)).
 
@@ -63,6 +64,7 @@ Comece a escrever e a paleta mostra o que corresponde:
 - os seus servidores, para se ligar logo a um deles;
 - páginas do Shellglow, como **Definições** ou **Chaves**;
 - os seus excertos;
+- os seus scripts, depois de a página Scripts os ter listado;
 - as ferramentas, pelo nome, como **Análise de portas** ou **Comparar ficheiros**;
 - ações, como abrir um novo separador, **Escrever em todos os painéis**, **Gravar a saída**, exportar servidores ou abrir esta ajuda.
 

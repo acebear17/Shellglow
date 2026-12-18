@@ -9,7 +9,7 @@ Es gibt zwei Arten:
 
 Richtlinien können für den ganzen Computer oder für eine Person gelten. Fast jede Einstellung in Shellglow kann per Richtlinie festgelegt werden, und manche, etwa die Regeln des Tresors und die Liste der erlaubten Passwort-Manager, nur per Richtlinie.
 
-Eine Organisation kann auch ganze Funktionen ausschalten: Weiterleitungen, Snippets, Makros und das Öffnen von Dateien über SFTP. Deren Schaltflächen sind dann ausgegraut, und die Seite oder die Schaltfläche sagt, dass es so ist und wer es entschieden hat. Was Sie gespeichert haben, bleibt erhalten.
+Eine Organisation kann auch ganze Funktionen ausschalten: Weiterleitungen, Snippets, Makros, Skripte und das Öffnen von Dateien über SFTP. Deren Schaltflächen sind dann ausgegraut, und die Seite oder die Schaltfläche sagt, dass es so ist und wer es entschieden hat. Was Sie gespeichert haben, bleibt erhalten.
 
 Ein Wert, den Shellglow nicht verwenden kann (außerhalb des Bereichs, falsch geschrieben, ein zu großes Logo), wird ignoriert und als solcher aufgeführt. Er hindert Shellglow nie am Starten.
 

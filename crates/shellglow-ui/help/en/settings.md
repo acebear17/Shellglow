@@ -8,7 +8,7 @@ The groups and their pages, in order:
 
 - **General**: **Interface**, **Terminal**, **Keyboard shortcuts**, **Highlighting** and **Documents**.
 - **Connections**: **Hosts**, **SSH**, **Remote desktops**, **File transfer** and **Port forwarding**.
-- **Tools**: **Network tools** and **Local servers**.
+- **Tools**: **Network tools**, **Local servers** and **Scripts**.
 - **Data**: **History** and **Session logs**.
 - **Security**: **Vault**, **Password managers**, **AI access** and **AI Assist**.
 - **App**: **Updates** and **About**.
@@ -273,6 +273,20 @@ Then one switch per server, all off by default. A server can only be started whi
 - **Enable the syslog server**: devices send it their log lines, which are kept in a file.
 
 @index: local servers; HTTP server; FTP server; TFTP; DHCP; DNS; NTP; syslog
+
+## Scripts {#settings-scripting}
+
+How Lua scripts run, and what is kept of their runs. The four limits start at the most Shellglow allows: you can lower them, not raise them. See also [Scripts](#scripts).
+
+- **Allow lasting approvals**: lets you approve one exact version of a script for good, with **Always allow this version**. When off, every run that needs a permission asks. On by default.
+- **Run scripts in a separate process**: runs every script in a process of its own, which Shellglow can end at any time. Scripts you imported run that way whatever this says. Where Shellglow has no such process, scripts then don't run. Off by default.
+- **Longest script run**: how long a script may run, in seconds, before it is stopped. 600 by default, which is ten minutes.
+- **Most memory for a script**: how much memory one script may use, in megabytes. 64 by default.
+- **Most hosts for a script**: how many hosts one run may reach. 100 by default.
+- **Most output from a script**: how much a script may write to its output, in kilobytes, before it is stopped. 1024 by default.
+- **Keep script history**: how many days the list of finished runs is kept on this computer. It holds when each script ran and how it ended, never its output. 30 by default; 0 keeps none.
+
+@index: script settings; lasting approvals; separate process; script limits; longest script run; script memory; script history
 
 ## History {#settings-history}
 

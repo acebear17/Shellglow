@@ -73,13 +73,14 @@ These work in a file opened in a tab (see [Editing files](#files-edit)). They ar
 - **Ctrl+G**: goes to a line by its number.
 - **Alt+Z**: wraps lines that are wider than the pane, or stops wrapping them.
 - **Ctrl+W**: closes the document. It asks first when changes aren't saved.
+- **F5**: runs the script in the tab, as the editor has it now. **Shift+F5** stops it. In any other document they do nothing (see [Running a script](#scripts-run)).
 - **Read again** and **Compare with what is saved** have no keys until you give them some.
 
 The keys for moving in text, selecting, copying, pasting and undoing are the usual ones and can't be changed. The keys for tabs and panes go on working while you type in a document.
 
 In a comparison, **F8** or **Alt+Down** goes to the next change, and **Shift+F8** or **Alt+Up** to the one before (see [Comparing files](#files-compare)).
 
-@index: document keys; Ctrl+S; save; Ctrl+F; find; replace; go to line; word wrap; Ctrl+W; F8; next change
+@index: document keys; Ctrl+S; save; Ctrl+F; find; replace; go to line; word wrap; Ctrl+W; F5; run script; Shift+F5; stop script; F8; next change
 
 ## In a remote desktop {#shortcuts-desktops}
 
@@ -95,7 +96,7 @@ Other key combinations your own computer keeps for itself are under **Send speci
 
 ## Command palette {#shortcuts-palette}
 
-The palette finds hosts, pages, snippets, tools and things to do, and connects to an address you type, such as ssh user@host.
+The palette finds hosts, pages, snippets, scripts, tools and things to do, and connects to an address you type, such as ssh user@host.
 
 - **Ctrl+K**: opens and closes it. The palette's button in the title bar shows its keys as they are now.
 - Type to search; actions show their keys beside them; **Up** and **Down** move through what it found.

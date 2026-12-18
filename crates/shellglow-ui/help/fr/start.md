@@ -23,6 +23,7 @@ Avec Shellglow, vous pouvez :
 - parcourir des fichiers et les copier entre votre ordinateur et un serveur ;
 - ouvrir des tunnels pour atteindre des services visibles uniquement de l'autre côté (**Redirection**) ;
 - garder les commandes que vous utilisez souvent sous forme d'**Extraits**, et enregistrer des macros ;
+- écrire des **Scripts** qui travaillent sur de nombreux hôtes et rapportent ce qu'ils ont trouvé ;
 - créer et gérer des clés SSH, tenir des journaux, utiliser des outils réseau et faire tourner de petits serveurs sur cet ordinateur ;
 - vous faire aider par des programmes d'IA, mais seulement avec votre permission.
 
@@ -38,7 +39,7 @@ La fenêtre de Shellglow comporte trois parties.
 
 #### Le rail
 
-Sur le côté gauche se trouve le rail, avec une entrée pour chaque page : **Hôtes**, **Terminaux**, **Fichiers**, **Redirection**, **Extraits**, **Clés**, **Journaux**, **Outils** et **Serveurs locaux**. En bas se trouvent **Accès IA** et **Paramètres**. Le nombre à côté de **Terminaux** indique combien de terminaux sont ouverts.
+Sur le côté gauche se trouve le rail, avec une entrée pour chaque page : **Hôtes**, **Terminaux**, **Fichiers**, **Redirection**, **Extraits**, **Scripts**, **Clés**, **Journaux**, **Outils** et **Serveurs locaux**. En bas se trouvent **Accès IA** et **Paramètres**. Le nombre à côté de **Terminaux** indique combien de terminaux sont ouverts.
 
 Cliquez sur le logo de Shellglow en haut pour replier le rail sur ses icônes, et cliquez de nouveau pour faire revenir les libellés. Dans une fenêtre étroite, le rail se replie de lui-même. Quand il est déplié, vos **Espaces de travail** enregistrés y sont aussi listés (voir [Espaces de travail](#start-workspaces)).
 
@@ -63,6 +64,7 @@ Commencez à taper, et la palette liste ce qui correspond :
 - vos hôtes, pour vous connecter immédiatement à l'un d'eux ;
 - les pages de Shellglow, comme **Paramètres** ou **Clés** ;
 - vos extraits ;
+- vos scripts, une fois que la page Scripts les a listés ;
 - les outils, par leur nom, comme **Scan de ports** ou **Comparer des fichiers** ;
 - des actions, comme ouvrir un nouvel onglet, **Taper dans tous les volets**, **Enregistrer la sortie**, exporter les hôtes ou ouvrir cette aide.
 

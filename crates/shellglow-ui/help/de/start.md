@@ -23,6 +23,7 @@ Mit Shellglow können Sie:
 - Dateien durchsuchen und zwischen Ihrem Computer und einem Server kopieren;
 - Tunnel öffnen, um Dienste zu erreichen, die nur von der anderen Seite aus sichtbar sind (**Weiterleitungen**);
 - oft verwendete Befehle als **Snippets** aufbewahren und Makros aufzeichnen;
+- **Skripte** schreiben, die auf vielen Hosts arbeiten und berichten, was sie gefunden haben;
 - SSH-Schlüssel erstellen und verwalten, Protokolle führen, Netzwerkwerkzeuge verwenden und kleine Server auf diesem Computer betreiben;
 - sich von KI-Programmen helfen lassen, aber nur mit Ihrer Erlaubnis.
 
@@ -38,7 +39,7 @@ Das Fenster von Shellglow hat drei Teile.
 
 #### Die Leiste
 
-An der linken Seite verläuft die Leiste, mit einem Eintrag für jede Seite: **Hosts**, **Terminals**, **Dateien**, **Weiterleitungen**, **Snippets**, **Schlüssel**, **Protokolle**, **Werkzeuge** und **Lokale Server**. Unten befinden sich **KI-Zugriff** und **Einstellungen**. Die Zahl neben **Terminals** gibt an, wie viele Terminals geöffnet sind.
+An der linken Seite verläuft die Leiste, mit einem Eintrag für jede Seite: **Hosts**, **Terminals**, **Dateien**, **Weiterleitungen**, **Snippets**, **Skripte**, **Schlüssel**, **Protokolle**, **Werkzeuge** und **Lokale Server**. Unten befinden sich **KI-Zugriff** und **Einstellungen**. Die Zahl neben **Terminals** gibt an, wie viele Terminals geöffnet sind.
 
 Klicken Sie oben auf das Shellglow-Logo, um die Leiste auf ihre Symbole einzuklappen, und klicken Sie erneut, um die Beschriftungen zurückzuholen. Bei einem schmalen Fenster klappt die Leiste von selbst ein. Ausgeklappt listet sie auch Ihre gespeicherten **Arbeitsbereiche** auf (siehe [Arbeitsbereiche](#start-workspaces)).
 
@@ -63,6 +64,7 @@ Beginnen Sie zu tippen, und die Palette listet auf, was passt:
 - Ihre Hosts, sodass Sie sich sofort mit einem verbinden können;
 - Seiten von Shellglow, etwa **Einstellungen** oder **Schlüssel**;
 - Ihre Snippets;
+- Ihre Skripte, sobald die Seite Skripte sie aufgelistet hat;
 - die Werkzeuge, nach Namen, etwa **Portscan** oder **Dateien vergleichen**;
 - Aktionen, etwa das Öffnen eines neuen Tabs, **In alle Bereiche eingeben**, **Ausgabe aufzeichnen**, das Exportieren von Hosts oder das Öffnen dieser Hilfe.
 
