@@ -76,11 +76,12 @@ impl Default for ScriptPolicy {
             require_signed: false,
             trusted_signers: Vec::new(),
             require_process_isolation: false,
-            max_duration_secs: 3600,
-            max_memory_mb: 256,
-            max_concurrency: 16,
-            max_targets: 500,
-            max_output_kb: 4096,
+            // The most the engine allows (`Limits::default`): policy lowers a limit and can't raise it (ADR 0049 D6).
+            max_duration_secs: 600,
+            max_memory_mb: 64,
+            max_concurrency: 8,
+            max_targets: 100,
+            max_output_kb: 1024,
             history_days: 30,
         }
     }

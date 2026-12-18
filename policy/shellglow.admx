@@ -1801,35 +1801,35 @@
       <parentCategory ref="Cat_Scripting" />
       <supportedOn ref="SUPPORTED_Shellglow" />
       <elements>
-        <decimal id="scripts_max_duration_secs_value" valueName="scripts.max_duration_secs" required="true" minValue="1" maxValue="86400" />
+        <decimal id="scripts_max_duration_secs_value" valueName="scripts.max_duration_secs" required="true" minValue="1" maxValue="600" />
       </elements>
     </policy>
     <policy name="scripts_max_memory_mb" class="Both" displayName="$(string.scripts_max_memory_mb)" explainText="$(string.scripts_max_memory_mb_help)" presentation="$(presentation.scripts_max_memory_mb)" key="SOFTWARE\Policies\Shellglow">
       <parentCategory ref="Cat_Scripting" />
       <supportedOn ref="SUPPORTED_Shellglow" />
       <elements>
-        <decimal id="scripts_max_memory_mb_value" valueName="scripts.max_memory_mb" required="true" minValue="8" maxValue="2048" />
+        <decimal id="scripts_max_memory_mb_value" valueName="scripts.max_memory_mb" required="true" minValue="8" maxValue="64" />
       </elements>
     </policy>
     <policy name="scripts_max_concurrency" class="Both" displayName="$(string.scripts_max_concurrency)" explainText="$(string.scripts_max_concurrency_help)" presentation="$(presentation.scripts_max_concurrency)" key="SOFTWARE\Policies\Shellglow">
       <parentCategory ref="Cat_Scripting" />
       <supportedOn ref="SUPPORTED_Shellglow" />
       <elements>
-        <decimal id="scripts_max_concurrency_value" valueName="scripts.max_concurrency" required="true" minValue="1" maxValue="64" />
+        <decimal id="scripts_max_concurrency_value" valueName="scripts.max_concurrency" required="true" minValue="1" maxValue="8" />
       </elements>
     </policy>
     <policy name="scripts_max_targets" class="Both" displayName="$(string.scripts_max_targets)" explainText="$(string.scripts_max_targets_help)" presentation="$(presentation.scripts_max_targets)" key="SOFTWARE\Policies\Shellglow">
       <parentCategory ref="Cat_Scripting" />
       <supportedOn ref="SUPPORTED_Shellglow" />
       <elements>
-        <decimal id="scripts_max_targets_value" valueName="scripts.max_targets" required="true" minValue="1" maxValue="10000" />
+        <decimal id="scripts_max_targets_value" valueName="scripts.max_targets" required="true" minValue="1" maxValue="100" />
       </elements>
     </policy>
     <policy name="scripts_max_output_kb" class="Both" displayName="$(string.scripts_max_output_kb)" explainText="$(string.scripts_max_output_kb_help)" presentation="$(presentation.scripts_max_output_kb)" key="SOFTWARE\Policies\Shellglow">
       <parentCategory ref="Cat_Scripting" />
       <supportedOn ref="SUPPORTED_Shellglow" />
       <elements>
-        <decimal id="scripts_max_output_kb_value" valueName="scripts.max_output_kb" required="true" minValue="1" maxValue="65536" />
+        <decimal id="scripts_max_output_kb_value" valueName="scripts.max_output_kb" required="true" minValue="1" maxValue="1024" />
       </elements>
     </policy>
     <policy name="scripts_history_days" class="Both" displayName="$(string.scripts_history_days)" explainText="$(string.scripts_history_days_help)" presentation="$(presentation.scripts_history_days)" key="SOFTWARE\Policies\Shellglow">
@@ -3211,35 +3211,35 @@
       <parentCategory ref="Cat_Scripting_recommended" />
       <supportedOn ref="SUPPORTED_Shellglow" />
       <elements>
-        <decimal id="scripts_max_duration_secs_recommended_value" valueName="scripts.max_duration_secs" required="true" minValue="1" maxValue="86400" />
+        <decimal id="scripts_max_duration_secs_recommended_value" valueName="scripts.max_duration_secs" required="true" minValue="1" maxValue="600" />
       </elements>
     </policy>
     <policy name="scripts_max_memory_mb_recommended" class="Both" displayName="$(string.scripts_max_memory_mb_recommended)" explainText="$(string.scripts_max_memory_mb_recommended_help)" presentation="$(presentation.scripts_max_memory_mb_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
       <parentCategory ref="Cat_Scripting_recommended" />
       <supportedOn ref="SUPPORTED_Shellglow" />
       <elements>
-        <decimal id="scripts_max_memory_mb_recommended_value" valueName="scripts.max_memory_mb" required="true" minValue="8" maxValue="2048" />
+        <decimal id="scripts_max_memory_mb_recommended_value" valueName="scripts.max_memory_mb" required="true" minValue="8" maxValue="64" />
       </elements>
     </policy>
     <policy name="scripts_max_concurrency_recommended" class="Both" displayName="$(string.scripts_max_concurrency_recommended)" explainText="$(string.scripts_max_concurrency_recommended_help)" presentation="$(presentation.scripts_max_concurrency_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
       <parentCategory ref="Cat_Scripting_recommended" />
       <supportedOn ref="SUPPORTED_Shellglow" />
       <elements>
-        <decimal id="scripts_max_concurrency_recommended_value" valueName="scripts.max_concurrency" required="true" minValue="1" maxValue="64" />
+        <decimal id="scripts_max_concurrency_recommended_value" valueName="scripts.max_concurrency" required="true" minValue="1" maxValue="8" />
       </elements>
     </policy>
     <policy name="scripts_max_targets_recommended" class="Both" displayName="$(string.scripts_max_targets_recommended)" explainText="$(string.scripts_max_targets_recommended_help)" presentation="$(presentation.scripts_max_targets_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
       <parentCategory ref="Cat_Scripting_recommended" />
       <supportedOn ref="SUPPORTED_Shellglow" />
       <elements>
-        <decimal id="scripts_max_targets_recommended_value" valueName="scripts.max_targets" required="true" minValue="1" maxValue="10000" />
+        <decimal id="scripts_max_targets_recommended_value" valueName="scripts.max_targets" required="true" minValue="1" maxValue="100" />
       </elements>
     </policy>
     <policy name="scripts_max_output_kb_recommended" class="Both" displayName="$(string.scripts_max_output_kb_recommended)" explainText="$(string.scripts_max_output_kb_recommended_help)" presentation="$(presentation.scripts_max_output_kb_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
       <parentCategory ref="Cat_Scripting_recommended" />
       <supportedOn ref="SUPPORTED_Shellglow" />
       <elements>
-        <decimal id="scripts_max_output_kb_recommended_value" valueName="scripts.max_output_kb" required="true" minValue="1" maxValue="65536" />
+        <decimal id="scripts_max_output_kb_recommended_value" valueName="scripts.max_output_kb" required="true" minValue="1" maxValue="1024" />
       </elements>
     </policy>
     <policy name="scripts_history_days_recommended" class="Both" displayName="$(string.scripts_history_days_recommended)" explainText="$(string.scripts_history_days_recommended_help)" presentation="$(presentation.scripts_history_days_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">

@@ -164,7 +164,7 @@ async fn an_approval_is_for_one_exact_version_scope_and_policy() {
 
     b.policy.lock().unwrap().max_targets = 7;
     assert!(asks(&["web01"]), "another policy");
-    b.policy.lock().unwrap().max_targets = 500;
+    b.policy.lock().unwrap().max_targets = shellglow_script::policy::ScriptPolicy::default().max_targets;
     assert!(!asks(&["web01"]));
     b.policy.lock().unwrap().allow_persistent_approvals = false;
     assert!(asks(&["web01"]), "kept approvals turned off");
