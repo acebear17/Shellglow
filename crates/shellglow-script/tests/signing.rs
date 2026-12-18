@@ -58,6 +58,7 @@ fn the_signature_is_plain_rfc_8032() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+#[cfg_attr(not(any(windows, target_os = "linux")), ignore = "no contained worker on this system")]
 async fn with_signing_required_nothing_else_runs() {
     let (ours, trusted) = key();
     let policy =

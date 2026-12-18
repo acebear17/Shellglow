@@ -501,8 +501,8 @@ impl ScriptLibrary {
         let entry = editable(&mut i, id)?;
         if entry.path != rel {
             let (from, to) = (self.file(&entry.path), self.file(&rel));
-            // Only the case may differ, and then Windows finds the script itself under the new name.
-            if to.exists() && !(cfg!(windows) && entry.path.eq_ignore_ascii_case(&rel)) {
+            // Anything called that, a link that leads nowhere too.
+            if std::fs::symlink_metadata(&to).is_ok() && !only_the_case_differs(&from, &to) {
                 return Err(Error::Conflict(format!("'{rel}' exists already")));
             }
             if let Some(dir) = to.parent() {
@@ -884,6 +884,45 @@ fn signature_fits(sig: Option<&str>) -> Result<()> {
         Some(s) if s.len() > MAX_SIGNATURE => Err(Error::Invalid("the signature file is too large".into())),
         _ => Ok(()),
     }
+}
+
+/// Whether `to` is `from` itself, found under a name of another case by a file system that ignores case
+/// (Windows, macOS): the same folder, which holds `from` under exactly its name and nothing called exactly `to`,
+/// neither of them a link, and both names one file. A link or another file called `to` is something else, and a
+/// folder is never given another case this way: the file would stay where it is, under a path the library no
+/// longer has. In doubt it isn't, and the rename is refused.
+fn only_the_case_differs(from: &Path, to: &Path) -> bool {
+    let (Some(folder), Some(new), Some(old)) = (to.parent(), to.file_name(), from.file_name()) else {
+        return false;
+    };
+    if from.parent() != Some(folder) {
+        return false;
+    }
+    let Ok(there) = std::fs::read_dir(folder) else { return false };
+    let mut has_old = false;
+    for entry in there {
+        let Ok(entry) = entry else { return false };
+        let name = entry.file_name();
+        if name == new {
+            return false;
+        }
+        has_old |= name == old;
+    }
+    let plain = |path: &Path| std::fs::symlink_metadata(path).is_ok_and(|m| !m.file_type().is_symlink());
+    has_old && plain(from) && plain(to) && one_file(from, to)
+}
+
+/// Whether two names that are not links stand for one file.
+#[cfg(unix)]
+fn one_file(a: &Path, b: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    let id = |path: &Path| std::fs::symlink_metadata(path).map(|m| (m.dev(), m.ino()));
+    matches!((id(a), id(b)), (Ok(a), Ok(b)) if a == b)
+}
+#[cfg(not(unix))]
+fn one_file(a: &Path, b: &Path) -> bool {
+    // Windows answers with the name as the folder has it, whatever case was asked for.
+    matches!((a.canonicalize(), b.canonicalize()), (Ok(a), Ok(b)) if a == b)
 }
 
 fn sig_path(path: &Path) -> PathBuf {

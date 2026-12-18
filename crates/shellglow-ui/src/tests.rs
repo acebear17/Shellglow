@@ -1384,16 +1384,21 @@ fn tab_goes_round_a_dialog_and_never_behind_it() {
     };
     assert_eq!(client().as_deref(), Some(""));
     // How often Tab (or Shift+Tab) brings the keyboard back to client_id, typing another letter after each
-    // press (reached with Tab, a field's text is selected, so the letter takes its place). Round the
-    // dialog's ten or so stops, that is every few presses; through what is behind it too, far less often.
+    // press (reached with Tab, a field's text is selected, so the letter takes its place; on macOS it isn't,
+    // and the letter comes after what was there). Round the dialog's ten or so stops, that is every few
+    // presses; through what is behind it too, far less often.
     let visits = |key: Key| {
         let mut visits = 0;
+        // Only a return counts: a keyboard that never left would take every letter.
+        let mut stayed = true;
         for letter in "abcdefghijklmnopqrstuvwxyz0123456789".chars() {
             press(key.into());
             press(letter.to_string().into());
-            if client().is_some_and(|v| v == letter.to_string()) {
+            let here = client().is_some_and(|v| v.ends_with(letter));
+            if here && !stayed {
                 visits += 1;
             }
+            stayed = here;
         }
         visits
     };
@@ -4561,7 +4566,7 @@ fn a_window_is_only_left_in_a_tray_that_is_there() {
     ui.core.change_setting("ui.close_to_tray", shellglow_policy::Value::Str("tray".into())).unwrap();
     *ui.tray.borrow_mut() = Some(crate::tray::Tray::pretend(true));
     assert!(ui.has_tray());
-    assert_eq!(offered(), cfg!(any(windows, target_os = "linux")));
+    assert!(offered());
     ui.app.hide().unwrap();
     ui.leave_lost_tray();
     assert!(!ui.app.window().is_visible(), "its icon brings it back");

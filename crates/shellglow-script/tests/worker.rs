@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The same engine with scripts in a process of their own.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+// Only Windows and Linux can contain a script's process, so only they have a worker to test.
+#![cfg(any(windows, target_os = "linux"))]
 
 mod common;
 
