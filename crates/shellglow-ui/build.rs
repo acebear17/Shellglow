@@ -40,6 +40,11 @@ fn translations() -> Result<std::path::PathBuf, Box<dyn std::error::Error>> {
     println!("cargo:rerun-if-changed={OWN}");
     println!("cargo:rerun-if-changed={EDITOR}");
     let out = std::path::PathBuf::from(std::env::var("OUT_DIR")?).join("i18n");
+    // From nothing each time: a language that is no longer in `i18n/` is in no build made after it went.
+    match std::fs::remove_dir_all(&out) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
+        _ => {}
+    }
     let mut newest = std::time::SystemTime::UNIX_EPOCH;
     let mut read = |path: &std::path::Path| -> std::io::Result<String> {
         newest = newest.max(std::fs::metadata(path)?.modified()?);
@@ -53,7 +58,13 @@ fn translations() -> Result<std::path::PathBuf, Box<dyn std::error::Error>> {
         let language = entry.file_name();
         let own = read(&entry.path().join("LC_MESSAGES/shellglow-ui.po"))?;
         let editor = std::path::Path::new(EDITOR).join(&language).join("LC_MESSAGES/shellglow-editor-ui.po");
-        let editor = read(&editor).unwrap_or_default();
+        // Only a language the editor's parts don't have is done without: a file that is there and can't be
+        // read (it isn't valid text any more) stops the build, with its name.
+        let editor = match read(&editor) {
+            Ok(text) => text,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+            Err(e) => return Err(format!("{}: {e}", editor.display()).into()),
+        };
         let to = out.join(&language).join("LC_MESSAGES");
         std::fs::create_dir_all(&to)?;
         std::fs::write(to.join("shellglow-ui.po"), joined(&own, &editor))?;
