@@ -500,6 +500,8 @@ fn watch_window(window: &slint::Window, win: u32) {
                     ui.held.set(down);
                     if down {
                         ui.core.secrets.touch();
+                        // The mouse has the pointer again.
+                        ui.finger.set(None);
                     }
                 });
                 if !down {
@@ -512,6 +514,22 @@ fn watch_window(window: &slint::Window, win: u32) {
                         });
                     });
                 }
+            }
+            // A finger or a pen: no mouse moves come with it, so where it is is kept here.
+            WindowEvent::Touch(t) => {
+                let k = w.scale_factor();
+                let corner = w.with_winit_window(|n| n.inner_position().ok()).flatten();
+                let at = corner.map(|c| (c.x + t.location.x as i32, c.y + t.location.y as i32));
+                let (id, phase) = (t.id, t.phase);
+                let near = (t.location.x as f32 / k, t.location.y as f32 / k);
+                with_ui(|ui| {
+                    ui.pointer.set(near);
+                    if let Some(at) = at {
+                        ui.screen.set(at);
+                    }
+                    ui.core.secrets.touch();
+                    ui.touched(win, id, phase, at);
+                });
             }
             WindowEvent::KeyboardInput { .. } | WindowEvent::MouseWheel { .. } => {
                 with_ui(|ui| ui.core.secrets.touch());

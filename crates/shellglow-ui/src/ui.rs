@@ -275,6 +275,15 @@ pub struct Carry {
     pub size: (u32, u32),
 }
 
+/// A finger or a pen on a window, which the system won't carry a window with: the window it carries, if any, is
+/// moved here as it goes, and how far it is from that window's corner.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Finger {
+    pub win: u32,
+    pub id: u64,
+    pub carries: Option<(u32, i32, i32)>,
+}
+
 pub struct Ui {
     pub core: Arc<Core>,
     pub app: App,
@@ -299,6 +308,8 @@ pub struct Ui {
     /// Where the pointer is on the screen, and whether its main button is held.
     pub screen: Cell<(i32, i32)>,
     pub held: Cell<bool>,
+    /// A finger or a pen on a window, in place of the mouse.
+    pub finger: Cell<Option<Finger>>,
     /// A window being carried by its tab.
     pub carry: RefCell<Option<Carry>>,
     /// What panes show that isn't a terminal, and the kinds of it that exist (see `content.rs`).
@@ -497,6 +508,7 @@ impl Ui {
             pointer: Cell::new((0.0, 0.0)),
             screen: Cell::new((0, 0)),
             held: Cell::new(false),
+            finger: Cell::new(None),
             carry: RefCell::default(),
             contents: RefCell::default(),
             documents: crate::doc::Documents::default(),

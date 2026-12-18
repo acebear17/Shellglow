@@ -1745,8 +1745,6 @@ export component App inherits Window {
     if Api.locked : Rectangle {
         background: Theme.ground;
         TouchArea { }
-        // The window can still be moved, made smaller, or closed (which quits, or goes to the tray).
-        LockBar { }
         // The keyboard stays on the lock screen: Tab goes round its own controls only.
         FocusScope {
             capture-key-pressed(e) => {
@@ -1839,6 +1837,9 @@ export component App inherits Window {
                 }
             }
         }
+        // The window can still be moved, made smaller, or closed (which quits, or goes to the tray). Over the
+        // lock screen's keys, which would take the first press on it for themselves and leave it unmoved.
+        LockBar { }
     }
     // The organisation's start-up logo, for a moment while Shellglow opens (ADR 0005 B1); only when set.
     if Api.splash-shown && Api.splash-logo.width > 0 : Rectangle {
