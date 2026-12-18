@@ -650,6 +650,18 @@ pub fn raise(w: &slint::Window) {
         }
     });
 }
+/// The system carries the window with the pointer, as when its title bar is dragged.
+pub fn carry_window(n: &slint::winit_030::winit::window::Window) {
+    // On Windows a move that never began (the button was up before the system looked) would stop every later one.
+    #[cfg(windows)]
+    {
+        use slint::winit_030::winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
+        if let Ok(RawWindowHandle::Win32(h)) = n.window_handle().map(|h| h.as_raw()) {
+            shellglow_osbind::window_move_ended(h.hwnd.get());
+        }
+    }
+    let _ = n.drag_window();
+}
 /// A window for one tab, with the same callbacks as the main one.
 pub fn new_window(ui: &Ui, win: u32) -> Option<TabWindow> {
     let w = TabWindow::new().ok()?;

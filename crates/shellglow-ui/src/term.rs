@@ -725,7 +725,7 @@ impl Ui {
         let (Ok(o), Ok(i)) = (n.outer_position(), n.inner_position()) else {
             // No positions here (Wayland): the system can still carry it.
             if self.held.get() {
-                let _ = n.drag_window();
+                crate::carry_window(n);
             }
             return;
         };
@@ -736,7 +736,7 @@ impl Ui {
         if self.held.get() {
             let s = n.inner_size();
             *self.carry.borrow_mut() = Some(crate::ui::Carry { win, dx, dy, size: (s.width, s.height) });
-            let _ = n.drag_window();
+            crate::carry_window(n);
         }
     }
     /// Bring the main window up and forward, from the tray or wherever it was (where the PIN is typed).
@@ -757,7 +757,7 @@ impl Ui {
             "restore" => crate::raise(w),
             "drag" => {
                 w.with_winit_window(|n| {
-                    let _ = n.drag_window();
+                    crate::carry_window(n);
                 });
             }
             _ => {}
@@ -792,7 +792,7 @@ impl Ui {
                 let c = crate::ui::Carry { win, dx: x - o.x, dy: y - o.y, size: (s.width, s.height) };
                 *self.carry.borrow_mut() = Some(c);
             }
-            let _ = n.drag_window();
+            crate::carry_window(n);
         });
     }
     /// The window and place among its tabs that a carried window is held over; `-1` is over its terminals.
