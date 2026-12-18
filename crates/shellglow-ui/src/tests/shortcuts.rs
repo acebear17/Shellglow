@@ -85,6 +85,7 @@ fn a_b_c_the_settings_menu_has_its_groups_and_pages_in_order() {
         (false, "Terminal"),
         (false, "Keyboard shortcuts"),
         (false, "Highlighting"),
+        (false, "Documents"),
         (true, "Connections"),
         (false, "Hosts"),
         (false, "SSH"),
@@ -176,7 +177,8 @@ fn d_the_menu_s_headings_are_only_words_and_tab_skips_them() {
     for (before, after) in [
         ("Terminal", "Keyboard shortcuts"),
         ("Keyboard shortcuts", "Highlighting"),
-        ("Highlighting", "Hosts"),
+        ("Highlighting", "Documents"),
+        ("Documents", "Hosts"),
         ("Port forwarding", "Network tools"),
         ("Local servers", "History"),
         ("Session logs", "Vault"),

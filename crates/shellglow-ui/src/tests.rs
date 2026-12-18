@@ -14,6 +14,7 @@ use std::sync::Arc;
 
 mod desktops;
 mod dock;
+mod documents;
 mod edits;
 mod find;
 mod highlight;
@@ -3826,13 +3827,16 @@ fn what_another_start_hands_over_waits_for_the_lock() {
     assert_eq!(ui.waiting.borrow().len(), 2, "what this one was started with isn't pushed out");
     a.invoke_unlock(MASTER.into());
     assert!(!a.get_locked() && ui.waiting.borrow().is_empty());
-    assert_eq!(a.get_page(), "tools");
+    // Two files are compared side by side, in a tab.
+    let compared = || {
+        let open = ui.documents_open();
+        open.iter().filter(|d| d.view() == crate::doc::View::Compare).count()
+    };
+    assert_eq!((a.get_page().as_str(), compared()), ("terminal", 1));
     // Open: at once.
     ui.go("hosts");
     ui.handed(compare());
-    assert_eq!(a.get_page(), "tools");
-    assert_eq!(a.get_tool_at(), 11);
-    assert_eq!((a.get_compare_a(), a.get_compare_b()), ("a".into(), "b".into()));
+    assert_eq!((a.get_page().as_str(), compared()), ("terminal", 2));
     ui.state.borrow_mut().compare = [Some("stale".into()), Some("other".into())];
     ui.handed(shellglow_core::instance::Handed {
         action: Action::CompareFolders("one two".into(), "三".into()),

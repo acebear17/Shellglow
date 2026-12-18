@@ -818,6 +818,8 @@ fn a_cut_label_says_all_of_it_when_pointed_at() {
     use slint::LogicalPosition;
     let w = world();
     let ui = &w.ui;
+    // Tall enough for the whole menu of Settings: the page pointed at is far down it.
+    ui.app.window().set_size(slint::PhysicalSize::new(1280, 1000));
     ui.app.show().unwrap();
     slint::select_bundled_translation("fr").unwrap();
     ui.go("settings");
