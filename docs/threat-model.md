@@ -121,6 +121,7 @@ Telnet, FTP and TFTP aren't encrypted. They're there for devices that only speak
 What is left open:
 
 - **The Windows installer isn't code-signed**, so Windows warns when it is opened. A first download from the website relies on checking `SHA256SUMS.sig` by hand (README). Code signing is on the [roadmap](../ROADMAP.md).
+- **The Mac app is signed ad hoc**, so macOS warns when it is first opened. The app never installs an update itself: the checked disk image is saved to Downloads, and the person drags the app in (ADR 0067).
 - **Between the check and the install**, the file sits in the user's profile, where malware running as that user could swap it. That malware could already change Shellglow itself (ADR 0019 §6).
 
 ### Scripts

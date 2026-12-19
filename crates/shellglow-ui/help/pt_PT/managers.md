@@ -55,7 +55,7 @@ O Shellglow não guarda nada da sua conta do Proton Pass. A sua organização po
 
 #### Quando o pass-cli não é encontrado
 
-O Shellglow procura o pass-cli no seu PATH, nas pastas que o instalador da Proton usa (**%LOCALAPPDATA%\Programs\ProtonPass** no Windows, **~/.local/bin** ou **/usr/local/bin** no Linux e no macOS) e no PATH tal como a sua conta o guarda agora, para que um programa instalado depois de o Shellglow abrir seja encontrado sem o reiniciar.
+O Shellglow procura o pass-cli no seu PATH, nas pastas que o instalador da Proton usa (**%LOCALAPPDATA%\Programs\ProtonPass** no Windows, **~/.local/bin** ou **/usr/local/bin** no Linux e no macOS) e, no Windows, no PATH tal como a sua conta o guarda agora, para que um programa instalado depois de o Shellglow abrir seja encontrado sem o reiniciar.
 
 Se ligar o Proton Pass e o pass-cli não for encontrado, abre **Instalar o programa do Proton Pass**. Mostra o comando da própria Proton para este computador, tal como a sua [página de instalação](https://protonpass.github.io/pass-cli/get-started/installation/) o dá:
 

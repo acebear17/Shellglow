@@ -15,9 +15,9 @@ The transfer side is in `crates/shellglow-core/src/transfer/dnd.rs`. It has no w
 
 ## What exists today in the front end
 
-On Windows and X11, the windowing library (winit) gives dropped files as `WindowEvent::DroppedFile`, one path at a time (`shellglow-ui/src/main.rs`). On Wayland it doesn't (ADR 0017).
+On Windows, macOS and X11, the windowing library (winit) gives dropped files as `WindowEvent::DroppedFile`, one path at a time (`shellglow-ui/src/main.rs`). On Wayland it doesn't (ADR 0017).
 
-On the Files page (`shellglow-ui/src/sides.rs`), the paths of one drop are gathered for a moment and go together. winit 0.30 doesn't say where a drop happened, so on Windows the pointer is read from the system (`shellglow_osbind::pointer_on_screen`) while files are held over the window: the side under it is lit, and the drop goes to the folder that side shows. Where the pointer isn't known (X11 today), the person picks the side once for the whole drop. The destination (place, the way it was reached and folder) is taken when the side is known; a side that is still opening, has no folder, or shows another folder by the time the person picks gets nothing, and the person is told. Policy (`transfer.allow_external_drag`) is checked on the drop and again before the transfers are added.
+On the Files page (`shellglow-ui/src/sides.rs`), the paths of one drop are gathered for a moment and go together. winit 0.30 doesn't say where a drop happened, so on Windows the pointer is read from the system (`shellglow_osbind::pointer_on_screen`) while files are held over the window: the side under it is lit, and the drop goes to the folder that side shows. Where the pointer isn't known (macOS and X11 today), the person picks the side once for the whole drop. The destination (place, the way it was reached and folder) is taken when the side is known; a side that is still opening, has no folder, or shows another folder by the time the person picks gets nothing, and the person is told. Policy (`transfer.allow_external_drag`) is checked on the drop and again before the transfers are added.
 
 ## What remains
 

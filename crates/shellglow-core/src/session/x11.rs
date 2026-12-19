@@ -21,10 +21,16 @@ pub fn parse(display: &str) -> Option<Display> {
     let (host, rest) = display.rsplit_once(':')?;
     let number: u16 = rest.split('.').next()?.parse().ok()?;
     let local = host.is_empty() || host == "unix";
+    // XQuartz on macOS names its socket in the value itself: /private/tmp/com.apple.launchd.…/org.xquartz:0.
+    let named = cfg!(unix) && host.starts_with('/');
     Some(Display {
-        host: if local { "127.0.0.1".into() } else { host.to_string() },
+        host: if local || named { "127.0.0.1".into() } else { host.to_string() },
         number,
-        socket: (local && cfg!(unix)).then(|| format!("/tmp/.X11-unix/X{number}")),
+        socket: if named {
+            Some(display.to_string())
+        } else {
+            (local && cfg!(unix)).then(|| format!("/tmp/.X11-unix/X{number}"))
+        },
     })
 }
 
@@ -528,5 +534,11 @@ mod tests {
         assert_eq!(parse("host:10.0").unwrap().number, 10);
         assert_eq!(parse(":0").unwrap().host, "127.0.0.1");
         assert!(parse("nothing").is_none());
+        let xquartz = "/private/tmp/com.apple.launchd.AbC/org.xquartz:0";
+        let d = parse(xquartz).unwrap();
+        assert_eq!(d.number, 0);
+        if cfg!(unix) {
+            assert_eq!((d.host.as_str(), d.socket.as_deref()), ("127.0.0.1", Some(xquartz)));
+        }
     }
 }

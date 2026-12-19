@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 # ADR 0067 — Shellglow on macOS: an app signed ad hoc, tied to the login keychain
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-19)
 - **Date:** 2026-12-19
 - **Relates to:** [ADR 0002](0002-platform-rules.md) (platforms), [ADR 0019](0019-updates-from-github-releases.md)
   (updates), [ADR 0020](0020-vault-file-cryptography-and-user-binding.md) (the vault's tie to the account),

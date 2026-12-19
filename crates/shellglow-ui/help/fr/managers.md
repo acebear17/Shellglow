@@ -55,7 +55,7 @@ Shellglow ne garde rien de votre compte Proton Pass. Votre organisation peut lim
 
 #### Quand pass-cli est introuvable
 
-Shellglow cherche pass-cli dans son PATH, dans les dossiers qu'utilise le programme d'installation de Proton (**%LOCALAPPDATA%\Programs\ProtonPass** sous Windows, **~/.local/bin** ou **/usr/local/bin** sous Linux et macOS), et dans le PATH tel que votre compte le définit actuellement : un programme installé après le démarrage de Shellglow est donc trouvé sans le redémarrer.
+Shellglow cherche pass-cli dans son PATH, dans les dossiers qu'utilise le programme d'installation de Proton (**%LOCALAPPDATA%\Programs\ProtonPass** sous Windows, **~/.local/bin** ou **/usr/local/bin** sous Linux et macOS), et, sous Windows, dans le PATH tel que votre compte le définit actuellement : un programme installé après le démarrage de Shellglow est donc trouvé sans le redémarrer.
 
 Si vous activez Proton Pass et que pass-cli est introuvable, **Installer le programme de Proton Pass** s'ouvre. Il affiche la commande de Proton pour cet ordinateur, telle que la donne sa [page d'installation](https://protonpass.github.io/pass-cli/get-started/installation/) :
 

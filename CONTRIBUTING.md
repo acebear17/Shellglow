@@ -44,7 +44,7 @@ Other folders:
 - `i18n/`: translations (`shellglow-ui.pot`, and one `.po` per language).
 - `tests/fixtures/`: recorded SSH sessions, terminal escape sequences and sample import files.
 - `crates/shellglow-ui/help/`: the in-app manual, one folder per language.
-- `packaging/`: the Windows installer, the winget manifest, the Arch recipe and the Linux desktop files.
+- `packaging/`: the Windows installer, the winget manifest, the Arch recipe, the Linux desktop files and the macOS app and disk image.
 
 ## Rules every change follows
 
