@@ -2328,9 +2328,19 @@ impl Ui {
         let option_types = crate::keys::MAC && matches!(&key, Key::Text(_));
         let mods = Mods { shift, alt: alt && !altgr && !option_types, ctrl: ctrl && !altgr };
         // Assist takes only its own keys, and only while a suggestion or remark shows; the rest pass untouched. On a
-        // Mac its keys are Command ones, as the app's are and as the shortcuts page writes them (⌘→).
-        let assist_mods = if crate::keys::MAC { Mods { ctrl: command, ..mods } } else { mods };
-        if self.core.assist_key(id, &key, assist_mods) == shellglow_core::assist::KeyOutcome::Taken {
+        // Mac its keys are Command ones, as the app's are and as the shortcuts page writes them (⌘→). A Command key
+        // that isn't Assist's goes nowhere, so the suggestion stays; Control goes to the terminal, never to Assist.
+        use shellglow_core::assist::KeyOutcome;
+        let taken = match (crate::keys::MAC, command, ctrl) {
+            (true, true, false) => self.core.assist_shortcut(id, &key, Mods { ctrl: true, ..mods }),
+            (true, true, true) => KeyOutcome::Pass,
+            (true, false, true) => {
+                self.core.assist_typed(id, &key, mods);
+                KeyOutcome::Pass
+            }
+            _ => self.core.assist_key(id, &key, mods),
+        } == KeyOutcome::Taken;
+        if taken {
             self.blink.set(true);
             self.paint(id);
             return true;
