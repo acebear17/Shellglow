@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-04
-- **Amended:** 2026-12-19 — macOS, in the menu bar (ADR 0067).
+- **Amended:** 2026-12-19 — macOS, in the menu bar.
 
 ## Decision
 Shellglow has an icon in the system tray, on Windows, macOS and Linux alike, whose menu shows the window, opens a terminal or the palette, locks, stops AI access and quits. Closing the main window keeps it running there or quits, as the person chose; the first time they are asked. Otherwise the program ends through Quit, in the tray menu or on the lock screen.

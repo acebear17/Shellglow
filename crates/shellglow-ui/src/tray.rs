@@ -161,10 +161,10 @@ fn logo() -> Option<slint::SharedPixelBuffer<slint::Rgba8Pixel>> {
 #[cfg(any(windows, target_os = "macos"))]
 mod system {
     use super::*;
-    use tray_icon::TrayIconBuilder;
     use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};
     #[cfg(windows)]
-    use tray_icon::{MouseButton, MouseButtonState, TrayIconEvent};
+    use tray_icon::{MouseButton, MouseButtonState};
+    use tray_icon::{TrayIconBuilder, TrayIconEvent};
 
     pub struct Icon {
         _icon: tray_icon::TrayIcon,
@@ -185,9 +185,12 @@ mod system {
                 lines.push((line, word));
             }
             let picture = logo()?;
-            let icon =
-                tray_icon::Icon::from_rgba(picture.as_bytes().to_vec(), picture.width(), picture.height())
-                    .ok()?;
+            let (rgba, width, height) = (picture.as_bytes().to_vec(), picture.width(), picture.height());
+            // Drawn at twice the pixels, so the menu bar shows it 18 points tall and sharp on a Retina screen.
+            #[cfg(target_os = "macos")]
+            let icon = tray_icon::Icon::from_rgba_with_scale(rgba, width, height, 2.0).ok()?;
+            #[cfg(windows)]
+            let icon = tray_icon::Icon::from_rgba(rgba, width, height).ok()?;
             let builder = TrayIconBuilder::new().with_menu(Box::new(menu)).with_tooltip("Shellglow");
             // The menu bar draws its items in its own colour, light or dark, and opens the menu on any click.
             #[cfg(target_os = "macos")]
@@ -211,6 +214,10 @@ mod system {
                     let _ = slint::invoke_from_event_loop(|| with_ui(|ui| ui.tray_do("show")));
                 }
             }));
+            // The menu does it all. Without a handler, each move of the pointer over the item would be kept
+            // for good in a queue nobody reads.
+            #[cfg(target_os = "macos")]
+            TrayIconEvent::set_event_handler(Some(|_: TrayIconEvent| {}));
             shown.taken();
             Some(Self { _icon: tray, lines })
         }
