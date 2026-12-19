@@ -1019,7 +1019,7 @@
     },
     "scripts.allow_create": {
       "default": true,
-      "description": "Lets people write scripts of their own and copy the ones that come with Shellglow. Reserved: it has no effect yet.",
+      "description": "Lets people write scripts of their own and copy the ones that come with Shellglow.",
       "examples": [
         true
       ],
@@ -1028,7 +1028,7 @@
     },
     "scripts.allow_edit": {
       "default": true,
-      "description": "Lets people change, rename and delete scripts and modules in their library. Reserved: it has no effect yet.",
+      "description": "Lets people change, rename and delete scripts and modules in their library.",
       "examples": [
         true
       ],
@@ -1037,7 +1037,7 @@
     },
     "scripts.allow_export": {
       "default": true,
-      "description": "Lets people save scripts to files outside Shellglow. Reserved: it has no effect yet.",
+      "description": "Lets people save scripts to files outside Shellglow.",
       "examples": [
         true
       ],
@@ -1046,7 +1046,7 @@
     },
     "scripts.allow_import": {
       "default": true,
-      "description": "Lets people add scripts from files. An imported script still asks before it runs. Reserved: it has no effect yet.",
+      "description": "Lets people add scripts from files. An imported script still asks before it runs.",
       "examples": [
         true
       ],
@@ -1055,7 +1055,7 @@
     },
     "scripts.allow_local_files": {
       "default": true,
-      "description": "Lets an approved script use files in the folders it was approved for, and save reports and downloads there. Reserved: it has no effect yet.",
+      "description": "Lets an approved script use files in the folders it was approved for, and save reports and downloads there.",
       "examples": [
         true
       ],
@@ -1064,7 +1064,7 @@
     },
     "scripts.allow_persistent_approvals": {
       "default": true,
-      "description": "Lets people approve one exact version of a script for good. Turned off, every run asks, and scripts that need permissions can't run on a schedule. Reserved: it has no effect yet.",
+      "description": "Lets you approve one exact version of a script for good. Turned off, every run that needs a permission asks.",
       "examples": [
         true
       ],
@@ -1073,7 +1073,7 @@
     },
     "scripts.allow_remote_execution": {
       "default": true,
-      "description": "Lets an approved script run commands on the servers it was approved for. Reserved: it has no effect yet.",
+      "description": "Lets an approved script run commands on the servers it was approved for.",
       "examples": [
         true
       ],
@@ -1082,7 +1082,7 @@
     },
     "scripts.allow_remote_files": {
       "default": true,
-      "description": "Lets an approved script read, write and copy files on the servers it was approved for. Reserved: it has no effect yet.",
+      "description": "Lets an approved script read, write and copy files on the servers it was approved for.",
       "examples": [
         true
       ],
@@ -1091,7 +1091,7 @@
     },
     "scripts.allow_scheduled": {
       "default": true,
-      "description": "Lets scripts run at set times while Shellglow is open. A scheduled script runs only with approvals given beforehand. Reserved: it has no effect yet.",
+      "description": "Lets scripts run at set times while Shellglow is open, with approvals given beforehand. Shellglow has no screen to schedule a script yet: this decides it ahead of time.",
       "examples": [
         true
       ],
@@ -1100,7 +1100,7 @@
     },
     "scripts.allow_terminal_control": {
       "default": true,
-      "description": "Lets an approved script read and type in the open terminals a person chose for it. Password prompts are always left out. Reserved: it has no effect yet.",
+      "description": "Lets an approved script read and type in the open terminals a person chose for it. Password prompts are always left out.",
       "examples": [
         true
       ],
@@ -1109,7 +1109,7 @@
     },
     "scripts.enabled": {
       "default": true,
-      "description": "Lets people run Lua scripts inside Shellglow. Turned off, no script runs, and none can be written or imported. Reserved: it has no effect yet.",
+      "description": "Lets people run Lua scripts inside Shellglow. Turned off, no script runs, and none can be written or imported.",
       "examples": [
         true
       ],
@@ -1118,7 +1118,7 @@
     },
     "scripts.history_days": {
       "default": 30,
-      "description": "How many days the list of finished runs is kept. It holds no output. 0 keeps none. Reserved: it has no effect yet.",
+      "description": "How many days the list of finished runs is kept. It holds no output. 0 keeps none.",
       "examples": [
         30
       ],
@@ -1128,63 +1128,63 @@
       "type": "integer"
     },
     "scripts.max_concurrency": {
-      "default": 16,
-      "description": "How many connections, commands and file operations one script may have running at the same time. Reserved: it has no effect yet.",
+      "default": 8,
+      "description": "How many connections, commands and file operations one script may have running at the same time.",
       "examples": [
-        16
+        8
       ],
-      "maximum": 64,
+      "maximum": 8,
       "minimum": 1,
       "title": "Most operations at once",
       "type": "integer"
     },
     "scripts.max_duration_secs": {
-      "default": 3600,
-      "description": "How long a script may run, in seconds, before it is stopped. Reserved: it has no effect yet.",
+      "default": 600,
+      "description": "How long a script may run, in seconds, before it is stopped.",
       "examples": [
-        3600
+        600
       ],
-      "maximum": 86400,
+      "maximum": 600,
       "minimum": 1,
       "title": "Longest script run",
       "type": "integer"
     },
     "scripts.max_memory_mb": {
-      "default": 256,
-      "description": "How much memory one script may use, in megabytes. Reserved: it has no effect yet.",
+      "default": 64,
+      "description": "How much memory one script may use, in megabytes.",
       "examples": [
-        256
+        64
       ],
-      "maximum": 2048,
+      "maximum": 64,
       "minimum": 8,
       "title": "Most memory for a script",
       "type": "integer"
     },
     "scripts.max_output_kb": {
-      "default": 4096,
-      "description": "How much a script may write to its log, in kilobytes, before it is stopped. Reserved: it has no effect yet.",
+      "default": 1024,
+      "description": "How much a script may write to its output, in kilobytes, before it is stopped.",
       "examples": [
-        4096
+        1024
       ],
-      "maximum": 65536,
+      "maximum": 1024,
       "minimum": 1,
       "title": "Most output from a script",
       "type": "integer"
     },
     "scripts.max_targets": {
-      "default": 500,
-      "description": "How many hosts one run of a script may reach. Reserved: it has no effect yet.",
+      "default": 100,
+      "description": "How many hosts one run of a script may reach.",
       "examples": [
-        500
+        100
       ],
-      "maximum": 10000,
+      "maximum": 100,
       "minimum": 1,
       "title": "Most hosts for a script",
       "type": "integer"
     },
     "scripts.require_process_isolation": {
       "default": false,
-      "description": "Runs every script in a process of its own, which Shellglow can end at any time. Without the worker program installed, scripts don't run. Reserved: it has no effect yet.",
+      "description": "Runs every script in a process of its own, which Shellglow can end at any time. Scripts you import run that way whatever this says. Where Shellglow has no such process, scripts then don't run.",
       "examples": [
         true
       ],
@@ -1193,7 +1193,7 @@
     },
     "scripts.require_signed": {
       "default": false,
-      "description": "Runs only scripts and modules signed with a key listed under Trusted script signers, and the scripts that come with Shellglow. A signed script still asks for its permissions. Reserved: it has no effect yet.",
+      "description": "Runs only scripts and modules signed with a key listed under Trusted script signers, and the scripts that come with Shellglow. A signed script still asks for its permissions.",
       "examples": [
         true
       ],
@@ -1202,7 +1202,7 @@
     },
     "scripts.trusted_signers": {
       "default": [],
-      "description": "Public keys whose signatures on scripts count: Ed25519 keys, 32 bytes each, in Base64. Reserved: it has no effect yet.",
+      "description": "Public keys whose signatures on scripts count: Ed25519 keys, 32 bytes each, in Base64.",
       "examples": [
         [
           "t+/+A+CGpDHW1gCxHi0XXatOEFoOF9ZfntqEUA6cUpw="

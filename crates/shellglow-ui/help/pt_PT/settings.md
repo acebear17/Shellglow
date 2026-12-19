@@ -8,7 +8,7 @@ Os grupos e as suas páginas, por ordem:
 
 - **Geral**: **Interface**, **Terminal**, **Atalhos de teclado**, **Realce** e **Documentos**.
 - **Ligações**: **Servidores**, **SSH**, **Ambientes de trabalho remotos**, **Transferência de ficheiros** e **Reencaminhamento de portas**.
-- **Ferramentas**: **Ferramentas de rede** e **Servidores locais**.
+- **Ferramentas**: **Ferramentas de rede**, **Servidores locais** e **Scripts**.
 - **Dados**: **Histórico** e **Registos de sessões**.
 - **Segurança**: **Cofre**, **Gestores de palavras-passe**, **Acesso de IA** e **Assistente IA**.
 - **Aplicação**: **Atualizações** e **Acerca**.
@@ -273,6 +273,20 @@ Depois há um interruptor por servidor, todos desligados por predefinição. Um 
 - **Ativar o servidor syslog**: os equipamentos enviam-lhe as suas linhas de registo, que são guardadas num ficheiro.
 
 @index: servidores locais; servidor HTTP; servidor FTP; TFTP; DHCP; DNS; NTP; syslog
+
+## Scripts {#settings-scripting}
+
+Como os scripts Lua são executados e o que se guarda das suas execuções. Os quatro limites começam no máximo que o Shellglow permite: pode baixá-los, não aumentá-los. Consulte também [Scripts](#scripts).
+
+- **Permitir aprovações permanentes**: permite aprovar de vez uma versão exata de um script, com **Permitir sempre esta versão**. Desligado, todas as execuções que precisam de uma permissão perguntam. Ligado por predefinição.
+- **Executar scripts num processo separado**: executa cada script num processo próprio, que o Shellglow pode terminar a qualquer momento. Os scripts que importou são executados assim, diga esta definição o que disser. Onde o Shellglow não tem um processo assim, os scripts não são então executados. Desligado por predefinição.
+- **Duração máxima de um script**: quanto tempo um script pode estar em execução, em segundos, antes de ser parado. 600 por predefinição, ou seja, dez minutos.
+- **Memória máxima por script**: quanta memória um script pode usar, em megabytes. 64 por predefinição.
+- **Máximo de servidores por script**: a quantos servidores pode chegar uma execução. 100 por predefinição.
+- **Saída máxima de um script**: quanto um script pode escrever na sua saída, em quilobytes, antes de ser parado. 1024 por predefinição.
+- **Guardar o histórico de scripts**: durante quantos dias a lista de execuções terminadas fica guardada neste computador. Indica quando cada script foi executado e como terminou, nunca a saída. 30 por predefinição; 0 não guarda nenhuma.
+
+@index: definições dos scripts; aprovações permanentes; processo separado; limites dos scripts; duração máxima de um script; memória dos scripts; histórico de scripts
 
 ## Histórico {#settings-history}
 

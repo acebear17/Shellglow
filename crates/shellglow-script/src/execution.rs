@@ -335,21 +335,7 @@ impl ScriptEngine {
     /// Checks a script the way [`validate`](Self::validate) does, without making an execution: for an editor.
     /// Nothing of it runs.
     pub fn check(&self, source: &str) -> Vec<Diagnostic> {
-        let library = &self.0.parts.library;
-        let (meta, mut d) = crate::metadata::parse(source);
-        if let Err((line, m)) = crate::vm::check_syntax(source, "script") {
-            d.push(Diagnostic::error(line, code::SYNTAX, m));
-        }
-        match modules::resolve(source, &|n| library.module(n).ok()) {
-            Ok(found) => d.extend(module_problems(&meta, &found)),
-            Err(e) => d.push(Diagnostic::error(0, "module", e)),
-        }
-        d.extend(crate::documentation::undeclared(source, &meta));
-        if let Some(e) = too_old(&self.0.parts.app_version, &meta) {
-            d.push(Diagnostic::error(0, "metadata", e));
-        }
-        d.sort_by_key(|x| (x.severity, x.line));
-        d
+        check_source(&self.0.parts.library, &self.0.parts.app_version, source)
     }
 
     /// Registers an execution. Nothing is checked, asked or run yet.
@@ -684,6 +670,25 @@ impl ScriptEngine {
         self.0.parts.library.delete(script_id)?;
         self.revoke(script_id).map(|_| ())
     }
+}
+
+/// Checks a script's text against a library, without an engine: its header, its syntax, the modules it asks for
+/// and what it uses without declaring. Nothing of it runs. An editor calls this before any engine is made.
+pub fn check_source(library: &ScriptLibrary, app_version: &str, source: &str) -> Vec<Diagnostic> {
+    let (meta, mut d) = crate::metadata::parse(source);
+    if let Err((line, m)) = crate::vm::check_syntax(source, "script") {
+        d.push(Diagnostic::error(line, code::SYNTAX, m));
+    }
+    match modules::resolve(source, &|n| library.module(n).ok()) {
+        Ok(found) => d.extend(module_problems(&meta, &found)),
+        Err(e) => d.push(Diagnostic::error(0, "module", e)),
+    }
+    d.extend(crate::documentation::undeclared(source, &meta));
+    if let Some(e) = too_old(app_version, &meta) {
+        d.push(Diagnostic::error(0, "metadata", e));
+    }
+    d.sort_by_key(|x| (x.severity, x.line));
+    d
 }
 
 fn snapshot(run: &Run) -> ExecutionRecord {

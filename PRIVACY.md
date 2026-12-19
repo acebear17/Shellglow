@@ -27,6 +27,10 @@ Everything here is in your profile folder unless the table says otherwise. None 
 | Transfer queue and finished transfers: places, paths, sizes and results (`transfers`) | Finished ones 30 days at first (`transfer.history_days`) | Finished ones: **Transfer history** on the Files page, then **Clear history**. Unfinished ones: stop them in the transfer list |
 | Transfer record (`transfer-audit.jsonl`). Off by default. | No limit | Close Shellglow and delete the file |
 | What AI programs did (`audit.jsonl`): program, tool, host, commands and paths. Text typed into a session is kept as its length only. | No limit: it is there to be checked later | Close Shellglow and delete the file |
+| Your Lua scripts, their 50 earlier versions each, and which you imported (`scripts/library`, `scripts/versions`, `scripts/index.json`) | Until you delete them | **Remove** beside the script |
+| Scripts you allowed for good: the script's fingerprint, what it may do, and the hosts and folders it covers (`scripts/approvals.json`) | Until you remove the script | Remove the script, or delete the file while Shellglow is closed |
+| Finished script runs (`scripts/history.json`): script, time, how it ended, the hosts and what it was allowed. Never output, results or the values you gave. | 30 days at first (`scripts.history_days`); 0 keeps none | Delete the file while Shellglow is closed |
+| What scripts did (`scripts/audit.jsonl`): who ran which script, where, with which permissions, and how it ended. Never commands, output or values. | No limit: it is there to be checked later | Close Shellglow and delete the file |
 | Copies of remote files you are editing (`editing`) | Until the editing ends. After a crash, unchanged copies are removed at the next start; one with changes the server never got stays. | Delete the folder while Shellglow is closed |
 | Crash reports (`crashes`) | The 10 newest | Delete the files |
 | An organisation's pictures and host list (`assets`) | Until replaced | Delete the folder; it is fetched again while the organisation sets a source |

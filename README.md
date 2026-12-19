@@ -29,6 +29,7 @@ Watch server load, follow a deployment log and test the release on a remote desk
 - **Compare servers.** Split a tab into panes and type into multiple SSH sessions at once.
 - **Reach private services.** Forward a local port through SSH to open an internal dashboard in your browser.
 - **Reuse commands.** Save a frequent command as a snippet and run it from a terminal.
+- **Automate with scripts.** Write a Lua script that works across your hosts and reports what it found. It asks before it connects, and Lua comes with Shellglow.
 - **Control AI access.** Choose which hosts, commands and file paths an AI program can use through the Model Context Protocol (MCP).
 
 ## Visual showcase

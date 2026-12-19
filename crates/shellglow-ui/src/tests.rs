@@ -25,6 +25,7 @@ mod macros;
 mod panes;
 mod quitting;
 mod runs;
+mod scripts;
 mod shortcuts;
 mod transfers;
 

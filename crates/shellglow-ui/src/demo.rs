@@ -160,6 +160,42 @@ fn looks(ui: &Rc<Ui>) {
     }
 }
 
+/// The Scripts page, a script's tab, and what a run asks. The scripts are the ones that come with Shellglow, the
+/// hosts are made up, and nothing connects anywhere: the run that would is shown only up to its question.
+fn scripts(ui: &Rc<Ui>, page: &str) {
+    ui.go("scripts");
+    let page = page.to_string();
+    let later = |after: u64, then: fn(&Rc<Ui>)| {
+        slint::Timer::single_shot(std::time::Duration::from_millis(after), move || crate::ui::with_ui(then));
+    };
+    // Once the library is listed.
+    later(
+        400,
+        match page.as_str() {
+            "scripts-new" => |ui| ui.script_do("new", ""),
+            "script-open" => |ui| ui.script_do("open", "builtin:hello-world"),
+            "script-run" => |ui| ui.script_do("run", "builtin:hello-world"),
+            // The same run in the worker program beside Shellglow, shut in by the system.
+            "script-contained" => |ui| {
+                ui.set_setting("scripts.require_process_isolation", "true");
+                ui.script_do("run", "builtin:hello-world");
+            },
+            "script-values" => |ui| ui.script_do("run", "builtin:parameters"),
+            "script-allow" => |ui| ui.script_do("run", "builtin:uptime"),
+            _ => |_| {},
+        },
+    );
+    if page == "script-allow" {
+        // Its hosts are asked for first: two are ticked, and then it asks whether it may.
+        later(1000, |ui| {
+            for host in ui.core.hosts().into_iter().take(2) {
+                ui.target_toggle(&host.id);
+            }
+            ui.script_form_answer(1);
+        });
+    }
+}
+
 fn pages(ui: &Rc<Ui>, page: &str) {
     match page {
         "" => {}
@@ -213,6 +249,11 @@ fn pages(ui: &Rc<Ui>, page: &str) {
             }
         }
         "dock" => ui.toggle_dock(),
+        "scripts" | "scripts-new" | "script-open" | "script-run" | "script-contained" | "script-values"
+        | "script-allow" => {
+            scripts(ui, page);
+        }
+        "scripts-settings" => ui.open_settings("Scripting"),
         "tip" => {
             slint::Timer::single_shot(std::time::Duration::from_millis(300), || {
                 crate::ui::with_ui(|ui| {

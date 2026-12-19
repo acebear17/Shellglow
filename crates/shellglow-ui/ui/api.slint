@@ -46,6 +46,12 @@ export struct EditRow { id: string, name: string, place: string, folder: string,
 export struct EditConflictData { open: bool, id: string, name: string, place: string, remote-path: string, deleted: bool, changed-again: bool, limited-note: string, local-info: string, remote-info: string, local-changed-again: bool }
 export struct ForwardRow { id: string, title: string, detail: string, kind: int, running: bool, note: string }
 export struct SnippetRow { id: string, title: string, detail: string, package: string }
+// A line of the Scripts page: a heading (`head`), or a Lua script. kind: 0 the person's own, 1 came with
+// Shellglow (read only), 2 imported or found in the folder.
+export struct ScriptRow { id: string, title: string, detail: string, head: bool, kind: int, running: bool, may-change: bool, may-copy: bool, may-export: bool }
+// A line of the form a script's run fills. kind: 0 words, 1 text, 2 number, 3 yes or no, 4 one of, 5 file,
+// 6 folder, 7 several of.
+export struct ScriptField { kind: int, name: string, label: string, note: string, text: string, on: bool, options: [string], index: int, picked: [bool], problem: string, strong: bool }
 export struct KeyRow { id: string, title: string, detail: string, public: string }
 export struct PlainRow { id: string, title: string, detail: string, on: bool, icon: string }
 // An AI program on this computer. busy: connecting or disconnecting right now.
@@ -120,6 +126,9 @@ export global Api {
     in property <bool> forwards-off;
     in property <bool> snippets-off;
     in property <bool> macros-off;
+    in property <bool> scripts-off;
+    in property <bool> scripts-may-create;
+    in property <bool> scripts-may-import;
     in property <bool> record-locked;
     in property <bool> sftp-off;
     in property <image> company-logo;
@@ -518,6 +527,36 @@ export global Api {
     callback run-tick();
     in property <[PlainRow]> macros;
     callback snippet-search-changed(string);
+    // Lua scripts (ADR 0056): the library, and the one form their runs fill (what a run needs before it
+    // starts, what it may do, what it asks meanwhile). The form's title names the script it is about.
+    in property <[ScriptRow]> scripts;
+    in-out property <string> script-search;
+    in property <string> scripts-problem;
+    in property <int> scripts-running;
+    callback script-search-changed(string);
+    // What the page or a row offers, and the script it is about: open, run, new, import, rename, duplicate,
+    // export, remove, stop-all, guide, folder.
+    callback script-do(string, string);
+    in-out property <bool> script-form-open;
+    in property <string> script-form-title;
+    in property <string> script-form-note;
+    in property <string> script-form-problem;
+    in property <string> script-form-yes;
+    in property <string> script-form-other;
+    in property <string> script-form-no;
+    in property <bool> script-form-danger;
+    // The hosts are chosen in it too.
+    in property <bool> script-form-hosts;
+    // The first line to type in, which takes the keyboard; -1 when there is none.
+    in property <int> script-form-first: -1;
+    in property <[ScriptField]> script-form;
+    // Line, what is typed, whether it is ticked, which option is chosen.
+    callback script-form-set(int, string, bool, int);
+    // Line, option, whether it is ticked.
+    callback script-form-pick(int, int, bool);
+    callback script-form-browse(int);
+    // 0 closes it, 1 its main button, 2 its other button.
+    callback script-form-answer(int);
     callback dismiss-editor(bool);
     callback snippet-edit(string);
     callback snippet-save();
@@ -874,7 +913,8 @@ export global Api {
         || self.import-step > 0 || self.passbolt-open || self.bitwarden-open || self.pass-install-open
         || self.reservations-open || self.ai-add-open || self.picker-open || self.recording != "" || self.asking
         || self.menu-open || self.sheet-open || self.forward-open || self.snippet-open || self.run-review-open
-        || self.macro-open || self.key-making || self.identity-adding || self.edit-conflict.open;
+        || self.macro-open || self.key-making || self.identity-adding || self.edit-conflict.open
+        || self.script-form-open;
     // The Keys page's own two dialogs: a new key, a new sign-in.
     in-out property <bool> key-making;
     in-out property <bool> identity-adding;
@@ -962,6 +1002,10 @@ export global Words {
         return (feature == "forwards" ? @tr("Forwarding is turned off, so rules can't be started")
             : feature == "snippets" ? @tr("Snippets are turned off, so they can't be run")
             : feature == "macros" ? @tr("Macros are turned off, so they can't be recorded or played")
+            : feature == "scripts" ? @tr("Scripts are turned off, so they can't be opened or run")
+            : feature == "scripts-change" ? @tr("Changing scripts is turned off")
+            : feature == "scripts-import" ? @tr("Importing scripts is turned off")
+            : feature == "scripts-export" ? @tr("Exporting scripts is turned off")
             : feature == "tool" ? @tr("This tool is turned off")
             : feature == "exports" ? @tr("Exporting hosts is turned off")
             : feature == "recording" ? @tr("Recording the output can't be changed here")
@@ -984,6 +1028,7 @@ export global Words {
         if (id == "page-files") { return @tr("Files"); }
         if (id == "page-forwards") { return @tr("Forwarding"); }
         if (id == "page-snippets") { return @tr("Snippets"); }
+        if (id == "page-scripts") { return @tr("Scripts"); }
         if (id == "page-keys") { return @tr("Keys"); }
         if (id == "page-logs") { return @tr("Logs"); }
         if (id == "page-tools") { return @tr("Tools"); }
@@ -1145,6 +1190,7 @@ export global Words {
         if (id == "quit-documents") { return @tr("{n} document with unsaved changes" | "{n} documents with unsaved changes" % a.to-float()); }
         if (id == "quit-transfers") { return @tr("{n} transfer in progress or waiting" | "{n} transfers in progress or waiting" % a.to-float()); }
         if (id == "quit-edits") { return @tr("{n} edited file not sent back to its server yet" | "{n} edited files not sent back to their servers yet" % a.to-float()); }
+        if (id == "quit-scripts") { return @tr("{n} script still running" | "{n} scripts still running" % a.to-float()); }
         if (id == "quit-runs") { return @tr("{n} host still running a snippet" | "{n} hosts still running a snippet" % a.to-float()); }
         if (id == "quit-transfers-after") { return @tr("Transfers can go on from where they stopped the next time Shellglow starts."); }
         if (id == "quit-edits-after") { return @tr("Edited files that weren't sent back stay on this computer."); }

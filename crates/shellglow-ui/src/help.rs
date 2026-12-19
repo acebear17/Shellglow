@@ -38,6 +38,7 @@ const CHAPTERS: &[Chapter] = &[
     chapter!("files"),
     chapter!("forwards"),
     chapter!("snippets"),
+    chapter!("scripts"),
     chapter!("keys"),
     chapter!("logs"),
     chapter!("tools"),
@@ -463,7 +464,8 @@ pub struct Place {
     pub tool: Option<usize>,
     /// On Local servers, which server is shown.
     pub server: Option<shellglow_core::servers::ServerKind>,
-    /// Among the tabs, what the pane in front shows when it is a file: "document", "compare" or "bytes".
+    /// Among the tabs, what the pane in front shows when it is a file: "document", "compare" or "bytes"; or
+    /// "script" for a Lua script of the library.
     pub pane: &'static str,
 }
 
@@ -536,12 +538,13 @@ pub fn section_for(place: &Place) -> String {
     match (place.page.as_str(), place.pane) {
         ("terminal", "document" | "bytes") => return "files-edit".into(),
         ("terminal", "compare") => return "files-compare".into(),
+        ("terminal", "script") => return "scripts-write".into(),
         _ => {}
     }
     match place.page.as_str() {
         "settings" if !place.group.is_empty() => format!("settings-{}", slug(&place.group)),
-        p @ ("hosts" | "terminal" | "files" | "forwards" | "snippets" | "keys" | "logs" | "tools"
-        | "servers" | "ai" | "settings") => p.into(),
+        p @ ("hosts" | "terminal" | "files" | "forwards" | "snippets" | "scripts" | "keys" | "logs"
+        | "tools" | "servers" | "ai" | "settings") => p.into(),
         _ => "start".into(),
     }
 }
@@ -563,6 +566,8 @@ pub struct Dialogs {
     pub reservations: bool,
     pub forward: bool,
     pub snippet: bool,
+    /// What a Lua script's run asks: its values, what it may do, or a question of its own.
+    pub script: bool,
     /// A macro being changed.
     pub recorded: bool,
     /// The host editor's list of logins from password managers.
@@ -585,6 +590,7 @@ pub fn dialog_section(d: &Dialogs) -> &'static str {
         Dialogs { policies: true, .. } => "policies-see",
         Dialogs { reservations: true, .. } => "servers-dhcp-reservations",
         Dialogs { forward: true, .. } => "forwards",
+        Dialogs { script: true, .. } => "scripts-run",
         Dialogs { snippet: true, .. } => "snippets-write",
         Dialogs { recorded: true, .. } => "snippets-macros",
         Dialogs { form_logins: true, .. } => "hosts-managers",
@@ -608,6 +614,7 @@ fn open_dialog(a: &crate::Api<'_>, sheet: bool) -> &'static str {
         reservations: a.get_reservations_open(),
         forward: a.get_forward_open(),
         snippet: a.get_snippet_open(),
+        script: a.get_script_form_open(),
         recorded: a.get_macro_open(),
         form_logins: sheet && a.get_form_logins_open(),
         find: a.get_find_open() && a.get_page() == "terminal",
@@ -981,7 +988,10 @@ impl crate::ui::Ui {
             .flatten()
             .and_then(|i| shellglow_core::servers::setup::KINDS.get(i))
             .map(|(k, _)| *k);
-        let pane = match self.active().and_then(|id| self.document(&id)).map(|d| d.view()) {
+        let front = self.active().and_then(|id| self.document(&id));
+        let script = front.as_ref().is_some_and(|d| d.script.borrow().is_some());
+        let pane = match front.map(|d| d.view()) {
+            Some(crate::doc::View::Text) if script => "script",
             Some(crate::doc::View::Text) => "document",
             Some(crate::doc::View::Compare) => "compare",
             Some(crate::doc::View::Bytes) => "bytes",
@@ -1177,6 +1187,10 @@ mod tests {
         assert_eq!(section_for(&Place { pane: "bytes", ..at("terminal", "") }), "files-edit");
         assert_eq!(section_for(&Place { pane: "compare", ..at("terminal", "") }), "files-compare");
         assert_eq!(section_for(&Place { pane: "compare", ..at("hosts", "") }), "hosts");
+        // A script in the pane in front, the Scripts page, and what a run asks.
+        assert_eq!(section_for(&Place { pane: "script", ..at("terminal", "") }), "scripts-write");
+        assert_eq!(section_for(&at("scripts", "")), "scripts");
+        assert_eq!(dialog_section(&Dialogs { script: true, ..Default::default() }), "scripts-run");
     }
 
     /// Every place in the window, from the window's own description of its pages and the settings it shows.
@@ -1269,10 +1283,10 @@ mod tests {
             let at = Place { page: "tools".into(), tool: Some(t), ..Default::default() };
             assert_eq!(section_for(&at), *section);
         }
-        // Network scan is the one the person asked about: 9.2.
+        // Network scan is the one the person asked about: 10.2, since Scripts became chapter 7.
         let at = Place { page: "tools".into(), tool: Some(1), ..Default::default() };
         let page = book.find(&section_for(&at)).and_then(|i| book.pages.get(i)).unwrap();
-        assert_eq!((page.id.as_str(), page.number.as_str()), ("tools-network", "9.2"));
+        assert_eq!((page.id.as_str(), page.number.as_str()), ("tools-network", "10.2"));
         // A tool the list doesn't have: the chapter.
         assert_eq!(
             section_for(&Place { page: "tools".into(), tool: Some(99), ..Default::default() }),

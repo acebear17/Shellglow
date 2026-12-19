@@ -73,13 +73,14 @@ Diese funktionieren in einer Datei, die in einem Tab geöffnet ist (siehe [Datei
 - **Strg+G**: geht zu einer Zeile anhand ihrer Nummer.
 - **Alt+Z**: bricht Zeilen um, die breiter als der Bereich sind, oder hebt den Umbruch auf.
 - **Strg+W**: schließt das Dokument. Bei nicht gespeicherten Änderungen wird vorher gefragt.
+- **F5**: führt das Skript im Tab aus, so wie es gerade im Editor steht. **Umschalt+F5** stoppt es. In jedem anderen Dokument tun sie nichts (siehe [Ein Skript ausführen](#scripts-run)).
 - **Neu einlesen** und **Mit gespeicherter Fassung vergleichen** haben keine Tasten, bis Sie ihnen welche zuweisen.
 
 Die Tasten zum Bewegen im Text, Markieren, Kopieren, Einfügen und Rückgängigmachen sind die üblichen und können nicht geändert werden. Die Tasten für Tabs und Bereiche funktionieren weiter, während Sie in einem Dokument tippen.
 
 In einem Vergleich geht **F8** oder **Alt+Pfeil unten** zur nächsten Änderung und **Umschalt+F8** oder **Alt+Pfeil oben** zur vorherigen (siehe [Dateien nebeneinander vergleichen](#files-compare)).
 
-@index: Tasten für Dokumente; Strg+S; speichern; Strg+F; suchen; ersetzen; gehe zu Zeile; Zeilenumbruch; Strg+W; F8; nächste Änderung
+@index: Tasten für Dokumente; Strg+S; speichern; Strg+F; suchen; ersetzen; gehe zu Zeile; Zeilenumbruch; Strg+W; F5; Skript ausführen; Umschalt+F5; Skript stoppen; F8; nächste Änderung
 
 ## In einem Remotedesktop {#shortcuts-desktops}
 
@@ -95,7 +96,7 @@ Weitere Tastenkombinationen, die Ihr eigener Computer für sich behält, stehen 
 
 ## Befehlspalette {#shortcuts-palette}
 
-Die Palette findet Hosts, Seiten, Snippets, Werkzeuge und Aktionen und verbindet sich mit einer Adresse, die Sie eingeben, etwa ssh user@host.
+Die Palette findet Hosts, Seiten, Snippets, Skripte, Werkzeuge und Aktionen und verbindet sich mit einer Adresse, die Sie eingeben, etwa ssh user@host.
 
 - **Strg+K**: öffnet und schließt sie. Die Schaltfläche der Palette in der Titelleiste zeigt ihre Tasten so, wie sie aktuell sind.
 - Tippen Sie, um zu suchen; Aktionen zeigen ihre Tasten daneben; **Pfeil oben** und **Pfeil unten** bewegen sich durch die Treffer.

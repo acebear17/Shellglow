@@ -8,7 +8,7 @@ Die Gruppen und ihre Seiten, der Reihe nach:
 
 - **Allgemein**: **Oberfläche**, **Terminal**, **Tastenkürzel**, **Hervorhebung** und **Dokumente**.
 - **Verbindungen**: **Hosts**, **SSH**, **Remotedesktops**, **Dateiübertragung** und **Portweiterleitung**.
-- **Werkzeuge**: **Netzwerkwerkzeuge** und **Lokale Server**.
+- **Werkzeuge**: **Netzwerkwerkzeuge**, **Lokale Server** und **Skripte**.
 - **Daten**: **Verlauf** und **Sitzungsprotokolle**.
 - **Sicherheit**: **Tresor**, **Passwort-Manager**, **KI-Zugriff** und **KI-Assistent**.
 - **Anwendung**: **Updates** und **Über**.
@@ -273,6 +273,20 @@ Dann folgt ein Schalter pro Server, alle standardmäßig aus. Ein Server lässt 
 - **Syslog-Server aktivieren**: Geräte senden ihm ihre Protokollzeilen, die in einer Datei aufbewahrt werden.
 
 @index: lokale Server; HTTP-Server; FTP-Server; TFTP; DHCP; DNS; NTP; Syslog; Zeitplaner
+
+## Skripte {#settings-scripting}
+
+Wie Lua-Skripte laufen und was von ihren Ausführungen aufbewahrt wird. Die vier Grenzen beginnen beim Höchsten, das Shellglow zulässt: Sie können sie senken, nicht erhöhen. Siehe auch [Skripte](#scripts).
+
+- **Dauerhafte Genehmigungen erlauben**: lässt Sie genau eine Version eines Skripts dauerhaft genehmigen, mit **Diese Version immer erlauben**. Ist dies aus, fragt jede Ausführung nach, die eine Berechtigung braucht. Standardmäßig an.
+- **Skripte in einem eigenen Prozess ausführen**: führt jedes Skript in einem eigenen Prozess aus, den Shellglow jederzeit beenden kann. Importierte Skripte laufen immer so, unabhängig von dieser Einstellung. Wo Shellglow keinen solchen Prozess hat, laufen Skripte dann nicht. Standardmäßig aus.
+- **Längste Laufzeit eines Skripts**: wie lange ein Skript laufen darf, in Sekunden, bevor es gestoppt wird. Der Standard ist 600, das sind zehn Minuten.
+- **Speichergrenze für ein Skript**: wie viel Speicher ein Skript belegen darf, in Megabyte. Der Standard ist 64.
+- **Höchstzahl der Hosts für ein Skript**: wie viele Hosts eine Ausführung erreichen darf. Der Standard ist 100.
+- **Ausgabegrenze für ein Skript**: wie viel ein Skript in seine Ausgabe schreiben darf, in Kilobyte, bevor es gestoppt wird. Der Standard ist 1024.
+- **Skriptverlauf aufbewahren**: wie viele Tage die Liste der beendeten Ausführungen auf diesem Computer aufbewahrt wird. Sie enthält, wann jedes Skript lief und wie es endete, nie seine Ausgabe. Der Standard ist 30; 0 behält keine.
+
+@index: Einstellungen für Skripte; dauerhafte Genehmigungen; eigener Prozess; Grenzen für Skripte; längste Laufzeit eines Skripts; Speicher für Skripte; Skriptverlauf
 
 ## Verlauf {#settings-history}
 

@@ -18,6 +18,7 @@ dirs.workspace = true
 shellglow-core.workspace = true
 shellglow-policy.workspace = true
 shellglow-mcp.workspace = true
+shellglow-script.workspace = true
 # What the system is set to for motion and transparency; on Windows, also an installer that closes Shellglow
 # while Windows opens it again (ADR 0034).
 shellglow-osbind.workspace = true
@@ -76,6 +77,8 @@ suggests = "gnome-shell-extension-appindicator, freerdp3-x11 | freerdp2-x11, mos
 assets = [
     ["target/release/shellglow", "usr/bin/", "755"],
     ["target/release/shellglow-mcp", "usr/bin/", "755"],
+    # Scripts run in it, shut in by the system (ADR 0056). Shellglow looks for it beside itself.
+    ["target/release/shellglow-script-worker", "usr/bin/", "755"],
     ["../../packaging/shellglow.desktop", "usr/share/applications/", "644"],
     ["../../packaging/shellglow.metainfo.xml", "usr/share/metainfo/", "644"],
     ["ui/icons/logo.svg", "usr/share/icons/hicolor/scalable/apps/shellglow.svg", "644"],
@@ -88,6 +91,7 @@ name = "shellglow"
 assets = [
     { source = "target/release/shellglow", dest = "/usr/bin/shellglow", mode = "755" },
     { source = "target/release/shellglow-mcp", dest = "/usr/bin/shellglow-mcp", mode = "755" },
+    { source = "target/release/shellglow-script-worker", dest = "/usr/bin/shellglow-script-worker", mode = "755" },
     { source = "packaging/shellglow.desktop", dest = "/usr/share/applications/shellglow.desktop", mode = "644" },
     { source = "packaging/shellglow.metainfo.xml", dest = "/usr/share/metainfo/shellglow.metainfo.xml", mode = "644" },
     { source = "crates/shellglow-ui/ui/icons/logo.svg", dest = "/usr/share/icons/hicolor/scalable/apps/shellglow.svg", mode = "644" },

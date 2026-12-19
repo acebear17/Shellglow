@@ -211,6 +211,8 @@ jobs:
               ;;
           esac
           "$program" --version
+          # Scripts run in the worker, which Shellglow looks for beside itself.
+          if [ "$KIND" != appimage ]; then test -x /usr/bin/shellglow-script-worker; fi
           timeout 30s xvfb-run -a "$program" --screenshot "$PWD/installed.png"
           test -s installed.png
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

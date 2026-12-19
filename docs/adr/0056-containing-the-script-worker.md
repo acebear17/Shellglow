@@ -47,7 +47,7 @@ Linux needs two crates, which have to pass `deny.toml`: `landlock` (MIT or Apach
 
 ### D4 — Packaging
 
-The worker's program must be readable by restricted app packages (`S-1-15-2-2`). Folders under `Program Files` are; a per-user or portable folder isn't, so setup grants it there, on that one file. Until then the worker doesn't start there, and the error says why.
+The worker's program must be readable by restricted app packages (`S-1-15-2-2`). Folders under `Program Files` are; a per-user or portable folder isn't, so setup grants it there, on that one file. Until then the worker doesn't start there, and the error says why. **As built (2026-12-18):** no setup runs for a portable copy, so Shellglow makes the grant itself, with `icacls`, the first time it needs the worker in a folder outside `Program Files`: read and run, on that one file. The packages ship the worker beside the app.
 
 Windows needs a registered profile for an AppContainer. Shellglow makes one per account, `Shellglow.Contained`, the first time a script runs in a worker; uninstalling should delete it. The workers share it, and a list on each process keeps them out of one another.
 

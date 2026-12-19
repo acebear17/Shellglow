@@ -102,6 +102,11 @@ pub static MENU: &[Group] = &[
                 label: "Local servers",
                 note: "Small servers this computer can run for others.",
             },
+            Page {
+                id: "Scripting",
+                label: "Scripts",
+                note: "Lua scripts: what they may reach, how long they may run, and what is kept of their runs.",
+            },
         ],
     },
     Group {

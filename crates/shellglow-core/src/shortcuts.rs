@@ -798,6 +798,23 @@ pub static ACTIONS: &[Action] = &[
         "Close document",
         "Closes the document. It asks first when changes aren't saved."
     ),
+    // A Lua script in a tab (ADR 0056). In any other document these do nothing.
+    act!(
+        "script.run",
+        Editor,
+        Document,
+        Some("F5"),
+        "Run script",
+        "Runs the script in the tab, as the editor has it now."
+    ),
+    act!(
+        "script.stop",
+        Editor,
+        Document,
+        Some("Shift+F5"),
+        "Stop script",
+        "Stops the script that runs in the tab."
+    ),
     act!("help.back", Help, Help, Some("Alt+Left"), "Back", "Goes back to the help page you saw before."),
     act!(
         "help.forward",

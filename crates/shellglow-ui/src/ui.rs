@@ -316,6 +316,8 @@ pub struct Ui {
     pub contents: RefCell<crate::content::Contents>,
     /// The documents open in panes, and the editor's parts of each window (see `doc.rs`).
     pub documents: crate::doc::Documents,
+    /// Lua scripts: the library, the engine once something runs, and what their runs ask.
+    pub scripts: crate::scripts::Scripts,
     /// What the command line asked for, and other starts since (ADR 0057), until the person has unlocked.
     pub waiting: RefCell<Vec<shellglow_core::cli::Action>>,
     /// A PIN was offered this run (ADR 0020 D12): it is offered once.
@@ -492,6 +494,7 @@ impl State {
 impl Ui {
     pub fn start(core: Arc<Core>, app: App) -> Rc<Self> {
         let ui = Rc::new(Self {
+            scripts: crate::scripts::Scripts::new(&core),
             core,
             app,
             state: RefCell::default(),
@@ -703,6 +706,10 @@ impl Ui {
             }
             // Nor does a password manager's dialog open by itself once the person is back.
             self.state.borrow_mut().manager_waiting = None;
+        }
+        if on {
+            // What a script asks doesn't wait behind the cover: each question is answered as closed.
+            with_ui(|ui| ui.scripts_locked());
         }
         // What isn't a terminal lets go of what it shows, and its pane's row of the picture it had.
         for c in self.contents_open() {
@@ -2362,6 +2369,7 @@ impl Ui {
             "files" => self.refresh_places(),
             "forwards" => self.refresh_forwards(),
             "snippets" => self.refresh_snippets(),
+            "scripts" => self.refresh_scripts(),
             "keys" => self.refresh_keys(),
             "logs" => self.refresh_logs(),
             "tools" | "servers" => self.refresh_servers(),
@@ -2391,6 +2399,7 @@ impl Ui {
             a.get_picker_open(),
             a.get_import_step() > 0,
             a.get_run_review_open(),
+            a.get_script_form_open(),
         ]
         .into_iter()
         .any(|b| b)
@@ -2455,6 +2464,7 @@ impl Ui {
             a.get_picker_open(),
             a.get_import_step() > 0,
             a.get_run_review_open(),
+            a.get_script_form_open(),
         ];
         // It replaces one being answered, or comes while the person types in a terminal: what they type
         // next isn't meant for it, so its field waits to be clicked or tabbed to.
@@ -2744,9 +2754,10 @@ impl Ui {
                 ));
             }
         }
-        for page in
-            ["hosts", "terminal", "files", "forwards", "snippets", "keys", "logs", "tools", "servers", "ai"]
-        {
+        for page in [
+            "hosts", "terminal", "files", "forwards", "snippets", "scripts", "keys", "logs", "tools",
+            "servers", "ai",
+        ] {
             items.push((format!("page:{page}"), word(&format!("page-{page}")), String::new(), "grid", None));
         }
         for page in crate::nav::pages() {
@@ -2785,6 +2796,7 @@ impl Ui {
         for m in macros.into_iter().filter(|_| on("macros.enabled")) {
             items.push((format!("macro:{}", m.id), m.label, String::new(), "macro", None));
         }
+        items.extend(self.script_palette());
         for w in self.core.store.all::<shellglow_core::workspace::Workspace>().unwrap_or_default() {
             if !w.name.is_empty() {
                 items.push((format!("space:{}", w.id), w.name, String::new(), "grid", None));
@@ -2831,6 +2843,8 @@ impl Ui {
             "quick" => self.connect_to(rest.trim()),
             "snippet" => self.snippet_here(rest),
             "macro" => self.macro_play(rest),
+            "script" => self.script_do("open", rest),
+            "scripts" => self.script_do(rest, ""),
             "space" => self.workspace_open(rest),
             "do" => self.action(rest),
             "tool" => self.open_tool(rest),

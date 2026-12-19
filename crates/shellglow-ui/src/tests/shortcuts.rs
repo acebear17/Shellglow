@@ -95,6 +95,7 @@ fn a_b_c_the_settings_menu_has_its_groups_and_pages_in_order() {
         (true, "Tools"),
         (false, "Network tools"),
         (false, "Local servers"),
+        (false, "Scripts"),
         (true, "Data"),
         (false, "History"),
         (false, "Session logs"),
@@ -136,7 +137,7 @@ fn d_the_menu_s_headings_are_only_words_and_tab_skips_them() {
     let w = world();
     let ui = &w.ui;
     // The whole menu fits a window this tall at the smallest text size; in a shorter one it scrolls.
-    ui.app.window().set_size(slint::PhysicalSize::new(1280, 900));
+    ui.app.window().set_size(slint::PhysicalSize::new(1280, 960));
     ui.set_setting("ui.text_scale_percent", "100");
     settings_at(ui, "Interface");
     for heading in ["General", "Connections", "Tools", "Data", "Security", "App"] {
@@ -180,7 +181,8 @@ fn d_the_menu_s_headings_are_only_words_and_tab_skips_them() {
         ("Highlighting", "Documents"),
         ("Documents", "Hosts"),
         ("Port forwarding", "Network tools"),
-        ("Local servers", "History"),
+        ("Local servers", "Scripts"),
+        ("Scripts", "History"),
         ("Session logs", "Vault"),
         ("AI Assist", "Updates"),
     ] {

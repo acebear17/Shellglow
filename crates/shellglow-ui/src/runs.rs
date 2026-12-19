@@ -21,6 +21,9 @@ const SHOWN: usize = 64 << 10;
 #[derive(Default)]
 pub struct State {
     pub chosen: Chosen,
+    /// The picker is lent to a script's run (`scripts.rs`): while this is there it ticks these hosts, and the
+    /// snippets' own choice stays as it was.
+    pub lent: Option<Chosen>,
     /// The hosts as the picker lists them, and the host cache they were made from.
     list: Option<(Rc<HostCache>, Rc<Vec<Target>>)>,
     plan: Option<Plan>,
@@ -35,6 +38,16 @@ pub struct State {
 
 fn count(n: usize) -> i32 {
     i32::try_from(n).unwrap_or(i32::MAX)
+}
+
+impl State {
+    /// The choice the picker shows and changes now.
+    fn picking(&mut self) -> &mut Chosen {
+        self.lent.as_mut().unwrap_or(&mut self.chosen)
+    }
+    fn picked(&self) -> &Chosen {
+        self.lent.as_ref().unwrap_or(&self.chosen)
+    }
 }
 
 /// The end of a long output, from the start of a line or a character.
@@ -147,7 +160,7 @@ impl Ui {
                         group => format!("{} · {group}", t.address).into(),
                     },
                     note: if self.answers_not(&t.id) { offline.as_str().into() } else { "".into() },
-                    on: st.snippets.chosen.contains(&t.id),
+                    on: st.snippets.picked().contains(&t.id),
                 })
                 .collect()
         };
@@ -173,7 +186,7 @@ impl Ui {
         } else {
             1
         });
-        a.set_targets_chosen(count(self.state.borrow().snippets.chosen.len()));
+        a.set_targets_chosen(count(self.state.borrow().snippets.picked().len()));
     }
 
     /// Ticks the shown rows as the choice has them, without making the list again.
@@ -181,7 +194,7 @@ impl Ui {
         let shown = self.api().get_targets();
         for i in 0..shown.row_count() {
             let Some(mut r) = shown.row_data(i) else { continue };
-            let on = self.state.borrow().snippets.chosen.contains(&r.id);
+            let on = self.state.borrow().snippets.picked().contains(&r.id);
             if r.on != on {
                 r.on = on;
                 shown.set_row_data(i, r);
@@ -191,7 +204,7 @@ impl Ui {
     }
 
     pub fn target_toggle(&self, id: &str) {
-        self.state.borrow_mut().snippets.chosen.toggle(id);
+        self.state.borrow_mut().snippets.picking().toggle(id);
         self.tick_rows();
     }
 
@@ -204,16 +217,16 @@ impl Ui {
             let mut st = self.state.borrow_mut();
             let ids = shown.iter().map(slint::SharedString::as_str);
             if all {
-                st.snippets.chosen.remove(ids);
+                st.snippets.picking().remove(ids);
             } else {
-                st.snippets.chosen.add(ids);
+                st.snippets.picking().add(ids);
             }
         }
         self.tick_rows();
     }
 
     pub fn targets_clear(&self) {
-        self.state.borrow_mut().snippets.chosen.clear();
+        self.state.borrow_mut().snippets.picking().clear();
         self.tick_rows();
     }
 

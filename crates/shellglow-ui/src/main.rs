@@ -36,6 +36,7 @@ mod outside;
 mod pages;
 mod quit;
 mod runs;
+mod scripts;
 mod sides;
 mod term;
 #[cfg(test)]
@@ -435,6 +436,8 @@ fn run(cli: &Cli, started: Instant, only: Option<&Only>) -> Result<(), Fail> {
     // Public networks out goes. From here on no start gets a way in any more, and everything closes, also what
     // a start still under way had opened.
     rt.block_on(async {
+        // Scripts stop first, while the connections they use are still there to be told.
+        ui.scripts.shared.close().await;
         let _ = tokio::time::timeout(Duration::from_secs(120), core.servers.shut_down()).await;
         // While the connections are still there, so every transfer ends where it can go on from.
         core.transfers.stop().await;
@@ -1090,6 +1093,12 @@ fn wire(a: Api<'_>, win: u32) {
         on_forward_copy => |ui, id| ui.forward_copy(&id);
         on_forward_remove => |ui, id| ui.forward_remove(&id);
         on_snippet_search_changed => |ui, _t| ui.refresh_snippets();
+        on_script_search_changed => |ui, _t| ui.refresh_scripts();
+        on_script_do => |ui, what, id| ui.script_do(&what, &id);
+        on_script_form_set => |ui, at, text, on, index| ui.script_form_set(at, &text, on, index);
+        on_script_form_pick => |ui, at, option, on| ui.script_form_pick(at, option, on);
+        on_script_form_browse => |ui, at| ui.script_form_browse(at);
+        on_script_form_answer => |ui, how| ui.script_form_answer(how);
         on_dismiss_editor => |ui, snippet| ui.dismiss_editor(snippet);
         on_snippet_edit => |ui, id| ui.snippet_edit(&id);
         on_snippet_save => |ui| ui.snippet_save();

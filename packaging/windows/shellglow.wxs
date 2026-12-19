@@ -38,6 +38,10 @@
         <File Source="../../target/release/shellglow-mcp.exe" />
         <RegistryValue Root="HKCU" Key="Software\Shellglow\Installed" Name="Mcp" Type="integer" Value="1" KeyPath="yes" />
       </Component>
+      <Component Id="ScriptWorker" Guid="0daa8717-6748-4b51-92ff-5b7b0216b5eb">
+        <File Source="../../target/release/shellglow-script-worker.exe" />
+        <RegistryValue Root="HKCU" Key="Software\Shellglow\Installed" Name="ScriptWorker" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
       <Component Id="Licence" Guid="7e3fbc3f-c8da-4b95-b14c-39be545f115b">
         <File Source="../../LICENSE" />
         <RegistryValue Root="HKCU" Key="Software\Shellglow\Installed" Name="Licence" Type="integer" Value="1" KeyPath="yes" />
@@ -85,6 +89,7 @@
         </File>
       </Component>
       <Component><File Source="../../target/release/shellglow-mcp.exe" /></Component>
+      <Component><File Source="../../target/release/shellglow-script-worker.exe" /></Component>
       <Component><File Source="../../LICENSE" /></Component>
       <Component Subdirectory="fonts"><File Source="../../assets/fonts/OFL.txt" /></Component>
       <Component Subdirectory="policy"><File Source="../../policy/shellglow.admx" /></Component>

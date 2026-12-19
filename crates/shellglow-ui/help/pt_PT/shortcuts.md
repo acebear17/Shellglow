@@ -73,13 +73,14 @@ Funcionam num ficheiro aberto num separador (consulte [Editar ficheiros](#files-
 - **Ctrl+G**: vai para uma linha pelo seu número.
 - **Alt+Z**: quebra as linhas mais largas do que o painel, ou deixa de as quebrar.
 - **Ctrl+W**: fecha o documento. Pergunta primeiro quando há alterações por guardar.
+- **F5**: executa o script do separador, tal como está agora no editor. **Shift+F5** fá-lo parar. Em qualquer outro documento não fazem nada (consulte [Executar um script](#scripts-run)).
 - **Ler de novo** e **Comparar com o que está guardado** não têm teclas até lhes dar algumas.
 
 As teclas para andar no texto, selecionar, copiar, colar e anular são as habituais e não podem ser alteradas. As teclas dos separadores e dos painéis continuam a funcionar enquanto escreve num documento.
 
 Numa comparação, **F8** ou **Alt+Baixo** vai para a alteração seguinte, e **Shift+F8** ou **Alt+Cima** para a anterior (consulte [Comparar ficheiros lado a lado](#files-compare)).
 
-@index: teclas dos documentos; Ctrl+S; guardar; Ctrl+F; procurar; substituir; ir para a linha; quebra de linhas; Ctrl+W; F8; alteração seguinte
+@index: teclas dos documentos; Ctrl+S; guardar; Ctrl+F; procurar; substituir; ir para a linha; quebra de linhas; Ctrl+W; F5; executar script; Shift+F5; parar script; F8; alteração seguinte
 
 ## Num ambiente de trabalho remoto {#shortcuts-desktops}
 
@@ -95,7 +96,7 @@ Outras combinações de teclas que o seu computador guarda para si estão em **E
 
 ## Paleta de comandos {#shortcuts-palette}
 
-A paleta encontra servidores, páginas, excertos, ferramentas e ações, e liga-se a um endereço que escreva, como ssh user@host.
+A paleta encontra servidores, páginas, excertos, scripts, ferramentas e ações, e liga-se a um endereço que escreva, como ssh user@host.
 
 - **Ctrl+K**: abre-a e fecha-a. O botão da paleta na barra de título mostra as suas teclas como estão agora.
 - Escreva para procurar; as ações mostram as suas teclas ao lado; **Cima** e **Baixo** percorrem o que encontrou.

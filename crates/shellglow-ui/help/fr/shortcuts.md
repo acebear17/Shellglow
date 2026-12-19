@@ -73,13 +73,14 @@ Ces raccourcis fonctionnent dans un fichier ouvert dans un onglet (voir [Modifie
 - **Ctrl+G** : va à une ligne d'après son numéro.
 - **Alt+Z** : renvoie à la ligne les lignes plus larges que le volet, ou cesse de le faire.
 - **Ctrl+W** : ferme le document. Demande d'abord quand des modifications ne sont pas enregistrées.
+- **F5** : exécute le script de l'onglet, tel qu'il est actuellement dans l'éditeur. **Maj+F5** l'arrête. Dans tout autre document, ces touches ne font rien (voir [Exécuter un script](#scripts-run)).
 - **Relire** et **Comparer avec la version enregistrée** n'ont pas de touches tant que vous ne leur en attribuez pas.
 
 Les touches pour se déplacer dans le texte, sélectionner, copier, coller et annuler sont les touches habituelles et ne peuvent pas être modifiées. Les touches des onglets et des volets continuent de fonctionner pendant que vous tapez dans un document.
 
 Dans une comparaison, **F8** ou **Alt+Flèche bas** va à la modification suivante, et **Maj+F8** ou **Alt+Flèche haut** à la précédente (voir [Comparaison de fichiers](#files-compare)).
 
-@index: touches des documents; raccourcis des documents; Ctrl+S; enregistrer; Ctrl+F; rechercher; remplacer; aller à la ligne; renvoi à la ligne; Ctrl+W; F8; modification suivante
+@index: touches des documents; raccourcis des documents; Ctrl+S; enregistrer; Ctrl+F; rechercher; remplacer; aller à la ligne; renvoi à la ligne; Ctrl+W; F5; exécuter le script; Maj+F5; arrêter le script; F8; modification suivante
 
 ## Dans un bureau à distance {#shortcuts-desktops}
 
@@ -95,7 +96,7 @@ Les autres combinaisons de touches que votre ordinateur garde pour lui se trouve
 
 ## Palette de commandes {#shortcuts-palette}
 
-La palette trouve les hôtes, les pages, les extraits, les outils et les actions, et se connecte à une adresse que vous tapez, comme ssh user@host.
+La palette trouve les hôtes, les pages, les extraits, les scripts, les outils et les actions, et se connecte à une adresse que vous tapez, comme ssh user@host.
 
 - **Ctrl+K** : l'ouvre et la ferme. Le bouton de la palette dans la barre de titre affiche ses touches telles qu'elles sont actuellement.
 - Tapez pour rechercher ; les actions affichent leurs touches à côté d'elles ; **Flèche haut** et **Flèche bas** parcourent les résultats.

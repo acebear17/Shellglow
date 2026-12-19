@@ -9,7 +9,7 @@ There are two kinds:
 
 Policies can be set for the whole computer or for one person. Almost every setting in Shellglow can be set by policy, and some, such as the vault's rules and the list of password managers allowed, only by policy.
 
-An organisation can also turn off whole features: forwarding, snippets, macros, and opening files over SFTP. Their buttons are then greyed out, and the page or the button says so and who decided it. What you saved stays.
+An organisation can also turn off whole features: forwarding, snippets, macros, scripts, and opening files over SFTP. Their buttons are then greyed out, and the page or the button says so and who decided it. What you saved stays.
 
 A value Shellglow can't use (out of range, misspelt, a logo that is too large) is ignored and listed as such. It never stops Shellglow from starting.
 

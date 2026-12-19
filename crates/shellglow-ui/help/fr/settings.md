@@ -8,7 +8,7 @@ Les groupes et leurs pages, dans l'ordre :
 
 - **Général** : **Interface**, **Terminal**, **Raccourcis clavier**, **Surlignage** et **Documents**.
 - **Connexions** : **Hôtes**, **SSH**, **Bureaux à distance**, **Transfert de fichiers** et **Redirection de ports**.
-- **Outils** : **Outils réseau** et **Serveurs locaux**.
+- **Outils** : **Outils réseau**, **Serveurs locaux** et **Scripts**.
 - **Données** : **Historique** et **Journaux de session**.
 - **Sécurité** : **Coffre**, **Gestionnaires de mots de passe**, **Accès IA** et **Assistant IA**.
 - **Application** : **Mises à jour** et **À propos**.
@@ -273,6 +273,20 @@ Ensuite, un interrupteur par serveur, tous désactivés par défaut. Un serveur 
 - **Activer le serveur syslog** : les équipements lui envoient leurs lignes de journal, qui sont conservées dans un fichier.
 
 @index: serveurs locaux; serveur HTTP; serveur FTP; TFTP; DHCP; DNS; NTP; syslog
+
+## Scripts {#settings-scripting}
+
+La façon dont les scripts Lua s'exécutent, et ce qui est conservé de leurs exécutions. Les quatre limites partent du maximum que Shellglow autorise : vous pouvez les baisser, pas les augmenter. Voir aussi [Scripts](#scripts).
+
+- **Autoriser les approbations durables** : vous permet d'approuver définitivement une version précise d'un script, avec **Toujours autoriser cette version**. Désactivé, chaque exécution qui a besoin d'une permission pose la question. Activé par défaut.
+- **Exécuter les scripts dans un processus séparé** : exécute chaque script dans son propre processus, que Shellglow peut arrêter à tout moment. Les scripts que vous avez importés s'exécutent ainsi quel que soit ce réglage. Là où Shellglow n'a pas de tel processus, les scripts ne s'exécutent alors pas. Désactivé par défaut.
+- **Durée maximale d'exécution d'un script** : combien de temps un script peut s'exécuter, en secondes, avant d'être arrêté. La valeur par défaut est 600, soit dix minutes.
+- **Mémoire maximale pour un script** : la quantité de mémoire qu'un script peut utiliser, en mégaoctets. La valeur par défaut est 64.
+- **Nombre maximal d'hôtes pour un script** : combien d'hôtes une exécution peut atteindre. La valeur par défaut est 100.
+- **Sortie maximale d'un script** : ce qu'un script peut écrire dans sa sortie, en kilooctets, avant d'être arrêté. La valeur par défaut est 1024.
+- **Conserver l'historique des scripts** : nombre de jours pendant lesquels la liste des exécutions terminées est conservée sur cet ordinateur. Elle indique quand chaque script s'est exécuté et comment il s'est terminé, jamais sa sortie. La valeur par défaut est 30 ; 0 n'en garde aucune.
+
+@index: paramètres des scripts; approbations durables; processus séparé; limites des scripts; durée maximale d'exécution d'un script; mémoire d'un script; historique des scripts
 
 ## Historique {#settings-history}
 

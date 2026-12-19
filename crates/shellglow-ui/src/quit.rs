@@ -30,6 +30,8 @@ pub struct Activity {
     pub edits: usize,
     /// Hosts a snippet or script run is still going on, or waiting, on.
     pub runs: usize,
+    /// Lua scripts that still run. Closing stops them.
+    pub scripts: usize,
 }
 
 impl Activity {
@@ -51,6 +53,7 @@ impl Activity {
             ("quit-transfers-lost", self.lost),
             ("quit-edits", self.edits),
             ("quit-runs", self.runs),
+            ("quit-scripts", self.scripts),
         ]
         .into_iter()
         .filter(|(_, n)| *n > 0)
@@ -79,10 +82,15 @@ impl Ui {
             a.terminals = self.core.sessions().iter().filter(|s| s.state() == State::Ready).count();
         }
         // Each pane says for itself whether closing it asks, and with that, what the person chose for it.
+        a.scripts = self.scripts_running();
         for c in self.contents_open() {
             match c.closing(self) {
                 Closing::Free => continue,
                 Closing::Unsaved { .. } if !unsaved => continue,
+                // A script that runs is counted as that, above.
+                Closing::Ask { .. } if self.document(c.id()).is_some_and(|d| d.busy_script().is_some()) => {
+                    continue;
+                }
                 Closing::Unsaved { .. } | Closing::Ask { .. } => {}
             }
             if c.kind() == crate::desk::KIND && !c.dirty() {
@@ -256,8 +264,16 @@ mod tests {
 
     #[test]
     fn each_kind_is_named_with_its_count_in_order() {
-        let a =
-            Activity { terminals: 2, desktops: 0, documents: 1, transfers: 3, lost: 0, edits: 4, runs: 5 };
+        let a = Activity {
+            terminals: 2,
+            desktops: 0,
+            documents: 1,
+            transfers: 3,
+            lost: 0,
+            edits: 4,
+            runs: 5,
+            scripts: 0,
+        };
         assert!(!a.is_empty());
         assert_eq!(
             a.parts(),

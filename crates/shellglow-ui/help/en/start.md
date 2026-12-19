@@ -23,6 +23,7 @@ With Shellglow you can:
 - browse and copy files between your computer and a server;
 - open tunnels to reach services that are only visible from the far side (**Forwarding**);
 - keep commands you use often as **Snippets**, and record macros;
+- write **Scripts** that work across many hosts and report what they found;
 - make and manage SSH keys, keep logs, use network tools and run small servers on this computer;
 - let AI programs help you, but only with your permission.
 
@@ -38,7 +39,7 @@ The Shellglow window has three parts.
 
 #### The rail
 
-Down the left side is the rail, with one entry for each page: **Hosts**, **Terminals**, **Files**, **Forwarding**, **Snippets**, **Keys**, **Logs**, **Tools** and **Local servers**. At the bottom are **AI access** and **Settings**. The number beside **Terminals** says how many terminals are open.
+Down the left side is the rail, with one entry for each page: **Hosts**, **Terminals**, **Files**, **Forwarding**, **Snippets**, **Scripts**, **Keys**, **Logs**, **Tools** and **Local servers**. At the bottom are **AI access** and **Settings**. The number beside **Terminals** says how many terminals are open.
 
 Click the Shellglow logo at the top to fold the rail down to its icons, and click it again to bring the words back. On a narrow window the rail folds by itself. When it is unfolded, your saved **Workspaces** are listed in it too (see [Workspaces](#start-workspaces)).
 
@@ -63,6 +64,7 @@ Start typing, and the palette lists what matches:
 - your hosts, so you can connect to one at once;
 - pages of Shellglow, such as **Settings** or **Keys**;
 - your snippets;
+- your scripts, once the Scripts page has listed them;
 - the tools, by name, such as **Port scan** or **Compare files**;
 - things to do, such as opening a new tab, **Type into all panes**, **Record output**, exporting hosts or opening this help.
 

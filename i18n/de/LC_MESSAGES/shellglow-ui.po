@@ -4561,8 +4561,8 @@ msgid "Snippets"
 msgstr "Snippets"
 
 msgctxt "SnippetsPage"
-msgid "Scripts and macros you run often."
-msgstr "Skripte und Makros, die Sie oft ausführen."
+msgid "Commands and macros you run often."
+msgstr "Befehle und Makros, die Sie oft ausführen."
 
 msgctxt "SnippetsPage"
 msgid "Search"
@@ -10780,3 +10780,739 @@ msgid "{n} document has changes that aren't saved. Unlock to save them, or selec
 msgid_plural "{n} documents have changes that aren't saved. Unlock to save them, or select Quit Shellglow again to lose them."
 msgstr[0] "{n} Dokument hat ungespeicherte Änderungen. Entsperren Sie, um sie zu speichern, oder wählen Sie erneut Shellglow beenden, um sie zu verwerfen."
 msgstr[1] "{n} Dokumente haben ungespeicherte Änderungen. Entsperren Sie, um sie zu speichern, oder wählen Sie erneut Shellglow beenden, um sie zu verwerfen."
+
+msgctxt "Words"
+msgid "Scripts are turned off, so they can't be opened or run"
+msgstr "Skripte sind ausgeschaltet und lassen sich weder öffnen noch ausführen"
+
+msgctxt "Words"
+msgid "Changing scripts is turned off"
+msgstr "Das Ändern von Skripten ist ausgeschaltet"
+
+msgctxt "Words"
+msgid "Importing scripts is turned off"
+msgstr "Das Importieren von Skripten ist ausgeschaltet"
+
+msgctxt "Words"
+msgid "Exporting scripts is turned off"
+msgstr "Das Exportieren von Skripten ist ausgeschaltet"
+
+msgctxt "Words"
+msgid "Scripts"
+msgstr "Skripte"
+
+msgctxt "Words"
+msgid "{n} script still running"
+msgid_plural "{n} scripts still running"
+msgstr[0] "{n} Skript, das noch läuft"
+msgstr[1] "{n} Skripte, die noch laufen"
+
+msgctxt "App"
+msgid "Scripts"
+msgstr "Skripte"
+
+msgctxt "KeyWords"
+msgid "Run script"
+msgstr "Skript ausführen"
+
+msgctxt "KeyWords"
+msgid "Runs the script in the tab, as the editor has it now."
+msgstr "Führt das Skript im Tab aus, so wie es gerade im Editor steht."
+
+msgctxt "KeyWords"
+msgid "Stop script"
+msgstr "Skript stoppen"
+
+msgctxt "KeyWords"
+msgid "Stops the script that runs in the tab."
+msgstr "Stoppt das Skript, das im Tab läuft."
+
+msgctxt "NavWords"
+msgid "Scripts"
+msgstr "Skripte"
+
+msgctxt "NavWords"
+msgid "Lua scripts: what they may reach, how long they may run, and what is kept of their runs."
+msgstr "Lua-Skripte: was sie erreichen dürfen, wie lange sie laufen dürfen und was von ihren Ausführungen aufbewahrt wird."
+
+msgctxt "ScriptsPage"
+msgid "Scripts"
+msgstr "Skripte"
+
+msgctxt "ScriptsPage"
+msgid "Lua scripts for work across hosts."
+msgstr "Lua-Skripte für Aufgaben auf mehreren Hosts."
+
+msgctxt "ScriptsPage"
+msgid "Search"
+msgstr "Suchen"
+
+msgctxt "ScriptsPage"
+msgid "Stop all"
+msgstr "Alle stoppen"
+
+msgctxt "ScriptsPage"
+msgid "Guide"
+msgstr "Anleitung"
+
+msgctxt "ScriptsPage"
+msgid "Import"
+msgstr "Importieren"
+
+msgctxt "ScriptsPage"
+msgid "New script"
+msgstr "Neues Skript"
+
+msgctxt "ScriptsPage"
+msgid "A script asks before it acts and shows what it did. For one command use a snippet; a macro replays what you typed."
+msgstr "Ein Skript fragt, bevor es handelt, und zeigt, was es getan hat. Für einen einzelnen Befehl nehmen Sie ein Snippet; ein Makro tippt erneut, was Sie getippt haben."
+
+msgctxt "ScriptsPage"
+msgid "No script matches"
+msgstr "Kein Skript passt"
+
+msgctxt "ScriptsPage"
+msgid "No scripts yet"
+msgstr "Noch keine Skripte"
+
+msgctxt "ScriptsPage"
+msgid "A script is a .lua file. Start from an example, or write your own."
+msgstr "Ein Skript ist eine .lua-Datei. Beginnen Sie mit einem Beispiel oder schreiben Sie Ihr eigenes."
+
+msgctxt "ScriptsPage"
+msgid "Running"
+msgstr "Läuft"
+
+msgctxt "ScriptsPage"
+msgid "Show its tab"
+msgstr "Seinen Tab anzeigen"
+
+msgctxt "ScriptsPage"
+msgid "Run"
+msgstr "Ausführen"
+
+msgctxt "ScriptsPage"
+msgid "Rename"
+msgstr "Umbenennen"
+
+msgctxt "ScriptsPage"
+msgid "Save as my own script"
+msgstr "Als eigenes Skript speichern"
+
+msgctxt "ScriptsPage"
+msgid "Duplicate"
+msgstr "Duplizieren"
+
+msgctxt "ScriptsPage"
+msgid "Export"
+msgstr "Exportieren"
+
+msgctxt "ScriptsPage"
+msgid "Remove"
+msgstr "Entfernen"
+
+msgctxt "PlainWords"
+msgid "Changing scripts is turned off"
+msgstr "Das Ändern von Skripten ist ausgeschaltet"
+
+msgctxt "PlainWords"
+msgid "A script is saved as UTF-8 text"
+msgstr "Ein Skript wird als UTF-8-Text gespeichert"
+
+msgctxt "ScriptWords"
+msgid "The scripts folder couldn't be read. {}"
+msgstr "Der Skriptordner konnte nicht gelesen werden. {}"
+
+msgctxt "ScriptWords"
+msgid "Getting started"
+msgstr "Erste Schritte"
+
+msgctxt "ScriptWords"
+msgid "Examples"
+msgstr "Beispiele"
+
+msgctxt "ScriptWords"
+msgid "Your scripts"
+msgstr "Ihre Skripte"
+
+msgctxt "ScriptWords"
+msgid "Your scripts: {}"
+msgstr "Ihre Skripte: {}"
+
+msgctxt "ScriptWords"
+msgid "Imported"
+msgstr "Importiert"
+
+msgctxt "ScriptWords"
+msgid "Found in the scripts folder"
+msgstr "Im Skriptordner gefunden"
+
+msgctxt "ScriptWords"
+msgid "Not changed. {}"
+msgstr "Nicht geändert. {}"
+
+msgctxt "ScriptWords"
+msgid "That script is no longer there."
+msgstr "Dieses Skript gibt es nicht mehr."
+
+msgctxt "ScriptWords"
+msgid "That can't be used. {}"
+msgstr "Das kann nicht verwendet werden. {}"
+
+msgctxt "ScriptWords"
+msgid "Name"
+msgstr "Name"
+
+msgctxt "ScriptWords"
+msgid "New script"
+msgstr "Neues Skript"
+
+msgctxt "ScriptWords"
+msgid "Start from"
+msgstr "Vorlage"
+
+msgctxt "ScriptWords"
+msgid "An empty script"
+msgstr "Ein leeres Skript"
+
+msgctxt "ScriptWords"
+msgid "Run a command on the chosen hosts"
+msgstr "Einen Befehl auf den gewählten Hosts ausführen"
+
+msgctxt "ScriptWords"
+msgid "Give it a name."
+msgstr "Geben Sie ihm einen Namen."
+
+msgctxt "ScriptWords"
+msgid "It is kept as a .lua file in your scripts folder."
+msgstr "Es wird als .lua-Datei in Ihrem Skriptordner gespeichert."
+
+msgctxt "ScriptWords"
+msgid "Create"
+msgstr "Erstellen"
+
+msgctxt "ScriptWords"
+msgid "Cancel"
+msgstr "Abbrechen"
+
+msgctxt "ScriptWords"
+msgid "Rename {}"
+msgstr "{} umbenennen"
+
+msgctxt "ScriptWords"
+msgid "Its file is renamed too."
+msgstr "Seine Datei wird ebenfalls umbenannt."
+
+msgctxt "ScriptWords"
+msgid "Rename"
+msgstr "Umbenennen"
+
+msgctxt "ScriptWords"
+msgid "Duplicate {}"
+msgstr "{} duplizieren"
+
+msgctxt "ScriptWords"
+msgid "The copy is yours to change."
+msgstr "Die Kopie gehört Ihnen und kann geändert werden."
+
+msgctxt "ScriptWords"
+msgid "Copy of {}"
+msgstr "Kopie von {}"
+
+msgctxt "ScriptWords"
+msgid "Duplicate"
+msgstr "Duplizieren"
+
+msgctxt "ScriptWords"
+msgid "Save your changes to {} first."
+msgstr "Speichern Sie zuerst Ihre Änderungen an {}."
+
+msgctxt "ScriptWords"
+msgid "{} is running. Stop it first."
+msgstr "{} läuft. Stoppen Sie es zuerst."
+
+msgctxt "ScriptWords"
+msgid "Remove {}?"
+msgstr "{} entfernen?"
+
+msgctxt "ScriptWords"
+msgid "Its file is deleted from your scripts folder."
+msgstr "Seine Datei wird aus Ihrem Skriptordner gelöscht."
+
+msgctxt "ScriptWords"
+msgid "Remove"
+msgstr "Entfernen"
+
+msgctxt "ScriptWords"
+msgid "Imported {}. It asks before it does anything the first time it runs."
+msgstr "{} importiert. Bei der ersten Ausführung fragt es, bevor es etwas tut."
+
+msgctxt "ScriptWords"
+msgid "There is a script named {} already"
+msgstr "Es gibt bereits ein Skript namens {}"
+
+msgctxt "ScriptWords"
+msgid "Keep both, and the one you import gets a new name."
+msgstr "Behalten Sie beide, und das importierte erhält einen neuen Namen."
+
+msgctxt "ScriptWords"
+msgid "Keep both"
+msgstr "Beide behalten"
+
+msgctxt "ScriptWords"
+msgid "Saved to {}"
+msgstr "Gespeichert unter {}"
+
+msgctxt "ScriptWords"
+msgid "Save as a new script"
+msgstr "Als neues Skript speichern"
+
+msgctxt "ScriptWords"
+msgid "It is kept in your scripts folder, with what is in the editor now."
+msgstr "Es wird in Ihrem Skriptordner gespeichert, mit dem, was jetzt im Editor steht."
+
+msgctxt "ScriptWords"
+msgid "Save"
+msgstr "Speichern"
+
+msgctxt "ScriptWords"
+msgid "Script"
+msgstr "Skript"
+
+msgctxt "ScriptWords"
+msgid "Checking"
+msgstr "Wird geprüft"
+
+msgctxt "ScriptWords"
+msgid "Not run"
+msgstr "Nicht ausgeführt"
+
+msgctxt "ScriptWords"
+msgid "Line {}: "
+msgstr "Zeile {}: "
+
+msgctxt "ScriptWords"
+msgid "Not run: {n} problem to fix first"
+msgid_plural "Not run: {n} problems to fix first"
+msgstr[0] "Nicht ausgeführt: Zuerst ist {n} Problem zu beheben"
+msgstr[1] "Nicht ausgeführt: Zuerst sind {n} Probleme zu beheben"
+
+msgctxt "ScriptWords"
+msgid "Choose at least one host."
+msgstr "Wählen Sie mindestens einen Host."
+
+msgctxt "ScriptWords"
+msgid "Run {}"
+msgstr "{} ausführen"
+
+msgctxt "ScriptWords"
+msgid "Choose the hosts it runs on. It reaches no other."
+msgstr "Wählen Sie die Hosts, auf denen es läuft. Andere erreicht es nicht."
+
+msgctxt "ScriptWords"
+msgid "It runs with these values."
+msgstr "Es läuft mit diesen Werten."
+
+msgctxt "ScriptWords"
+msgid "Run"
+msgstr "Ausführen"
+
+msgctxt "ScriptWords"
+msgid "Starting"
+msgstr "Wird gestartet"
+
+msgctxt "ScriptWords"
+msgid "Stopping"
+msgstr "Wird gestoppt"
+
+msgctxt "ScriptWords"
+msgid "Running"
+msgstr "Läuft"
+
+msgctxt "ScriptWords"
+msgid "Waiting for other scripts to finish"
+msgstr "Wartet, bis andere Skripte fertig sind"
+
+msgctxt "ScriptWords"
+msgid "Waiting for your answer"
+msgstr "Wartet auf Ihre Antwort"
+
+msgctxt "ScriptWords"
+msgid "{} of {}"
+msgstr "{} von {}"
+
+msgctxt "ScriptWords"
+msgid "{n} more row. Save the table to see all of it."
+msgid_plural "{n} more rows. Save the table to see all of them."
+msgstr[0] "{n} weitere Zeile. Speichern Sie die Tabelle, um alles zu sehen."
+msgstr[1] "{n} weitere Zeilen. Speichern Sie die Tabelle, um alle zu sehen."
+
+msgctxt "ScriptWords"
+msgid "{}: {}"
+msgstr "{}: {}"
+
+msgctxt "ScriptWords"
+msgid "Error: "
+msgstr "Fehler: "
+
+msgctxt "ScriptWords"
+msgid "Warning: "
+msgstr "Warnung: "
+
+msgctxt "ScriptWords"
+msgid "Debug: "
+msgstr "Debug: "
+
+msgctxt "ScriptWords"
+msgid "Some lines came too fast to show."
+msgstr "Einige Zeilen kamen zu schnell, um sie anzuzeigen."
+
+msgctxt "ScriptWords"
+msgid "{n} line was left out: the script wrote more than is kept."
+msgid_plural "{n} lines were left out: the script wrote more than is kept."
+msgstr[0] "{n} Zeile wurde ausgelassen: Das Skript hat mehr geschrieben, als aufbewahrt wird."
+msgstr[1] "{n} Zeilen wurden ausgelassen: Das Skript hat mehr geschrieben, als aufbewahrt wird."
+
+msgctxt "ScriptWords"
+msgid "Result: {}"
+msgstr "Ergebnis: {}"
+
+msgctxt "ScriptWords"
+msgid "Done in {}"
+msgstr "Fertig nach {}"
+
+msgctxt "ScriptWords"
+msgid "Stopped after {}"
+msgstr "Gestoppt nach {}"
+
+msgctxt "ScriptWords"
+msgid "Stopped: it ran longer than allowed ({})"
+msgstr "Gestoppt: Es lief länger als erlaubt ({})"
+
+msgctxt "ScriptWords"
+msgid "Not run: it isn't allowed here"
+msgstr "Nicht ausgeführt: Es ist hier nicht erlaubt"
+
+msgctxt "ScriptWords"
+msgid "Failed after {}"
+msgstr "Fehlgeschlagen nach {}"
+
+msgctxt "ScriptWords"
+msgid "The script has a mistake: {}"
+msgstr "Das Skript enthält einen Fehler: {}"
+
+msgctxt "ScriptWords"
+msgid "The script stopped at an error: {}"
+msgstr "Das Skript endete mit einem Fehler: {}"
+
+msgctxt "ScriptWords"
+msgid "A value isn't right: {}"
+msgstr "Ein Wert stimmt nicht: {}"
+
+msgctxt "ScriptWords"
+msgid "It wasn't allowed to do that: {}"
+msgstr "Das durfte es nicht tun: {}"
+
+msgctxt "ScriptWords"
+msgid "It isn't allowed here: {}"
+msgstr "Es ist hier nicht erlaubt: {}"
+
+msgctxt "ScriptWords"
+msgid "It was stopped: {}"
+msgstr "Es wurde gestoppt: {}"
+
+msgctxt "ScriptWords"
+msgid "It ran longer than allowed: {}"
+msgstr "Es lief länger als erlaubt: {}"
+
+msgctxt "ScriptWords"
+msgid "Shellglow is locked. Unlock it, then run the script again."
+msgstr "Shellglow ist gesperrt. Entsperren Sie es und führen Sie das Skript dann erneut aus."
+
+msgctxt "ScriptWords"
+msgid "That can't be done on this computer: {}"
+msgstr "Das geht auf diesem Computer nicht: {}"
+
+msgctxt "ScriptWords"
+msgid "Something went wrong in Shellglow, not in the script: {}"
+msgstr "In Shellglow ist ein Fehler aufgetreten, nicht im Skript: {}"
+
+msgctxt "ScriptWords"
+msgid "It reached a limit: {}"
+msgstr "Es hat eine Grenze erreicht: {}"
+
+msgctxt "ScriptWords"
+msgid "{} ({})"
+msgstr "{} ({})"
+
+msgctxt "ScriptWords"
+msgid "The last run showed no table."
+msgstr "Die letzte Ausführung hat keine Tabelle gezeigt."
+
+msgctxt "ScriptWords"
+msgid "See the names and addresses of your hosts"
+msgstr "Die Namen und Adressen Ihrer Hosts sehen"
+
+msgctxt "ScriptWords"
+msgid "See your host groups"
+msgstr "Ihre Hostgruppen sehen"
+
+msgctxt "ScriptWords"
+msgid "Open its own connections to the hosts below"
+msgstr "Eigene Verbindungen zu den unten genannten Hosts öffnen"
+
+msgctxt "ScriptWords"
+msgid "Run any command on the hosts below, with your account there"
+msgstr "Beliebige Befehle auf den unten genannten Hosts ausführen, mit Ihrem dortigen Konto"
+
+msgctxt "ScriptWords"
+msgid "Type into the terminals below"
+msgstr "In die unten genannten Terminals tippen"
+
+msgctxt "ScriptWords"
+msgid "Read what the terminals below show"
+msgstr "Lesen, was die unten genannten Terminals anzeigen"
+
+msgctxt "ScriptWords"
+msgid "Read files on the hosts below"
+msgstr "Dateien auf den unten genannten Hosts lesen"
+
+msgctxt "ScriptWords"
+msgid "Create, change and rename files on the hosts below"
+msgstr "Dateien auf den unten genannten Hosts erstellen, ändern und umbenennen"
+
+msgctxt "ScriptWords"
+msgid "Read files in the folders below on this computer"
+msgstr "Dateien in den unten genannten Ordnern auf diesem Computer lesen"
+
+msgctxt "ScriptWords"
+msgid "Create and change files in the folders below on this computer"
+msgstr "Dateien in den unten genannten Ordnern auf diesem Computer erstellen und ändern"
+
+msgctxt "ScriptWords"
+msgid "Send files from the folders below to the hosts below"
+msgstr "Dateien aus den unten genannten Ordnern an die unten genannten Hosts senden"
+
+msgctxt "ScriptWords"
+msgid "Fetch files from the hosts below into the folders below"
+msgstr "Dateien von den unten genannten Hosts in die unten genannten Ordner holen"
+
+msgctxt "ScriptWords"
+msgid "Save its reports to a file"
+msgstr "Seine Berichte in einer Datei speichern"
+
+msgctxt "ScriptWords"
+msgid "Show notifications"
+msgstr "Benachrichtigungen anzeigen"
+
+msgctxt "ScriptWords"
+msgid "Set itself to run later"
+msgstr "Sich selbst für eine spätere Ausführung einplanen"
+
+msgctxt "ScriptWords"
+msgid "It asks to:"
+msgstr "Es möchte:"
+
+msgctxt "ScriptWords"
+msgid "It can run without this."
+msgstr "Es kann auch ohne dies laufen."
+
+msgctxt "ScriptWords"
+msgid "Hosts: {}"
+msgstr "Hosts: {}"
+
+msgctxt "ScriptWords"
+msgid "Terminals: {}"
+msgstr "Terminals: {}"
+
+msgctxt "ScriptWords"
+msgid "Reads in: {}"
+msgstr "Liest in: {}"
+
+msgctxt "ScriptWords"
+msgid "Writes in: {}"
+msgstr "Schreibt in: {}"
+
+msgctxt "ScriptWords"
+msgid "Signed by {}"
+msgstr "Signiert von {}"
+
+msgctxt "ScriptWords"
+msgid "Version {}, fingerprint {}"
+msgstr "Version {}, Fingerabdruck {}"
+
+msgctxt "ScriptWords"
+msgid "Fingerprint {}"
+msgstr "Fingerabdruck {}"
+
+msgctxt "ScriptWords"
+msgid "Let {} run?"
+msgstr "{} ausführen lassen?"
+
+msgctxt "ScriptWords"
+msgid "Nothing has run yet. Shellglow holds it to what is listed here."
+msgstr "Noch ist nichts gelaufen. Shellglow lässt nur zu, was hier aufgeführt ist."
+
+msgctxt "ScriptWords"
+msgid "Allow once"
+msgstr "Einmal erlauben"
+
+msgctxt "ScriptWords"
+msgid "Always allow this version"
+msgstr "Diese Version immer erlauben"
+
+msgctxt "ScriptWords"
+msgid "Don't allow"
+msgstr "Nicht erlauben"
+
+msgctxt "ScriptWords"
+msgid "{} asks"
+msgstr "{} fragt"
+
+msgctxt "ScriptWords"
+msgid "The script waits for your answer. Don't type passwords here: it can read what you answer."
+msgstr "Das Skript wartet auf Ihre Antwort. Geben Sie hier keine Passwörter ein: Es kann lesen, was Sie antworten."
+
+msgctxt "ScriptWords"
+msgid "Answer"
+msgstr "Antworten"
+
+msgctxt "ScriptWords"
+msgid "Yes"
+msgstr "Ja"
+
+msgctxt "ScriptWords"
+msgid "No"
+msgstr "Nein"
+
+msgctxt "ScriptWords"
+msgid "Type a number."
+msgstr "Geben Sie eine Zahl ein."
+
+msgctxt "ScriptWords"
+msgid "On: {}"
+msgstr "Betrifft: {}"
+
+msgctxt "ScriptWords"
+msgid "{} wants to go further"
+msgstr "{} möchte mehr tun"
+
+msgctxt "ScriptWords"
+msgid "This wasn't part of what you allowed when it started."
+msgstr "Das gehörte nicht zu dem, was Sie beim Start erlaubt haben."
+
+msgctxt "ScriptWords"
+msgid "Allow for this run"
+msgstr "Für diese Ausführung erlauben"
+
+msgctxt "ScriptWords"
+msgid "Allow this once"
+msgstr "Dieses eine Mal erlauben"
+
+msgctxt "ScriptWords"
+msgid "{} is still running"
+msgstr "{} läuft noch"
+
+msgctxt "ScriptWords"
+msgid "Closing the tab stops it."
+msgstr "Das Schließen des Tabs stoppt es."
+
+msgctxt "ScriptWords"
+msgid "Stop and close"
+msgstr "Stoppen und schließen"
+
+msgctxt "ScriptWords"
+msgid "Run script"
+msgstr "Skript ausführen"
+
+msgctxt "ScriptWords"
+msgid "Stop script"
+msgstr "Skript stoppen"
+
+msgctxt "ScriptWords"
+msgid "Save as my own script"
+msgstr "Als eigenes Skript speichern"
+
+msgctxt "ScriptWords"
+msgid "Save the table as CSV"
+msgstr "Tabelle als CSV speichern"
+
+msgctxt "ScriptWords"
+msgid "Add to my scripts"
+msgstr "Zu meinen Skripten hinzufügen"
+
+msgctxt "ScriptWords"
+msgid "Import a script"
+msgstr "Skript importieren"
+
+msgctxt "ScriptWords"
+msgid "Stop all scripts"
+msgstr "Alle Skripte stoppen"
+
+msgctxt "ScriptWords"
+msgid "Scripting guide"
+msgstr "Anleitung für Skripte"
+
+msgctxt "ScriptWords"
+msgid "Open the scripts folder"
+msgstr "Skriptordner öffnen"
+
+msgctxt "SettingWords"
+msgid "Scripting"
+msgstr "Skripte"
+
+msgctxt "SettingWords"
+msgid "Allow lasting approvals"
+msgstr "Dauerhafte Genehmigungen erlauben"
+
+msgctxt "SettingWords"
+msgid "Lets you approve one exact version of a script for good. Turned off, every run that needs a permission asks."
+msgstr "Erlaubt es, genau eine Version eines Skripts dauerhaft zu genehmigen. Ausgeschaltet fragt jede Ausführung nach, die eine Berechtigung braucht."
+
+msgctxt "SettingWords"
+msgid "Run scripts in a separate process"
+msgstr "Skripte in einem eigenen Prozess ausführen"
+
+msgctxt "SettingWords"
+msgid "Runs every script in a process of its own, which Shellglow can end at any time. Scripts you import run that way whatever this says. Where Shellglow has no such process, scripts then don't run."
+msgstr "Führt jedes Skript in einem eigenen Prozess aus, den Shellglow jederzeit beenden kann. Importierte Skripte laufen immer so, unabhängig von dieser Einstellung. Wo Shellglow keinen solchen Prozess hat, laufen Skripte dann nicht."
+
+msgctxt "SettingWords"
+msgid "Longest script run"
+msgstr "Längste Laufzeit eines Skripts"
+
+msgctxt "SettingWords"
+msgid "How long a script may run, in seconds, before it is stopped."
+msgstr "Wie lange ein Skript laufen darf, in Sekunden, bevor es gestoppt wird."
+
+msgctxt "SettingWords"
+msgid "Most memory for a script"
+msgstr "Speichergrenze für ein Skript"
+
+msgctxt "SettingWords"
+msgid "How much memory one script may use, in megabytes."
+msgstr "Wie viel Speicher ein Skript belegen darf, in Megabyte."
+
+msgctxt "SettingWords"
+msgid "Most hosts for a script"
+msgstr "Höchstzahl der Hosts für ein Skript"
+
+msgctxt "SettingWords"
+msgid "How many hosts one run of a script may reach."
+msgstr "Wie viele Hosts eine Ausführung eines Skripts erreichen darf."
+
+msgctxt "SettingWords"
+msgid "Most output from a script"
+msgstr "Ausgabegrenze für ein Skript"
+
+msgctxt "SettingWords"
+msgid "How much a script may write to its output, in kilobytes, before it is stopped."
+msgstr "Wie viel ein Skript in seine Ausgabe schreiben darf, in Kilobyte, bevor es gestoppt wird."
+
+msgctxt "SettingWords"
+msgid "Keep script history"
+msgstr "Skriptverlauf aufbewahren"
+
+msgctxt "SettingWords"
+msgid "How many days the list of finished runs is kept. It holds no output. 0 keeps none."
+msgstr "Wie viele Tage die Liste der beendeten Ausführungen aufbewahrt wird. Sie enthält keine Ausgabe. 0 behält keine."
