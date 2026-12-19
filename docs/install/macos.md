@@ -112,8 +112,13 @@ That leaves your data, in case you install it again. To remove it as well:
 | Hosts, settings, logs and the vault | `~/Library/Application Support/Shellglow` |
 | What Shellglow's processes share while they run | `~/Library/Caches/Shellglow` |
 | The vault's tie to your account | **Keychain Access**, login keychain: **Shellglow vault binding** |
+| A **Terminal log folder** you chose, if any | wherever you chose it |
+| A profile folder you chose with `--profile` or `SHELLGLOW_PROFILE`, if any | wherever you chose it |
 
-Deleting the vault deletes the passwords in it for good. Keep your recovery code if you may want them back.
+The complete list is in [PRIVACY.md](../../PRIVACY.md).
+
+Deleting the vault deletes the passwords in it for good: the recovery code can't bring back a file that's gone.
+To be able to get them back, first copy **vault.sgv** somewhere safe, and keep its recovery code as well.
 
 ## What isn't on macOS yet
 

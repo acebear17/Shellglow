@@ -165,7 +165,7 @@ Shellglow prüft den Tresor, bevor es nach irgendetwas fragt. Wenn etwas nicht s
 - **Die Tresordatei kann nicht gelesen werden**: Sie wurde verändert oder beschädigt. Es werden dieselben zwei Möglichkeiten angeboten.
 - **Dieser Tresor wurde von einem neueren Shellglow erstellt**: Aktualisieren Sie Shellglow, um ihn zu öffnen.
 - **Der Tresor konnte nicht geprüft werden**: Unter Linux ist Ihr Schlüsselbund vielleicht noch gesperrt; unter Windows konnte das System gerade nicht antworten. Entsperren Sie den Schlüsselbund und geben Sie dann das Master-Passwort ein oder klicken Sie unter **Einstellungen**, **Tresor** auf **Erneut versuchen**.
-- Unter macOS bedeutet dieselbe Meldung, dass der Anmelde-Schlüsselbund Shellglow nicht zugelassen hat, zum Beispiel nach **Ablehnen**. Beenden Sie Shellglow, öffnen Sie es erneut und wählen Sie **Immer erlauben**, wenn macOS fragt.
+- Unter macOS kann dieselbe Meldung bedeuten, dass der Anmelde-Schlüsselbund Shellglow nicht zugelassen hat, zum Beispiel nach **Ablehnen**: Beenden Sie Shellglow, öffnen Sie es erneut und wählen Sie **Immer erlauben**, wenn macOS fragt. Auf jedem System kann sie auch bedeuten, dass die Tresordatei nicht gelesen werden konnte, etwa weil sich die Berechtigungen ihres Ordners geändert haben; dann hilft erneutes Öffnen nicht, und Sie sollten prüfen, ob Ihr Konto **vault.sgv** lesen darf.
 - **Die Datei des Tresors ist verschwunden**, während Shellglow gesperrt war: Legen Sie sie zurück und geben Sie dann das Master-Passwort ein, oder verwenden Sie den Wiederherstellungscode.
 
 Bleibt das Problem bestehen, siehe [Fehlerbehebung](#trouble).

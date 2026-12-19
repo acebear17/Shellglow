@@ -140,7 +140,7 @@ sha256sum --ignore-missing -c SHA256SUMS
 
 On a Mac, check your disk image with `grep -- '-macos-arm64.dmg' SHA256SUMS | shasum -a 256 -c` (or `-macos-x86_64.dmg`).
 
-The built-in updater performs both checks automatically when it downloads an update. On a Mac it only tells you about a new version, and you download it yourself. For releases after 0.1.0, you can also verify build provenance with `gh attestation verify <file> --repo acebear17/Shellglow`.
+The built-in updater performs both checks automatically when it downloads an update. On a Mac it downloads and checks the new disk image too; you then drag the new Shellglow onto **Applications** yourself. For releases after 0.1.0, you can also verify build provenance with `gh attestation verify <file> --repo acebear17/Shellglow`.
 
 To uninstall, open Windows **Settings > Apps > Installed apps**, select **Shellglow**, and choose **Uninstall**. On a Mac, move **Shellglow** from **Applications** to the Bin.
 

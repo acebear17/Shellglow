@@ -7133,3 +7133,41 @@ fn command_is_never_typed_into_a_session_and_the_terminal_s_ctrl_makes_control_c
     let want: &[u8] = if crate::keys::MAC { "é".as_bytes() } else { "\x1bé".as_bytes() };
     assert_eq!(sent_to(&mut end), want);
 }
+
+#[test]
+fn command_c_copies_only_while_copy_keeps_the_keys_it_ships_with() {
+    let w = world();
+    let ui = &w.ui;
+    let (l, _end) = shellglow_core::session::link();
+    let s = {
+        let _in = w._rt.enter();
+        ui.core.open_link("t", l, (40, 6))
+    };
+    ui.show_session(&s);
+    assert!(ui.key(&s.id, "c", false, false, false, true), "Command+C copies, as everywhere on a Mac");
+    let other = shellglow_core::shortcuts::Chord::parse("Ctrl+Shift+B").unwrap();
+    ui.core.change_shortcuts(|k| k.set("terminal.copy", other, false)).unwrap();
+    assert!(!ui.key(&s.id, "c", false, false, false, true), "moved elsewhere, Copy is only where it was put");
+}
+
+#[test]
+fn the_app_menu_leaves_a_sheet_being_typed_in_where_it_is() {
+    let w = world();
+    let ui = &w.ui;
+    press(ui, "New host");
+    let a = ui.api();
+    let page = a.get_page();
+    let mut f = a.get_form();
+    f.password = "typed".into();
+    a.set_form(f);
+    for item in ["settings", "about"] {
+        ui.app_menu(item);
+        assert!(a.get_sheet_open(), "{item} left the sheet open");
+        assert_eq!(a.get_page(), page, "{item} stayed on the page");
+        assert_eq!(a.get_form().password, "typed", "{item} kept what was typed");
+    }
+    // With nothing over the window, Settings goes to its page.
+    ui.close_sheet();
+    ui.app_menu("settings");
+    assert_eq!(a.get_page(), "settings");
+}

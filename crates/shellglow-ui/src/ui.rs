@@ -908,11 +908,13 @@ impl Ui {
         }
     }
     /// An item of the macOS app menu (ADR 0067). Quit is the tray's, so Command-Q asks first when something would
-    /// be lost, and the lock screen's rule holds. About and Settings bring up the main window; locked, only the lock.
+    /// be lost, and the lock screen's rule holds. About and Settings bring up the main window, and go to their page
+    /// only as its own keys would: not while locked, nor while a dialog or sheet covers it, whose work would be lost.
     pub fn app_menu(self: &Rc<Self>, what: &str) {
+        let covered = self.app.global::<Api>().get_covered();
         match what {
             "quit" => self.tray_do("quit"),
-            "about" | "settings" if !self.is_locked() => {
+            "about" | "settings" if !self.is_locked() && !covered => {
                 self.tray_do("show");
                 self.in_main(|| match what {
                     "about" => self.open_settings("about"),

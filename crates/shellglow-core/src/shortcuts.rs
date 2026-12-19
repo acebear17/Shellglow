@@ -249,9 +249,13 @@ impl Chord {
 
     /// Whether programs in a terminal rely on it (shells' line editing in emacs and vi modes, readline, job
     /// control, flow control, full-screen programs' keys): bound to an action, it no longer reaches them.
-    /// The list is ADR 0033 §5.
+    /// The list is ADR 0033 §5. On a Mac, Ctrl here is Command (the toolkit gives Command as Ctrl and Control as
+    /// Meta), and no program in a terminal gets Command keys: those are always the app's (ADR 0067).
     #[must_use]
     pub fn reaches_programs(&self) -> bool {
+        if cfg!(target_os = "macos") && self.ctrl {
+            return false;
+        }
         match self.key {
             // Ctrl+T (transpose) and Ctrl+Space (set mark) are left out: Shellglow uses them for a new tab and
             // for suggestions, as it always has. Ctrl+I, J and M are Tab and Enter.

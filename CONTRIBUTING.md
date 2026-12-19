@@ -93,7 +93,7 @@ Also check that:
 - new words are in `i18n/shellglow-ui.pot` (CI regenerates it with `slint-tr-extractor` and fails if it differs);
 - a change to what the app does is described in the manual under `crates/shellglow-ui/help/`.
 
-To make the Mac app on a Mac, after `cargo build --locked --release`: `cargo install --locked resvg@0.49.0` once, then `sh packaging/macos/bundle.sh`, `sh packaging/macos/dmg.sh`, and `sh packaging/macos/check.sh dist/Shellglow-<version>-macos-<arch>.dmg <arch>`. `macos.yml` does the same in CI.
+To make the Mac app on a Mac, after `cargo build --locked --release`: `cargo install --locked resvg@0.49.0` once, then `sh packaging/macos/bundle.sh`, `sh packaging/macos/dmg.sh`, and `sh packaging/macos/check.sh dist/Shellglow-<version>-macos-<arch>.dmg <arch>`. `check.sh` asks Shellglow to quit by its name, so it refuses to run while another Shellglow is open: run it where yours is quit, or in another account. `macos.yml` does the same in CI.
 
 The budgets matter when a change can affect speed or memory. What each kind of change needs is in [the engineering standards](docs/dev/engineering-standards.md#2-definition-of-done).
 

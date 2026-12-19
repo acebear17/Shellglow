@@ -10,7 +10,7 @@ Quelques points à savoir :
 - Le menu du clic droit d'un terminal, la palette de commandes et les info-bulles des boutons affichent les touches de chaque action telles qu'elles sont actuellement.
 - Les touches qui permettent de se déplacer dans une boîte de dialogue ou une liste (**Tab**, les flèches, **Entrée**, **Échap**, **Espace**) sont les mêmes que dans les autres programmes et ne peuvent pas être modifiées.
 - Sous Linux, la touche Windows s'appelle **Super**. Les combinaisons avec elle, et les autres touches que le système se réserve, ne peuvent pas être des raccourcis (voir [Paramètres › Raccourcis clavier](#settings-keyboard-shortcuts)).
-- Sur un Mac, **Commande** (⌘) remplace **Ctrl** dans chaque raccourci, et les touches sont affichées avec les symboles du Mac, comme **⌘K**. Dans un terminal, **Contrôle** (⌃) reste au terminal, et **⌘C** et **⌘V** copient et collent.
+- Sur un Mac, **Commande** (⌘) remplace **Ctrl** dans chaque raccourci, et les touches sont affichées avec les symboles du Mac, comme **⌘K**. Dans un terminal, **Contrôle** (⌃) reste au terminal, et **⌘C** et **⌘V** copient et collent, sauf si vous donnez d'autres touches à Copier ou à Coller.
 
 @index: raccourcis clavier; raccourcis; touches de raccourci; touches; clavier; modifier les raccourcis; touches pour le terminal
 

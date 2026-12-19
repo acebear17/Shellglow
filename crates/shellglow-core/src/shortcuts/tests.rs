@@ -209,16 +209,19 @@ fn k_the_warning_comes_for_keys_terminal_programs_use() {
         "Ctrl+Left",
     ] {
         let c = s.check("app.lock", keys(text)).unwrap();
-        assert!(c.from_terminal, "{text}");
+        // On a Mac, Ctrl is Command, which programs never get.
+        let mac_command = cfg!(target_os = "macos") && text.starts_with("Ctrl");
+        assert_eq!(c.from_terminal, !mac_command, "{text}");
     }
     for text in ["Ctrl+Shift+C", "Ctrl+Alt+K", "Ctrl+T", "F1", "Alt+1"] {
         assert!(!s.check("app.lock", keys(text)).unwrap().from_terminal, "{text}");
     }
     // Assist's keys act only while a suggestion shows: no warning for them.
     assert!(!s.check("assist.accept", keys("End")).unwrap().from_terminal);
-    // By default the palette's Ctrl+K goes on to a terminal; given on purpose, it is the palette's.
+    // By default the palette's Ctrl+K goes on to a terminal; given on purpose, it is the palette's. On a Mac it is
+    // Command-K, which is always the palette's.
     let palette = action("app.palette").unwrap();
-    assert!(s.leaves_to_terminal(palette, keys("Ctrl+K")));
+    assert_eq!(s.leaves_to_terminal(palette, keys("Ctrl+K")), !cfg!(target_os = "macos"));
     let mut chosen = s.clone();
     chosen.set("app.palette", keys("Ctrl+K"), false).unwrap();
     assert!(!chosen.leaves_to_terminal(palette, keys("Ctrl+K")));

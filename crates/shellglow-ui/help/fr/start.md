@@ -173,6 +173,6 @@ Les terminaux et les bureaux à distance sont mentionnés selon **Confirmer avan
 
 Sous Linux, le bureau doit avoir une zone de notification. KDE Plasma, Cinnamon, Xfce et Ubuntu en ont une ; sur les autres bureaux GNOME, installez et activez l'extension **AppIndicator and KStatusNotifierItem Support**. Sans zone de notification, fermer la fenêtre quitte Shellglow.
 
-Sous macOS, il n'y a pas encore de zone de notification : fermer la fenêtre principale quitte Shellglow, après avoir posé la question pour tout ce qui serait perdu.
+Sous macOS, il n'y a pas encore de zone de notification : fermer la fenêtre principale quitte Shellglow, après avoir posé la question pour tout ce qui serait perdu. Tant que Shellglow est verrouillé et que quelque chose tourne encore, fermer la fenêtre ne fait que la réduire : déverrouillez d'abord Shellglow pour le quitter.
 
 @index: zone de notification; icône de notification; barre d'état système; fermer; quitter; garder en arrière-plan; réduire dans la zone de notification

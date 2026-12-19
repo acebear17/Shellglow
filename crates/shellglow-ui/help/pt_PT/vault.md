@@ -165,7 +165,7 @@ O Shellglow verifica o cofre antes de pedir o que quer que seja. Quando algo est
 - **Não é possível ler o ficheiro do cofre**: foi alterado ou danificado. São oferecidas as mesmas duas escolhas.
 - **Este cofre foi criado por um Shellglow mais recente**: atualize o Shellglow para o abrir.
 - **Não foi possível verificar o cofre**: no Linux, o seu porta-chaves pode ainda estar bloqueado; no Windows, o sistema não conseguiu responder naquele momento. Desbloqueie o porta-chaves e depois escreva a palavra-passe mestra ou prima **Tentar de novo** em **Definições**, **Cofre**.
-- No macOS, a mesma mensagem significa que o porta-chaves de sessão não deixou o Shellglow entrar, por exemplo depois de **Recusar**. Saia do Shellglow, volte a abri-lo e escolha **Permitir sempre** quando o macOS perguntar.
+- No macOS, a mesma mensagem pode significar que o porta-chaves de sessão não deixou o Shellglow entrar, por exemplo depois de **Recusar**: saia do Shellglow, volte a abri-lo e escolha **Permitir sempre** quando o macOS perguntar. Em qualquer sistema, pode também significar que o ficheiro do cofre não pôde ser lido, por exemplo porque as permissões da sua pasta mudaram; nesse caso voltar a abrir não ajuda, por isso verifique se a sua conta pode ler **vault.sgv**.
 - **O ficheiro do cofre desapareceu.** enquanto o Shellglow estava bloqueado: volte a pô-lo no lugar e depois escreva a palavra-passe mestra, ou use o código de recuperação.
 
 Se o problema persistir, consulte [Resolução de problemas](#trouble).

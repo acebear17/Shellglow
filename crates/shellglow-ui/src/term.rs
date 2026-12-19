@@ -2253,17 +2253,27 @@ impl Ui {
             }
             return true;
         }
-        // Command on a Mac: Command+C copies and Command+V pastes, as everywhere there. Any other Command key is the
-        // app's, and nothing of it is typed into the session.
-        if command {
+        // Command on a Mac: Command+C copies and Command+V pastes, as everywhere there, while copying and pasting
+        // keep the keys they start with (a person who changed or removed them gets what they chose). Any other
+        // Command key is the app's or Assist's, and nothing of it is typed into the session.
+        let as_shipped = |id: &str| !keys.changed(id) && !keys.managed(id);
+        if command && !alt && !shift {
             match text {
-                "c" if !alt && !shift => self.term_action("copy"),
-                "v" if !alt && !shift => self.term_action("paste"),
-                _ => return false,
+                "c" if as_shipped("terminal.copy") => {
+                    self.term_action("copy");
+                    return true;
+                }
+                "v" if as_shipped("terminal.paste") => {
+                    self.term_action("paste");
+                    return true;
+                }
+                _ => {}
             }
-            return true;
         }
         if matches!(s.state(), LiveState::Ended(_)) {
+            if command {
+                return false;
+            }
             if is(K::Return) && s.host.is_some() {
                 self.reconnect(id);
             }
@@ -2314,11 +2324,16 @@ impl Ui {
         // as Meta; with the other keys (arrows, Delete) it still goes along as Alt.
         let option_types = crate::keys::MAC && matches!(&key, Key::Text(_));
         let mods = Mods { shift, alt: alt && !altgr && !option_types, ctrl: ctrl && !altgr };
-        // Assist takes only its own keys, and only while a suggestion or remark shows; the rest pass untouched.
-        if self.core.assist_key(id, &key, mods) == shellglow_core::assist::KeyOutcome::Taken {
+        // Assist takes only its own keys, and only while a suggestion or remark shows; the rest pass untouched. On a
+        // Mac its keys are Command ones, as the app's are and as the shortcuts page writes them (⌘→).
+        let assist_mods = if crate::keys::MAC { Mods { ctrl: command, ..mods } } else { mods };
+        if self.core.assist_key(id, &key, assist_mods) == shellglow_core::assist::KeyOutcome::Taken {
             self.blink.set(true);
             self.paint(id);
             return true;
+        }
+        if command {
+            return false;
         }
         if key == Key::Enter && !ctrl && !alt {
             self.core.remember_command(id);

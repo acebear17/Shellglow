@@ -31,6 +31,8 @@ cleanup() {
 }
 trap cleanup EXIT
 fail() { echo "::error::$*" >&2; exit 1; }
+# Asked to quit by its bundle id below, a Shellglow already open would be the one that quits.
+if pgrep -x shellglow > /dev/null; then fail "quit Shellglow first: this check asks Shellglow to quit by its name"; fi
 
 # The disk: the app, a link to /Applications, its icon, and nothing else.
 hdiutil verify -quiet "$dmg"
