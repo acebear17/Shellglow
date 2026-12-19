@@ -56,7 +56,7 @@ Ligar um programa que já está ligado dá-lhe uma chave nova. Se anular isso en
 
 **Cada programa recebe uma chave própria, para poder ter regras próprias.** O Shellglow guarda apenas uma impressão digital da chave. Um programa configurado à mão, sem chave, recebe apenas as regras criadas para **Todos os programas de IA**.
 
-Só os programas que correm com a sua conta neste computador conseguem chegar ao Shellglow: no Windows e no Linux, as outras contas do mesmo computador são recusadas pelo próprio sistema.
+Só os programas que correm com a sua conta neste computador conseguem chegar ao Shellglow: no Windows, no Linux e no macOS, as outras contas do mesmo computador são recusadas pelo próprio sistema.
 
 Os assistentes que usa num navegador ligam-se de outra forma: consulte [Assistentes na web](#ai-web).
 
@@ -134,7 +134,7 @@ Para manter os segredos fora do disco, o registo nunca guarda o texto que um pro
 
 ## Parar tudo {#ai-kill}
 
-Para parar o acesso de IA de imediato, prima **Parar tudo já** no topo da página **Acesso de IA**, ou escolha **Parar o acesso de IA** no menu da área de notificação no Windows.
+Para parar o acesso de IA de imediato, prima **Parar tudo já** no topo da página **Acesso de IA**, ou escolha **Parar o acesso de IA** no menu da área de notificação no Windows e no Linux.
 
 Isto para todos os pedidos em curso, recusa todos os novos e desliga o acesso de IA. As suas regras e os programas ligados mantêm-se. O acesso de IA fica desligado até premir **Ligar** de novo.
 

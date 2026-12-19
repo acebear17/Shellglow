@@ -1,6 +1,6 @@
 # Shellglow — agent instructions
 
-Shellglow is an open-source, local-first SSH and terminal workspace for people who run servers: terminals, files and transfers, remote desktops, a vault, policy for organisations, and AI access the person controls. Rust, Slint UI, **GPL-3.0-only**. It ships for Windows and Linux (Arch, Debian, Fedora/RHEL), on x64 and ARM64. macOS builds in CI but isn't supported or packaged yet.
+Shellglow is an open-source, local-first SSH and terminal workspace for people who run servers: terminals, files and transfers, remote desktops, a vault, policy for organisations, and AI access the person controls. Rust, Slint UI, **GPL-3.0-only**. It ships for Windows and Linux (Arch, Debian, Fedora/RHEL), on x64 and ARM64, and for macOS 13 or later on Apple silicon and Intel, as an app signed ad hoc with no Developer ID (ADR 0067; what isn't on macOS yet is in `docs/install/macos.md`).
 
 This file is the single source of truth for every coding agent. Tool-specific files (`CLAUDE.md` and similar) only point here. The longer lists are in [`docs/dev/engineering-standards.md`](docs/dev/engineering-standards.md): read the sections its first table names for your kind of change.
 
@@ -19,11 +19,11 @@ This file is the single source of truth for every coding agent. Tool-specific fi
 | `shellglow-ui` | Slint adapter, and the shipped program (`shellglow`). Renders core state, forwards user intent as messages. Holds no behaviour. |
 | `shellglow-mcp` | MCP server adapter (rmcp). Peer of the UI over the same core interface. Holds no behaviour. |
 | `shellglow-script` | The Lua automation engine (ADR 0049): sandbox, script permissions, library, schedules. Reaches hosts only through core. |
-| `shellglow-policy` | Policy schema, generators (ADMX, en-US ADML, Linux JSON schema, docs), and the runtime policy reader. |
-| `shellglow-osbind` | OS integration that needs unsafe FFI: user binding for the vault (`UserBinding`: DPAPI on Windows; systemd-creds `--user` or Secret Service on Linux; in-memory fake for tests), the Windows AI-pipe access list, who may open a file (the vault, and files the editor saves), putting a file in another's place (ADR 0060), and the contained process scripts run in (ADR 0056). The only crate allowed unsafe code (ADR 0020, ADR 0021 R9). Holds no other behaviour. |
+| `shellglow-policy` | Policy schema, generators (ADMX, en-US ADML, Linux and macOS JSON schema, docs), and the runtime policy reader. |
+| `shellglow-osbind` | OS integration that needs unsafe FFI: user binding for the vault (`UserBinding`: DPAPI on Windows; the login keychain on macOS; systemd-creds `--user` or Secret Service on Linux; in-memory fake for tests), the Windows AI-pipe access list, who may open a file (the vault, and files the editor saves), putting a file in another's place (ADR 0060), and the contained process scripts run in (ADR 0056). The only crate allowed unsafe code (ADR 0020, ADR 0021 R9). Holds no other behaviour. |
 | `shellglow-editor`, `shellglow-editor-ui` | Text editor, diff and hex viewers for any part of the app: the engine without UI, and its sessions and Slint components (ADR 0055, proposed; `docs/editor/embedding.md`). Know nothing of where documents come from. `shellglow-editor-demo` shows them in a window and isn't shipped. |
 
-Seams sit where two real adapters exist: transport (live SSH / recorded fixture), secret source (built-in vault / 1Password / Proton Pass / Passbolt / Bitwarden), OS user binding (Windows / Linux / test fake), front-end (Slint / MCP). Network, OS keychain, user binding, clock and secret providers are **injected**, never constructed inside core.
+Seams sit where two real adapters exist: transport (live SSH / recorded fixture), secret source (built-in vault / 1Password / Proton Pass / Passbolt / Bitwarden), OS user binding (Windows / macOS / Linux / test fake), front-end (Slint / MCP). Network, OS keychain, user binding, clock and secret providers are **injected**, never constructed inside core.
 
 Before adding a service, store, queue, policy reader, provider or UI component, look for the one that exists and extend it. `scripts/quality/architecture.py` and `scripts/unsafe-only-in-osbind.sh` enforce the crate boundaries; don't weaken them or add an exception to pass.
 

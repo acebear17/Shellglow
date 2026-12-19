@@ -55,14 +55,14 @@ Shellglow keeps nothing of your Proton Pass account. Your organisation can limit
 
 #### When pass-cli isn't found
 
-Shellglow looks for pass-cli on its PATH, in the folders Proton's installer uses (**%LOCALAPPDATA%\Programs\ProtonPass** on Windows, **~/.local/bin** or **/usr/local/bin** on Linux), and on the PATH as your account keeps it now, so a program installed after Shellglow started is found without restarting it.
+Shellglow looks for pass-cli on its PATH, in the folders Proton's installer uses (**%LOCALAPPDATA%\Programs\ProtonPass** on Windows, **~/.local/bin** or **/usr/local/bin** on Linux and macOS), and, on Windows, on the PATH as your account keeps it now, so a program installed after Shellglow started is found without restarting it.
 
 If you turn on Proton Pass and pass-cli isn't found, **Install Proton Pass's program** opens. It shows Proton's own command for this computer, as its [installation page](https://protonpass.github.io/pass-cli/get-started/installation/) gives it:
 
 - Windows: **Invoke-WebRequest -Uri https://proton.me/download/pass-cli/install.ps1 -OutFile install.ps1; .\install.ps1**
-- Linux: **curl -fsSL https://proton.me/download/pass-cli/install.sh | bash**
+- Linux and macOS: **curl -fsSL https://proton.me/download/pass-cli/install.sh | bash**
 
-**Copy the command** copies it, and **Installation page** opens Proton's page in your browser. **Install it for me** asks first, then opens a new terminal tab that runs exactly that command (in Windows PowerShell on Windows, in your own shell on Linux). It downloads Proton's installer from proton.me and runs it with your account's rights. Shellglow never runs it unseen. When the tab's command ends, Shellglow looks for pass-cli again; **Check again** does the same at any time. While pass-cli is missing, Proton Pass's line has **Install** to open this again.
+**Copy the command** copies it, and **Installation page** opens Proton's page in your browser. **Install it for me** asks first, then opens a new terminal tab that runs exactly that command (in Windows PowerShell on Windows, in your own shell on Linux and macOS). It downloads Proton's installer from proton.me and runs it with your account's rights. Shellglow never runs it unseen. When the tab's command ends, Shellglow looks for pass-cli again; **Check again** does the same at any time. While pass-cli is missing, Proton Pass's line has **Install** to open this again.
 
 Your organisation can hide **Install it for me**; the command and the page are still shown.
 

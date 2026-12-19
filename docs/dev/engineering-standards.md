@@ -134,7 +134,7 @@ For a feature in the window, as far as each applies: finding it; the ordinary ca
 
 The maintainer runs Shellglow on the machine agents work on. Three facts make a careless test dangerous:
 
-- **The vault doesn't follow the profile.** `--profile` and `SHELLGLOW_PROFILE` move the data folder. The vault is always the account's: `%APPDATA%\Shellglow` on Windows, `~/.local/share/shellglow` on Linux (ADR 0020). A test with a new profile still sees the real vault.
+- **The vault doesn't follow the profile.** `--profile` and `SHELLGLOW_PROFILE` move the data folder. The vault is always the account's: `%APPDATA%\Shellglow` on Windows, `~/Library/Application Support/Shellglow` on macOS, `~/.local/share/shellglow` on Linux (ADR 0020). A test with a new profile still sees the real vault.
 - **A second start hands over.** A release build started while another runs passes its request to that one and ends (ADR 0057). A test would be driving the maintainer's window. A debug build has a lock of its own.
 - **The claims folder is the account's too**, so two instances of one account are never fully apart.
 
@@ -250,7 +250,7 @@ Write for the reader the document has: the manual for people who use Shellglow, 
 | Linux ARM64 | Supported. Built, tested and packaged by `packages.yml` (releases and each week), tested each night; not on every pull request |
 | Windows ARM64 | Supported. Built, packaged, installed and started by `packages.yml`; not on every pull request |
 | Linux desktops | Windows open through X11 where a desktop offers both X11 and Wayland (ADR 0017) |
-| macOS (Apple silicon, Intel) | Not supported. CI builds and tests it without blocking (`macos … (not required)`). No package, no release |
+| macOS 13 or later (Apple silicon, Intel) | Supported, with the gaps ADR 0067 lists (no tray, no imported scripts, no tools that read system details). Tested on pull requests by `ci.yml` without blocking (`macos … (not required)`); a disk image built and checked by `macos.yml`, installed and started on macOS 15 and 26, in every release |
 
 Words for a system: *supported* (released and tested), *builds* (compiles there), *tested* (its tests run there), *experimental* (offered, with known gaps), *planned* (not there). Use the one that is true, here and in every document. When a system's state changes, change this table and `README.md` in the pull request that changes it; nothing else on this page depends on which systems are supported.
 

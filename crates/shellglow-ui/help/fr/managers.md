@@ -55,14 +55,14 @@ Shellglow ne garde rien de votre compte Proton Pass. Votre organisation peut lim
 
 #### Quand pass-cli est introuvable
 
-Shellglow cherche pass-cli dans son PATH, dans les dossiers qu'utilise le programme d'installation de Proton (**%LOCALAPPDATA%\Programs\ProtonPass** sous Windows, **~/.local/bin** ou **/usr/local/bin** sous Linux), et dans le PATH tel que votre compte le définit actuellement : un programme installé après le démarrage de Shellglow est donc trouvé sans le redémarrer.
+Shellglow cherche pass-cli dans son PATH, dans les dossiers qu'utilise le programme d'installation de Proton (**%LOCALAPPDATA%\Programs\ProtonPass** sous Windows, **~/.local/bin** ou **/usr/local/bin** sous Linux et macOS), et, sous Windows, dans le PATH tel que votre compte le définit actuellement : un programme installé après le démarrage de Shellglow est donc trouvé sans le redémarrer.
 
 Si vous activez Proton Pass et que pass-cli est introuvable, **Installer le programme de Proton Pass** s'ouvre. Il affiche la commande de Proton pour cet ordinateur, telle que la donne sa [page d'installation](https://protonpass.github.io/pass-cli/get-started/installation/) :
 
 - Windows : **Invoke-WebRequest -Uri https://proton.me/download/pass-cli/install.ps1 -OutFile install.ps1; .\install.ps1**
-- Linux : **curl -fsSL https://proton.me/download/pass-cli/install.sh | bash**
+- Linux et macOS : **curl -fsSL https://proton.me/download/pass-cli/install.sh | bash**
 
-**Copier la commande** la copie, et **Page d'installation** ouvre la page de Proton dans votre navigateur. **Installer pour moi** demande d'abord confirmation, puis ouvre un nouvel onglet de terminal qui exécute exactement cette commande (dans Windows PowerShell sous Windows, dans votre propre shell sous Linux). Elle télécharge le programme d'installation de Proton depuis proton.me et l'exécute avec les droits de votre compte. Shellglow ne l'exécute jamais à votre insu. Quand la commande de l'onglet se termine, Shellglow cherche de nouveau pass-cli ; **Vérifier à nouveau** fait de même à tout moment. Tant que pass-cli manque, la ligne de Proton Pass propose **Installer** pour rouvrir cette fenêtre.
+**Copier la commande** la copie, et **Page d'installation** ouvre la page de Proton dans votre navigateur. **Installer pour moi** demande d'abord confirmation, puis ouvre un nouvel onglet de terminal qui exécute exactement cette commande (dans Windows PowerShell sous Windows, dans votre propre shell sous Linux et macOS). Elle télécharge le programme d'installation de Proton depuis proton.me et l'exécute avec les droits de votre compte. Shellglow ne l'exécute jamais à votre insu. Quand la commande de l'onglet se termine, Shellglow cherche de nouveau pass-cli ; **Vérifier à nouveau** fait de même à tout moment. Tant que pass-cli manque, la ligne de Proton Pass propose **Installer** pour rouvrir cette fenêtre.
 
 Votre organisation peut masquer **Installer pour moi** ; la commande et la page restent affichées.
 

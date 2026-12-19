@@ -69,9 +69,9 @@ O instalador para todos os utilizadores do computador aceita três propriedades,
 
 @index: registo do Windows; ADMX; ADML; Política de Grupo; Intune; HKEY_LOCAL_MACHINE; propriedades do MSI
 
-## No Linux {#policies-linux}
+## No Linux e no macOS {#policies-linux}
 
-No Linux, as políticas são ficheiros JSON:
+No Linux e no macOS, as políticas são ficheiros JSON:
 
 - Geridas: **/etc/shellglow/policies/managed/**, qualquer ficheiro terminado em **.json**.
 - Recomendadas: **/etc/shellglow/policies/recommended/**, qualquer ficheiro terminado em **.json**.
@@ -80,7 +80,7 @@ Cada ficheiro contém um objeto JSON cujos nomes são as chaves das definições
 
 Estas pastas só devem poder ser alteradas por administradores, para que as pessoas não possam mudar as suas próprias políticas geridas. As pastas e os ficheiros têm de pertencer ao root, e nem o grupo nem os outros utilizadores podem escrever neles. O Shellglow assinala tudo o resto e não o utiliza.
 
-@index: políticas no Linux; JSON; /etc/shellglow/policies; pasta managed; pasta recommended
+@index: políticas no Linux; políticas no macOS; JSON; /etc/shellglow/policies; pasta managed; pasta recommended
 
 ## Ver as políticas em vigor {#policies-see}
 

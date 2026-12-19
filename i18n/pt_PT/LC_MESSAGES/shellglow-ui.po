@@ -97,6 +97,10 @@ msgid "This copy of Shellglow wasn't installed by its installer, so it can't rep
 msgstr "Esta cópia do Shellglow não foi instalada pelo seu instalador, por isso não se pode substituir. Transfira o ficheiro ou atualize-a da forma como a instalou."
 
 msgctxt "Overlays"
+msgid "Shellglow can't replace itself on a Mac. Download the disk image, quit Shellglow, then drag the new Shellglow onto Applications."
+msgstr "O Shellglow não se consegue substituir a si próprio num Mac. Transfira a imagem de disco, saia do Shellglow e depois arraste o novo Shellglow para Aplicações."
+
+msgctxt "Overlays"
 msgid "Saved to {}."
 msgstr "Guardado em {}."
 
@@ -955,6 +959,14 @@ msgstr "Parar o acesso de IA"
 msgctxt "Words"
 msgid "Quit Shellglow"
 msgstr "Sair do Shellglow"
+
+msgctxt "Words"
+msgid "About Shellglow"
+msgstr "Acerca do Shellglow"
+
+msgctxt "Words"
+msgid "Settings…"
+msgstr "Definições…"
 
 msgctxt "Words"
 msgid "Keep Shellglow running in the tray?"
@@ -11947,3 +11959,11 @@ msgstr "Guardar o histórico de scripts"
 msgctxt "SettingWords"
 msgid "How many days the list of finished runs is kept. It holds no output. 0 keeps none."
 msgstr "Durante quantos dias se guarda a lista de execuções terminadas. Não contém a saída. 0 não guarda nenhuma."
+
+msgctxt "Words"
+msgid "The login keychain is locked, or didn't let Shellglow in. Unlock it, or quit Shellglow, open it again and choose Always Allow when macOS asks."
+msgstr "O porta-chaves de sessão está bloqueado ou não deixou o Shellglow entrar. Desbloqueie-o, ou saia do Shellglow, volte a abri-lo e escolha Permitir sempre quando o macOS perguntar."
+
+msgctxt "Words"
+msgid "The vault can't be checked yet: the login keychain may be locked, or didn't let Shellglow in. Unlock it, or quit Shellglow, open it again and choose Always Allow when macOS asks."
+msgstr "O cofre ainda não pode ser verificado: o porta-chaves de sessão pode estar bloqueado, ou não deixou o Shellglow entrar. Desbloqueie-o, ou saia do Shellglow, volte a abri-lo e escolha Permitir sempre quando o macOS perguntar."

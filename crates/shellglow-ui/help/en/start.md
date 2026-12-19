@@ -173,4 +173,8 @@ Whether terminals and remote desktops are asked about follows **Confirm before c
 
 On Linux, the desktop has to have a tray. KDE Plasma, Cinnamon, Xfce and Ubuntu have one; on other GNOME desktops, install and turn on the **AppIndicator and KStatusNotifierItem Support** extension. Without a tray, closing the window quits Shellglow.
 
+On macOS there is no tray yet: closing the main window quits Shellglow, after asking about anything that would be lost. While Shellglow is locked and something is still running, closing the window only minimises it: use **Quit Shellglow** on the lock screen instead.
+
+⌘Q asks the same way. While Shellglow is locked and something is running, it asks for a second ⌘Q instead, and the second one ends what is running. The Dock's **Quit** and logging out close Shellglow straight away, without asking: quit with ⌘Q when something is running. Also not on macOS yet: imported scripts (your own Lua scripts run), the tools that read system details (hardware, the ports in use, the network scan), and Option as Meta in terminals.
+
 @index: system tray; tray icon; close; quit; keep running in the background; minimise to tray

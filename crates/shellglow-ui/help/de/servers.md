@@ -31,7 +31,7 @@ Klicken Sie auf **Stoppen**, um ihn zu stoppen. Auch das Ausschalten von **Diese
 
 Bei Servern mit Passwort ist der Benutzername immer shellglow. Das Passwortfeld wird geleert, sobald der Server startet; geben Sie es beim nächsten Mal also erneut ein. Nach zehn falschen Passwörtern muss eine Adresse fünf Minuten warten, bevor sie es erneut versuchen kann.
 
-Unter Linux sind Ports unter 1024 dem Administrator vorbehalten. Server, die üblicherweise einen solchen Port verwenden, starten daher auf dieser Zahl plus 8000 (FTP zum Beispiel auf 8021), außer DHCP.
+Unter Linux und macOS sind Ports unter 1024 dem Administrator vorbehalten. Server, die üblicherweise einen solchen Port verwenden, starten daher auf dieser Zahl plus 8000 (FTP zum Beispiel auf 8021), außer DHCP.
 
 @index: Server starten; Server stoppen; Diesen Server einschalten; Port; Clients; Läuft unter
 

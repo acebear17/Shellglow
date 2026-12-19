@@ -1,6 +1,6 @@
 # Privacy policy
 
-Shellglow is a modern, open-source remote connection manager built for professionals who value performance, privacy and control. This policy covers the Shellglow application for Windows and Linux. It has no accounts, no analytics, no advertising and no automatic crash uploads. The project does not run a server that receives data from the application.
+Shellglow is a modern, open-source remote connection manager built for professionals who value performance, privacy and control. This policy covers the Shellglow application for Windows, Linux and macOS. It has no accounts, no analytics, no advertising and no automatic crash uploads. The project does not run a server that receives data from the application.
 
 Contact: open an issue at <https://github.com/acebear17/Shellglow/issues>. For a privacy matter you would rather not post publicly, use a [private security advisory](https://github.com/acebear17/Shellglow/security/advisories/new) in the same repository.
 
@@ -57,17 +57,18 @@ Programs that you run inside Shellglow, and file paths on network drives, make t
 
 ## Install-time disclosure
 
-Releases after 0.1.0: opening a Windows installer (MSI) shows a **What leaves your computer** page before anything is installed ([ADR 0034](docs/adr/0034-branded-windows-installers.md)). It names the update check, the check whether saved hosts answer and what an organisation's administrator can set, says where each is turned off, and links here. Silent installs, the portable zip and the Linux packages don't show it; for those, this policy and the README are the disclosure.
+Releases after 0.1.0: opening a Windows installer (MSI) shows a **What leaves your computer** page before anything is installed ([ADR 0034](docs/adr/0034-branded-windows-installers.md)). It names the update check, the check whether saved hosts answer and what an organisation's administrator can set, says where each is turned off, and links here. Silent installs, the portable zip, the Linux packages and the Mac disk image don't show it; for those, this policy and the README are the disclosure.
 
 ## Uninstalling
 
-Open Windows **Settings > Apps > Installed apps**, select **Shellglow** and choose **Uninstall**. The current MSI does not remove your data. To remove all of it, delete:
+Open Windows **Settings > Apps > Installed apps**, select **Shellglow** and choose **Uninstall**. On a Mac, move **Shellglow** from **Applications** to the Bin. Neither removes your data. To remove all of it, delete:
 
-- the profile folder: `%APPDATA%\Shellglow` on Windows, `~/.config/Shellglow` on Linux (or `Shellglow` under `$XDG_CONFIG_HOME`);
+- the profile folder: `%APPDATA%\Shellglow` on Windows, `~/.config/Shellglow` on Linux (or `Shellglow` under `$XDG_CONFIG_HOME`), `~/Library/Application Support/Shellglow` on macOS, which also holds the vault;
 - on Linux, the vault folder `~/.local/share/shellglow` (or `shellglow` under `$XDG_DATA_HOME`, when that is inside your home folder);
+- on macOS, the **Shellglow vault binding** items in the login keychain (**Keychain Access**);
 - any other profile folder you chose with `SHELLGLOW_PROFILE` or `--profile`;
 - the folder you chose as **Terminal log folder**, if you chose one;
-- the folder where running copies of Shellglow keep each other off a file being written (empty files, removed after each transfer): `%LOCALAPPDATA%\shellglow` on Windows, `~/.cache/shellglow` on Linux.
+- the folder where running copies of Shellglow keep each other off a file being written (empty files, removed after each transfer): `%LOCALAPPDATA%\shellglow` on Windows, `~/.cache/shellglow` on Linux, `~/Library/Caches/Shellglow` on macOS.
 
 A portable copy keeps its profile in `Shellglow-Data` next to the program.
 

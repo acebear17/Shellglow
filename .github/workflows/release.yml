@@ -66,6 +66,8 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { path: dist, pattern: "linux-*", merge-multiple: true }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { path: dist, pattern: "macos-*", merge-multiple: true }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { path: dist, name: winget }
       # The Group Policy templates travel as one file, so the release is a flat list of files.
       - run: cd dist && zip -r policy-templates.zip shellglow.admx en-US && rm -r shellglow.admx en-US

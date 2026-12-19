@@ -187,7 +187,7 @@ Clique com o botão direito num ficheiro ou pasta para ver um menu: **Abrir**, *
 
 #### Permissões
 
-A coluna **Permissões** mostra quem pode ler, escrever e executar cada ficheiro, como no Linux (por exemplo **rw-r--r--**). Só aparece nos sítios que têm permissões: servidores SFTP e FTP, e este computador no Linux. S3, WebDAV, Azure e Google Cloud Storage não têm, nem as pastas do Windows, por isso aí não há a coluna nem a ação **Permissões**.
+A coluna **Permissões** mostra quem pode ler, escrever e executar cada ficheiro, como no Linux (por exemplo **rw-r--r--**). Só aparece nos sítios que têm permissões: servidores SFTP e FTP, e este computador no Linux e no macOS. S3, WebDAV, Azure e Google Cloud Storage não têm, nem as pastas do Windows, por isso aí não há a coluna nem a ação **Permissões**.
 
 Para as alterar, escolha um ou mais ficheiros, clique com o botão direito, escolha **Permissões** e escreva o novo valor com três ou quatro algarismos de 0 a 7. A caixa começa com as permissões atuais dos ficheiros, quando todos têm as mesmas:
 

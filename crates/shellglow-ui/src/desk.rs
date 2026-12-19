@@ -102,6 +102,21 @@ pub fn clock(d: Duration) -> String {
     if h > 0 { format!("{h}:{m:02}:{s:02}") } else { format!("{m}:{s:02}") }
 }
 
+/// A key as the keyboard marks it. On a Mac the toolkit calls Command Ctrl and Control Meta (`keys::terminal_mods`),
+/// so there they change places: the remote computer gets Control as its Ctrl and Command as its Windows key.
+pub fn as_marked(what: Pressed, mac: bool) -> Pressed {
+    if !mac {
+        return what;
+    }
+    match what {
+        Pressed::Key(Key::Control) => Pressed::Key(Key::Meta),
+        Pressed::Key(Key::ControlRight) => Pressed::Key(Key::MetaRight),
+        Pressed::Key(Key::Meta) => Pressed::Key(Key::Control),
+        Pressed::Key(Key::MetaRight) => Pressed::Key(Key::ControlRight),
+        other => other,
+    }
+}
+
 /// What the window reports for a key, as the remote desktop understands keys.
 pub fn pressed(text: &str) -> Option<Pressed> {
     use slint::platform::Key as K;
@@ -546,8 +561,9 @@ impl Content for Desk {
             return true;
         }
         let Some(what) = pressed(key.text) else { return false };
-        let mods = Mods { ctrl: key.ctrl, alt: key.alt, shift: key.shift, meta: key.meta };
-        self.d.key(what, key.down, mods);
+        let (ctrl, meta) = if crate::keys::MAC { (key.meta, key.ctrl) } else { (key.ctrl, key.meta) };
+        let mods = Mods { ctrl, alt: key.alt, shift: key.shift, meta };
+        self.d.key(as_marked(what, crate::keys::MAC), key.down, mods);
         true
     }
     fn pointer(&self, ui: &Rc<Ui>, at: &PointerAt) {

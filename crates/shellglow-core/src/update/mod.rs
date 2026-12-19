@@ -55,6 +55,9 @@ pub enum Install {
     Deb,
     /// A Fedora, RHEL or openSUSE package.
     Rpm,
+    /// The Mac app, from its disk image (ADR 0067). The disk image is offered for download, and the person drags
+    /// the new app over this one: nothing here replaces it.
+    Mac,
     /// Another way (a package manager Shellglow doesn't drive, or a copy that was built or unpacked by hand):
     /// the person updates it the same way.
     Other,
@@ -93,6 +96,9 @@ impl Install {
                 Self::Other
             };
         }
+        if cfg!(target_os = "macos") {
+            return Self::Mac;
+        }
         if exe != Path::new("/usr/bin/shellglow") {
             return Self::Other;
         }
@@ -120,6 +126,9 @@ impl Install {
             (Self::Deb, "x86_64") => Some("_amd64.deb".into()),
             (Self::Deb, "aarch64") => Some("_arm64.deb".into()),
             (Self::Rpm, "x86_64" | "aarch64") => Some(format!(".{arch}.rpm")),
+            // Apple's names for the two kinds of Mac (packaging/macos/dmg.sh).
+            (Self::Mac, "aarch64") => Some("-macos-arm64.dmg".into()),
+            (Self::Mac, "x86_64") => Some("-macos-x86_64.dmg".into()),
             _ => None,
         }
     }

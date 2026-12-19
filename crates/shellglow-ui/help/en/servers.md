@@ -31,7 +31,7 @@ Press **Stop** to stop it. Switching off **Turn this server on** stops it as wel
 
 For servers with a password, the user name is always shellglow. The password field empties once the server starts, so type it again next time. After ten wrong passwords, an address has to wait five minutes before trying again.
 
-On Linux, ports below 1024 are kept for the administrator, so servers that usually use one start on that number plus 8000 (FTP on 8021, for example), except DHCP.
+On Linux and macOS, ports below 1024 are kept for the administrator, so servers that usually use one start on that number plus 8000 (FTP on 8021, for example), except DHCP.
 
 @index: start server; stop server; Turn this server on; port; clients; Running at
 

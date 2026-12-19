@@ -8,7 +8,7 @@ the value starts as unknown and becomes yes or no once the server has answered. 
 | Capability | This computer | SFTP | FTP / FTPS | S3 | WebDAV | Azure Blob | Google Cloud |
 |---|---|---|---|---|---|---|---|
 | Read, write, make folder, rename, remove | Yes | Yes | Yes | Yes | Yes | Yes [13] | Yes [14] |
-| Rename that never replaces, in one step | Linux: tried [8]. Windows: no [8] | Unknown [8] | No [8] | No [8] | Yes (`MOVE` with `Overwrite: F`) | No [8] | No [8] |
+| Rename that never replaces, in one step | Linux and macOS: tried [8]. Windows: no [8] | Unknown [8] | No [8] | No [8] | Yes (`MOVE` with `Overwrite: F`) | No [8] | No [8] |
 | Resume from an offset | Yes | Yes | Yes (`REST`), except in text mode [9] | No [1] | No [10] | No [1] | No [1] |
 | Random access reads | Yes | Yes | Yes, except in text mode [9] | Yes (ranges) | Yes (ranges) | Yes (ranges) | Yes (ranges) |
 | Atomic replace | Yes | Tried (`posix-rename`) | No [2] | Yes [3] | No [11] | Yes [3] | Yes [3] |
@@ -35,9 +35,9 @@ the value starts as unknown and becomes yes or no once the server has answered. 
 7. `If-Match` is not sent. A large object that the server copies in parts is the exception on the reading side:
    every part names the ETag of the version being copied, and the copy is given up when the object changes.
 8. `FileSystem::rename_new` refuses a name that is taken everywhere, also by a link that leads nowhere. On Linux
-   the system does it in one step (`renameat2`) where the file system can. The SFTP protocol asks for it and
-   each server does as it likes. Elsewhere the name is looked at just before, so something put there in that
-   moment may be replaced; the capability `exclusive-rename` says which it is.
+   and macOS the system does it in one step (`renameat2`, `renamex_np`) where the file system can. The SFTP
+   protocol asks for it and each server does as it likes. Elsewhere the name is looked at just before, so
+   something put there in that moment may be replaced; the capability `exclusive-rename` says which it is.
 9. Text mode changes line endings on the way, so a place in one file is no place in the other.
 10. A file goes to the server in one request, so one that is cut off is sent again from the start. Up to
     16 MiB it is sent with its size. A larger one is sent in pieces as it is written, which a few servers refuse,

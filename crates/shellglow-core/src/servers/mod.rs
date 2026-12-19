@@ -742,6 +742,12 @@ async fn prepare(ctx: &Ctx) -> Result<(SocketAddr, Option<String>, Life)> {
                     ));
                 }
             }
+            // macOS has no way here to keep to one card: said as Linux says it when it can't.
+            #[cfg(target_os = "macos")]
+            ctx.warn(format!(
+                "DHCP hears every network card here; it answers only devices on {}'s network",
+                range.server
+            ));
             ctx.dhcp.set_reservations(config.reservations.clone());
             (socket.local_addr()?, Box::pin(dhcp::serve(socket, range, ctx.dhcp.clone(), ctx.clone())))
         }
@@ -1138,6 +1144,11 @@ pub(crate) fn cannot_listen(at: SocketAddr, e: &std::io::Error, fixed: bool) -> 
     let text = match e.kind() {
         ErrorKind::AddrInUse => format!("port {port} is already in use by another program"),
         ErrorKind::AddrNotAvailable => format!("{} isn't an address of this computer", at.ip()),
+        // macOS has neither command below: there only another port helps.
+        ErrorKind::PermissionDenied if cfg!(target_os = "macos") && port < 1024 => {
+            let other = if fixed { "" } else { ". Choose a port above 1023" };
+            format!("only the system may listen on ports below 1024 such as {port}{other}")
+        }
         ErrorKind::PermissionDenied if cfg!(not(windows)) && port < 1024 => {
             let program = std::env::current_exe()
                 .ok()

@@ -187,7 +187,7 @@ Faites un clic droit sur un fichier ou un dossier pour ouvrir un menu : **Ouvrir
 
 #### Permissions
 
-La colonne **Permissions** indique qui peut lire, écrire et exécuter chaque fichier, comme sous Linux (par exemple **rw-r--r--**). Elle n'apparaît que sur les emplacements qui ont des permissions : les serveurs SFTP et FTP, et cet ordinateur sous Linux. S3, WebDAV, Azure et Google Cloud Storage n'en ont pas, les dossiers Windows non plus : la colonne et l'action **Permissions** n'y sont donc pas proposées.
+La colonne **Permissions** indique qui peut lire, écrire et exécuter chaque fichier, comme sous Linux (par exemple **rw-r--r--**). Elle n'apparaît que sur les emplacements qui ont des permissions : les serveurs SFTP et FTP, et cet ordinateur sous Linux et macOS. S3, WebDAV, Azure et Google Cloud Storage n'en ont pas, les dossiers Windows non plus : la colonne et l'action **Permissions** n'y sont donc pas proposées.
 
 Pour les changer, choisissez un ou plusieurs fichiers, faites un clic droit, choisissez **Permissions** et saisissez la nouvelle valeur sous forme de trois ou quatre chiffres de 0 à 7. La case commence avec les permissions actuelles des fichiers, quand ils ont tous les mêmes :
 

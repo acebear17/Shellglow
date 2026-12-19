@@ -145,8 +145,8 @@ jobs:
       - run: cargo test --locked --workspace --test i18n --no-run
       - run: cargo test --locked --workspace --bin shellglow --no-run
       - run: cargo test --locked --workspace
-  # macOS isn't supported yet: this only shows how far the build and the tests get there, on Apple silicon and on
-  # Intel. It never stops a merge (continue-on-error), and the merge rules don't name it. Every crate is built and
+  # The tests on macOS (ADR 0067), on Apple silicon and on Intel. The job isn't required yet: it never stops a
+  # merge (continue-on-error), and the merge rules don't name it. Every crate is built and
   # every test run even after one fails, so one run lists all that is wrong.
   macos:
     needs: baseline

@@ -64,7 +64,7 @@ Faites glisser l'espace entre deux volets pour changer leurs tailles. Cliquez su
 
 #### Redimensionner au clavier
 
-**Ctrl+Alt+Maj** avec une touche fléchée (sous Linux, **Ctrl+Maj** avec une touche fléchée) déplace un bord du volet actif dans cette direction, un pas à la fois : son bord droit ou inférieur quand un volet se trouve au-delà, sinon son bord gauche ou supérieur. Aucun volet ne devient trop petit pour servir, et le clavier reste où il était. Avec un seul volet, ces touches vont au programme du terminal.
+**Ctrl+Alt+Maj** avec une touche fléchée (sous Linux, **Ctrl+Maj** avec une touche fléchée ; sur un Mac, **⇧⌘** avec une touche fléchée) déplace un bord du volet actif dans cette direction, un pas à la fois : son bord droit ou inférieur quand un volet se trouve au-delà, sinon son bord gauche ou supérieur. Aucun volet ne devient trop petit pour servir, et le clavier reste où il était. Avec un seul volet, ces touches vont au programme du terminal. Sur un Mac, elles ne font alors rien.
 
 **Agrandir le volet**, **Réduire le volet** et **Égaliser les volets** sont dans le menu du clic droit et dans la palette de commandes, qui propose aussi les quatre directions. Aucun des trois n'a de touches tant que vous ne lui en donnez pas dans [Paramètres › Raccourcis clavier](#settings-keyboard-shortcuts).
 
@@ -164,7 +164,7 @@ Shellglow marque aussi le texte collé pour que les programmes qui le prennent e
 
 Shellglow ouvre aussi des terminaux sur l'ordinateur devant vous.
 
-Les shells qu'il trouve sont listés sous **Cet ordinateur** dans la page **Hôtes**. Sous Windows, il peut s'agir de PowerShell 7, PowerShell, l'Invite de commandes, Git Bash et chaque distribution WSL installée. Sous Linux, ce sont votre propre shell et les autres installés, comme bash et zsh. Cliquez sur l'un d'eux pour l'ouvrir.
+Les shells qu'il trouve sont listés sous **Cet ordinateur** dans la page **Hôtes**. Sous Windows, il peut s'agir de PowerShell 7, PowerShell, l'Invite de commandes, Git Bash et chaque distribution WSL installée. Sous Linux et macOS, ce sont votre propre shell et les autres installés, comme bash et zsh. Cliquez sur l'un d'eux pour l'ouvrir.
 
 **Ctrl+Maj+T**, le bouton **Terminal local** et **Nouveau terminal** dans le menu de la zone de notification ouvrent le premier shell de la liste.
 

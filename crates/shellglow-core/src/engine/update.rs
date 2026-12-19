@@ -72,6 +72,8 @@ pub struct UpdateView {
     pub unsigned: bool,
     /// Installed by a package, but nothing here can ask for the system password (no pkexec).
     pub no_prompt: bool,
+    /// The Mac app: the person drags the downloaded one over it (ADR 0067).
+    pub drag: bool,
     /// The download under way is for installing, not only for keeping.
     pub installing: bool,
     /// What the Windows installer answered after the last copy closed, to be told once.
@@ -183,7 +185,9 @@ impl Core {
             view.file.clone_from(&file.name);
             view.size = file.size;
             let installable = self.updates.runs;
-            view.unsigned = installable && !signed;
+            view.drag = install == Install::Mac;
+            // On a Mac the download is what gets installed, by hand: it is told unchecked as well.
+            view.unsigned = (installable || view.drag) && !signed;
             view.can_install = installable && signed;
             view.no_prompt = !installable && matches!(install, Install::Deb | Install::Rpm);
         }

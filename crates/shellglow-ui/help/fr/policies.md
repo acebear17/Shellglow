@@ -69,9 +69,9 @@ Le programme d'installation pour tous les utilisateurs de l'ordinateur accepte t
 
 @index: registre Windows; ADMX; ADML; stratégie de groupe; Group Policy; Intune; HKEY_LOCAL_MACHINE; propriétés MSI
 
-## Sous Linux {#policies-linux}
+## Sous Linux et macOS {#policies-linux}
 
-Sous Linux, les stratégies sont des fichiers JSON :
+Sous Linux et macOS, les stratégies sont des fichiers JSON :
 
 - Gérées : **/etc/shellglow/policies/managed/**, tout fichier se terminant par **.json**.
 - Recommandées : **/etc/shellglow/policies/recommended/**, tout fichier se terminant par **.json**.
@@ -80,7 +80,7 @@ Chaque fichier contient un objet JSON dont les noms sont les clés des paramètr
 
 Ces dossiers ne doivent être modifiables que par les administrateurs, pour que les utilisateurs ne puissent pas changer leurs propres stratégies gérées. Les dossiers et les fichiers doivent appartenir à root, et ni leur groupe ni les autres utilisateurs ne doivent pouvoir y écrire. Shellglow signale tout le reste et ne l'utilise pas.
 
-@index: stratégies Linux; JSON; /etc/shellglow/policies; dossier managed; dossier recommended
+@index: stratégies Linux; stratégies macOS; JSON; /etc/shellglow/policies; dossier managed; dossier recommended
 
 ## Voir les stratégies en vigueur {#policies-see}
 

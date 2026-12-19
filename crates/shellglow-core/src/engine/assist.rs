@@ -443,6 +443,16 @@ impl Core {
     /// A key on a tab, before it goes to the terminal. Assist takes only its own keys, and only while what they
     /// act on shows; every other key passes untouched (ADR 0032 §4).
     pub fn assist_key(&self, id: &str, key: &Key, mods: Mods) -> KeyOutcome {
+        let outcome = self.assist_shortcut(id, key, mods);
+        if outcome == KeyOutcome::Pass {
+            self.assist_typed(id, key, mods);
+        }
+        outcome
+    }
+
+    /// Only Assist's own keys, as [`Self::assist_key`] takes them, without counting any other key as typed: for a
+    /// key the window drops rather than sends (a Command key on a Mac that nothing uses).
+    pub fn assist_shortcut(&self, id: &str, key: &Key, mods: Mods) -> KeyOutcome {
         if !self.assist_acts() {
             return KeyOutcome::Pass;
         }
@@ -490,8 +500,18 @@ impl Core {
                 return KeyOutcome::Taken;
             }
         }
-        self.assist_noted_key(&live, &slot, key, mods);
         KeyOutcome::Pass
+    }
+
+    /// A key that goes to the terminal without being one of Assist's: the suggestion goes, as after any typing.
+    /// For a key that can't be Assist's (Control on a Mac, whose Assist keys are Command ones).
+    pub fn assist_typed(&self, id: &str, key: &Key, mods: Mods) {
+        if !self.assist_acts() {
+            return;
+        }
+        let Some(live) = self.session(id) else { return };
+        let slot = self.assist.slot(id);
+        self.assist_noted_key(&live, &slot, key, mods);
     }
 
     /// A key that went to the terminal: the suggestion goes, and the tab's work starts again.

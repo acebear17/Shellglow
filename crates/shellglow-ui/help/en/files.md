@@ -187,7 +187,7 @@ Right-click a file or folder for a menu: **Open**, **Edit**, **Copy**, **Rename*
 
 #### Permissions
 
-The **Permissions** column shows who may read, write and run each file, as on Linux (for example **rw-r--r--**). It is there only on places that have permissions: SFTP and FTP servers, and this computer on Linux. S3, WebDAV, Azure and Google Cloud Storage don't have any, and neither do Windows folders, so the column and the **Permissions** action are left out there.
+The **Permissions** column shows who may read, write and run each file, as on Linux (for example **rw-r--r--**). It is there only on places that have permissions: SFTP and FTP servers, and this computer on Linux and macOS. S3, WebDAV, Azure and Google Cloud Storage don't have any, and neither do Windows folders, so the column and the **Permissions** action are left out there.
 
 To change them, choose one or more files, right-click, choose **Permissions** and type the new value as three or four digits from 0 to 7. The box starts with the permissions the files have now, when they all have the same ones:
 

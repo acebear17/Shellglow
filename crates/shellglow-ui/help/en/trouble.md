@@ -129,7 +129,7 @@ A forward listens on a port of this computer (or of the server, for a remote for
 
 - **Couldn't connect. can't listen on (address): port (number) is already in use by another program**: another program, or another forward, already uses that port. Choose another port, or stop the other program.
 - "the system or another program keeps port (number) for itself": on Windows, some port ranges are reserved by the system. Choose another port.
-- "only the system may listen on ports below 1024": on Linux, ports under 1024 need permission. The message gives the exact command to allow it; otherwise choose a port above 1023.
+- "only the system may listen on ports below 1024": on Linux and macOS, ports under 1024 need permission. On Linux the message gives the exact command to allow it; otherwise choose a port above 1023.
 - "(address) isn't an address of this computer": the listen address doesn't belong to this computer.
 - **Not allowed. the server won't listen on port (number)**: for a remote forward, the server refused, perhaps because the port is in use there or its settings forbid it.
 - **Not allowed. your organisation only allows forwards on this computer's own address**: see **Allow forwards reachable from the network** in [Port forwarding settings](#settings-port-forwarding).
@@ -232,6 +232,7 @@ Shellglow keeps everything on this computer, in its data folder (also called the
 
 - Windows: **%APPDATA%\Shellglow**
 - Linux: **~/.config/Shellglow** (or the Shellglow folder in **$XDG_CONFIG_HOME** when it is set)
+- macOS: **~/Library/Application Support/Shellglow**
 
 A portable copy uses a folder called **Shellglow-Data** next to the program, when that folder exists. The environment variable **SHELLGLOW_PROFILE**, or the command-line option **--profile**, points Shellglow at another folder.
 
@@ -246,6 +247,8 @@ Inside it:
 - **assets**: your organisation's pictures and host list, if it has any.
 
 Passwords and keys are never stored there in plain text. They are in the encrypted vault file, **vault.sgv**, which is always in your own account's folder: **%APPDATA%\Shellglow** on Windows, **~/.local/share/shellglow** on Linux (or the shellglow folder in **$XDG_DATA_HOME**; one outside your home folder is ignored). A portable copy doesn't carry the vault.
+
+On macOS, the vault file is in **~/Library/Application Support/Shellglow** too.
 
 Policies set by your organisation are kept elsewhere (see [Policies](#policies)).
 

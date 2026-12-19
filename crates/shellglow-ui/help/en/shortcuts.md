@@ -10,6 +10,7 @@ A few things to know:
 - The right-click menu of a terminal, the command palette and the tips of buttons show each action's keys as they are now.
 - The keys that move round a dialog or a list (**Tab**, the arrows, **Enter**, **Esc**, **Space**) are the same as in other programs and can't be changed.
 - On Linux the Windows key is called **Super**. Combinations with it, and other keys the system keeps, can't be shortcuts (see [Settings › Keyboard shortcuts](#settings-keyboard-shortcuts)).
+- On a Mac, **Command** (⌘) takes the place of **Ctrl** in every shortcut, and keys are shown with the Mac's symbols, such as **⌘K**. In a terminal, **Control** (⌃) stays the terminal's, and **⌘C** and **⌘V** copy and paste, unless you give Copy or Paste other keys. Programs in a terminal never get ⌘ keys, so ⌘K opens the palette there too.
 
 @index: keyboard shortcuts; hotkeys; keys; keyboard; change shortcuts; keys for the terminal
 
@@ -38,7 +39,7 @@ These work anywhere in the main window.
 - **Ctrl+Shift+D**: splits the pane, with the new one on the right.
 - **Ctrl+Shift+E**: splits the pane, with the new one below.
 - **Alt+Shift+Left**, **Right**, **Up** and **Down**: move to the pane in that direction.
-- **Ctrl+Alt+Shift** with an arrow key (on Linux, **Ctrl+Shift** with an arrow key): resizes the pane in that direction (see [Split panes](#terminal-split)).
+- **Ctrl+Alt+Shift** with an arrow key (on Linux, **Ctrl+Shift** with an arrow key; on a Mac, **⇧⌘** with an arrow key): resizes the pane in that direction (see [Split panes](#terminal-split)).
 - **Ctrl+=** (or **Ctrl++**): makes terminal text bigger.
 - **Ctrl+-**: makes terminal text smaller (on the Terminals page).
 - **Ctrl** and the mouse wheel over a terminal: makes its text bigger or smaller.

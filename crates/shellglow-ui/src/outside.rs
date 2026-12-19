@@ -147,7 +147,7 @@ pub fn open_folder(path: &Path) -> Result<()> {
         let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         return Err(Error::NotFound(name));
     }
-    let mut command = std::process::Command::new(if cfg!(windows) { "explorer.exe" } else { "xdg-open" });
+    let mut command = std::process::Command::new(OPENER);
     #[cfg(windows)]
     {
         // Explorer reads the rest of its line by itself; a path never has quotes in it.
@@ -155,8 +155,36 @@ pub fn open_folder(path: &Path) -> Result<()> {
         command.raw_arg(format!("\"{}\"", path.to_string_lossy().replace('/', "\\")));
     }
     #[cfg(not(windows))]
-    command.arg(path);
+    {
+        // macOS opens a folder that is a bundle (an app, a plug-in, an installer) as what it is: such a folder,
+        // and any whose name has an ending, is only shown in its own folder, never opened.
+        if cfg!(target_os = "macos") && is_package(path) {
+            command.arg("-R");
+        }
+        command.arg(not_an_option(path));
+    }
     detach(&mut command).map_err(|e| Error::Connect(e.to_string()))
+}
+
+/// Whether macOS could take a folder for a bundle and run it: its ending is one that runs (`.app`, `.pkg`, `.bundle`...),
+/// or it holds what a bundle holds. A folder named `report.2024` is only a folder.
+#[cfg(not(windows))]
+fn is_package(path: &Path) -> bool {
+    launch::how(path).is_err() || path.join("Contents").join("Info.plist").is_file()
+}
+
+/// What shows a folder, or a file that only shows something, with the program the person chose for it.
+const OPENER: &str = if cfg!(windows) {
+    "explorer.exe"
+} else if cfg!(target_os = "macos") {
+    "/usr/bin/open"
+} else {
+    "xdg-open"
+};
+
+/// A path given to a program that reads options: one that starts with "-" is written "./-…".
+fn not_an_option(path: &Path) -> PathBuf {
+    if path.is_absolute() { path.to_path_buf() } else { Path::new(".").join(path) }
 }
 
 /// Open a file with the system's own program, as far as it may be.
@@ -166,12 +194,16 @@ pub fn open_file(path: &Path) -> Result<()> {
         let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         return Err(Error::NotFound(name));
     }
+    // A folder is shown as folders are, so a Mac bundle without a telling name is still never opened.
+    if path.is_dir() {
+        return open_folder(path);
+    }
     let program = match (cfg!(windows), how) {
         (true, How::Edit) => "notepad.exe",
         (true, How::Show) => "explorer.exe",
         // There is no editor every Linux has, and what opens these may run them.
         (false, How::Edit) => return open_in_editor(path),
-        (false, How::Show) => "xdg-open",
+        (false, How::Show) => OPENER,
     };
     let mut command = std::process::Command::new(program);
     #[cfg(windows)]
@@ -181,7 +213,7 @@ pub fn open_file(path: &Path) -> Result<()> {
         command.raw_arg(format!("\"{}\"", path.to_string_lossy().replace('/', "\\")));
     }
     #[cfg(not(windows))]
-    command.arg(path);
+    command.arg(not_an_option(path));
     detach(&mut command).map_err(|e| Error::Connect(e.to_string()))
 }
 
@@ -196,6 +228,12 @@ fn detach(command: &mut std::process::Command) -> std::io::Result<()> {
 /// The first plain editor there is: the person's own choice of a windowed one, then the usual ones. Never what
 /// the desktop opens the file with: that may run a script.
 fn open_in_editor(path: &Path) -> Result<()> {
+    // macOS: its default text editor, which only ever shows the file as text.
+    if cfg!(target_os = "macos") {
+        let mut command = std::process::Command::new("/usr/bin/open");
+        command.arg("-t").arg(not_an_option(path));
+        return detach(&mut command).map_err(|e| Error::Connect(e.to_string()));
+    }
     // Editors that need a terminal would wait for one out of sight.
     let terminal =
         ["vi", "vim", "nvim", "nano", "emacs", "micro", "hx", "helix", "ne", "joe", "ed", "kak", "mcedit"];
@@ -306,5 +344,29 @@ mod error_tests {
             words(&Error::Unsupported("mstsc isn't installed".into())),
             Some(("not-installed", "mstsc"))
         );
+    }
+}
+
+#[cfg(all(test, not(windows)))]
+mod package_tests {
+    use super::is_package;
+
+    #[test]
+    fn a_folder_macos_could_run_is_only_shown() {
+        let base = std::env::temp_dir().join(format!("shellglow-package-{}", std::process::id()));
+        let plain = base.join("Downloads");
+        let app = base.join("Evil.app");
+        let hidden = base.join("NoEnding");
+        let dotted = base.join("report.2024");
+        std::fs::create_dir_all(&plain).unwrap();
+        std::fs::create_dir_all(&app).unwrap();
+        std::fs::create_dir_all(&dotted).unwrap();
+        std::fs::create_dir_all(hidden.join("Contents")).unwrap();
+        std::fs::write(hidden.join("Contents").join("Info.plist"), b"<plist/>").unwrap();
+        assert!(!is_package(&plain), "a plain folder opens");
+        assert!(is_package(&app), "a folder whose ending runs is only shown");
+        assert!(!is_package(&dotted), "a folder with a dot in its name opens");
+        assert!(is_package(&hidden), "a folder holding an app bundle is only shown");
+        std::fs::remove_dir_all(&base).unwrap();
     }
 }

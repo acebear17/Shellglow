@@ -41,7 +41,7 @@ Shellglow has had no independent security audit. The project's own review of 0.1
 
 | Threat | Defence |
 |---|---|
-| Vault file copied to another machine or account | Its password slot also needs a secret kept by the OS for this user: DPAPI on Windows; `systemd-creds --user` or the Secret Service on Linux. The password alone doesn't open it (ADR 0020 D4) |
+| Vault file copied to another machine or account | Its password slot also needs a secret kept by the OS for this user: DPAPI on Windows; the login keychain on macOS; `systemd-creds --user` or the Secret Service on Linux. The password alone doesn't open it (ADR 0020 D4) |
 | Guessing the master password offline | Argon2id with RFC 9106 parameters: 2 GiB by default, or the second option (64 MiB) on a computer with less than 8 GiB of memory or when policy `vault.kdf_profile` asks for it; 256-bit keys throughout (ADR 0020 D3) |
 | Tampered vault file, or a partitioning-oracle attack | XChaCha20-Poly1305, with an HMAC-SHA-512 key commitment checked before anything is decrypted (ADR 0020 D3) |
 | Tricking Shellglow into opening another user's vault | The path comes from the effective user, never `$HOME`. Owner, permissions and an owner tag are checked before any prompt; another account's vault is refused without asking for its password (ADR 0020 D1, D5) |
@@ -88,7 +88,7 @@ AI programs reach Shellglow only when the person turns AI access on. It is off b
 
 | Threat | Defence |
 |---|---|
-| Another program or account using the AI endpoint | A named pipe (Windows) or socket (Linux) only this account can open (ADR 0018). The client must also prove it knows a per-run token, which is never sent (ADR 0010) |
+| Another program or account using the AI endpoint | A named pipe (Windows) or socket (Linux and macOS) only this account can open (ADR 0018). The client must also prove it knows a per-run token, which is never sent (ADR 0010) |
 | An AI program doing more than allowed | Every call passes through `Permissions`: scope, tool, mode, command and path rules, expiry and a kill switch. Policy can only tighten them (AGENTS.md "MCP and AI access", ADR 0037) |
 | Hiding a denied command inside another one | Deny rules cover the command and each piece of it (ADR 0011) |
 | A web assistant reaching Shellglow | Off by default (`ai_access.web_allowed`). It listens on a loopback TCP port, which other accounts on this computer can reach, and answers only an address that carries the key Shellglow gave it. Whoever runs the tunnel the person opens sees that address (ADR 0016) |
@@ -130,6 +130,7 @@ Only the SSH server is encrypted. HTTP, Telnet and FTP passwords cross the netwo
 What is left open:
 
 - **The Windows installer isn't code-signed**, so Windows warns when it is opened. A first download from the website relies on checking `SHA256SUMS.sig` by hand (README). Code signing is on the [roadmap](../ROADMAP.md).
+- **The Mac app is signed ad hoc**, so macOS warns when it is first opened. The app never installs an update itself: the checked disk image is saved to Downloads, and the person drags the app in (ADR 0067).
 - **Between the check and the install**, the file sits in the user's profile, where malware running as that user could swap it. That malware could already change Shellglow itself (ADR 0019 §6).
 
 ### Scripts
@@ -148,5 +149,5 @@ Managed policy outranks the person's settings, and invalid policy values are ign
 ## What the code relies on
 
 - `unsafe` code is allowed only in `shellglow-osbind`, with a reason on each block. `shellglow-core` forbids it (ADR 0020, ADR 0021 R9).
-- `cargo deny` checks every dependency's licence and known advisories, for Windows and Linux on x64 and ARM64.
+- `cargo deny` checks every dependency's licence and known advisories, for Windows and Linux on x64 and ARM64 and for macOS on Apple silicon and Intel.
 - Startup never waits on the network, and nothing is sent anywhere without being asked: there is no telemetry, and crash reports stay on the computer (ADR 0004 #6, [PRIVACY.md](../PRIVACY.md)).

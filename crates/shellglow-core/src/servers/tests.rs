@@ -1333,6 +1333,11 @@ fn ports_that_cannot_be_listened_on_are_explained() {
     let text = cannot_listen(at, &denied, true).to_string();
     if cfg!(windows) {
         assert!(!text.contains("setcap") && !text.contains("choose another"), "{text}");
+    } else if cfg!(target_os = "macos") {
+        assert!(text.contains("below 1024 such as 67") && !text.contains("setcap"), "{text}");
+        assert!(!text.contains("above 1023"), "a fixed port can't be changed: {text}");
+        let text = cannot_listen("0.0.0.0:80".parse().unwrap(), &denied, false).to_string();
+        assert!(text.contains("above 1023"), "{text}");
     } else {
         assert!(text.contains("sudo setcap cap_net_bind_service=+ep"), "{text}");
         assert!(text.contains("net.ipv4.ip_unprivileged_port_start=67"), "{text}");

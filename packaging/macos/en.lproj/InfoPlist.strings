@@ -1,0 +1,3 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Shown when macOS asks whether Shellglow may reach devices on the local network. */
+"NSLocalNetworkUsageDescription" = "Shellglow connects to the servers and devices you add, including those on your local network.";

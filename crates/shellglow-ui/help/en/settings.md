@@ -94,7 +94,7 @@ Every action a key can start, grouped by area (**App**, **Hosts**, **Tabs**, **P
 
 A row you changed says **Changed** and what its keys are by default. Only your changes are saved, in your own settings, so new defaults in a later version still reach the actions you left alone. Changes Shellglow can't use (an action that no longer exists, keys it can't read) are skipped and noted in the log.
 
-Some keys can't be used. A key that types, such as a letter or **Space**, needs **Ctrl** or **Alt** with it. Keys the system or the desktop takes first are refused, with the reason: anything with the **Windows** or **Super** key, **Ctrl+Alt+Delete**, **Print Screen**, **Alt+Tab**, **Alt+F4**, **Alt+Space** and **Alt+Esc**; on Windows also **Ctrl+Esc**; on Linux also **Ctrl+Alt+F1** to **F12**, **Ctrl+Alt+Backspace**, **Ctrl+Alt+L**, **Ctrl+Alt+T**, **Ctrl+Alt** with an arrow, **Alt+F1**, **Alt+F2**, **Alt+F7**, **Alt+F8** and **Alt+F10**. A saved list that gives an action a key that types on its own has that line skipped and noted in the log.
+Some keys can't be used. A key that types, such as a letter or **Space**, needs **Ctrl** or **Alt** with it. Keys the system or the desktop takes first are refused, with the reason: anything with the **Windows** or **Super** key, **Ctrl+Alt+Delete**, **Print Screen**, **Alt+Tab**, **Alt+F4**, **Alt+Space** and **Alt+Esc**; on Windows also **Ctrl+Esc**; on Linux also **Ctrl+Alt+F1** to **F12**, **Ctrl+Alt+Backspace**, **Ctrl+Alt+L**, **Ctrl+Alt+T**, **Ctrl+Alt** with an arrow, **Alt+F1**, **Alt+F2**, **Alt+F7**, **Alt+F8** and **Alt+F10**. A saved list that gives an action a key that types on its own has that line skipped and noted in the log. On a Mac the Linux list applies, with ⌘ in place of Ctrl, and keys with Control (⌃) can't be used yet.
 
 On keyboards where **AltGr** works as **Ctrl+Alt**, a **Ctrl+Alt** key that AltGr turns into another character (such as **@**, **€** or **{**) is seen as that character, so a shortcut can't use it by its letter.
 
@@ -204,7 +204,7 @@ How RDP and VNC hosts are opened and shown. Most of these are the starting point
 - **Reconnect remote desktops automatically**: connects again when the connection drops, waiting longer after each try. On by default.
 - **Remote desktop connection timeout**: how many seconds each step of connecting may take. The default is 20.
 - **Ask before closing a connected desktop**: asks before closing a tab or pane with a connected remote desktop. On by default.
-- **Keep the Windows key on this computer**: the Windows (or Super) key acts on this computer instead of being sent to the remote desktop. Off by default.
+- **Keep the Windows key on this computer**: the Windows (or Super) key acts on this computer instead of being sent to the remote desktop. Off by default. On a Mac, ⌘ is sent as the Windows key and Control as Ctrl.
 - **RDP colours**: **32-bit** (the default), **24-bit** or **16-bit**. Fewer needs less of the network.
 - **RDP quality**: **Best**, **Balanced** (the default) or **Low bandwidth**, which asks the server to leave out wallpaper, animations and smooth fonts.
 - **VNC colours**: **Millions of colours** (the default), **Thousands of colours** or **256 colours**.

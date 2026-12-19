@@ -173,4 +173,8 @@ Se a pergunta inclui terminais e ambientes de trabalho remotos depende de **Conf
 
 No Linux, o ambiente de trabalho tem de ter uma área de notificação. O KDE Plasma, o Cinnamon, o Xfce e o Ubuntu têm uma; noutros ambientes GNOME, instale e ative a extensão **AppIndicator and KStatusNotifierItem Support**. Sem área de notificação, fechar a janela termina o Shellglow.
 
+No macOS ainda não há área de notificação: fechar a janela principal sai do Shellglow, depois de perguntar sobre tudo o que se perderia. Enquanto o Shellglow estiver bloqueado e algo ainda estiver a correr, fechar a janela apenas a minimiza: use antes **Sair do Shellglow** no ecrã de bloqueio.
+
+⌘Q pergunta da mesma forma. Com o Shellglow bloqueado e algo a correr, pede antes um segundo ⌘Q, e o segundo termina o que está a correr. **Sair** na Dock e terminar a sessão fecham o Shellglow de imediato, sem perguntar: saia com ⌘Q quando algo estiver a correr. Ainda não disponíveis no macOS: scripts importados (os seus próprios scripts Lua funcionam), as ferramentas que leem dados do sistema (hardware, portas em uso, análise da rede) e Option como Meta no terminal.
+
 @index: área de notificação; ícone; fechar; sair; continuar em segundo plano; minimizar para a área de notificação

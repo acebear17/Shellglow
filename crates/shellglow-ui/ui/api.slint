@@ -355,7 +355,12 @@ export global Api {
     in property <bool> macro-on;
     callback reconnect(string);
     callback pane-resized(string, length, length);
-    callback key(string, string, bool, bool, bool) -> bool;
+    // A key typed into a terminal: its pane, its text, then Ctrl, Alt, Shift and Meta as the toolkit gives them.
+    callback key(string, string, bool, bool, bool, bool) -> bool;
+    // macOS only: the system's app menu, whose About, Settings and Quit (Command-Q) are Shellglow's own, so quitting
+    // asks first when something would be lost. "about", "settings" or "quit".
+    in property <bool> app-menu-shown;
+    callback app-menu(string);
     callback mouse(string, int, int, length, length, bool, bool, bool);
     callback wheel(string, length, length, length, bool, bool);
     callback scroll-to(string, float);
@@ -796,6 +801,8 @@ export global Api {
     in property <string> update-version;
     in property <[UpdateLine]> update-notes;
     in property <string> update-file;
+    // The Mac app, which the person replaces by dragging the downloaded one over it.
+    in property <bool> update-drag;
     in property <bool> update-can-install;
     in property <bool> update-unsigned;
     in property <bool> update-no-prompt;
@@ -1073,12 +1080,14 @@ export global Words {
         if (id == "lock-new-note") { return @tr("Use at least {} characters.", a); }
         if (id == "quit-again") { return @tr("Something is still running: select Quit Shellglow again to end it."); }
         if (id == "keyring-locked") { return @tr("Your account's keyring is locked or not running (GNOME Keyring, KWallet or KeePassXC). Unlock it, then try again."); }
+        if (id == "keychain-locked") { return @tr("The login keychain is locked, or didn't let Shellglow in. Unlock it, or quit Shellglow, open it again and choose Always Allow when macOS asks."); }
         if (id == "lock-newer-note") { return @tr("Quit Shellglow and open it with the newer version; the file is kept as it is."); }
         if (id == "lock-gone-note") { return @tr("Put the vault's file back, then type the master password; or quit Shellglow."); }
         if (id == "wrong-password") { return @tr("That isn't the master password."); }
         if (id == "wrong-code") { return @tr("That recovery code isn't right."); }
         if (id == "wait-seconds") { return @tr("Too many wrong tries: try again in {n} second." | "Too many wrong tries: try again in {n} seconds." % a.to-float()); }
         if (id == "vault-unchecked") { return @tr("The vault can't be checked yet: your account's keyring may still be locked (GNOME Keyring, KWallet or KeePassXC). Unlock it, then type the master password to try again."); }
+        if (id == "vault-unchecked-mac") { return @tr("The vault can't be checked yet: the login keychain may be locked, or didn't let Shellglow in. Unlock it, or quit Shellglow, open it again and choose Always Allow when macOS asks."); }
         if (id == "vault-newer") { return @tr("This vault was made by a newer Shellglow"); }
         if (id == "vault-newer-note") { return @tr("This version can't read it. Update Shellglow to open it; the file is kept as it is."); }
         if (id == "vault-gone") { return @tr("The vault's file is gone."); }
@@ -1242,6 +1251,8 @@ export global Words {
         if (id == "tray-lock") { return @tr("Lock"); }
         if (id == "tray-stop-ai") { return @tr("Stop AI access"); }
         if (id == "tray-quit") { return @tr("Quit Shellglow"); }
+        if (id == "app-about") { return @tr("About Shellglow"); }
+        if (id == "app-settings") { return @tr("Settings…"); }
         if (id == "tray-title") { return @tr("Keep Shellglow running in the tray?"); }
         if (id == "tray-note") { return @tr("Closing the window can leave Shellglow running in the system tray, so connections, forwarding and servers stay on. You can change this later in Settings."); }
         if (id == "tray-keep") { return @tr("Keep in tray"); }

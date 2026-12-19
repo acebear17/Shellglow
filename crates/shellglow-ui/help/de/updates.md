@@ -35,6 +35,7 @@ Sind noch Sitzungen verbunden, schließt Shellglow sie nicht ungefragt. Es biete
 
 - Unter Windows ersetzt der Windows Installer Shellglow und öffnet es dann wieder. Braucht Windows einen Neustart, um fertig zu werden, sagt Shellglow es Ihnen.
 - Unter Debian, Ubuntu, Fedora, RHEL und openSUSE installiert es die Paketverwaltung des Systems, nachdem sie nach Ihrem Systempasswort gefragt hat.
+- Unter macOS kann sich Shellglow nicht selbst ersetzen. **Herunterladen** speichert das neue Disk-Image, sobald es geprüft ist; beenden Sie Shellglow, öffnen Sie das Disk-Image und ziehen Sie Shellglow auf **Programme**. macOS fragt eventuell erneut, ob Sie es erlauben, und fragt einmal nach Ihrem Anmeldepasswort für den Tresor.
 - Eine Kopie, die nicht mit einem Installationsprogramm installiert wurde (zum Beispiel von Hand entpackt), kann sich nicht selbst ersetzen: Laden Sie die Datei herunter und aktualisieren Sie sie so, wie Sie sie installiert haben.
 
 Schlägt die Installation fehl, behalten Sie die Version, die Sie hatten.

@@ -64,7 +64,7 @@ Arraste o espaço entre dois painéis para mudar o tamanho deles. Clique num pai
 
 #### Redimensionar com o teclado
 
-**Ctrl+Alt+Shift** com uma seta (no Linux, **Ctrl+Shift** com uma seta) move um limite do painel em que está nessa direção, um passo de cada vez: o limite direito ou inferior quando há um painel para lá dele, senão o esquerdo ou superior. Nenhum painel fica pequeno demais para se usar, e o teclado continua onde estava. Com um só painel, essas teclas vão para o programa do terminal.
+**Ctrl+Alt+Shift** com uma seta (no Linux, **Ctrl+Shift** com uma seta; num Mac, **⇧⌘** com uma seta) move um limite do painel em que está nessa direção, um passo de cada vez: o limite direito ou inferior quando há um painel para lá dele, senão o esquerdo ou superior. Nenhum painel fica pequeno demais para se usar, e o teclado continua onde estava. Com um só painel, essas teclas vão para o programa do terminal. Num Mac, não fazem nada nesse caso.
 
 **Aumentar o painel**, **Diminuir o painel** e **Igualar os painéis** estão no menu do botão direito e na paleta de comandos, que também tem as quatro direções. Nenhum dos três tem teclas até lhas atribuir em [Definições › Atalhos de teclado](#settings-keyboard-shortcuts).
 
@@ -164,7 +164,7 @@ O Shellglow também marca o texto colado, para que os programas que o suportam n
 
 O Shellglow também abre terminais no computador à sua frente.
 
-As linhas de comandos que encontra aparecem em **Este computador**, na página **Servidores**. No Windows podem ser o PowerShell 7, o PowerShell, a Linha de Comandos, o Git Bash e cada distribuição WSL instalada. No Linux são a sua própria linha de comandos e as outras instaladas, como bash e zsh. Clique numa para a abrir.
+As linhas de comandos que encontra aparecem em **Este computador**, na página **Servidores**. No Windows podem ser o PowerShell 7, o PowerShell, a Linha de Comandos, o Git Bash e cada distribuição WSL instalada. No Linux e no macOS são a sua própria linha de comandos e as outras instaladas, como bash e zsh. Clique numa para a abrir.
 
 **Ctrl+Shift+T**, o botão **Terminal local** e **Novo terminal** no menu da área de notificação abrem a primeira linha de comandos da lista.
 

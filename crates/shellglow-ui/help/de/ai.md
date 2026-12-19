@@ -56,7 +56,7 @@ Wenn Sie ein Programm verbinden, das bereits verbunden ist, erhält es einen neu
 
 **Jedes Programm erhält einen eigenen Schlüssel und kann so eigene Regeln haben.** Shellglow bewahrt nur einen Fingerabdruck des Schlüssels auf. Ein von Hand eingerichtetes Programm ohne Schlüssel erhält nur die Regeln für **Alle KI-Programme**.
 
-Nur Programme, die unter Ihrem Konto auf diesem Computer laufen, können Shellglow erreichen: Unter Windows und Linux weist das System selbst andere Konten auf demselben Computer ab.
+Nur Programme, die unter Ihrem Konto auf diesem Computer laufen, können Shellglow erreichen: Unter Windows, Linux und macOS weist das System selbst andere Konten auf demselben Computer ab.
 
 Assistenten, die Sie in einem Webbrowser verwenden, verbinden sich auf anderem Weg: siehe [Assistenten im Web](#ai-web).
 
@@ -134,7 +134,7 @@ Damit keine Geheimnisse auf die Festplatte gelangen, enthält das Protokoll nie 
 
 ## Alles stoppen {#ai-kill}
 
-Um den KI-Zugriff sofort zu stoppen, klicken Sie oben auf der Seite **KI-Zugriff** auf **Alles sofort stoppen** oder wählen Sie unter Windows **KI-Zugriff stoppen** im Menü des Infobereichs.
+Um den KI-Zugriff sofort zu stoppen, klicken Sie oben auf der Seite **KI-Zugriff** auf **Alles sofort stoppen** oder wählen Sie unter Windows und Linux **KI-Zugriff stoppen** im Menü des Infobereichs.
 
 Das stoppt jeden laufenden Aufruf, lehnt jeden neuen ab und schaltet den KI-Zugriff aus. Ihre Regeln und verbundenen Programme bleiben erhalten. Der KI-Zugriff bleibt ausgeschaltet, bis Sie wieder auf **Einschalten** klicken.
 

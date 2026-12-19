@@ -570,6 +570,17 @@ fn keys_are_named_for_the_remote_computer() {
 }
 
 #[test]
+fn a_mac_sends_control_as_ctrl_and_command_as_the_windows_key() {
+    use crate::desk::as_marked;
+    // The toolkit's Ctrl is Command on a Mac, and its Meta is Control.
+    assert_eq!(as_marked(Pressed::Key(Key::Control), true), Pressed::Key(Key::Meta));
+    assert_eq!(as_marked(Pressed::Key(Key::MetaRight), true), Pressed::Key(Key::ControlRight));
+    assert_eq!(as_marked(Pressed::Char('c'), true), Pressed::Char('c'));
+    // Elsewhere the keys are what they say.
+    assert_eq!(as_marked(Pressed::Key(Key::Control), false), Pressed::Key(Key::Control));
+}
+
+#[test]
 fn only_what_changed_is_copied_and_durations_read_as_a_clock() {
     let mut frame = Frame::blank(4, 3, 100).unwrap();
     for (i, p) in frame.rgba.as_chunks_mut::<4>().0.iter_mut().enumerate() {

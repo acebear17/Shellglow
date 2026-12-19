@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[env]
+# The oldest macOS Shellglow's programs are built for (ADR 0067). rustc and the C compilers of build scripts read
+# it, and packaging/macos/bundle.sh writes it into Info.plist, so it is kept only here. Other systems ignore it.
+MACOSX_DEPLOYMENT_TARGET = "13.0"

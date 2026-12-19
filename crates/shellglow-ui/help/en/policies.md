@@ -69,9 +69,9 @@ The installer for everyone on the computer accepts three properties, SHELLGLOW_U
 
 @index: Windows registry; ADMX; ADML; Group Policy; Intune; HKEY_LOCAL_MACHINE; MSI properties
 
-## On Linux {#policies-linux}
+## On Linux and macOS {#policies-linux}
 
-On Linux, policies are JSON files:
+On Linux and macOS, policies are JSON files:
 
 - Managed: **/etc/shellglow/policies/managed/**, any file ending in **.json**.
 - Recommended: **/etc/shellglow/policies/recommended/**, any file ending in **.json**.
@@ -80,7 +80,7 @@ Each file holds one JSON object whose names are the settings' keys, such as **"u
 
 These folders should be writable by administrators only, so that people can't change their own managed policies. The folders and files must belong to root, and neither their group nor other users may write to them. Shellglow reports anything else and does not use it.
 
-@index: Linux policies; JSON; /etc/shellglow/policies; managed folder; recommended folder
+@index: Linux policies; macOS policies; JSON; /etc/shellglow/policies; managed folder; recommended folder
 
 ## Seeing the policies in effect {#policies-see}
 

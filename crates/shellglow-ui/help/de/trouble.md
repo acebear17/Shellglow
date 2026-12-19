@@ -129,7 +129,7 @@ Eine Weiterleitung lauscht auf einem Port dieses Computers (oder bei einer entfe
 
 - **Verbindung nicht möglich. can't listen on (Adresse): port (Nummer) is already in use by another program**: Ein anderes Programm oder eine andere Weiterleitung verwendet diesen Port bereits. Wählen Sie einen anderen Port, oder stoppen Sie das andere Programm.
 - "the system or another program keeps port (Nummer) for itself": Unter Windows sind manche Portbereiche vom System reserviert. Wählen Sie einen anderen Port.
-- "only the system may listen on ports below 1024": Unter Linux brauchen Ports unter 1024 eine Berechtigung. Die Meldung nennt den genauen Befehl, um es zu erlauben; andernfalls wählen Sie einen Port über 1023.
+- "only the system may listen on ports below 1024": Unter Linux und macOS brauchen Ports unter 1024 eine Berechtigung. Unter Linux nennt die Meldung den genauen Befehl, um es zu erlauben; andernfalls wählen Sie einen Port über 1023.
 - "(Adresse) isn't an address of this computer": Die Lauschadresse gehört nicht zu diesem Computer.
 - **Nicht erlaubt. the server won't listen on port (Nummer)**: Bei einer entfernten Weiterleitung hat der Server abgelehnt, vielleicht weil der Port dort belegt ist oder seine Einstellungen es verbieten.
 - **Nicht erlaubt. your organisation only allows forwards on this computer's own address**: Siehe **Aus dem Netzwerk erreichbare Weiterleitungen erlauben** in [Einstellungen für die Portweiterleitung](#settings-port-forwarding).
@@ -232,6 +232,7 @@ Shellglow bewahrt alles auf diesem Computer auf, in seinem Datenordner (auch Pro
 
 - Windows: **%APPDATA%\Shellglow**
 - Linux: **~/.config/Shellglow** (oder der Ordner Shellglow in **$XDG_CONFIG_HOME**, wenn diese Variable gesetzt ist)
+- macOS: **~/Library/Application Support/Shellglow**
 
 Eine portable Kopie verwendet einen Ordner namens **Shellglow-Data** neben dem Programm, wenn dieser Ordner existiert. Die Umgebungsvariable **SHELLGLOW_PROFILE** oder die Befehlszeilenoption **--profile** verweist Shellglow auf einen anderen Ordner.
 
@@ -246,6 +247,8 @@ Darin:
 - **assets**: Bilder und Hostliste Ihrer Organisation, falls es welche gibt.
 
 Passwörter und Schlüssel werden dort nie im Klartext gespeichert. Sie liegen in der verschlüsselten Tresordatei **vault.sgv**, die immer im Ordner Ihres eigenen Kontos liegt: **%APPDATA%\Shellglow** unter Windows, **~/.local/share/shellglow** unter Linux (oder der Ordner shellglow in **$XDG_DATA_HOME**; ein Ordner außerhalb Ihres Home-Verzeichnisses wird ignoriert). Eine portable Kopie nimmt den Tresor nicht mit.
+
+Unter macOS liegt auch die Tresordatei in **~/Library/Application Support/Shellglow**.
 
 Richtlinien Ihrer Organisation werden an anderer Stelle aufbewahrt (siehe [Richtlinien](#policies)).
 

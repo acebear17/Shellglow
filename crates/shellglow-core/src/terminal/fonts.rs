@@ -17,7 +17,7 @@ const KNOWN: &[(&str, &[&str])] = &[
         &["CascadiaCode.ttf", "cascadia-code/CascadiaCode.ttf", "truetype/cascadia-code/CascadiaCode.ttf"],
     ),
     ("Consolas", &["consola.ttf"]),
-    ("Courier New", &["cour.ttf", "truetype/msttcorefonts/cour.ttf"]),
+    ("Courier New", &["cour.ttf", "truetype/msttcorefonts/cour.ttf", "Supplemental/Courier New.ttf"]),
     ("Lucida Console", &["lucon.ttf"]),
     (
         "DejaVu Sans Mono",
@@ -53,6 +53,13 @@ fn folders() -> Vec<PathBuf> {
         // Fonts a person installed for themselves.
         if let Some(d) = dirs::data_local_dir() {
             v.push(d.join("Microsoft/Windows/Fonts"));
+        }
+        v
+    } else if cfg!(target_os = "macos") {
+        let mut v = vec![PathBuf::from("/System/Library/Fonts"), PathBuf::from("/Library/Fonts")];
+        // Fonts a person installed for themselves.
+        if let Some(d) = dirs::home_dir() {
+            v.push(d.join("Library/Fonts"));
         }
         v
     } else {

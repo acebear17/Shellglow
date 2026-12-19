@@ -53,7 +53,9 @@ rusqlite = { version = "0.43", features = ["bundled"] }
 portable-pty = "0.9"
 swash = "0.2"
 serialport = { version = "4", default-features = false }
-keyring = { version = "3.6", features = ["windows-native", "async-secret-service", "tokio", "crypto-rust"] }
+# apple-native: the login keychain that binds the vault on macOS (ADR 0067), through the security-framework rustls
+# already brings. Without it keyring keeps items in memory there, and a vault wouldn't open after a restart.
+keyring = { version = "3.6", features = ["windows-native", "async-secret-service", "tokio", "crypto-rust", "apple-native"] }
 regex = "1"
 # The engine inside regex, for what regex doesn't show: searching part of a text that sees what is around it.
 regex-automata = "0.4"

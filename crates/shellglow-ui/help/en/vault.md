@@ -6,12 +6,15 @@ The vault is one file, kept in your own account's data folder:
 
 - On Windows: **%APPDATA%\Shellglow\vault.sgv**.
 - On Linux: **~/.local/share/shellglow/vault.sgv** (or the shellglow folder in **$XDG_DATA_HOME**, when that is a folder inside your home folder).
+- On macOS: **~/Library/Application Support/Shellglow/vault.sgv**.
 
 There is no way to point Shellglow at another vault file, and a portable copy of Shellglow keeps only its settings beside it, never your secrets.
 
 #### Tied to your account
 
-The vault is tied to the account you are signed in to on the computer. Part of what opens it is kept by the system for your account alone (on Windows by Windows itself, on Linux by systemd or your keyring: GNOME Keyring, KWallet or KeePassXC). So a copy of the file taken to another account or another computer won't open with the master password alone, and Shellglow never asks for the password of a vault that belongs to someone else.
+The vault is tied to the account you are signed in to on the computer. Part of what opens it is kept by the system for your account alone (on Windows by Windows itself, on macOS by the login keychain, on Linux by systemd or your keyring: GNOME Keyring, KWallet or KeePassXC). So a copy of the file taken to another account or another computer won't open with the master password alone, and Shellglow never asks for the password of a vault that belongs to someone else.
+
+On macOS, that part is an item named **Shellglow vault binding** in your login keychain. After each update of Shellglow, macOS asks once for your login password before Shellglow may read it: type it and choose **Always Allow**. If you choose **Deny**, the vault stays shut; quit Shellglow and open it again to be asked again.
 
 This also means that copying the vault file is not a backup on its own. Keep the [recovery code](#vault-recovery) safe as well.
 
@@ -162,6 +165,7 @@ Shellglow checks the vault before it asks for anything. When something is wrong,
 - **The vault file can't be read**: it was changed or damaged. The same two choices are offered.
 - **This vault was made by a newer Shellglow**: update Shellglow to open it.
 - **The vault couldn't be checked**: on Linux your keyring may still be locked; on Windows, the system couldn't answer just then. Unlock the keyring, then type the master password or press **Try again** in **Settings**, **Vault**.
+- On macOS, the same message can mean the login keychain didn't let Shellglow in, for example after **Deny**: quit Shellglow, open it again, and choose **Always Allow** when macOS asks. On any system it can also mean the vault file couldn't be read, for example because the disk it's on gave an error; reopening won't help then, so check that disk.
 - **The vault's file is gone** while Shellglow was locked: put it back, then type the master password, or use the recovery code.
 
 If the problem stays, see [Troubleshooting](#trouble).

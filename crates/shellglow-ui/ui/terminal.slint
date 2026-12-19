@@ -111,7 +111,7 @@ component Pane inherits Rectangle {
         accessible-label: @tr("Terminal {}", root.data.title);
         accessible-description: root.data.assist-text;
         key-pressed(e) => {
-            if (Api.key(root.data.id, e.text, e.modifiers.control, e.modifiers.alt, e.modifiers.shift)) { return accept; }
+            if (Api.key(root.data.id, e.text, e.modifiers.control, e.modifiers.alt, e.modifiers.shift, e.modifiers.meta)) { return accept; }
             reject
         }
         focus-changed-event => { Api.focus-changed(root.data.id, self.has-focus); }

@@ -53,8 +53,22 @@ pub fn default_address(profile: &Path) -> io::Result<String> {
     }
     #[cfg(not(windows))]
     {
+        let name = socket_name(profile);
         let folder = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).filter(|p| p.is_absolute());
-        let path = folder.unwrap_or_else(|| profile.to_path_buf()).join(socket_name(profile));
+        let mut path = folder.unwrap_or_else(|| profile.to_path_buf()).join(&name);
+        // A socket's path holds about 100 bytes on macOS, which the profile folder in Application Support can pass
+        // with a long account name. Only then the account's own temporary folder (under /var/folders, which only it
+        // may enter) is used: macOS clears what is left there for days, so it isn't the usual place. Another
+        // TMPDIR, such as the shared /tmp, isn't used.
+        if cfg!(target_os = "macos") && path.as_os_str().len() > 100 {
+            let own = std::env::var_os("TMPDIR").map(PathBuf::from).filter(|p| {
+                (p.starts_with("/var/folders") || p.starts_with("/private/var/folders"))
+                    && !p.components().any(|c| c == std::path::Component::ParentDir)
+            });
+            if let Some(own) = own {
+                path = own.join(&name);
+            }
+        }
         Ok(path.to_string_lossy().into_owned())
     }
 }

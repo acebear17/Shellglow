@@ -129,7 +129,7 @@ Une redirection écoute sur un port de cet ordinateur (ou du serveur, pour une r
 
 - **Connexion impossible. can't listen on (adresse): port (numéro) is already in use by another program** : un autre programme, ou une autre redirection, utilise déjà ce port. Choisissez un autre port, ou arrêtez l'autre programme.
 - "the system or another program keeps port (numéro) for itself" : sous Windows, certaines plages de ports sont réservées par le système. Choisissez un autre port.
-- "only the system may listen on ports below 1024" : sous Linux, les ports inférieurs à 1024 demandent une autorisation. Le message donne la commande exacte pour l'accorder ; sinon, choisissez un port supérieur à 1023.
+- "only the system may listen on ports below 1024" : sous Linux et macOS, les ports inférieurs à 1024 demandent une autorisation. Sous Linux, le message donne la commande exacte pour l'accorder ; sinon, choisissez un port supérieur à 1023.
 - "(adresse) isn't an address of this computer" : l'adresse d'écoute n'appartient pas à cet ordinateur.
 - **Non autorisé. the server won't listen on port (numéro)** : pour une redirection distante, le serveur a refusé, peut-être parce que le port y est déjà utilisé ou que ses réglages l'interdisent.
 - **Non autorisé. your organisation only allows forwards on this computer's own address** : voir **Autoriser les redirections accessibles depuis le réseau** dans [Paramètres de redirection de ports](#settings-port-forwarding).
@@ -232,6 +232,7 @@ Shellglow conserve tout sur cet ordinateur, dans son dossier de données (aussi 
 
 - Windows : **%APPDATA%\Shellglow**
 - Linux : **~/.config/Shellglow** (ou le dossier Shellglow dans **$XDG_CONFIG_HOME** quand cette variable est définie)
+- macOS : **~/Library/Application Support/Shellglow**
 
 Une copie portable utilise un dossier nommé **Shellglow-Data** à côté du programme, quand ce dossier existe. La variable d'environnement **SHELLGLOW_PROFILE**, ou l'option de ligne de commande **--profile**, indique à Shellglow un autre dossier.
 
@@ -246,6 +247,8 @@ Une copie portable utilise un dossier nommé **Shellglow-Data** à côté du pro
 - **assets** : les images et la liste d'hôtes de votre organisation, si elle en a.
 
 Les mots de passe et les clés n'y sont jamais stockés en clair. Ils se trouvent dans le fichier chiffré du coffre, **vault.sgv**, qui est toujours dans le dossier de votre propre compte : **%APPDATA%\Shellglow** sous Windows, **~/.local/share/shellglow** sous Linux (ou le dossier shellglow dans **$XDG_DATA_HOME** ; un dossier situé hors de votre dossier personnel est ignoré). Une copie portable n'emporte pas le coffre.
+
+Sous macOS, le fichier du coffre est lui aussi dans **~/Library/Application Support/Shellglow**.
 
 Les stratégies définies par votre organisation sont conservées ailleurs (voir [Stratégies](#policies)).
 
