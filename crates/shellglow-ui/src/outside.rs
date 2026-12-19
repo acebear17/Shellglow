@@ -194,6 +194,10 @@ pub fn open_file(path: &Path) -> Result<()> {
         let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         return Err(Error::NotFound(name));
     }
+    // A folder is shown as folders are, so a Mac bundle without a telling name is still never opened.
+    if path.is_dir() {
+        return open_folder(path);
+    }
     let program = match (cfg!(windows), how) {
         (true, How::Edit) => "notepad.exe",
         (true, How::Show) => "explorer.exe",

@@ -65,6 +65,7 @@ const SCRIPTS: &[&str] = &[
     "afploc",
     "mailloc",
     "mobileconfig",
+    "applescript",
     // Web pages run their scripts in a browser, outside its protections for sites.
     "html",
     "htm",
@@ -148,6 +149,21 @@ const PROGRAMS: &[&str] = &[
     "saver",
     "bundle",
     "plugin",
+    // More of the Mac's: compiled AppleScript, Shortcuts and Automator files that offer to run or install, the
+    // bundles that extend the system, and web archives, which show a page with its scripts.
+    "scpt",
+    "scptd",
+    "shortcut",
+    "wflow",
+    "service",
+    "appex",
+    "xpc",
+    "component",
+    "qlgenerator",
+    "colorpicker",
+    "osax",
+    "mdimporter",
+    "webarchive",
     // Office files that carry macros, and Access, OneNote and query files that run or fetch on opening.
     "docm",
     "dotm",
@@ -210,18 +226,23 @@ enum Inside {
 /// What the start of a file and its permissions say it is. A file that can't be read is left to its name.
 fn inside(path: &Path) -> Inside {
     use std::io::Read;
-    let mut head = [0u8; 4];
-    let read = std::fs::File::open(path).and_then(|mut f| f.read(&mut head)).unwrap_or(0);
-    let head = head.get(..read).unwrap_or_default();
-    // Linux and Windows programs, then the Mac's: 32- and 64-bit either way round, and universal ones.
-    const MACH_O: [&[u8]; 5] = [
-        b"\xfe\xed\xfa\xce",
-        b"\xfe\xed\xfa\xcf",
-        b"\xce\xfa\xed\xfe",
-        b"\xcf\xfa\xed\xfe",
-        b"\xca\xfe\xba\xbe",
-    ];
-    if head.starts_with(b"\x7fELF") || head.starts_with(b"MZ") || MACH_O.iter().any(|m| head.starts_with(m)) {
+    let mut head = Vec::with_capacity(8);
+    let _ = std::fs::File::open(path).and_then(|f| f.take(8).read_to_end(&mut head));
+    // Linux and Windows programs, then the Mac's: 32- and 64-bit either way round.
+    const MACH_O: [&[u8]; 4] =
+        [b"\xfe\xed\xfa\xce", b"\xfe\xed\xfa\xcf", b"\xce\xfa\xed\xfe", b"\xcf\xfa\xed\xfe"];
+    // A universal Mac program starts as a Java class does; then comes how many programs it holds, a handful, where
+    // a class has its version, 45 or more.
+    let universal = head.starts_with(b"\xca\xfe\xba\xbe")
+        && head
+            .get(4..8)
+            .and_then(|n| <[u8; 4]>::try_from(n).ok())
+            .is_some_and(|n| u32::from_be_bytes(n) < 45);
+    if head.starts_with(b"\x7fELF")
+        || head.starts_with(b"MZ")
+        || MACH_O.iter().any(|m| head.starts_with(m))
+        || universal
+    {
         return Inside::Program;
     }
     if head.starts_with(b"#!") || may_run(path) {
@@ -268,6 +289,9 @@ mod tests {
             "d.mpkg",
             "e.sparseimage",
             "f.cdr",
+            "g.scpt",
+            "h.appex",
+            "i.webarchive",
         ] {
             assert!(how(Path::new(p)).is_err(), "{p}");
         }
@@ -282,6 +306,7 @@ mod tests {
             "d.inetloc",
             "e.vncloc",
             "f.mobileconfig",
+            "g.applescript",
         ] {
             assert_eq!(how(Path::new(p)).unwrap(), How::Edit, "{p}");
         }
@@ -337,7 +362,9 @@ mod tests {
         assert!(how(&file("tool", b"\x7fELF\x02\x01")).is_err());
         assert!(how(&file("setup.txt", b"MZ\x90\x00")).is_err());
         assert!(how(&file("mac-tool", b"\xcf\xfa\xed\xfe\x07\x00")).is_err());
-        assert!(how(&file("universal", b"\xca\xfe\xba\xbe\x00\x00")).is_err());
+        assert!(how(&file("universal", b"\xca\xfe\xba\xbe\x00\x00\x00\x02")).is_err());
+        // A Java class starts the same way, with its version after: without its name, it is only shown.
+        assert_eq!(how(&file("Main", b"\xca\xfe\xba\xbe\x00\x00\x00\x41")).unwrap(), How::Show);
         assert_eq!(how(&file("deploy", b"#!/bin/sh\necho")).unwrap(), How::Edit);
         assert_eq!(how(&file("notes", b"hello")).unwrap(), How::Show);
         assert_eq!(how(&file("empty", b"")).unwrap(), How::Show);

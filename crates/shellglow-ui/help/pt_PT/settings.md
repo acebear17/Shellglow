@@ -204,7 +204,7 @@ Como os servidores RDP e VNC são abertos e mostrados. A maioria é o ponto de p
 - **Voltar a ligar os ambientes de trabalho remotos automaticamente**: volta a ligar quando a ligação cai, esperando mais após cada tentativa. Ligado por predefinição.
 - **Tempo limite de ligação a ambientes de trabalho remotos**: quantos segundos pode demorar cada passo da ligação. O predefinido é 20.
 - **Perguntar antes de fechar um ambiente de trabalho ligado**: pergunta antes de fechar um separador ou painel com um ambiente de trabalho remoto ligado. Ligado por predefinição.
-- **Manter a tecla Windows neste computador**: a tecla Windows (ou Super) atua neste computador em vez de ser enviada para o ambiente de trabalho remoto. Desligado por predefinição.
+- **Manter a tecla Windows neste computador**: a tecla Windows (ou Super) atua neste computador em vez de ser enviada para o ambiente de trabalho remoto. Desligado por predefinição. No macOS, ⌘ é enviado como tecla Windows e Control como Ctrl.
 - **Cores do RDP**: **32 bits** (a predefinição), **24 bits** ou **16 bits**. Menos cores exigem menos da rede.
 - **Qualidade do RDP**: **Melhor**, **Equilibrada** (a predefinição) ou **Largura de banda reduzida**, que pede ao servidor para deixar de fora o fundo, as animações e a suavização de letras.
 - **Cores do VNC**: **Milhões de cores** (a predefinição), **Milhares de cores** ou **256 cores**.

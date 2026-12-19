@@ -12,7 +12,7 @@ Shellglow lässt sich nicht auf eine andere Tresordatei umstellen, und eine port
 
 #### An Ihr Konto gebunden
 
-Der Tresor ist an das Konto gebunden, mit dem Sie am Computer angemeldet sind. Ein Teil dessen, was ihn öffnet, wird vom System allein für Ihr Konto aufbewahrt (unter Windows von Windows selbst, unter Linux von systemd oder Ihrem Schlüsselbund: GNOME Keyring, KWallet oder KeePassXC). Eine Kopie der Datei, die in ein anderes Konto oder auf einen anderen Computer gebracht wird, öffnet sich daher nicht allein mit dem Master-Passwort, und Shellglow fragt nie nach dem Passwort eines Tresors, der jemand anderem gehört.
+Der Tresor ist an das Konto gebunden, mit dem Sie am Computer angemeldet sind. Ein Teil dessen, was ihn öffnet, wird vom System allein für Ihr Konto aufbewahrt (unter Windows von Windows selbst, unter macOS vom Anmelde-Schlüsselbund, unter Linux von systemd oder Ihrem Schlüsselbund: GNOME Keyring, KWallet oder KeePassXC). Eine Kopie der Datei, die in ein anderes Konto oder auf einen anderen Computer gebracht wird, öffnet sich daher nicht allein mit dem Master-Passwort, und Shellglow fragt nie nach dem Passwort eines Tresors, der jemand anderem gehört.
 
 Unter macOS ist dieser Teil ein Eintrag namens **Shellglow vault binding** in Ihrem Anmelde-Schlüsselbund. Nach jedem Update von Shellglow fragt macOS einmal nach Ihrem Anmeldepasswort, bevor Shellglow ihn lesen darf: Geben Sie es ein und wählen Sie **Immer erlauben**. Wählen Sie **Ablehnen**, bleibt der Tresor geschlossen; beenden Sie Shellglow und öffnen Sie es erneut, um wieder gefragt zu werden.
 

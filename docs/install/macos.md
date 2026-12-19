@@ -84,8 +84,10 @@ ask again after an update.
 - **Command (⌘)** is for Shellglow's shortcuts, where Windows and Linux use Ctrl. In a terminal, ⌘C copies and
   ⌘V pastes, while Copy and Paste keep their usual keys.
 - **Control (⌃)** is the terminal's: ⌃C stops a program, ⌃D ends a shell.
+- **In a remote desktop**, ⌃ is sent as Ctrl and ⌘ as the Windows key.
 - **Option (⌥)** types the character macOS gives it, as in Terminal. Option as Meta isn't available yet.
-- **⌘Q** asks before closing anything that would be lost, as closing the window does. The Dock's **Quit** and
+- **⌘Q** asks before closing anything that would be lost, as closing the window does. While Shellglow is locked
+  and something is running, it asks for a second ⌘Q instead, which ends what is running. The Dock's **Quit** and
   logging out close Shellglow straight away, so quit with ⌘Q when something is running.
 
 ## Update

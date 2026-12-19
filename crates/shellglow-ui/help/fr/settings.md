@@ -204,7 +204,7 @@ La façon dont les hôtes RDP et VNC sont ouverts et affichés. La plupart de ce
 - **Reconnecter automatiquement les bureaux à distance** : se reconnecte quand la connexion tombe, en attendant plus longtemps après chaque essai. Activé par défaut.
 - **Délai de connexion aux bureaux à distance** : combien de secondes chaque étape de la connexion peut durer. La valeur par défaut est 20.
 - **Demander avant de fermer un bureau connecté** : demande avant de fermer un onglet ou un volet contenant un bureau à distance connecté. Activé par défaut.
-- **Garder la touche Windows sur cet ordinateur** : la touche Windows (ou Super) agit sur cet ordinateur au lieu d'être envoyée au bureau à distance. Désactivé par défaut.
+- **Garder la touche Windows sur cet ordinateur** : la touche Windows (ou Super) agit sur cet ordinateur au lieu d'être envoyée au bureau à distance. Désactivé par défaut. Sous macOS, ⌘ est envoyé comme touche Windows et Control comme Ctrl.
 - **Couleurs RDP** : **32 bits** (par défaut), **24 bits** ou **16 bits**. Moins de couleurs sollicitent moins le réseau.
 - **Qualité RDP** : **Meilleure**, **Équilibrée** (par défaut) ou **Faible débit**, qui demande au serveur de laisser de côté le fond d'écran, les animations et le lissage des polices.
 - **Couleurs VNC** : **Millions de couleurs** (par défaut), **Milliers de couleurs** ou **256 couleurs**.

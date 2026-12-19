@@ -204,7 +204,7 @@ How RDP and VNC hosts are opened and shown. Most of these are the starting point
 - **Reconnect remote desktops automatically**: connects again when the connection drops, waiting longer after each try. On by default.
 - **Remote desktop connection timeout**: how many seconds each step of connecting may take. The default is 20.
 - **Ask before closing a connected desktop**: asks before closing a tab or pane with a connected remote desktop. On by default.
-- **Keep the Windows key on this computer**: the Windows (or Super) key acts on this computer instead of being sent to the remote desktop. Off by default.
+- **Keep the Windows key on this computer**: the Windows (or Super) key acts on this computer instead of being sent to the remote desktop. Off by default. On a Mac, ⌘ is sent as the Windows key and Control as Ctrl.
 - **RDP colours**: **32-bit** (the default), **24-bit** or **16-bit**. Fewer needs less of the network.
 - **RDP quality**: **Best**, **Balanced** (the default) or **Low bandwidth**, which asks the server to leave out wallpaper, animations and smooth fonts.
 - **VNC colours**: **Millions of colours** (the default), **Thousands of colours** or **256 colours**.

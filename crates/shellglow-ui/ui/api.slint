@@ -1080,12 +1080,14 @@ export global Words {
         if (id == "lock-new-note") { return @tr("Use at least {} characters.", a); }
         if (id == "quit-again") { return @tr("Something is still running: select Quit Shellglow again to end it."); }
         if (id == "keyring-locked") { return @tr("Your account's keyring is locked or not running (GNOME Keyring, KWallet or KeePassXC). Unlock it, then try again."); }
+        if (id == "keychain-locked") { return @tr("The login keychain is locked, or didn't let Shellglow in. Unlock it, or quit Shellglow, open it again and choose Always Allow when macOS asks."); }
         if (id == "lock-newer-note") { return @tr("Quit Shellglow and open it with the newer version; the file is kept as it is."); }
         if (id == "lock-gone-note") { return @tr("Put the vault's file back, then type the master password; or quit Shellglow."); }
         if (id == "wrong-password") { return @tr("That isn't the master password."); }
         if (id == "wrong-code") { return @tr("That recovery code isn't right."); }
         if (id == "wait-seconds") { return @tr("Too many wrong tries: try again in {n} second." | "Too many wrong tries: try again in {n} seconds." % a.to-float()); }
         if (id == "vault-unchecked") { return @tr("The vault can't be checked yet: your account's keyring may still be locked (GNOME Keyring, KWallet or KeePassXC). Unlock it, then type the master password to try again."); }
+        if (id == "vault-unchecked-mac") { return @tr("The vault can't be checked yet: the login keychain may be locked, or didn't let Shellglow in. Unlock it, or quit Shellglow, open it again and choose Always Allow when macOS asks."); }
         if (id == "vault-newer") { return @tr("This vault was made by a newer Shellglow"); }
         if (id == "vault-newer-note") { return @tr("This version can't read it. Update Shellglow to open it; the file is kept as it is."); }
         if (id == "vault-gone") { return @tr("The vault's file is gone."); }

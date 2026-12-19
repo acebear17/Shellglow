@@ -12,7 +12,7 @@ Il n'est pas possible d'indiquer à Shellglow un autre fichier de coffre, et une
 
 #### Lié à votre compte
 
-Le coffre est lié au compte avec lequel vous êtes connecté sur l'ordinateur. Une partie de ce qui l'ouvre est conservée par le système pour votre seul compte (sous Windows par Windows lui-même, sous Linux par systemd ou par votre trousseau : GNOME Keyring, KWallet ou KeePassXC). Ainsi, une copie du fichier emportée vers un autre compte ou un autre ordinateur ne s'ouvre pas avec le seul mot de passe principal, et Shellglow ne demande jamais le mot de passe d'un coffre qui appartient à quelqu'un d'autre.
+Le coffre est lié au compte avec lequel vous êtes connecté sur l'ordinateur. Une partie de ce qui l'ouvre est conservée par le système pour votre seul compte (sous Windows par Windows lui-même, sous macOS par le trousseau de session, sous Linux par systemd ou par votre trousseau : GNOME Keyring, KWallet ou KeePassXC). Ainsi, une copie du fichier emportée vers un autre compte ou un autre ordinateur ne s'ouvre pas avec le seul mot de passe principal, et Shellglow ne demande jamais le mot de passe d'un coffre qui appartient à quelqu'un d'autre.
 
 Sous macOS, cette partie est un élément nommé **Shellglow vault binding** dans votre trousseau de session. Après chaque mise à jour de Shellglow, macOS demande une fois votre mot de passe de session avant que Shellglow puisse le lire : saisissez-le et choisissez **Toujours autoriser**. Si vous choisissez **Refuser**, le coffre reste fermé ; quittez Shellglow et rouvrez-le pour que la question soit posée à nouveau.
 

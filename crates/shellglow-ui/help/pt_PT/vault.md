@@ -12,7 +12,7 @@ Não há forma de apontar o Shellglow para outro ficheiro de cofre, e uma cópia
 
 #### Ligado à sua conta
 
-O cofre está ligado à conta com que iniciou sessão no computador. Parte daquilo que o abre é guardada pelo sistema só para a sua conta (no Windows pelo próprio Windows; no Linux pelo systemd ou pelo seu porta-chaves: GNOME Keyring, KWallet ou KeePassXC). Assim, uma cópia do ficheiro levada para outra conta ou outro computador não abre só com a palavra-passe mestra, e o Shellglow nunca pede a palavra-passe de um cofre que pertença a outra pessoa.
+O cofre está ligado à conta com que iniciou sessão no computador. Parte daquilo que o abre é guardada pelo sistema só para a sua conta (no Windows pelo próprio Windows; no macOS pelo porta-chaves de sessão; no Linux pelo systemd ou pelo seu porta-chaves: GNOME Keyring, KWallet ou KeePassXC). Assim, uma cópia do ficheiro levada para outra conta ou outro computador não abre só com a palavra-passe mestra, e o Shellglow nunca pede a palavra-passe de um cofre que pertença a outra pessoa.
 
 No macOS, essa parte é um item chamado **Shellglow vault binding** no seu porta-chaves de sessão. Depois de cada atualização do Shellglow, o macOS pede uma vez a sua palavra-passe de início de sessão antes de o Shellglow o poder ler: escreva-a e escolha **Permitir sempre**. Se escolher **Recusar**, o cofre fica fechado; saia do Shellglow e volte a abri-lo para voltar a ser perguntado.
 

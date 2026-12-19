@@ -14775,3 +14775,13 @@ msgstr ""
 msgctxt "Stepper"
 msgid "Less: {}"
 msgstr ""
+
+#: ui\api.slint:1083
+msgctxt "Words"
+msgid "The login keychain is locked, or didn't let Shellglow in. Unlock it, or quit Shellglow, open it again and choose Always Allow when macOS asks."
+msgstr ""
+
+#: ui\api.slint:1090
+msgctxt "Words"
+msgid "The vault can't be checked yet: the login keychain may be locked, or didn't let Shellglow in. Unlock it, or quit Shellglow, open it again and choose Always Allow when macOS asks."
+msgstr ""

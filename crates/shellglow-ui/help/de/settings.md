@@ -204,7 +204,7 @@ Wie RDP- und VNC-Hosts geöffnet und angezeigt werden. Die meisten davon sind de
 - **Remotedesktops automatisch erneut verbinden**: verbindet erneut, wenn die Verbindung abbricht, und wartet nach jedem Versuch länger. Standardmäßig an.
 - **Zeitlimit für Remotedesktop-Verbindungen**: wie viele Sekunden jeder Schritt des Verbindens dauern darf. Der Standard ist 20.
 - **Vor dem Schließen eines verbundenen Desktops fragen**: fragt, bevor ein Tab oder Bereich mit einem verbundenen Remotedesktop geschlossen wird. Standardmäßig an.
-- **Windows-Taste auf diesem Computer behalten**: Die Windows-Taste (oder Super-Taste) wirkt auf diesem Computer, statt an den Remotedesktop gesendet zu werden. Standardmäßig aus.
+- **Windows-Taste auf diesem Computer behalten**: Die Windows-Taste (oder Super-Taste) wirkt auf diesem Computer, statt an den Remotedesktop gesendet zu werden. Standardmäßig aus. Unter macOS wird ⌘ als Windows-Taste gesendet und Control als Strg.
 - **RDP-Farben**: **32 Bit** (der Standard), **24 Bit** oder **16 Bit**. Weniger Farben beanspruchen das Netzwerk weniger.
 - **RDP-Qualität**: **Beste**, **Ausgewogen** (der Standard) oder **Geringe Bandbreite**, bei der der Server Hintergrundbild, Animationen und Schriftglättung weglässt.
 - **VNC-Farben**: **Millionen Farben** (der Standard), **Tausende Farben** oder **256 Farben**.

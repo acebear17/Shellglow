@@ -11528,3 +11528,11 @@ msgstr "Skriptverlauf aufbewahren"
 msgctxt "SettingWords"
 msgid "How many days the list of finished runs is kept. It holds no output. 0 keeps none."
 msgstr "Wie viele Tage die Liste der beendeten Ausführungen aufbewahrt wird. Sie enthält keine Ausgabe. 0 behält keine."
+
+msgctxt "Words"
+msgid "The login keychain is locked, or didn't let Shellglow in. Unlock it, or quit Shellglow, open it again and choose Always Allow when macOS asks."
+msgstr "Der Anmelde-Schlüsselbund ist gesperrt oder hat Shellglow nicht zugelassen. Entsperren Sie ihn, oder beenden Sie Shellglow, öffnen Sie es erneut und wählen Sie Immer erlauben, wenn macOS fragt."
+
+msgctxt "Words"
+msgid "The vault can't be checked yet: the login keychain may be locked, or didn't let Shellglow in. Unlock it, or quit Shellglow, open it again and choose Always Allow when macOS asks."
+msgstr "Der Tresor kann noch nicht geprüft werden: Der Anmelde-Schlüsselbund ist vielleicht gesperrt oder hat Shellglow nicht zugelassen. Entsperren Sie ihn, oder beenden Sie Shellglow, öffnen Sie es erneut und wählen Sie Immer erlauben, wenn macOS fragt."

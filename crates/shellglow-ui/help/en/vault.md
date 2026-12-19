@@ -12,7 +12,7 @@ There is no way to point Shellglow at another vault file, and a portable copy of
 
 #### Tied to your account
 
-The vault is tied to the account you are signed in to on the computer. Part of what opens it is kept by the system for your account alone (on Windows by Windows itself, on Linux by systemd or your keyring: GNOME Keyring, KWallet or KeePassXC). So a copy of the file taken to another account or another computer won't open with the master password alone, and Shellglow never asks for the password of a vault that belongs to someone else.
+The vault is tied to the account you are signed in to on the computer. Part of what opens it is kept by the system for your account alone (on Windows by Windows itself, on macOS by the login keychain, on Linux by systemd or your keyring: GNOME Keyring, KWallet or KeePassXC). So a copy of the file taken to another account or another computer won't open with the master password alone, and Shellglow never asks for the password of a vault that belongs to someone else.
 
 On macOS, that part is an item named **Shellglow vault binding** in your login keychain. After each update of Shellglow, macOS asks once for your login password before Shellglow may read it: type it and choose **Always Allow**. If you choose **Deny**, the vault stays shut; quit Shellglow and open it again to be asked again.
 

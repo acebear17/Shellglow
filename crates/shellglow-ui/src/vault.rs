@@ -154,7 +154,14 @@ impl Ui {
     }
     /// Why the vault can't be checked just now, in this system's terms.
     fn unchecked(&self) -> String {
-        self.say(if cfg!(windows) { "vault-unchecked-win" } else { "vault-unchecked" }, "", "")
+        let word = if cfg!(windows) {
+            "vault-unchecked-win"
+        } else if cfg!(target_os = "macos") {
+            "vault-unchecked-mac"
+        } else {
+            "vault-unchecked"
+        };
+        self.say(word, "", "")
     }
 
     /// At start, a vault that can't be checked just now may be left for later: nothing of it was opened in this
@@ -702,6 +709,7 @@ impl Ui {
             V::PinIsMaster | V::MasterIsPin => "pin-is-master",
             V::OtherAccount | V::FolderOfOtherAccount => "vault-other",
             V::SecretTooLong | V::HoldsTooMuch | V::TooLarge | V::TooManyPasswords => "vault-full",
+            V::KeyringLocked(_) if cfg!(target_os = "macos") => "keychain-locked",
             V::KeyringLocked(_) => "keyring-locked",
         };
         self.say(word, "", "")

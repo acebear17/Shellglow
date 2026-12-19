@@ -11528,3 +11528,11 @@ msgstr "Conserver l'historique des scripts"
 msgctxt "SettingWords"
 msgid "How many days the list of finished runs is kept. It holds no output. 0 keeps none."
 msgstr "Nombre de jours pendant lesquels la liste des exécutions terminées est conservée. Elle ne contient aucune sortie. 0 n'en garde aucune."
+
+msgctxt "Words"
+msgid "The login keychain is locked, or didn't let Shellglow in. Unlock it, or quit Shellglow, open it again and choose Always Allow when macOS asks."
+msgstr "Le trousseau de session est verrouillé ou n'a pas laissé entrer Shellglow. Déverrouillez-le, ou quittez Shellglow, rouvrez-le et choisissez Toujours autoriser quand macOS le demande."
+
+msgctxt "Words"
+msgid "The vault can't be checked yet: the login keychain may be locked, or didn't let Shellglow in. Unlock it, or quit Shellglow, open it again and choose Always Allow when macOS asks."
+msgstr "Le coffre ne peut pas encore être vérifié : le trousseau de session est peut-être verrouillé, ou n'a pas laissé entrer Shellglow. Déverrouillez-le, ou quittez Shellglow, rouvrez-le et choisissez Toujours autoriser quand macOS le demande."
