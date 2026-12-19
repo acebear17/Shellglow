@@ -20,7 +20,12 @@
 
 ![Shellglow showing server metrics and a deployment log in SSH panes alongside a remote Linux desktop](docs/screenshots/hero.png)
 
+<details align="center">
+<summary><strong>▶ Watch the demo</strong></summary>
+
 https://github.com/user-attachments/assets/71cb912c-a7a9-4bbf-b1fa-360226ccac46
+
+</details>
 
 ## Why Shellglow?
 
