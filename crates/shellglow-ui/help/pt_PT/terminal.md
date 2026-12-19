@@ -64,7 +64,7 @@ Arraste o espaço entre dois painéis para mudar o tamanho deles. Clique num pai
 
 #### Redimensionar com o teclado
 
-**Ctrl+Alt+Shift** com uma seta (no Linux, **Ctrl+Shift** com uma seta) move um limite do painel em que está nessa direção, um passo de cada vez: o limite direito ou inferior quando há um painel para lá dele, senão o esquerdo ou superior. Nenhum painel fica pequeno demais para se usar, e o teclado continua onde estava. Com um só painel, essas teclas vão para o programa do terminal.
+**Ctrl+Alt+Shift** com uma seta (no Linux, **Ctrl+Shift** com uma seta) move um limite do painel em que está nessa direção, um passo de cada vez: o limite direito ou inferior quando há um painel para lá dele, senão o esquerdo ou superior. Nenhum painel fica pequeno demais para se usar, e o teclado continua onde estava. Com um só painel, essas teclas vão para o programa do terminal. Num Mac, onde são teclas ⌘, não fazem nada nesse caso.
 
 **Aumentar o painel**, **Diminuir o painel** e **Igualar os painéis** estão no menu do botão direito e na paleta de comandos, que também tem as quatro direções. Nenhum dos três tem teclas até lhas atribuir em [Definições › Atalhos de teclado](#settings-keyboard-shortcuts).
 

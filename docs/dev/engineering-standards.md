@@ -134,7 +134,7 @@ For a feature in the window, as far as each applies: finding it; the ordinary ca
 
 The maintainer runs Shellglow on the machine agents work on. Three facts make a careless test dangerous:
 
-- **The vault doesn't follow the profile.** `--profile` and `SHELLGLOW_PROFILE` move the data folder. The vault is always the account's: `%APPDATA%\Shellglow` on Windows, `~/.local/share/shellglow` on Linux (ADR 0020). A test with a new profile still sees the real vault.
+- **The vault doesn't follow the profile.** `--profile` and `SHELLGLOW_PROFILE` move the data folder. The vault is always the account's: `%APPDATA%\Shellglow` on Windows, `~/Library/Application Support/Shellglow` on macOS, `~/.local/share/shellglow` on Linux (ADR 0020). A test with a new profile still sees the real vault.
 - **A second start hands over.** A release build started while another runs passes its request to that one and ends (ADR 0057). A test would be driving the maintainer's window. A debug build has a lock of its own.
 - **The claims folder is the account's too**, so two instances of one account are never fully apart.
 

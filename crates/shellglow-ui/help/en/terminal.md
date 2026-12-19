@@ -64,7 +64,7 @@ Drag the gap between two panes to change their sizes. Click a pane, or use **Alt
 
 #### Resizing from the keyboard
 
-**Ctrl+Alt+Shift** with an arrow key (on Linux, **Ctrl+Shift** with an arrow key) moves an edge of the pane you are in that way, a step at a time: its right or bottom edge when there is a pane beyond it, else its left or top edge. A pane is never made too small to use, and the keyboard stays where it was. With only one pane, those keys go to the program in the terminal.
+**Ctrl+Alt+Shift** with an arrow key (on Linux, **Ctrl+Shift** with an arrow key) moves an edge of the pane you are in that way, a step at a time: its right or bottom edge when there is a pane beyond it, else its left or top edge. A pane is never made too small to use, and the keyboard stays where it was. With only one pane, those keys go to the program in the terminal. On a Mac, where they are ⌘ keys, they do nothing then.
 
 **Bigger pane**, **Smaller pane** and **Even out panes** are in the menu of a right click and in the command palette, which also has the four directions. None of the three has keys until you give it some in [Settings › Keyboard shortcuts](#settings-keyboard-shortcuts).
 

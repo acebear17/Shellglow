@@ -80,7 +80,7 @@ AI programs reach Shellglow only when the person turns AI access on. It is off b
 
 | Threat | Defence |
 |---|---|
-| Another program or account using the AI endpoint | A named pipe (Windows) or socket (Linux) only this account can open (ADR 0018). The client must also prove it knows a per-run token, which is never sent (ADR 0010) |
+| Another program or account using the AI endpoint | A named pipe (Windows) or socket (Linux and macOS) only this account can open (ADR 0018). The client must also prove it knows a per-run token, which is never sent (ADR 0010) |
 | An AI program doing more than allowed | Every call passes through `Permissions`: scope, tool, mode, command and path rules, expiry and a kill switch. Policy can only tighten them (AGENTS.md "MCP and AI access", ADR 0037) |
 | Hiding a denied command inside another one | Deny rules cover the command and each piece of it (ADR 0011) |
 | Instructions planted in server output | Server text reaches AI programs as data, and things that look like secrets are replaced with `[redacted]` |
