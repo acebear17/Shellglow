@@ -10,7 +10,7 @@ Einiges vorab:
 - Das Kontextmenü eines Terminals, die Befehlspalette und die Tooltips von Schaltflächen zeigen die Tasten jeder Aktion so, wie sie aktuell sind.
 - Die Tasten, mit denen Sie sich in einem Dialog oder einer Liste bewegen (**Tab**, die Pfeiltasten, **Eingabe**, **Esc**, **Leertaste**), sind dieselben wie in anderen Programmen und können nicht geändert werden.
 - Unter Linux heißt die Windows-Taste **Super**. Kombinationen damit und andere Tasten, die das System für sich behält, können keine Tastenkürzel sein (siehe [Einstellungen › Tastenkürzel](#settings-keyboard-shortcuts)).
-- Auf einem Mac tritt **Befehl** (⌘) in jedem Kürzel an die Stelle von **Ctrl**, und Tasten werden mit den Symbolen des Mac angezeigt, etwa **⌘K**. Im Terminal gehört **Control** (⌃) weiterhin dem Terminal, und **⌘C** und **⌘V** kopieren und fügen ein, sofern Sie Kopieren oder Einfügen keine anderen Tasten geben.
+- Auf einem Mac tritt **Befehl** (⌘) in jedem Kürzel an die Stelle von **Ctrl**, und Tasten werden mit den Symbolen des Mac angezeigt, etwa **⌘K**. Im Terminal gehört **Control** (⌃) weiterhin dem Terminal, und **⌘C** und **⌘V** kopieren und fügen ein, sofern Sie Kopieren oder Einfügen keine anderen Tasten geben. Programme im Terminal bekommen nie ⌘-Tasten, daher öffnet ⌘K die Palette auch dort.
 
 @index: Tastenkürzel; Hotkeys; Tastenkombinationen; Tasten; Tastatur; Tastenkürzel ändern; Tasten für das Terminal
 

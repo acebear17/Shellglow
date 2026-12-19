@@ -2326,8 +2326,9 @@ impl Ui {
             && matches!(&key, Key::Text(t) if !t.chars().all(|c| c.is_ascii_alphanumeric() || c.is_control()));
         let shift = shift || is(K::Backtab);
         // Option on a Mac types what the keyboard layout gives it (é, @, |), as Terminal does unless told to use it
-        // as Meta; with the other keys (arrows, Delete) it still goes along as Alt.
-        let option_types = crate::keys::MAC && matches!(&key, Key::Text(_));
+        // as Meta; with the other keys (arrows, Delete), and with Control (Control-Option-A sends Esc and ^A), it
+        // still goes along as Alt.
+        let option_types = crate::keys::MAC && !ctrl && matches!(&key, Key::Text(_));
         let mods = Mods { shift, alt: alt && !altgr && !option_types, ctrl: ctrl && !altgr };
         // Assist takes only its own keys, and only while a suggestion or remark shows; the rest pass untouched. On a
         // Mac its keys are Command ones, as the app's are and as the shortcuts page writes them (⌘→). A Command key

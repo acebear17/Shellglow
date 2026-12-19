@@ -173,13 +173,12 @@ const PROGRAMS: &[&str] = &[
     "vsto",
 ];
 
-/// Files only a Mac runs or installs by opening them: disk images, compiled AppleScript, Shortcuts and Automator
+/// Files only a Mac runs or installs by opening them: installers and disk images, compiled AppleScript, Shortcuts and Automator
 /// files, and web archives, which show a page with its scripts. Elsewhere these names are ordinary files.
-const MAC_PROGRAMS: &[&str] = &["sparseimage", "cdr", "scpt", "shortcut", "wflow", "webarchive"];
+const MAC_PROGRAMS: &[&str] = &["mpkg", "sparseimage", "cdr", "scpt", "shortcut", "wflow", "webarchive"];
 /// Folders a Mac takes for bundles it runs or installs: installers, system extensions and the like. As files they
 /// are ordinary, on a Mac too (a systemd unit ends in .service).
 const MAC_BUNDLES: &[&str] = &[
-    "mpkg",
     "sparsebundle",
     "prefpane",
     "kext",
@@ -294,7 +293,7 @@ mod tests {
         }
         // What only a Mac runs by opening it is refused there; elsewhere it is an ordinary file.
         let mac = cfg!(target_os = "macos");
-        for p in ["e.sparseimage", "f.cdr", "g.scpt", "h.shortcut", "i.webarchive"] {
+        for p in ["d.mpkg", "e.sparseimage", "f.cdr", "g.scpt", "h.shortcut", "i.webarchive"] {
             assert_eq!(how(Path::new(p)).is_err(), mac, "{p}");
         }
         // A bundle's ending on a file is only a name, on a Mac too.

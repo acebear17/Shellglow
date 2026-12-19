@@ -10,7 +10,7 @@ Algumas coisas a saber:
 - O menu do botão direito de um terminal, a paleta de comandos e as dicas dos botões mostram as teclas de cada ação como estão agora.
 - As teclas que percorrem uma janela ou uma lista (**Tab**, as setas, **Enter**, **Esc**, **Espaço**) são as mesmas que noutros programas e não podem ser alteradas.
 - No Linux, a tecla Windows chama-se **Super**. As combinações com ela, e outras teclas que o sistema guarda para si, não podem ser atalhos (consulte [Definições › Atalhos de teclado](#settings-keyboard-shortcuts)).
-- Num Mac, **Comando** (⌘) substitui **Ctrl** em cada atalho, e as teclas aparecem com os símbolos do Mac, como **⌘K**. Num terminal, **Control** (⌃) continua a ser do terminal, e **⌘C** e **⌘V** copiam e colam, a não ser que dê outras teclas a Copiar ou a Colar.
+- Num Mac, **Comando** (⌘) substitui **Ctrl** em cada atalho, e as teclas aparecem com os símbolos do Mac, como **⌘K**. Num terminal, **Control** (⌃) continua a ser do terminal, e **⌘C** e **⌘V** copiam e colam, a não ser que dê outras teclas a Copiar ou a Colar. Os programas num terminal nunca recebem teclas ⌘, por isso ⌘K abre a paleta também aí.
 
 @index: atalhos de teclado; teclas de atalho; teclas; teclado; alterar atalhos; teclas para o terminal
 
