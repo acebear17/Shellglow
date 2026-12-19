@@ -147,7 +147,7 @@ pub fn open_folder(path: &Path) -> Result<()> {
         let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         return Err(Error::NotFound(name));
     }
-    let mut command = std::process::Command::new(if cfg!(windows) { "explorer.exe" } else { "xdg-open" });
+    let mut command = std::process::Command::new(OPENER);
     #[cfg(windows)]
     {
         // Explorer reads the rest of its line by itself; a path never has quotes in it.
@@ -155,8 +155,22 @@ pub fn open_folder(path: &Path) -> Result<()> {
         command.raw_arg(format!("\"{}\"", path.to_string_lossy().replace('/', "\\")));
     }
     #[cfg(not(windows))]
-    command.arg(path);
+    command.arg(not_an_option(path));
     detach(&mut command).map_err(|e| Error::Connect(e.to_string()))
+}
+
+/// What shows a folder, or a file that only shows something, with the program the person chose for it.
+const OPENER: &str = if cfg!(windows) {
+    "explorer.exe"
+} else if cfg!(target_os = "macos") {
+    "/usr/bin/open"
+} else {
+    "xdg-open"
+};
+
+/// A path given to a program that reads options: one that starts with "-" is written "./-…".
+fn not_an_option(path: &Path) -> PathBuf {
+    if path.is_absolute() { path.to_path_buf() } else { Path::new(".").join(path) }
 }
 
 /// Open a file with the system's own program, as far as it may be.
@@ -171,7 +185,7 @@ pub fn open_file(path: &Path) -> Result<()> {
         (true, How::Show) => "explorer.exe",
         // There is no editor every Linux has, and what opens these may run them.
         (false, How::Edit) => return open_in_editor(path),
-        (false, How::Show) => "xdg-open",
+        (false, How::Show) => OPENER,
     };
     let mut command = std::process::Command::new(program);
     #[cfg(windows)]
@@ -181,7 +195,7 @@ pub fn open_file(path: &Path) -> Result<()> {
         command.raw_arg(format!("\"{}\"", path.to_string_lossy().replace('/', "\\")));
     }
     #[cfg(not(windows))]
-    command.arg(path);
+    command.arg(not_an_option(path));
     detach(&mut command).map_err(|e| Error::Connect(e.to_string()))
 }
 
@@ -196,6 +210,12 @@ fn detach(command: &mut std::process::Command) -> std::io::Result<()> {
 /// The first plain editor there is: the person's own choice of a windowed one, then the usual ones. Never what
 /// the desktop opens the file with: that may run a script.
 fn open_in_editor(path: &Path) -> Result<()> {
+    // macOS: its default text editor, which only ever shows the file as text.
+    if cfg!(target_os = "macos") {
+        let mut command = std::process::Command::new("/usr/bin/open");
+        command.arg("-t").arg(not_an_option(path));
+        return detach(&mut command).map_err(|e| Error::Connect(e.to_string()));
+    }
     // Editors that need a terminal would wait for one out of sight.
     let terminal =
         ["vi", "vim", "nvim", "nano", "emacs", "micro", "hx", "helix", "ne", "joe", "ed", "kak", "mcedit"];

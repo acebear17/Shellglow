@@ -247,6 +247,23 @@ pub fn script(file: &std::path::Path) -> Result<Program> {
     Ok(Program { label, path, args, ..Program::default() })
 }
 
+/// The locale for a shell from the system's language ("pt-PT", "zh-Hans-CN"): `LANG` when the system has it
+/// (`has`), else only UTF-8 for its characters, which every macOS has.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code, reason = "only macOS leaves the locale unset"))]
+fn locale_for(system: &str, has: impl Fn(&str) -> bool) -> (&'static str, String) {
+    let parts: Vec<&str> = system.split(['-', '_', '.', '@']).collect();
+    let letters = |p: &&str, n: usize| p.len() == n && p.chars().all(|c| c.is_ascii_alphabetic());
+    let language = parts.first().filter(|p| letters(p, 2) || letters(p, 3));
+    let region = parts.iter().skip(1).find(|p| letters(p, 2));
+    if let (Some(language), Some(region)) = (language, region) {
+        let name = format!("{}_{}.UTF-8", language.to_ascii_lowercase(), region.to_ascii_uppercase());
+        if has(&name) {
+            return ("LANG", name);
+        }
+    }
+    ("LC_CTYPE", "UTF-8".into())
+}
+
 /// Start a program in a new terminal.
 pub fn open(p: &Program, cols: u16, rows: u16) -> Result<Link> {
     start(p, cols, rows).map(|(link, _)| link)
@@ -262,6 +279,15 @@ pub(crate) fn start(p: &Program, cols: u16, rows: u16) -> Result<(Link, Option<u
     cmd.env("TERM", "xterm-256color");
     cmd.env("COLORTERM", "truecolor");
     cmd.env("TERM_PROGRAM", "Shellglow");
+    // macOS starts an app from Finder or the Dock with no locale set, and a shell would then take its text for
+    // ASCII. Like Terminal, Shellglow gives the system's language when nothing says otherwise.
+    #[cfg(target_os = "macos")]
+    if ["LANG", "LC_ALL", "LC_CTYPE"].iter().all(|k| std::env::var_os(k).is_none()) {
+        let system = sys_locale::get_locale().unwrap_or_default();
+        let (key, value) =
+            locale_for(&system, |name| std::path::Path::new("/usr/share/locale").join(name).is_dir());
+        cmd.env(key, value);
+    }
     for (k, v) in &p.env {
         cmd.env(k, v);
     }
@@ -323,6 +349,17 @@ pub(crate) fn start(p: &Program, cols: u16, rows: u16) -> Result<(Link, Option<u
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_shell_gets_the_system_s_language_where_the_system_has_it() {
+        let has = |name: &str| ["pt_PT.UTF-8", "zh_CN.UTF-8", "en_US.UTF-8"].contains(&name);
+        assert_eq!(locale_for("pt-PT", has), ("LANG", "pt_PT.UTF-8".into()));
+        assert_eq!(locale_for("zh-Hans-CN", has), ("LANG", "zh_CN.UTF-8".into()));
+        assert_eq!(locale_for("en_US", has), ("LANG", "en_US.UTF-8".into()));
+        // No region, one the system lacks, or nothing known: the characters are still UTF-8.
+        for system in ["de", "xx-YY", "", "C"] {
+            assert_eq!(locale_for(system, has), ("LC_CTYPE", "UTF-8".into()), "{system}");
+        }
+    }
     #[test]
     fn only_absolute_folders_on_the_path_count() {
         // Tests run in the crate's folder, which has this file.
