@@ -57,7 +57,7 @@ Programs that you run inside Shellglow, and file paths on network drives, make t
 
 ## Install-time disclosure
 
-Releases after 0.1.0: opening a Windows installer (MSI) shows a **What leaves your computer** page before anything is installed ([ADR 0034](docs/adr/0034-branded-windows-installers.md)). It names the update check, the check whether saved hosts answer and what an organisation's administrator can set, says where each is turned off, and links here. Silent installs, the portable zip and the Linux packages don't show it; for those, this policy and the README are the disclosure.
+Releases after 0.1.0: opening a Windows installer (MSI) shows a **What leaves your computer** page before anything is installed ([ADR 0034](docs/adr/0034-branded-windows-installers.md)). It names the update check, the check whether saved hosts answer and what an organisation's administrator can set, says where each is turned off, and links here. Silent installs, the portable zip, the Linux packages and the Mac disk image don't show it; for those, this policy and the README are the disclosure.
 
 ## Uninstalling
 

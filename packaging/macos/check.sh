@@ -9,7 +9,8 @@
 #
 # Only made-up data: the profile is a new folder, removed at the end, and no host is added.
 set -eu
-dmg=$1
+# The image as named from where the check was started, before moving to the repository.
+dmg=$(cd "$(dirname "$1")" && pwd -P)/$(basename "$1")
 want_arch=$2
 cd "$(dirname "$0")/../.."
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n1)

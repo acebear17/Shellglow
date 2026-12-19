@@ -173,23 +173,20 @@ const PROGRAMS: &[&str] = &[
     "vsto",
 ];
 
-/// What only a Mac runs or installs by opening it: installers and disk images, system extensions and other
-/// bundles, compiled AppleScript, Shortcuts and Automator files, and web archives, which show a page with its
-/// scripts. Elsewhere these names are ordinary files (a systemd unit ends in .service).
-const MAC_PROGRAMS: &[&str] = &[
+/// Files only a Mac runs or installs by opening them: disk images, compiled AppleScript, Shortcuts and Automator
+/// files, and web archives, which show a page with its scripts. Elsewhere these names are ordinary files.
+const MAC_PROGRAMS: &[&str] = &["sparseimage", "cdr", "scpt", "shortcut", "wflow", "webarchive"];
+/// Folders a Mac takes for bundles it runs or installs: installers, system extensions and the like. As files they
+/// are ordinary, on a Mac too (a systemd unit ends in .service).
+const MAC_BUNDLES: &[&str] = &[
     "mpkg",
-    "sparseimage",
     "sparsebundle",
-    "cdr",
     "prefpane",
     "kext",
     "saver",
     "bundle",
     "plugin",
-    "scpt",
     "scptd",
-    "shortcut",
-    "wflow",
     "service",
     "appex",
     "xpc",
@@ -198,7 +195,6 @@ const MAC_PROGRAMS: &[&str] = &[
     "colorpicker",
     "osax",
     "mdimporter",
-    "webarchive",
 ];
 
 /// How a file may be opened. A program isn't opened at all.
@@ -207,7 +203,8 @@ pub fn how(path: &Path) -> Result<How> {
     // Windows ignores dots and spaces at the end.
     let plain = name.trim_end_matches(['.', ' ']).to_lowercase();
     let ending = plain.rsplit_once('.').map_or("", |(_, e)| e);
-    let mac_program = cfg!(target_os = "macos") && MAC_PROGRAMS.contains(&ending);
+    let mac_program = cfg!(target_os = "macos")
+        && (MAC_PROGRAMS.contains(&ending) || (MAC_BUNDLES.contains(&ending) && path.is_dir()));
     if PROGRAMS.contains(&ending) || mac_program || plain.contains(':') || is_runnable(&plain) {
         return Err(Error::Unsupported(name));
     }
@@ -236,9 +233,9 @@ fn inside(path: &Path) -> Inside {
     // Linux and Windows programs, then the Mac's: 32- and 64-bit either way round.
     const MACH_O: [&[u8]; 4] =
         [b"\xfe\xed\xfa\xce", b"\xfe\xed\xfa\xcf", b"\xce\xfa\xed\xfe", b"\xcf\xfa\xed\xfe"];
-    // A universal Mac program starts as a Java class does; then comes how many programs it holds, a handful, where
-    // a class has its version, 45 or more.
-    let universal = head.starts_with(b"\xca\xfe\xba\xbe")
+    // A universal Mac program starts as a Java class does (or one byte on, with 64-bit offsets); then comes how many
+    // programs it holds, a handful, where a class has its version, 45 or more.
+    let universal = (head.starts_with(b"\xca\xfe\xba\xbe") || head.starts_with(b"\xca\xfe\xba\xbf"))
         && head
             .get(4..8)
             .and_then(|n| <[u8; 4]>::try_from(n).ok())
@@ -297,17 +294,12 @@ mod tests {
         }
         // What only a Mac runs by opening it is refused there; elsewhere it is an ordinary file.
         let mac = cfg!(target_os = "macos");
-        for p in [
-            "c.prefpane",
-            "d.mpkg",
-            "e.sparseimage",
-            "f.cdr",
-            "g.scpt",
-            "h.appex",
-            "i.webarchive",
-            "nginx.service",
-        ] {
+        for p in ["e.sparseimage", "f.cdr", "g.scpt", "h.shortcut", "i.webarchive"] {
             assert_eq!(how(Path::new(p)).is_err(), mac, "{p}");
+        }
+        // A bundle's ending on a file is only a name, on a Mac too.
+        for p in ["nginx.service", "c.prefpane", "d.plugin"] {
+            assert!(how(Path::new(p)).is_ok(), "{p}");
         }
         for p in [
             "a.js",
@@ -377,6 +369,11 @@ mod tests {
         assert!(how(&file("setup.txt", b"MZ\x90\x00")).is_err());
         assert!(how(&file("mac-tool", b"\xcf\xfa\xed\xfe\x07\x00")).is_err());
         assert!(how(&file("universal", b"\xca\xfe\xba\xbe\x00\x00\x00\x02")).is_err());
+        assert!(how(&file("universal64", b"\xca\xfe\xba\xbf\x00\x00\x00\x02")).is_err());
+        // A folder with a bundle's ending is one only on a Mac.
+        let bundle = dir.join("Thing.appex");
+        std::fs::create_dir_all(&bundle).unwrap();
+        assert_eq!(how(&bundle).is_err(), cfg!(target_os = "macos"));
         // A Java class starts the same way, with its version after: without its name, it is only shown.
         assert_eq!(how(&file("Main", b"\xca\xfe\xba\xbe\x00\x00\x00\x41")).unwrap(), How::Show);
         assert_eq!(how(&file("deploy", b"#!/bin/sh\necho")).unwrap(), How::Edit);

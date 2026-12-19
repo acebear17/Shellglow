@@ -480,7 +480,7 @@ fn allowed(setting: &Setting) -> Option<String> {
     }
 }
 
-/// The JSON Schema (2020-12) of the Linux policy files.
+/// The JSON Schema (2020-12) of the policy files read on Linux and macOS.
 #[must_use]
 pub fn json_schema(schema: &Schema) -> String {
     let mut properties: BTreeMap<&str, Json> =
@@ -575,12 +575,12 @@ const REFERENCE_START: &str = r"<!-- SPDX-License-Identifier: GPL-3.0-only -->
 | Platform | Managed | Recommended |
 |---|---|---|
 | Windows | `HKLM` and `HKCU`, `SOFTWARE\Policies\Shellglow` | The `Recommended` key below it |
-| Linux | `/etc/shellglow/policies/managed/*.json` | `/etc/shellglow/policies/recommended/*.json` |
+| Linux and macOS | `/etc/shellglow/policies/managed/*.json` | `/etc/shellglow/policies/recommended/*.json` |
 
 On Windows, the value name is the setting's key. Use a DWORD for a number and for on (1) or off (0),
 REG_SZ for text, and REG_MULTI_SZ for a list.
 
-On Linux, each file holds one JSON object. Files are read in name order and later ones win, except that a later file can make a limit stricter, never looser.
+On Linux and macOS, each file holds one JSON object. Files are read in name order and later ones win, except that a later file can make a limit stricter, never looser.
 
 ## Which value applies
 
