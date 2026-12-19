@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- What macOS reads about Shellglow.app. bundle.sh fills in @VERSION@ (the numbers of Cargo.toml's version) and
+     @MINIMUM@ (the macOS version the programs were built for), so neither is kept here by hand. -->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleDisplayName</key>
+	<string>Shellglow</string>
+	<key>CFBundleExecutable</key>
+	<string>shellglow</string>
+	<key>CFBundleIconFile</key>
+	<string>Shellglow</string>
+	<key>CFBundleIdentifier</key>
+	<string>io.github.acebear17.Shellglow</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>Shellglow</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>@VERSION@</string>
+	<key>CFBundleVersion</key>
+	<string>@VERSION@</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.developer-tools</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>@MINIMUM@</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSHumanReadableCopyright</key>
+	<string>Shellglow contributors. GPL-3.0-only.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Shellglow connects to the servers and devices you add, including those on your local network.</string>
+	<key>NSSupportsAutomaticGraphicsSwitching</key>
+	<true/>
+</dict>
+</plist>
