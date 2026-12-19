@@ -134,7 +134,7 @@ To keep secrets off the disk, the record never holds text an AI program typed in
 
 ## Stopping everything {#ai-kill}
 
-To stop AI access at once, press **Stop everything now** at the top of the **AI access** page, or choose **Stop AI access** in the tray menu.
+To stop AI access at once, press **Stop everything now** at the top of the **AI access** page, or choose **Stop AI access** in the tray menu on Windows and Linux.
 
 This stops every call in progress, refuses every new one, and turns AI access off. Your rules and connected programs are kept. AI access stays off until you press **Turn on** again.
 

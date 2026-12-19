@@ -173,9 +173,10 @@ const PROGRAMS: &[&str] = &[
     "vsto",
 ];
 
-/// Files only a Mac runs or installs by opening them: installers and disk images, compiled AppleScript, Shortcuts and Automator
-/// files, and web archives, which show a page with its scripts. Elsewhere these names are ordinary files.
-const MAC_PROGRAMS: &[&str] = &["mpkg", "sparseimage", "cdr", "scpt", "shortcut", "wflow", "webarchive"];
+/// Files only a Mac runs or installs by opening them: installers and disk images, compiled AppleScript, Shortcuts
+/// and Automator files, and web archives, which show a page with its scripts. Elsewhere these names are ordinary
+/// files.
+const MAC_PROGRAMS: &[&str] = &["mpkg", "sparseimage", "scpt", "shortcut", "wflow", "webarchive"];
 /// Folders a Mac takes for bundles it runs or installs: installers, system extensions and the like. As files they
 /// are ordinary, on a Mac too (a systemd unit ends in .service).
 const MAC_BUNDLES: &[&str] = &[
@@ -196,8 +197,20 @@ const MAC_BUNDLES: &[&str] = &[
     "mdimporter",
 ];
 
-/// How a file may be opened. A program isn't opened at all.
+/// How a file may be opened. A program isn't opened at all. A link opens what it points to, so that is judged too:
+/// `notes.txt` pointing at an installer is an installer.
 pub fn how(path: &Path) -> Result<How> {
+    let own = named(path)?;
+    if !path.is_symlink() {
+        return Ok(own);
+    }
+    let Ok(target) = std::fs::canonicalize(path) else { return Ok(own) };
+    let theirs = named(&target)?;
+    Ok(if own == How::Edit || theirs == How::Edit { How::Edit } else { How::Show })
+}
+
+/// How a file may be opened, by its own name and what it holds.
+fn named(path: &Path) -> Result<How> {
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     // Windows ignores dots and spaces at the end.
     let plain = name.trim_end_matches(['.', ' ']).to_lowercase();
@@ -244,6 +257,10 @@ fn inside(path: &Path) -> Inside {
         || MACH_O.iter().any(|m| head.starts_with(m))
         || universal
     {
+        return Inside::Program;
+    }
+    // A Finder alias opens what it points to, which only the Mac can tell.
+    if cfg!(target_os = "macos") && head.starts_with(b"book\0\0\0\0") {
         return Inside::Program;
     }
     if head.starts_with(b"#!") || may_run(path) {
@@ -293,7 +310,7 @@ mod tests {
         }
         // What only a Mac runs by opening it is refused there; elsewhere it is an ordinary file.
         let mac = cfg!(target_os = "macos");
-        for p in ["d.mpkg", "e.sparseimage", "f.cdr", "g.scpt", "h.shortcut", "i.webarchive"] {
+        for p in ["d.mpkg", "e.sparseimage", "g.scpt", "h.shortcut", "i.webarchive"] {
             assert_eq!(how(Path::new(p)).is_err(), mac, "{p}");
         }
         // A bundle's ending on a file is only a name, on a Mac too.
@@ -378,12 +395,22 @@ mod tests {
         assert_eq!(how(&file("deploy", b"#!/bin/sh\necho")).unwrap(), How::Edit);
         assert_eq!(how(&file("notes", b"hello")).unwrap(), How::Show);
         assert_eq!(how(&file("empty", b"")).unwrap(), How::Show);
+        // A Finder alias opens what it points to.
+        assert_eq!(how(&file("alias", b"book\0\0\0\0mark\0\0\0\0")).is_err(), cfg!(target_os = "macos"));
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
             let p = file("runs", b"echo hi");
             std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
             assert_eq!(how(&p).unwrap(), How::Edit);
+            // A link is what it points to: a document's name on an installer or a launcher is no disguise.
+            let pkg = file("setup.pkg", b"xar!");
+            let launcher = file("x.desktop", b"[Desktop Entry]");
+            let (to_pkg, to_launcher) = (dir.join("notes.txt"), dir.join("readme.md"));
+            std::os::unix::fs::symlink(&pkg, &to_pkg).unwrap();
+            std::os::unix::fs::symlink(&launcher, &to_launcher).unwrap();
+            assert!(how(&to_pkg).is_err());
+            assert_eq!(how(&to_launcher).unwrap(), How::Edit);
         }
         let _ = std::fs::remove_dir_all(&dir);
     }

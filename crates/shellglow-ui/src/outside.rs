@@ -170,9 +170,7 @@ pub fn open_folder(path: &Path) -> Result<()> {
 /// or it holds what a bundle holds. A folder named `report.2024` is only a folder.
 #[cfg(not(windows))]
 fn is_package(path: &Path) -> bool {
-    launch::how(path).is_err()
-        || path.join("Contents").join("Info.plist").is_file()
-        || path.join("Info.plist").is_file()
+    launch::how(path).is_err() || path.join("Contents").join("Info.plist").is_file()
 }
 
 /// What shows a folder, or a file that only shows something, with the program the person chose for it.

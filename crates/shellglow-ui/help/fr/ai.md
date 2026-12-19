@@ -134,7 +134,7 @@ Pour que les secrets ne soient pas écrits sur le disque, le journal ne contient
 
 ## Tout arrêter {#ai-kill}
 
-Pour arrêter immédiatement l'accès IA, appuyez sur **Tout arrêter maintenant** en haut de la page **Accès IA**, ou choisissez **Arrêter l'accès IA** dans le menu de la zone de notification sous Windows.
+Pour arrêter immédiatement l'accès IA, appuyez sur **Tout arrêter maintenant** en haut de la page **Accès IA**, ou choisissez **Arrêter l'accès IA** dans le menu de la zone de notification sous Windows et Linux.
 
 Cela arrête tous les appels en cours, refuse tous les nouveaux et désactive l'accès IA. Vos règles et vos programmes connectés sont conservés. L'accès IA reste désactivé jusqu'à ce que vous appuyiez de nouveau sur **Activer**.
 

@@ -187,7 +187,7 @@ Ein Rechtsklick auf eine Datei oder einen Ordner öffnet ein Menü: **Öffnen**,
 
 #### Berechtigungen
 
-Die Spalte **Berechtigungen** zeigt, wer jede Datei lesen, schreiben und ausführen darf, wie unter Linux (zum Beispiel **rw-r--r--**). Sie erscheint nur an Orten, die Berechtigungen haben: SFTP- und FTP-Server und dieser Computer unter Linux. S3, WebDAV, Azure und Google Cloud Storage haben keine, Windows-Ordner auch nicht, daher fehlen dort die Spalte und die Aktion **Berechtigungen**.
+Die Spalte **Berechtigungen** zeigt, wer jede Datei lesen, schreiben und ausführen darf, wie unter Linux (zum Beispiel **rw-r--r--**). Sie erscheint nur an Orten, die Berechtigungen haben: SFTP- und FTP-Server und dieser Computer unter Linux und macOS. S3, WebDAV, Azure und Google Cloud Storage haben keine, Windows-Ordner auch nicht, daher fehlen dort die Spalte und die Aktion **Berechtigungen**.
 
 Um sie zu ändern, wählen Sie eine oder mehrere Dateien aus, klicken mit der rechten Maustaste, wählen **Berechtigungen** und geben den neuen Wert als drei oder vier Ziffern von 0 bis 7 ein. Das Feld beginnt mit den jetzigen Berechtigungen der Dateien, wenn alle dieselben haben:
 
