@@ -132,6 +132,7 @@ Um reencaminhamento escuta numa porta deste computador (ou do servidor, num reen
 - "only the system may listen on ports below 1024": no Linux e no macOS, as portas abaixo de 1024 precisam de autorização. No Linux, a mensagem dá o comando exato para a dar; caso contrário, escolha uma porta acima de 1023.
 - "(endereço) isn't an address of this computer": o endereço de escuta não pertence a este computador.
 - **Não permitido. the server won't listen on port (número)**: num reencaminhamento remoto, o servidor recusou, talvez porque a porta está em uso lá ou as definições dele o proíbem.
+- **Não permitido. forwards listen only on localhost until Allow forwards reachable from the network is turned on in Settings**: por predefinição, um reencaminhamento só escuta neste computador (ou no servidor, num reencaminhamento remoto). Deixe o endereço vazio, ou ative **Permitir reencaminhamentos acessíveis pela rede** em [Definições de reencaminhamento de portas](#settings-port-forwarding).
 - **Não permitido. your organisation only allows forwards on this computer's own address**: consulte **Permitir reencaminhamentos acessíveis pela rede** em [Definições de reencaminhamento de portas](#settings-port-forwarding).
 
 As mesmas mensagens "can't listen" podem aparecer ao iniciar um servidor local. Consulte [Reencaminhamento de portas](#forwards).

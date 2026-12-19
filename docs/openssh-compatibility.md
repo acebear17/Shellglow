@@ -139,7 +139,7 @@ A directive missing from the table is reported as unknown and kept.
 | `VersionAddendum` | preserved |  |  | Not applied by the native engine. |
 | `VisualHostKey` | preserved |  |  | Shellglow shows fingerprints in the window. |
 | `WarnWeakCrypto` | preserved |  |  | Shellglow's algorithm settings decide what is offered. |
-| `XAuthLocation` | preserved | yes | `ssh_config.local_commands` | Shellglow does not run xauth; kept as inactive text. |
+| `XAuthLocation` | preserved | yes | `ssh_config.local_commands` | Not used: Shellglow finds xauth itself for untrusted X11 forwarding; kept as inactive text. |
 | `Cipher` | deprecated |  |  | SSH protocol 1 only. |
 | `CompressionLevel` | deprecated |  |  | Removed from OpenSSH. |
 | `Protocol` | deprecated |  |  | Only protocol 2 exists. |

@@ -132,6 +132,7 @@ A forward listens on a port of this computer (or of the server, for a remote for
 - "only the system may listen on ports below 1024": on Linux and macOS, ports under 1024 need permission. On Linux the message gives the exact command to allow it; otherwise choose a port above 1023.
 - "(address) isn't an address of this computer": the listen address doesn't belong to this computer.
 - **Not allowed. the server won't listen on port (number)**: for a remote forward, the server refused, perhaps because the port is in use there or its settings forbid it.
+- **Not allowed. forwards listen only on localhost until Allow forwards reachable from the network is turned on in Settings**: by default a forward listens only on this computer (or on the server, for a remote forward). Leave the address empty, or turn on **Allow forwards reachable from the network** in [Port forwarding settings](#settings-port-forwarding).
 - **Not allowed. your organisation only allows forwards on this computer's own address**: see **Allow forwards reachable from the network** in [Port forwarding settings](#settings-port-forwarding).
 
 The same "can't listen" messages can appear when starting a local server. See [Port forwarding](#forwards).
