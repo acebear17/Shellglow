@@ -30,7 +30,7 @@ cargo test --workspace                   # every test
 | `shellglow-ui` | The Slint window. Draws what core reports and passes on what the person asks for. Holds no behaviour. |
 | `shellglow-mcp` | The MCP server that AI programs connect to. Talks to the same core interface as the window. Holds no behaviour. |
 | `shellglow-script` | The Lua automation engine. Reaches hosts only through core. Not started by the app yet (see `ROADMAP.md`). |
-| `shellglow-policy` | The policy schema, the generators (ADMX, ADML, Linux JSON schema, docs) and the policy reader. |
+| `shellglow-policy` | The policy schema, the generators (ADMX, ADML, Linux and macOS JSON schema, docs) and the policy reader. |
 | `shellglow-osbind` | OS calls that need unsafe code: binding the vault to the signed-in user, the Windows AI pipe's access list, who may open a file, replacing a file in one step, and the contained process scripts run in. The only crate allowed `unsafe`. |
 | `shellglow-editor`, `shellglow-editor-ui` | The text editor, the comparison and the hex viewer: the engine, and its Slint components. `shellglow-editor-demo` shows them in a window of its own and isn't shipped. |
 
