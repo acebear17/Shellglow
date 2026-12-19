@@ -76,9 +76,9 @@ There is no Apple Developer ID and no notarization, and none is planned: the pro
 
 The script worker, which shuts scripts in (ADR 0056): macOS has no containment for it yet, so it isn't shipped,
 and only a person's own scripts run. Also not yet: the tray, opening files or links from Finder, a shell's folder
-following the terminal, the tools that read `/proc` (hardware, ports, network scan), OpenSSH's `%l` and `%i`
-tokens, reduced motion, Homebrew's folders when looking for programs, and remote-desktop programs other than
-Linux's.
+following the terminal, the tools that read `/proc` (hardware, ports, network scan), OpenSSH's `%l`, `%i`
+and `%C` tokens, reduced motion and transparency, Homebrew's folders when looking for programs, and
+remote-desktop programs other than Linux's.
 
 ## Consequences
 

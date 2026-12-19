@@ -131,8 +131,9 @@ To be able to get them back, first copy **vault.sgv** somewhere safe, and keep i
 - **Opening files or links from Finder** with Shellglow.
 - **A local shell's folder following the terminal**, for new tabs and the file browser.
 - **Tools that read system details**: hardware, the ports in use and the network scan. Serial connections work.
-- **OpenSSH's `%l` and `%i` tokens** in `~/.ssh/config`.
-- **Reduced motion** from System Settings.
+- **OpenSSH's `%l`, `%i` and `%C` tokens** in `~/.ssh/config`.
+- **Reduced motion and reduced transparency** from System Settings.
+- **The DHCP server keeping to one network card.** It hears every network card, and says so when it starts.
 - **Programs from Homebrew on Apple silicon** aren't looked for in `/opt/homebrew/bin` unless they are on the `PATH` macOS gives apps.
 - **Remote-desktop and VNC programs** other than the ones Shellglow knows on Linux.
 - **Keys made for the Mac.** Some shortcuts are still the Windows and Linux ones with ⌘: macOS keeps ⌘Space

@@ -742,6 +742,12 @@ async fn prepare(ctx: &Ctx) -> Result<(SocketAddr, Option<String>, Life)> {
                     ));
                 }
             }
+            // macOS has no way here to keep to one card: said as Linux says it when it can't.
+            #[cfg(target_os = "macos")]
+            ctx.warn(format!(
+                "DHCP hears every network card here; it answers only devices on {}'s network",
+                range.server
+            ));
             ctx.dhcp.set_reservations(config.reservations.clone());
             (socket.local_addr()?, Box::pin(dhcp::serve(socket, range, ctx.dhcp.clone(), ctx.clone())))
         }
