@@ -185,10 +185,11 @@ impl Core {
             view.file.clone_from(&file.name);
             view.size = file.size;
             let installable = self.updates.runs;
-            view.unsigned = installable && !signed;
+            view.drag = install == Install::Mac;
+            // On a Mac the download is what gets installed, by hand: it is told unchecked as well.
+            view.unsigned = (installable || view.drag) && !signed;
             view.can_install = installable && signed;
             view.no_prompt = !installable && matches!(install, Install::Deb | Install::Rpm);
-            view.drag = install == Install::Mac;
         }
         view.version = version;
         view

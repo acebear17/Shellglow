@@ -7,7 +7,7 @@ This page is for whoever changes a workflow or has to read a failed one. `CONTRI
 | `ci.yml` | each pull request, each merge to `main`, by hand | everything a change must pass |
 | `scheduled.yml` | each night, each Saturday, by hand | what takes too long or varies too much for a pull request |
 | `packages.yml` | called by the two beside it | builds, installs and starts every package |
-| `macos.yml` | called by `packages.yml`; a pull request that changes `packaging/macos/`, `.cargo/config.toml` or this workflow; by hand | builds the Mac app on Apple silicon and Intel, makes and checks a disk image of each, and checks each again on the newest macOS |
+| `macos.yml` | called by `packages.yml`; a pull request that changes `packaging/macos/`, `.cargo/config.toml`, `Cargo.toml`, `Cargo.lock`, the logo, `LICENSE`, the font licence or this workflow; by hand | builds the Mac app on Apple silicon and Intel, makes and checks a disk image of each, and checks each again on the newest macOS |
 | `release.yml` | a release tag; by hand as a trial | calls `packages.yml`, then signs and publishes |
 | `ci-images.yml` | each Monday, and when its recipe changes | the Linux images the tests run in |
 | `scorecard.yml` | each merge to `main`, each Tuesday, when a branch rule changes, by hand | OpenSSF Scorecard: its findings go to the Security tab's code scanning (category `scorecard`), its score to scorecard.dev. Only reports |

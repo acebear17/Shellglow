@@ -32,8 +32,8 @@ There is no Apple Developer ID and no notarization, and none is planned: the pro
    The app holds `shellglow` and the AI bridge `shellglow-mcp`, nothing else.
 2. **macOS 13 or later.** `MACOSX_DEPLOYMENT_TARGET` in `.cargo/config.toml` is the one place it is written: rustc
    and the C compilers read it, `packaging/macos/bundle.sh` writes it into `Info.plist` as
-   `LSMinimumSystemVersion`, and `check.sh` makes sure every program was built for it. CI tests on macOS 15 and 26
-   only. GitHub has no older Macs, so 13 and 14 are what the app is built for, not what was tried.
+   `LSMinimumSystemVersion`, and `check.sh` makes sure every program was built for it. CI runs the tests on macOS 15 and
+   installs and starts the app on 15 and 26 only. GitHub has no older Macs, so 13 and 14 are what the app is built for, not what was tried.
 3. **Signed ad hoc, with no Developer ID and no notarization.** Signed from the inside out after the last change to
    the bundle, with no entitlements and no hardened runtime. The signature says the files are whole, not who made
    them. So Gatekeeper refuses the first open of a downloaded copy, and the person allows it once, for this app,

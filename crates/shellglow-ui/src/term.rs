@@ -2227,10 +2227,12 @@ impl Ui {
             }
         }
         // The terminal's own shortcuts (ADR 0033): copy, paste, suggestions, scrolling. On a Mac they are Command
-        // ones, as the app's are; elsewhere Ctrl ones.
+        // ones, as the app's are; elsewhere Ctrl ones. Control on a Mac is the terminal's, so a key with it is none
+        // of them: Control-Shift-PageUp goes to the program, not to scrolling as Shift-PageUp would.
         let keys = self.core.shortcuts();
         let shortcut_ctrl = if crate::keys::MAC { command } else { ctrl };
         if let Some(act) = crate::keys::chord_of(text, shortcut_ctrl, alt, shift, false)
+            .filter(|_| !(crate::keys::MAC && ctrl))
             .and_then(|c| crate::keys::terminal_action(&keys, c))
         {
             match act.id {

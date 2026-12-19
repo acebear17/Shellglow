@@ -7,8 +7,8 @@ how, and what else is different on a Mac. The decisions behind it are in [ADR 00
 
 ## What you need
 
-- macOS 13 Ventura or later. Shellglow is built for macOS 13, and each release is tested on macOS 15 Sequoia and
-  macOS 26 Tahoe. It hasn't been tried on 13 or 14.
+- macOS 13 Ventura or later. Shellglow is built for macOS 13, its tests run on macOS 15 Sequoia, and each
+  release is installed and started on macOS 15 and macOS 26 Tahoe. It hasn't been tried on 13 or 14.
 - The disk image for your kind of Mac. Choose **Apple menu > About This Mac**:
 
   | It says | Download |
