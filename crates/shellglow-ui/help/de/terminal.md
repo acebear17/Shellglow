@@ -228,6 +228,6 @@ Wenn Sie sich zum ersten Mal mit einem Server verbinden, fragt Shellglow, ob Sie
 
 Unterscheidet sich der Schlüssel eines Servers von dem, den Shellglow sich gemerkt hat, warnt es Sie, dass sich der Schlüssel des Servers geändert hat (**Der Schlüssel von**, gefolgt vom Namen des Servers, **hat sich geändert**), und zeigt beide Schlüssel (**Vorher:** und **Jetzt:**). **Jemand gibt sich vielleicht als dieser Server aus, oder er wurde neu installiert. Fahren Sie nur fort, wenn Sie den Grund kennen.** Wenn Sie unsicher sind, wählen Sie **Abbrechen** und fragen Sie die Person, die den Server betreut.
 
-Ihre Organisation kann festlegen, neue Server ohne Nachfrage zu akzeptieren oder jeden Server abzulehnen, der nicht schon bekannt ist. Ein geänderter Schlüssel wird nie stillschweigend akzeptiert.
+Die Einstellung **Unbekannte Host-Schlüssel** kann neue Server ohne Nachfrage akzeptieren oder jeden Server ablehnen, der nicht schon bekannt ist. Ein geänderter Schlüssel wird nie stillschweigend akzeptiert.
 
 @index: Serverschlüssel; Host-Schlüssel; Fingerabdruck; Vertrauen; Nur dieses Mal; geänderter Schlüssel; bekannte Hosts; known_hosts

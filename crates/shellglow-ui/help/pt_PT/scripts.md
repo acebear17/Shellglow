@@ -84,7 +84,7 @@ Um script também lhe pode perguntar alguma coisa enquanto está em execução: 
 
 Seja o que for que permita, um script nunca vê palavras-passe, chaves nem mais nada do cofre. Não pode iniciar programas neste computador, não chega às pastas do próprio Shellglow e só chega à rede através dos seus servidores.
 
-Um script que importou é sujeito às mesmas perguntas e, além disso, é executado num processo próprio que o sistema mantém afastado do resto deste computador. Num sistema em que o Shellglow não tem um processo assim, um script importado não é executado, e di-lo.
+Um script que importou, ou que foi encontrado na pasta de scripts, é sujeito às mesmas perguntas e só é executado num processo próprio que o sistema mantém afastado do resto deste computador. Onde o Shellglow tem esse processo, os seus próprios scripts também são executados nele. Num sistema em que o Shellglow não tem um processo assim, um script importado não é executado, e di-lo.
 
 @index: permissões dos scripts; permitir um script; Permitir uma vez; Permitir sempre esta versão; Não permitir; o que os scripts podem fazer; perguntas dos scripts; segurança dos scripts; script importado; palavras-passe e scripts
 

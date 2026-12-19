@@ -47,7 +47,7 @@ Schalten Sie ihn ein, wenn ein anderer Computer oder ein Gerät in Ihrem Netzwer
 
 Wenn Sie ihn wieder ausschalten, werden alle Server gestoppt, die für andere Computer lauschten, und ihre Ports in der Firewall geschlossen.
 
-Manche Server senden alles unverschlüsselt, auch Passwörter (FTP und Telnet), und HTTP, FTP und TFTP lassen sich ohne Passwort verwenden. Geben Sie sie nur in Netzwerken frei, denen Sie vertrauen, und nur so lange, wie Sie sie brauchen.
+Manche Server senden alles unverschlüsselt, auch Passwörter (HTTP, FTP und Telnet), und HTTP, FTP und TFTP lassen sich ohne Passwort verwenden. Geben Sie sie nur in Netzwerken frei, denen Sie vertrauen, und nur so lange, wie Sie sie brauchen.
 
 @index: andere Computer verbinden lassen; im Netzwerk freigeben; LAN-Zugriff; erreichbar; unverschlüsselt
 

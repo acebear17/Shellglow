@@ -75,7 +75,7 @@ Wie Terminals aussehen und wie sich Kopieren und Einfügen verhalten. Siehe auch
 - **Bracketed Paste**: kennzeichnet eingefügten Text, damit Programme, die das verstehen, ihn nicht so ausführen, als wäre er getippt. Standardmäßig an.
 - **Worttrennzeichen**: die Zeichen, die ein Wort beenden, wenn Sie zum Markieren doppelklicken. Standardmäßig: Leerzeichen, Tabulator, Klammern, Anführungszeichen, Komma, Semikolon und der senkrechte Strich.
 - **Fetten Text in hellen Farben anzeigen**: standardmäßig aus.
-- **Zwischenablage-Zugriff durch entfernte Programme**: ob Programme in einem Terminal oder auf einem entfernten Bildschirm Ihre Zwischenablage verwenden dürfen. **Aus**, **Nur kopieren** (der Standard) oder **Kopieren und einfügen**.
+- **Zwischenablage-Zugriff durch entfernte Programme**: ob Programme in einem Terminal Text in Ihre Zwischenablage legen dürfen. **Aus** oder **Nur kopieren** (der Standard). Lesen können sie sie nie: **Kopieren und einfügen** wirkt wie **Nur kopieren**. Remotedesktops haben eine eigene Einstellung für die Zwischenablage.
 - **Anklickbare Links**: macht Links in der Ausgabe anklickbar. Standardmäßig an.
 - **Tabs mit neuer Ausgabe markieren**: setzt eine Markierung auf Hintergrund-Tabs mit neuer Ausgabe. Standardmäßig an.
 - **Vor dem Schließen einer laufenden Sitzung bestätigen**: fragt nach, bevor ein Tab geschlossen wird, der noch verbunden ist. Standardmäßig an.
@@ -195,7 +195,7 @@ Wie SSH-Verbindungen hergestellt werden. Die meisten davon sind der Ausgangspunk
 Wie RDP- und VNC-Hosts geöffnet und angezeigt werden. Die meisten davon sind der Ausgangspunkt für jeden Host, und ein Host kann in seinem Editor anders wählen. Sie gelten ab der nächsten Verbindung. Siehe auch [Remotedesktops](#hosts-desktops).
 
 - **RDP und VNC öffnen in**: **In einem Shellglow-Tab** (der Standard) verwendet Shellglows eigenen Client; **Dem Programm des Systems** startet die Remotedesktopverbindung, FreeRDP oder einen auf diesem Computer installierten VNC-Viewer.
-- **Verschlüsselung verlangen**: lehnt einen Remotedesktop ab, der weder verschlüsselt ist noch über SSH erreicht wird. RDP ist immer verschlüsselt, es geht also um VNC. Standardmäßig aus: Eine unverschlüsselte VNC-Verbindung wird erst geöffnet, nachdem Sie eine Warnung bestätigt haben.
+- **Verschlüsselung verlangen**: lehnt einen Remotedesktop ab, der weder verschlüsselt ist noch über SSH erreicht wird. RDP ist immer verschlüsselt, es geht also um VNC. Standardmäßig aus: Ein unverschlüsselter VNC-Bildschirm wird erst angezeigt, nachdem Sie eine Warnung bestätigt haben. Shellglow hat sich dann aber schon angemeldet, sodass jemand im Netzwerk das Passwort ermitteln könnte, wenn der Server eines verlangt.
 - **Anmeldung vor der Sitzung verlangen (NLA)**: lehnt RDP-Server ab, die erst auf ihrem eigenen Bildschirm anmelden, nachdem die Sitzung begonnen hat. Standardmäßig aus.
 - **Nur Zertifikate, denen dieser Computer vertraut**: lehnt einen RDP-Server ab, dessen Zertifikat das System nicht als vertrauenswürdig einstuft, statt zu fragen, ob es angenommen werden soll. Standardmäßig aus. Ein geändertes Zertifikat wird nie ohne Nachfrage angenommen.
 - **Zwischenablage mit Remotedesktops**: in welche Richtung kopierter Text gehen darf. **Aus** (der Standard), **Zum entfernten Computer**, **Vom entfernten Computer** oder **In beide Richtungen**. Es wird nur Text geteilt, nie Dateien oder Bilder.
@@ -279,7 +279,7 @@ Dann folgt ein Schalter pro Server, alle standardmäßig aus. Ein Server lässt 
 Wie Lua-Skripte laufen und was von ihren Ausführungen aufbewahrt wird. Die vier Grenzen beginnen beim Höchsten, das Shellglow zulässt: Sie können sie senken, nicht erhöhen. Siehe auch [Skripte](#scripts).
 
 - **Dauerhafte Genehmigungen erlauben**: lässt Sie genau eine Version eines Skripts dauerhaft genehmigen, mit **Diese Version immer erlauben**. Ist dies aus, fragt jede Ausführung nach, die eine Berechtigung braucht. Standardmäßig an.
-- **Skripte in einem eigenen Prozess ausführen**: führt jedes Skript in einem eigenen Prozess aus, den Shellglow jederzeit beenden kann. Importierte Skripte laufen immer so, unabhängig von dieser Einstellung. Wo Shellglow keinen solchen Prozess hat, laufen Skripte dann nicht. Standardmäßig aus.
+- **Skripte in einem eigenen Prozess ausführen**: Wo Shellglow seinen Skriptprozess hat (neben Shellglow installiert), läuft schon jedes Skript in einem eigenen, vom System abgeschirmten Prozess, den Shellglow jederzeit beenden kann; wo das System ihn nicht abschirmen kann, laufen Skripte nicht. Eingeschaltet laufen Skripte nicht, wo es keinen solchen Prozess gibt; ausgeschaltet laufen Ihre eigenen Skripte und die mit Shellglow gelieferten dann in Shellglow selbst. Importierte Skripte laufen nur in diesem Prozess. Standardmäßig aus.
 - **Längste Laufzeit eines Skripts**: wie lange ein Skript laufen darf, in Sekunden, bevor es gestoppt wird. Der Standard ist 600, das sind zehn Minuten.
 - **Speichergrenze für ein Skript**: wie viel Speicher ein Skript belegen darf, in Megabyte. Der Standard ist 64.
 - **Höchstzahl der Hosts für ein Skript**: wie viele Hosts eine Ausführung erreichen darf. Der Standard ist 100.

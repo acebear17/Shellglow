@@ -84,7 +84,7 @@ Ein Skript kann Sie auch etwas fragen, während es läuft: einen Wert, eine Ausw
 
 Was immer Sie erlauben, ein Skript bekommt nie Passwörter, Schlüssel oder anderes aus dem Tresor zu sehen. Es kann keine Programme auf diesem Computer starten, erreicht die eigenen Ordner von Shellglow nicht und erreicht das Netzwerk nur über Ihre Hosts.
 
-Bei einem importierten Skript wird auf dieselbe Weise gefragt, und es läuft außerdem in einem eigenen Prozess, den das System vom Rest dieses Computers fernhält. Auf einem System, auf dem Shellglow keinen solchen Prozess hat, läuft ein importiertes Skript nicht und sagt das.
+Bei einem importierten oder im Skriptordner gefundenen Skript wird auf dieselbe Weise gefragt, und es läuft nur in einem eigenen Prozess, den das System vom Rest dieses Computers fernhält. Wo Shellglow diesen Prozess hat, laufen auch Ihre eigenen Skripte darin. Auf einem System, auf dem Shellglow keinen solchen Prozess hat, läuft ein importiertes Skript nicht und sagt das.
 
 @index: Berechtigungen für Skripte; Skript erlauben; Einmal erlauben; Diese Version immer erlauben; Nicht erlauben; was Skripte dürfen; Fragen eines Skripts; Sicherheit von Skripten; importiertes Skript; Passwörter und Skripte
 

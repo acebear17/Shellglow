@@ -42,10 +42,10 @@ Shellglow has had no independent security audit. The project's own review of 0.1
 | Threat | Defence |
 |---|---|
 | Vault file copied to another machine or account | Its password slot also needs a secret kept by the OS for this user: DPAPI on Windows; the login keychain on macOS; `systemd-creds --user` or the Secret Service on Linux. The password alone doesn't open it (ADR 0020 D4) |
-| Guessing the master password offline | Argon2id with RFC 9106 parameters, 2 GiB by default; 256-bit keys throughout (ADR 0020 D3) |
+| Guessing the master password offline | Argon2id with RFC 9106 parameters: 2 GiB by default, or the second option (64 MiB) on a computer with less than 8 GiB of memory or when policy `vault.kdf_profile` asks for it; 256-bit keys throughout (ADR 0020 D3) |
 | Tampered vault file, or a partitioning-oracle attack | XChaCha20-Poly1305, with an HMAC-SHA-512 key commitment checked before anything is decrypted (ADR 0020 D3) |
 | Tricking Shellglow into opening another user's vault | The path comes from the effective user, never `$HOME`. Owner, permissions and an owner tag are checked before any prompt; another account's vault is refused without asking for its password (ADR 0020 D1, D5) |
-| Guessing a short PIN | The PIN is a key slot in the vault, wrong tries are counted, and the master password comes first (ADR 0027) |
+| Guessing a short PIN | The PIN is a key slot in the vault and wrong tries are counted. By default the master password comes first each time Shellglow starts (`vault.pin_first_open`) (ADR 0027) |
 | Secrets leaking through files | Secrets stay in zeroised memory while in use. They are never written to the database, logs, crash reports, exports, command lines or AI responses (AGENTS.md "Secrets") |
 
 What is left open:
@@ -53,23 +53,31 @@ What is left open:
 - **The recovery code bypasses the user binding** on purpose, for a lost profile or a new PC. Policy `vault.allow_recovery_code` can forbid it (ADR 0020 D5b).
 - **Unlocking with the OS account** is off by default. Once turned on, whoever can use the account can open the vault at start (ADR 0064). Policy `vault.allow_os_unlock` can forbid it.
 - **On Linux without `systemd-creds --user` or a Secret Service**, a vault isn't created unless policy turns `vault.require_user_binding` off. If it does, the vault shows a warning that it isn't tied to the account.
+- **A PIN that also opens Shellglow at start** (`vault.pin_first_open` turned off) keeps a `vault.pin` file beside the vault. Someone who can act as the account and copies that file can try PINs against it without limit (ADR 0027).
 - **Locking the computer doesn't lock the vault yet**; it locks after the idle time. ADR 0058 (proposed) would change that.
 
 ### Connections to servers
 
 | Threat | Defence |
 |---|---|
-| Someone posing as an SSH server | Host keys are checked against known hosts. A new or changed key is asked about, and a change shows the old fingerprint next to the new one |
+| Someone posing as an SSH server | Host keys are checked against known hosts. A changed key is never accepted silently, and the question about it shows the old fingerprint next to the new one. A new key is asked about too, unless **Unknown host keys** (`ssh.strict_host_keys`) is set to accept new servers or to refuse them |
 | Someone posing as an RDP server | TLS always; Standard RDP Security (RC4) is never offered. An untrusted certificate is checked by its fingerprint after the TLS handshake and before CredSSP, so no credential has been sent. Automatic reconnection never sends a password to a server whose certificate changed (ADR 0040) |
 | An unencrypted VNC session mistaken for a safe one | Each VNC pane always shows Encrypted, Tunnelled or Not encrypted, and an unencrypted one never shows a lock. Policy `desktop.require_encryption` refuses it (ADR 0040 §10–11) |
 | A server reading the local clipboard | A terminal may put text on the clipboard (OSC 52), never read it. Remote desktops share the clipboard only when turned on, text only, and never while Shellglow is locked (ADR 0040 §12–13) |
-| A server reaching local files or devices through a remote desktop | No drive, printer, smart card, microphone or sound is shared (ADR 0040 §14) |
+| A server reaching local files or devices through a remote desktop | The built-in client shares no drive, printer, smart card, microphone or sound (ADR 0040 §14) |
 | An X11 program snooping on the local display | Untrusted forwarding can be chosen per host or required by policy. Its cookie is made fresh and short-lived, and Shellglow never falls back to the trusted one (ADR 0041) |
-| A server getting a file run on this computer | Files open with their system program. Scripts open in a plain editor, and programs aren't opened at all (ADR 0012) |
-| Weak or future-broken key exchange | Hybrid ML-KEM key exchange is offered for SSH |
+| A server getting a file run on this computer | A file opened from the Files page opens in a Shellglow tab and is never run (`editor.open_files`, on by default). **Open in another program**, or that setting turned off, uses the system program: scripts open in a plain editor, and programs aren't opened at all (ADR 0012) |
+| Weak or future-broken key exchange | Hybrid ML-KEM key exchange is offered for SSH (`ssh.post_quantum`) |
+| A server using the local SSH agent | Agent forwarding is off by default (`ssh.agent_forwarding`) |
+| A port forward reachable from other computers | Forwards listen only on loopback (on the server, for a remote forward) unless `forwarding.allow_non_loopback_bind` is turned on |
+| An imported SSH config starting a program here | A `ProxyCommand` is shown before the host is imported. Policy `ssh_config.local_commands` can forbid such programs |
 
 What is left open:
 
+- **The remote desktop rules above are for the built-in client.** A host can be set to open in the system's own program instead (`desktop.allow_external_clients`, on by default), which may share drives, printers and the clipboard. Shellglow can't see or limit that (ADR 0040).
+- **An unencrypted VNC session signs in before the warning.** Shellglow asks before it shows the screen or sends anything typed, but by then someone on the network can work out the VNC password. `desktop.require_encryption` refuses such a server before any password is sent.
+- **Unencrypted or weak client connections** stay possible when chosen: Telnet, Rlogin, FTP without TLS, S3 or WebDAV over `http://`, and **Allow old algorithms** for an SSH host.
+- **Copies edited in another program** sit unencrypted in the `editing` folder of Shellglow's data folder until the edit is closed, and survive a crash.
 - **IronRDP holds the password in a plain `String`** for the length of the sign-in; Shellglow zeroises its own copy (ADR 0040 §9).
 - **A tunnelled VNC session is unencrypted from the jump host on**, and the pane says so.
 - **Session logs**, when turned on, write terminal output to disk unencrypted. Text typed with echo off isn't in them. Policy `terminal.log_output` can force them off.
@@ -83,6 +91,7 @@ AI programs reach Shellglow only when the person turns AI access on. It is off b
 | Another program or account using the AI endpoint | A named pipe (Windows) or socket (Linux and macOS) only this account can open (ADR 0018). The client must also prove it knows a per-run token, which is never sent (ADR 0010) |
 | An AI program doing more than allowed | Every call passes through `Permissions`: scope, tool, mode, command and path rules, expiry and a kill switch. Policy can only tighten them (AGENTS.md "MCP and AI access", ADR 0037) |
 | Hiding a denied command inside another one | Deny rules cover the command and each piece of it (ADR 0011) |
+| A web assistant reaching Shellglow | Off by default (`ai_access.web_allowed`). It listens on a loopback TCP port, which other accounts on this computer can reach, and answers only an address that carries the key Shellglow gave it. Whoever runs the tunnel the person opens sees that address (ADR 0016) |
 | Instructions planted in server output | Server text reaches AI programs as data, and things that look like secrets are replaced with `[redacted]` |
 | Use while nobody is at the screen | While Shellglow is locked, every call is refused (ADR 0010) |
 | Covering tracks | Every call is written to an audit file in which each line carries the fingerprint of the one before (ADR 0013) |
@@ -96,18 +105,18 @@ What is left open:
 
 Assist only suggests: it never sends keys, runs commands or touches files. A suggestion reaches the terminal only when the person accepts it, and accepting never presses Enter. The AI programs it uses run with their tools off (ADR 0032 §1).
 
-What it sends **does leave the computer**, to the provider the person chose (Claude Code, Codex, Gemini, Ollama Cloud), unless that is a local Ollama model. Before sending, Shellglow strips escape codes, replaces anything that looks like a key, token or password, and replaces host names (ADR 0032 §3). A pattern the redactor doesn't know can still get through. The AI kill switch stops Assist too.
+What it sends **does leave the computer**, to the provider the person chose (Claude Code, Codex, Gemini, Ollama Cloud), unless that is a local Ollama model. Before sending, Shellglow strips escape codes, replaces anything that looks like a key, token or password, and replaces the host's saved name, address and user name (ADR 0032 §3). A pattern the redactor doesn't know can still get through. The AI kill switch stops Assist too.
 
 ### Built-in servers
 
-Shellglow can act as an HTTP, FTP, TFTP, SSH, Telnet, DNS, DHCP, NTP or syslog server (ADR 0009).
+Shellglow can act as an HTTP, FTP, TFTP, SSH, Telnet, DNS, DHCP, NTP, syslog or speed-test server, and can run commands at set times (the scheduler) (ADR 0009).
 
 | Threat | Defence |
 |---|---|
-| A server left reachable by mistake | The servers page is off by default (`servers.enabled`), and nothing runs until started there. Only programs on this computer can connect until **Let other computers connect** is turned on (`servers.allow_non_loopback`, off by default) |
-| Firewall holes left behind | A rule opens one port, only while a server needs it, and closes when it stops, when other computers are no longer let in, and when Shellglow quits. Rules left behind by a crash are recorded and closed later (ADR 0024) |
+| A server left reachable by mistake | Every server is off until turned on (`servers.enabled` and the server's own key, such as `servers.http`), and nothing runs until started. Only programs on this computer can connect until **Let other computers connect** is turned on (`servers.allow_non_loopback`, off by default) |
+| Firewall holes left behind | A rule opens only the server's port (for FTP also ports 50100 to 50199, for transfers), only while the server needs it, and closes when it stops, when other computers are no longer let in, and when Shellglow quits. Rules left behind by a crash are recorded and closed later (ADR 0024) |
 
-Telnet, FTP and TFTP aren't encrypted. They're there for devices that only speak them.
+Only the SSH server is encrypted. HTTP, Telnet and FTP passwords cross the network in the clear. They're there for devices that only speak them.
 
 ### Updates and releases
 
@@ -126,7 +135,7 @@ What is left open:
 
 ### Scripts
 
-Lua scripts don't run in the app yet (ADR 0049). When they do, imported scripts, and any script Shellglow didn't put in its library itself, run only in a worker the OS contains: no files, network or child processes (an AppContainer on Windows; Landlock and seccomp on Linux). Where that containment isn't available, the script doesn't run (ADR 0056).
+Lua scripts reach hosts only through core, with the permissions they ask for (ADR 0049). When the script worker is installed beside Shellglow, every script runs in it, contained by the OS: no files, network or child processes (an AppContainer on Windows; Landlock and seccomp on Linux). Where that containment isn't available, no script runs. Imported scripts, and scripts found in the scripts folder, run only in the worker (ADR 0056). Without the worker, only a person's own scripts and the ones that come with Shellglow run, inside Shellglow itself. Policy can turn scripts off (`scripts.enabled`), require the worker for every script (`scripts.require_process_isolation`) or allow only signed scripts (`scripts.require_signed`).
 
 ### Other accounts on the same computer
 
@@ -135,7 +144,7 @@ Lua scripts don't run in the app yet (ADR 0049). When they do, imported scripts,
 
 ### Organisations
 
-Managed policy outranks the person's settings, and invalid policy values are ignored and logged (ADR 0004, 0063). Policy can turn off AI access, saved passwords for remote desktops, unencrypted VNC, recovery codes, OS unlock, session logs and the built-in servers. It can also restrict which AI programs may connect. The full list is in [policy-reference.md](policy-reference.md).
+Managed policy outranks the person's settings, and invalid policy values are ignored and logged (ADR 0004, 0063). Policy can turn off AI access, web assistants, AI Assist, saved passwords for remote desktops, the system's remote desktop programs, unencrypted VNC, recovery codes, OS unlock, session logs, the built-in servers, scripts, snippets and macros. It can also restrict which AI programs may connect and which providers Assist may use, and allow only signed scripts. The full list is in [policy-reference.md](policy-reference.md).
 
 ## What the code relies on
 

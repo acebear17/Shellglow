@@ -56,9 +56,9 @@ Ligar um programa que já está ligado dá-lhe uma chave nova. Se anular isso en
 
 **Cada programa recebe uma chave própria, para poder ter regras próprias.** O Shellglow guarda apenas uma impressão digital da chave. Um programa configurado à mão, sem chave, recebe apenas as regras criadas para **Todos os programas de IA**.
 
-Só os programas que correm com a sua conta neste computador conseguem chegar ao Shellglow: no Windows, as outras contas do mesmo computador são recusadas pelo próprio sistema.
+Só os programas que correm com a sua conta neste computador conseguem chegar ao Shellglow: no Windows e no Linux, as outras contas do mesmo computador são recusadas pelo próprio sistema.
 
-Para os assistentes que usa num navegador, consulte [Assistentes na web](#ai-web).
+Os assistentes que usa num navegador ligam-se de outra forma: consulte [Assistentes na web](#ai-web).
 
 @index: ligar um programa de IA; Adicionar um programa de IA; Claude Code; Claude Desktop; Cursor; VS Code; Codex; Desligar
 
@@ -153,6 +153,6 @@ Os assistentes que usa num navegador não conseguem chegar diretamente aos progr
 3. Se o cloudflared estiver instalado, prima **Abrir um túnel**. A linha diz então o endereço, para adicionar como conector no seu assistente na web. Caso contrário, aponte o seu próprio túnel para a porta indicada (47821, a menos que altere **Porta para assistentes na web**).
 4. **Copiar endereço** copia o endereço a dar ao assistente.
 
-O endereço leva uma chave que é nova sempre que isto é ligado, por isso um endereço dado antes deixa de funcionar. Os assistentes na web passam pelas mesmas regras e perguntas que qualquer programa. **Desligar** fecha a porta.
+O endereço leva uma chave que é nova sempre que isto é ligado, por isso um endereço dado antes deixa de funcionar. As outras contas deste computador também conseguem chegar à porta, mas só com essa chave. Os assistentes na web passam pelas mesmas regras e perguntas que qualquer programa. **Desligar** fecha a porta.
 
 @index: assistentes na web; assistentes no navegador; túnel; cloudflared; Copiar endereço; conector

@@ -228,6 +228,6 @@ Da primeira vez que se liga a um servidor, o Shellglow pergunta se confia nele e
 
 Se a chave de um servidor for diferente da que o Shellglow conhece, ele avisa que a chave do servidor mudou (**A chave de**, seguido do nome do servidor, **mudou**) e mostra as duas chaves (**Era:** e **Agora:**). **Alguém pode estar a fazer-se passar por este servidor, ou foi reinstalado. Continue só se souber porquê.** Se não tiver a certeza, escolha **Cancelar** e pergunte a quem gere o servidor.
 
-A sua organização pode escolher aceitar servidores novos sem perguntar, ou recusar qualquer servidor ainda desconhecido. Uma chave que mudou nunca é aceite em silêncio.
+A definição **Chaves de servidor desconhecidas** pode aceitar servidores novos sem perguntar, ou recusar qualquer servidor ainda desconhecido. Uma chave que mudou nunca é aceite em silêncio.
 
 @index: chave do servidor; chave do anfitrião; impressão digital; Confiar; Só desta vez; chave alterada; servidores conhecidos

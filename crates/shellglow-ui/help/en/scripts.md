@@ -84,7 +84,7 @@ A script can also ask you something while it runs: a value, a choice, a file. Th
 
 Whatever you allow, a script never sees passwords, keys or anything else in the vault. It can't start programs on this computer, can't reach Shellglow's own folders, and reaches the network only through your hosts.
 
-A script you imported is asked about in the same way, and besides runs in a process of its own that the system keeps away from the rest of this computer. On a system where Shellglow has no such process, an imported script doesn't run, and says so.
+A script you imported, or one found in the scripts folder, is asked about in the same way, and only ever runs in a process of its own that the system keeps away from the rest of this computer. Where Shellglow has that process, your own scripts run in it too. On a system where Shellglow has no such process, an imported script doesn't run, and says so.
 
 @index: script permissions; allow a script; Allow once; Always allow this version; Don't allow; what scripts can do; script questions; script safety; imported script; passwords and scripts
 

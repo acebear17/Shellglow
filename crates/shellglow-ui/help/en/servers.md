@@ -47,7 +47,7 @@ Switch it on when another computer or a device on your network needs to reach a 
 
 Switching it off again stops every server that was listening for other computers, and closes their ports in the firewall.
 
-Some servers send everything unencrypted, passwords included (FTP and Telnet), and HTTP, FTP and TFTP can be used without a password. Share them only on networks you trust, and only while you need them.
+Some servers send everything unencrypted, passwords included (HTTP, FTP and Telnet), and HTTP, FTP and TFTP can be used without a password. Share them only on networks you trust, and only while you need them.
 
 @index: let other computers connect; share on network; LAN access; reachable; unencrypted
 
