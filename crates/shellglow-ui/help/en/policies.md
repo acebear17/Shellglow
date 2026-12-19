@@ -69,9 +69,9 @@ The installer for everyone on the computer accepts three properties, SHELLGLOW_U
 
 @index: Windows registry; ADMX; ADML; Group Policy; Intune; HKEY_LOCAL_MACHINE; MSI properties
 
-## On Linux {#policies-linux}
+## On Linux and macOS {#policies-linux}
 
-On Linux, policies are JSON files:
+On Linux and macOS, policies are JSON files:
 
 - Managed: **/etc/shellglow/policies/managed/**, any file ending in **.json**.
 - Recommended: **/etc/shellglow/policies/recommended/**, any file ending in **.json**.

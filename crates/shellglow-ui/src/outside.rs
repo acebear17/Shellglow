@@ -166,11 +166,13 @@ pub fn open_folder(path: &Path) -> Result<()> {
     detach(&mut command).map_err(|e| Error::Connect(e.to_string()))
 }
 
-/// Whether macOS could take a folder for a bundle and run it: it has an ending (`.app`, `.pkg`, `.bundle`...) or
-/// holds what an app bundle holds.
+/// Whether macOS could take a folder for a bundle and run it: its ending is one that runs (`.app`, `.pkg`, `.bundle`...),
+/// or it holds what a bundle holds. A folder named `report.2024` is only a folder.
 #[cfg(not(windows))]
 fn is_package(path: &Path) -> bool {
-    path.extension().is_some() || path.join("Contents").join("Info.plist").is_file()
+    launch::how(path).is_err()
+        || path.join("Contents").join("Info.plist").is_file()
+        || path.join("Info.plist").is_file()
 }
 
 /// What shows a folder, or a file that only shows something, with the program the person chose for it.
@@ -357,12 +359,15 @@ mod package_tests {
         let plain = base.join("Downloads");
         let app = base.join("Evil.app");
         let hidden = base.join("NoEnding");
+        let dotted = base.join("report.2024");
         std::fs::create_dir_all(&plain).unwrap();
         std::fs::create_dir_all(&app).unwrap();
+        std::fs::create_dir_all(&dotted).unwrap();
         std::fs::create_dir_all(hidden.join("Contents")).unwrap();
         std::fs::write(hidden.join("Contents").join("Info.plist"), b"<plist/>").unwrap();
         assert!(!is_package(&plain), "a plain folder opens");
-        assert!(is_package(&app), "a folder with an ending is only shown");
+        assert!(is_package(&app), "a folder whose ending runs is only shown");
+        assert!(!is_package(&dotted), "a folder with a dot in its name opens");
         assert!(is_package(&hidden), "a folder holding an app bundle is only shown");
         std::fs::remove_dir_all(&base).unwrap();
     }

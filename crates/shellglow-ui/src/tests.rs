@@ -7145,6 +7145,10 @@ fn command_c_copies_only_while_copy_keeps_the_keys_it_ships_with() {
     };
     ui.show_session(&s);
     assert!(ui.key(&s.id, "c", false, false, false, true), "Command+C copies, as everywhere on a Mac");
+    assert!(
+        !ui.key(&s.id, "c", true, false, false, true),
+        "with Control too it is no copy, and nothing is typed"
+    );
     let other = shellglow_core::shortcuts::Chord::parse("Ctrl+Shift+B").unwrap();
     ui.core.change_shortcuts(|k| k.set("terminal.copy", other, false)).unwrap();
     assert!(!ui.key(&s.id, "c", false, false, false, true), "moved elsewhere, Copy is only where it was put");

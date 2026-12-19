@@ -69,9 +69,9 @@ Das Installationsprogramm für alle Benutzer des Computers akzeptiert drei Eigen
 
 @index: Windows-Registrierung; Registry; ADMX; ADML; Gruppenrichtlinie; Group Policy; Intune; HKEY_LOCAL_MACHINE; MSI-Eigenschaften
 
-## Unter Linux {#policies-linux}
+## Unter Linux und macOS {#policies-linux}
 
-Unter Linux sind Richtlinien JSON-Dateien:
+Unter Linux und macOS sind Richtlinien JSON-Dateien:
 
 - Verwaltet: **/etc/shellglow/policies/managed/**, jede Datei mit der Endung **.json**.
 - Empfohlen: **/etc/shellglow/policies/recommended/**, jede Datei mit der Endung **.json**.

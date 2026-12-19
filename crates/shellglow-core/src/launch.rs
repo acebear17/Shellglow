@@ -137,33 +137,9 @@ const PROGRAMS: &[&str] = &[
     "workflow",
     "app",
     "pkg",
-    "mpkg",
     "dmg",
-    "sparseimage",
-    "sparsebundle",
-    "cdr",
     "osx",
     "action",
-    "prefpane",
-    "kext",
-    "saver",
-    "bundle",
-    "plugin",
-    // More of the Mac's: compiled AppleScript, Shortcuts and Automator files that offer to run or install, the
-    // bundles that extend the system, and web archives, which show a page with its scripts.
-    "scpt",
-    "scptd",
-    "shortcut",
-    "wflow",
-    "service",
-    "appex",
-    "xpc",
-    "component",
-    "qlgenerator",
-    "colorpicker",
-    "osax",
-    "mdimporter",
-    "webarchive",
     // Office files that carry macros, and Access, OneNote and query files that run or fetch on opening.
     "docm",
     "dotm",
@@ -197,13 +173,42 @@ const PROGRAMS: &[&str] = &[
     "vsto",
 ];
 
+/// What only a Mac runs or installs by opening it: installers and disk images, system extensions and other
+/// bundles, compiled AppleScript, Shortcuts and Automator files, and web archives, which show a page with its
+/// scripts. Elsewhere these names are ordinary files (a systemd unit ends in .service).
+const MAC_PROGRAMS: &[&str] = &[
+    "mpkg",
+    "sparseimage",
+    "sparsebundle",
+    "cdr",
+    "prefpane",
+    "kext",
+    "saver",
+    "bundle",
+    "plugin",
+    "scpt",
+    "scptd",
+    "shortcut",
+    "wflow",
+    "service",
+    "appex",
+    "xpc",
+    "component",
+    "qlgenerator",
+    "colorpicker",
+    "osax",
+    "mdimporter",
+    "webarchive",
+];
+
 /// How a file may be opened. A program isn't opened at all.
 pub fn how(path: &Path) -> Result<How> {
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     // Windows ignores dots and spaces at the end.
     let plain = name.trim_end_matches(['.', ' ']).to_lowercase();
     let ending = plain.rsplit_once('.').map_or("", |(_, e)| e);
-    if PROGRAMS.contains(&ending) || plain.contains(':') || is_runnable(&plain) {
+    let mac_program = cfg!(target_os = "macos") && MAC_PROGRAMS.contains(&ending);
+    if PROGRAMS.contains(&ending) || mac_program || plain.contains(':') || is_runnable(&plain) {
         return Err(Error::Unsupported(name));
     }
     if SCRIPTS.contains(&ending) {
@@ -285,6 +290,14 @@ mod tests {
             "y.lnk",
             "a.txt:evil.exe",
             "b.appinstaller",
+            "c.app",
+            "d.pkg",
+        ] {
+            assert!(how(Path::new(p)).is_err(), "{p}");
+        }
+        // What only a Mac runs by opening it is refused there; elsewhere it is an ordinary file.
+        let mac = cfg!(target_os = "macos");
+        for p in [
             "c.prefpane",
             "d.mpkg",
             "e.sparseimage",
@@ -292,8 +305,9 @@ mod tests {
             "g.scpt",
             "h.appex",
             "i.webarchive",
+            "nginx.service",
         ] {
-            assert!(how(Path::new(p)).is_err(), "{p}");
+            assert_eq!(how(Path::new(p)).is_err(), mac, "{p}");
         }
         for p in [
             "a.js",

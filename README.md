@@ -79,7 +79,7 @@ Claude Code wants to run `docker compose restart worker` on `api-prod-01`. Revie
 
 ### Built for teams.
 
-Set recommended defaults or enforce settings through Windows Group Policy or Linux JSON files. Here, locked SSH settings show which choices the organization controls.
+Set recommended defaults or enforce settings through Windows Group Policy, or JSON files on Linux and macOS. Here, locked SSH settings show which choices the organization controls.
 
 ![Managed SSH settings for host keys, legacy algorithms and agent forwarding](docs/screenshots/policy-ssh.png)
 

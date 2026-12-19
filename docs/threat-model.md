@@ -41,7 +41,7 @@ Shellglow has had no independent security audit. The project's own review of 0.1
 
 | Threat | Defence |
 |---|---|
-| Vault file copied to another machine or account | Its password slot also needs a secret kept by the OS for this user: DPAPI on Windows; `systemd-creds --user` or the Secret Service on Linux. The password alone doesn't open it (ADR 0020 D4) |
+| Vault file copied to another machine or account | Its password slot also needs a secret kept by the OS for this user: DPAPI on Windows; the login keychain on macOS; `systemd-creds --user` or the Secret Service on Linux. The password alone doesn't open it (ADR 0020 D4) |
 | Guessing the master password offline | Argon2id with RFC 9106 parameters, 2 GiB by default; 256-bit keys throughout (ADR 0020 D3) |
 | Tampered vault file, or a partitioning-oracle attack | XChaCha20-Poly1305, with an HMAC-SHA-512 key commitment checked before anything is decrypted (ADR 0020 D3) |
 | Tricking Shellglow into opening another user's vault | The path comes from the effective user, never `$HOME`. Owner, permissions and an owner tag are checked before any prompt; another account's vault is refused without asking for its password (ADR 0020 D1, D5) |
@@ -139,5 +139,5 @@ Managed policy outranks the person's settings, and invalid policy values are ign
 ## What the code relies on
 
 - `unsafe` code is allowed only in `shellglow-osbind`, with a reason on each block. `shellglow-core` forbids it (ADR 0020, ADR 0021 R9).
-- `cargo deny` checks every dependency's licence and known advisories, for Windows and Linux on x64 and ARM64.
+- `cargo deny` checks every dependency's licence and known advisories, for Windows and Linux on x64 and ARM64 and for macOS on Apple silicon and Intel.
 - Startup never waits on the network, and nothing is sent anywhere without being asked: there is no telemetry, and crash reports stay on the computer (ADR 0004 #6, [PRIVACY.md](../PRIVACY.md)).

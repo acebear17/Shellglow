@@ -69,9 +69,9 @@ O instalador para todos os utilizadores do computador aceita três propriedades,
 
 @index: registo do Windows; ADMX; ADML; Política de Grupo; Intune; HKEY_LOCAL_MACHINE; propriedades do MSI
 
-## No Linux {#policies-linux}
+## No Linux e no macOS {#policies-linux}
 
-No Linux, as políticas são ficheiros JSON:
+No Linux e no macOS, as políticas são ficheiros JSON:
 
 - Geridas: **/etc/shellglow/policies/managed/**, qualquer ficheiro terminado em **.json**.
 - Recomendadas: **/etc/shellglow/policies/recommended/**, qualquer ficheiro terminado em **.json**.

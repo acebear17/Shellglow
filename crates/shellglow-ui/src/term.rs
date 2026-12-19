@@ -2259,7 +2259,7 @@ impl Ui {
         // keep the keys they start with (a person who changed or removed them gets what they chose). Any other
         // Command key is the app's or Assist's, and nothing of it is typed into the session.
         let as_shipped = |id: &str| !keys.changed(id) && !keys.managed(id);
-        if command && !alt && !shift {
+        if command && !ctrl && !alt && !shift {
             // With Caps Lock on, the key says "C".
             match text.to_ascii_lowercase().as_str() {
                 "c" if as_shipped("terminal.copy") => {

@@ -69,9 +69,9 @@ Le programme d'installation pour tous les utilisateurs de l'ordinateur accepte t
 
 @index: registre Windows; ADMX; ADML; stratégie de groupe; Group Policy; Intune; HKEY_LOCAL_MACHINE; propriétés MSI
 
-## Sous Linux {#policies-linux}
+## Sous Linux et macOS {#policies-linux}
 
-Sous Linux, les stratégies sont des fichiers JSON :
+Sous Linux et macOS, les stratégies sont des fichiers JSON :
 
 - Gérées : **/etc/shellglow/policies/managed/**, tout fichier se terminant par **.json**.
 - Recommandées : **/etc/shellglow/policies/recommended/**, tout fichier se terminant par **.json**.
