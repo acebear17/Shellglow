@@ -56,9 +56,9 @@ Wenn Sie ein Programm verbinden, das bereits verbunden ist, erhält es einen neu
 
 **Jedes Programm erhält einen eigenen Schlüssel und kann so eigene Regeln haben.** Shellglow bewahrt nur einen Fingerabdruck des Schlüssels auf. Ein von Hand eingerichtetes Programm ohne Schlüssel erhält nur die Regeln für **Alle KI-Programme**.
 
-Nur Programme, die unter Ihrem Konto auf diesem Computer laufen, können Shellglow erreichen: Unter Windows weist das System selbst andere Konten auf demselben Computer ab.
+Nur Programme, die unter Ihrem Konto auf diesem Computer laufen, können Shellglow erreichen: Unter Windows und Linux weist das System selbst andere Konten auf demselben Computer ab.
 
-Zu Assistenten, die Sie in einem Webbrowser verwenden, siehe [Assistenten im Web](#ai-web).
+Assistenten, die Sie in einem Webbrowser verwenden, verbinden sich auf anderem Weg: siehe [Assistenten im Web](#ai-web).
 
 @index: KI-Programm verbinden; KI-Programm hinzufügen; Claude Code; Claude Desktop; Cursor; VS Code; Codex; Trennen
 
@@ -153,6 +153,6 @@ Assistenten, die Sie in einem Webbrowser verwenden, können Programme auf Ihrem 
 3. Ist cloudflared installiert, klicken Sie auf **Tunnel öffnen**. Die Zeile nennt dann die Adresse, die Sie in Ihrem Web-Assistenten als Connector hinzufügen. Andernfalls richten Sie Ihren eigenen Tunnel auf den angezeigten Port (47821, sofern Sie **Port für Assistenten im Web** nicht ändern).
 4. **Adresse kopieren** kopiert die Adresse, die Sie dem Assistenten geben.
 
-Die Adresse enthält einen Schlüssel, der bei jedem Einschalten neu ist, sodass eine früher weitergegebene Adresse nicht mehr funktioniert. Assistenten im Web durchlaufen dieselben Regeln und Fragen wie jedes andere Programm. **Ausschalten** schließt die Tür.
+Die Adresse enthält einen Schlüssel, der bei jedem Einschalten neu ist, sodass eine früher weitergegebene Adresse nicht mehr funktioniert. Andere Konten auf diesem Computer erreichen die Tür auch, aber nur mit diesem Schlüssel. Assistenten im Web durchlaufen dieselben Regeln und Fragen wie jedes andere Programm. **Ausschalten** schließt die Tür.
 
 @index: Assistenten im Web; Web-Assistenten; Browser-Assistenten; Tunnel; cloudflared; Adresse kopieren; Connector
