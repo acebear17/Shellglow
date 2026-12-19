@@ -33,8 +33,11 @@ trap cleanup EXIT
 fail() { echo "::error::$*" >&2; exit 1; }
 # Asked to quit by its bundle id below, a Shellglow already open would be the one that quits.
 if pgrep -x shellglow > /dev/null; then fail "quit Shellglow first: this check asks Shellglow to quit by its name"; fi
-# The vault is the account's, whatever profile the check starts Shellglow with: keep a real one out of reach.
-if [ -e "$HOME/Library/Application Support/Shellglow/vault.sgv" ]; then
+# The vault is the account's, whatever profile the check starts Shellglow with: keep a real one out of reach. Its
+# folder is under the home the user database gives, as Shellglow finds it, not under $HOME.
+account_home=$(id -P "$(id -u)" | cut -d: -f9)
+[ -n "$account_home" ] || fail "couldn't tell this account's home folder"
+if [ -e "$account_home/Library/Application Support/Shellglow/vault.sgv" ]; then
     fail "this account has a Shellglow vault: run the check in another account or a virtual Mac"
 fi
 
