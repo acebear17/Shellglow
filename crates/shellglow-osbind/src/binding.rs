@@ -15,6 +15,8 @@ pub enum BindingKind {
     SystemdCreds,
     /// An item in the user's login keyring (Secret Service).
     SecretService,
+    /// An item in the user's login keychain on macOS (ADR 0067).
+    Keychain,
     /// Memory only, for tests.
     Memory,
 }
@@ -27,13 +29,14 @@ impl BindingKind {
             Self::Dpapi => "dpapi",
             Self::SystemdCreds => "systemd-creds",
             Self::SecretService => "secret-service",
+            Self::Keychain => "macos-keychain",
             Self::Memory => "memory",
         }
     }
     /// The kind a vault file names.
     #[must_use]
     pub fn from_name(name: &str) -> Option<Self> {
-        [Self::Dpapi, Self::SystemdCreds, Self::SecretService, Self::Memory]
+        [Self::Dpapi, Self::SystemdCreds, Self::SecretService, Self::Keychain, Self::Memory]
             .into_iter()
             .find(|k| k.name() == name)
     }

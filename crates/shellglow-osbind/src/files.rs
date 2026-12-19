@@ -91,9 +91,10 @@ pub fn rename_over_while<T, E: From<io::Error>>(
     Ok(once()??)
 }
 
-/// The folder of this account's vault (ADR 0020 D1): `%APPDATA%\Shellglow` on Windows; on Linux
-/// `$XDG_DATA_HOME/shellglow` inside the home folder of the effective user, else `~/.local/share/shellglow`.
-/// The home folder comes from the user database, never from `$HOME`.
+/// The folder of this account's vault (ADR 0020 D1): `%APPDATA%\Shellglow` on Windows;
+/// `~/Library/Application Support/Shellglow` on macOS (ADR 0067); on Linux `$XDG_DATA_HOME/shellglow` inside the
+/// home folder of the effective user, else `~/.local/share/shellglow`. The home folder comes from the user
+/// database, never from `$HOME`.
 ///
 /// # Errors
 /// When the system can't say where that is.
@@ -102,14 +103,16 @@ pub fn vault_folder() -> io::Result<PathBuf> {
     return dirs::config_dir()
         .map(|d| d.join("Shellglow"))
         .ok_or_else(|| io::Error::other("Windows didn't say where application data goes"));
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    return crate::macos::vault_folder();
+    #[cfg(not(any(windows, target_os = "macos")))]
     return crate::linux::vault_folder();
 }
 
 /// Where this account's Shellglow processes hold the destinations they write to against each other. The same for
 /// every process of the account whatever its environment says, or two of them would not see each other:
-/// `~/.cache/shellglow/claims` on Linux, the home folder being the user database's; the local application data
-/// folder on Windows.
+/// `~/.cache/shellglow/claims` on Linux and `~/Library/Caches/Shellglow/claims` on macOS, the home folder being
+/// the user database's; the local application data folder on Windows.
 ///
 /// # Errors
 /// When the system can't say where that is.
@@ -118,7 +121,9 @@ pub fn claims_folder() -> io::Result<PathBuf> {
     return dirs::cache_dir()
         .map(|d| d.join("shellglow").join("claims"))
         .ok_or_else(|| io::Error::other("Windows didn't say where local application data goes"));
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    return crate::macos::claims_folder();
+    #[cfg(not(any(windows, target_os = "macos")))]
     return crate::linux::claims_folder();
 }
 
@@ -127,12 +132,14 @@ pub fn claims_folder() -> io::Result<PathBuf> {
 pub fn memory_bytes() -> Option<u64> {
     #[cfg(windows)]
     return crate::windows::memory();
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    return crate::macos::memory();
+    #[cfg(not(any(windows, target_os = "macos")))]
     return crate::linux::memory();
 }
 
-/// The bindings this computer really has: DPAPI on Windows; `systemd-creds --user`, then the Secret Service, on
-/// Linux.
+/// The bindings this computer really has: DPAPI on Windows; the login keychain on macOS; `systemd-creds --user`,
+/// then the Secret Service, on Linux.
 pub struct SystemBindings;
 
 impl BindingSource for SystemBindings {
@@ -153,7 +160,9 @@ impl BindingSource for SystemBindings {
     fn best(&self) -> Result<Arc<dyn UserBinding>, BindingError> {
         #[cfg(windows)]
         return Ok(Arc::new(crate::windows::dpapi::Dpapi));
-        #[cfg(not(windows))]
+        #[cfg(target_os = "macos")]
+        return Ok(Arc::new(crate::macos::Keychain));
+        #[cfg(not(any(windows, target_os = "macos")))]
         return Ok(if crate::linux::SystemdCreds::works() {
             Arc::new(crate::linux::SystemdCreds)
         } else {
@@ -165,9 +174,11 @@ impl BindingSource for SystemBindings {
         match kind {
             #[cfg(windows)]
             BindingKind::Dpapi => Ok(Arc::new(crate::windows::dpapi::Dpapi)),
-            #[cfg(not(windows))]
+            #[cfg(target_os = "macos")]
+            BindingKind::Keychain => Ok(Arc::new(crate::macos::Keychain)),
+            #[cfg(not(any(windows, target_os = "macos")))]
             BindingKind::SystemdCreds => Ok(Arc::new(crate::linux::SystemdCreds)),
-            #[cfg(not(windows))]
+            #[cfg(not(any(windows, target_os = "macos")))]
             BindingKind::SecretService => Ok(Arc::new(crate::linux::SecretService)),
             _ => Err(BindingError::Unavailable),
         }

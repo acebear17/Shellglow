@@ -4,8 +4,8 @@
 //!
 //! What it offers is safe to call:
 //! - [`UserBinding`]: keeps a small secret so that only the signed-in account can read it back (the vault's
-//!   binding secret, ADR 0020 D4): DPAPI on Windows, `systemd-creds --user` or the Secret Service on Linux, and an
-//!   in-memory stand-in for tests. [`SystemBindings`] picks the best one.
+//!   binding secret, ADR 0020 D4): DPAPI on Windows, `systemd-creds --user` or the Secret Service on Linux, the
+//!   login keychain on macOS (ADR 0067), and an in-memory stand-in for tests. [`SystemBindings`] picks the best one.
 //! - The vault's folder and its files' owner and access ([`vault_folder`], [`access`], [`make_private`]).
 //!   [`claims_folder`]: where the account's processes hold what they write to against each other.
 //! - [`rename_over`]: puts a finished file in another's place, waiting out a program that holds it for a moment
@@ -37,6 +37,8 @@ mod linux;
 #[cfg(target_os = "linux")]
 mod linux_contain;
 mod looks;
+#[cfg(target_os = "macos")]
+mod macos;
 mod pointer;
 #[cfg(unix)]
 mod unix_group;

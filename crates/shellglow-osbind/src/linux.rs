@@ -3,8 +3,13 @@
 //! user comes from `/proc`, the home folder from the user database (`getent`), and the binding from
 //! `systemd-creds --user` or the Secret Service.
 //!
-//! Another Unix (macOS, which Shellglow isn't released for yet) has neither `/proc` nor `getent`: there the C
-//! library says who the user is and where their home is (`unix_group`).
+//! Another Unix has neither `/proc` nor `getent`: there the C library says who the user is and where their home is
+//! (`unix_group`). macOS keeps its own folders, computer id, memory and binding in `macos`, and borrows the
+//! account, the file checks and the helpers that run programs from here.
+#![cfg_attr(
+    target_os = "macos",
+    allow(dead_code, reason = "macOS binds the vault with its keychain (macos.rs)")
+)]
 
 use crate::binding::{BindingError, BindingKind, UserBinding};
 use crate::files::Access;
@@ -39,6 +44,7 @@ pub(crate) fn account() -> io::Result<String> {
 }
 
 /// This computer's id, as systemd keeps it.
+#[cfg(not(target_os = "macos"))]
 pub(crate) fn machine() -> Result<String, BindingError> {
     for place in ["/etc/machine-id", "/var/lib/dbus/machine-id"] {
         if let Ok(id) = std::fs::read_to_string(place) {
@@ -53,7 +59,14 @@ pub(crate) fn machine() -> Result<String, BindingError> {
     Ok(NO_MACHINE_ID.into())
 }
 
-const NO_MACHINE_ID: &str = "no-machine-id";
+/// The id of a computer that doesn't say which it is.
+pub(crate) const NO_MACHINE_ID: &str = "no-machine-id";
+
+/// This Mac's hardware id.
+#[cfg(target_os = "macos")]
+pub(crate) fn machine() -> Result<String, BindingError> {
+    crate::macos::machine()
+}
 
 /// The home folder of the effective user, from the user database (`getpwuid(geteuid())` through `getent`, which
 /// asks the same sources the C library would), never from `$HOME`.
@@ -85,6 +98,7 @@ pub(crate) fn home() -> io::Result<PathBuf> {
 }
 
 /// `$XDG_DATA_HOME/shellglow`, when it is inside this user's home, else `~/.local/share/shellglow`.
+#[cfg(not(target_os = "macos"))]
 pub(crate) fn vault_folder() -> io::Result<PathBuf> {
     let home = home()?;
     let data = std::env::var_os("XDG_DATA_HOME")
@@ -96,6 +110,7 @@ pub(crate) fn vault_folder() -> io::Result<PathBuf> {
 
 /// `~/.cache/shellglow/claims`. Never from `$XDG_RUNTIME_DIR` or `$XDG_CACHE_HOME`, which a service or a `sudo`
 /// shell of the same account may not have.
+#[cfg(not(target_os = "macos"))]
 pub(crate) fn claims_folder() -> io::Result<PathBuf> {
     Ok(home()?.join(".cache").join("shellglow").join("claims"))
 }
@@ -123,6 +138,7 @@ fn inside(dir: &Path, home: &Path) -> bool {
 }
 
 /// What this process may use: the computer's memory, or less where its control group is limited (a container).
+#[cfg(not(target_os = "macos"))]
 pub(crate) fn memory() -> Option<u64> {
     let info = std::fs::read_to_string("/proc/meminfo").ok()?;
     let kib: u64 = info
@@ -138,6 +154,7 @@ pub(crate) fn memory() -> Option<u64> {
 }
 
 /// The smallest `memory.max` of this process's control group and those above it (cgroup v2), when one is set.
+#[cfg(not(target_os = "macos"))]
 fn cgroup_limit() -> Option<u64> {
     let own = std::fs::read_to_string("/proc/self/cgroup").ok()?;
     let path = own.lines().find_map(|l| l.strip_prefix("0::"))?;
@@ -171,7 +188,7 @@ pub(crate) fn make_private(path: &Path, folder: bool) -> io::Result<()> {
 }
 
 /// Where the system keeps a program, never found through `PATH`, which whoever started Shellglow chose.
-fn tool(name: &str) -> Option<String> {
+pub(crate) fn tool(name: &str) -> Option<String> {
     ["/usr/bin", "/bin", "/usr/sbin", "/sbin", "/run/current-system/sw/bin"]
         .iter()
         .map(|d| format!("{d}/{name}"))
@@ -179,11 +196,11 @@ fn tool(name: &str) -> Option<String> {
 }
 
 /// Questions that answer at once.
-const QUICK: Duration = Duration::from_secs(5);
+pub(crate) const QUICK: Duration = Duration::from_secs(5);
 
 /// Runs a program with `input` on its standard input and gives what it wrote, within `limit`. A program that
 /// ran and said no gives `OtherAccount`; each caller says what that means for it.
-fn run(
+pub(crate) fn run(
     program: &str,
     args: &[&str],
     input: &[u8],
@@ -338,16 +355,17 @@ const SECRET_SERVICE_MARK: &[u8] = b"secret-service:";
 /// An item in the user's login keyring. Sealed, it is only the item's name.
 pub struct SecretService;
 
-/// Asks the login keyring on a thread of its own, so a provider that hangs (or a prompt nobody answers) can't
-/// keep the vault's checks waiting for ever.
-fn keyring_within<T: Send + 'static>(
+/// Asks the login keyring (or keychain) on a thread of its own, so a provider that hangs (or a prompt nobody
+/// answers) can't keep the vault's checks waiting for ever: at most `limit`.
+pub(crate) fn keyring_within<T: Send + 'static>(
+    limit: Duration,
     work: impl FnOnce() -> Result<T, BindingError> + Send + 'static,
 ) -> Result<T, BindingError> {
     let (tx, rx) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
         let _ = tx.send(work());
     });
-    rx.recv_timeout(SLOW)
+    rx.recv_timeout(limit)
         .unwrap_or_else(|_| Err(BindingError::Keyring("the login keyring didn't answer in time".into())))
 }
 
@@ -377,7 +395,7 @@ impl UserBinding for SecretService {
         let name: String = id.iter().map(|b| format!("{b:02x}")).collect();
         let secret = Zeroizing::new(secret.to_vec());
         let item = name.clone();
-        keyring_within(move || {
+        keyring_within(SLOW, move || {
             let entry = keyring::Entry::new(SERVICE, &item).map_err(|e| keyring_said(&e))?;
             entry.set_secret(&secret).map_err(|e| match e {
                 // No Secret Service at all: this computer has no way to tie a new vault to the account, which
@@ -392,14 +410,14 @@ impl UserBinding for SecretService {
     }
     fn open(&self, sealed: &[u8]) -> Result<Zeroizing<Vec<u8>>, BindingError> {
         let name = item_name(sealed)?;
-        keyring_within(move || {
+        keyring_within(SLOW, move || {
             let entry = keyring::Entry::new(SERVICE, &name).map_err(|e| keyring_said(&e))?;
             entry.get_secret().map(Zeroizing::new).map_err(|e| keyring_said(&e))
         })
     }
     fn forget(&self, sealed: &[u8]) -> Result<(), BindingError> {
         let name = item_name(sealed)?;
-        keyring_within(move || {
+        keyring_within(SLOW, move || {
             let entry = keyring::Entry::new(SERVICE, &name).map_err(|e| keyring_said(&e))?;
             match entry.delete_credential() {
                 Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
@@ -477,6 +495,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(not(target_os = "macos"))]
     fn every_process_of_the_account_holds_its_destinations_in_one_place() {
         assert_eq!(claims_folder().unwrap(), home().unwrap().join(".cache/shellglow/claims"));
     }
