@@ -35,6 +35,7 @@ If sessions are still connected, Shellglow doesn't close them unasked. It offers
 
 - On Windows, the Windows installer replaces Shellglow, then opens it again. If Windows needs a restart to finish, Shellglow says so.
 - On Debian, Ubuntu, Fedora, RHEL and openSUSE, the system's package manager installs it, after asking for your system password.
+- On macOS, Shellglow can't replace itself. **Download** saves the new disk image once it is checked; quit Shellglow, open the disk image and drag Shellglow onto **Applications**. macOS may ask you to allow it again, and asks once for your login password for the vault.
 - A copy that wasn't installed by an installer (unpacked by hand, for example) can't replace itself: download the file and update it the way you installed it.
 
 If the install fails, you keep the version you had.

@@ -6,12 +6,15 @@ Der Tresor ist eine einzige Datei im Datenordner Ihres eigenen Kontos:
 
 - Unter Windows: **%APPDATA%\Shellglow\vault.sgv**.
 - Unter Linux: **~/.local/share/shellglow/vault.sgv** (oder der Ordner shellglow in **$XDG_DATA_HOME**, wenn das ein Ordner in Ihrem Home-Verzeichnis ist).
+- Unter macOS: **~/Library/Application Support/Shellglow/vault.sgv**.
 
 Shellglow lässt sich nicht auf eine andere Tresordatei umstellen, und eine portable Kopie von Shellglow bewahrt neben sich nur ihre Einstellungen auf, nie Ihre Geheimnisse.
 
 #### An Ihr Konto gebunden
 
 Der Tresor ist an das Konto gebunden, mit dem Sie am Computer angemeldet sind. Ein Teil dessen, was ihn öffnet, wird vom System allein für Ihr Konto aufbewahrt (unter Windows von Windows selbst, unter Linux von systemd oder Ihrem Schlüsselbund: GNOME Keyring, KWallet oder KeePassXC). Eine Kopie der Datei, die in ein anderes Konto oder auf einen anderen Computer gebracht wird, öffnet sich daher nicht allein mit dem Master-Passwort, und Shellglow fragt nie nach dem Passwort eines Tresors, der jemand anderem gehört.
+
+Unter macOS ist dieser Teil ein Eintrag namens **Shellglow vault binding** in Ihrem Anmelde-Schlüsselbund. Nach jedem Update von Shellglow fragt macOS einmal nach Ihrem Anmeldepasswort, bevor Shellglow ihn lesen darf: Geben Sie es ein und wählen Sie **Immer erlauben**. Wählen Sie **Ablehnen**, bleibt der Tresor geschlossen; beenden Sie Shellglow und öffnen Sie es erneut, um wieder gefragt zu werden.
 
 Das bedeutet auch, dass eine Kopie der Tresordatei für sich allein keine Sicherung ist. Bewahren Sie auch den [Wiederherstellungscode](#vault-recovery) sicher auf.
 
@@ -162,6 +165,7 @@ Shellglow prüft den Tresor, bevor es nach irgendetwas fragt. Wenn etwas nicht s
 - **Die Tresordatei kann nicht gelesen werden**: Sie wurde verändert oder beschädigt. Es werden dieselben zwei Möglichkeiten angeboten.
 - **Dieser Tresor wurde von einem neueren Shellglow erstellt**: Aktualisieren Sie Shellglow, um ihn zu öffnen.
 - **Der Tresor konnte nicht geprüft werden**: Unter Linux ist Ihr Schlüsselbund vielleicht noch gesperrt; unter Windows konnte das System gerade nicht antworten. Entsperren Sie den Schlüsselbund und geben Sie dann das Master-Passwort ein oder klicken Sie unter **Einstellungen**, **Tresor** auf **Erneut versuchen**.
+- Unter macOS bedeutet dieselbe Meldung, dass der Anmelde-Schlüsselbund Shellglow nicht zugelassen hat, zum Beispiel nach **Ablehnen**. Beenden Sie Shellglow, öffnen Sie es erneut und wählen Sie **Immer erlauben**, wenn macOS fragt.
 - **Die Datei des Tresors ist verschwunden**, während Shellglow gesperrt war: Legen Sie sie zurück und geben Sie dann das Master-Passwort ein, oder verwenden Sie den Wiederherstellungscode.
 
 Bleibt das Problem bestehen, siehe [Fehlerbehebung](#trouble).

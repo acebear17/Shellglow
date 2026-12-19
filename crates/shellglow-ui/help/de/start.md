@@ -173,4 +173,6 @@ Ob nach Terminals und Remote-Desktops gefragt wird, richtet sich nach **Vor dem 
 
 Unter Linux muss der Desktop einen Infobereich haben. KDE Plasma, Cinnamon, Xfce und Ubuntu haben einen; auf anderen GNOME-Desktops installieren und aktivieren Sie die Erweiterung **AppIndicator and KStatusNotifierItem Support**. Ohne Infobereich beendet das Schließen des Fensters Shellglow.
 
+Unter macOS gibt es noch keinen Infobereich: Das Schließen des Hauptfensters beendet Shellglow, nachdem es nach allem gefragt hat, was verloren ginge.
+
 @index: Infobereich; Taskleiste; Symbol im Infobereich; schließen; beenden; im Hintergrund weiterlaufen; in den Infobereich minimieren

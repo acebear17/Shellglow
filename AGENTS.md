@@ -1,6 +1,6 @@
 # Shellglow — agent instructions
 
-Shellglow is an open-source, local-first SSH and terminal workspace for people who run servers: terminals, files and transfers, remote desktops, a vault, policy for organisations, and AI access the person controls. Rust, Slint UI, **GPL-3.0-only**. It ships for Windows and Linux (Arch, Debian, Fedora/RHEL), on x64 and ARM64. macOS builds in CI but isn't supported or packaged yet.
+Shellglow is an open-source, local-first SSH and terminal workspace for people who run servers: terminals, files and transfers, remote desktops, a vault, policy for organisations, and AI access the person controls. Rust, Slint UI, **GPL-3.0-only**. It ships for Windows and Linux (Arch, Debian, Fedora/RHEL), on x64 and ARM64, and for macOS 13 or later on Apple silicon and Intel, as an app signed ad hoc with no Developer ID (ADR 0067; what isn't on macOS yet is in `docs/install/macos.md`).
 
 This file is the single source of truth for every coding agent. Tool-specific files (`CLAUDE.md` and similar) only point here. The longer lists are in [`docs/dev/engineering-standards.md`](docs/dev/engineering-standards.md): read the sections its first table names for your kind of change.
 

@@ -232,6 +232,7 @@ O Shellglow guarda tudo neste computador, na sua pasta de dados (também chamada
 
 - Windows: **%APPDATA%\Shellglow**
 - Linux: **~/.config/Shellglow** (ou a pasta Shellglow em **$XDG_CONFIG_HOME**, quando está definida)
+- macOS: **~/Library/Application Support/Shellglow**
 
 Uma cópia portátil usa uma pasta chamada **Shellglow-Data** ao lado do programa, quando essa pasta existe. A variável de ambiente **SHELLGLOW_PROFILE**, ou a opção de linha de comandos **--profile**, indica ao Shellglow outra pasta.
 
@@ -246,6 +247,8 @@ Lá dentro:
 - **assets**: as imagens e a lista de servidores da sua organização, se as tiver.
 
 As palavras-passe e as chaves nunca ficam lá em texto simples. Estão no ficheiro cifrado do cofre, **vault.sgv**, que fica sempre na pasta da sua própria conta: **%APPDATA%\Shellglow** no Windows, **~/.local/share/shellglow** no Linux (ou a pasta shellglow em **$XDG_DATA_HOME**; uma pasta fora da sua pasta pessoal é ignorada). Uma cópia portátil não leva o cofre.
+
+No macOS, o ficheiro do cofre também fica em **~/Library/Application Support/Shellglow**.
 
 As políticas definidas pela sua organização ficam noutro sítio (consulte [Políticas](#policies)).
 

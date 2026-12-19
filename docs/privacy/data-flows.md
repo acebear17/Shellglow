@@ -1,6 +1,6 @@
 # Where Shellglow sends data
 
-This inventory covers the installed Windows and Linux applications, including programs they invoke. Every network peer can observe a source IP address and connection time. Looking up a hostname can disclose the name to the system's DNS resolver. Those effects have no separate Shellglow switch. They stop when the originating feature stops making connections.
+This inventory covers the installed Windows, Linux and macOS applications, including programs they invoke. Every network peer can observe a source IP address and connection time. Looking up a hostname can disclose the name to the system's DNS resolver. Those effects have no separate Shellglow switch. They stop when the originating feature stops making connections.
 
 ## Background requests
 

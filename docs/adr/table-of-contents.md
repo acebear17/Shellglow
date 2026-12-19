@@ -65,3 +65,4 @@ Each record explains one decision: its context, what was chosen and why. Read th
 | [0064](0064-the-account-opens-the-vault-at-the-start-only.md) | The account opens the vault at the start only | Accepted |
 | [0065](0065-local-shells-say-which-folder-they-are-in.md) | Local shells say which folder they are in | Accepted |
 | [0066](0066-fuzzing-what-servers-and-files-send.md) | Fuzzing what servers and files send | Proposed |
+| [0067](0067-shellglow-on-macos.md) | Shellglow on macOS: an app signed ad hoc, tied to the login keychain | Proposed |

@@ -173,4 +173,6 @@ Se a pergunta inclui terminais e ambientes de trabalho remotos depende de **Conf
 
 No Linux, o ambiente de trabalho tem de ter uma área de notificação. O KDE Plasma, o Cinnamon, o Xfce e o Ubuntu têm uma; noutros ambientes GNOME, instale e ative a extensão **AppIndicator and KStatusNotifierItem Support**. Sem área de notificação, fechar a janela termina o Shellglow.
 
+No macOS ainda não há área de notificação: fechar a janela principal sai do Shellglow, depois de perguntar sobre tudo o que se perderia.
+
 @index: área de notificação; ícone; fechar; sair; continuar em segundo plano; minimizar para a área de notificação

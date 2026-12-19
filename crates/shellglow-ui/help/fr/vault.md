@@ -6,12 +6,15 @@ Le coffre est un seul fichier, conservé dans le dossier de données de votre pr
 
 - Sous Windows : **%APPDATA%\Shellglow\vault.sgv**.
 - Sous Linux : **~/.local/share/shellglow/vault.sgv** (ou le dossier shellglow dans **$XDG_DATA_HOME**, quand c'est un dossier situé dans votre dossier personnel).
+- Sous macOS : **~/Library/Application Support/Shellglow/vault.sgv**.
 
 Il n'est pas possible d'indiquer à Shellglow un autre fichier de coffre, et une copie portable de Shellglow ne garde à côté d'elle que ses paramètres, jamais vos secrets.
 
 #### Lié à votre compte
 
 Le coffre est lié au compte avec lequel vous êtes connecté sur l'ordinateur. Une partie de ce qui l'ouvre est conservée par le système pour votre seul compte (sous Windows par Windows lui-même, sous Linux par systemd ou par votre trousseau : GNOME Keyring, KWallet ou KeePassXC). Ainsi, une copie du fichier emportée vers un autre compte ou un autre ordinateur ne s'ouvre pas avec le seul mot de passe principal, et Shellglow ne demande jamais le mot de passe d'un coffre qui appartient à quelqu'un d'autre.
+
+Sous macOS, cette partie est un élément nommé **Shellglow vault binding** dans votre trousseau de session. Après chaque mise à jour de Shellglow, macOS demande une fois votre mot de passe de session avant que Shellglow puisse le lire : saisissez-le et choisissez **Toujours autoriser**. Si vous choisissez **Refuser**, le coffre reste fermé ; quittez Shellglow et rouvrez-le pour que la question soit posée à nouveau.
 
 Cela signifie aussi que copier le fichier du coffre ne suffit pas comme sauvegarde. Gardez aussi le [code de récupération](#vault-recovery) en lieu sûr.
 
@@ -162,6 +165,7 @@ Shellglow vérifie le coffre avant de demander quoi que ce soit. Quand quelque c
 - **Le fichier du coffre ne peut pas être lu** : il a été modifié ou endommagé. Les deux mêmes choix sont proposés.
 - **Ce coffre a été créé par un Shellglow plus récent** : mettez Shellglow à jour pour l'ouvrir.
 - **Le coffre n'a pas pu être vérifié** : sous Linux, votre trousseau est peut-être encore verrouillé ; sous Windows, le système n'a pas pu répondre à ce moment-là. Déverrouillez le trousseau, puis saisissez le mot de passe principal ou appuyez sur **Réessayer** dans **Paramètres**, **Coffre**.
+- Sous macOS, le même message signifie que le trousseau de session n'a pas laissé entrer Shellglow, par exemple après **Refuser**. Quittez Shellglow, rouvrez-le et choisissez **Toujours autoriser** quand macOS le demande.
 - **Le fichier du coffre a disparu** pendant que Shellglow était verrouillé : remettez-le en place, puis saisissez le mot de passe principal, ou utilisez le code de récupération.
 
 Si le problème persiste, voir [Dépannage](#trouble).

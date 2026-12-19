@@ -1,0 +1,144 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+# Installing Shellglow on a Mac
+
+Shellglow for macOS is an app in a disk image (`.dmg`). It isn't signed with an Apple Developer ID and isn't
+notarized by Apple, so the first time you open it, macOS asks you to allow it in System Settings. This page says
+how, and what else is different on a Mac. The decisions behind it are in [ADR 0067](../adr/0067-shellglow-on-macos.md).
+
+## What you need
+
+- macOS 13 Ventura or later. Shellglow is built for macOS 13, and each release is tested on macOS 15 Sequoia and
+  macOS 26 Tahoe. It hasn't been tried on 13 or 14.
+- The disk image for your kind of Mac. Choose **Apple menu > About This Mac**:
+
+  | It says | Download |
+  |---|---|
+  | **Chip**: Apple M1, M2, M3, M4… | `Shellglow-<version>-macos-arm64.dmg` |
+  | **Processor**: Intel… | `Shellglow-<version>-macos-x86_64.dmg` |
+
+  The Intel copy also runs on Apple silicon through Rosetta, more slowly. Choose the one for your Mac.
+
+## Download and check it
+
+1. From the [latest release](https://github.com/acebear17/Shellglow/releases/latest), download your disk image and
+   `SHA256SUMS`.
+2. In Terminal, in the folder with both files, check that the file arrived whole:
+
+   ```sh
+   grep -- '-macos-arm64.dmg' SHA256SUMS | shasum -a 256 -c
+   ```
+
+   Use `-macos-x86_64.dmg` for the Intel copy. Go on only if it says `OK`.
+
+`SHA256SUMS` is itself signed with the project's key. To check that signature, follow
+[Verify a download](../../README.md#verify-a-download) with OpenSSL 3. The `openssl` that comes with macOS is
+LibreSSL and can't check it. OpenSSL 3 is available from Homebrew, for example.
+
+## Install
+
+1. Open the disk image.
+2. Drag **Shellglow** onto **Applications**.
+3. Eject the disk image (the eject button beside **Shellglow** in Finder's sidebar).
+
+Open Shellglow from **Applications**, not from the disk image or the Downloads folder. A copy opened from there runs
+from a temporary place, and AI programs you connect to Shellglow lose track of it later.
+
+## Open it the first time
+
+Shellglow has no Developer ID, so macOS can't check who made it, and stops the first open of a downloaded copy. To
+allow this one app:
+
+1. Open **Shellglow** from Applications. macOS says it can't verify it. Choose **Done**. Don't move it to the Bin.
+2. Open **System Settings > Privacy & Security**, and scroll to **Security**.
+3. Next to the message about Shellglow, choose **Open Anyway**, and enter your login password.
+4. Choose **Open Anyway** once more when macOS asks.
+
+macOS remembers the choice for this copy. You don't need to turn Gatekeeper or System Integrity Protection off,
+change any other security setting, or use Terminal for this, and you shouldn't. Allow only a copy you downloaded
+from the release page and checked as above.
+
+Apple describes the same steps in [Safely open apps on your Mac](https://support.apple.com/en-us/102445).
+
+## The keychain
+
+Shellglow's vault is tied to your macOS account through your login keychain: an item named
+**Shellglow vault binding** holds a random value that only your account can read. The vault's file is useless
+without it, on another account or another Mac.
+
+Because the app has no Developer ID, macOS sees each update as a new app. **After each update, macOS asks once for
+your login password** to let Shellglow read that item. Enter it and choose **Always Allow**. It doesn't ask again
+until the next update.
+
+If you choose **Deny**, the vault stays shut and Shellglow says the keychain didn't let it in. Quit Shellglow and
+open it again to be asked again.
+
+## Local network
+
+When you first connect to a server on your own network, macOS may ask whether Shellglow may find and connect to
+devices on your local network. Choose **Allow**: without it, servers on your network can't be reached, while servers
+on the internet can. You can change it later in **System Settings > Privacy & Security > Local Network**. macOS may
+ask again after an update.
+
+## Keys
+
+- **Command (⌘)** is for Shellglow's shortcuts, where Windows and Linux use Ctrl. In a terminal, ⌘C copies and
+  ⌘V pastes.
+- **Control (⌃)** is the terminal's: ⌃C stops a program, ⌃D ends a shell.
+- **Option (⌥)** types the character macOS gives it, as in Terminal. Option as Meta isn't available yet.
+- **⌘Q** asks before closing anything that would be lost, as closing the window does. The Dock's **Quit** and
+  logging out close Shellglow straight away, so quit with ⌘Q when something is running.
+
+## Update
+
+Shellglow tells you when a new version is out, and points to the release. It doesn't install it itself:
+
+1. Download and check the new disk image as above.
+2. Quit Shellglow (⌘Q).
+3. Drag the new **Shellglow** onto **Applications**, and choose **Replace**.
+4. Open it. macOS may ask you to allow it again (**Open Anyway**), and then asks once for your login password for
+   the keychain.
+
+Your hosts, settings and vault stay as they were.
+
+## Uninstall
+
+1. Quit Shellglow.
+2. Move **Shellglow** from **Applications** to the Bin.
+
+That leaves your data, in case you install it again. To remove it as well:
+
+| What | Where |
+|---|---|
+| Hosts, settings, logs and the vault | `~/Library/Application Support/Shellglow` |
+| What Shellglow's processes share while they run | `~/Library/Caches/Shellglow` |
+| The vault's tie to your account | **Keychain Access**, login keychain: **Shellglow vault binding** |
+
+Deleting the vault deletes the passwords in it for good. Keep your recovery code if you may want them back.
+
+## What isn't on macOS yet
+
+- **Scripts from others.** Your own Lua scripts run. Imported scripts don't: macOS has no way yet to shut them in
+  as Windows and Linux do.
+- **The tray.** Closing the main window quits Shellglow, after asking about anything that would be lost.
+- **Opening files or links from Finder** with Shellglow.
+- **A local shell's folder following the terminal**, for new tabs and the file browser.
+- **Tools that read system details**: hardware, serial ports and the network scan.
+- **OpenSSH's `%l` and `%i` tokens** in `~/.ssh/config`.
+- **Reduced motion** from System Settings.
+- **Programs from Homebrew** aren't looked for in Homebrew's folders unless they are on the `PATH` macOS gives apps.
+- **Remote-desktop and VNC programs** other than the ones Shellglow knows on Linux.
+
+The [roadmap](../../ROADMAP.md) lists what is planned.
+
+## If something goes wrong
+
+- **"Shellglow is damaged and can't be opened."** The download is incomplete or changed. Delete it, download it
+  again, and check it as above.
+- **No Open Anyway button.** Open **System Settings > Privacy & Security** straight after trying to open Shellglow:
+  the button shows there for about an hour after that.
+- **The vault belongs to another account**, after moving to a new Mac or a new account. That is by design: the
+  vault opens only where it was made. Bring it back with its recovery code (**Settings > Vault**), or make a new one.
+- **The keychain keeps asking.** Choose **Always Allow**, not **Allow**: **Allow** is for this one time.
+
+For anything else, see [Troubleshooting](../../crates/shellglow-ui/help/en/trouble.md) in the manual, or
+[open an issue](https://github.com/acebear17/Shellglow/issues).
