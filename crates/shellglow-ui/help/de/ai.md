@@ -134,7 +134,7 @@ Damit keine Geheimnisse auf die Festplatte gelangen, enthält das Protokoll nie 
 
 ## Alles stoppen {#ai-kill}
 
-Um den KI-Zugriff sofort zu stoppen, klicken Sie oben auf der Seite **KI-Zugriff** auf **Alles sofort stoppen** oder wählen Sie **KI-Zugriff stoppen** im Menü des Infobereichs (unter macOS im Menü von Shellglow in der Menüleiste).
+Um den KI-Zugriff sofort zu stoppen, klicken Sie oben auf der Seite **KI-Zugriff** auf **Alles sofort stoppen** oder wählen Sie **KI-Zugriff stoppen** im Menü des Infobereichs (unter macOS im Menü des Shellglow-Symbols in der Menüleiste).
 
 Das stoppt jeden laufenden Aufruf, lehnt jeden neuen ab und schaltet den KI-Zugriff aus. Ihre Regeln und verbundenen Programme bleiben erhalten. Der KI-Zugriff bleibt ausgeschaltet, bis Sie wieder auf **Einschalten** klicken.
 

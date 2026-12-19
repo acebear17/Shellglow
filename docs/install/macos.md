@@ -86,7 +86,7 @@ ask again after an update.
 - **Control (⌃)** is the terminal's: ⌃C stops a program, ⌃D ends a shell.
 - **In a remote desktop**, ⌃ is sent as Ctrl and ⌘ as the Windows key.
 - **Option (⌥)** types the character macOS gives it, as in Terminal. Option as Meta isn't available yet.
-- **⌘Q** asks before closing anything that would be lost, as **Quit Shellglow** in the menu bar does. While
+- **⌘Q** asks before closing anything that would be lost, as **Quit Shellglow** in its icon's menu does. While
   Shellglow is locked and something is running, it asks for a second ⌘Q instead, which ends what is running. The
   Dock's **Quit** and logging out close Shellglow straight away, so quit with ⌘Q when something is running.
 

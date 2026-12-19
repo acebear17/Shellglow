@@ -134,7 +134,7 @@ Para manter os segredos fora do disco, o registo nunca guarda o texto que um pro
 
 ## Parar tudo {#ai-kill}
 
-Para parar o acesso de IA de imediato, prima **Parar tudo já** no topo da página **Acesso de IA**, ou escolha **Parar o acesso de IA** no menu da área de notificação (no macOS, o menu do Shellglow na barra de menus).
+Para parar o acesso de IA de imediato, prima **Parar tudo já** no topo da página **Acesso de IA**, ou escolha **Parar o acesso de IA** no menu da área de notificação (no macOS, o menu do ícone do Shellglow na barra de menus).
 
 Isto para todos os pedidos em curso, recusa todos os novos e desliga o acesso de IA. As suas regras e os programas ligados mantêm-se. O acesso de IA fica desligado até premir **Ligar** de novo.
 
