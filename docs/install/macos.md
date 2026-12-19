@@ -133,7 +133,7 @@ To be able to get them back, first copy **vault.sgv** somewhere safe, and keep i
 - **Tools that read system details**: hardware, the ports in use and the network scan. Serial connections work.
 - **OpenSSH's `%l` and `%i` tokens** in `~/.ssh/config`.
 - **Reduced motion** from System Settings.
-- **Programs from Homebrew** aren't looked for in Homebrew's folders unless they are on the `PATH` macOS gives apps.
+- **Programs from Homebrew on Apple silicon** aren't looked for in `/opt/homebrew/bin` unless they are on the `PATH` macOS gives apps.
 - **Remote-desktop and VNC programs** other than the ones Shellglow knows on Linux.
 - **Keys made for the Mac.** Some shortcuts are still the Windows and Linux ones with ⌘: macOS keeps ⌘Space
   (Spotlight), ⌘H (hide) and ⌘Tab for itself, and ⌥1 to ⌥9 type characters rather than switch tabs. Give those

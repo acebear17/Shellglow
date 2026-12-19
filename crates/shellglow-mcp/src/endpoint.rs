@@ -53,7 +53,16 @@ pub fn default_address(profile: &Path) -> io::Result<String> {
     }
     #[cfg(not(windows))]
     {
-        let folder = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).filter(|p| p.is_absolute());
+        // macOS has no runtime folder, and a socket's path holds only about 100 bytes, which the profile folder in
+        // Application Support can pass with a long account name. The account's own temporary folder there (under
+        // /var/folders, which only it may enter) is short; another TMPDIR, such as the shared /tmp, isn't used.
+        let folder = if cfg!(target_os = "macos") {
+            std::env::var_os("TMPDIR")
+                .map(PathBuf::from)
+                .filter(|p| p.starts_with("/var/folders") || p.starts_with("/private/var/folders"))
+        } else {
+            std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).filter(|p| p.is_absolute())
+        };
         let path = folder.unwrap_or_else(|| profile.to_path_buf()).join(socket_name(profile));
         Ok(path.to_string_lossy().into_owned())
     }

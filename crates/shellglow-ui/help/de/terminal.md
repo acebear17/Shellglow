@@ -164,7 +164,7 @@ Shellglow markiert eingefügten Text außerdem so, dass Programme, die das unter
 
 Shellglow öffnet auch Terminals auf dem Computer vor Ihnen.
 
-Die gefundenen Shells stehen unter **Dieser Computer** auf der Seite **Hosts**. Unter Windows können das PowerShell 7, PowerShell, die Eingabeaufforderung, Git Bash und jede installierte WSL-Distribution sein. Unter Linux sind es Ihre eigene Shell und die anderen installierten, etwa bash und zsh. Klicken Sie auf eine, um sie zu öffnen.
+Die gefundenen Shells stehen unter **Dieser Computer** auf der Seite **Hosts**. Unter Windows können das PowerShell 7, PowerShell, die Eingabeaufforderung, Git Bash und jede installierte WSL-Distribution sein. Unter Linux und macOS sind es Ihre eigene Shell und die anderen installierten, etwa bash und zsh. Klicken Sie auf eine, um sie zu öffnen.
 
 **Strg+Umschalt+T**, die Schaltfläche **Lokales Terminal** und **Neues Terminal** im Menü des Infobereichs öffnen die erste Shell der Liste.
 

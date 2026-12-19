@@ -164,7 +164,7 @@ O Shellglow também marca o texto colado, para que os programas que o suportam n
 
 O Shellglow também abre terminais no computador à sua frente.
 
-As linhas de comandos que encontra aparecem em **Este computador**, na página **Servidores**. No Windows podem ser o PowerShell 7, o PowerShell, a Linha de Comandos, o Git Bash e cada distribuição WSL instalada. No Linux são a sua própria linha de comandos e as outras instaladas, como bash e zsh. Clique numa para a abrir.
+As linhas de comandos que encontra aparecem em **Este computador**, na página **Servidores**. No Windows podem ser o PowerShell 7, o PowerShell, a Linha de Comandos, o Git Bash e cada distribuição WSL instalada. No Linux e no macOS são a sua própria linha de comandos e as outras instaladas, como bash e zsh. Clique numa para a abrir.
 
 **Ctrl+Shift+T**, o botão **Terminal local** e **Novo terminal** no menu da área de notificação abrem a primeira linha de comandos da lista.
 

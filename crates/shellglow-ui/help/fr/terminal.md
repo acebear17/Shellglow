@@ -164,7 +164,7 @@ Shellglow marque aussi le texte collé pour que les programmes qui le prennent e
 
 Shellglow ouvre aussi des terminaux sur l'ordinateur devant vous.
 
-Les shells qu'il trouve sont listés sous **Cet ordinateur** dans la page **Hôtes**. Sous Windows, il peut s'agir de PowerShell 7, PowerShell, l'Invite de commandes, Git Bash et chaque distribution WSL installée. Sous Linux, ce sont votre propre shell et les autres installés, comme bash et zsh. Cliquez sur l'un d'eux pour l'ouvrir.
+Les shells qu'il trouve sont listés sous **Cet ordinateur** dans la page **Hôtes**. Sous Windows, il peut s'agir de PowerShell 7, PowerShell, l'Invite de commandes, Git Bash et chaque distribution WSL installée. Sous Linux et macOS, ce sont votre propre shell et les autres installés, comme bash et zsh. Cliquez sur l'un d'eux pour l'ouvrir.
 
 **Ctrl+Maj+T**, le bouton **Terminal local** et **Nouveau terminal** dans le menu de la zone de notification ouvrent le premier shell de la liste.
 

@@ -164,7 +164,7 @@ Shellglow also marks pasted text so that programs which support it don't run it 
 
 Shellglow also opens terminals on the computer in front of you.
 
-The shells it finds are listed under **This computer** on the **Hosts** page. On Windows these can be PowerShell 7, PowerShell, Command Prompt, Git Bash and each WSL distribution installed. On Linux they are your own shell and the others installed, such as bash and zsh. Click one to open it.
+The shells it finds are listed under **This computer** on the **Hosts** page. On Windows these can be PowerShell 7, PowerShell, Command Prompt, Git Bash and each WSL distribution installed. On Linux and macOS they are your own shell and the others installed, such as bash and zsh. Click one to open it.
 
 **Ctrl+Shift+T**, the **Local terminal** button and **New terminal** in the tray menu open the first shell in the list.
 
