@@ -15,7 +15,7 @@ Die Gruppen und ihre Seiten, der Reihe nach:
 
 Die Gruppennamen sind nur Überschriften: **Tab** springt von Seite zu Seite und überspringt sie. Jede Seite hat ihre eigene Seite in dieser Hilfe. Snippets und SSH-Schlüssel haben keine eigene Einstellungsseite: Snippets folgen den Einstellungen unter **Terminal**, und Schlüssel werden im Tresor aufbewahrt (siehe [Schlüssel](#keys)).
 
-Manche Zeilen erscheinen nur, wenn sie eine Bedeutung haben: **Beim Schließen des Fensters** gibt es nur unter Windows, und **Wenn der Platz voll ist** erscheint nur, solange **Speicherplatz für alle Protokolle (MB)** nicht 0 ist.
+Manche Zeilen erscheinen nur, wenn sie eine Bedeutung haben: **Beim Schließen des Fensters** gibt es nur mit Infobereich, und **Wenn der Platz voll ist** erscheint nur, solange **Speicherplatz für alle Protokolle (MB)** nicht 0 ist.
 
 #### Wie Änderungen wirksam werden
 

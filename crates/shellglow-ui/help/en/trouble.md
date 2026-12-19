@@ -174,7 +174,7 @@ Without a vault, Shellglow still works, but passwords you type aren't saved. If 
 
 ## One Shellglow at a time {#trouble-one}
 
-Each account runs one Shellglow. Starting it again brings the open window to the front, also from the tray. What you asked for, such as a host, a script or a folder, opens in that window; while it is locked, it waits until you unlock.
+Each account runs one Shellglow. Starting it again brings the open window to the front, also from the tray. What you asked for, such as a host, a script or a folder, opens in that window; while it is locked, it waits until you unlock. On macOS, opening Shellglow again doesn't yet bring back a window left in the menu bar: choose **Show Shellglow** in its icon's menu there.
 
 Sometimes it can't do that, and says why:
 

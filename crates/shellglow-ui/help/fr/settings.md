@@ -15,7 +15,7 @@ Les groupes et leurs pages, dans l'ordre :
 
 Les noms des groupes ne sont que des titres : **Tab** passe de page en page et les saute. Chaque page a sa propre page dans cette aide. Les extraits et les clés SSH n'ont pas de page de paramètres à eux : les extraits suivent les paramètres **Terminal**, et les clés sont conservées dans le coffre (voir [Clés](#keys)).
 
-Certaines lignes n'apparaissent que lorsqu'elles ont un sens : **Quand la fenêtre est fermée** n'existe que sous Windows, et **Quand l'espace est plein** ne s'affiche que tant que **Espace pour tous les journaux (Mo)** n'est pas à 0.
+Certaines lignes n'apparaissent que lorsqu'elles ont un sens : **Quand la fenêtre est fermée** n'existe qu'avec une zone de notification, et **Quand l'espace est plein** ne s'affiche que tant que **Espace pour tous les journaux (Mo)** n'est pas à 0.
 
 #### Comment les modifications s'appliquent
 

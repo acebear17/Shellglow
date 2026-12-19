@@ -128,8 +128,9 @@ To be able to get them back, first copy **vault.sgv** somewhere safe, and keep i
 - **Scripts from others.** Your own Lua scripts run. Imported scripts don't: macOS has no way yet to shut them in
   as Windows and Linux do.
 - **The Dock bringing the window back.** Shellglow's tray is its icon in the menu bar. A window you left there
-  comes back from that icon's **Show Shellglow**, not from a click on Shellglow in the Dock. If the icon is out of
-  sight, for example under the notch, switch to Shellglow with ⌘Tab and choose **Settings…** in its app menu.
+  comes back from that icon's **Show Shellglow**, not from a click on Shellglow in the Dock or from opening it
+  again. If the icon is out of sight, for example under the notch, switch to Shellglow with ⌘Tab and choose
+  **Settings…** in its app menu.
 - **Opening files or links from Finder** with Shellglow.
 - **A local shell's folder following the terminal**, for new tabs and the file browser.
 - **Tools that read system details**: hardware, the ports in use and the network scan. Serial connections work.

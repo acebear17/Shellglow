@@ -12,5 +12,5 @@ On Windows it is made with the `tray-icon` crate (MIT or Apache-2.0). On Linux i
 On macOS the tray is the menu bar, and the icon is an item there, made with `tray-icon` too. It is the logo's outline in one colour, so the menu bar draws it light or dark as it is, and any click opens the menu, as with the system's own items. AppKit takes the item only once the event loop runs, so it is made from there; until then there is no tray to leave the window in. Words that speak of the tray say "menu bar" on a Mac.
 
 ## Why
-Connections, forwarding and servers often have to outlive the window. The crate uses Windows' and macOS's own trays, and the menu library (`muda`) Slint uses too.
+Connections, forwarding and servers often have to outlive the window. The crate uses Windows' and macOS's own trays, and `muda`, the menu library Slint uses too (each in its own version).
 

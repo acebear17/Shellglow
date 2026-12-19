@@ -15,7 +15,7 @@ Os grupos e as suas páginas, por ordem:
 
 Os nomes dos grupos são só títulos: a tecla **Tab** passa de página em página e salta-os. Cada página tem a sua página nesta ajuda. Os excertos e as chaves SSH não têm uma página de definições própria: os excertos seguem as definições do **Terminal**, e as chaves são guardadas no cofre (consulte [Chaves e credenciais](#keys)).
 
-Algumas linhas só aparecem quando fazem sentido: **Ao fechar a janela** só existe no Windows, e **Quando o espaço estiver cheio** só aparece enquanto **Espaço para todos os registos (MB)** não for 0.
+Algumas linhas só aparecem quando fazem sentido: **Ao fechar a janela** só existe com área de notificação, e **Quando o espaço estiver cheio** só aparece enquanto **Espaço para todos os registos (MB)** não for 0.
 
 #### Como as alterações se aplicam
 
