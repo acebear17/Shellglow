@@ -165,7 +165,7 @@ Shellglow checks the vault before it asks for anything. When something is wrong,
 - **The vault file can't be read**: it was changed or damaged. The same two choices are offered.
 - **This vault was made by a newer Shellglow**: update Shellglow to open it.
 - **The vault couldn't be checked**: on Linux your keyring may still be locked; on Windows, the system couldn't answer just then. Unlock the keyring, then type the master password or press **Try again** in **Settings**, **Vault**.
-- On macOS, the same message can mean the login keychain didn't let Shellglow in, for example after **Deny**: quit Shellglow, open it again, and choose **Always Allow** when macOS asks. On any system it can also mean the vault file couldn't be read, for example because its folder's permissions changed; reopening won't help then, so check that your account can read **vault.sgv**.
+- On macOS, the same message can mean the login keychain didn't let Shellglow in, for example after **Deny**: quit Shellglow, open it again, and choose **Always Allow** when macOS asks. On any system it can also mean the vault file couldn't be read, for example because the disk it's on gave an error; reopening won't help then, so check that disk.
 - **The vault's file is gone** while Shellglow was locked: put it back, then type the master password, or use the recovery code.
 
 If the problem stays, see [Troubleshooting](#trouble).

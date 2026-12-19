@@ -33,6 +33,10 @@ trap cleanup EXIT
 fail() { echo "::error::$*" >&2; exit 1; }
 # Asked to quit by its bundle id below, a Shellglow already open would be the one that quits.
 if pgrep -x shellglow > /dev/null; then fail "quit Shellglow first: this check asks Shellglow to quit by its name"; fi
+# The vault is the account's, whatever profile the check starts Shellglow with: keep a real one out of reach.
+if [ -e "$HOME/Library/Application Support/Shellglow/vault.sgv" ]; then
+    fail "this account has a Shellglow vault: run the check in another account or a virtual Mac"
+fi
 
 # The disk: the app, a link to /Applications, its icon, and nothing else.
 hdiutil verify -quiet "$dmg"

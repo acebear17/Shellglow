@@ -225,7 +225,9 @@ fn k_the_warning_comes_for_keys_terminal_programs_use() {
     let mut chosen = s.clone();
     chosen.set("app.palette", keys("Ctrl+K"), false).unwrap();
     assert!(!chosen.leaves_to_terminal(palette, keys("Ctrl+K")));
-    assert_eq!(chosen.kept(), ["app.palette=Ctrl+K"], "kept, as given on purpose");
+    // On a Mac, Command-K was the palette's all along: nothing to keep.
+    let kept: &[&str] = if cfg!(target_os = "macos") { &[] } else { &["app.palette=Ctrl+K"] };
+    assert_eq!(chosen.kept(), kept, "kept, as given on purpose");
     assert!(!s.leaves_to_terminal(action("tabs.new").unwrap(), keys("Ctrl+T")));
 }
 

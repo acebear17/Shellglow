@@ -734,9 +734,13 @@ mod tests {
     #[test]
     fn keys_terminal_programs_use_reach_them_unless_bound_on_purpose() {
         let mut k = keys();
-        // Ctrl+K is the palette's by default, but kills a line in a shell: in a terminal, the shell has it.
+        // Ctrl+K is the palette's by default, but kills a line in a shell: in a terminal, the shell has it. On a Mac
+        // it is Command-K, which stays the palette's.
         assert_eq!(action_here(&k, chord("Ctrl+K"), "terminal", false).map(|a| a.id), Some("app.palette"));
-        assert_eq!(action_here(&k, chord("Ctrl+K"), "terminal", true), None);
+        assert_eq!(
+            action_here(&k, chord("Ctrl+K"), "terminal", true).map(|a| a.id),
+            MAC.then_some("app.palette")
+        );
         // Given to the palette on purpose, it is the palette's in a terminal too.
         k.set("app.palette", chord("Ctrl+K"), false).unwrap();
         assert_eq!(action_here(&k, chord("Ctrl+K"), "terminal", true).map(|a| a.id), Some("app.palette"));

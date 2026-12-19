@@ -318,7 +318,11 @@ fn k_keys_terminal_programs_use_are_warned_about_before_saving() {
     recording(&w, "Find", "terminal.find");
     keys(ui, &[Key::Control], "r");
     assert_eq!(ui.api().get_record_state(), 1);
-    assert!(ui.api().get_record_note().contains("Programs in the terminal use these keys"));
+    // On a Mac this is Command-R, which programs in the terminal never get: no warning there.
+    assert_eq!(
+        ui.api().get_record_note().contains("Programs in the terminal use these keys"),
+        !crate::keys::MAC
+    );
     press(ui, "Save");
     assert_eq!(now(ui, "terminal.find").as_deref(), Some("Ctrl+R"));
     // Keys they don't use come without the warning.

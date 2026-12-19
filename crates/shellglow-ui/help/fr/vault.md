@@ -165,7 +165,7 @@ Shellglow vérifie le coffre avant de demander quoi que ce soit. Quand quelque c
 - **Le fichier du coffre ne peut pas être lu** : il a été modifié ou endommagé. Les deux mêmes choix sont proposés.
 - **Ce coffre a été créé par un Shellglow plus récent** : mettez Shellglow à jour pour l'ouvrir.
 - **Le coffre n'a pas pu être vérifié** : sous Linux, votre trousseau est peut-être encore verrouillé ; sous Windows, le système n'a pas pu répondre à ce moment-là. Déverrouillez le trousseau, puis saisissez le mot de passe principal ou appuyez sur **Réessayer** dans **Paramètres**, **Coffre**.
-- Sous macOS, le même message peut signifier que le trousseau de session n'a pas laissé entrer Shellglow, par exemple après **Refuser** : quittez Shellglow, rouvrez-le et choisissez **Toujours autoriser** quand macOS le demande. Sur tout système, il peut aussi signifier que le fichier du coffre n'a pas pu être lu, par exemple parce que les autorisations de son dossier ont changé ; rouvrir n'y change alors rien, vérifiez que votre compte peut lire **vault.sgv**.
+- Sous macOS, le même message peut signifier que le trousseau de session n'a pas laissé entrer Shellglow, par exemple après **Refuser** : quittez Shellglow, rouvrez-le et choisissez **Toujours autoriser** quand macOS le demande. Sur tout système, il peut aussi signifier que le fichier du coffre n'a pas pu être lu, par exemple parce que le disque qui le contient a signalé une erreur ; rouvrir n'y change alors rien, vérifiez ce disque.
 - **Le fichier du coffre a disparu** pendant que Shellglow était verrouillé : remettez-le en place, puis saisissez le mot de passe principal, ou utilisez le code de récupération.
 
 Si le problème persiste, voir [Dépannage](#trouble).
