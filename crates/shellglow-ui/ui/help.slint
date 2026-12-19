@@ -3,6 +3,7 @@
 import { Theme } from "theme.slint";
 import { Icons } from "icons.slint";
 import { Label, Icon, IconButton, Hit, Field, TipLayer, Tip } from "widgets.slint";
+import { Words } from "api.slint";
 
 // A row of the Contents tree.
 export struct HelpRow { page: int, number: string, title: string, depth: int, kids: bool, open: bool }
@@ -95,6 +96,9 @@ export component HelpWindow inherits Window {
     // Their keys now, for the tips; empty for none.
     in property <string> back-keys;
     in property <string> forward-keys;
+    // macOS: the system's app menu, as in the main window ("about", "settings" or "quit").
+    in property <bool> app-menu-shown;
+    callback app-menu(string);
 
     title: @tr("Shellglow Help");
     icon: @image-url("icons/logo.svg");
@@ -104,6 +108,13 @@ export component HelpWindow inherits Window {
     min-height: 360px;
     background: Theme.ground;
     default-font-size: Theme.t-body;
+    if root.app-menu-shown : MenuBar {
+        Menu {
+            MenuItem { title: Words.say("app-about", "", ""); role: about; activated => { root.app-menu("about"); } }
+            MenuItem { title: Words.say("app-settings", "", ""); role: preferences; activated => { root.app-menu("settings"); } }
+            MenuItem { title: Words.say("tray-quit", "", ""); role: quit; activated => { root.app-menu("quit"); } }
+        }
+    }
     changed width => { Tip.text = ""; }
     changed height => { Tip.text = ""; }
     // A new page starts at its top.

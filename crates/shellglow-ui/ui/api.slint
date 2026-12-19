@@ -355,7 +355,12 @@ export global Api {
     in property <bool> macro-on;
     callback reconnect(string);
     callback pane-resized(string, length, length);
-    callback key(string, string, bool, bool, bool) -> bool;
+    // A key typed into a terminal: its pane, its text, then Ctrl, Alt, Shift and Meta as the toolkit gives them.
+    callback key(string, string, bool, bool, bool, bool) -> bool;
+    // macOS only: the system's app menu, whose About, Settings and Quit (Command-Q) are Shellglow's own, so quitting
+    // asks first when something would be lost. "about", "settings" or "quit".
+    in property <bool> app-menu-shown;
+    callback app-menu(string);
     callback mouse(string, int, int, length, length, bool, bool, bool);
     callback wheel(string, length, length, length, bool, bool);
     callback scroll-to(string, float);
@@ -1242,6 +1247,8 @@ export global Words {
         if (id == "tray-lock") { return @tr("Lock"); }
         if (id == "tray-stop-ai") { return @tr("Stop AI access"); }
         if (id == "tray-quit") { return @tr("Quit Shellglow"); }
+        if (id == "app-about") { return @tr("About Shellglow"); }
+        if (id == "app-settings") { return @tr("Settings…"); }
         if (id == "tray-title") { return @tr("Keep Shellglow running in the tray?"); }
         if (id == "tray-note") { return @tr("Closing the window can leave Shellglow running in the system tray, so connections, forwarding and servers stay on. You can change this later in Settings."); }
         if (id == "tray-keep") { return @tr("Keep in tray"); }

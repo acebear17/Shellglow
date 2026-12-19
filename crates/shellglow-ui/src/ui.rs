@@ -907,6 +907,21 @@ impl Ui {
             _ => {}
         }
     }
+    /// An item of the macOS app menu (ADR 0067). Quit is the tray's, so Command-Q asks first when something would
+    /// be lost, and the lock screen's rule holds. About and Settings bring up the main window; locked, only the lock.
+    pub fn app_menu(self: &Rc<Self>, what: &str) {
+        match what {
+            "quit" => self.tray_do("quit"),
+            "about" | "settings" if !self.is_locked() => {
+                self.tray_do("show");
+                self.in_main(|| match what {
+                    "about" => self.open_settings("about"),
+                    _ => self.action("settings"),
+                });
+            }
+            _ => self.tray_do("show"),
+        }
+    }
     /// Whether an installer that has to replace Shellglow may close it (ADR 0034). Not while anything would be lost,
     /// whatever the person chose for closing it themselves: then they are asked here.
     #[cfg_attr(not(windows), allow(dead_code, reason = "only Windows' installer asks"))]

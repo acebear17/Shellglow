@@ -14,6 +14,42 @@ use shellglow_core::workspace::Toward;
 use slint::ComponentHandle;
 use std::rc::Rc;
 
+/// Whether keys follow the Mac: Command is the app's modifier and Control the terminal's.
+pub const MAC: bool = cfg!(target_os = "macos");
+
+/// What the modifiers of a key typed into a terminal mean there.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TermMods {
+    /// The terminal's own Ctrl, which makes control characters (Ctrl+C).
+    pub ctrl: bool,
+    /// Command on a Mac: the app's (copy, paste, shortcuts), never typed into the session.
+    pub command: bool,
+}
+
+/// The toolkit gives Command as Ctrl and Control as Meta on a Mac, as Qt does, so that the app's shortcuts are
+/// Command ones there. A terminal wants the key marked Control as its Ctrl, and Command for the app; elsewhere Ctrl
+/// is Ctrl, and Meta (the Windows or Super key) is the system's.
+#[must_use]
+pub const fn terminal_mods(mac: bool, ctrl: bool, meta: bool) -> TermMods {
+    if mac { TermMods { ctrl: meta, command: ctrl } } else { TermMods { ctrl, command: false } }
+}
+
+/// Keys as macOS writes them: its symbols for Control, Option, Shift and Command, in that order, then the key,
+/// with nothing between (`⇧⌘K`). The toolkit's Ctrl is Command there and its Meta is Control. `key` is the key's
+/// word, already in the person's language; empty while only modifiers are held.
+#[must_use]
+pub fn mac_written(chord: &Chord, key: &str) -> String {
+    let mut out = String::new();
+    for (held, symbol) in [(chord.meta, '⌃'), (chord.alt, '⌥'), (chord.shift, '⇧'), (chord.ctrl, '⌘')]
+    {
+        if held {
+            out.push(symbol);
+        }
+    }
+    out.push_str(key);
+    out
+}
+
 /// What a window says was pressed, as keys. None for a key that only goes with others (Shift, Ctrl, the system
 /// key...) or one shortcuts never use.
 pub fn chord_of(text: &str, ctrl: bool, alt: bool, shift: bool, meta: bool) -> Option<Chord> {
@@ -160,7 +196,12 @@ impl Ui {
     pub fn keys_text(&self, chord: Option<Chord>) -> String {
         let os = self.core.shortcuts().os();
         chord
-            .map(|c| c.parts(os).iter().map(|p| self.key_word(p)).collect::<Vec<_>>().join("+"))
+            .map(|c| {
+                if MAC {
+                    return mac_written(&c, &self.key_word(&c.key.shown()));
+                }
+                c.parts(os).iter().map(|p| self.key_word(p)).collect::<Vec<_>>().join("+")
+            })
             .unwrap_or_default()
     }
     /// An action's keys now, as a person reads them; empty for none.
@@ -428,6 +469,11 @@ impl Ui {
                     meta: meta || m,
                     key: Key::Space,
                 };
+                if MAC {
+                    let held = mac_written(&held, "");
+                    a.set_recorded(if held.is_empty() { held } else { format!("{held}…") }.into());
+                    return true;
+                }
                 let mut parts = held.parts(self.core.shortcuts().os());
                 parts.pop();
                 let parts: Vec<String> = parts.iter().map(|p| self.key_word(p)).collect();
@@ -618,6 +664,26 @@ mod tests {
     }
     fn chord(text: &str) -> Chord {
         Chord::parse(text).unwrap()
+    }
+
+    #[test]
+    fn on_a_mac_control_is_the_terminal_s_and_command_the_app_s() {
+        // The toolkit's Ctrl is Command there and its Meta is Control.
+        assert_eq!(terminal_mods(true, false, true), TermMods { ctrl: true, command: false }, "Control+C");
+        assert_eq!(terminal_mods(true, true, false), TermMods { ctrl: false, command: true }, "Command+C");
+        assert_eq!(terminal_mods(true, false, false), TermMods { ctrl: false, command: false });
+        // Elsewhere Ctrl is Ctrl, and the Windows or Super key never reaches a session.
+        assert_eq!(terminal_mods(false, true, false), TermMods { ctrl: true, command: false });
+        assert_eq!(terminal_mods(false, false, true), TermMods { ctrl: false, command: false });
+    }
+
+    #[test]
+    fn keys_are_written_with_the_mac_s_symbols_in_its_order() {
+        assert_eq!(mac_written(&chord("Ctrl+K"), "K"), "⌘K");
+        assert_eq!(mac_written(&chord("Ctrl+Shift+H"), "H"), "⇧⌘H");
+        assert_eq!(mac_written(&chord("Ctrl+Alt+Shift+Super+PageUp"), "Page Up"), "⌃⌥⇧⌘Page Up");
+        assert_eq!(mac_written(&chord("F1"), "F1"), "F1");
+        assert_eq!(mac_written(&chord("Ctrl+Shift+F1"), ""), "⇧⌘", "only what is held so far");
     }
 
     #[test]

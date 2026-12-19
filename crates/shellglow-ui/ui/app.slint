@@ -864,6 +864,15 @@ export component TabWindow inherits Window {
     min-height: 260px;
     background: Theme.ground;
     default-font-size: Theme.t-body;
+    // macOS: About, Settings and Quit in the system's app menu are Shellglow's, so Command-Q asks before anything
+    // is lost. Other systems show no menu bar.
+    if Api.app-menu-shown : MenuBar {
+        Menu {
+            MenuItem { title: Words.say("app-about", "", ""); role: about; activated => { Api.app-menu("about"); } }
+            MenuItem { title: Words.say("app-settings", "", ""); role: preferences; activated => { Api.app-menu("settings"); } }
+            MenuItem { title: Words.say("tray-quit", "", ""); role: quit; activated => { Api.app-menu("quit"); } }
+        }
+    }
     init => { Api.win-width = self.width; Api.win-height = self.height; }
     changed width => { Api.win-width = self.width; Tip.text = ""; }
     changed height => { Api.win-height = self.height; Tip.text = ""; }
@@ -947,6 +956,15 @@ export component App inherits Window {
     min-height: 460px;
     background: Theme.ground;
     default-font-size: Theme.t-body;
+    // macOS: About, Settings and Quit in the system's app menu are Shellglow's, so Command-Q asks before anything
+    // is lost. Other systems show no menu bar.
+    if Api.app-menu-shown : MenuBar {
+        Menu {
+            MenuItem { title: Words.say("app-about", "", ""); role: about; activated => { Api.app-menu("about"); } }
+            MenuItem { title: Words.say("app-settings", "", ""); role: preferences; activated => { Api.app-menu("settings"); } }
+            MenuItem { title: Words.say("tray-quit", "", ""); role: quit; activated => { Api.app-menu("quit"); } }
+        }
+    }
     init => { Api.win-width = self.width; Api.win-height = self.height; }
     changed width => { Api.win-width = self.width; Tip.text = ""; }
     changed height => { Api.win-height = self.height; Tip.text = ""; }

@@ -593,6 +593,14 @@ msgid "Quit Shellglow"
 msgstr "Quitter Shellglow"
 
 msgctxt "Words"
+msgid "About Shellglow"
+msgstr "À propos de Shellglow"
+
+msgctxt "Words"
+msgid "Settings…"
+msgstr "Paramètres…"
+
+msgctxt "Words"
 msgid "Keep Shellglow running in the tray?"
 msgstr "Garder Shellglow dans la zone de notification ?"
 
