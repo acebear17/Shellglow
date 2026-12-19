@@ -2258,7 +2258,8 @@ impl Ui {
         // Command key is the app's or Assist's, and nothing of it is typed into the session.
         let as_shipped = |id: &str| !keys.changed(id) && !keys.managed(id);
         if command && !alt && !shift {
-            match text {
+            // With Caps Lock on, the key says "C".
+            match text.to_ascii_lowercase().as_str() {
                 "c" if as_shipped("terminal.copy") => {
                     self.term_action("copy");
                     return true;
@@ -2315,8 +2316,10 @@ impl Ui {
         } else {
             Key::Text(text.into())
         };
-        // AltGr arrives as Ctrl+Alt with the finished character.
-        let altgr = ctrl
+        // AltGr arrives as Ctrl+Alt with the finished character. A Mac has no AltGr: there Control+Option is what
+        // it says.
+        let altgr = !crate::keys::MAC
+            && ctrl
             && alt
             && matches!(&key, Key::Text(t) if !t.chars().all(|c| c.is_ascii_alphanumeric() || c.is_control()));
         let shift = shift || is(K::Backtab);

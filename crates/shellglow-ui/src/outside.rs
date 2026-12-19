@@ -155,8 +155,22 @@ pub fn open_folder(path: &Path) -> Result<()> {
         command.raw_arg(format!("\"{}\"", path.to_string_lossy().replace('/', "\\")));
     }
     #[cfg(not(windows))]
-    command.arg(not_an_option(path));
+    {
+        // macOS opens a folder that is a bundle (an app, a plug-in, an installer) as what it is: such a folder,
+        // and any whose name has an ending, is only shown in its own folder, never opened.
+        if cfg!(target_os = "macos") && is_package(path) {
+            command.arg("-R");
+        }
+        command.arg(not_an_option(path));
+    }
     detach(&mut command).map_err(|e| Error::Connect(e.to_string()))
+}
+
+/// Whether macOS could take a folder for a bundle and run it: it has an ending (`.app`, `.pkg`, `.bundle`...) or
+/// holds what an app bundle holds.
+#[cfg(not(windows))]
+fn is_package(path: &Path) -> bool {
+    path.extension().is_some() || path.join("Contents").join("Info.plist").is_file()
 }
 
 /// What shows a folder, or a file that only shows something, with the program the person chose for it.
@@ -326,5 +340,26 @@ mod error_tests {
             words(&Error::Unsupported("mstsc isn't installed".into())),
             Some(("not-installed", "mstsc"))
         );
+    }
+}
+
+#[cfg(all(test, not(windows)))]
+mod package_tests {
+    use super::is_package;
+
+    #[test]
+    fn a_folder_macos_could_run_is_only_shown() {
+        let base = std::env::temp_dir().join(format!("shellglow-package-{}", std::process::id()));
+        let plain = base.join("Downloads");
+        let app = base.join("Evil.app");
+        let hidden = base.join("NoEnding");
+        std::fs::create_dir_all(&plain).unwrap();
+        std::fs::create_dir_all(&app).unwrap();
+        std::fs::create_dir_all(hidden.join("Contents")).unwrap();
+        std::fs::write(hidden.join("Contents").join("Info.plist"), b"<plist/>").unwrap();
+        assert!(!is_package(&plain), "a plain folder opens");
+        assert!(is_package(&app), "a folder with an ending is only shown");
+        assert!(is_package(&hidden), "a folder holding an app bundle is only shown");
+        std::fs::remove_dir_all(&base).unwrap();
     }
 }

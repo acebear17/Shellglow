@@ -23,11 +23,17 @@ pub(crate) fn claims_folder() -> io::Result<PathBuf> {
 }
 
 /// This Mac's hardware id (`IOPlatformUUID`, as `ioreg` gives it), as 32 lowercase hexadecimal digits like
-/// systemd's machine id. A Mac that doesn't say gets the same stand-in as a Linux container without one.
+/// systemd's machine id. Where there is no `ioreg` at all, the same stand-in as a Linux container without an id.
+/// An `ioreg` that is there but fails, runs out of time or says nothing usable only blocks for now: any other id
+/// would make the person's own vault look like another account's (ADR 0020 D5).
 pub(crate) fn machine() -> Result<String, BindingError> {
-    let said = tool("ioreg")
-        .and_then(|ioreg| run(&ioreg, &["-rd1", "-c", "IOPlatformExpertDevice"], b"", QUICK).ok());
-    Ok(said.and_then(|s| platform_uuid(&String::from_utf8_lossy(&s))).unwrap_or_else(|| NO_MACHINE_ID.into()))
+    let Some(ioreg) = tool("ioreg") else {
+        return Ok(NO_MACHINE_ID.into());
+    };
+    let said = run(&ioreg, &["-rd1", "-c", "IOPlatformExpertDevice"], b"", QUICK)
+        .map_err(|_| BindingError::System("ioreg didn't say which Mac this is".into()))?;
+    platform_uuid(&String::from_utf8_lossy(&said))
+        .ok_or_else(|| BindingError::System("ioreg gave no IOPlatformUUID".into()))
 }
 
 /// The hardware id in what `ioreg -rd1 -c IOPlatformExpertDevice` prints: `"IOPlatformUUID" = "…"`.

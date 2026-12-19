@@ -39,9 +39,10 @@ There is no Apple Developer ID and no notarization, and none is planned: the pro
    them. So Gatekeeper refuses the first open of a downloaded copy, and the person allows it once, for this app,
    in System Settings › Privacy & Security › Open Anyway. The documents never tell anyone to turn Gatekeeper or
    System Integrity Protection off, or to remove the quarantine attribute.
-4. **Updates are downloaded by the person.** The updater says when a release is out and points to it, as for any
-   copy it didn't install (`Install::Other`, ADR 0019). It never replaces the app itself: a new download is checked
-   by Gatekeeper again, and the person drags it over the old one.
+4. **Updates are installed by the person.** The updater knows a Mac copy (`Install::Mac`, ADR 0019): it offers the
+   disk image for the Mac's chip, downloads it to Downloads and checks it against the signed `SHA256SUMS`, as every
+   download is. It never replaces the app itself: a new image is checked by Gatekeeper again, and the person drags
+   it over the old one.
 5. **The vault is tied to the account by the login keychain** (`macos-keychain`, ADR 0020 D4). `keyring` is built
    with its macOS store (`apple-native`, through Apple's Security framework). Sealing makes a generic password in
    the login keychain under the service `Shellglow vault binding`, named by 32 random hexadecimal digits, which
@@ -66,8 +67,8 @@ There is no Apple Developer ID and no notarization, and none is planned: the pro
    does, and the lock screen's rule holds. The Dock's Quit, logging out and other programs' quit requests still
    end the program without those steps: the window library has no way to hold them yet.
 10. **Built and checked by `macos.yml`.** Called by `packages.yml` for every release and every week, by hand, and by
-    a pull request that changes the packaging. It builds on macOS 15 (Apple silicon, Intel), runs the tests and the
-    keychain binding on a keychain made for the run, makes and checks each image, and checks each again on macOS
+    a pull request that changes the packaging. It builds on macOS 15 (Apple silicon, Intel), runs the tests (on a
+    pull request `ci.yml` runs them instead) and the keychain binding on a keychain made for the run, makes and checks each image, and checks each again on macOS
     26. `release.yml` lists the images in `SHA256SUMS` and signs it with the release key (ADR 0019). No repository
     secret is needed.
 

@@ -49,7 +49,8 @@ extra=$(find "$mounted" -mindepth 1 -maxdepth 1 ! -name Shellglow.app ! -name Ap
 # Copied out as Finder copies it, into a folder of its own that stands for /Applications.
 mkdir "$work/Applications"
 ditto "$mounted/Shellglow.app" "$work/Applications/Shellglow.app"
-hdiutil detach -quiet "$mounted"
+# Spotlight can hold a new disk for a moment.
+hdiutil detach -quiet "$mounted" || hdiutil detach -quiet -force "$mounted"
 mounted=""
 app="$work/Applications/Shellglow.app"
 
@@ -85,9 +86,11 @@ for points in 16 32 128 256 512; do
         [ -s "$work/icon.iconset/$name" ] || fail "the icon has no $name"
     done
 done
-for file in "$app/Contents/Resources/LICENSE" "$app/Contents/Resources/fonts/OFL.txt" \
-    "$app/Contents/Resources/en.lproj/InfoPlist.strings"; do
+for file in "$app/Contents/Resources/LICENSE" "$app/Contents/Resources/fonts/OFL.txt"; do
     [ -s "$file" ] || fail "$file is missing"
+done
+for language in en de fr pt-PT; do
+    [ -s "$app/Contents/Resources/$language.lproj/InfoPlist.strings" ] || fail "the $language words are missing"
 done
 
 # Every program: the expected architecture alone, the oldest macOS from .cargo/config.toml, and only macOS's own
@@ -109,8 +112,14 @@ for program in shellglow shellglow-mcp; do
     echo "$program: $archs, macOS $minos or later, $(wc -l < "$work/libraries" | tr -d ' ') system libraries, $(du -k "$file" | cut -f1) KB"
 done
 
-# It starts. --version needs no window.
-"$app/Contents/MacOS/shellglow" --version | grep -qF "Shellglow $version" || fail "--version doesn't say $version"
+# Crash reports macOS kept before any of this, so only new ones count.
+reports=$HOME/Library/Logs/DiagnosticReports
+crashes() { find "$reports" -maxdepth 1 -name 'shellglow*' 2> /dev/null | wc -l | tr -d ' '; }
+crashed_before=$(crashes)
+
+# It starts. --version needs no window, and must end well, not only print.
+said=$("$app/Contents/MacOS/shellglow" --version) || fail "--version didn't end well"
+case "$said" in *"Shellglow $version"*) ;; *) fail "--version doesn't say $version" ;; esac
 
 # Drawn: the whole window, off screen and from made-up data, which needs the window system but no profile.
 # perl ends a start that hangs; macOS has no timeout program.
@@ -122,9 +131,6 @@ echo "picture: $(sips -g pixelWidth -g pixelHeight "$work/window.png" | tail -n 
 # Started as Finder starts it, with a new profile, then asked to quit by an Apple Event, as the Dock's Quit and
 # logging out ask. It must end, and not by crashing. This doesn't show that it ended in order: macOS ends it
 # without Shellglow's own steps (docs/install/macos.md). Twice, so the second start reads what the first kept.
-reports=$HOME/Library/Logs/DiagnosticReports
-crashes() { find "$reports" -maxdepth 1 -name 'shellglow*' 2> /dev/null | wc -l | tr -d ' '; }
-crashed_before=$(crashes)
 profile="$work/profile"
 for round in 1 2; do
     open -n -g -a "$app" --args --profile "$profile"
@@ -147,7 +153,8 @@ for round in 1 2; do
     [ -n "$(ls -A "$profile" 2> /dev/null)" ] || fail "start $round: nothing was kept in the profile"
     echo "start $round: started, drew, quit; the profile holds $(find "$profile" -type f | wc -l | tr -d ' ') files"
 done
-# A crash leaves a report in the profile (ADR 0004 #6), and macOS keeps its own.
+# A crash leaves a report in the profile (ADR 0004 #6), and macOS keeps its own, written a moment later.
+sleep 5
 if find "$profile" -path '*crash*' -type f | grep -q .; then fail "Shellglow left a crash report"; fi
 [ "$(crashes)" = "$crashed_before" ] || fail "macOS recorded a crash of Shellglow in $reports"
 echo "checked $dmg"

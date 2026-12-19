@@ -175,4 +175,6 @@ Unter Linux muss der Desktop einen Infobereich haben. KDE Plasma, Cinnamon, Xfce
 
 Unter macOS gibt es noch keinen Infobereich: Das Schließen des Hauptfensters beendet Shellglow, nachdem es nach allem gefragt hat, was verloren ginge. Solange Shellglow gesperrt ist und noch etwas läuft, wird das Fenster beim Schließen nur minimiert: Entsperren Sie Shellglow zuerst, um es zu beenden.
 
+⌘Q fragt genauso. **Beenden** im Dock und das Abmelden schließen Shellglow sofort, ohne zu fragen: Beenden Sie Shellglow mit ⌘Q, wenn noch etwas läuft. Unter macOS noch nicht verfügbar: importierte Skripte (Ihre eigenen Lua-Skripte laufen), die Werkzeuge, die Systemangaben lesen (Hardware, belegte Ports, Netzwerkscan), und Option als Meta im Terminal.
+
 @index: Infobereich; Taskleiste; Symbol im Infobereich; schließen; beenden; im Hintergrund weiterlaufen; in den Infobereich minimieren

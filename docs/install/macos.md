@@ -82,7 +82,7 @@ ask again after an update.
 ## Keys
 
 - **Command (⌘)** is for Shellglow's shortcuts, where Windows and Linux use Ctrl. In a terminal, ⌘C copies and
-  ⌘V pastes.
+  ⌘V pastes, while Copy and Paste keep their usual keys.
 - **Control (⌃)** is the terminal's: ⌃C stops a program, ⌃D ends a shell.
 - **Option (⌥)** types the character macOS gives it, as in Terminal. Option as Meta isn't available yet.
 - **⌘Q** asks before closing anything that would be lost, as closing the window does. The Dock's **Quit** and
@@ -90,9 +90,10 @@ ask again after an update.
 
 ## Update
 
-Shellglow tells you when a new version is out, and points to the release. It doesn't install it itself:
+Shellglow tells you when a new version is out. **Download** in its update window saves the disk image for your
+Mac to **Downloads** and checks it against the signed checksums. It doesn't install it itself:
 
-1. Download and check the new disk image as above.
+1. Open the downloaded disk image (or download and check it yourself as above).
 2. Quit Shellglow (⌘Q).
 3. Drag the new **Shellglow** onto **Applications**, and choose **Replace**.
 4. Open it. macOS may ask you to allow it again (**Open Anyway**), and then asks once for your login password for
@@ -127,11 +128,14 @@ To be able to get them back, first copy **vault.sgv** somewhere safe, and keep i
 - **The tray.** Closing the main window quits Shellglow, after asking about anything that would be lost.
 - **Opening files or links from Finder** with Shellglow.
 - **A local shell's folder following the terminal**, for new tabs and the file browser.
-- **Tools that read system details**: hardware, serial ports and the network scan.
+- **Tools that read system details**: hardware, the ports in use and the network scan. Serial connections work.
 - **OpenSSH's `%l` and `%i` tokens** in `~/.ssh/config`.
 - **Reduced motion** from System Settings.
 - **Programs from Homebrew** aren't looked for in Homebrew's folders unless they are on the `PATH` macOS gives apps.
 - **Remote-desktop and VNC programs** other than the ones Shellglow knows on Linux.
+- **Keys made for the Mac.** Some shortcuts are still the Windows and Linux ones with ⌘: macOS keeps ⌘Space
+  (Spotlight), ⌘H (hide) and ⌘Tab for itself, and ⌥1 to ⌥9 type characters rather than switch tabs. Give those
+  actions other keys in **Settings**, **Keyboard shortcuts**.
 
 The [roadmap](../../ROADMAP.md) lists what is planned.
 

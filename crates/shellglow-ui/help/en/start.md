@@ -175,4 +175,6 @@ On Linux, the desktop has to have a tray. KDE Plasma, Cinnamon, Xfce and Ubuntu 
 
 On macOS there is no tray yet: closing the main window quits Shellglow, after asking about anything that would be lost. While Shellglow is locked and something is still running, closing the window only minimises it: unlock Shellglow first to quit.
 
+⌘Q asks the same way. The Dock's **Quit** and logging out close Shellglow straight away, without asking: quit with ⌘Q when something is running. Also not on macOS yet: imported scripts (your own Lua scripts run), the tools that read system details (hardware, the ports in use, the network scan), and Option as Meta in terminals.
+
 @index: system tray; tray icon; close; quit; keep running in the background; minimise to tray

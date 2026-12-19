@@ -11,7 +11,14 @@ on:
       version: { description: "The version in Cargo.toml", required: true, type: string }
   workflow_dispatch:
   pull_request:
-    paths: [".cargo/config.toml", "packaging/macos/**", ".github/workflows/macos.yml"]
+    # What bundle.sh reads besides the programs: a change to any of them can break the image.
+    paths:
+      - ".cargo/config.toml"
+      - "packaging/macos/**"
+      - ".github/workflows/macos.yml"
+      - "crates/shellglow-ui/ui/icons/logo.svg"
+      - "LICENSE"
+      - "assets/fonts/OFL.txt"
 permissions:
   contents: read
 concurrency:
