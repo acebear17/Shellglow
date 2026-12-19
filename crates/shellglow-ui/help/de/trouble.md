@@ -129,7 +129,7 @@ Eine Weiterleitung lauscht auf einem Port dieses Computers (oder bei einer entfe
 
 - **Verbindung nicht möglich. can't listen on (Adresse): port (Nummer) is already in use by another program**: Ein anderes Programm oder eine andere Weiterleitung verwendet diesen Port bereits. Wählen Sie einen anderen Port, oder stoppen Sie das andere Programm.
 - "the system or another program keeps port (Nummer) for itself": Unter Windows sind manche Portbereiche vom System reserviert. Wählen Sie einen anderen Port.
-- "only the system may listen on ports below 1024": Unter Linux brauchen Ports unter 1024 eine Berechtigung. Die Meldung nennt den genauen Befehl, um es zu erlauben; andernfalls wählen Sie einen Port über 1023.
+- "only the system may listen on ports below 1024": Unter Linux und macOS brauchen Ports unter 1024 eine Berechtigung. Unter Linux nennt die Meldung den genauen Befehl, um es zu erlauben; andernfalls wählen Sie einen Port über 1023.
 - "(Adresse) isn't an address of this computer": Die Lauschadresse gehört nicht zu diesem Computer.
 - **Nicht erlaubt. the server won't listen on port (Nummer)**: Bei einer entfernten Weiterleitung hat der Server abgelehnt, vielleicht weil der Port dort belegt ist oder seine Einstellungen es verbieten.
 - **Nicht erlaubt. your organisation only allows forwards on this computer's own address**: Siehe **Aus dem Netzwerk erreichbare Weiterleitungen erlauben** in [Einstellungen für die Portweiterleitung](#settings-port-forwarding).

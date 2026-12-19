@@ -31,7 +31,7 @@ Appuyez sur **Arrêter** pour l'arrêter. Désactiver **Activer ce serveur** l'a
 
 Pour les serveurs avec mot de passe, le nom d'utilisateur est toujours shellglow. Le champ du mot de passe se vide une fois le serveur démarré : saisissez-le à nouveau la fois suivante. Après dix mots de passe erronés, une adresse doit attendre cinq minutes avant de réessayer.
 
-Sous Linux, les ports inférieurs à 1024 sont réservés à l'administrateur : les serveurs qui en utilisent habituellement un démarrent donc sur ce numéro plus 8000 (FTP sur 8021, par exemple), sauf DHCP.
+Sous Linux et macOS, les ports inférieurs à 1024 sont réservés à l'administrateur : les serveurs qui en utilisent habituellement un démarrent donc sur ce numéro plus 8000 (FTP sur 8021, par exemple), sauf DHCP.
 
 @index: démarrer un serveur; arrêter un serveur; Activer ce serveur; port; clients; En cours sur
 

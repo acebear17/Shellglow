@@ -129,7 +129,7 @@ A forward listens on a port of this computer (or of the server, for a remote for
 
 - **Couldn't connect. can't listen on (address): port (number) is already in use by another program**: another program, or another forward, already uses that port. Choose another port, or stop the other program.
 - "the system or another program keeps port (number) for itself": on Windows, some port ranges are reserved by the system. Choose another port.
-- "only the system may listen on ports below 1024": on Linux, ports under 1024 need permission. The message gives the exact command to allow it; otherwise choose a port above 1023.
+- "only the system may listen on ports below 1024": on Linux and macOS, ports under 1024 need permission. On Linux the message gives the exact command to allow it; otherwise choose a port above 1023.
 - "(address) isn't an address of this computer": the listen address doesn't belong to this computer.
 - **Not allowed. the server won't listen on port (number)**: for a remote forward, the server refused, perhaps because the port is in use there or its settings forbid it.
 - **Not allowed. your organisation only allows forwards on this computer's own address**: see **Allow forwards reachable from the network** in [Port forwarding settings](#settings-port-forwarding).

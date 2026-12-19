@@ -129,7 +129,7 @@ Une redirection écoute sur un port de cet ordinateur (ou du serveur, pour une r
 
 - **Connexion impossible. can't listen on (adresse): port (numéro) is already in use by another program** : un autre programme, ou une autre redirection, utilise déjà ce port. Choisissez un autre port, ou arrêtez l'autre programme.
 - "the system or another program keeps port (numéro) for itself" : sous Windows, certaines plages de ports sont réservées par le système. Choisissez un autre port.
-- "only the system may listen on ports below 1024" : sous Linux, les ports inférieurs à 1024 demandent une autorisation. Le message donne la commande exacte pour l'accorder ; sinon, choisissez un port supérieur à 1023.
+- "only the system may listen on ports below 1024" : sous Linux et macOS, les ports inférieurs à 1024 demandent une autorisation. Sous Linux, le message donne la commande exacte pour l'accorder ; sinon, choisissez un port supérieur à 1023.
 - "(adresse) isn't an address of this computer" : l'adresse d'écoute n'appartient pas à cet ordinateur.
 - **Non autorisé. the server won't listen on port (numéro)** : pour une redirection distante, le serveur a refusé, peut-être parce que le port y est déjà utilisé ou que ses réglages l'interdisent.
 - **Non autorisé. your organisation only allows forwards on this computer's own address** : voir **Autoriser les redirections accessibles depuis le réseau** dans [Paramètres de redirection de ports](#settings-port-forwarding).

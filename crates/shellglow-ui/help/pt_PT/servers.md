@@ -31,7 +31,7 @@ Prima **Parar** para o parar. Desligar **Ligar este servidor** também o para.
 
 Nos servidores com palavra-passe, o nome de utilizador é sempre shellglow. O campo da palavra-passe esvazia-se quando o servidor arranca, por isso escreva-a outra vez da próxima vez. Ao fim de dez palavras-passe erradas, um endereço tem de esperar cinco minutos antes de tentar de novo.
 
-No Linux, as portas abaixo de 1024 estão reservadas ao administrador, por isso os servidores que costumam usar uma delas arrancam nesse número mais 8000 (o FTP na 8021, por exemplo), exceto o DHCP.
+No Linux e no macOS, as portas abaixo de 1024 estão reservadas ao administrador, por isso os servidores que costumam usar uma delas arrancam nesse número mais 8000 (o FTP na 8021, por exemplo), exceto o DHCP.
 
 @index: iniciar servidor; parar servidor; Ligar este servidor; porta; clientes; A correr em
 
