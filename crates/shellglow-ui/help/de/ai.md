@@ -56,7 +56,7 @@ Wenn Sie ein Programm verbinden, das bereits verbunden ist, erhält es einen neu
 
 **Jedes Programm erhält einen eigenen Schlüssel und kann so eigene Regeln haben.** Shellglow bewahrt nur einen Fingerabdruck des Schlüssels auf. Ein von Hand eingerichtetes Programm ohne Schlüssel erhält nur die Regeln für **Alle KI-Programme**.
 
-Nur Programme, die unter Ihrem Konto auf diesem Computer laufen, können Shellglow erreichen: Unter Windows und Linux weist das System selbst andere Konten auf demselben Computer ab.
+Nur Programme, die unter Ihrem Konto auf diesem Computer laufen, können Shellglow erreichen: Unter Windows, Linux und macOS weist das System selbst andere Konten auf demselben Computer ab.
 
 Assistenten, die Sie in einem Webbrowser verwenden, verbinden sich auf anderem Weg: siehe [Assistenten im Web](#ai-web).
 

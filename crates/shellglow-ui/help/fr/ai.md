@@ -56,7 +56,7 @@ Connecter un programme déjà connecté lui donne une nouvelle clé. Si vous ann
 
 **Chaque programme reçoit sa propre clé, pour pouvoir avoir ses propres règles.** Shellglow ne conserve qu'une empreinte de la clé. Un programme configuré à la main, sans clé, ne reçoit que les règles faites pour **Tous les programmes d'IA**.
 
-Seuls les programmes exécutés sous votre compte sur cet ordinateur peuvent atteindre Shellglow : sous Windows comme sous Linux, les autres comptes du même ordinateur sont refusés par le système lui-même.
+Seuls les programmes exécutés sous votre compte sur cet ordinateur peuvent atteindre Shellglow : sous Windows, Linux et macOS, les autres comptes du même ordinateur sont refusés par le système lui-même.
 
 Les assistants que vous utilisez dans un navigateur web se connectent autrement : voir [Assistants sur le web](#ai-web).
 

@@ -56,7 +56,7 @@ Connecting a program that is connected already gives it a new key. If you take t
 
 **Each program gets a key of its own, so it can have rules of its own.** Shellglow keeps only a fingerprint of the key. A program set up by hand, without a key, gets only the rules made for **Every AI program**.
 
-Only programs running as you on this computer can reach Shellglow: other accounts on the same computer are turned away by the system itself, on Windows and on Linux.
+Only programs running as you on this computer can reach Shellglow: other accounts on the same computer are turned away by the system itself, on Windows, Linux and macOS.
 
 Assistants you use in a web browser connect another way: see [Assistants on the web](#ai-web).
 

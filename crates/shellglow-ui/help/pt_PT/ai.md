@@ -56,7 +56,7 @@ Ligar um programa que já está ligado dá-lhe uma chave nova. Se anular isso en
 
 **Cada programa recebe uma chave própria, para poder ter regras próprias.** O Shellglow guarda apenas uma impressão digital da chave. Um programa configurado à mão, sem chave, recebe apenas as regras criadas para **Todos os programas de IA**.
 
-Só os programas que correm com a sua conta neste computador conseguem chegar ao Shellglow: no Windows e no Linux, as outras contas do mesmo computador são recusadas pelo próprio sistema.
+Só os programas que correm com a sua conta neste computador conseguem chegar ao Shellglow: no Windows, no Linux e no macOS, as outras contas do mesmo computador são recusadas pelo próprio sistema.
 
 Os assistentes que usa num navegador ligam-se de outra forma: consulte [Assistentes na web](#ai-web).
 
