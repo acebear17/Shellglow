@@ -39,7 +39,7 @@ Funcionam em qualquer sítio da janela principal.
 - **Ctrl+Shift+D**: divide o painel, com o novo à direita.
 - **Ctrl+Shift+E**: divide o painel, com o novo em baixo.
 - **Alt+Shift+Esquerda**, **Direita**, **Cima** e **Baixo**: passam para o painel nessa direção.
-- **Ctrl+Alt+Shift** com uma seta (no Linux, **Ctrl+Shift** com uma seta): redimensiona o painel nessa direção (consulte [Painéis divididos](#terminal-split)).
+- **Ctrl+Alt+Shift** com uma seta (no Linux, **Ctrl+Shift** com uma seta; num Mac, **⇧⌘** com uma seta): redimensiona o painel nessa direção (consulte [Painéis divididos](#terminal-split)).
 - **Ctrl+=** (ou **Ctrl++**): aumenta o texto do terminal.
 - **Ctrl+-**: diminui o texto do terminal (na página Terminais).
 - **Ctrl** e a roda do rato sobre um terminal: aumenta ou diminui o texto.

@@ -39,7 +39,7 @@ Diese funktionieren überall im Hauptfenster.
 - **Strg+Umschalt+D**: teilt den Bereich, mit dem neuen rechts.
 - **Strg+Umschalt+E**: teilt den Bereich, mit dem neuen darunter.
 - **Alt+Umschalt+Pfeil links**, **Pfeil rechts**, **Pfeil oben** und **Pfeil unten**: wechseln zum Bereich in dieser Richtung.
-- **Strg+Alt+Umschalt** mit einer Pfeiltaste (unter Linux **Strg+Umschalt** mit einer Pfeiltaste): ändert die Größe des Bereichs in dieser Richtung (siehe [Geteilte Bereiche](#terminal-split)).
+- **Strg+Alt+Umschalt** mit einer Pfeiltaste (unter Linux **Strg+Umschalt** mit einer Pfeiltaste, auf einem Mac **⇧⌘** mit einer Pfeiltaste): ändert die Größe des Bereichs in dieser Richtung (siehe [Geteilte Bereiche](#terminal-split)).
 - **Strg+=** (oder **Strg+Plus**): vergrößert die Terminalschrift.
 - **Strg+-**: verkleinert die Terminalschrift (auf der Seite Terminals).
 - **Strg** und das Mausrad über einem Terminal: vergrößert oder verkleinert seine Schrift.

@@ -39,7 +39,7 @@ Ces raccourcis fonctionnent partout dans la fenêtre principale.
 - **Ctrl+Maj+D** : divise le volet, le nouveau étant à droite.
 - **Ctrl+Maj+E** : divise le volet, le nouveau étant en dessous.
 - **Alt+Maj+Flèche gauche**, **Flèche droite**, **Flèche haut** et **Flèche bas** : passent au volet situé dans cette direction.
-- **Ctrl+Alt+Maj** avec une touche fléchée (sous Linux, **Ctrl+Maj** avec une touche fléchée) : redimensionne le volet dans cette direction (voir [Volets divisés](#terminal-split)).
+- **Ctrl+Alt+Maj** avec une touche fléchée (sous Linux, **Ctrl+Maj** avec une touche fléchée ; sur un Mac, **⇧⌘** avec une touche fléchée) : redimensionne le volet dans cette direction (voir [Volets divisés](#terminal-split)).
 - **Ctrl+=** (ou **Ctrl++**) : agrandit le texte du terminal.
 - **Ctrl+-** : réduit le texte du terminal (sur la page Terminaux).
 - **Ctrl** et la molette de la souris au-dessus d'un terminal : agrandit ou réduit son texte.

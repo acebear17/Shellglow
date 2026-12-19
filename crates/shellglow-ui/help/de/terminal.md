@@ -64,7 +64,7 @@ Ziehen Sie die Lücke zwischen zwei Bereichen, um ihre Größe zu ändern. Klick
 
 #### Die Größe mit der Tastatur ändern
 
-**Strg+Alt+Umschalt** mit einer Pfeiltaste (unter Linux **Strg+Umschalt** mit einer Pfeiltaste) verschiebt einen Rand des aktuellen Bereichs schrittweise in diese Richtung: den rechten oder unteren Rand, wenn dahinter ein Bereich liegt, sonst den linken oder oberen. Kein Bereich wird zu klein zum Arbeiten, und die Tastatur bleibt, wo sie war. Bei nur einem Bereich gehen diese Tasten an das Programm im Terminal. Auf einem Mac, wo es ⌘-Tasten sind, bewirken sie dann nichts.
+**Strg+Alt+Umschalt** mit einer Pfeiltaste (unter Linux **Strg+Umschalt** mit einer Pfeiltaste, auf einem Mac **⇧⌘** mit einer Pfeiltaste) verschiebt einen Rand des aktuellen Bereichs schrittweise in diese Richtung: den rechten oder unteren Rand, wenn dahinter ein Bereich liegt, sonst den linken oder oberen. Kein Bereich wird zu klein zum Arbeiten, und die Tastatur bleibt, wo sie war. Bei nur einem Bereich gehen diese Tasten an das Programm im Terminal. Auf einem Mac bewirken sie dann nichts.
 
 **Bereich vergrößern**, **Bereich verkleinern** und **Bereiche gleich groß** stehen im Menü der rechten Maustaste und in der Befehlspalette, die auch die vier Richtungen enthält. Keine der drei hat Tasten, bis Sie ihr unter [Einstellungen › Tastenkürzel](#settings-keyboard-shortcuts) welche geben.
 

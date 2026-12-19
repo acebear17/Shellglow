@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Only the latest release gets security fixes. Shellglow updates itself, so the fix reaches you through the normal update.
+Only the latest release gets security fixes. Shellglow offers each update itself (on a Mac it downloads and checks the new disk image, and you drag the app in), so the fix reaches you through the normal update.
 
 ## Reporting a vulnerability
 
