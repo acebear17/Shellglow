@@ -56,9 +56,9 @@ Connecter un programme déjà connecté lui donne une nouvelle clé. Si vous ann
 
 **Chaque programme reçoit sa propre clé, pour pouvoir avoir ses propres règles.** Shellglow ne conserve qu'une empreinte de la clé. Un programme configuré à la main, sans clé, ne reçoit que les règles faites pour **Tous les programmes d'IA**.
 
-Seuls les programmes exécutés sous votre compte sur cet ordinateur peuvent atteindre Shellglow : sous Windows, les autres comptes du même ordinateur sont refusés par le système lui-même.
+Seuls les programmes exécutés sous votre compte sur cet ordinateur peuvent atteindre Shellglow : sous Windows comme sous Linux, les autres comptes du même ordinateur sont refusés par le système lui-même.
 
-Pour les assistants que vous utilisez dans un navigateur web, voir [Assistants sur le web](#ai-web).
+Les assistants que vous utilisez dans un navigateur web se connectent autrement : voir [Assistants sur le web](#ai-web).
 
 @index: connecter un programme d'IA; Ajouter un programme d'IA; Claude Code; Claude Desktop; Cursor; VS Code; Codex; Déconnecter
 
@@ -153,6 +153,6 @@ Les assistants que vous utilisez dans un navigateur web ne peuvent pas atteindre
 3. Si cloudflared est installé, appuyez sur **Ouvrir un tunnel**. La ligne indique alors l'adresse, à ajouter comme connecteur dans votre assistant web. Sinon, dirigez votre propre tunnel vers le port affiché (47821, sauf si vous modifiez **Port pour les assistants sur le web**).
 4. **Copier l'adresse** copie l'adresse à donner à l'assistant.
 
-L'adresse contient une clé qui change à chaque activation : une adresse donnée auparavant cesse donc de fonctionner. Les assistants sur le web passent par les mêmes règles et les mêmes questions que n'importe quel programme. **Désactiver** ferme la porte.
+L'adresse contient une clé qui change à chaque activation : une adresse donnée auparavant cesse donc de fonctionner. Les autres comptes de cet ordinateur peuvent aussi atteindre la porte, mais seulement avec cette clé. Les assistants sur le web passent par les mêmes règles et les mêmes questions que n'importe quel programme. **Désactiver** ferme la porte.
 
 @index: assistants sur le web; assistants web; assistants dans le navigateur; tunnel; cloudflared; Copier l'adresse; connecteur

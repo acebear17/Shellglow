@@ -75,7 +75,7 @@ How terminals look and how copying and pasting behave. See also [Terminals](#ter
 - **Bracketed paste**: marks pasted text so that programs that understand it don't run it as if typed. On by default.
 - **Word delimiters**: the characters that end a word when you double-click to select. By default: space, tab, brackets, quotes, comma, semicolon and the vertical bar.
 - **Show bold text in bright colours**: off by default.
-- **Clipboard access by remote programs**: whether programs in a terminal, or on a remote screen, may use your clipboard. **Off**, **Copy only** (the default) or **Copy and paste**.
+- **Clipboard access by remote programs**: whether programs in a terminal may put text on your clipboard. **Off** or **Copy only** (the default). They can never read it: **Copy and paste** works the same as **Copy only**. Remote desktops have their own clipboard setting.
 - **Clickable links**: makes links in the output clickable. On by default.
 - **Mark tabs with new output**: puts a marker on background tabs with new output. On by default.
 - **Confirm before closing a running session**: asks before closing a tab that is still connected. On by default.
@@ -195,7 +195,7 @@ How SSH connections are made. Most of these are the starting point for every hos
 How RDP and VNC hosts are opened and shown. Most of these are the starting point for every host, and a host can choose differently in its editor. They are used from the next connection on. See also [Remote desktops](#hosts-desktops).
 
 - **Open RDP and VNC in**: **In a Shellglow tab** (the default) uses Shellglow's own client; **The system's program** starts Remote Desktop Connection, FreeRDP or a VNC viewer installed on this computer.
-- **Require encryption**: refuses a remote desktop that is neither encrypted nor reached through SSH. RDP is always encrypted, so this is about VNC. Off by default: an unencrypted VNC connection is opened only after you confirm a warning.
+- **Require encryption**: refuses a remote desktop that is neither encrypted nor reached through SSH. RDP is always encrypted, so this is about VNC. Off by default: an unencrypted VNC screen is shown only after you confirm a warning, but Shellglow has already signed in by then, so where the server asks for a password, someone on the network could work it out.
 - **Require sign-in before the session (NLA)**: refuses RDP servers that only sign in on their own screen, after the session has started. Off by default.
 - **Only certificates this computer trusts**: refuses an RDP server whose certificate the system doesn't trust, instead of asking whether to accept it. Off by default. A changed certificate is never accepted without asking.
 - **Clipboard with remote desktops**: which way copied text may go. **Off** (the default), **To the remote computer**, **From the remote computer** or **Both ways**. Only text is shared, never files or pictures.
@@ -279,7 +279,7 @@ Then one switch per server, all off by default. A server can only be started whi
 How Lua scripts run, and what is kept of their runs. The four limits start at the most Shellglow allows: you can lower them, not raise them. See also [Scripts](#scripts).
 
 - **Allow lasting approvals**: lets you approve one exact version of a script for good, with **Always allow this version**. When off, every run that needs a permission asks. On by default.
-- **Run scripts in a separate process**: runs every script in a process of its own, which Shellglow can end at any time. Scripts you imported run that way whatever this says. Where Shellglow has no such process, scripts then don't run. Off by default.
+- **Run scripts in a separate process**: where Shellglow has its script process (installed beside it), every script already runs in a process of its own, shut in by the system, which Shellglow can end at any time; where the system can't shut it in, scripts don't run. Turned on, scripts don't run where there is no such process; turned off, your own scripts and the ones that come with Shellglow then run inside Shellglow. Scripts you imported only ever run in that process. Off by default.
 - **Longest script run**: how long a script may run, in seconds, before it is stopped. 600 by default, which is ten minutes.
 - **Most memory for a script**: how much memory one script may use, in megabytes. 64 by default.
 - **Most hosts for a script**: how many hosts one run may reach. 100 by default.

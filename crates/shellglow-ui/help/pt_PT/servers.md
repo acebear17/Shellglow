@@ -47,7 +47,7 @@ Ligue-o quando outro computador ou um dispositivo da sua rede precisar de chegar
 
 Desligá-lo outra vez para todos os servidores que estavam à escuta para outros computadores e fecha as portas deles na firewall.
 
-Alguns servidores enviam tudo sem encriptação, incluindo palavras-passe (FTP e Telnet), e o HTTP, o FTP e o TFTP podem ser usados sem palavra-passe. Partilhe-os só em redes em que confia, e só enquanto precisar deles.
+Alguns servidores enviam tudo sem encriptação, incluindo palavras-passe (HTTP, FTP e Telnet), e o HTTP, o FTP e o TFTP podem ser usados sem palavra-passe. Partilhe-os só em redes em que confia, e só enquanto precisar deles.
 
 @index: permitir que outros computadores se liguem; partilhar na rede; acesso pela rede local; acessível; sem encriptação
 

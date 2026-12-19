@@ -84,7 +84,7 @@ Un script peut aussi vous demander quelque chose pendant son exécution : une va
 
 Quoi que vous autorisiez, un script ne voit jamais les mots de passe, les clés ni rien d'autre du coffre. Il ne peut pas lancer de programmes sur cet ordinateur, ne peut pas atteindre les dossiers propres à Shellglow, et n'atteint le réseau que par vos hôtes.
 
-Un script que vous avez importé fait l'objet de la même question, et s'exécute en outre dans un processus à lui, que le système tient à l'écart du reste de cet ordinateur. Sur un système où Shellglow ne dispose pas d'un tel processus, un script importé ne s'exécute pas, et le dit.
+Un script que vous avez importé, ou un script trouvé dans le dossier des scripts, fait l'objet de la même question, et ne s'exécute que dans un processus à lui, que le système tient à l'écart du reste de cet ordinateur. Là où Shellglow dispose de ce processus, vos propres scripts s'y exécutent aussi. Sur un système où Shellglow ne dispose pas d'un tel processus, un script importé ne s'exécute pas, et le dit.
 
 @index: permissions des scripts; autorisations des scripts; autoriser un script; Autoriser une fois; Toujours autoriser cette version; Ne pas autoriser; ce que les scripts peuvent faire; questions d'un script; sécurité des scripts; script importé; mots de passe et scripts
 

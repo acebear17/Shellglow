@@ -75,7 +75,7 @@ O aspeto dos terminais e o comportamento de copiar e colar. Consulte também [Te
 - **Colagem delimitada**: marca o texto colado para que os programas que a entendem não o executem como se fosse escrito. Ligado por predefinição.
 - **Delimitadores de palavras**: os carateres que terminam uma palavra ao selecionar com duplo clique. Por predefinição: espaço, tabulação, parênteses, aspas, vírgula, ponto e vírgula e a barra vertical.
 - **Mostrar texto a negrito em cores vivas**: desligado por predefinição.
-- **Acesso à área de transferência por programas remotos**: se os programas num terminal, ou num ecrã remoto, podem usar a sua área de transferência. **Desligado**, **Só copiar** (o predefinido) ou **Copiar e colar**.
+- **Acesso à área de transferência por programas remotos**: se os programas num terminal podem pôr texto na sua área de transferência. **Desligado** ou **Só copiar** (o predefinido). Nunca a podem ler: **Copiar e colar** funciona como **Só copiar**. Os ambientes de trabalho remotos têm a sua própria definição de área de transferência.
 - **Ligações clicáveis**: torna clicáveis as ligações na saída. Ligado por predefinição.
 - **Marcar separadores com saída nova**: põe uma marca nos separadores em segundo plano com saída nova. Ligado por predefinição.
 - **Confirmar antes de fechar uma sessão em curso**: pergunta antes de fechar um separador ainda ligado. Ligado por predefinição.
@@ -195,7 +195,7 @@ Como são feitas as ligações SSH. A maioria é o ponto de partida para todos o
 Como os servidores RDP e VNC são abertos e mostrados. A maioria é o ponto de partida para todos os servidores, e um servidor pode escolher de outra forma no seu editor. São usadas a partir da ligação seguinte. Consulte também [Ambientes de trabalho remotos](#hosts-desktops).
 
 - **Abrir RDP e VNC em**: **Num separador do Shellglow** (a predefinição) usa o cliente do próprio Shellglow; **O programa do sistema** inicia a Ligação ao Ambiente de Trabalho Remoto, o FreeRDP ou um visualizador VNC instalado neste computador.
-- **Exigir encriptação**: recusa um ambiente de trabalho remoto que não esteja encriptado nem seja alcançado por SSH. O RDP é sempre encriptado, por isso trata-se do VNC. Desligado por predefinição: uma ligação VNC sem encriptação só é aberta depois de confirmar um aviso.
+- **Exigir encriptação**: recusa um ambiente de trabalho remoto que não esteja encriptado nem seja alcançado por SSH. O RDP é sempre encriptado, por isso trata-se do VNC. Desligado por predefinição: um ecrã VNC sem encriptação só é mostrado depois de confirmar um aviso, mas nessa altura o Shellglow já iniciou sessão, por isso, quando o servidor pede uma palavra-passe, alguém na rede poderia descobri-la.
 - **Exigir início de sessão antes da sessão (NLA)**: recusa servidores RDP que só iniciam sessão no seu próprio ecrã, depois de a sessão ter começado. Desligado por predefinição.
 - **Só certificados em que este computador confia**: recusa um servidor RDP cujo certificado o sistema não considera fiável, em vez de perguntar se o aceita. Desligado por predefinição. Um certificado alterado nunca é aceite sem perguntar.
 - **Área de transferência com ambientes de trabalho remotos**: em que sentido o texto copiado pode seguir. **Desligado** (a predefinição), **Para o computador remoto**, **Do computador remoto** ou **Nos dois sentidos**. Só é partilhado texto, nunca ficheiros nem imagens.
@@ -279,7 +279,7 @@ Depois há um interruptor por servidor, todos desligados por predefinição. Um 
 Como os scripts Lua são executados e o que se guarda das suas execuções. Os quatro limites começam no máximo que o Shellglow permite: pode baixá-los, não aumentá-los. Consulte também [Scripts](#scripts).
 
 - **Permitir aprovações permanentes**: permite aprovar de vez uma versão exata de um script, com **Permitir sempre esta versão**. Desligado, todas as execuções que precisam de uma permissão perguntam. Ligado por predefinição.
-- **Executar scripts num processo separado**: executa cada script num processo próprio, que o Shellglow pode terminar a qualquer momento. Os scripts que importou são executados assim, diga esta definição o que disser. Onde o Shellglow não tem um processo assim, os scripts não são então executados. Desligado por predefinição.
+- **Executar scripts num processo separado**: onde o Shellglow tem o seu processo de scripts (instalado ao lado dele), cada script já é executado num processo próprio, isolado pelo sistema, que o Shellglow pode terminar a qualquer momento; onde o sistema não o consegue isolar, os scripts não são executados. Ligado, os scripts não são executados onde não houver esse processo; desligado, os seus próprios scripts e os que vêm com o Shellglow são então executados dentro do Shellglow. Os scripts que importou só são executados nesse processo. Desligado por predefinição.
 - **Duração máxima de um script**: quanto tempo um script pode estar em execução, em segundos, antes de ser parado. 600 por predefinição, ou seja, dez minutos.
 - **Memória máxima por script**: quanta memória um script pode usar, em megabytes. 64 por predefinição.
 - **Máximo de servidores por script**: a quantos servidores pode chegar uma execução. 100 por predefinição.

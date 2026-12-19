@@ -228,6 +228,6 @@ La première fois que vous vous connectez à un serveur, Shellglow demande s'il 
 
 Si la clé d'un serveur diffère de celle que Shellglow a mémorisée, il vous avertit que la clé du serveur a changé (**La clé de**, suivi du nom du serveur, **a changé**), et affiche les deux clés (**Avant :** et **Maintenant :**). **Quelqu'un se fait peut-être passer pour ce serveur, ou il a été réinstallé. Ne continuez que si vous savez pourquoi.** Si vous n'êtes pas sûr, choisissez **Annuler** et adressez-vous à la personne qui s'occupe du serveur.
 
-Votre organisation peut choisir d'accepter les nouveaux serveurs sans demander, ou de refuser tout serveur qui n'est pas déjà connu. Une clé modifiée n'est jamais acceptée en silence.
+Le réglage **Clés d'hôte inconnues** peut accepter les nouveaux serveurs sans demander, ou refuser tout serveur qui n'est pas déjà connu. Une clé modifiée n'est jamais acceptée en silence.
 
 @index: clé du serveur; clé d'hôte; empreinte; Faire confiance; Cette fois seulement; clé modifiée; hôtes connus; known hosts

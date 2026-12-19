@@ -56,9 +56,9 @@ Connecting a program that is connected already gives it a new key. If you take t
 
 **Each program gets a key of its own, so it can have rules of its own.** Shellglow keeps only a fingerprint of the key. A program set up by hand, without a key, gets only the rules made for **Every AI program**.
 
-Only programs running as you on this computer can reach Shellglow: on Windows, other accounts on the same computer are turned away by the system itself.
+Only programs running as you on this computer can reach Shellglow: other accounts on the same computer are turned away by the system itself, on Windows and on Linux.
 
-For assistants you use in a web browser, see [Assistants on the web](#ai-web).
+Assistants you use in a web browser connect another way: see [Assistants on the web](#ai-web).
 
 @index: connect an AI program; Add an AI program; Claude Code; Claude Desktop; Cursor; VS Code; Codex; Disconnect
 
@@ -153,6 +153,6 @@ Assistants you use in a web browser can't reach programs on your computer direct
 3. If cloudflared is installed, press **Open a tunnel**. The line then says the address, to add as a connector in your web assistant. Otherwise, point your own tunnel at the port shown (47821 unless you change **Port for assistants on the web**).
 4. **Copy address** copies the address to give the assistant.
 
-The address holds a key that is new each time this is turned on, so an address given out earlier stops working. Assistants on the web go through the same rules and questions as any program. **Turn off** closes the door.
+The address holds a key that is new each time this is turned on, so an address given out earlier stops working. Other accounts on this computer can reach the door too, but only with that key. Assistants on the web go through the same rules and questions as any program. **Turn off** closes the door.
 
 @index: assistants on the web; web assistants; browser assistants; tunnel; cloudflared; Copy address; connector

@@ -47,7 +47,7 @@ Activez-le quand un autre ordinateur ou un équipement de votre réseau doit att
 
 Le désactiver à nouveau arrête tous les serveurs qui écoutaient pour les autres ordinateurs, et ferme leurs ports dans le pare-feu.
 
-Certains serveurs envoient tout sans chiffrement, mots de passe compris (FTP et Telnet), et HTTP, FTP et TFTP peuvent être utilisés sans mot de passe. Ne les partagez que sur des réseaux de confiance, et seulement le temps nécessaire.
+Certains serveurs envoient tout sans chiffrement, mots de passe compris (HTTP, FTP et Telnet), et HTTP, FTP et TFTP peuvent être utilisés sans mot de passe. Ne les partagez que sur des réseaux de confiance, et seulement le temps nécessaire.
 
 @index: autoriser les autres ordinateurs à se connecter; partager sur le réseau; accès réseau local; LAN; accessible; sans chiffrement
 

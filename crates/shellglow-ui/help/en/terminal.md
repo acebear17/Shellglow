@@ -228,6 +228,6 @@ The first time you connect to a server, Shellglow asks whether to trust it, and 
 
 If a server's key is different from the one Shellglow remembers, it warns you that the server's key has changed (**The key of**, followed by the server's name, **has changed**), and shows both keys (**Was:** and **Now:**). **Someone may be pretending to be this server, or it was reinstalled. Only go on if you know why.** If you aren't sure, choose **Cancel** and ask whoever looks after the server.
 
-Your organisation can choose to accept new servers without asking, or to refuse any server not already known. A changed key is never accepted silently.
+The **Unknown host keys** setting can accept new servers without asking, or refuse any server not already known. A changed key is never accepted silently.
 
 @index: server key; host key; fingerprint; Trust; Only this time; changed key; known hosts
