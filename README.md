@@ -13,6 +13,7 @@
 
 [![Download for Windows][badge-windows]][releases]
 [![Download for Linux][badge-linux]][releases]
+[![Download for macOS][badge-macos]][releases]
 [![CI][badge-ci]][ci]
 [![Licence: GPL-3.0-only][badge-licence]](LICENSE)
 
@@ -114,12 +115,16 @@ Download from the [latest release][releases]. `x64` and `x86_64` are Intel/AMD. 
 | Debian, Ubuntu | the `.deb` | `sudo apt install ./<file>.deb` |
 | Fedora, RHEL | the `.rpm` | `sudo dnf install ./<file>.rpm` |
 | Arch and others | `Shellglow-<version>-<arch>.AppImage` | `chmod +x <file>`, then run it |
+| macOS 13 or later, Apple silicon | `Shellglow-<version>-macos-arm64.dmg` | Drag **Shellglow** onto **Applications** |
+| macOS 13 or later, Intel | `Shellglow-<version>-macos-x86_64.dmg` | Drag **Shellglow** onto **Applications** |
 
 Windows installers are unsigned, so SmartScreen may warn you. Verify the download before running the installer.
 
+The Mac app has no Apple Developer ID and isn't notarized, so the first time you open it you allow it once in **System Settings > Privacy & Security** with **Open Anyway**. [Installing on a Mac](docs/install/macos.md) has the steps, what the keychain asks after each update, and what isn't on macOS yet.
+
 ### Verify a download
 
-Download `SHA256SUMS` and `SHA256SUMS.sig` from the same release into the directory containing your package. Verify the signature with OpenSSL 3 on Linux or in Git Bash on Windows.
+Download `SHA256SUMS` and `SHA256SUMS.sig` from the same release into the directory containing your package. Verify the signature with OpenSSL 3 on Linux or in Git Bash on Windows. On a Mac, use OpenSSL 3 (from Homebrew, for example): the `openssl` macOS includes can't check it.
 
 ```sh
 printf -- '-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAtivY6MEilmd1KNmYGu0ao8IGsrI4KtPRCC6KlyCPfN0=\n-----END PUBLIC KEY-----\n' > shellglow.pem
@@ -133,9 +138,11 @@ Continue only if you see `Signature Verified Successfully`. Then check that your
 sha256sum --ignore-missing -c SHA256SUMS
 ```
 
-The built-in updater performs both checks automatically. For releases after 0.1.0, you can also verify build provenance with `gh attestation verify <file> --repo acebear17/Shellglow`.
+On a Mac, check your disk image with `grep -- '-macos-arm64.dmg' SHA256SUMS | shasum -a 256 -c` (or `-macos-x86_64.dmg`).
 
-To uninstall, open Windows **Settings > Apps > Installed apps**, select **Shellglow**, and choose **Uninstall**.
+The built-in updater performs both checks automatically when it downloads an update. On a Mac it downloads and checks the new disk image too; you then drag the new Shellglow onto **Applications** yourself. For releases after 0.1.0, you can also verify build provenance with `gh attestation verify <file> --repo acebear17/Shellglow`.
+
+To uninstall, open Windows **Settings > Apps > Installed apps**, select **Shellglow**, and choose **Uninstall**. On a Mac, move **Shellglow** from **Applications** to the Bin.
 
 ## Documentation
 
@@ -179,5 +186,6 @@ Shellglow is licensed under the [GNU General Public License v3.0 only](LICENSE).
 [ci]: https://github.com/acebear17/Shellglow/actions/workflows/ci.yml
 [badge-windows]: https://img.shields.io/badge/Download-Windows-0078D4?style=for-the-badge&logo=windows&logoColor=white
 [badge-linux]: https://img.shields.io/badge/Download-Linux-FCC624?style=for-the-badge&logo=linux&logoColor=black
+[badge-macos]: https://img.shields.io/badge/Download-macOS-000000?style=for-the-badge&logo=apple&logoColor=white
 [badge-ci]: https://img.shields.io/github/actions/workflow/status/acebear17/Shellglow/ci.yml?branch=main&style=for-the-badge&label=CI
 [badge-licence]: https://img.shields.io/badge/licence-GPL--3.0--only-blue?style=for-the-badge

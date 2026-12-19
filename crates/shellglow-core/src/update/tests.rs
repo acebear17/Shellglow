@@ -173,6 +173,27 @@ fn a_newer_release_is_offered_with_the_file_for_this_computer() {
 }
 
 #[test]
+fn a_mac_is_offered_the_disk_image_for_its_kind() {
+    let body = format!(
+        r#"{{"tag_name":"v0.2.0","body":"","draft":false,"prerelease":false,"assets":[
+            {{"name":"Shellglow-0.2.0-macos-arm64.dmg","size":12,"browser_download_url":"{FILES}Shellglow-0.2.0-macos-arm64.dmg"}},
+            {{"name":"Shellglow-0.2.0-macos-x86_64.dmg","size":13,"browser_download_url":"{FILES}Shellglow-0.2.0-macos-x86_64.dmg"}},
+            {{"name":"Shellglow-0.2.0-x64.msi","size":11,"browser_download_url":"{FILES}Shellglow-0.2.0-x64.msi"}}]}}"#
+    );
+    for (arch, name) in
+        [("aarch64", "Shellglow-0.2.0-macos-arm64.dmg"), ("x86_64", "Shellglow-0.2.0-macos-x86_64.dmg")]
+    {
+        let (u, _) = updater(Fake::default().answer(LATEST, 200, body.as_bytes()), Install::Mac, arch, None);
+        let offer = runtime().block_on(u.check()).unwrap().unwrap();
+        assert_eq!(offer.file.map(|f| f.name), Some(name.into()), "{arch}");
+    }
+    // A release made before there was a Mac app has nothing for it.
+    let (u, _) =
+        updater(Fake::default().answer(LATEST, 200, &release("v0.2.0", "")), Install::Mac, "aarch64", None);
+    assert_eq!(runtime().block_on(u.check()).unwrap().unwrap().file, None);
+}
+
+#[test]
 fn the_same_an_older_a_test_or_no_release_is_not_offered() {
     for body in [
         release("v0.1.0", ""),
@@ -411,6 +432,13 @@ fn how_this_copy_was_installed_decides_the_installer() {
             Install::find(Path::new(r"C:\Program Files\Shellglow\shellglow.exe"), &none, &no_var),
             Install::Other
         );
+    } else if cfg!(target_os = "macos") {
+        // Wherever the app is, its disk image is what replaces it.
+        for exe in
+            ["/Applications/Shellglow.app/Contents/MacOS/shellglow", "/usr/bin/shellglow", "/tmp/shellglow"]
+        {
+            assert_eq!(Install::find(Path::new(exe), &all, &no_var), Install::Mac, "{exe}");
+        }
     } else {
         let dpkg = |p: &Path| p == Path::new("/var/lib/dpkg/info/shellglow.list");
         let dnf = |p: &Path| p == Path::new("/usr/bin/dnf") || p == Path::new("/var/lib/rpm");
@@ -436,6 +464,7 @@ fn how_this_copy_was_installed_decides_the_installer() {
     assert!(args.iter().any(|a| a == "/usr/bin/zypper"));
     assert_eq!(installer(Install::Deb, file, &none), None, "without pkexec it can't be installed from here");
     assert_eq!(installer(Install::Other, file, &all), None);
+    assert_eq!(installer(Install::Mac, file, &all), None, "the person drags the new app over the old one");
     let (program, args) = installer(Install::Msi, Path::new(r"C:\x.msi"), &none).unwrap();
     assert!(program.ends_with("msiexec.exe"));
     assert_eq!(args.first().map(|a| a.to_string_lossy().into_owned()), Some("/i".into()));

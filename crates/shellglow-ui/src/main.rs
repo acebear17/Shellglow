@@ -926,6 +926,7 @@ fn wire_highlight(a: Highlight<'_>) {
 
 /// Every callback of the window, each a message to the adapter.
 fn wire(a: Api<'_>, win: u32) {
+    a.set_app_menu_shown(keys::APP_MENU);
     macro_rules! on {
         ($($m:ident => |$ui:ident $(, $x:ident)*| $body:expr;)*) => {$(
             // While locked, only what it takes to come back in works.
@@ -952,6 +953,8 @@ fn wire(a: Api<'_>, win: u32) {
         on_ai_kill => |ui| ui.ai_kill();
         // Help is only words: it opens on the lock screen too, at the page about it.
         on_help_open => |ui| ui.help_open();
+        // macOS's app menu: quitting from it asks as the tray does, locked or not.
+        on_app_menu => |ui, what| ui.app_menu(&what);
         // Which terminal has the keyboard is known while locked too, so keys go the right way after.
         on_focus_changed => |ui, id, on| {
             ui.typing_in(&id, on);
@@ -1222,9 +1225,12 @@ fn wire(a: Api<'_>, win: u32) {
     a.on_webdav_plain(|t| shellglow_core::transfer::webdav::is_plain(&t));
     a.on_azure_plain(|t| shellglow_core::transfer::azure::is_plain(&t));
     a.on_mask_of(|t| shellglow_core::tools::subnet::mask_of(&t).unwrap_or_default().into());
-    a.on_key(move |id, text, c, al, s| {
+    a.on_key(move |id, text, c, al, s, me| {
+        let mods = keys::terminal_mods(keys::MAC, c, me);
         let mut used = false;
-        with_ui(|ui| used = ui.is_locked() || ui.within(win, || ui.key(&id, &text, c, al, s)));
+        with_ui(|ui| {
+            used = ui.is_locked() || ui.within(win, || ui.key(&id, &text, mods.ctrl, al, s, mods.command));
+        });
         used
     });
     a.on_content_key(move |id, text, down, repeat, ctrl, alt, shift, meta| {

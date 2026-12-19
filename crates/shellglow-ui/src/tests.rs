@@ -2645,7 +2645,7 @@ fn a_locked_window_does_nothing_until_the_pin_is_typed() {
     a.invoke_palette_search("x".into());
     assert_eq!(a.get_page(), page);
     assert_eq!(ui.state.borrow().tabs.len(), tabs);
-    assert!(a.invoke_key("any".into(), "x".into(), false, false, false), "keys go nowhere");
+    assert!(a.invoke_key("any".into(), "x".into(), false, false, false, false), "keys go nowhere");
     assert!(!a.invoke_shortcut("t".into(), true, false, false, false));
     assert_eq!(ui.state.borrow().tabs.len(), tabs);
     assert_eq!(a.get_lock_mode(), 2, "the PIN is asked for");
@@ -4678,7 +4678,7 @@ fn a_question_coming_as_the_vault_locks_itself_is_dropped_and_quit_is_offered_wi
     assert!(a.get_locked(), "covered by the question's own check");
     assert!(!a.get_prompt_open(), "nothing asked behind the cover");
     // Nor does a key reach a session under it.
-    assert!(ui.key("no-such-pane", "a", false, false, false));
+    assert!(ui.key("no-such-pane", "a", false, false, false, false));
     // Without a tray, the lock screen is the way to leave.
     assert!(ui.tray.borrow().is_none());
     assert!(a.get_lock_quit());
@@ -5000,7 +5000,8 @@ fn the_help_button_opens_help_at_the_page_in_view() {
     assert_eq!(row.title, help.window.get_heading());
     // Named for a screen reader, in the help window itself.
     let named = |label: &str| ElementHandle::find_by_accessible_label(&help.window, label).count();
-    assert!(named("Contents") > 0 && named("Back (Alt+Left Arrow)") == 1);
+    let back = if crate::keys::MAC { "Back (⌥Left Arrow)" } else { "Back (Alt+Left Arrow)" };
+    assert!(named("Contents") > 0 && named(back) == 1, "{back}");
 }
 
 #[test]
@@ -6146,7 +6147,7 @@ impl<'a> Played<'a> {
     }
     /// A key through the window, and the bytes it sent.
     fn key(&mut self, text: &str) -> Vec<u8> {
-        assert!(self.w.ui.key(&self.s.id, text, false, false, false));
+        assert!(self.w.ui.key(&self.s.id, text, false, false, false, false));
         wait_for("bytes", &|| !self.end.rx.is_empty());
         self.sent()
     }
@@ -7095,4 +7096,78 @@ fn clicking_an_inactive_tab_close_button_closes_it() {
     i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(100));
 
     assert_eq!(ui.api().get_tabs().row_count(), 1, "inactive tab should be closed");
+}
+
+/// What reached the "shell" of a linked session since last asked.
+fn sent_to(end: &mut shellglow_core::session::LinkEnd) -> Vec<u8> {
+    let mut got = Vec::new();
+    while let Ok(m) = end.rx.try_recv() {
+        if let shellglow_core::session::ToRemote::Data(d) = m {
+            got.extend_from_slice(&d);
+        }
+    }
+    got
+}
+
+#[test]
+fn command_is_never_typed_into_a_session_and_the_terminal_s_ctrl_makes_control_characters() {
+    let w = world();
+    let ui = &w.ui;
+    let (l, mut end) = shellglow_core::session::link();
+    let s = {
+        let _in = w._rt.enter();
+        ui.core.open_link("t", l, (40, 6))
+    };
+    ui.show_session(&s);
+    // Command on a Mac (any key the app doesn't use there) never reaches the shell, on any system.
+    for k in ["k", "w", "l", "q", "t"] {
+        assert!(!ui.key(&s.id, k, false, false, false, true), "Command+{k} is the app's");
+    }
+    // The terminal's own Ctrl, which is Control on a Mac, still makes ^C for the shell.
+    assert!(ui.key(&s.id, "c", true, false, false, false));
+    wait_for("bytes", &|| !end.rx.is_empty());
+    assert_eq!(sent_to(&mut end), b"\x03");
+    // Option on a Mac types what the layout gives it; elsewhere Alt puts Esc before the key, as xterm does.
+    assert!(ui.key(&s.id, "é", false, true, false, false));
+    wait_for("bytes", &|| !end.rx.is_empty());
+    let want: &[u8] = if crate::keys::MAC { "é".as_bytes() } else { "\x1bé".as_bytes() };
+    assert_eq!(sent_to(&mut end), want);
+}
+
+#[test]
+fn command_c_copies_only_while_copy_keeps_the_keys_it_ships_with() {
+    let w = world();
+    let ui = &w.ui;
+    let (l, _end) = shellglow_core::session::link();
+    let s = {
+        let _in = w._rt.enter();
+        ui.core.open_link("t", l, (40, 6))
+    };
+    ui.show_session(&s);
+    assert!(ui.key(&s.id, "c", false, false, false, true), "Command+C copies, as everywhere on a Mac");
+    let other = shellglow_core::shortcuts::Chord::parse("Ctrl+Shift+B").unwrap();
+    ui.core.change_shortcuts(|k| k.set("terminal.copy", other, false)).unwrap();
+    assert!(!ui.key(&s.id, "c", false, false, false, true), "moved elsewhere, Copy is only where it was put");
+}
+
+#[test]
+fn the_app_menu_leaves_a_sheet_being_typed_in_where_it_is() {
+    let w = world();
+    let ui = &w.ui;
+    press(ui, "New host");
+    let a = ui.api();
+    let page = a.get_page();
+    let mut f = a.get_form();
+    f.password = "typed".into();
+    a.set_form(f);
+    for item in ["settings", "about"] {
+        ui.app_menu(item);
+        assert!(a.get_sheet_open(), "{item} left the sheet open");
+        assert_eq!(a.get_page(), page, "{item} stayed on the page");
+        assert_eq!(a.get_form().password, "typed", "{item} kept what was typed");
+    }
+    // With nothing over the window, Settings goes to its page.
+    ui.close_sheet();
+    ui.app_menu("settings");
+    assert_eq!(a.get_page(), "settings");
 }

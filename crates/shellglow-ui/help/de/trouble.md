@@ -232,6 +232,7 @@ Shellglow bewahrt alles auf diesem Computer auf, in seinem Datenordner (auch Pro
 
 - Windows: **%APPDATA%\Shellglow**
 - Linux: **~/.config/Shellglow** (oder der Ordner Shellglow in **$XDG_CONFIG_HOME**, wenn diese Variable gesetzt ist)
+- macOS: **~/Library/Application Support/Shellglow**
 
 Eine portable Kopie verwendet einen Ordner namens **Shellglow-Data** neben dem Programm, wenn dieser Ordner existiert. Die Umgebungsvariable **SHELLGLOW_PROFILE** oder die Befehlszeilenoption **--profile** verweist Shellglow auf einen anderen Ordner.
 
@@ -246,6 +247,8 @@ Darin:
 - **assets**: Bilder und Hostliste Ihrer Organisation, falls es welche gibt.
 
 Passwörter und Schlüssel werden dort nie im Klartext gespeichert. Sie liegen in der verschlüsselten Tresordatei **vault.sgv**, die immer im Ordner Ihres eigenen Kontos liegt: **%APPDATA%\Shellglow** unter Windows, **~/.local/share/shellglow** unter Linux (oder der Ordner shellglow in **$XDG_DATA_HOME**; ein Ordner außerhalb Ihres Home-Verzeichnisses wird ignoriert). Eine portable Kopie nimmt den Tresor nicht mit.
+
+Unter macOS liegt auch die Tresordatei in **~/Library/Application Support/Shellglow**.
 
 Richtlinien Ihrer Organisation werden an anderer Stelle aufbewahrt (siehe [Richtlinien](#policies)).
 

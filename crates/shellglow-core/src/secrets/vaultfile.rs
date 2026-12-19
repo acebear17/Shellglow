@@ -652,7 +652,9 @@ pub struct VaultFile {
 fn no_locks_here(e: &std::io::Error) -> bool {
     #[cfg(target_os = "linux")]
     const ENOLCK: i32 = 37;
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(target_os = "macos")]
+    const ENOLCK: i32 = 77;
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
     const ENOLCK: i32 = -1;
     e.kind() == std::io::ErrorKind::Unsupported || e.raw_os_error() == Some(ENOLCK)
 }

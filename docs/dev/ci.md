@@ -7,6 +7,7 @@ This page is for whoever changes a workflow or has to read a failed one. `CONTRI
 | `ci.yml` | each pull request, each merge to `main`, by hand | everything a change must pass |
 | `scheduled.yml` | each night, each Saturday, by hand | what takes too long or varies too much for a pull request |
 | `packages.yml` | called by the two beside it | builds, installs and starts every package |
+| `macos.yml` | called by `packages.yml`; a pull request that changes `packaging/macos/`, `.cargo/config.toml` or this workflow; by hand | builds the Mac app on Apple silicon and Intel, makes and checks a disk image of each, and checks each again on the newest macOS |
 | `release.yml` | a release tag; by hand as a trial | calls `packages.yml`, then signs and publishes |
 | `ci-images.yml` | each Monday, and when its recipe changes | the Linux images the tests run in |
 | `scorecard.yml` | each merge to `main`, each Tuesday, when a branch rule changes, by hand | OpenSSF Scorecard: its findings go to the Security tab's code scanning (category `scorecard`), its score to scorecard.dev. Only reports |
@@ -24,7 +25,8 @@ This page is for whoever changes a workflow or has to read a failed one. `CONTRI
 | **`commits`** | a missing sign-off or a title that isn't a Conventional Commit | `git commit -s` |
 | `binding` | the vault's binding with the real systemd-creds or keyring | `sh tests/linux-binding/run.sh <program>` |
 | `… performance` | a budget of ADR 0004 #1: more than 5 % worse than the commit it starts from, or a start of 300 ms | see `benches/README.md` |
-| `macos … (not required)` | never stops a merge: macOS isn't supported yet. It shows whether the build and the tests pass on Apple silicon and Intel Macs | in CI only |
+| `macos … (not required)` | never stops a merge. It shows whether the build and the tests pass on Apple silicon and Intel Macs | in CI only |
+| `build …`, `check … on macos-26…` (`macos.yml`) | the app, its disk image, signature, Info.plist, icon, architecture, oldest macOS, libraries, or a start and quit through Launch Services; or the keychain binding on a keychain made for the run | `packaging/macos/` on a Mac: `bundle.sh`, `dmg.sh`, then `check.sh` |
 | `quality` | a mistake in a workflow or script, a crate boundary an ADR decided, a missing licence line, a `Cargo.lock` that doesn't match | `bash scripts/quality/lint.sh`, `python3 scripts/quality/architecture.py` |
 
 **Advisory**: on a run's summary page, never as a comment, and never failing a check by what it finds: coverage (the `coverage` job), changed dependencies (`quality`), and the programs' size (`… performance`). `coverage` does fail when a test fails or the measurement is incomplete.

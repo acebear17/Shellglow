@@ -664,24 +664,33 @@ impl<T: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send> Duplex for 
 
 type Shared = Arc<tokio::sync::Mutex<Box<dyn Duplex>>>;
 
+/// The name of the socket KeePassXC listens on for browsers and for Shellglow.
+const BROWSER_SERVER: &str = "org.keepassxc.KeePassXC.BrowserServer";
+
 /// Where KeePassXC listens for this account, newest place first (KeePassXC 2.7.2 moved it on Linux).
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macos")))]
 fn places() -> Vec<std::path::PathBuf> {
     let user = std::env::var("USER").ok();
     places_from(dirs::runtime_dir(), dirs::home_dir(), user.as_deref())
 }
 
+/// On macOS KeePassXC listens in the account's own temporary folder (`$TMPDIR`).
+#[cfg(target_os = "macos")]
+fn places() -> Vec<std::path::PathBuf> {
+    vec![std::env::temp_dir().join(BROWSER_SERVER)]
+}
+
 /// Where KeePassXC listens, given the runtime folder, the home folder and the user's name. Without a runtime
 /// folder KeePassXC (through Qt) uses `/tmp/runtime-<user>`, and older versions `/tmp` itself: a socket there
 /// is spoken to only when its other end runs as this account.
-#[cfg_attr(not(unix), allow(dead_code))]
+#[cfg_attr(not(all(unix, not(target_os = "macos"))), allow(dead_code))]
 fn places_from(
     runtime: Option<std::path::PathBuf>,
     home: Option<std::path::PathBuf>,
     user: Option<&str>,
 ) -> Vec<std::path::PathBuf> {
     use std::path::PathBuf;
-    const NAME: &str = "org.keepassxc.KeePassXC.BrowserServer";
+    const NAME: &str = BROWSER_SERVER;
     let mut all = Vec::new();
     if let Some(run) = runtime {
         all.push(run.join("app").join("org.keepassxc.KeePassXC").join(NAME));
@@ -717,7 +726,7 @@ async fn reach() -> Result<Box<dyn Duplex>> {
 #[cfg(windows)]
 async fn reach() -> Result<Box<dyn Duplex>> {
     let user = std::env::var("USERNAME").map_err(|_| closed())?;
-    let name = format!(r"\\.\pipe\org.keepassxc.KeePassXC.BrowserServer_{user}");
+    let name = format!(r"\\.\pipe\{BROWSER_SERVER}_{user}");
     let pipe = tokio::net::windows::named_pipe::ClientOptions::new().open(&name).map_err(|_| closed())?;
     // Only a KeePassXC of this account: a pipe another account made first under this name is never spoken to.
     match shellglow_osbind::pipe_server_is_mine(&pipe) {

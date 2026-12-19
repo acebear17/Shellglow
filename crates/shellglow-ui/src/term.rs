@@ -2168,7 +2168,17 @@ impl Ui {
         all.into_iter().filter(|p| p == id || st.views.get(p).is_some_and(|v| v.chosen)).collect()
     }
 
-    pub fn key(self: &Rc<Self>, id: &str, text: &str, ctrl: bool, alt: bool, shift: bool) -> bool {
+    /// A key typed into a terminal pane. `ctrl` is the terminal's Ctrl; `command` is Command on a Mac, which is the
+    /// app's and never reaches the session (`keys::terminal_mods`).
+    pub fn key(
+        self: &Rc<Self>,
+        id: &str,
+        text: &str,
+        ctrl: bool,
+        alt: bool,
+        shift: bool,
+        command: bool,
+    ) -> bool {
         self.typed_at.set(Some(std::time::Instant::now()));
         // Locked (perhaps by this very key, after a long time away): nothing reaches a session under the cover.
         if self.is_locked() {
@@ -2216,9 +2226,11 @@ impl Ui {
                 return true;
             }
         }
-        // The terminal's own shortcuts (ADR 0033): copy, paste, suggestions, scrolling.
+        // The terminal's own shortcuts (ADR 0033): copy, paste, suggestions, scrolling. On a Mac they are Command
+        // ones, as the app's are; elsewhere Ctrl ones.
         let keys = self.core.shortcuts();
-        if let Some(act) = crate::keys::chord_of(text, ctrl, alt, shift, false)
+        let shortcut_ctrl = if crate::keys::MAC { command } else { ctrl };
+        if let Some(act) = crate::keys::chord_of(text, shortcut_ctrl, alt, shift, false)
             .and_then(|c| crate::keys::terminal_action(&keys, c))
         {
             match act.id {
@@ -2241,7 +2253,28 @@ impl Ui {
             }
             return true;
         }
+        // Command on a Mac: Command+C copies and Command+V pastes, as everywhere there, while copying and pasting
+        // keep the keys they start with (a person who changed or removed them gets what they chose). Any other
+        // Command key is the app's or Assist's, and nothing of it is typed into the session.
+        let as_shipped = |id: &str| !keys.changed(id) && !keys.managed(id);
+        if command && !alt && !shift {
+            // With Caps Lock on, the key says "C".
+            match text.to_ascii_lowercase().as_str() {
+                "c" if as_shipped("terminal.copy") => {
+                    self.term_action("copy");
+                    return true;
+                }
+                "v" if as_shipped("terminal.paste") => {
+                    self.term_action("paste");
+                    return true;
+                }
+                _ => {}
+            }
+        }
         if matches!(s.state(), LiveState::Ended(_)) {
+            if command {
+                return false;
+            }
             if is(K::Return) && s.host.is_some() {
                 self.reconnect(id);
             }
@@ -2283,17 +2316,37 @@ impl Ui {
         } else {
             Key::Text(text.into())
         };
-        // AltGr arrives as Ctrl+Alt with the finished character.
-        let altgr = ctrl
+        // AltGr arrives as Ctrl+Alt with the finished character. A Mac has no AltGr: there Control+Option is what
+        // it says.
+        let altgr = !crate::keys::MAC
+            && ctrl
             && alt
             && matches!(&key, Key::Text(t) if !t.chars().all(|c| c.is_ascii_alphanumeric() || c.is_control()));
         let shift = shift || is(K::Backtab);
-        let mods = Mods { shift, alt: alt && !altgr, ctrl: ctrl && !altgr };
-        // Assist takes only its own keys, and only while a suggestion or remark shows; the rest pass untouched.
-        if self.core.assist_key(id, &key, mods) == shellglow_core::assist::KeyOutcome::Taken {
+        // Option on a Mac types what the keyboard layout gives it (é, @, |), as Terminal does unless told to use it
+        // as Meta; with the other keys (arrows, Delete) it still goes along as Alt.
+        let option_types = crate::keys::MAC && matches!(&key, Key::Text(_));
+        let mods = Mods { shift, alt: alt && !altgr && !option_types, ctrl: ctrl && !altgr };
+        // Assist takes only its own keys, and only while a suggestion or remark shows; the rest pass untouched. On a
+        // Mac its keys are Command ones, as the app's are and as the shortcuts page writes them (⌘→). A Command key
+        // that isn't Assist's goes nowhere, so the suggestion stays; Control goes to the terminal, never to Assist.
+        use shellglow_core::assist::KeyOutcome;
+        let taken = match (crate::keys::MAC, command, ctrl) {
+            (true, true, false) => self.core.assist_shortcut(id, &key, Mods { ctrl: true, ..mods }),
+            (true, true, true) => KeyOutcome::Pass,
+            (true, false, true) => {
+                self.core.assist_typed(id, &key, mods);
+                KeyOutcome::Pass
+            }
+            _ => self.core.assist_key(id, &key, mods),
+        } == KeyOutcome::Taken;
+        if taken {
             self.blink.set(true);
             self.paint(id);
             return true;
+        }
+        if command {
+            return false;
         }
         if key == Key::Enter && !ctrl && !alt {
             self.core.remember_command(id);

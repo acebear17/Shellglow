@@ -93,6 +93,8 @@ Also check that:
 - new words are in `i18n/shellglow-ui.pot` (CI regenerates it with `slint-tr-extractor` and fails if it differs);
 - a change to what the app does is described in the manual under `crates/shellglow-ui/help/`.
 
+To make the Mac app on a Mac, after `cargo build --locked --release`: `cargo install --locked resvg@0.49.0` once, then `sh packaging/macos/bundle.sh`, `sh packaging/macos/dmg.sh`, and `sh packaging/macos/check.sh dist/Shellglow-<version>-macos-<arch>.dmg <arch>`. `check.sh` asks Shellglow to quit by its name, so it refuses to run while another Shellglow is open. The vault belongs to the account, not to a profile, so it also refuses to run in an account that has one: run it in another account or a virtual Mac. `macos.yml` does the same in CI.
+
 The budgets matter when a change can affect speed or memory. What each kind of change needs is in [the engineering standards](docs/dev/engineering-standards.md#2-definition-of-done).
 
 ## Translations
@@ -131,7 +133,7 @@ Then:
 
 Releases are tagged `v` plus a [SemVer](https://semver.org/) version, such as `v0.1.0`. Only the maintainer creates release tags: annotated, from `main`, after the merge. Tags matching `v*` are protected and can't be moved or deleted. Pushing a tag starts the release workflow, which builds and publishes the installers. It refuses to build unless the tag is annotated, points at a commit on `main`, names the same version as `Cargo.toml` and `packaging/arch/PKGBUILD`, and is newer by SemVer precedence than every release already published (`scripts/check-release-version.sh`), so a version is never released twice and never goes backwards. A pre-release such as `v0.2.0-rc.1` is published as a pre-release, and the app's updater never offers it.
 
-Each release has, for Windows on x64 and ARM64, an installer for everyone, an installer for one person and a portable zip; for Linux on x86_64 and ARM64, a `.deb`, an `.rpm` and an AppImage, plus the Arch recipe; the Group Policy templates, the winget manifests, a software bill of materials per platform, and `SHA256SUMS` with its signature.
+Each release has, for Windows on x64 and ARM64, an installer for everyone, an installer for one person and a portable zip; for Linux on x86_64 and ARM64, a `.deb`, an `.rpm` and an AppImage, plus the Arch recipe; for macOS on Apple silicon and Intel, a disk image each, signed ad hoc (ADR 0067); the Group Policy templates, the winget manifests, a software bill of materials per platform, and `SHA256SUMS` with its signature.
 
 Because a release tag can't be moved or deleted, a release that fails spends its version number. Before tagging, start the release workflow by hand on `main` (Actions, **release**, **Run workflow**): it builds and checks every file the same way, signs the list with the release key and checks the signature as the app would, and publishes nothing. The files can be downloaded from the run.
 

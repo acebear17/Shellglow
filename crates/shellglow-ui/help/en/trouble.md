@@ -232,6 +232,7 @@ Shellglow keeps everything on this computer, in its data folder (also called the
 
 - Windows: **%APPDATA%\Shellglow**
 - Linux: **~/.config/Shellglow** (or the Shellglow folder in **$XDG_CONFIG_HOME** when it is set)
+- macOS: **~/Library/Application Support/Shellglow**
 
 A portable copy uses a folder called **Shellglow-Data** next to the program, when that folder exists. The environment variable **SHELLGLOW_PROFILE**, or the command-line option **--profile**, points Shellglow at another folder.
 
@@ -246,6 +247,8 @@ Inside it:
 - **assets**: your organisation's pictures and host list, if it has any.
 
 Passwords and keys are never stored there in plain text. They are in the encrypted vault file, **vault.sgv**, which is always in your own account's folder: **%APPDATA%\Shellglow** on Windows, **~/.local/share/shellglow** on Linux (or the shellglow folder in **$XDG_DATA_HOME**; one outside your home folder is ignored). A portable copy doesn't carry the vault.
+
+On macOS, the vault file is in **~/Library/Application Support/Shellglow** too.
 
 Policies set by your organisation are kept elsewhere (see [Policies](#policies)).
 

@@ -224,6 +224,24 @@ async fn with_bracketed_paste_on_it_is_taken_as_a_paste_and_one_word_at_a_time()
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_dropped_key_leaves_the_suggestion_and_a_typed_one_ends_it() {
+    let mut w = world().await;
+    w.fake.answer(|a| Ok(Reply::Text(if a.kind == Kind::Complete { "tus".into() } else { "OK".into() })));
+    w.show(PROMPT).await;
+    w.type_text("git sta").await;
+    assert_eq!(w.wait_ghost().await, "tus");
+    // A key that is not Assist's and that the window drops (Command-L on a Mac): the suggestion stays.
+    let l = Key::Text("l".into());
+    assert_eq!(w.core.assist_shortcut(&w.live.id, &l, Mods { ctrl: true, ..PLAIN }), KeyOutcome::Pass);
+    assert_eq!(w.ghost().as_deref(), Some("tus"));
+    // A key that goes to the terminal without being Assist's (Control-Right on a Mac) ends it, though plain Right
+    // would have taken it.
+    w.core.assist_typed(&w.live.id, &Key::Right, Mods { ctrl: true, ..PLAIN });
+    assert_eq!(w.ghost(), None);
+    assert!(w.drain().is_empty(), "nothing of Assist's was sent");
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn every_key_passes_untouched_while_nothing_shows() {
     let mut w = world().await;
     w.show(PROMPT).await;

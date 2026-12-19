@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! A notification of the system when an AI program is waiting and Shellglow isn't in front (ADR 0016). It only
 //! points at the question: pressing it brings Shellglow forward, and the question is answered there, never from
-//! the notification. Windows shows them at the lower right; on Linux, the desktop decides.
+//! the notification. Windows shows them at the lower right; on Linux, the desktop decides; macOS shows them in
+//! its Notification Centre.
 
 use crate::with_ui;
 use notify_rust::{Notification, NotificationResponse};
@@ -23,7 +24,14 @@ pub fn register(profile: &std::path::Path) {
         let _ = key.set_value("IconUri", &icon.to_string_lossy().into_owned());
     }
 }
-#[cfg(not(windows))]
+/// Notifications are sent in the app's name, with its icon: its bundle's identifier, as in
+/// `packaging/macos/Info.plist`. Started outside the app (`cargo run`), macOS knows no app by it and they stay
+/// as they were.
+#[cfg(target_os = "macos")]
+pub fn register(_profile: &std::path::Path) {
+    let _ = notify_rust::set_application("io.github.acebear17.Shellglow");
+}
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn register(_profile: &std::path::Path) {}
 
 #[cfg(windows)]

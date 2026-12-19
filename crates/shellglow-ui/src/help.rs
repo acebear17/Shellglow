@@ -693,6 +693,9 @@ impl Viewer {
         w.on_back(on(Viewer::back));
         w.on_forward(on(Viewer::forward));
         w.on_close(on(Viewer::close));
+        // macOS: the app menu is the main window's, whichever window has it.
+        w.set_app_menu_shown(crate::keys::APP_MENU);
+        w.on_app_menu(|what| crate::ui::with_ui(|ui| ui.app_menu(&what)));
         let m = me.clone();
         w.on_open(move |page| {
             if let Some(v) = m.upgrade() {

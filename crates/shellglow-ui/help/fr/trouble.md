@@ -232,6 +232,7 @@ Shellglow conserve tout sur cet ordinateur, dans son dossier de données (aussi 
 
 - Windows : **%APPDATA%\Shellglow**
 - Linux : **~/.config/Shellglow** (ou le dossier Shellglow dans **$XDG_CONFIG_HOME** quand cette variable est définie)
+- macOS : **~/Library/Application Support/Shellglow**
 
 Une copie portable utilise un dossier nommé **Shellglow-Data** à côté du programme, quand ce dossier existe. La variable d'environnement **SHELLGLOW_PROFILE**, ou l'option de ligne de commande **--profile**, indique à Shellglow un autre dossier.
 
@@ -246,6 +247,8 @@ Une copie portable utilise un dossier nommé **Shellglow-Data** à côté du pro
 - **assets** : les images et la liste d'hôtes de votre organisation, si elle en a.
 
 Les mots de passe et les clés n'y sont jamais stockés en clair. Ils se trouvent dans le fichier chiffré du coffre, **vault.sgv**, qui est toujours dans le dossier de votre propre compte : **%APPDATA%\Shellglow** sous Windows, **~/.local/share/shellglow** sous Linux (ou le dossier shellglow dans **$XDG_DATA_HOME** ; un dossier situé hors de votre dossier personnel est ignoré). Une copie portable n'emporte pas le coffre.
+
+Sous macOS, le fichier du coffre est lui aussi dans **~/Library/Application Support/Shellglow**.
 
 Les stratégies définies par votre organisation sont conservées ailleurs (voir [Stratégies](#policies)).
 

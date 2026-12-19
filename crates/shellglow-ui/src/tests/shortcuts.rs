@@ -6,7 +6,7 @@ use super::{World, labelled, press, world};
 use crate::Keys;
 use crate::ui::Ui;
 use i_slint_backend_testing::{AccessibleRole, ElementHandle};
-use shellglow_core::shortcuts::SETTING;
+use shellglow_core::shortcuts::{Chord, SETTING};
 use slint::platform::{Key, WindowEvent as E};
 use slint::{ComponentHandle, Model};
 use std::rc::Rc;
@@ -49,6 +49,11 @@ fn kept(ui: &Ui) -> Option<String> {
         )),
         other => Some(format!("{other:?}")),
     }
+}
+
+/// Keys as the page writes them on this system: `Ctrl+T`, or `⌘T` on a Mac.
+fn written(ui: &Ui, keys: &str) -> String {
+    ui.keys_text(Chord::parse(keys))
 }
 
 fn row(ui: &Ui, id: &str) -> crate::ShortcutRow {
@@ -213,9 +218,9 @@ fn l_escape_ends_a_recording_and_nothing_is_kept() {
     recording(&w, "New tab", "tabs.new");
     // What is pressed shows at once and is said; nothing is kept yet.
     keys(ui, &[Key::Control], "j");
-    assert_eq!(ui.api().get_recorded(), "Ctrl+J");
+    assert_eq!(ui.api().get_recorded(), written(ui, "Ctrl+J"));
     assert_eq!(ui.api().get_record_state(), 1);
-    assert!(ui.api().get_record_note().contains("Ctrl+J"));
+    assert!(ui.api().get_record_note().contains(&written(ui, "Ctrl+J")));
     let note = labelled(ui, ui.api().get_record_note().as_str());
     assert!(note.iter().any(|n| n.accessible_live_region().is_some()), "a screen reader hears it");
     assert_eq!(kept(ui), None);
@@ -233,7 +238,7 @@ fn l_escape_ends_a_recording_and_nothing_is_kept() {
     // Ctrl alone is shown as held, and waits for the key.
     recording(&w, "New tab", "tabs.new");
     w.ui.app.window().dispatch_event(E::KeyPressed { text: Key::Control.into() });
-    assert_eq!(ui.api().get_recorded(), "Ctrl+…");
+    assert_eq!(ui.api().get_recorded(), if crate::keys::MAC { "⌘…" } else { "Ctrl+…" });
     assert!(ui.api().get_record_listening());
     w.ui.app.window().dispatch_event(E::KeyReleased { text: Key::Control.into() });
     keys(ui, &[], &esc());
@@ -258,7 +263,7 @@ fn g_j_a_conflict_names_its_owner_replace_unbinds_it_and_resets_bring_defaults_b
     keys(ui, &[Key::Control], "t");
     assert_eq!(ui.api().get_record_state(), 2);
     let note = ui.api().get_record_note().to_string();
-    assert!(note.contains("New tab") && note.contains("Ctrl+T"), "{note}");
+    assert!(note.contains("New tab") && note.contains(&written(ui, "Ctrl+T")), "{note}");
     assert_eq!(kept(ui), None, "nothing until Replace");
     press(ui, "Replace");
     assert_eq!(ui.api().get_recording(), "");
@@ -269,9 +274,9 @@ fn g_j_a_conflict_names_its_owner_replace_unbinds_it_and_resets_bring_defaults_b
     assert!(saved.contains("hosts.new=Ctrl+T") && saved.contains("tabs.new="), "{saved}");
     assert!(!saved.contains("tabs.local"), "{saved}");
     // The rows say so, and the hints follow at once.
-    assert_eq!(row(ui, "hosts.new").keys, "Ctrl+T");
+    assert_eq!(row(ui, "hosts.new").keys, written(ui, "Ctrl+T"));
     assert!(row(ui, "tabs.new").changed);
-    assert!(row(ui, "tabs.new").state.contains("Ctrl+T"), "says its default");
+    assert!(row(ui, "tabs.new").state.contains(&written(ui, "Ctrl+T")), "says its default");
     // And the key does what it now belongs to.
     ui.go("hosts");
     assert!(ui.shortcut("t", true, false, false, false));
@@ -313,7 +318,11 @@ fn k_keys_terminal_programs_use_are_warned_about_before_saving() {
     recording(&w, "Find", "terminal.find");
     keys(ui, &[Key::Control], "r");
     assert_eq!(ui.api().get_record_state(), 1);
-    assert!(ui.api().get_record_note().contains("Programs in the terminal use these keys"));
+    // On a Mac this is Command-R, which programs in the terminal never get: no warning there.
+    assert_eq!(
+        ui.api().get_record_note().contains("Programs in the terminal use these keys"),
+        !crate::keys::MAC
+    );
     press(ui, "Save");
     assert_eq!(now(ui, "terminal.find").as_deref(), Some("Ctrl+R"));
     // Keys they don't use come without the warning.
@@ -331,7 +340,8 @@ fn the_page_finds_actions_by_their_words_or_keys_and_says_who_manages_them() {
     let shown = |ui: &Ui| -> Vec<String> {
         ui.api().get_shortcut_rows().iter().filter(|r| !r.heading).map(|r| r.id.to_string()).collect()
     };
-    ui.api().set_shortcut_filter("ctrl+shift+f".into());
+    // The keys as the page writes them, in small letters.
+    ui.api().set_shortcut_filter(written(ui, "Ctrl+Shift+F").to_lowercase().into());
     ui.show_shortcuts();
     assert_eq!(shown(ui), ["terminal.find"]);
     ui.api().set_shortcut_filter("palette".into());
@@ -344,7 +354,7 @@ fn the_page_finds_actions_by_their_words_or_keys_and_says_who_manages_them() {
     assert!(rows.row_data(0).unwrap().heading);
     assert_eq!(rows.row_data(0).unwrap().title, "App");
     // Ctrl+K is listed and can be changed.
-    assert_eq!(row(ui, "app.palette").keys, "Ctrl+K");
+    assert_eq!(row(ui, "app.palette").keys, written(ui, "Ctrl+K"));
     assert!(!row(ui, "app.palette").managed);
 }
 

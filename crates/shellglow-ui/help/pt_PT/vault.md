@@ -6,12 +6,15 @@ O cofre é um único ficheiro, guardado na pasta de dados da sua própria conta:
 
 - No Windows: **%APPDATA%\Shellglow\vault.sgv**.
 - No Linux: **~/.local/share/shellglow/vault.sgv** (ou a pasta shellglow em **$XDG_DATA_HOME**, quando é uma pasta dentro da sua pasta pessoal).
+- No macOS: **~/Library/Application Support/Shellglow/vault.sgv**.
 
 Não há forma de apontar o Shellglow para outro ficheiro de cofre, e uma cópia portátil do Shellglow guarda a seu lado apenas as definições, nunca os seus segredos.
 
 #### Ligado à sua conta
 
 O cofre está ligado à conta com que iniciou sessão no computador. Parte daquilo que o abre é guardada pelo sistema só para a sua conta (no Windows pelo próprio Windows; no Linux pelo systemd ou pelo seu porta-chaves: GNOME Keyring, KWallet ou KeePassXC). Assim, uma cópia do ficheiro levada para outra conta ou outro computador não abre só com a palavra-passe mestra, e o Shellglow nunca pede a palavra-passe de um cofre que pertença a outra pessoa.
+
+No macOS, essa parte é um item chamado **Shellglow vault binding** no seu porta-chaves de sessão. Depois de cada atualização do Shellglow, o macOS pede uma vez a sua palavra-passe de início de sessão antes de o Shellglow o poder ler: escreva-a e escolha **Permitir sempre**. Se escolher **Recusar**, o cofre fica fechado; saia do Shellglow e volte a abri-lo para voltar a ser perguntado.
 
 Isto também significa que copiar o ficheiro do cofre não é, por si só, uma cópia de segurança. Guarde também o [código de recuperação](#vault-recovery) num local seguro.
 
@@ -162,6 +165,7 @@ O Shellglow verifica o cofre antes de pedir o que quer que seja. Quando algo est
 - **Não é possível ler o ficheiro do cofre**: foi alterado ou danificado. São oferecidas as mesmas duas escolhas.
 - **Este cofre foi criado por um Shellglow mais recente**: atualize o Shellglow para o abrir.
 - **Não foi possível verificar o cofre**: no Linux, o seu porta-chaves pode ainda estar bloqueado; no Windows, o sistema não conseguiu responder naquele momento. Desbloqueie o porta-chaves e depois escreva a palavra-passe mestra ou prima **Tentar de novo** em **Definições**, **Cofre**.
+- No macOS, a mesma mensagem pode significar que o porta-chaves de sessão não deixou o Shellglow entrar, por exemplo depois de **Recusar**: saia do Shellglow, volte a abri-lo e escolha **Permitir sempre** quando o macOS perguntar. Em qualquer sistema, pode também significar que o ficheiro do cofre não pôde ser lido, por exemplo porque o disco onde está deu um erro; nesse caso voltar a abrir não ajuda, por isso verifique esse disco.
 - **O ficheiro do cofre desapareceu.** enquanto o Shellglow estava bloqueado: volte a pô-lo no lugar e depois escreva a palavra-passe mestra, ou use o código de recuperação.
 
 Se o problema persistir, consulte [Resolução de problemas](#trouble).

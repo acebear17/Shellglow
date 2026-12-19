@@ -17,6 +17,9 @@ const SCRIPTS: &[&str] = &[
     "bat", "cmd", "ps1", "psm1", "psd1", "ps1xml", "vbs", "vbe", "js", "jse", "mjs", "ws", "wsf", "wsh",
     "reg", "inf", "sct", "wsc", "py", "pyw", "pl", "rb", "sh", "csh", "ksh", "zsh", "bash", "fish", "php",
     "hta", "desktop", "command", "lua", "tcl", "r", "ahk", "au3", "rdp", "theme",
+    // macOS: Terminal runs .tool like .command, and a .terminal file can hold a command to run; the location
+    // files open what they point to.
+    "tool", "terminal", "webloc", "inetloc", "fileloc",
     // Web pages run their scripts in a browser, outside its protections for sites.
     "html", "htm", "xhtml", "xht", "shtml", "svg", "mht", "mhtml",
 ];
@@ -81,9 +84,15 @@ const PROGRAMS: &[&str] = &[
     "workflow",
     "app",
     "pkg",
+    "mpkg",
     "dmg",
     "osx",
     "action",
+    "prefpane",
+    "kext",
+    "saver",
+    "bundle",
+    "plugin",
     // Office files that carry macros, and Access, OneNote and query files that run or fetch on opening.
     "docm",
     "dotm",
@@ -184,10 +193,20 @@ mod tests {
 
     #[test]
     fn nothing_runs_by_being_opened() {
-        for p in ["a.exe", "a.EXE", "a.exe. ", "x.pyz", "y.lnk", "a.txt:evil.exe", "b.appinstaller"] {
+        for p in [
+            "a.exe",
+            "a.EXE",
+            "a.exe. ",
+            "x.pyz",
+            "y.lnk",
+            "a.txt:evil.exe",
+            "b.appinstaller",
+            "c.prefpane",
+            "d.mpkg",
+        ] {
             assert!(how(Path::new(p)).is_err(), "{p}");
         }
-        for p in ["a.js", "run.BAT", "x.desktop", "a.ps1"] {
+        for p in ["a.js", "run.BAT", "x.desktop", "a.ps1", "a.terminal", "b.tool", "c.webloc", "d.inetloc"] {
             assert_eq!(how(Path::new(p)).unwrap(), How::Edit, "{p}");
         }
         for p in ["notes.txt", "picture.png", "nginx.conf", "Makefile", ".bashrc", "report.docx", "data.xlsx"]
