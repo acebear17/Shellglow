@@ -11,10 +11,12 @@
 
 <div align="center">
 
+[![Latest release][badge-release]][releases]
 [![Download for Windows][badge-windows]][releases]
 [![Download for Linux][badge-linux]][releases]
-[![CI][badge-ci]][ci]
+
 [![Licence: GPL-3.0-only][badge-licence]](LICENSE)
+[![CI][badge-ci]][ci]
 
 </div>
 
@@ -181,3 +183,4 @@ Shellglow is licensed under the [GNU General Public License v3.0 only](LICENSE).
 [badge-linux]: https://img.shields.io/badge/Download-Linux-FCC624?style=for-the-badge&logo=linux&logoColor=black
 [badge-ci]: https://img.shields.io/github/actions/workflow/status/acebear17/Shellglow/ci.yml?branch=main&style=for-the-badge&label=CI
 [badge-licence]: https://img.shields.io/badge/licence-GPL--3.0--only-blue?style=for-the-badge
+[badge-release]: https://img.shields.io/github/v/release/acebear17/Shellglow?style=for-the-badge&label=release&color=E05D1F
