@@ -653,7 +653,7 @@ async fn files_are_listed_read_written_and_removed() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn policy_stops_forwards_and_bad_rules_are_named() {
+async fn a_forward_on_a_network_address_is_refused_and_names_the_setting() {
     let w = world().await;
     trusting(&w.core);
     let rule = Forward {
@@ -666,7 +666,8 @@ async fn policy_stops_forwards_and_bad_rules_are_named() {
     };
     let id = w.core.store.put(&rule).unwrap();
     let e = w.core.start_forward(&id).await.unwrap_err();
-    assert!(e.to_string().contains("only allows"), "{e}");
+    // No policy here: the person's own setting keeps forwards on loopback, so it is the one named.
+    assert!(e.to_string().contains("Allow forwards reachable from the network"), "{e}");
     assert!(w.core.running_forwards().await.is_empty());
 }
 
