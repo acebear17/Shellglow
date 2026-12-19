@@ -75,7 +75,7 @@ export global SettingWords {
         if (text == "Highlight keywords") { return @tr("Highlight keywords"); }
         if (text == "Colours words such as \"error\" and \"warning\", and addresses, in terminal output. Turned off by policy, no host or session can turn it on.") { return @tr("Colours words such as \"error\" and \"warning\", and addresses, in terminal output. Turned off by policy, no host or session can turn it on."); }
         if (text == "Clipboard access by remote programs") { return @tr("Clipboard access by remote programs"); }
-        if (text == "Whether programs in a terminal (OSC 52) or on a remote screen (VNC) may write or read the local clipboard.") { return @tr("Whether programs in a terminal (OSC 52) or on a remote screen (VNC) may write or read the local clipboard."); }
+        if (text == "Whether programs in a terminal may put text on the local clipboard (OSC 52). They can never read it, so Copy and paste works the same as Copy only. Remote desktops have their own clipboard setting.") { return @tr("Whether programs in a terminal may put text on the local clipboard (OSC 52). They can never read it, so Copy and paste works the same as Copy only. Remote desktops have their own clipboard setting."); }
         if (text == "Off") { return @tr("Off"); }
         if (text == "Copy only") { return @tr("Copy only"); }
         if (text == "Copy and paste") { return @tr("Copy and paste"); }
@@ -249,7 +249,7 @@ export global SettingWords {
         if (text == "Allows sending Wake-on-LAN packets.") { return @tr("Allows sending Wake-on-LAN packets."); }
         if (text == "Local servers") { return @tr("Local servers"); }
         if (text == "Enable local servers") { return @tr("Enable local servers"); }
-        if (text == "Turns on the servers page in Tools, where you can make this computer a server. Nothing runs until you start it there.") { return @tr("Turns on the servers page in Tools, where you can make this computer a server. Nothing runs until you start it there."); }
+        if (text == "Allows the local servers in Tools, where you can make this computer a server. Turning on a server there turns this on too. Each server also has its own switch, and nothing runs until you start it.") { return @tr("Allows the local servers in Tools, where you can make this computer a server. Turning on a server there turns this on too. Each server also has its own switch, and nothing runs until you start it."); }
         if (text == "Let other computers connect") { return @tr("Let other computers connect"); }
         if (text == "When off, only programs on this computer can reach your servers.") { return @tr("When off, only programs on this computer can reach your servers."); }
         if (text == "Enable the HTTP server") { return @tr("Enable the HTTP server"); }
@@ -351,7 +351,7 @@ export global SettingWords {
         if (text == "Allow lasting approvals") { return @tr("Allow lasting approvals"); }
         if (text == "Lets you approve one exact version of a script for good. Turned off, every run that needs a permission asks.") { return @tr("Lets you approve one exact version of a script for good. Turned off, every run that needs a permission asks."); }
         if (text == "Run scripts in a separate process") { return @tr("Run scripts in a separate process"); }
-        if (text == "Runs every script in a process of its own, which Shellglow can end at any time. Scripts you import run that way whatever this says. Where Shellglow has no such process, scripts then don't run.") { return @tr("Runs every script in a process of its own, which Shellglow can end at any time. Scripts you import run that way whatever this says. Where Shellglow has no such process, scripts then don't run."); }
+        if (text == "Where Shellglow's script process is installed beside it, every script already runs in it, shut in by the system, and Shellglow can end it at any time. Turned on, scripts don't run where there is no such process; turned off, your own scripts and the ones that come with Shellglow then run inside Shellglow. Scripts you import, or that turn up in the scripts folder, only ever run in that process.") { return @tr("Where Shellglow's script process is installed beside it, every script already runs in it, shut in by the system, and Shellglow can end it at any time. Turned on, scripts don't run where there is no such process; turned off, your own scripts and the ones that come with Shellglow then run inside Shellglow. Scripts you import, or that turn up in the scripts folder, only ever run in that process."); }
         if (text == "Longest script run") { return @tr("Longest script run"); }
         if (text == "How long a script may run, in seconds, before it is stopped.") { return @tr("How long a script may run, in seconds, before it is stopped."); }
         if (text == "Most memory for a script") { return @tr("Most memory for a script"); }

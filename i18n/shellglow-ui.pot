@@ -12965,8 +12965,9 @@ msgstr ""
 #: ui\setting-words.slint:78
 msgctxt "SettingWords"
 msgid ""
-"Whether programs in a terminal (OSC 52) or on a remote screen (VNC) may "
-"write or read the local clipboard."
+"Whether programs in a terminal may put text on the local clipboard (OSC 52). "
+"They can never read it, so Copy and paste works the same as Copy only. "
+"Remote desktops have their own clipboard setting."
 msgstr ""
 
 #: ui\setting-words.slint:79
@@ -13891,8 +13892,9 @@ msgstr ""
 #: ui\setting-words.slint:252
 msgctxt "SettingWords"
 msgid ""
-"Turns on the servers page in Tools, where you can make this computer a "
-"server. Nothing runs until you start it there."
+"Allows the local servers in Tools, where you can make this computer a "
+"server. Turning on a server there turns this on too. Each server also has "
+"its own switch, and nothing runs until you start it."
 msgstr ""
 
 #: ui\setting-words.slint:253
@@ -14457,9 +14459,12 @@ msgstr ""
 #: ui\setting-words.slint:354
 msgctxt "SettingWords"
 msgid ""
-"Runs every script in a process of its own, which Shellglow can end at any "
-"time. Scripts you import run that way whatever this says. Where Shellglow "
-"has no such process, scripts then don't run."
+"Where Shellglow's script process is installed beside it, every script "
+"already runs in it, shut in by the system, and Shellglow can end it at any "
+"time. Turned on, scripts don't run where there is no such process; turned "
+"off, your own scripts and the ones that come with Shellglow then run inside "
+"Shellglow. Scripts you import, or that turn up in the scripts folder, only "
+"ever run in that process."
 msgstr ""
 
 #: ui\setting-words.slint:355

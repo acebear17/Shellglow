@@ -132,6 +132,7 @@ Eine Weiterleitung lauscht auf einem Port dieses Computers (oder bei einer entfe
 - "only the system may listen on ports below 1024": Unter Linux und macOS brauchen Ports unter 1024 eine Berechtigung. Unter Linux nennt die Meldung den genauen Befehl, um es zu erlauben; andernfalls wählen Sie einen Port über 1023.
 - "(Adresse) isn't an address of this computer": Die Lauschadresse gehört nicht zu diesem Computer.
 - **Nicht erlaubt. the server won't listen on port (Nummer)**: Bei einer entfernten Weiterleitung hat der Server abgelehnt, vielleicht weil der Port dort belegt ist oder seine Einstellungen es verbieten.
+- **Nicht erlaubt. forwards listen only on localhost until Allow forwards reachable from the network is turned on in Settings**: Standardmäßig lauscht eine Weiterleitung nur auf diesem Computer (oder bei einer entfernten Weiterleitung auf dem Server). Lassen Sie die Adresse leer, oder schalten Sie **Aus dem Netzwerk erreichbare Weiterleitungen erlauben** in [Einstellungen für die Portweiterleitung](#settings-port-forwarding) ein.
 - **Nicht erlaubt. your organisation only allows forwards on this computer's own address**: Siehe **Aus dem Netzwerk erreichbare Weiterleitungen erlauben** in [Einstellungen für die Portweiterleitung](#settings-port-forwarding).
 
 Dieselben "can't listen"-Meldungen können beim Starten eines lokalen Servers erscheinen. Siehe [Portweiterleitung](#forwards).

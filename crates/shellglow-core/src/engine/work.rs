@@ -844,6 +844,7 @@ impl Core {
         let rules = Rules {
             enabled: self.settings.bool("forwarding.enabled"),
             non_loopback: self.settings.bool("forwarding.allow_non_loopback_bind"),
+            non_loopback_by_policy: self.settings.get("forwarding.allow_non_loopback_bind").locked,
         };
         if !rules.enabled {
             return Err(Error::Denied("your organisation turned port forwarding off".into()));

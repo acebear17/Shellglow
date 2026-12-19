@@ -25,6 +25,18 @@ const SOCKS_PATIENCE: Duration = Duration::from_secs(10);
 pub struct Rules {
     pub enabled: bool,
     pub non_loopback: bool,
+    /// Whether policy, rather than the person's own setting, keeps forwards on loopback: it says who to ask.
+    pub non_loopback_by_policy: bool,
+}
+
+/// Why a forward on an address other computers can reach is refused.
+fn loopback_only(rules: Rules) -> Error {
+    Error::Denied(if rules.non_loopback_by_policy {
+        "your organisation only allows forwards on this computer's own address".into()
+    } else {
+        "forwards listen only on localhost until Allow forwards reachable from the network is turned on in Settings"
+            .into()
+    })
 }
 
 /// What is wrong with a rule as typed: field and reason.
@@ -161,9 +173,7 @@ pub async fn start(rule: &Forward, ssh: &Ssh, rules: Rules) -> Result<Running> {
     if rule.kind == ForwardKind::Remote {
         let bind = if rule.bind_address.is_empty() { "localhost" } else { &rule.bind_address };
         if !rules.non_loopback && !matches!(bind, "localhost" | "127.0.0.1" | "::1") {
-            return Err(Error::Denied(
-                "your organisation only allows forwards on this computer's own address".into(),
-            ));
+            return Err(loopback_only(rules));
         }
         let port =
             ssh.listen(bind, rule.bind_port, (rule.target_host.trim().into(), rule.target_port)).await?;
@@ -176,9 +186,7 @@ pub async fn start(rule: &Forward, ssh: &Ssh, rules: Rules) -> Result<Running> {
         rule.bind_address.parse().map_err(|_| Error::Invalid("bind_address".into()))?
     };
     if !rules.non_loopback && !ip.is_loopback() {
-        return Err(Error::Denied(
-            "your organisation only allows forwards on this computer's own address".into(),
-        ));
+        return Err(loopback_only(rules));
     }
     let at = SocketAddr::new(ip, rule.bind_port);
     let listener = TcpListener::bind(at).await.map_err(|e| crate::servers::cannot_listen(at, &e, false))?;
@@ -434,7 +442,7 @@ mod tests {
         (crate::session::ssh::connect(&target, &env).await.unwrap(), told)
     }
 
-    const OPEN: Rules = Rules { enabled: true, non_loopback: false };
+    const OPEN: Rules = Rules { enabled: true, non_loopback: false, non_loopback_by_policy: false };
 
     fn forward(kind: ForwardKind) -> Forward {
         // A port free a moment ago; remote forwards let the server choose.
@@ -472,6 +480,24 @@ mod tests {
         drop(running);
         let ended = tokio::time::timeout(Duration::from_secs(10), told.recv()).await;
         assert_eq!(ended.ok().flatten(), Some(40_000));
+    }
+
+    #[tokio::test]
+    async fn a_wide_address_is_refused_by_the_setting_or_by_policy_and_says_which() {
+        let (ssh, _) = far().await;
+        for kind in [ForwardKind::Local, ForwardKind::Remote] {
+            let wide = Forward { bind_address: "0.0.0.0".into(), ..forward(kind) };
+            let Err(Error::Denied(why)) = start(&wide, &ssh, OPEN).await else {
+                panic!("{kind:?} wasn't refused")
+            };
+            assert!(why.contains("Allow forwards reachable from the network"), "{why}");
+            assert!(!why.contains("organisation"), "{why}");
+            let locked = Rules { non_loopback_by_policy: true, ..OPEN };
+            let Err(Error::Denied(why)) = start(&wide, &ssh, locked).await else {
+                panic!("{kind:?} wasn't refused")
+            };
+            assert!(why.contains("your organisation"), "{why}");
+        }
     }
 
     #[tokio::test]
