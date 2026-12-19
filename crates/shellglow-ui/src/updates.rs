@@ -145,6 +145,7 @@ impl Ui {
         a.set_update_can_install(view.can_install);
         a.set_update_unsigned(view.unsigned);
         a.set_update_no_prompt(view.no_prompt);
+        a.set_update_drag(view.drag);
         a.set_update_installing(view.installing);
         if fresh {
             a.set_update_notes(model(notes(view)));

@@ -801,6 +801,8 @@ export global Api {
     in property <string> update-version;
     in property <[UpdateLine]> update-notes;
     in property <string> update-file;
+    // The Mac app, which the person replaces by dragging the downloaded one over it.
+    in property <bool> update-drag;
     in property <bool> update-can-install;
     in property <bool> update-unsigned;
     in property <bool> update-no-prompt;

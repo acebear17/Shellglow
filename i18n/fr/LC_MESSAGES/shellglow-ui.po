@@ -2205,6 +2205,10 @@ msgid "This copy of Shellglow wasn't installed by its installer, so it can't rep
 msgstr "Cette copie de Shellglow n'a pas été installée par son programme d'installation, elle ne peut donc pas se remplacer. Téléchargez le fichier, ou mettez-la à jour de la façon dont vous l'avez installée."
 
 msgctxt "Overlays"
+msgid "Shellglow can't replace itself on a Mac. Download the disk image, quit Shellglow, then drag the new Shellglow onto Applications."
+msgstr "Shellglow ne peut pas se remplacer lui-même sur un Mac. Téléchargez l'image disque, quittez Shellglow, puis faites glisser le nouveau Shellglow sur Applications."
+
+msgctxt "Overlays"
 msgid "Saved to {}."
 msgstr "Enregistré dans {}."
 

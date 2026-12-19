@@ -581,7 +581,12 @@ component Overlays inherits Rectangle {
             color: Theme.soft;
             wrap: word-wrap;
         }
-        if !working && Api.update-file != "" && !Api.update-can-install && !Api.update-unsigned && !Api.update-no-prompt : Label {
+        if !working && Api.update-file != "" && Api.update-drag : Label {
+            text: @tr("Shellglow can't replace itself on a Mac. Download the disk image, quit Shellglow, then drag the new Shellglow onto Applications.");
+            color: Theme.soft;
+            wrap: word-wrap;
+        }
+        if !working && Api.update-file != "" && !Api.update-can-install && !Api.update-unsigned && !Api.update-no-prompt && !Api.update-drag : Label {
             text: @tr("This copy of Shellglow wasn't installed by its installer, so it can't replace itself. Download the file, or update it the way you installed it.");
             color: Theme.soft;
             wrap: word-wrap;
