@@ -314,6 +314,7 @@ fn the_older_assist_key_policies_still_apply() {
     // their own keys win, and giving those up goes back to it.
     assert_eq!(s.keys("assist.accept"), Some(keys("End")));
     assert!(!s.managed("assist.accept") && !s.changed("assist.accept"));
+    assert!(s.recommended("assist.accept") && !s.recommended("assist.toggle"));
     assert!(s.kept().is_empty());
     s.set("assist.accept", keys("Alt+E"), false).unwrap();
     save(&settings, &s).unwrap();

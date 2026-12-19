@@ -2256,9 +2256,10 @@ impl Ui {
             return true;
         }
         // Command on a Mac: Command+C copies and Command+V pastes, as everywhere there, while copying and pasting
-        // keep the keys they start with (a person who changed or removed them gets what they chose). Any other
-        // Command key is the app's or Assist's, and nothing of it is typed into the session.
-        let as_shipped = |id: &str| !keys.changed(id) && !keys.managed(id);
+        // keep the keys they start with (a person who changed or removed them, or an organisation that chose or
+        // suggested others, gets what was chosen). Any other Command key is the app's or Assist's, and nothing of it
+        // is typed into the session.
+        let as_shipped = |id: &str| !keys.changed(id) && !keys.managed(id) && !keys.recommended(id);
         if command && !ctrl && !alt && !shift {
             // With Caps Lock on, the key says "C".
             match text.to_ascii_lowercase().as_str() {
@@ -2327,8 +2328,8 @@ impl Ui {
         let shift = shift || is(K::Backtab);
         // Option on a Mac types what the keyboard layout gives it (é, @, |), as Terminal does unless told to use it
         // as Meta; with the other keys (arrows, Delete), and with Control (Control-Option-A sends Esc and ^A), it
-        // still goes along as Alt.
-        let option_types = crate::keys::MAC && !ctrl && matches!(&key, Key::Text(_));
+        // still goes along as Alt, as it does with Command for Assist's keys.
+        let option_types = crate::keys::MAC && !ctrl && !command && matches!(&key, Key::Text(_));
         let mods = Mods { shift, alt: alt && !altgr && !option_types, ctrl: ctrl && !altgr };
         // Assist takes only its own keys, and only while a suggestion or remark shows; the rest pass untouched. On a
         // Mac its keys are Command ones, as the app's are and as the shortcuts page writes them (⌘→). A Command key

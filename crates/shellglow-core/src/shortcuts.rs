@@ -1018,6 +1018,12 @@ impl Shortcuts {
         place(id).is_some_and(|at| self.managed.contains_key(&at))
     }
 
+    /// Whether the organisation suggested what an action starts with.
+    #[must_use]
+    pub fn recommended(&self, id: &str) -> bool {
+        place(id).is_some_and(|at| self.recommended.contains(&at))
+    }
+
     /// The action keys start, if any.
     #[must_use]
     pub fn action_for(&self, chord: Chord) -> Option<&'static Action> {
