@@ -5000,7 +5000,8 @@ fn the_help_button_opens_help_at_the_page_in_view() {
     assert_eq!(row.title, help.window.get_heading());
     // Named for a screen reader, in the help window itself.
     let named = |label: &str| ElementHandle::find_by_accessible_label(&help.window, label).count();
-    assert!(named("Contents") > 0 && named("Back (Alt+Left Arrow)") == 1);
+    let back = if crate::keys::MAC { "Back (⌥Left Arrow)" } else { "Back (Alt+Left Arrow)" };
+    assert!(named("Contents") > 0 && named(back) == 1, "{back}");
 }
 
 #[test]

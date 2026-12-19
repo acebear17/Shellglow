@@ -926,7 +926,7 @@ fn wire_highlight(a: Highlight<'_>) {
 
 /// Every callback of the window, each a message to the adapter.
 fn wire(a: Api<'_>, win: u32) {
-    a.set_app_menu_shown(keys::MAC);
+    a.set_app_menu_shown(keys::APP_MENU);
     macro_rules! on {
         ($($m:ident => |$ui:ident $(, $x:ident)*| $body:expr;)*) => {$(
             // While locked, only what it takes to come back in works.

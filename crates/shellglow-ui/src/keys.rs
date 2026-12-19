@@ -17,6 +17,10 @@ use std::rc::Rc;
 /// Whether keys follow the Mac: Command is the app's modifier and Control the terminal's.
 pub const MAC: bool = cfg!(target_os = "macos");
 
+/// Whether the windows give the system's app menu (About, Settings, Quit): on a Mac, where macOS draws it in its
+/// own menu bar. The windows' tests run without it: their stand-in for a screen would draw it inside the window.
+pub const APP_MENU: bool = MAC && !cfg!(test);
+
 /// What the modifiers of a key typed into a terminal mean there.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TermMods {
