@@ -20,6 +20,8 @@
 
 ![Shellglow showing server metrics and a deployment log in SSH panes alongside a remote Linux desktop](docs/screenshots/hero.png)
 
+https://github.com/user-attachments/assets/71cb912c-a7a9-4bbf-b1fa-360226ccac46
+
 ## Why Shellglow?
 
 Watch server load, follow a deployment log and test the release on a remote desktop, all in one window. Save the workspace to reopen the same layout next time.
