@@ -58,6 +58,10 @@ winreg.workspace = true
 [target."cfg(target_os = \"linux\")".dependencies]
 ksni.workspace = true
 
+# The tray is the menu bar's item there (ADR 0014).
+[target."cfg(target_os = \"macos\")".dependencies]
+tray-icon.workspace = true
+
 # The tray's test is the desktop: its bus, its tray and what closes a window.
 [target."cfg(target_os = \"linux\")".dev-dependencies]
 x11rb = "0.13"

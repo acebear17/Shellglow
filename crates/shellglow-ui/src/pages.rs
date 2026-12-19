@@ -2605,6 +2605,10 @@ impl Ui {
     }
     /// A word of the settings screen (from the schema) in the person's language.
     pub(crate) fn setting_word(&self, text: &str) -> String {
+        // A Mac's tray is the menu bar, and its settings say so.
+        if let Some(id) = crate::tray::setting_word(text) {
+            return self.say(id, "", "");
+        }
         slint::ComponentHandle::global::<crate::SettingWords>(&self.app).invoke_say(text.into()).into()
     }
     /// Open Settings at one of its pages.

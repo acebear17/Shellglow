@@ -173,8 +173,8 @@ Les terminaux et les bureaux à distance sont mentionnés selon **Confirmer avan
 
 Sous Linux, le bureau doit avoir une zone de notification. KDE Plasma, Cinnamon, Xfce et Ubuntu en ont une ; sur les autres bureaux GNOME, installez et activez l'extension **AppIndicator and KStatusNotifierItem Support**. Sans zone de notification, fermer la fenêtre quitte Shellglow.
 
-Sous macOS, il n'y a pas encore de zone de notification : fermer la fenêtre principale quitte Shellglow, après avoir posé la question pour tout ce qui serait perdu. Tant que Shellglow est verrouillé et que quelque chose tourne encore, fermer la fenêtre ne fait que la réduire : utilisez plutôt **Quitter Shellglow** sur l'écran de verrouillage.
+Sous macOS, la zone de notification est la barre des menus, en haut de l'écran, et les questions et réglages de Shellglow disent **barre des menus** là où ils diraient zone de notification. Cliquez sur l'icône de Shellglow pour ouvrir le même menu ; **Afficher Shellglow** fait revenir la fenêtre. Cliquer sur Shellglow dans le Dock ne fait pas encore revenir une fenêtre laissée dans la barre des menus.
 
 ⌘Q pose les mêmes questions. Quand Shellglow est verrouillé et que quelque chose tourne, il demande plutôt un second ⌘Q, et le second arrête ce qui tourne. **Quitter** dans le Dock et la fermeture de session ferment Shellglow tout de suite, sans rien demander : quittez avec ⌘Q quand quelque chose tourne. Pas encore disponibles sous macOS : les scripts importés (vos propres scripts Lua fonctionnent), les outils qui lisent les informations du système (matériel, ports utilisés, analyse du réseau) et Option comme Méta dans le terminal.
 
-@index: zone de notification; icône de notification; barre d'état système; fermer; quitter; garder en arrière-plan; réduire dans la zone de notification
+@index: zone de notification; icône de notification; barre d'état système; barre des menus; fermer; quitter; garder en arrière-plan; réduire dans la zone de notification

@@ -173,8 +173,8 @@ Ob nach Terminals und Remote-Desktops gefragt wird, richtet sich nach **Vor dem 
 
 Unter Linux muss der Desktop einen Infobereich haben. KDE Plasma, Cinnamon, Xfce und Ubuntu haben einen; auf anderen GNOME-Desktops installieren und aktivieren Sie die Erweiterung **AppIndicator and KStatusNotifierItem Support**. Ohne Infobereich beendet das Schließen des Fensters Shellglow.
 
-Unter macOS gibt es noch keinen Infobereich: Das Schließen des Hauptfensters beendet Shellglow, nachdem es nach allem gefragt hat, was verloren ginge. Solange Shellglow gesperrt ist und noch etwas läuft, wird das Fenster beim Schließen nur minimiert: Beenden Sie es stattdessen mit **Shellglow beenden** auf dem Sperrbildschirm.
+Unter macOS ist der Infobereich die Menüleiste oben am Bildschirm, und die Fragen und Einstellungen von Shellglow sagen **Menüleiste**, wo sie sonst Infobereich sagen würden. Klicken Sie dort auf das Symbol von Shellglow, um dasselbe Menü zu öffnen; **Shellglow anzeigen** holt das Fenster zurück. Ein Klick auf Shellglow im Dock holt ein in der Menüleiste gelassenes Fenster noch nicht zurück.
 
 ⌘Q fragt genauso. Ist Shellglow gesperrt und läuft noch etwas, verlangt es stattdessen ein zweites ⌘Q, und das zweite beendet, was läuft. **Beenden** im Dock und das Abmelden schließen Shellglow sofort, ohne zu fragen: Beenden Sie Shellglow mit ⌘Q, wenn noch etwas läuft. Unter macOS noch nicht verfügbar: importierte Skripte (Ihre eigenen Lua-Skripte laufen), die Werkzeuge, die Systemangaben lesen (Hardware, belegte Ports, Netzwerkscan), und Option als Meta im Terminal.
 
-@index: Infobereich; Taskleiste; Symbol im Infobereich; schließen; beenden; im Hintergrund weiterlaufen; in den Infobereich minimieren
+@index: Infobereich; Taskleiste; Symbol im Infobereich; Menüleiste; schließen; beenden; im Hintergrund weiterlaufen; in den Infobereich minimieren

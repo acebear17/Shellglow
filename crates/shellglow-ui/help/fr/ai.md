@@ -33,7 +33,7 @@ Activez l'accès IA avec **Activer** en haut de la page, puis [connectez un prog
 
 Ce dont chaque programme a besoin avant de charger Shellglow :
 
-- **Claude Desktop** et **LM Studio** doivent être redémarrés : quittez-les complètement et rouvrez-les. Fermer la fenêtre ne suffit pas pour les programmes qui restent dans la zone de notification, comme Claude Desktop : quittez-les aussi depuis la zone de notification.
+- **Claude Desktop** et **LM Studio** doivent être redémarrés : quittez-les complètement et rouvrez-les. Fermer la fenêtre ne suffit pas pour les programmes qui restent dans la zone de notification, comme Claude Desktop : quittez-les aussi depuis la zone de notification. Sous macOS, c'est la barre des menus.
 - **Cursor**, **Windsurf** et **VS Code** doivent recharger leur fenêtre (dans VS Code, la commande **Developer: Reload Window**), ou être fermés puis rouverts.
 - **Claude Code**, **Codex** et **Gemini CLI** ont besoin d'une nouvelle session : une session déjà en cours ne voit pas Shellglow.
 
@@ -134,7 +134,7 @@ Pour que les secrets ne soient pas écrits sur le disque, le journal ne contient
 
 ## Tout arrêter {#ai-kill}
 
-Pour arrêter immédiatement l'accès IA, appuyez sur **Tout arrêter maintenant** en haut de la page **Accès IA**, ou choisissez **Arrêter l'accès IA** dans le menu de la zone de notification sous Windows et Linux.
+Pour arrêter immédiatement l'accès IA, appuyez sur **Tout arrêter maintenant** en haut de la page **Accès IA**, ou choisissez **Arrêter l'accès IA** dans le menu de la zone de notification (sous macOS, le menu de Shellglow dans la barre des menus).
 
 Cela arrête tous les appels en cours, refuse tous les nouveaux et désactive l'accès IA. Vos règles et vos programmes connectés sont conservés. L'accès IA reste désactivé jusqu'à ce que vous appuyiez de nouveau sur **Activer**.
 

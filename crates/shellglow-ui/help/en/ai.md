@@ -33,7 +33,7 @@ Turn AI access on with **Turn on** at the top of the page, then [connect a progr
 
 What each program needs before it loads Shellglow:
 
-- **Claude Desktop** and **LM Studio** need to be restarted: quit them fully and open them again. Closing the window isn't enough for programs that stay in the system tray, such as Claude Desktop: quit it from the tray too.
+- **Claude Desktop** and **LM Studio** need to be restarted: quit them fully and open them again. Closing the window isn't enough for programs that stay in the system tray, such as Claude Desktop: quit it from the tray too. On macOS, that is the menu bar.
 - **Cursor**, **Windsurf** and **VS Code** need their window reloaded (in VS Code, the command **Developer: Reload Window**), or closed and opened again.
 - **Claude Code**, **Codex** and **Gemini CLI** need a new session: one already running doesn't see Shellglow.
 
@@ -134,7 +134,7 @@ To keep secrets off the disk, the record never holds text an AI program typed in
 
 ## Stopping everything {#ai-kill}
 
-To stop AI access at once, press **Stop everything now** at the top of the **AI access** page, or choose **Stop AI access** in the tray menu on Windows and Linux.
+To stop AI access at once, press **Stop everything now** at the top of the **AI access** page, or choose **Stop AI access** in the tray menu (on macOS, Shellglow's menu in the menu bar).
 
 This stops every call in progress, refuses every new one, and turns AI access off. Your rules and connected programs are kept. AI access stays off until you press **Turn on** again.
 

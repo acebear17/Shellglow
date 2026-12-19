@@ -1257,6 +1257,12 @@ export global Words {
         if (id == "tray-note") { return @tr("Closing the window can leave Shellglow running in the system tray, so connections, forwarding and servers stay on. You can change this later in Settings."); }
         if (id == "tray-keep") { return @tr("Keep in tray"); }
         if (id == "tray-close") { return @tr("Quit"); }
+        // The same on a Mac, whose tray is the menu bar.
+        if (id == "tray-title-mac") { return @tr("Keep Shellglow running in the menu bar?"); }
+        if (id == "tray-note-mac") { return @tr("Closing the window can leave Shellglow running in the menu bar, so connections, forwarding and servers stay on. You can change this later in Settings."); }
+        if (id == "tray-keep-mac") { return @tr("Keep in menu bar"); }
+        if (id == "tray-setting-mac") { return @tr("Keep running in the menu bar"); }
+        if (id == "tray-setting-note-mac") { return @tr("Shellglow can keep running in the menu bar, so connections, forwarding and servers stay on."); }
         if (id == "about") { return @tr("About"); }
         if (id == "undo") { return @tr("Undo"); }
         if (id == "crashed") { return @tr("Shellglow closed unexpectedly last time. A report was saved."); }
@@ -1407,6 +1413,7 @@ export global Words {
         if (id == "ai-linked") { return @tr("Connected"); }
         if (id == "ai-unlinked") { return @tr("Not connected"); }
         if (id == "ai-set-up") { return @tr("Set up, not connected yet. Fully quit {}, also from the system tray, and open it again.", a); }
+        if (id == "ai-set-up-mac") { return @tr("Set up, not connected yet. Fully quit {}, also from the menu bar, and open it again.", a); }
         if (id == "picked-none") { return @tr("None"); }
         if (id == "picked-many") { return @tr("{} chosen", a); }
         if (id == "ai-set-up-reload") { return @tr("Set up, not connected yet. Reload the window of {}, or close it and open it again.", a); }
