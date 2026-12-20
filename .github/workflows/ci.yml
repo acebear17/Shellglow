@@ -81,6 +81,9 @@ jobs:
         run: bash scripts/quality/lint.sh
       - name: the quality scripts' own tests
         run: python3 -m unittest discover -s scripts/quality -p 'test_*.py'
+      - name: the release scripts' own tests
+        if: success() || failure()
+        run: python3 -m unittest discover -s scripts/release -p 'test_*.py'
       # --locked: also fails when Cargo.lock doesn't match the manifests.
       - name: crate boundaries
         if: success() || failure()

@@ -1,119 +1,149 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!--
-  One source, two packages (ADR 0004 M5), picked with -d Scope=perMachine or -d Scope=perUser:
-  - perMachine: Program Files, for everyone; needs an administrator. MSI properties set recommended policy.
-  - perUser: %LOCALAPPDATA%\Programs\Shellglow, HKCU only, no administrator prompt. A user can't write
-    HKCU\Software\Policies, so the properties aren't taken there (ADR 0004 M5).
-  Files under the user profile follow ICE38/ICE64: each component's key path is an HKCU value, and every
-  folder made there is removed on uninstall.
+  One MSI for each architecture that installs either for one person or for everyone (ADR 0034, Windows Installer's
+  "single package authoring": ALLUSERS=2 with MSIINSTALLPERUSER). The person chooses on the scope page (pages.wxs);
+  a silent install chooses with properties:
+  - for one person (the default): ALLUSERS=2 MSIINSTALLPERUSER=1. %LOCALAPPDATA%\Programs\Shellglow, the account's
+    own Start menu and registry, no administrator. Windows Installer moves ProgramFiles64Folder and ProgramMenuFolder
+    into the account by itself.
+  - for everyone: ALLUSERS=1 (or ALLUSERS=2 MSIINSTALLPERUSER=""). Program Files, everyone's Start menu, needs an
+    administrator. Only this scope takes the three policy properties: an ordinary account can't write
+    HKCU\Software\Policies (ADR 0004 M5).
+
+  Upgrades. Windows Installer upgrades only within one scope, so an installed Shellglow keeps its scope:
+  - The package's UpgradeCode is the one the MSI for one person always had, so those copies and every later one
+    upgrade like any MSI (MajorUpgrade). The old MSI for one person refuses to install over a newer one.
+  - The MSI for everyone used another UpgradeCode up to 0.3.1: the Upgrade element below finds those copies and
+    removes them first when this one installs for everyone. Keep it while such a copy may still be installed.
+  - Installed the other way round, a second copy would be made. Upgrades are found only in the scope being
+    installed, so the copies of either scope are found here by their marks: the registry value every copy for one
+    person has (HKCU\Software\Shellglow\Installed, App) with its program beside it, the one a copy for everyone has from 0.4 (the same under
+    HKLM), and the program a copy for everyone had up to 0.3.1 (its component's GUID, which Windows Installer
+    still knows). The scope page keeps the scope that is installed, and a silent install that would make a second
+    copy stops and says why (Refuse* below).
 -->
+<?ifndef Bin ?>
+<?define Bin = ../../target/release ?>
+<?endif ?>
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
-<?if $(var.Scope) = perUser ?>
-  <Package Name="Shellglow" Manufacturer="Shellglow contributors" Version="$(var.Version)" UpgradeCode="3f1e9b52-8c47-4f0a-b2d6-6a9e0c1d4b85" Scope="perUser" Compressed="yes">
-    <MajorUpgrade DowngradeErrorMessage="A newer Shellglow is installed." />
+  <Package Name="Shellglow" Manufacturer="Shellglow contributors" Version="$(var.Version)" UpgradeCode="3f1e9b52-8c47-4f0a-b2d6-6a9e0c1d4b85" Scope="perUserOrMachine" Compressed="yes">
+    <MajorUpgrade DowngradeErrorMessage="!(loc.Downgrade)" />
+    <!-- Copies for everyone from the MSI for everyone, up to 0.3.1: removed first when this installs for everyone. -->
+    <Upgrade Id="7d0c5f0e-6a5b-4d5e-9a0c-5e1d6c8b7a31">
+      <UpgradeVersion Property="LEGACYMACHINEPRODUCTS" Minimum="0.0.0" IncludeMinimum="yes" Maximum="$(var.Version)" IncludeMaximum="yes" MigrateFeatures="yes" />
+    </Upgrade>
     <MediaTemplate EmbedCab="yes" />
-    <!-- The shortcut's and Add or Remove Programs' icon, taken from the one built into shellglow.exe. -->
-    <Icon Id="Shellglow.exe" SourceFile="../../target/release/shellglow.exe" />
-    <Property Id="ARPPRODUCTICON" Value="Shellglow.exe" />
-    <StandardDirectory Id="LocalAppDataFolder">
-      <Directory Id="ProgramsFolder" Name="Programs">
-        <Directory Id="INSTALLFOLDER" Name="Shellglow">
-          <Directory Id="FontsDir" Name="fonts" />
-          <Directory Id="PolicyFolder" Name="policy">
-            <Directory Id="PolicyLangFolder" Name="en-US" />
-          </Directory>
-        </Directory>
-      </Directory>
-    </StandardDirectory>
-    <StandardDirectory Id="ProgramMenuFolder" />
-    <ComponentGroup Id="Files" Directory="INSTALLFOLDER">
-      <Component Id="App" Guid="b5814501-aac1-412f-806d-f37f04e3c985">
-        <File Id="App" Source="../../target/release/shellglow.exe" />
-        <Shortcut Id="Menu" Directory="ProgramMenuFolder" Name="Shellglow" Target="[#App]" WorkingDirectory="INSTALLFOLDER" Icon="Shellglow.exe" />
-        <RemoveFolder Id="RemoveInstall" On="uninstall" />
-        <RemoveFolder Id="RemovePrograms" Directory="ProgramsFolder" On="uninstall" />
-        <RegistryValue Root="HKCU" Key="Software\Shellglow\Installed" Name="App" Type="integer" Value="1" KeyPath="yes" />
-      </Component>
-      <Component Id="Mcp" Guid="f2d62a53-1c25-4771-98b2-09180f03769a">
-        <File Source="../../target/release/shellglow-mcp.exe" />
-        <RegistryValue Root="HKCU" Key="Software\Shellglow\Installed" Name="Mcp" Type="integer" Value="1" KeyPath="yes" />
-      </Component>
-      <Component Id="ScriptWorker" Guid="0daa8717-6748-4b51-92ff-5b7b0216b5eb">
-        <File Source="../../target/release/shellglow-script-worker.exe" />
-        <RegistryValue Root="HKCU" Key="Software\Shellglow\Installed" Name="ScriptWorker" Type="integer" Value="1" KeyPath="yes" />
-      </Component>
-      <Component Id="Licence" Guid="7e3fbc3f-c8da-4b95-b14c-39be545f115b">
-        <File Source="../../LICENSE" />
-        <RegistryValue Root="HKCU" Key="Software\Shellglow\Installed" Name="Licence" Type="integer" Value="1" KeyPath="yes" />
-      </Component>
-      <Component Id="Fonts" Guid="904a0a70-f841-4ea8-875f-eb3ed1a6e39d" Directory="FontsDir">
-        <File Source="../../assets/fonts/OFL-JetBrainsMono.txt" />
-        <File Source="../../assets/fonts/OFL-CascadiaMono.txt" />
-        <File Source="../../assets/fonts/OFL-FiraCode.txt" />
-        <File Source="../../assets/fonts/LICENSE-Hack.txt" />
-        <File Source="../../assets/fonts/OFL-SourceCodePro.txt" />
-        <RemoveFolder Id="RemoveFonts" On="uninstall" />
-        <RegistryValue Root="HKCU" Key="Software\Shellglow\Installed" Name="Fonts" Type="integer" Value="1" KeyPath="yes" />
-      </Component>
-      <Component Id="Admx" Guid="e43e0043-7da8-4816-bbf2-f09dcc910aed" Directory="PolicyFolder">
-        <File Source="../../policy/shellglow.admx" />
-        <RemoveFolder Id="RemovePolicy" On="uninstall" />
-        <RegistryValue Root="HKCU" Key="Software\Shellglow\Installed" Name="Admx" Type="integer" Value="1" KeyPath="yes" />
-      </Component>
-      <Component Id="Adml" Guid="d08d0466-0402-4f56-9b3b-17339a973b40" Directory="PolicyLangFolder">
-        <File Source="../../policy/en-US/shellglow.adml" />
-        <RemoveFolder Id="RemovePolicyLang" On="uninstall" />
-        <RegistryValue Root="HKCU" Key="Software\Shellglow\Installed" Name="Adml" Type="integer" Value="1" KeyPath="yes" />
-      </Component>
-    </ComponentGroup>
-    <Feature Id="Main"><ComponentGroupRef Id="Files" /></Feature>
-    <UIRef Id="ShellglowPages" />
-  </Package>
-<?else?>
-  <Package Name="Shellglow" Manufacturer="Shellglow contributors" Version="$(var.Version)" UpgradeCode="7d0c5f0e-6a5b-4d5e-9a0c-5e1d6c8b7a31" Scope="perMachine" Compressed="yes">
-    <MajorUpgrade DowngradeErrorMessage="A newer Shellglow is installed." />
-    <MediaTemplate EmbedCab="yes" />
-    <!-- Policy defaults an administrator may give at install (msiexec /i ... SHELLGLOW_UPDATES_CHECK=0), written as
-         recommended values: the person may still change them (ADR 0004 M5). Bools are 0 or 1. -->
+    <!-- Policy defaults an administrator may give at install (msiexec /i ... ALLUSERS=1 SHELLGLOW_UPDATES_CHECK=0),
+         written as recommended values: the person may still change them (ADR 0004 M5). Bools are 0 or 1. Taken only
+         when Shellglow is installed for everyone. -->
     <Property Id="SHELLGLOW_UPDATES_CHECK" Secure="yes" />
     <Property Id="SHELLGLOW_AI_ACCESS" Secure="yes" />
     <Property Id="SHELLGLOW_LANGUAGE" Secure="yes" />
     <!-- An advertised shortcut shows only the icon named here, never the program's own; the same icon goes to
          Add or Remove Programs. Both are taken from the icon built into shellglow.exe. -->
-    <Icon Id="Shellglow.exe" SourceFile="../../target/release/shellglow.exe" />
+    <Icon Id="Shellglow.exe" SourceFile="$(var.Bin)/shellglow.exe" />
     <Property Id="ARPPRODUCTICON" Value="Shellglow.exe" />
+
+    <!-- The copies already installed, of either scope (see the top). This account's: its mark (written by this package
+         and by 0.3.1's installer for one person) and the program where they put it. The mark alone isn't enough: with
+         a roaming profile it follows the account to computers where Shellglow was never installed. -->
+    <Property Id="SHELLGLOW_USER_MARK" Secure="yes">
+      <RegistrySearch Root="HKCU" Key="Software\Shellglow\Installed" Name="App" Type="raw" />
+    </Property>
+    <Property Id="SHELLGLOW_USER_PROGRAM" Secure="yes">
+      <DirectorySearch Id="UserProgramFolder" Path="[LocalAppDataFolder]Programs\Shellglow" Depth="0">
+        <FileSearch Name="shellglow.exe" />
+      </DirectorySearch>
+    </Property>
+    <SetProperty Id="SHELLGLOW_USER_FOUND" Value="1" Sequence="both" After="AppSearch" Condition="SHELLGLOW_USER_MARK AND SHELLGLOW_USER_PROGRAM" />
+    <Property Id="SHELLGLOW_MACHINE_FOUND" Secure="yes">
+      <RegistrySearch Root="HKLM" Key="Software\Shellglow\Installed" Name="App" Type="raw" Bitness="always64" />
+    </Property>
+    <!-- shellglow.exe of the MSI for everyone, 0.1.0 to 0.3.1, on x64 and ARM64 alike. -->
+    <Property Id="SHELLGLOW_LEGACY_MACHINE_FOUND" Secure="yes">
+      <ComponentSearch Guid="49DE5A4D-4E92-5423-B8BF-292C1930F436" Type="file" />
+    </Property>
+    <SetProperty Id="SHELLGLOW_MACHINE_ANY" Value="1" Sequence="both" After="SetSHELLGLOW_USER_FOUND" Condition="SHELLGLOW_MACHINE_FOUND OR SHELLGLOW_LEGACY_MACHINE_FOUND" />
+
+    <!-- A silent install that would make a second copy, or put Shellglow in the profile of the account Windows itself
+         runs as (Intune, Configuration Manager and Group Policy install as it), stops before it changes anything. The
+         scope page never lets a person get here. ALLUSERS is 1 for everyone and empty for one person by now. -->
+    <CustomAction Id="RefuseSystemProfile" Error="!(loc.RefuseSystemProfile)" />
+    <CustomAction Id="RefuseBesideMachine" Error="!(loc.RefuseBesideMachine)" />
+    <CustomAction Id="RefuseBesideUser" Error="!(loc.RefuseBesideUser)" />
+    <InstallExecuteSequence>
+      <Custom Action="RefuseSystemProfile" After="LaunchConditions" Condition="NOT Installed AND NOT ALLUSERS AND UserSID = &quot;S-1-5-18&quot;" />
+      <Custom Action="RefuseBesideMachine" After="RefuseSystemProfile" Condition="NOT Installed AND NOT ALLUSERS AND SHELLGLOW_MACHINE_ANY AND NOT SHELLGLOW_USER_FOUND" />
+      <Custom Action="RefuseBesideUser" After="RefuseBesideMachine" Condition="NOT Installed AND ALLUSERS AND SHELLGLOW_USER_FOUND AND NOT SHELLGLOW_MACHINE_ANY" />
+    </InstallExecuteSequence>
+    <!-- Upgrades are looked for once the scope is known, in the installation itself: found before the scope page,
+         they would be those of the wrong scope. -->
+    <InstallUISequence>
+      <FindRelatedProducts Suppress="yes" />
+    </InstallUISequence>
+
     <StandardDirectory Id="ProgramFiles64Folder">
-      <Directory Id="INSTALLFOLDER" Name="Shellglow" />
+      <Directory Id="INSTALLFOLDER" Name="Shellglow">
+        <Directory Id="FontsDir" Name="fonts" />
+        <Directory Id="PolicyFolder" Name="policy">
+          <Directory Id="PolicyLangFolder" Name="en-US" />
+        </Directory>
+      </Directory>
     </StandardDirectory>
     <StandardDirectory Id="ProgramMenuFolder" />
+    <!-- New GUIDs: neither earlier package had these components (for one person they were keyed to HKCU values, for
+         everyone to files with generated GUIDs), and an earlier copy is removed before this one is installed. -->
     <ComponentGroup Id="Files" Directory="INSTALLFOLDER">
-      <Component>
-        <File Id="App" Source="../../target/release/shellglow.exe" KeyPath="yes">
+      <Component Id="App" Guid="6c0d39d7-a0d0-426d-bed5-ff2b80e4f9cc">
+        <File Id="App" Source="$(var.Bin)/shellglow.exe" KeyPath="yes">
           <Shortcut Id="Menu" Directory="ProgramMenuFolder" Name="Shellglow" Advertise="yes" WorkingDirectory="INSTALLFOLDER" Icon="Shellglow.exe" />
         </File>
       </Component>
-      <Component><File Source="../../target/release/shellglow-mcp.exe" /></Component>
-      <Component><File Source="../../target/release/shellglow-script-worker.exe" /></Component>
-      <Component><File Source="../../LICENSE" /></Component>
-      <Component Subdirectory="fonts"><File Source="../../assets/fonts/OFL-JetBrainsMono.txt" /></Component>
-      <Component Subdirectory="fonts"><File Source="../../assets/fonts/OFL-CascadiaMono.txt" /></Component>
-      <Component Subdirectory="fonts"><File Source="../../assets/fonts/OFL-FiraCode.txt" /></Component>
-      <Component Subdirectory="fonts"><File Source="../../assets/fonts/LICENSE-Hack.txt" /></Component>
-      <Component Subdirectory="fonts"><File Source="../../assets/fonts/OFL-SourceCodePro.txt" /></Component>
-      <Component Subdirectory="policy"><File Source="../../policy/shellglow.admx" /></Component>
-      <Component Subdirectory="policy\en-US"><File Source="../../policy/en-US/shellglow.adml" /></Component>
-      <Component Id="RecommendUpdates" Condition="SHELLGLOW_UPDATES_CHECK">
-        <RegistryValue Root="HKLM" Key="SOFTWARE\Policies\Shellglow\Recommended" Name="updates.check" Type="integer" Value="[SHELLGLOW_UPDATES_CHECK]" KeyPath="yes" />
+      <Component Id="Mcp" Guid="e9413347-8016-4044-8d7b-35b6462ce24c">
+        <File Id="Mcp" Source="$(var.Bin)/shellglow-mcp.exe" KeyPath="yes" />
       </Component>
-      <Component Id="RecommendAiAccess" Condition="SHELLGLOW_AI_ACCESS">
-        <RegistryValue Root="HKLM" Key="SOFTWARE\Policies\Shellglow\Recommended" Name="ai_access.enabled" Type="integer" Value="[SHELLGLOW_AI_ACCESS]" KeyPath="yes" />
+      <Component Id="ScriptWorker" Guid="a85c80dc-b8db-4295-84fe-fcadf9fe8589">
+        <File Id="ScriptWorker" Source="$(var.Bin)/shellglow-script-worker.exe" KeyPath="yes" />
       </Component>
-      <Component Id="RecommendLanguage" Condition="SHELLGLOW_LANGUAGE">
-        <RegistryValue Root="HKLM" Key="SOFTWARE\Policies\Shellglow\Recommended" Name="ui.language" Type="string" Value="[SHELLGLOW_LANGUAGE]" KeyPath="yes" />
+      <Component Id="Licence" Guid="ae39f306-4aea-4b9a-9cc8-8d9100050fbf">
+        <File Id="Licence" Source="../../LICENSE" KeyPath="yes" />
+      </Component>
+      <Component Id="Fonts" Guid="f9c05209-63b8-448f-b883-70120e602a2f" Directory="FontsDir">
+        <File Id="Fonts" Source="../../assets/fonts/OFL-JetBrainsMono.txt" KeyPath="yes" />
+      </Component>
+      <Component Id="FontCascadia" Guid="9748f819-9070-48c4-ad80-64d4f03f1082" Directory="FontsDir">
+        <File Id="FontCascadia" Source="../../assets/fonts/OFL-CascadiaMono.txt" KeyPath="yes" />
+      </Component>
+      <Component Id="FontFira" Guid="d050def4-4161-4d08-b293-388a2b387863" Directory="FontsDir">
+        <File Id="FontFira" Source="../../assets/fonts/OFL-FiraCode.txt" KeyPath="yes" />
+      </Component>
+      <Component Id="FontHack" Guid="3974d370-e28d-4bc8-a361-0ee6c30c0736" Directory="FontsDir">
+        <File Id="FontHack" Source="../../assets/fonts/LICENSE-Hack.txt" KeyPath="yes" />
+      </Component>
+      <Component Id="FontSourceCode" Guid="378b0987-07ef-42a6-96a8-573fba56f863" Directory="FontsDir">
+        <File Id="FontSourceCode" Source="../../assets/fonts/OFL-SourceCodePro.txt" KeyPath="yes" />
+      </Component>
+      <Component Id="Admx" Guid="ae8db12b-3807-4d8c-bc2e-4438d13505c8" Directory="PolicyFolder">
+        <File Id="Admx" Source="../../policy/shellglow.admx" KeyPath="yes" />
+      </Component>
+      <Component Id="Adml" Guid="cf33b78d-a5d4-4762-8bc8-f5e2b822ede6" Directory="PolicyLangFolder">
+        <File Id="Adml" Source="../../policy/en-US/shellglow.adml" KeyPath="yes" />
+      </Component>
+      <!-- The mark this package's copies are found by: HKCU for one person, HKLM for everyone. -->
+      <Component Id="Installed" Guid="532b3b1f-da79-4d82-b1c4-13e9505c1139">
+        <RegistryValue Root="HKMU" Key="Software\Shellglow\Installed" Name="App" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+      <Component Id="RecommendUpdates" Guid="f4efc6e3-8895-4c11-9352-1cd66c8ef6a0" Condition="SHELLGLOW_UPDATES_CHECK AND ALLUSERS = 1">
+        <RegistryValue Root="HKMU" Key="SOFTWARE\Policies\Shellglow\Recommended" Name="updates.check" Type="integer" Value="[SHELLGLOW_UPDATES_CHECK]" KeyPath="yes" />
+      </Component>
+      <Component Id="RecommendAiAccess" Guid="bf6e90af-e629-4f85-a4a5-aefed8e597b8" Condition="SHELLGLOW_AI_ACCESS AND ALLUSERS = 1">
+        <RegistryValue Root="HKMU" Key="SOFTWARE\Policies\Shellglow\Recommended" Name="ai_access.enabled" Type="integer" Value="[SHELLGLOW_AI_ACCESS]" KeyPath="yes" />
+      </Component>
+      <Component Id="RecommendLanguage" Guid="208d06e2-6762-442b-8409-1573d09e1a7f" Condition="SHELLGLOW_LANGUAGE AND ALLUSERS = 1">
+        <RegistryValue Root="HKMU" Key="SOFTWARE\Policies\Shellglow\Recommended" Name="ui.language" Type="string" Value="[SHELLGLOW_LANGUAGE]" KeyPath="yes" />
       </Component>
     </ComponentGroup>
     <Feature Id="Main"><ComponentGroupRef Id="Files" /></Feature>
     <UIRef Id="ShellglowPages" />
   </Package>
-<?endif?>
 </Wix>

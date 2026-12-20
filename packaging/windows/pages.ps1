@@ -1,10 +1,23 @@
 # SPDX-License-Identifier: GPL-3.0-only
-# Goes through the installer's pages (ADR 0034) as a person would, pressing its buttons. Every page has to show up,
-# with its words. -Until Ready cancels at the last page before anything is installed, so it changes nothing;
-# -Until Done installs, and leaves "Start Shellglow now" ticked.
+# Goes through the installer's pages (ADR 0034) as a person would, pressing its buttons. Every page has to
+# show up, with its words.
+#   -Scope user|machine    what to choose on the scope page ("Install just for me" or "Install for everyone"); the
+#                          pages after it have to say the same.
+#   -Locked user|machine   the scope page must already show this scope, unchangeable: a copy of that scope is
+#                          installed. Nothing else can be chosen.
+#   -Wander                Back and Next across the scope page, changing the choice, before choosing -Scope: the
+#                          choice has to be kept each time.
+#   -Until Ready           cancels at the last page before anything is installed, so it changes nothing;
+#   -Until Done            installs, and leaves "Start Shellglow now" ticked.
+#   -Maintenance Repair|Remove  opens the MSI of the version installed, which offers to repair or remove it.
 param(
     [Parameter(Mandatory)] [string] $Msi,
-    [ValidateSet('Ready', 'Done')] [string] $Until = 'Ready'
+    [ValidateSet('Ready', 'Done')] [string] $Until = 'Ready',
+    [ValidateSet('user', 'machine')] [string] $Scope = 'user',
+    [ValidateSet('', 'user', 'machine')] [string] $Locked = '',
+    [switch] $Wander,
+    [ValidateSet('', 'Repair', 'Remove')] [string] $Maintenance = '',
+    [string] $Log
 )
 $ErrorActionPreference = 'Stop'
 Add-Type -TypeDefinition @'
@@ -19,29 +32,52 @@ public static class Pages {
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
     [DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr window);
+    [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr window, uint flags);
+    [DllImport("user32.dll")] static extern IntPtr GetDesktopWindow();
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr window, StringBuilder text, int size);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr window, StringBuilder text, int size);
     [DllImport("user32.dll")] static extern bool PostMessage(IntPtr window, uint message, IntPtr w, IntPtr l);
+    [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr window, uint message, IntPtr w, IntPtr l);
     static string Words(IntPtr window) { var s = new StringBuilder(2048); GetWindowText(window, s, s.Capacity); return s.ToString().Replace("&", ""); }
+    // Enabled, and so are the windows it sits in: a radio button of a disabled group can't be pressed. Only the
+    // windows it sits in, up to its page: the page that opened a message is disabled while the message is open.
+    static bool Enabled(IntPtr window) {
+        IntPtr desktop = GetDesktopWindow();
+        for (IntPtr w = window; w != IntPtr.Zero && w != desktop; w = GetAncestor(w, 1 /* GA_PARENT */)) if (!IsWindowEnabled(w)) return false;
+        return true;
+    }
     // What the installer's open pages show: a line for each piece of text or button that can be seen.
     public static List<string> Shown(uint process) { var all = new List<string>(); Walk(process, (w, words) => all.Add(words)); return all; }
-    // Presses the button with these words on the page that also shows `on`. False when there is none yet.
-    public static bool Press(uint process, string on, string button) {
-        bool done = false;
+    // The control with exactly these words on the page that also shows `on`; zero when there is none yet.
+    static IntPtr Find(uint process, string on, string words) {
+        IntPtr result = IntPtr.Zero;
         EnumWindows((top, d) => {
             if (!Ours(top, process)) return true;
             bool right = false; IntPtr found = IntPtr.Zero;
             EnumChildWindows(top, (w, e) => {
                 if (!IsWindowVisible(w)) return true;
-                string words = Words(w);
-                if (words.Contains(on)) right = true;
-                if (words == button && IsWindowEnabled(w)) found = w;
+                string text = Words(w);
+                if (text.Contains(on)) right = true;
+                if (text == words) found = w;
                 return true;
             }, IntPtr.Zero);
-            if (right && found != IntPtr.Zero) done = PostMessage(found, 0x00F5 /* BM_CLICK */, IntPtr.Zero, IntPtr.Zero);
-            return !done;
+            if (right && found != IntPtr.Zero) result = found;
+            return result == IntPtr.Zero;
         }, IntPtr.Zero);
-        return done;
+        return result;
+    }
+    // Presses the button with these words on the page that also shows `on`. False when there is none yet, or it is
+    // disabled.
+    public static bool Press(uint process, string on, string button) {
+        IntPtr w = Find(process, on, button);
+        return w != IntPtr.Zero && Enabled(w) && PostMessage(w, 0x00F5 /* BM_CLICK */, IntPtr.Zero, IntPtr.Zero);
+    }
+    // -1: no such control on that page yet; else 1 when ticked or chosen, 0 when not, plus 2 when it can be pressed.
+    public static int State(uint process, string on, string button) {
+        IntPtr w = Find(process, on, button);
+        if (w == IntPtr.Zero) return -1;
+        int ticked = SendMessage(w, 0x00F0 /* BM_GETCHECK */, IntPtr.Zero, IntPtr.Zero).ToInt32() == 1 ? 1 : 0;
+        return ticked + (Enabled(w) ? 2 : 0);
     }
     static bool Ours(IntPtr top, uint process) {
         uint owner; GetWindowThreadProcessId(top, out owner);
@@ -57,31 +93,109 @@ public static class Pages {
 }
 '@
 
-$msiexec = Start-Process msiexec.exe -ArgumentList @('/i', "`"$((Resolve-Path $Msi).Path)`"") -PassThru
+$arguments = @('/i', "`"$((Resolve-Path $Msi).Path)`"")
+if ($Log) { $arguments += @('/l*v', "`"$Log`"") }
+$msiexec = Start-Process msiexec.exe -ArgumentList $arguments -PassThru
+$null = $msiexec.Handle # Without it the exit code can be lost.
+function Get-Shown { [Pages]::Shown($msiexec.Id) -join ' | ' }
 function Step-Page([string] $On, [string] $Button, [int] $Seconds = 60) {
     $end = (Get-Date).AddSeconds($Seconds)
     while (-not [Pages]::Press($msiexec.Id, $On, $Button)) {
         if ($msiexec.HasExited -or (Get-Date) -gt $end) {
-            throw "no page with '$On' and a '$Button' button; shown: $([Pages]::Shown($msiexec.Id) -join ' | ')"
+            throw "no page with '$On' and a '$Button' button that can be pressed; shown: $(Get-Shown)"
         }
         Start-Sleep -Milliseconds 200
     }
-    Write-Output "page: $On"
+    Write-Output "page: $On, $Button"
 }
+# Waits for the page with `On`, then checks that it shows each of `Words`.
+function Assert-Page([string] $On, [string[]] $Words, [int] $Seconds = 60) {
+    $end = (Get-Date).AddSeconds($Seconds)
+    while (-not ((Get-Shown) -match [regex]::Escape($On))) {
+        if ($msiexec.HasExited -or (Get-Date) -gt $end) { throw "no page with '$On'; shown: $(Get-Shown)" }
+        Start-Sleep -Milliseconds 200
+    }
+    # A page's text can follow its title by a moment.
+    Start-Sleep -Milliseconds 300
+    $shown = Get-Shown
+    foreach ($w in $Words) { if ($shown -notmatch [regex]::Escape($w)) { throw "'$On' doesn't show '$w'; shown: $shown" } }
+}
+$scopePage = 'Who should use Shellglow'
+$me = 'Install just for me'
+$everyone = 'Install for everyone'
+# The scope page shows `Chosen` as chosen; `Open`: either can still be chosen.
+function Assert-Scope([string] $Chosen, [bool] $Open) {
+    Assert-Page $scopePage @($me, $everyone, 'Administrator privileges are required')
+    $end = (Get-Date).AddSeconds(10)
+    while ($true) {
+        $states = @{ user = [Pages]::State($msiexec.Id, $scopePage, $me); machine = [Pages]::State($msiexec.Id, $scopePage, $everyone) }
+        # Names unlike the parameters': PowerShell's names ignore case, so $chosen would be $Chosen.
+        $other = if ($Chosen -eq 'user') { 'machine' } else { 'user' }
+        $isChosen = ($states[$Chosen] -band 1) -eq 1 -and ($states[$other] -band 1) -eq 0
+        $bothOpen = ($states.user -band 2) -eq 2 -and ($states.machine -band 2) -eq 2
+        $bothClosed = ($states.user -band 2) -eq 0 -and ($states.machine -band 2) -eq 0
+        if ($isChosen -and (($Open -and $bothOpen) -or (-not $Open -and $bothClosed))) { break }
+        if ((Get-Date) -gt $end) { throw "the scope page should show '$Chosen' chosen and $(if ($Open) { 'open' } else { 'locked' }); states $($states | ConvertTo-Json -Compress); shown: $(Get-Shown)" }
+        Start-Sleep -Milliseconds 200
+    }
+    Write-Output "scope page: $Chosen, $(if ($Open) { 'open' } else { 'locked' })"
+}
+
 try {
-    Step-Page 'Welcome to the Shellglow' 'Next'
-    Step-Page 'Licence' 'Next'
-    Step-Page 'What leaves your computer' 'Next'
-    if ($Until -eq 'Ready') {
-        Step-Page 'Ready to install Shellglow' 'Cancel'
-        Step-Page 'Are you sure you want to cancel' 'Yes'
-        Step-Page 'interrupted' 'Finish'
+    if ($Maintenance) {
+        # The MSI of the version installed: repair or remove, then the same last page.
+        Step-Page 'Welcome to the Shellglow' 'Next'
+        $button = if ($Maintenance -eq 'Repair') { 'Repair' } else { 'Remove' }
+        Step-Page 'Change, repair, or remove installation' $button
+        Step-Page "Ready to $($Maintenance.ToLowerInvariant()) Shellglow" $button 60
+        $last = if ($Maintenance -eq 'Repair') { 'Shellglow is ready' } else { 'Shellglow was removed' }
+        Step-Page $last 'Finish' 300
     } else {
-        Step-Page 'Ready to install Shellglow' 'Install'
-        Step-Page 'Shellglow is ready' 'Finish' 300
+        Step-Page 'Welcome to the Shellglow' 'Next'
+        if ($Locked) {
+            Assert-Scope $Locked $false
+            $kept = if ($Locked -eq 'user') { 'already installed just for you' } else { 'already installed for everyone' }
+            Assert-Page $scopePage @($kept)
+            $Scope = $Locked
+        } else {
+            Assert-Scope 'user' $true
+            if ($Wander) {
+                # Back and forth, changing the choice: each time the page comes back with it kept.
+                Step-Page $scopePage 'Back'
+                Step-Page 'Welcome to the Shellglow' 'Next'
+                Assert-Scope 'user' $true
+                Step-Page $scopePage $everyone
+                Assert-Scope 'machine' $true
+                Step-Page $scopePage 'Next'
+                Step-Page 'Licence' 'Back'
+                Assert-Scope 'machine' $true
+                Step-Page $scopePage $me
+                Assert-Scope 'user' $true
+                Step-Page $scopePage 'Next'
+                Step-Page 'Licence' 'Back'
+                Assert-Scope 'user' $true
+            }
+            if ($Scope -eq 'machine') { Step-Page $scopePage $everyone }
+            Assert-Scope $Scope $true
+        }
+        Step-Page $scopePage 'Next'
+        Step-Page 'Licence' 'Next'
+        $updates = if ($Scope -eq 'user') { 'once a day, Shellglow asks GitHub' } else { "doesn't look for updates" }
+        Assert-Page 'What leaves your computer' @($updates)
+        Step-Page 'What leaves your computer' 'Next'
+        $ready = if ($Scope -eq 'user') { 'will be installed just for you' } else { 'will be installed for everyone' }
+        Assert-Page 'Ready to install Shellglow' @($ready)
+        if ($Until -eq 'Ready') {
+            Step-Page 'Ready to install Shellglow' 'Cancel'
+            Step-Page 'Are you sure you want to cancel' 'Yes'
+            Step-Page 'interrupted' 'Finish'
+        } else {
+            Step-Page 'Ready to install Shellglow' 'Install'
+            Step-Page 'Shellglow is ready' 'Finish' 300
+        }
     }
     if (-not $msiexec.WaitForExit(60000)) { throw 'the installer stayed open' }
-    $expected = if ($Until -eq 'Ready') { 1602 } else { 0 }
+    $expected = if ($Until -eq 'Ready' -and -not $Maintenance) { 1602 } else { 0 }
     if ($msiexec.ExitCode -ne $expected) { throw "the installer ended with $($msiexec.ExitCode), not $expected" }
 } finally {
     if (-not $msiexec.HasExited) { $msiexec.Kill() }

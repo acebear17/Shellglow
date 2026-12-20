@@ -1,8 +1,8 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!--
-  The pages a person sees when they open the MSI (ADR 0034): welcome, licence, what leaves your computer, ready,
-  progress, done. Welcome, ready, progress and the error pages are WiX's own with Shellglow's pictures; the rest are
-  here. The words are in en-US.wxl. /quiet and /passive (how updates install) show none of them.
+  The pages a person sees when they open the MSI (ADR 0034): welcome, who it is for, licence, what leaves
+  your computer, ready, progress, done. Welcome, progress and the error pages are WiX's own with Shellglow's pictures;
+  the rest are here. The words are in en-US.wxl. /quiet and /passive (how updates install) show none of them.
 -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Fragment>
@@ -11,9 +11,22 @@
     <!-- Uninstall, in Windows Settings, removes straight away: there are no parts to choose from. -->
     <Property Id="ARPNOMODIFY" Value="1" />
     <Property Id="STARTSHELLGLOW" Value="1" />
+
+    <!-- Who it is for: "user" or "machine". Starts as the scope already installed (shellglow.wxs), else as the one
+         asked for on the command line, else for one person. Locked when a copy of one scope only is installed:
+         changing scope means removing that copy first. -->
+    <Property Id="ScopeChoice" Value="user" />
+    <SetProperty Id="ScopeChoice" Action="ScopeStartsMachine" Value="machine" Sequence="ui" After="SetSHELLGLOW_MACHINE_ANY" Condition="NOT Installed AND ((ALLUSERS = 1 AND NOT (SHELLGLOW_USER_FOUND AND NOT SHELLGLOW_MACHINE_ANY)) OR (SHELLGLOW_MACHINE_ANY AND NOT SHELLGLOW_USER_FOUND))" />
+    <SetProperty Id="ScopeLocked" Value="1" Sequence="ui" After="ScopeStartsMachine" Condition="NOT Installed AND ((SHELLGLOW_MACHINE_ANY AND NOT SHELLGLOW_USER_FOUND) OR (SHELLGLOW_USER_FOUND AND NOT SHELLGLOW_MACHINE_ANY))" />
+    <!-- A folder given on the command line, before it is worked out: the scope page keeps it. -->
+    <SetProperty Id="FolderGiven" Value="[INSTALLFOLDER]" Sequence="ui" Before="CostInitialize" Condition="INSTALLFOLDER" />
+    <!-- Given without the backslash at its end, which Windows Installer adds only to folders it works out itself. -->
+    <SetProperty Id="FolderGiven" Action="EndFolderGiven" Value="[FolderGiven]\" Sequence="ui" After="SetFolderGiven" Condition="FolderGiven AND NOT (FolderGiven &gt;&gt; &quot;\&quot;)" />
+
     <!-- Through Explorer, as from the Start menu. Started by the installer itself, Windows couldn't open it again after a
-         later install (Restart Manager, error 352). -->
-    <CustomAction Id="StartShellglow" Directory="INSTALLFOLDER" ExeCommand="&quot;[WindowsFolder]explorer.exe&quot; &quot;[#App]&quot;" Return="asyncNoWait" />
+         later install (Restart Manager, error 352). The path is the one the scope page chose: these pages work out
+         folders before the scope is known, and the installation itself works them out again. -->
+    <CustomAction Id="StartShellglow" Directory="TARGETDIR" ExeCommand="&quot;[WindowsFolder]explorer.exe&quot; &quot;[ShellglowExe]&quot;" Return="asyncNoWait" />
     <UI Id="ShellglowPages">
       <TextStyle Id="WixUI_Font_Normal" FaceName="Segoe UI" Size="9" />
       <TextStyle Id="WixUI_Font_Bigger" FaceName="Segoe UI Semibold" Size="14" />
@@ -32,13 +45,50 @@
       <DialogRef Id="MaintenanceWelcomeDlg" />
       <DialogRef Id="MaintenanceTypeDlg" />
 
+      <Dialog Id="ScopeDlg" Width="370" Height="270" Title="!(loc.SetupTitle)">
+        <Control Id="Next" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Text="!(loc.WixUINext)">
+          <!-- What Windows Installer reads to pick the scope. The folder is worked out again by the installation, in
+               that scope, unless one was given. -->
+          <Publish Property="ALLUSERS" Value="1" Order="1" Condition="ScopeChoice = &quot;machine&quot;" />
+          <Publish Property="MSIINSTALLPERUSER" Value="{}" Order="2" Condition="ScopeChoice = &quot;machine&quot;" />
+          <Publish Property="ALLUSERS" Value="2" Order="3" Condition="ScopeChoice = &quot;user&quot;" />
+          <Publish Property="MSIINSTALLPERUSER" Value="1" Order="4" Condition="ScopeChoice = &quot;user&quot;" />
+          <Publish Property="INSTALLFOLDER" Value="[FolderGiven]" Order="5" />
+          <Publish Property="ShellglowExe" Value="[LocalAppDataFolder]Programs\Shellglow\shellglow.exe" Order="6" Condition="ScopeChoice = &quot;user&quot; AND NOT FolderGiven" />
+          <Publish Property="ShellglowExe" Value="[%ProgramW6432]\Shellglow\shellglow.exe" Order="7" Condition="ScopeChoice = &quot;machine&quot; AND NOT FolderGiven" />
+          <Publish Property="ShellglowExe" Value="[FolderGiven]shellglow.exe" Order="8" Condition="FolderGiven" />
+          <Publish Event="NewDialog" Value="LicenceDlg" Order="9" />
+        </Control>
+        <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="!(loc.WixUIBack)">
+          <Publish Event="NewDialog" Value="WelcomeDlg" />
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="!(loc.WixUICancel)">
+          <Publish Event="SpawnDialog" Value="CancelDlg" />
+        </Control>
+        <Control Id="Banner" Type="Bitmap" X="0" Y="0" Width="370" Height="44" TabSkip="no" Text="WixUI_Bmp_Banner" />
+        <Control Id="BannerLine" Type="Line" X="0" Y="44" Width="370" Height="0" />
+        <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
+        <Control Id="Title" Type="Text" X="15" Y="6" Width="300" Height="15" Transparent="yes" NoPrefix="yes" Text="!(loc.ScopeTitle)" />
+        <Control Id="Description" Type="Text" X="15" Y="22" Width="310" Height="15" Transparent="yes" NoPrefix="yes" Text="!(loc.ScopeDescription)" />
+        <Control Id="Choice" Type="RadioButtonGroup" X="20" Y="55" Width="330" Height="125" Property="ScopeChoice" EnableCondition="NOT ScopeLocked" DisableCondition="ScopeLocked">
+          <RadioButtonGroup Property="ScopeChoice">
+            <RadioButton Value="user" X="0" Y="0" Width="300" Height="16" Text="!(loc.ScopeUser)" />
+            <RadioButton Value="machine" X="0" Y="62" Width="300" Height="16" Text="!(loc.ScopeMachine)" />
+          </RadioButtonGroup>
+        </Control>
+        <Control Id="UserText" Type="Text" X="35" Y="72" Width="310" Height="40" NoPrefix="yes" Text="!(loc.ScopeUserText)" />
+        <Control Id="MachineText" Type="Text" X="35" Y="134" Width="310" Height="40" NoPrefix="yes" Text="!(loc.ScopeMachineText)" />
+        <Control Id="KeptUser" Type="Text" X="20" Y="190" Width="330" Height="40" NoPrefix="yes" Hidden="yes" Text="!(loc.ScopeKeptUser)" ShowCondition="ScopeLocked AND ScopeChoice = &quot;user&quot;" HideCondition="NOT ScopeLocked OR ScopeChoice &lt;&gt; &quot;user&quot;" />
+        <Control Id="KeptMachine" Type="Text" X="20" Y="190" Width="330" Height="40" NoPrefix="yes" Hidden="yes" Text="!(loc.ScopeKeptMachine)" ShowCondition="ScopeLocked AND ScopeChoice = &quot;machine&quot;" HideCondition="NOT ScopeLocked OR ScopeChoice &lt;&gt; &quot;machine&quot;" />
+      </Dialog>
+
       <!-- The licence is shown, not agreed to: the GPL asks nobody to accept it before running the program. -->
       <Dialog Id="LicenceDlg" Width="370" Height="270" Title="!(loc.SetupTitle)">
         <Control Id="Next" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Text="!(loc.WixUINext)">
           <Publish Event="NewDialog" Value="PrivacyDlg" />
         </Control>
         <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="!(loc.WixUIBack)">
-          <Publish Event="NewDialog" Value="WelcomeDlg" />
+          <Publish Event="NewDialog" Value="ScopeDlg" />
         </Control>
         <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="!(loc.WixUICancel)">
           <Publish Event="SpawnDialog" Value="CancelDlg" />
@@ -56,7 +106,7 @@
       <!-- Keep in step with docs/privacy/data-flows.md, "Background requests". -->
       <Dialog Id="PrivacyDlg" Width="370" Height="270" Title="!(loc.SetupTitle)">
         <Control Id="Next" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Text="!(loc.WixUINext)">
-          <Publish Event="NewDialog" Value="VerifyReadyDlg" />
+          <Publish Event="NewDialog" Value="ReadyDlg" />
         </Control>
         <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="!(loc.WixUIBack)">
           <Publish Event="NewDialog" Value="LicenceDlg" />
@@ -69,20 +119,52 @@
         <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
         <Control Id="Title" Type="Text" X="15" Y="6" Width="300" Height="15" Transparent="yes" NoPrefix="yes" Text="!(loc.PrivacyTitle)" />
         <Control Id="Description" Type="Text" X="15" Y="22" Width="310" Height="15" Transparent="yes" NoPrefix="yes" Text="!(loc.PrivacyDescription)" />
-<?if $(var.Scope) = perUser ?>
-        <Control Id="Updates" Type="Text" X="15" Y="54" Width="340" Height="36" NoPrefix="yes" Text="!(loc.PrivacyUpdatesUser)" />
-<?else?>
-        <Control Id="Updates" Type="Text" X="15" Y="54" Width="340" Height="36" NoPrefix="yes" Text="!(loc.PrivacyUpdatesMachine)" />
-<?endif?>
+        <!-- Installed for everyone, Shellglow leaves updates to whoever looks after the computer (ADR 0004 M6). -->
+        <Control Id="UpdatesUser" Type="Text" X="15" Y="54" Width="340" Height="36" NoPrefix="yes" Hidden="yes" Text="!(loc.PrivacyUpdatesUser)" ShowCondition="ScopeChoice = &quot;user&quot;" HideCondition="ScopeChoice &lt;&gt; &quot;user&quot;" />
+        <Control Id="UpdatesMachine" Type="Text" X="15" Y="54" Width="340" Height="36" NoPrefix="yes" Hidden="yes" Text="!(loc.PrivacyUpdatesMachine)" ShowCondition="ScopeChoice = &quot;machine&quot;" HideCondition="ScopeChoice &lt;&gt; &quot;machine&quot;" />
         <Control Id="Hosts" Type="Text" X="15" Y="94" Width="340" Height="36" NoPrefix="yes" Text="!(loc.PrivacyHosts)" />
         <Control Id="Organisation" Type="Text" X="15" Y="134" Width="340" Height="36" NoPrefix="yes" Text="!(loc.PrivacyOrganisation)" />
         <Control Id="Rest" Type="Text" X="15" Y="174" Width="340" Height="36" NoPrefix="yes" Text="!(loc.PrivacyRest)" />
         <Control Id="Link" Type="Hyperlink" X="15" Y="214" Width="340" Height="14" Text="!(loc.PrivacyLink)" />
       </Dialog>
 
+      <!-- Ready to install, with the scope chosen. Windows asks for an administrator when Install is pressed, so the
+           button carries the shield for everyone, unless setup already runs as one. Repair and removal keep WiX's
+           own page (VerifyReadyDlg). -->
+      <Dialog Id="ReadyDlg" Width="370" Height="270" Title="!(loc.SetupTitle)" TrackDiskSpace="yes">
+        <Control Id="Install" Type="PushButton" X="212" Y="243" Width="80" Height="17" Default="yes" Hidden="yes" ElevationShield="yes" Text="!(loc.VerifyReadyDlgInstall)" ShowCondition="ScopeChoice = &quot;machine&quot; AND NOT MsiRunningElevated" HideCondition="ScopeChoice &lt;&gt; &quot;machine&quot; OR MsiRunningElevated">
+          <Publish Event="EndDialog" Value="Return" Condition="OutOfDiskSpace &lt;&gt; 1" />
+          <Publish Event="SpawnDialog" Value="OutOfRbDiskDlg" Condition="OutOfDiskSpace = 1 AND OutOfNoRbDiskSpace = 0 AND (PROMPTROLLBACKCOST=&quot;P&quot; OR NOT PROMPTROLLBACKCOST)" />
+          <Publish Event="EndDialog" Value="Return" Condition="OutOfDiskSpace = 1 AND OutOfNoRbDiskSpace = 0 AND PROMPTROLLBACKCOST=&quot;D&quot;" />
+          <Publish Event="EnableRollback" Value="False" Condition="OutOfDiskSpace = 1 AND OutOfNoRbDiskSpace = 0 AND PROMPTROLLBACKCOST=&quot;D&quot;" />
+          <Publish Event="SpawnDialog" Value="OutOfDiskDlg" Condition="(OutOfDiskSpace = 1 AND OutOfNoRbDiskSpace = 1) OR (OutOfDiskSpace = 1 AND PROMPTROLLBACKCOST=&quot;F&quot;)" />
+        </Control>
+        <Control Id="InstallNoShield" Type="PushButton" X="212" Y="243" Width="80" Height="17" Default="yes" Hidden="yes" Text="!(loc.VerifyReadyDlgInstall)" ShowCondition="ScopeChoice &lt;&gt; &quot;machine&quot; OR MsiRunningElevated" HideCondition="ScopeChoice = &quot;machine&quot; AND NOT MsiRunningElevated">
+          <Publish Event="EndDialog" Value="Return" Condition="OutOfDiskSpace &lt;&gt; 1" />
+          <Publish Event="SpawnDialog" Value="OutOfRbDiskDlg" Condition="OutOfDiskSpace = 1 AND OutOfNoRbDiskSpace = 0 AND (PROMPTROLLBACKCOST=&quot;P&quot; OR NOT PROMPTROLLBACKCOST)" />
+          <Publish Event="EndDialog" Value="Return" Condition="OutOfDiskSpace = 1 AND OutOfNoRbDiskSpace = 0 AND PROMPTROLLBACKCOST=&quot;D&quot;" />
+          <Publish Event="EnableRollback" Value="False" Condition="OutOfDiskSpace = 1 AND OutOfNoRbDiskSpace = 0 AND PROMPTROLLBACKCOST=&quot;D&quot;" />
+          <Publish Event="SpawnDialog" Value="OutOfDiskDlg" Condition="(OutOfDiskSpace = 1 AND OutOfNoRbDiskSpace = 1) OR (OutOfDiskSpace = 1 AND PROMPTROLLBACKCOST=&quot;F&quot;)" />
+        </Control>
+        <Control Id="Back" Type="PushButton" X="156" Y="243" Width="56" Height="17" Text="!(loc.WixUIBack)">
+          <Publish Event="NewDialog" Value="PrivacyDlg" />
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="!(loc.WixUICancel)">
+          <Publish Event="SpawnDialog" Value="CancelDlg" />
+        </Control>
+        <Control Id="Banner" Type="Bitmap" X="0" Y="0" Width="370" Height="44" TabSkip="no" Text="WixUI_Bmp_Banner" />
+        <Control Id="BannerLine" Type="Line" X="0" Y="44" Width="370" Height="0" />
+        <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
+        <Control Id="Title" Type="Text" X="15" Y="15" Width="300" Height="15" Transparent="yes" NoPrefix="yes" Text="!(loc.VerifyReadyDlgInstallTitle)" />
+        <Control Id="ScopeUser" Type="Text" X="25" Y="70" Width="320" Height="40" NoPrefix="yes" Hidden="yes" Text="!(loc.ReadyUser)" ShowCondition="ScopeChoice = &quot;user&quot;" HideCondition="ScopeChoice &lt;&gt; &quot;user&quot;" />
+        <Control Id="ScopeMachine" Type="Text" X="25" Y="70" Width="320" Height="40" NoPrefix="yes" Hidden="yes" Text="!(loc.ReadyMachine)" ShowCondition="ScopeChoice = &quot;machine&quot;" HideCondition="ScopeChoice &lt;&gt; &quot;machine&quot;" />
+        <Control Id="Text" Type="Text" X="25" Y="120" Width="320" Height="40" NoPrefix="yes" Text="!(loc.ReadyText)" />
+        <Control Id="Asks" Type="Text" X="25" Y="165" Width="320" Height="30" NoPrefix="yes" Hidden="yes" Text="!(loc.ReadyAsks)" ShowCondition="ScopeChoice = &quot;machine&quot; AND NOT MsiRunningElevated" HideCondition="ScopeChoice &lt;&gt; &quot;machine&quot; OR MsiRunningElevated" />
+      </Dialog>
+
       <Dialog Id="DoneDlg" Width="370" Height="270" Title="!(loc.SetupTitle)">
         <Control Id="Finish" Type="PushButton" X="304" Y="243" Width="56" Height="17" Default="yes" Cancel="yes" Text="!(loc.WixUIFinish)">
-          <Publish Event="DoAction" Value="StartShellglow" Order="1" Condition="STARTSHELLGLOW = 1 AND NOT Installed AND NOT MsiRunningElevated" />
+          <Publish Event="DoAction" Value="StartShellglow" Order="1" Condition="STARTSHELLGLOW = 1 AND ShellglowExe AND NOT Installed AND NOT MsiRunningElevated" />
           <Publish Event="EndDialog" Value="Return" Order="2" />
         </Control>
         <!-- Not offered when setup itself was run as an administrator: Shellglow would start with those rights too. -->
@@ -95,9 +177,8 @@
         <Control Id="RemovedDescription" Type="Text" X="135" Y="80" Width="220" Height="80" Transparent="yes" NoPrefix="yes" Hidden="yes" Text="!(loc.RemovedDescription)" ShowCondition="REMOVE ~= &quot;ALL&quot; OR WixUI_InstallMode = &quot;Remove&quot;" />
       </Dialog>
 
-      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="LicenceDlg" Condition="NOT Installed" />
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="ScopeDlg" Condition="NOT Installed" />
       <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="VerifyReadyDlg" Condition="Installed AND PATCH" />
-      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="PrivacyDlg" Order="1" Condition="NOT Installed" />
       <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="MaintenanceTypeDlg" Order="2" Condition="Installed AND NOT PATCH" />
       <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="3" Condition="Installed AND PATCH" />
       <Publish Dialog="MaintenanceWelcomeDlg" Control="Next" Event="NewDialog" Value="MaintenanceTypeDlg" />
