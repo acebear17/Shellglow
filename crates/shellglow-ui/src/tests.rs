@@ -17,6 +17,7 @@ mod dock;
 mod documents;
 mod edits;
 mod find;
+mod hands;
 mod highlight;
 mod host_editor;
 mod job_rows;
