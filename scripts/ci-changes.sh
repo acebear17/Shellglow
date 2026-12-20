@@ -10,9 +10,9 @@ while IFS= read -r -d '' path; do
     case "$path" in
         docs/adr/*|docs/privacy/*|docs/design-principles.md|LICENSE|.github/ISSUE_TEMPLATE/*|.github/pull_request_template.md|.github/workflows/release.yml) continue ;;
         # Not part of the app or of what ci.yml builds; the quality job checks them on every pull request.
-        .github/workflows/packages.yml|.github/workflows/scheduled.yml|scripts/quality/*|docs/dev/ci.md) continue ;;
+        .github/workflows/packages.yml|.github/workflows/scheduled.yml|scripts/quality/*|scripts/release/*|docs/dev/ci.md) continue ;;
         # Checked by its own run on the pull request that changes it.
-        .github/workflows/macos.yml) continue ;;
+        .github/workflows/macos.yml|.github/workflows/windows.yml) continue ;;
         .github/workflows/*) if [[ $1 == pull_request ]]; then continue; fi ;;
         */*) ;;
         *.md) continue ;;
