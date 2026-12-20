@@ -3,7 +3,7 @@
 
 Shellglow for Windows is one installer per kind of processor. It installs either for you alone or for everyone on
 the computer, as you choose. A portable zip needs no installing at all. The decisions behind it are in
-[ADR 0068](../adr/0068-one-windows-installer-and-fewer-release-files.md).
+[ADR 0034](../adr/0034-branded-windows-installers.md) (amended 2026-12-20).
 
 | Processor | Installer | Portable |
 |---|---|---|
@@ -78,7 +78,7 @@ of those checks.
 Up to 0.3.1 there were two installers, `-user.msi` for one person and `.msi` for everyone.
 
 - **Installed for one person:** Shellglow offers the update itself for as long as releases carry its old file name
-  (see ADR 0068), or run the new installer. It stays installed for
+  (see ADR 0034), or run the new installer. It stays installed for
   you, with everything you had.
 - **Installed for everyone:** run the new installer as an administrator with `ALLUSERS=1`, or open it and choose
   everyone. It replaces the old one in the same folder. Settings and the organisation's own policies stay. Defaults
