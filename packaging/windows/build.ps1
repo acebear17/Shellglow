@@ -42,7 +42,7 @@ $stage = Join-Path ([System.IO.Path]::GetTempPath()) "shellglow-portable-$Arch"
 if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
 New-Item -ItemType Directory -Force "$stage\Shellglow\fonts" | Out-Null
 Copy-Item ..\..\target\release\shellglow.exe, ..\..\target\release\shellglow-mcp.exe, ..\..\target\release\shellglow-script-worker.exe, ..\..\LICENSE "$stage\Shellglow\"
-Copy-Item ..\..\assets\fonts\OFL.txt "$stage\Shellglow\fonts\"
+Copy-Item ..\..\assets\fonts\*.txt "$stage\Shellglow\fonts\"
 # A Shellglow-Data folder beside the program makes the copy keep its settings there, not in the account.
 New-Item -ItemType Directory -Force "$stage\Shellglow\Shellglow-Data" | Out-Null
 $note = "This copy of Shellglow keeps its settings, hosts and logs in this folder, so it can be moved or run from a USB drive.`r`nPasswords and keys stay in the encrypted vault in your own account, never here.`r`nDelete this folder to keep the settings in your account instead.`r`n"

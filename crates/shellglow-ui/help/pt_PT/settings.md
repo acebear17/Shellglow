@@ -60,7 +60,7 @@ O tamanho do texto nos terminais define-se antes na página [Terminal](#settings
 
 O aspeto dos terminais e o comportamento de copiar e colar. Consulte também [Terminais](#terminal).
 
-- **Tipo de letra do terminal**: o tipo de letra dos terminais. O **JetBrains Mono** (o predefinido) vem sempre com o Shellglow; a lista também propõe tipos de letra de largura fixa conhecidos instalados neste computador.
+- **Tipo de letra do terminal**: o tipo de letra dos terminais. O **JetBrains Mono** (o predefinido), o **Cascadia Mono**, o **Fira Code**, o **Hack** e o **Source Code Pro** vêm sempre com o Shellglow; a lista também propõe tipos de letra de largura fixa conhecidos instalados neste computador.
 - **Tamanho de letra do terminal**: em pontos, de 6 a 72. O predefinido é 13. **Texto maior** e **Texto menor** (**Ctrl+=** e **Ctrl+-**, se não os mudou) também o alteram.
 - **Linhas de histórico**: quantas linhas cada terminal guarda depois de saírem pelo topo. O predefinido é 100000.
 - **Memória do histórico**: quanta memória o histórico de todos os terminais juntos pode ocupar, em MB, de 128 a 65536. O predefinido é 1024. Perto desse limite, o Shellglow guarda as linhas mais antigas numa forma compacta; pode continuar a percorrê-las, procurar nelas e copiá-las. Só quando isso não chega é que as linhas mais antigas são eliminadas, e o terminal indica-o quando chega à linha mais antiga.

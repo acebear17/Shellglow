@@ -182,7 +182,7 @@ cargo run -p shellglow-policy --bin shellglow-policy-gen -- --check
 [Report a bug or suggest a feature](https://github.com/acebear17/Shellglow/issues). For code changes, read the [contribution guide](CONTRIBUTING.md) and [repository rules](AGENTS.md).
 
 ## License
-Shellglow is licensed under the [GNU General Public License v3.0 only](LICENSE). The bundled font is JetBrains Mono (OFL-1.1, see [font license](assets/fonts/OFL.txt)).
+Shellglow is licensed under the [GNU General Public License v3.0 only](LICENSE). The bundled terminal fonts are JetBrains Mono, Cascadia Mono, Fira Code and Source Code Pro (each OFL-1.1) and Hack (MIT and the Bitstream Vera license); their licenses are in [assets/fonts](assets/fonts/).
 
 [releases]: https://github.com/acebear17/Shellglow/releases/latest
 [ci]: https://github.com/acebear17/Shellglow/actions/workflows/ci.yml

@@ -21,7 +21,7 @@ on:
       - ".github/workflows/macos.yml"
       - "crates/shellglow-ui/ui/icons/logo.svg"
       - "LICENSE"
-      - "assets/fonts/OFL.txt"
+      - "assets/fonts/**"
       - "crates/shellglow-osbind/src/macos_app.rs"
 permissions:
   contents: read
