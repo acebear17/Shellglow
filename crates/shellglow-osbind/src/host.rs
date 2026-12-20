@@ -15,8 +15,10 @@ const SPAWN: &str = "/usr/bin/flatpak-spawn";
 const HOST_SHELL: &str = "/bin/sh";
 /// What that shell runs: `$1` is the file of settings, the rest the program and its arguments. The file is opened,
 /// then removed before a word of it is read, so it goes whatever is in it; read through what was opened, then
-/// closed, so the program doesn't get it. Settings that can't be taken: the program isn't started.
-const HAND_OVER: &str = r#"exec 3<"$1"; rm -f "$1"; . /dev/fd/3 || exit 127; exec 3<&-; shift; exec "$@""#;
+/// closed, so the program doesn't get it. `rm` is looked for on the system's own path, not the program's, which may
+/// not have it. A file that can't be removed, or settings that can't be taken: the program isn't started.
+const HAND_OVER: &str =
+    r#"exec 3<"$1"; command -p rm -f "$1" || exit 127; . /dev/fd/3 || exit 127; exec 3<&-; shift; exec "$@""#;
 
 /// Whether Shellglow runs in a Flatpak.
 #[must_use]
@@ -735,6 +737,18 @@ mod tests {
             .arg("true")
             .status();
         assert!(!ran.unwrap().success());
+        assert!(!file.exists());
+        // A program whose path has no `rm`: the file goes all the same.
+        std::fs::write(&file, &*settings_script(&env).unwrap()).unwrap();
+        let ran = Command::new(HOST_SHELL)
+            .args(["-c", HAND_OVER, "shellglow-host"])
+            .arg(&file)
+            .args([HOST_SHELL, "-c", r#"test ! -e "$1""#, "check"])
+            .arg(&file)
+            .env("PATH", "/nonexistent")
+            .status()
+            .unwrap();
+        assert!(ran.success());
         assert!(!file.exists());
     }
 

@@ -174,8 +174,17 @@ fn bridge_args(app: Option<&str>, profile: &Path) -> Vec<String> {
 pub fn bridge_line(program: &Path) -> String {
     let program = program.to_string_lossy();
     match shellglow_osbind::host::app_id() {
-        Some(app) => format!("{program} run --command=shellglow-mcp {app}"),
+        Some(app) => format!("{} run --command=shellglow-mcp {app}", quoted(&program)),
         None => program.into_owned(),
+    }
+}
+
+/// `word` as the shell reads it back: as it is when nothing in it means anything to a shell, else in single quotes.
+fn quoted(word: &str) -> String {
+    if !word.is_empty() && word.chars().all(|c| c.is_ascii_alphanumeric() || "/._-+".contains(c)) {
+        word.to_string()
+    } else {
+        format!("'{}'", word.replace('\'', r"'\''"))
     }
 }
 
@@ -490,6 +499,13 @@ fn program_found(p: &Places, program: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_path_is_quoted_only_when_a_shell_would_split_it() {
+        assert_eq!(quoted("/usr/bin/flatpak"), "/usr/bin/flatpak");
+        assert_eq!(quoted("/opt/Flatpak Tools/bin/flatpak"), "'/opt/Flatpak Tools/bin/flatpak'");
+        assert_eq!(quoted("/opt/it's/flatpak"), r"'/opt/it'\''s/flatpak'");
+    }
 
     #[test]
     fn policy_can_name_every_program_shellglow_connects_and_those_without_a_key() {
