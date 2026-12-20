@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Installs the last release, runs it, installs this build over it, and uninstalls that: the new version must be
-# the only one installed, must start, and what the person had must survive both. For both installers.
+# the only one installed, must start, and what the person had must survive both. For one person and for everyone.
+# Up to 0.3.1 a release had an installer for each (-user.msi and .msi); since ADR 0068 one installer does both, chosen
+# with Windows Installer's own properties.
 # Runs on a throwaway CI machine: it installs and removes Shellglow.
 param(
     [Parameter(Mandatory)] [string] $Old, # folder with the last release's installers
@@ -27,9 +29,13 @@ function Test-StaysOpen([string] $Exe) {
     $p.WaitForExit()
 }
 
+# What Windows Installer lists as installed, for this account and for everyone.
 function Get-Installed {
-    $roots = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*'
-    Get-ItemProperty $roots -ErrorAction SilentlyContinue | Where-Object DisplayName -like 'Shellglow*'
+    $sids = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value, 'S-1-5-18'
+    foreach ($sid in $sids) {
+        Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Installer\UserData\$sid\Products\*\InstallProperties" -ErrorAction SilentlyContinue |
+            Where-Object DisplayName -like 'Shellglow*'
+    }
 }
 
 function Test-Kept([string[]] $Names, [string] $After) {
@@ -41,21 +47,29 @@ function Test-Kept([string[]] $Names, [string] $After) {
 }
 
 foreach ($scope in @(
-        @{ Suffix = '-user'; Folder = (Join-Path $env:LOCALAPPDATA 'Programs\Shellglow') },
-        @{ Suffix = ''; Folder = (Join-Path $env:ProgramFiles 'Shellglow') })) {
+        @{ Name = 'user'; Properties = @('ALLUSERS=2', 'MSIINSTALLPERUSER=1'); Folder = (Join-Path $env:LOCALAPPDATA 'Programs\Shellglow') },
+        @{ Name = 'machine'; Properties = @('ALLUSERS=1'); Folder = (Join-Path $env:ProgramFiles 'Shellglow') })) {
     $exe = Join-Path $scope.Folder 'shellglow.exe'
-    $oldMsi = (Resolve-Path (Join-Path $Old "Shellglow-$OldVersion-$Arch$($scope.Suffix).msi")).Path
-    $newMsi = (Resolve-Path (Join-Path $New "Shellglow-$Version-$Arch$($scope.Suffix).msi")).Path
+    # The last release's installer for one person, as people have it: -user.msi run as it is, while a release
+    # has one; then the one installer, told which.
+    $oldMsi = Join-Path $Old "Shellglow-$OldVersion-$Arch-user.msi"
+    $oldProperties = @()
+    if ($scope.Name -eq 'machine' -or -not (Test-Path -LiteralPath $oldMsi)) {
+        $oldMsi = Join-Path $Old "Shellglow-$OldVersion-$Arch.msi"
+        $oldProperties = $scope.Properties
+    }
+    $oldMsi = (Resolve-Path $oldMsi).Path
+    $newMsi = (Resolve-Path (Join-Path $New "Shellglow-$Version-$Arch.msi")).Path
     if (Test-Path -LiteralPath $data) { Remove-Item -Recurse -Force -LiteralPath $data }
 
-    Invoke-Msi @('/i', "`"$oldMsi`"", '/qn')
+    Invoke-Msi (@('/i', "`"$oldMsi`"") + $oldProperties + '/qn')
     Test-StaysOpen $exe
     $names = @(Get-ChildItem -File -LiteralPath $data -Filter *.db | ForEach-Object Name)
     if (-not $names) { throw "the last release kept no database in $data" }
     Set-Content -LiteralPath $kept -Value 'kept by the person'
     $names += Split-Path -Leaf $kept
 
-    Invoke-Msi @('/i', "`"$newMsi`"", '/qn')
+    Invoke-Msi (@('/i', "`"$newMsi`"") + $scope.Properties + '/qn')
     $installed = @(Get-Installed)
     if ($installed.Count -ne 1 -or $installed[0].DisplayVersion -ne $numbers) {
         throw "expected only $numbers to be installed: $($installed | ForEach-Object { "$($_.DisplayName) $($_.DisplayVersion)" })"
@@ -66,5 +80,5 @@ foreach ($scope in @(
     Invoke-Msi @('/x', "`"$newMsi`"", '/qn')
     if (Test-Path -LiteralPath $exe) { throw "$exe stayed after uninstall" }
     Test-Kept $names 'uninstalling'
-    Write-Output "$OldVersion to $Version ($Arch$($scope.Suffix)): upgraded and uninstalled; the person's data is still there"
+    Write-Output "$OldVersion to $Version ($Arch, $($scope.Name)): upgraded and uninstalled; the person's data is still there"
 }
