@@ -1611,3 +1611,87 @@ async fn how_a_raised_profile_ended_is_on_record_under_its_hosts_name_and_by_who
     w.gate.update(PermissionSet::disable);
     assert!(!w.gate.tick());
 }
+
+#[tokio::test]
+async fn a_call_an_earlier_yes_let_through_stops_when_the_profile_takes_no_earlier_yes_any_more() {
+    // Raised to Semi-autonomous: the first is asked about, the second goes ahead on that yes.
+    let w = under(Some(Autonomy::Assisted), Mode::Allow);
+    w.fake.hang.store(true, Ordering::SeqCst);
+    let e = w.gate.raise(Some("claude"), "web", None, Autonomy::Semi, 5).unwrap();
+    let asked = w.by("claude", "run_command", uptime());
+    let q = w.question().await;
+    assert!(w.queue.answer(q.id, true));
+    w.until(|w| w.runs() == 1).await;
+    let on_that_yes = w.by("claude", "run_command", uptime());
+    w.until(|w| w.runs() == 2).await;
+    assert!(w.gate.pending().is_empty());
+    // Taken back: under Assisted an earlier yes counts for nothing, so only the raise allowed the second.
+    // The one the person was asked about goes on.
+    assert!(w.gate.lower(&e.id));
+    assert!(matches!(on_that_yes.await.unwrap(), Err(Error::Cancelled)));
+    assert!(!asked.is_finished());
+
+    // The same when the person chooses Assisted while it runs.
+    let w = under(Some(Autonomy::Semi), Mode::Allow);
+    w.fake.hang.store(true, Ordering::SeqCst);
+    let asked = w.by("claude", "run_command", uptime());
+    let q = w.question().await;
+    assert!(w.queue.answer(q.id, true));
+    w.until(|w| w.runs() == 1).await;
+    let on_that_yes = w.by("claude", "run_command", uptime());
+    w.until(|w| w.runs() == 2).await;
+    w.gate.update(|p| p.autonomy = Some(Autonomy::Assisted));
+    assert!(matches!(on_that_yes.await.unwrap(), Err(Error::Cancelled)));
+    assert!(!asked.is_finished());
+
+    // Under a profile that takes an earlier yes, forgetting that yes stops nothing that already runs.
+    let w = under(Some(Autonomy::Semi), Mode::Allow);
+    w.fake.hang.store(true, Ordering::SeqCst);
+    let asked = w.by("claude", "run_command", uptime());
+    let q = w.question().await;
+    assert!(w.queue.answer(q.id, true));
+    w.until(|w| w.runs() == 1).await;
+    let on_that_yes = w.by("claude", "run_command", uptime());
+    w.until(|w| w.runs() == 2).await;
+    w.gate.session_closed("web");
+    w.gate.recheck();
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    assert!(!on_that_yes.is_finished() && !asked.is_finished());
+}
+
+#[tokio::test]
+async fn an_answer_about_where_is_kept_only_for_a_call_that_runs() {
+    let w = limited(Limits { per_minute: Some(1), per_window: Some(10), ..Limits::NONE });
+    w.gate.update(|p| p.handling = Handling::Ask);
+    let call = w.by("claude", "run_command", uptime());
+    let q = w.question().await;
+    assert!(w.queue.answer_at(q.id, Placed { place: Place::Background, remember: false }));
+    assert!(call.await.unwrap().is_ok());
+    // The minute is full: the next one is refused after its question, and its answer is not kept.
+    let call = w.by("claude", "run_command", uptime());
+    let q = w.question().await;
+    assert!(w.queue.answer_at(q.id, Placed { place: Place::Dedicated, remember: true }));
+    assert!(call.await.unwrap().is_err());
+    assert_eq!(w.runs(), 1);
+    assert!(w.fake.kept.lock().unwrap().is_empty());
+    assert!(!w.said(Event::Control).iter().any(|c| c.contains("keeps this answer")));
+    assert!(w.gate.permissions().places.is_empty());
+}
+
+#[tokio::test]
+async fn what_shellglow_stops_by_itself_is_on_record_under_its_own_name() {
+    let options = GateOptions { max_guesses: 1, ..options() };
+    let w = world_with(vec![grant(Scope::All, Mode::Allow)], options);
+    w.gate.update(|p| p.autonomy = Some(Autonomy::Assisted));
+    w.gate.raise(Some("claude"), "web", Some("web-label"), Autonomy::Full, 5).unwrap();
+    // A program names a saved secret: everything is stopped, and nobody pressed anything.
+    let r = w.claude("run_command", run_on("web", "echo vault-value-1")).await;
+    assert!(r.is_err());
+    assert!(w.gate.permissions().kill_switch);
+    assert!(w.has(Event::Control, "shellglow: the raised profile on web-label ended early"));
+    // The person's own stop is the person's.
+    w.gate.release();
+    w.gate.raise(Some("claude"), "web", Some("web-label"), Autonomy::Full, 5).unwrap();
+    w.gate.kill();
+    assert!(w.has(Event::Control, "person: the raised profile on web-label ended early"));
+}

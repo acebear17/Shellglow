@@ -243,6 +243,8 @@ struct Active {
     requests: Vec<Request>,
     /// None while planning or asking; false for automatic execution, true after person approval.
     approved: Option<bool>,
+    /// Nobody was asked about this very call: a yes given earlier in the session let it through.
+    earlier_yes: bool,
     /// The host it is about, by its id, and the terminal, once that is known: what a person stops by.
     host: Option<Id>,
     session: Option<Id>,
@@ -652,6 +654,11 @@ impl Gate {
 
     /// Change the permissions. Calls the new rules refuse are stopped.
     pub fn update(&self, change: impl FnOnce(&mut PermissionSet)) {
+        self.update_as("person", change);
+    }
+
+    /// [`Self::update`], on record under this name: "shellglow" for what nobody chose.
+    fn update_as(&self, who: &str, change: impl FnOnce(&mut PermissionSet)) {
         let (was, is, turned_on, said) = {
             let mut p = lock(&self.permissions);
             let was = (p.enabled, p.kill_switch);
@@ -663,7 +670,7 @@ impl Gate {
         };
         // What a person changed about how much programs do alone, and where: each on record.
         for what in said {
-            self.person_did(None, None, &what);
+            self.note_control(who, None, None, &what);
         }
         if turned_on {
             // Renewal resets only session duration, never the history of expired grants.
@@ -703,7 +710,11 @@ impl Gate {
     /// Stop every call now and refuse every new one until `release`. Profiles raised for a while end, and every
     /// terminal a program holds goes back to the person, with whatever runs there left alone.
     pub fn kill(&self) {
-        self.update(|p| {
+        self.kill_as("person");
+    }
+
+    fn kill_as(&self, who: &str) {
+        self.update_as(who, |p| {
             p.kill_switch = true;
             p.elevations.clear();
         });
@@ -1306,20 +1317,29 @@ impl Gate {
             let active = lock(&self.active);
             ids.iter()
                 .filter_map(|id| active.get(id))
-                .map(|a| (a.call.id, a.requests.clone(), a.known.clone(), a.approved))
+                .map(|a| (a.call.id, a.requests.clone(), a.known.clone(), a.approved, a.earlier_yes))
                 .collect()
         };
         calls
             .into_iter()
-            .filter(|(_, requests, known, approved)| {
+            .filter(|(_, requests, known, approved, earlier_yes)| {
                 known.as_ref().is_some_and(|k| !k.still_in(&connected))
                     || requests.iter().any(|r| match p.decide(&Request { now, ..r.clone() }) {
                         Decision::Deny(_) => true,
-                        Decision::Ask(_) => *approved == Some(false),
+                        Decision::Ask(_) => {
+                            // A yes given earlier let it through under a profile that takes one. It stops
+                            // once the profile that counts takes none: then only that profile allowed it.
+                            let takes_none = || {
+                                p.effective(r.host.as_ref(), r.program.as_deref(), now)
+                                    .level
+                                    .is_some_and(|l| !l.reuses_a_yes())
+                            };
+                            *approved == Some(false) || (*earlier_yes && takes_none())
+                        }
                         Decision::Allow => false,
                     })
             })
-            .map(|(id, _, _, _)| id)
+            .map(|(id, ..)| id)
             .collect()
     }
 
@@ -1488,6 +1508,7 @@ impl Gate {
                     known,
                     requests: Vec::new(),
                     approved: None,
+                    earlier_yes: false,
                     host: None,
                     session: None,
                     stop,
@@ -1583,7 +1604,8 @@ impl Gate {
         }
         let said = call.refuse(Event::Control, "it named a saved password or key");
         if self.guesses.fetch_add(1, Ordering::SeqCst) + 1 >= self.options.max_guesses {
-            self.kill();
+            // Nobody pressed anything: Shellglow stops everything itself.
+            self.kill_as("shellglow");
             self.workspace.stopped();
         }
         Err(said)
@@ -1706,6 +1728,8 @@ impl Gate {
             _ => None,
         };
         let approved;
+        // The answer about where it works that the person wants kept: kept once the call runs.
+        let mut keep = None;
         // Whether the person was asked about this very call. What nobody was asked about counts against the limits.
         let person_said_yes = asked_why.is_some() && (rules_ask || plan.must_ask.is_some());
         match asked_why {
@@ -1794,15 +1818,7 @@ impl Gate {
                                 && q.can_remember
                                 && let (Some(kept), Some(host)) = (c.place.lasting(), plan.host_id.as_deref())
                             {
-                                let fresh = lock(&self.permissions).remember_place(program, host, kept);
-                                if fresh {
-                                    self.save_places();
-                                    let what = format!(
-                                        "the person keeps this answer for the program on this host: {}",
-                                        kept.id()
-                                    );
-                                    call.record(Event::Control, Some(what), None)?;
-                                }
+                                keep = Some((host.to_string(), kept));
                             }
                             place = Some(c.place);
                         }
@@ -1824,6 +1840,7 @@ impl Gate {
         }
         if let Some(active) = lock(&self.active).get_mut(&call.id) {
             active.approved = Some(approved);
+            active.earlier_yes = by_earlier_yes && !person_said_yes;
         }
         if !self.refused(&[call.id]).is_empty() {
             return Err(call.refuse(Event::Denied, "the rules changed before the call could start"));
@@ -1844,6 +1861,14 @@ impl Gate {
         } else {
             None
         };
+        if let Some((host, kept)) = keep
+            && lock(&self.permissions).remember_place(program, &host, kept)
+        {
+            // Only now that nothing else can refuse the call: an answer is kept for a call that runs.
+            self.save_places();
+            let what = format!("the person keeps this answer for the program on this host: {}", kept.id());
+            call.record(Event::Control, Some(what), None)?;
+        }
         if plan.share
             && let Some(session) = &plan.session
         {

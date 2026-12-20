@@ -185,6 +185,8 @@ pub struct Ticket<'a> {
     alone: bool,
     /// When it started, on the clock that never goes back.
     at: Duration,
+    /// When the window it was counted in opened.
+    window: Option<Duration>,
     open: bool,
 }
 
@@ -193,7 +195,7 @@ impl Ticket<'_> {
     pub fn done(mut self, outcome: Outcome, limits: &Limits, wall: i64) -> Option<Pause> {
         self.open = false;
         if outcome == Outcome::Untried && self.alone {
-            self.guard.give_back(&self.who, self.at);
+            self.guard.give_back(&self.who, self.at, self.window);
         }
         self.guard.end(&self.who, self.host.as_deref(), self.alone, outcome, limits, wall)
     }
@@ -285,17 +287,25 @@ impl Guard {
         if let Some(h) = host {
             *m.busy.entry(h.to_string()).or_default() += 1;
         }
-        Ok(Ticket { guard: self, who, host: host.map(str::to_string), alone, at: steady, open: true })
+        let window = if alone { m.opened } else { None };
+        Ok(Ticket { guard: self, who, host: host.map(str::to_string), alone, at: steady, window, open: true })
     }
 
     /// A change that was counted when it started was never tried: its place in the window and in the minute is
     /// free again.
-    fn give_back(&self, who: &Who, at: Duration) {
+    fn give_back(&self, who: &Who, at: Duration, window: Option<Duration>) {
         let mut meters = self.lock();
         let Some(m) = meters.get_mut(who) else { return };
-        m.used = m.used.saturating_sub(1);
         if let Some(i) = m.recent.iter().rposition(|t| *t == at) {
             m.recent.remove(i);
+        }
+        // Only in the window it was counted in: a person may have opened a new one since.
+        if window.is_some() && m.opened == window {
+            m.used = m.used.saturating_sub(1);
+            if m.used == 0 {
+                // Nothing was done in it on the program's own: no window is open.
+                m.opened = None;
+            }
         }
     }
 
@@ -489,7 +499,7 @@ mod tests {
             assert_eq!(t.done(Outcome::Untried, &l, NOW), None);
         }
         let r = g.reading(P, &l, at(10));
-        assert_eq!((r.used, r.failures, r.paused), (0, 0, None));
+        assert_eq!((r.open, r.used, r.failures, r.paused), (false, 0, 0, None));
         // Among others, only its own place is given back.
         let kept = g.start(P, Some("web"), true, &l, at(11), NOW).unwrap();
         let untried = g.start(P, Some("web"), true, &l, at(12), NOW).unwrap();

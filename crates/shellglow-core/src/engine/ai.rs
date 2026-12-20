@@ -7,10 +7,10 @@ use crate::access::{
     AccessPolicy, Audit, Autonomy, Candidate, CommandOutput, Control, Effective, Elevation, Event, FileInfo,
     FileSink, ForwardInfo, Gate, GateOptions, GateParts, Grant, Handling, Holder, HostInfo, HostScope,
     Limits, Mode, NewEntry, Pause, PermissionSet, Place, Placed, Preview, Program, Reading, Remembered,
-    SessionInfo, SnippetInfo, Standing, Tool, Workspace,
+    SessionInfo, SnippetInfo, Standing, Tool, Why, Workspace,
 };
 use crate::fs::BoxFuture;
-use crate::live::{Held, HeldAs, Live, NotHanded, State};
+use crate::live::{Held, HeldAs, Live, NotHanded, Sent, State};
 use crate::model::{Forward, Snippet};
 use crate::{Error, Result, hosts, tunnel};
 use std::collections::BTreeSet;
@@ -131,7 +131,17 @@ impl Core {
         });
         note_problems(&g, problems);
         // A program that was paused stays paused until a person lets it go on, also after a restart.
-        g.restore_pauses(self.store.setting(PAUSED).ok().flatten().unwrap_or_default());
+        let paused = match self.store.setting(PAUSED) {
+            Ok(all) => all.unwrap_or_default(),
+            Err(e) => {
+                // Who was paused isn't known, so everyone is: a person lets go on whoever should.
+                log::warn!("which AI programs were paused couldn't be read, so all of them are paused: {e}");
+                let pause = Pause { why: Why::Person, at: self.now() };
+                let known = self.programs().into_iter().map(|p| Some(p.id));
+                known.chain([None]).map(|who| (who, pause)).collect()
+            }
+        };
+        g.restore_pauses(paused);
         // The web door's key is never kept across a restart: a person turns it on each time.
         let mut programs = self.programs();
         if programs.iter().any(|p| p.id == WEB) {
@@ -179,7 +189,14 @@ impl Core {
             hosts: limit("ai_access.max_hosts"),
         };
         p.handling = Handling::from_id(&s.text(HANDLING)).unwrap_or_default();
-        p.places = self.store.setting(PLACES).ok().flatten().unwrap_or_default();
+        p.places = match self.store.setting(PLACES) {
+            Ok(all) => all.unwrap_or_default(),
+            Err(e) => {
+                // Without them the person is asked again, which is the careful way round.
+                log::warn!("the kept answers about where AI programs work couldn't be read: {e}");
+                Vec::new()
+            }
+        };
         p.sharing = s.bool("ai_access.share_terminals");
         // Rules that can't be used are made stricter, never left out, so there is nothing to ask the person.
         let problems = p.tighten(&self.ai_policy());
@@ -259,11 +276,20 @@ impl Core {
         if self.store.setting::<bool>(AS_BEFORE)?.is_some() {
             return Ok(());
         }
-        let used = !self.grants().is_empty()
-            || !self.programs().is_empty()
-            || !self.standing().is_empty()
-            || self.store.setting::<i64>(TURNED_ON)?.is_some()
-            || self.settings.own(ENABLED).is_some();
+        // Found once in a run, before anything was saved in it. Where it couldn't be written down then, it is
+        // what is written later ([`Self::ai_settled`]), not what the profile looks like by then.
+        let found = *self.ai_start.lock().unwrap_or_else(PoisonError::into_inner);
+        let used = match found {
+            Some(used) => used,
+            None => {
+                !self.grants().is_empty()
+                    || !self.programs().is_empty()
+                    || !self.standing().is_empty()
+                    || self.store.setting::<i64>(TURNED_ON)?.is_some()
+                    || self.settings.own(ENABLED).is_some()
+            }
+        };
+        *self.ai_start.lock().unwrap_or_else(PoisonError::into_inner) = Some(used);
         // Not where the organisation decides where programs work: then that is what counts anyway.
         if used && self.settings.own(HANDLING).is_none() && !self.settings.get(HANDLING).locked {
             // Commands stay out of sight, as they were. Written down, so the settings show it as chosen.
@@ -271,6 +297,13 @@ impl Core {
         }
         // Last: what went wrong halfway is decided anew the next time.
         self.store.set_setting(AS_BEFORE, &used)
+    }
+    /// Before anything is saved that an earlier version could have saved too (a rule, a program, a command
+    /// allowed for good, AI access turned on): whether AI access was used before is written down first, as it
+    /// was found when this run started. Refused while that can't be written, so nothing saved now can pass
+    /// for earlier use the next time Shellglow starts.
+    fn ai_settled(&self) -> Result<()> {
+        self.settle_ai_start()
     }
     /// Whether the rules still count as they did before there were profiles: this profile used AI access then,
     /// and nobody has chosen a profile since.
@@ -292,6 +325,7 @@ impl Core {
     /// Turn AI access on or off. Policy still decides how far it goes.
     pub fn set_ai(&self, on: bool) -> Result<()> {
         if on {
+            self.ai_settled()?;
             self.settings.set(ENABLED, shellglow_policy::Value::Bool(true))?;
             self.store.set_setting(TURNED_ON, &self.now())?;
         } else {
@@ -490,6 +524,7 @@ impl Core {
     }
     /// "Always allow" on a waiting question. The question itself still has to be answered.
     pub fn allow_always(&self, question: u64) -> Result<()> {
+        self.ai_settled()?;
         let gate = self.gate()?;
         gate.allow_always(question)?;
         self.store.set_setting(STANDING, &gate.permissions().standing)
@@ -532,6 +567,7 @@ impl Core {
         name: &str,
         write: impl FnOnce(&str) -> Result<()>,
     ) -> Result<()> {
+        self.ai_settled()?;
         let before = self.programs().into_iter().find(|p| p.id == id);
         let key = self.connect_program(id, name)?;
         let Err(e) = write(&key) else { return Ok(()) };
@@ -558,6 +594,7 @@ impl Core {
         for g in &grants {
             g.validate()?;
         }
+        self.ai_settled()?;
         self.store.set_setting("ai.grants", &grants)?;
         self.gate()?.update(|p| p.grants = grants);
         Ok(())
@@ -1169,16 +1206,23 @@ impl Workspace for AiWorkspace {
     ) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
             let s = self.core()?.session(session).ok_or_else(|| Error::NotFound("that session".into()))?;
-            match s.send_as(program, text.as_bytes().to_vec()) {
-                Some(true) => Ok(()),
-                Some(false) if s.setting_up() => {
+            match s.type_as(program, text.as_bytes().to_vec()) {
+                Sent::Yes => Ok(()),
+                Sent::SettingUp => {
                     Err(Error::Busy("that terminal is still being set up; try again in a moment".into()))
                 }
-                Some(false) if !s.is_closed() && matches!(s.state(), State::Connecting(_)) => {
+                // On its way, or ready this very moment: the next try finds it connected, or finds it gone.
+                Sent::NotConnected
+                    if !s.is_closed() && matches!(s.state(), State::Connecting(_) | State::Ready) =>
+                {
                     Err(Error::Busy("that terminal is still connecting; try again in a moment".into()))
                 }
-                Some(false) => Err(Error::Connect("the session is not connected".into())),
-                None => Err(Error::Denied("that terminal doesn't listen to this program any more".into())),
+                Sent::NotConnected | Sent::Nothing => {
+                    Err(Error::Connect("the session is not connected".into()))
+                }
+                Sent::NotTheirs => {
+                    Err(Error::Denied("that terminal doesn't listen to this program any more".into()))
+                }
             }
         })
     }

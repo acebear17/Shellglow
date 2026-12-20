@@ -25,6 +25,20 @@ pub enum State {
     Ended(String),
 }
 
+/// What became of something an AI program typed ([`Live::type_as`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sent {
+    Yes,
+    /// There was nothing to send, or the terminal only shows.
+    Nothing,
+    /// The host is still typing what it types when it connects.
+    SettingUp,
+    /// Nothing is connected to send it to.
+    NotConnected,
+    /// The terminal doesn't listen to that program.
+    NotTheirs,
+}
+
 /// What the owner of a session is told.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Notice {
@@ -553,24 +567,34 @@ impl Live {
     /// Send what an AI program types. Only the program the terminal listens to may; checked and sent in one
     /// step, so nothing arrives after the person took it back. `None`: it isn't that program's.
     pub fn send_as(&self, program: Option<&str>, bytes: Vec<u8>) -> Option<bool> {
+        match self.type_as(program, bytes) {
+            Sent::Yes => Some(true),
+            Sent::Nothing | Sent::SettingUp | Sent::NotConnected => Some(false),
+            Sent::NotTheirs => None,
+        }
+    }
+    /// [`Self::send_as`], saying why nothing was sent: looked at in the same step as the sending.
+    pub fn type_as(&self, program: Option<&str>, bytes: Vec<u8>) -> Sent {
         if self.read_only.load(Ordering::Relaxed) || bytes.is_empty() {
-            return Some(false);
+            return Sent::Nothing;
         }
         let h = lock(&self.hands);
         match &h.held {
             Some(held) if held.kind != HeldAs::View && held.program.as_deref() == program => {
                 // The host is still typing what it types when it connects: the program's turn comes after.
                 if self.setting_up() {
-                    return Some(false);
+                    return Sent::SettingUp;
                 }
                 let last = bytes.last().copied();
-                let sent = self.reply(bytes);
-                if sent && let Some(last) = last {
+                if !self.reply(bytes) {
+                    return Sent::NotConnected;
+                }
+                if let Some(last) = last {
                     self.follow_line(&[last]);
                 }
-                Some(sent)
+                Sent::Yes
             }
-            _ => None,
+            _ => Sent::NotTheirs,
         }
     }
     /// Whether what the host types by itself when it connects is under way, or about to be.
@@ -627,11 +651,11 @@ impl Live {
             (self.tell)(&self.id, Notice::Kept);
         }
     }
-    /// Follow whether something was left on the line, by whoever types here. Enter, Ctrl-C and Ctrl-U end or
-    /// clear a line.
+    /// Follow whether something was left on the line, by whoever types here. Only Enter and Ctrl-C end a line
+    /// for sure: what other keys clear depends on the shell and on where the cursor is.
     fn follow_line(&self, bytes: &[u8]) {
         if let Some(last) = bytes.last() {
-            self.unsent.store(!matches!(last, b'\r' | b'\n' | 0x03 | 0x15), Ordering::Relaxed);
+            self.unsent.store(!matches!(last, b'\r' | b'\n' | 0x03), Ordering::Relaxed);
         }
     }
 
@@ -1283,13 +1307,19 @@ mod tests {
         assert!(l.send(b"sudo rm".to_vec()));
         assert!(l.unfit_for_ai().is_some_and(|why| why.starts_with("something typed")));
         assert!(matches!(l.hand_to(shared(), true), Err(NotHanded::Unfit(_))));
-        // Enter, Ctrl-C or Ctrl-U end it, by the person's own hand: nothing is cleared for them.
-        for end_of_line in [b"\r".to_vec(), vec![0x03], vec![0x15]] {
+        // Enter or Ctrl-C end it, by the person's own hand: nothing is cleared for them.
+        for end_of_line in [b"\r".to_vec(), vec![0x03]] {
             assert!(l.send(b"x".to_vec()));
             assert!(l.unfit_for_ai().is_some());
             assert!(l.send(end_of_line));
             assert_eq!(l.unfit_for_ai(), None);
         }
+        // Ctrl-U doesn't: what it clears depends on the shell and on where the cursor is.
+        assert!(l.send(b"x".to_vec()));
+        assert!(l.send(vec![0x15]));
+        assert!(l.unfit_for_ai().is_some());
+        assert!(l.send(vec![0x03]));
+        assert_eq!(l.unfit_for_ai(), None);
         // A question for a password on the screen.
         l.feed(b"\r\n[sudo] password for admin: ");
         assert_eq!(l.unfit_for_ai(), Some("it is asking for a password"));
@@ -1302,7 +1332,7 @@ mod tests {
         l.feed(b"\x1b[?1049l");
         assert_eq!(l.unfit_for_ai(), None);
         // Finding out typed nothing: the server got only what the person sent.
-        assert_eq!(arrived(&mut end), "sudo rmx\rx\x03x\x15");
+        assert_eq!(arrived(&mut end), "sudo rmx\rx\x03x\x15\x03");
         // One that only shows.
         l.read_only.store(true, Ordering::Relaxed);
         assert!(l.unfit_for_ai().is_some());
@@ -1335,6 +1365,10 @@ mod tests {
         assert!(l.setting_up());
         // The program waits its turn, the host's own start is typed, and a person's typing is kept back as ever.
         assert_eq!(l.send_as(Some("claude"), b"early\r".to_vec()), Some(false));
+        // Why nothing was sent is said in the same step, so it is never mistaken for a lost connection.
+        assert_eq!(l.type_as(Some("claude"), b"early\r".to_vec()), Sent::SettingUp);
+        assert_eq!(l.type_as(Some("codex"), b"early\r".to_vec()), Sent::NotTheirs);
+        assert_eq!(l.type_as(Some("claude"), Vec::new()), Sent::Nothing);
         assert!(l.send_setup(b"export A=1\r".to_vec()));
         assert!(!l.send(b"x".to_vec()));
         assert_eq!(arrived(&mut end), "export A=1\r");

@@ -290,6 +290,9 @@ pub struct Core {
     connecting: Mutex<()>,
     /// A terminal or a view for an AI program is counted and opened in one step (ADR 0021 R14).
     pub(crate) ai_opening: Mutex<()>,
+    /// Whether this profile used AI access before there were profiles, as found when this run started: kept
+    /// here for as long as it couldn't be written down.
+    pub(crate) ai_start: Mutex<Option<bool>>,
     bitwarden: Arc<Bitwarden>,
     keepassxc: Arc<KeePassXc>,
     pub transfers: TransferQueue,
@@ -466,6 +469,7 @@ impl Core {
                 passbolt,
                 connecting: Mutex::default(),
                 ai_opening: Mutex::default(),
+                ai_start: Mutex::default(),
                 bitwarden,
                 keepassxc,
                 transfers,

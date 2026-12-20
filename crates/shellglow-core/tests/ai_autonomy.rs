@@ -421,7 +421,7 @@ async fn what_the_organisation_limits_counts_for_a_profile_that_used_ai_access_b
     let counted = Limits { per_window: Some(50), hosts: Some(1), ..Limits::NONE };
     assert_eq!(p.limits(), counted);
     assert_eq!(w.core.ai_preview(Some(&w.host), None).unwrap().limits, counted);
-    // A looser limit of the person's own changes nothing about it.
+    // A limit of the person's own that is no stricter changes nothing about it.
     w.set("ai_access.max_changes_per_window", Value::Int(50));
     assert_eq!(w.core.gate().unwrap().permissions().limits().per_window, Some(50));
     // And it is counted: the program's changes use the window up.
@@ -1169,4 +1169,26 @@ async fn closing_a_view_ends_no_yes_given_for_the_session() {
         .await;
     assert!(w.core.approvals.pending().is_empty(), "asked again");
     job.await.unwrap().unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_is_saved_in_a_run_never_passes_for_use_before_there_were_profiles() {
+    let w = world().await;
+    assert!(!w.core.ai_as_before());
+    // As if it couldn't be written down when this run started.
+    let row = || {
+        let db = rusqlite::Connection::open(w.root.join("profile.db")).unwrap();
+        db.query_row("SELECT json FROM setting WHERE key = 'ai.as_before'", [], |r| r.get::<_, String>(0))
+            .ok()
+    };
+    {
+        let db = rusqlite::Connection::open(w.root.join("profile.db")).unwrap();
+        assert_eq!(db.execute("DELETE FROM setting WHERE key = 'ai.as_before'", []).unwrap(), 1);
+    }
+    assert_eq!(row(), None);
+    // The first thing saved that an earlier version could have saved too writes it down first: as it was
+    // found at the start, not as the profile looks once the rule is there.
+    w.share_all(Mode::Allow);
+    assert_eq!(row().as_deref(), Some("false"));
+    assert!(!w.core.ai_as_before() && !w.core.ai_profile_unchosen());
 }
