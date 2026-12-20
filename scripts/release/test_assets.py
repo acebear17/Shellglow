@@ -224,12 +224,15 @@ class Release(unittest.TestCase):
             ("".join(lines[:policy] + lines[policy + 1:]), "doesn't list exactly the release's files: policy-templates"),
             (good + good.splitlines(keepends=True)[0], "has a line that isn't one file's SHA-256"),
             (good + f"{'0' * 64}  SHA256SUMS.sig\n", "doesn't list exactly"),
-            (good.replace("  ", " *", 1), "has a line that isn't one file's SHA-256"),
+            (good.replace("  ", " ", 1), "has a line that isn't one file's SHA-256"),
             (good + f"{'0' * 64}  ../x\n", "has a line that isn't one file's SHA-256"),
         ]:
             with self.subTest(reason=reason):
                 sums.write_text(text, newline="\n")
                 self.refused(reason, assets.check, self.dist, VERSION, True, root=self.root)
+        # Binary mode, as sha256sum writes it on Windows.
+        sums.write_text(good.replace("  ", " *"), newline="\n")
+        assets.check(self.dist, VERSION, True, root=self.root)
         sums.write_text(good, newline="\n")
         (self.dist / "PKGBUILD").write_text("changed after it was listed")
         self.refused("PKGBUILD isn't the file SHA256SUMS lists", assets.check, self.dist, VERSION, True,

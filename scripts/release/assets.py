@@ -232,10 +232,11 @@ STAGES = {"unsigned": (), "listed": (SUMS,), "signed": (SUMS, f"{SUMS}.sig")}
 
 
 def check_sums(folder: Path, names: list[str]) -> None:
-    """SHA256SUMS lists every other file of the release, once, with its SHA-256, as `sha256sum` writes it."""
+    """SHA256SUMS lists every other file of the release, once, with its SHA-256, as `sha256sum` writes it (in text
+    or binary mode: `<hex>  <name>` or `<hex> *<name>`, as the app reads it)."""
     listed = {}
     for line in (folder / SUMS).read_text(encoding="utf-8").splitlines():
-        found = re.fullmatch(r"([0-9a-f]{64})  ([^/\\]+)", line)
+        found = re.fullmatch(r"([0-9a-f]{64}) [ *]([^/\\*]+)", line)
         if not found or found[2] in listed:
             raise Refused(f"{SUMS} has a line that isn't one file's SHA-256: {line!r}")
         listed[found[2]] = found[1]
