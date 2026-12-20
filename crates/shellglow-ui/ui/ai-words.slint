@@ -6,7 +6,7 @@
 
 export global AiWords {
     pure public function say(id: string, a: string, b: string) -> string {
-        // Settings › AI access: its parts, the profiles and the ways of working as cards, and what is under them.
+        // Settings › AI access: its parts, its cards and what is under them.
         if (id == "ai-part-general") { return @tr("General"); }
         if (id == "ai-part-autonomy") { return @tr("Autonomy"); }
         if (id == "ai-part-where") { return @tr("AI session handling"); }
