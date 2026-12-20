@@ -7,8 +7,8 @@
 use serde_json::{Value as Json, json};
 use shellglow_core::Error;
 use shellglow_core::access::{
-    ApprovalRequest, AuditEntry, Autonomy, Event as Audited, Grant, Handling, Limits, Mode, Place, Program,
-    Scope, Source, SystemClock, Tool, Why,
+    ApprovalRequest, AuditEntry, Autonomy, Clock, Decision, Event as Audited, Grant, Handling, HostScope,
+    Limits, ManualClock, Mode, PermissionSet, Place, Program, Request, Scope, Source, SystemClock, Tool, Why,
 };
 use shellglow_core::engine::{Core, Event, Parts};
 use shellglow_core::live::{HeldAs, Live, Notice, State};
@@ -111,6 +111,11 @@ impl Drop for Tidy {
 
 /// A core over the profile in this folder. Made again over the same folder, it is the app started again.
 fn core_over(root: &Path, policy: Policy, events: &Arc<Mutex<Vec<Event>>>) -> Arc<Core> {
+    core_at(root, policy, events, Arc::new(SystemClock::new()))
+}
+
+/// The same, with the time it is.
+fn core_at(root: &Path, policy: Policy, events: &Arc<Mutex<Vec<Event>>>, clock: Arc<dyn Clock>) -> Arc<Core> {
     let seen = events.clone();
     Core::new(Parts {
         store: Store::open(&root.join("profile.db")).unwrap(),
@@ -119,7 +124,7 @@ fn core_over(root: &Path, policy: Policy, events: &Arc<Mutex<Vec<Event>>>) -> Ar
         vault: VaultPlace::pretend(root.join("vault")),
         runner: Arc::new(NoRunner),
         dialer: Arc::new(Tcp::default()),
-        clock: Arc::new(SystemClock::new()),
+        clock,
         profile: root.join("profile"),
         claims: None,
         tell: Arc::new(move |e| seen.lock().unwrap().push(e)),
@@ -794,4 +799,189 @@ async fn what_the_organisation_only_recommends_is_where_a_person_starts_and_neve
     let p = w.core.gate().unwrap().permissions();
     assert_eq!((p.autonomy, p.limits.per_window), (Some(Autonomy::Assisted), Some(10)));
     assert!(!w.core.ai_as_before());
+}
+
+// A profile written by v0.3.1, the last version before there were profiles to choose from (see the fixture).
+
+/// Ten minutes after that profile turned AI access on.
+const THEN: i64 = 1_765_000_600;
+const OLD_AI_ACCESS: &str = include_str!("../../../tests/fixtures/profile-v0.3.1-ai-access.sql");
+
+struct Old {
+    core: Arc<Core>,
+    root: PathBuf,
+    _tidy: Tidy,
+}
+
+/// A profile as an earlier version left it, with `more` on top, and Shellglow started on it at [`THEN`].
+fn old_profile(more: &str) -> Old {
+    let root = std::env::temp_dir().join(format!("sy-autonomy-{}", shellglow_core::model::new_id()));
+    std::fs::create_dir_all(&root).unwrap();
+    let db = rusqlite::Connection::open(root.join("profile.db")).unwrap();
+    db.execute_batch(include_str!("../../../tests/fixtures/profile-v0.2.0.sql")).unwrap();
+    db.execute_batch(more).unwrap();
+    drop(db);
+    let core = core_at(&root, Policy::default(), &Arc::default(), Arc::new(ManualClock::new(THEN)));
+    Old { core, _tidy: Tidy(root.clone()), root }
+}
+
+impl Old {
+    /// A setting as it is written in the profile.
+    fn row(&self, key: &str) -> Option<String> {
+        let db = rusqlite::Connection::open(self.root.join("profile.db")).unwrap();
+        db.query_row("SELECT json FROM setting WHERE key = ?1", [key], |r| r.get(0)).ok()
+    }
+    fn rules(&self) -> PermissionSet {
+        self.core.gate().unwrap().permissions()
+    }
+}
+
+/// What the fixture wrote for a setting.
+fn written(key: &str) -> String {
+    let db = rusqlite::Connection::open_in_memory().unwrap();
+    db.execute_batch("CREATE TABLE setting (key TEXT PRIMARY KEY, json TEXT NOT NULL)").unwrap();
+    db.execute_batch(OLD_AI_ACCESS).unwrap();
+    db.query_row("SELECT json FROM setting WHERE key = ?1", [key], |r| r.get(0)).unwrap()
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Said {
+    Allow,
+    Ask,
+    Deny,
+}
+
+#[derive(Clone, Copy, Debug)]
+enum On {
+    Nowhere,
+    One,
+    Two,
+}
+
+/// What the rules say to one call.
+fn said(p: &PermissionSet, program: Option<&str>, tool: Tool, on: On, about: &str) -> Said {
+    let host = |id: &str, groups: &[&str]| HostScope {
+        id: id.into(),
+        address: format!("{id}.invalid"),
+        groups: groups.iter().map(|g| (*g).to_string()).collect(),
+    };
+    let host = match on {
+        On::Nowhere => None,
+        On::One => Some(host("one", &["child", "parent"])),
+        On::Two => Some(host("two", &[])),
+    };
+    let mut r = Request::new(tool, host, THEN);
+    r.program = program.map(str::to_string);
+    match tool {
+        Tool::RunCommand | Tool::SendInput => r.command = Some(about.into()),
+        Tool::ListFiles | Tool::ReadFile | Tool::WriteFile | Tool::DeleteFile => r.path = Some(about.into()),
+        _ => {}
+    }
+    match p.decide(&r) {
+        Decision::Allow => Said::Allow,
+        Decision::Ask(_) => Said::Ask,
+        Decision::Deny(_) => Said::Deny,
+    }
+}
+
+/// Calls, and what that version's rules said to each: whether the program has a rule at all, what the rule
+/// lets through, a command allowed for good, a rule that ran out.
+const BEFORE: &[(Option<&str>, Tool, On, &str, Said)] = &[
+    (Some("claude"), Tool::ListHosts, On::Nowhere, "", Said::Allow),
+    (None, Tool::ReadFile, On::Two, "/etc/hostname", Said::Allow),
+    (Some("claude"), Tool::RunCommand, On::One, "uptime", Said::Allow),
+    (Some("claude"), Tool::RunCommand, On::One, "df -h", Said::Allow),
+    (Some("claude"), Tool::RunCommand, On::One, "rm -rf /srv", Said::Deny),
+    (Some("codex"), Tool::RunCommand, On::One, "uptime", Said::Deny),
+    (None, Tool::RunCommand, On::One, "uptime", Said::Deny),
+    (Some("codex"), Tool::SendInput, On::One, "ls\n", Said::Ask),
+    (Some("codex"), Tool::SendInput, On::One, "shutdown -h now\n", Said::Deny),
+    (Some("claude"), Tool::SendInput, On::One, "sudo systemctl restart app\n", Said::Allow),
+    (Some("codex"), Tool::SendInput, On::One, "sudo systemctl restart app\n", Said::Ask),
+    (Some("codex"), Tool::WriteFile, On::One, "/tmp/x", Said::Ask),
+    (Some("codex"), Tool::WriteFile, On::Two, "/srv/app/config.yml", Said::Ask),
+    (Some("codex"), Tool::WriteFile, On::Two, "/srv/app/secrets/key", Said::Deny),
+    (Some("codex"), Tool::WriteFile, On::Two, "/etc/passwd", Said::Deny),
+    (Some("codex"), Tool::DeleteFile, On::Two, "/srv/app/old.log", Said::Ask),
+    (Some("claude"), Tool::RunCommand, On::Two, "uptime", Said::Deny),
+    (Some("claude"), Tool::OpenSession, On::One, "", Said::Deny),
+];
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_profile_of_the_version_before_means_what_it_meant() {
+    let old = old_profile(OLD_AI_ACCESS);
+    assert!(old.core.ai_as_before() && old.core.ai_profile_unchosen());
+    let p = old.rules();
+    // No profile, no limit, commands out of sight: nothing that wasn't there before.
+    assert_eq!((p.autonomy, p.limits, p.handling()), (None, Limits::NONE, Some(Handling::Background)));
+    for (program, tool, on, about, before) in BEFORE {
+        assert_eq!(said(&p, *program, *tool, *on, about), *before, "{program:?} {tool:?} {on:?} {about:?}");
+    }
+    // It is on because it was on, and what was connected and allowed for good still is.
+    assert!(old.core.settings.bool("ai_access.enabled"));
+    let programs = old.core.programs();
+    let known: Vec<_> = programs.iter().map(|p| (p.id.as_str(), p.name.as_str())).collect();
+    assert_eq!(known, [("claude", "Claude Code"), ("codex", "Codex")]);
+    assert!(written("ai.programs").contains(&programs[0].key_hash), "the key it has still opens");
+    assert_eq!(old.core.standing().len(), 1);
+    // What that version wrote is left as it wrote it, and saving the rules again writes the same.
+    for key in ["ai.grants", "ai.programs", "ai.standing", "ai.turned_on", "ai_access.enabled"] {
+        assert_eq!(old.row(key), Some(written(key)), "{key}");
+    }
+    let again: Json = serde_json::to_value(old.core.grants()).unwrap();
+    assert_eq!(again, serde_json::from_str::<Json>(&written("ai.grants")).unwrap());
+    // Only this is new: that it was used before, and that commands stay out of sight. No profile was chosen
+    // for the person.
+    assert_eq!(old.row("ai.as_before").as_deref(), Some("true"));
+    assert_eq!(old.row(HANDLING).as_deref(), Some("\"background\""));
+    assert_eq!(old.row(AUTONOMY), None);
+    // Choosing a profile never gives more than those rules did; the highest gives exactly as much.
+    for (profile, same) in [("assisted", false), ("semi", false), ("full", true)] {
+        old.core.change_setting(AUTONOMY, Value::Str(profile.into())).unwrap();
+        let p = old.rules();
+        for (program, tool, on, about, before) in BEFORE {
+            let now = said(&p, *program, *tool, *on, about);
+            assert!(now >= *before, "{profile}: {program:?} {tool:?} {about:?} was {before:?}, is {now:?}");
+            assert!(!same || now == *before, "{profile}: {program:?} {tool:?} {about:?}");
+        }
+    }
+    // Starting again changes nothing about that.
+    let Old { core, root, _tidy } = old;
+    let gone = Arc::downgrade(&core);
+    drop(core);
+    until("the app has closed", || gone.upgrade().is_none()).await;
+    let again = core_at(&root, Policy::default(), &Arc::default(), Arc::new(ManualClock::new(THEN + 60)));
+    assert!(again.ai_as_before() && !again.ai_profile_unchosen());
+    assert_eq!(again.gate().unwrap().permissions().autonomy, Some(Autonomy::Full));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_profile_that_had_ai_access_turned_off_stays_off() {
+    let off = format!("{OLD_AI_ACCESS}\nUPDATE setting SET json = 'false' WHERE key = 'ai_access.enabled';");
+    let old = old_profile(&off);
+    assert!(old.core.ai_as_before());
+    assert!(!old.core.settings.bool("ai_access.enabled"));
+    let p = old.rules();
+    for (program, tool, on, about, _) in BEFORE {
+        assert_eq!(said(&p, *program, *tool, *on, about), Said::Deny, "{program:?} {tool:?} {about:?}");
+    }
+    assert_eq!(old.row("ai_access.enabled").as_deref(), Some("false"));
+    // The rules are kept for when the person turns it on.
+    assert_eq!(old.core.grants().len(), 5);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_profile_that_never_used_ai_access_starts_careful_and_off() {
+    let old = old_profile("");
+    assert!(!old.core.ai_as_before() && !old.core.ai_profile_unchosen());
+    let p = old.rules();
+    assert_eq!((p.autonomy, p.handling()), (Some(Autonomy::Assisted), Some(Handling::Dedicated)));
+    assert_eq!((p.limits.per_window, p.limits.hosts), (Some(50), Some(1)));
+    assert!(!old.core.settings.bool("ai_access.enabled"));
+    assert_eq!(old.row("ai_access.enabled"), None, "nothing was turned on, or written as if chosen");
+    assert_eq!((old.row(AUTONOMY), old.row(HANDLING)), (None, None));
+    assert_eq!(old.row("ai.as_before").as_deref(), Some("false"));
+    // What the profile held before is as it was.
+    assert_eq!(old.core.settings.int("ssh.keepalive_secs"), 42);
+    assert_eq!(old.core.hosts().len(), 2);
 }
