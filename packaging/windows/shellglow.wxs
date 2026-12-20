@@ -47,7 +47,11 @@
         <RegistryValue Root="HKCU" Key="Software\Shellglow\Installed" Name="Licence" Type="integer" Value="1" KeyPath="yes" />
       </Component>
       <Component Id="Fonts" Guid="904a0a70-f841-4ea8-875f-eb3ed1a6e39d" Directory="FontsDir">
-        <File Source="../../assets/fonts/OFL.txt" />
+        <File Source="../../assets/fonts/OFL-JetBrainsMono.txt" />
+        <File Source="../../assets/fonts/OFL-CascadiaMono.txt" />
+        <File Source="../../assets/fonts/OFL-FiraCode.txt" />
+        <File Source="../../assets/fonts/LICENSE-Hack.txt" />
+        <File Source="../../assets/fonts/OFL-SourceCodePro.txt" />
         <RemoveFolder Id="RemoveFonts" On="uninstall" />
         <RegistryValue Root="HKCU" Key="Software\Shellglow\Installed" Name="Fonts" Type="integer" Value="1" KeyPath="yes" />
       </Component>
@@ -91,7 +95,11 @@
       <Component><File Source="../../target/release/shellglow-mcp.exe" /></Component>
       <Component><File Source="../../target/release/shellglow-script-worker.exe" /></Component>
       <Component><File Source="../../LICENSE" /></Component>
-      <Component Subdirectory="fonts"><File Source="../../assets/fonts/OFL.txt" /></Component>
+      <Component Subdirectory="fonts"><File Source="../../assets/fonts/OFL-JetBrainsMono.txt" /></Component>
+      <Component Subdirectory="fonts"><File Source="../../assets/fonts/OFL-CascadiaMono.txt" /></Component>
+      <Component Subdirectory="fonts"><File Source="../../assets/fonts/OFL-FiraCode.txt" /></Component>
+      <Component Subdirectory="fonts"><File Source="../../assets/fonts/LICENSE-Hack.txt" /></Component>
+      <Component Subdirectory="fonts"><File Source="../../assets/fonts/OFL-SourceCodePro.txt" /></Component>
       <Component Subdirectory="policy"><File Source="../../policy/shellglow.admx" /></Component>
       <Component Subdirectory="policy\en-US"><File Source="../../policy/en-US/shellglow.adml" /></Component>
       <Component Id="RecommendUpdates" Condition="SHELLGLOW_UPDATES_CHECK">

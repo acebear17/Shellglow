@@ -94,7 +94,9 @@ for points in 16 32 128 256 512; do
         [ -s "$work/icon.iconset/$name" ] || fail "the icon has no $name"
     done
 done
-for file in "$app/Contents/Resources/LICENSE" "$app/Contents/Resources/fonts/OFL.txt"; do
+for file in "$app/Contents/Resources/LICENSE" "$app/Contents/Resources/fonts/OFL-JetBrainsMono.txt" \
+    "$app/Contents/Resources/fonts/OFL-CascadiaMono.txt" "$app/Contents/Resources/fonts/OFL-FiraCode.txt" \
+    "$app/Contents/Resources/fonts/LICENSE-Hack.txt" "$app/Contents/Resources/fonts/OFL-SourceCodePro.txt"; do
     [ -s "$file" ] || fail "$file is missing"
 done
 for language in en de fr pt-PT; do

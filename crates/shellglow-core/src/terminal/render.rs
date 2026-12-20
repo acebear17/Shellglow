@@ -16,8 +16,7 @@ use swash::scale::{Render, ScaleContext, Source};
 use swash::zeno::{Angle, Format, Transform};
 use swash::{CacheKey, FontRef};
 
-static REGULAR: &[u8] = include_bytes!("../../../../assets/fonts/JetBrainsMono-Regular.ttf");
-static BOLD: &[u8] = include_bytes!("../../../../assets/fonts/JetBrainsMono-Bold.ttf");
+use super::fonts::{self, Bundled, Font};
 
 /// How much two colours differ, as WCAG measures it (1 to 21).
 pub fn contrast(a: Rgb, b: Rgb) -> f32 {
@@ -170,13 +169,22 @@ pub struct Renderer {
 }
 
 impl Renderer {
-    /// `font` is a font file to use instead of the bundled one.
+    /// `font` is a font file to use instead of the default one.
     pub fn new(size_px: f32, spacing: f32, theme: TermTheme, font: Option<&std::path::Path>) -> Option<Self> {
-        let custom = font.and_then(|p| Face::new(std::fs::read(p).ok()?.into()));
+        let font = font.map_or(Font::Bundled(fonts::default()), |p| Font::File(p.to_path_buf()));
+        Self::with_font(size_px, spacing, theme, &font)
+    }
+    /// A renderer that draws in `font`. A file that can't be read gives the default font.
+    pub fn with_font(size_px: f32, spacing: f32, theme: TermTheme, font: &Font) -> Option<Self> {
+        let pair = |b: &Bundled| Some((Face::new(b.regular.into())?, Face::new(b.bold.into())?));
         let spacing = if spacing.is_finite() { spacing.clamp(0.5, 4.0) } else { 1.0 };
-        let (regular, bold) = match custom {
-            Some(f) => (f.clone(), f),
-            None => (Face::new(REGULAR.into())?, Face::new(BOLD.into())?),
+        let (regular, bold) = match font {
+            Font::Bundled(b) => pair(b)?,
+            // A file brings one weight: bold text uses it too.
+            Font::File(p) => match std::fs::read(p).ok().and_then(|d| Face::new(d.into())) {
+                Some(f) => (f.clone(), f),
+                None => pair(fonts::default())?,
+            },
         };
         let size = size_px.clamp(6.0, 96.0);
         let (cell_w, cell_h, ascent) = {

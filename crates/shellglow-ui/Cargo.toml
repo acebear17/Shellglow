@@ -87,7 +87,11 @@ assets = [
     ["../../packaging/shellglow.metainfo.xml", "usr/share/metainfo/", "644"],
     ["ui/icons/logo.svg", "usr/share/icons/hicolor/scalable/apps/shellglow.svg", "644"],
     ["../../LICENSE", "usr/share/doc/shellglow/", "644"],
-    ["../../assets/fonts/OFL.txt", "usr/share/doc/shellglow/", "644"],
+    ["../../assets/fonts/OFL-JetBrainsMono.txt", "usr/share/doc/shellglow/fonts/", "644"],
+    ["../../assets/fonts/OFL-CascadiaMono.txt", "usr/share/doc/shellglow/fonts/", "644"],
+    ["../../assets/fonts/OFL-FiraCode.txt", "usr/share/doc/shellglow/fonts/", "644"],
+    ["../../assets/fonts/LICENSE-Hack.txt", "usr/share/doc/shellglow/fonts/", "644"],
+    ["../../assets/fonts/OFL-SourceCodePro.txt", "usr/share/doc/shellglow/fonts/", "644"],
 ]
 
 [package.metadata.generate-rpm]
@@ -100,7 +104,11 @@ assets = [
     { source = "packaging/shellglow.metainfo.xml", dest = "/usr/share/metainfo/shellglow.metainfo.xml", mode = "644" },
     { source = "crates/shellglow-ui/ui/icons/logo.svg", dest = "/usr/share/icons/hicolor/scalable/apps/shellglow.svg", mode = "644" },
     { source = "LICENSE", dest = "/usr/share/licenses/shellglow/LICENSE", mode = "644" },
-    { source = "assets/fonts/OFL.txt", dest = "/usr/share/licenses/shellglow/OFL.txt", mode = "644" },
+    { source = "assets/fonts/OFL-JetBrainsMono.txt", dest = "/usr/share/licenses/shellglow/fonts/OFL-JetBrainsMono.txt", mode = "644" },
+    { source = "assets/fonts/OFL-CascadiaMono.txt", dest = "/usr/share/licenses/shellglow/fonts/OFL-CascadiaMono.txt", mode = "644" },
+    { source = "assets/fonts/OFL-FiraCode.txt", dest = "/usr/share/licenses/shellglow/fonts/OFL-FiraCode.txt", mode = "644" },
+    { source = "assets/fonts/LICENSE-Hack.txt", dest = "/usr/share/licenses/shellglow/fonts/LICENSE-Hack.txt", mode = "644" },
+    { source = "assets/fonts/OFL-SourceCodePro.txt", dest = "/usr/share/licenses/shellglow/fonts/OFL-SourceCodePro.txt", mode = "644" },
 ]
 
 # Opened while running, so rpm's own search for what is needed can't see them. Named by library rather than
