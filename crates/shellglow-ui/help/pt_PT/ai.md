@@ -159,7 +159,7 @@ A sua organização pode proibir a elevação.
 
 #### Se já usava o acesso de IA
 
-Se já usava o acesso de IA antes de haver perfis, nada muda sozinho. As suas regras contam como contavam: sem perfil, sem limites, e com os comandos a correr fora da vista (**Onde trabalham os programas de IA** fica em **Em segundo plano**). O Shellglow di-lo até escolher um perfil. Um perfil conta assim que o escolhe, e cada [limite](#ai-limits) assim que é definido nas **Definições**.
+Se já usava o acesso de IA antes de haver perfis, nada muda sozinho. As suas regras contam como contavam: sem perfil, sem limites, e com os comandos a correr fora da vista (**Onde trabalham os programas de IA** fica em **Em segundo plano**). O Shellglow di-lo até escolher um perfil. Assim que escolhe um perfil, tudo conta como para qualquer pessoa: o perfil e os [limites](#ai-limits) com os valores das **Definições**. Até lá, um limite só conta quando o define. O que a sua organização limita conta sempre.
 
 Uma coisa vale para todos, mesmo que já usasse o acesso de IA: um programa de IA só escreve num terminal aberto por si depois de o [partilhar](#ai-share).
 

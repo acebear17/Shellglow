@@ -159,7 +159,7 @@ Your organisation can forbid raising.
 
 #### If you used AI access before
 
-If you used AI access before there were profiles, nothing changes by itself. Your rules count as they did: no profile, no limits, and commands run out of sight (**Where AI programs work** is set to **Background**). Shellglow says so until you choose a profile. A profile counts once you choose it, and each [limit](#ai-limits) once it is set in **Settings**.
+If you used AI access before there were profiles, nothing changes by itself. Your rules count as they did: no profile, no limits, and commands run out of sight (**Where AI programs work** is set to **Background**). Shellglow says so until you choose a profile. Once you choose a profile, everything counts as for anyone else: the profile, and the [limits](#ai-limits) at their values in **Settings**. Until then a limit counts only once you set it yourself. What your organisation limits always counts.
 
 One thing is the same for everyone, also if you used AI access before: an AI program types into a terminal you opened only after you [shared](#ai-share) it.
 

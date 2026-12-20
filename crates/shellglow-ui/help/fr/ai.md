@@ -159,7 +159,7 @@ Votre organisation peut interdire de relever un profil.
 
 #### Si vous utilisiez déjà l'accès IA
 
-Si vous utilisiez l'accès IA avant qu'il y ait des profils, rien ne change tout seul. Vos règles comptent comme avant : sans profil, sans limites, et les commandes s'exécutent sans être affichées (**Où travaillent les programmes d'IA** est réglé sur **En arrière-plan**). Shellglow le dit tant que vous n'avez pas choisi de profil. Un profil compte dès que vous le choisissez, et chaque [limite](#ai-limits) dès qu'elle est définie dans les **Paramètres**.
+Si vous utilisiez l'accès IA avant qu'il y ait des profils, rien ne change tout seul. Vos règles comptent comme avant : sans profil, sans limites, et les commandes s'exécutent sans être affichées (**Où travaillent les programmes d'IA** est réglé sur **En arrière-plan**). Shellglow le dit tant que vous n'avez pas choisi de profil. Dès que vous choisissez un profil, tout compte comme pour tout le monde : le profil, et les [limites](#ai-limits) à leurs valeurs dans les **Paramètres**. Jusque-là, une limite ne compte que si vous la définissez vous-même. Ce que votre organisation limite compte toujours.
 
 Une chose vaut pour tout le monde, même si vous utilisiez déjà l'accès IA : un programme d'IA ne tape dans un terminal que vous avez ouvert qu'après que vous l'avez [partagé](#ai-share).
 

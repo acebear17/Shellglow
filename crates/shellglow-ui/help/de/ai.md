@@ -159,7 +159,7 @@ Ihre Organisation kann das Anheben verbieten.
 
 #### Wenn Sie den KI-Zugriff schon verwendet haben
 
-Wenn Sie den KI-Zugriff schon verwendet haben, bevor es Profile gab, ändert sich nichts von selbst. Ihre Regeln gelten wie bisher: ohne Profil, ohne Grenzen, und Befehle laufen, ohne angezeigt zu werden (**Wo KI-Programme arbeiten** steht auf **Im Hintergrund**). Shellglow sagt das, bis Sie ein Profil wählen. Ein Profil gilt, sobald Sie es wählen, und jede [Grenze](#ai-limits), sobald sie in den **Einstellungen** festgelegt ist.
+Wenn Sie den KI-Zugriff schon verwendet haben, bevor es Profile gab, ändert sich nichts von selbst. Ihre Regeln gelten wie bisher: ohne Profil, ohne Grenzen, und Befehle laufen, ohne angezeigt zu werden (**Wo KI-Programme arbeiten** steht auf **Im Hintergrund**). Shellglow sagt das, bis Sie ein Profil wählen. Sobald Sie ein Profil wählen, gilt alles wie für alle anderen: das Profil und die [Grenzen](#ai-limits) mit ihren Werten in den **Einstellungen**. Bis dahin gilt eine Grenze erst, wenn Sie sie selbst festlegen. Was Ihre Organisation begrenzt, gilt immer.
 
 Eines gilt für alle, auch wenn Sie den KI-Zugriff schon verwendet haben: Ein KI-Programm tippt in ein Terminal, das Sie geöffnet haben, erst, nachdem Sie es [geteilt](#ai-share) haben.
 

@@ -121,7 +121,8 @@ What is left open:
 - **What already runs on a server goes on.** Pause, Take over, Stop and the kill switch end what Shellglow does. They don't end or undo a command the server is already running.
 - **The limits bound how much, not what.** Under Fully autonomous, a rule set to Allow lets a program make changes without a question until a limit pauses it. What it may change is for the rules to say.
 - **Counts start anew with Shellglow.** A pause is kept; the number of changes and the time already used are not.
-- **Counts and pauses go by a program's key.** Programs set up without a key share one count and one pause, and keys separate well-behaved programs, not hostile ones (ADR 0016).
+- **Counts and pauses go by a program's key.** Programs set up without a key share one count and one pause, and keys separate well-behaved programs, not hostile ones (ADR 0016). A paused program that comes in without its key is not that program to Shellglow: it gets the rules for every program and the count of those without a key. Where that matters, take `other` out of `ai_access.allowed_programs`, so only programs with a key come in.
+- **A view is a display, not the record.** What a command prints can be made to look like the lines Shellglow writes in a view (which command runs, how it ended). It can't draw over them, and the AI access record is what holds how a call ended.
 - **A view shows the person what the server sent.** The program's answer has secrets replaced; the view on the person's own screen does not.
 - **A held terminal stays held while Shellglow is locked.** Nothing is typed into it then, and the program has it again after unlocking unless the person takes it over.
 
