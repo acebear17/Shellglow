@@ -1,0 +1,166 @@
+# SPDX-License-Identifier: GPL-3.0-only
+name: windows
+# The Windows installer (ADR 0034, ADR 0068) and the portable zip, on Intel/AMD and on ARM: built, then put through
+# packaging/windows/check.ps1, which installs, upgrades, repairs and removes Shellglow in every way a release supports,
+# on a machine that is thrown away after it. Called by packages.yml for every release and every week; started by hand,
+# or by a pull request that changes how the installer is made. It holds no secret and can't write to the repository.
+on:
+  workflow_call:
+    inputs:
+      version: { description: "The version in Cargo.toml", required: true, type: string }
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "packaging/windows/**"
+      - ".github/workflows/windows.yml"
+permissions:
+  contents: read
+concurrency:
+  group: windows-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+env:
+  # The public half of the release key (ADR 0019), built into the app so it only installs signed updates.
+  SHELLGLOW_RELEASE_KEY: ${{ vars.SHELLGLOW_RELEASE_KEY }}
+  # The rustup that installs the Rust rust-toolchain.toml pins. Its SHA-256 is checked where it is fetched, so
+  # update those with it (https://static.rust-lang.org/rustup/archive/<version>/<target>/rustup-init.sha256).
+  RUSTUP_VERSION: "1.29.3"
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: windows-latest, arch: x64 }
+          - { runner: windows-11-arm, arch: arm64 }
+    name: build ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    # A slow machine needs 55 minutes for the tests and the program alone, and the installer's checks take 30 more.
+    timeout-minutes: 150
+    defaults: { run: { shell: pwsh } }
+    env:
+      ARCH: ${{ matrix.arch }}
+      # TEMPORARY, while the installer is being built: the programs of the last release, not this build's.
+      PAYLOAD: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with: { dotnet-version: "8.0.x" }
+      # A release's version, when one is asked for, is the one in Cargo.toml. The later one is only for the checks:
+      # the installer they upgrade to and downgrade from.
+      - name: Versions
+        id: version
+        env: { WANTED: "${{ inputs.version }}" }
+        run: |
+          $line = Select-String -Path Cargo.toml -Pattern '^version\s*=\s*"([^"]+)"' | Select-Object -First 1
+          $version = $line.Matches[0].Groups[1].Value
+          if ($env:WANTED -and $env:WANTED -ne $version) { throw "Cargo.toml says $version, not $env:WANTED" }
+          $v = [version]($version -split '-')[0]
+          "version=$version" | Out-File -Append -Encoding utf8 $env:GITHUB_OUTPUT
+          "next=$($v.Major).$($v.Minor).$($v.Build + 1)" | Out-File -Append -Encoding utf8 $env:GITHUB_OUTPUT
+      # rustup installs the Rust that rust-toolchain.toml pins; the ARM image may not have rustup itself.
+      - name: Rust
+        if: env.PAYLOAD != 'release'
+        run: |
+          if (-not (Get-Command rustup -ErrorAction SilentlyContinue)) {
+            $target = if ($env:ARCH -eq 'arm64') { 'aarch64-pc-windows-msvc' } else { 'x86_64-pc-windows-msvc' }
+            $expected = @{
+              'aarch64-pc-windows-msvc' = '407e0d72f81d26a01f9d032b8317908cbb2917ba22765474b682b41390792ad9'
+              'x86_64-pc-windows-msvc' = '38027d51d69a5d05493627a0634dbea52d6cd793c8f072d2373d3f4163eec7db'
+            }[$target]
+            Invoke-WebRequest "https://static.rust-lang.org/rustup/archive/$env:RUSTUP_VERSION/$target/rustup-init.exe" -OutFile "$env:RUNNER_TEMP\rustup-init.exe"
+            $sha = (Get-FileHash -Algorithm SHA256 "$env:RUNNER_TEMP\rustup-init.exe").Hash
+            if ($sha -ne $expected) { throw "unexpected rustup-init $sha" }
+            & "$env:RUNNER_TEMP\rustup-init.exe" -y --default-toolchain none --profile minimal
+            if ($LASTEXITCODE -ne 0) { throw 'rustup-init failed' }
+            "$env:USERPROFILE\.cargo\bin" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+          }
+      # ring is built with Clang on Windows on ARM; LLVM's own installer, checked against its SHA-256.
+      - name: Clang
+        if: matrix.arch == 'arm64' && env.PAYLOAD != 'release'
+        run: |
+          if (-not (Get-Command clang -ErrorAction SilentlyContinue)) {
+            $msi = "$env:RUNNER_TEMP\llvm.msi"
+            Invoke-WebRequest 'https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.7/LLVM-23.1.7-woa64.msi' -OutFile $msi
+            $sha = (Get-FileHash -Algorithm SHA256 $msi).Hash
+            if ($sha -ne '27BC304F1E9244C48C057F97170A7414E6B620BD5D7B9CDCFB137836D554F325') { throw "unexpected LLVM installer $sha" }
+            $p = Start-Process msiexec.exe -ArgumentList @('/i', "`"$msi`"", '/qn') -Wait -PassThru
+            if ($p.ExitCode -ne 0) { throw "LLVM install ended with $($p.ExitCode)" }
+            "$env:ProgramFiles\LLVM\bin" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+          }
+      # Every test, as for the other systems' packages. A pull request that only changes the packaging leaves them to
+      # ci.yml, which runs them on Windows for every change to the code. Tests launch Git's POSIX utilities on
+      # Windows, just as the regular CI job does. The program and its own tests are each built alone first: compiled
+      # side by side, the window's crate may not fit in the machine's memory (see ci.yml).
+      - if: github.event_name != 'pull_request' && env.PAYLOAD != 'release'
+        run: |
+          cargo test --locked --workspace --test i18n --no-run
+          cargo test --locked --workspace --bin shellglow --no-run
+          cargo test --locked --workspace
+        shell: bash
+      - run: cargo build --locked --release
+        if: env.PAYLOAD != 'release'
+      # TEMPORARY: the last release's programs, with the script worker it didn't have yet stood in by the program.
+      - name: Programs of the last release
+        if: env.PAYLOAD == 'release'
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release download v0.3.1 --repo $env:GITHUB_REPOSITORY --pattern "Shellglow-0.3.1-windows-$env:ARCH.zip" --dir payload
+          Expand-Archive payload\*.zip -DestinationPath payload
+          New-Item -ItemType Directory -Force target\release | Out-Null
+          Copy-Item payload\Shellglow\shellglow.exe, payload\Shellglow\shellglow-mcp.exe target\release\
+          Copy-Item payload\Shellglow\shellglow.exe target\release\shellglow-script-worker.exe
+      - run: dotnet tool restore
+        working-directory: packaging/windows
+      - run: ./packaging/windows/build.ps1 -Arch $env:ARCH
+      - run: ./packaging/windows/build.ps1 -Arch $env:ARCH -Version "${{ steps.version.outputs.next }}" -Out "$env:RUNNER_TEMP\next"
+      # The two installers of 0.3.1, the last release that had one for each scope, as published: checked against the
+      # release's SHA256SUMS, and that against its signature, as the app checks an update.
+      - name: The installers of 0.3.1
+        env: { GH_TOKEN: "${{ github.token }}" }
+        shell: bash
+        run: |
+          gh release download v0.3.1 --repo "$GITHUB_REPOSITORY" --dir legacy \
+            --pattern "Shellglow-0.3.1-$ARCH.msi" --pattern "Shellglow-0.3.1-$ARCH-user.msi" --pattern SHA256SUMS --pattern SHA256SUMS.sig
+          cd legacy
+          grep -E " Shellglow-0\.3\.1-$ARCH(-user)?\.msi$" SHA256SUMS > wanted
+          [ "$(wc -l < wanted)" -eq 2 ]
+          sha256sum --check --strict wanted
+          if [ -n "$SHELLGLOW_RELEASE_KEY" ]; then
+            { printf '\x30\x2a\x30\x05\x06\x03\x2b\x65\x70\x03\x21\x00'; printf '%s' "$SHELLGLOW_RELEASE_KEY" | base64 -d; } > "$RUNNER_TEMP/public.der"
+            base64 -d SHA256SUMS.sig > "$RUNNER_TEMP/sig.bin"
+            openssl pkeyutl -verify -pubin -keyform DER -inkey "$RUNNER_TEMP/public.der" -rawin -in SHA256SUMS -sigfile "$RUNNER_TEMP/sig.bin"
+          fi
+      # About half an hour. An installer that waits for something would otherwise use up the job's time, and a job that
+      # runs out of time leaves no log.
+      - name: Install, upgrade, repair and remove
+        timeout-minutes: 60
+        run: |
+          $programs = if ($env:PAYLOAD -eq 'release') { '0.3.1' } else { '${{ steps.version.outputs.version }}' }
+          ./packaging/windows/check.ps1 -Version '${{ steps.version.outputs.version }}' -Arch $env:ARCH -Legacy legacy `
+            -Next "$env:RUNNER_TEMP\next\Shellglow-${{ steps.version.outputs.next }}-$env:ARCH.msi" -ProgramVersion $programs
+      - name: What the installers were doing
+        if: failure()
+        run: |
+          Get-Process msiexec, shellglow -ErrorAction SilentlyContinue | Format-Table Name, Id, StartTime, MainWindowTitle
+          Get-ChildItem "$env:RUNNER_TEMP\*.log" | Sort-Object LastWriteTime | ForEach-Object { "== $($_.Name)"; Get-Content -Tail 60 -LiteralPath $_.FullName }
+      # What a release lists of what is inside, as for the other systems: one file per crate, gathered into one
+      # archive with the others' by packages.yml.
+      - name: Software bill of materials
+        if: github.event_name != 'pull_request' && env.PAYLOAD != 'release'
+        run: |
+          cargo install --locked cargo-cyclonedx@0.5.10
+          cargo cyclonedx --format json
+          New-Item -ItemType Directory -Force sbom | Out-Null
+          Get-ChildItem crates/*/*.cdx.json | ForEach-Object { Copy-Item $_ "sbom/windows-$env:ARCH-$($_.Name)" }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: "windows-${{ matrix.arch }}"
+          if-no-files-found: error
+          path: |
+            dist/*.msi
+            dist/*.zip
+            dist/shellglow.admx
+            dist/en-US/*.adml
+      - if: github.event_name != 'pull_request' && env.PAYLOAD != 'release'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: "sbom-windows-${{ matrix.arch }}", path: sbom/*.cdx.json, if-no-files-found: error }
