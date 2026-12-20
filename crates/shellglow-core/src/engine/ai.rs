@@ -163,7 +163,11 @@ impl Core {
         let s = &self.settings;
         let as_before = self.ai_as_before();
         let set = |key: &str| !as_before || s.own(key).is_some() || s.get(key).origin.is_policy();
-        p.autonomy = set(AUTONOMY).then(|| Autonomy::from_id(&s.text(AUTONOMY)).unwrap_or_default());
+        // What the person chose themselves, where they did: what the organisation allows is applied to it by the
+        // rules, which can then say why a program gets less than was chosen.
+        let chosen = || s.own(AUTONOMY).and_then(|v| v.as_str().and_then(Autonomy::from_id));
+        let resolved = || Autonomy::from_id(&s.text(AUTONOMY)).unwrap_or_default();
+        p.autonomy = set(AUTONOMY).then(|| chosen().unwrap_or_else(resolved));
         let limit = |key: &str| set(key).then(|| u32::try_from(s.int(key)).unwrap_or(1).max(1));
         p.limits = Limits {
             window: limit("ai_access.window_minutes").map(|m| Duration::from_secs(u64::from(m) * 60)),
@@ -217,7 +221,13 @@ impl Core {
                     .filter_map(|h| Handling::from_id(h))
                     .collect(),
             ),
-            sharing_allowed: Some(s.bool("ai_access.share_terminals")),
+            // What the organisation allows, not what the person chose: a person who turned sharing off isn't
+            // told their organisation forbids it.
+            sharing_allowed: s
+                .policy()
+                .resolve("ai_access.share_terminals", Some(&shellglow_policy::Value::Bool(true)))
+                .value
+                .as_bool(),
             ..AccessPolicy::default()
         }
     }

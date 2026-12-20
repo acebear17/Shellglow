@@ -525,6 +525,9 @@ impl Core {
         });
         let me = Arc::downgrade(&core);
         core.runtime.spawn(core.scrollback.clone().watch(move || me.upgrade().map(|c| c.sessions())));
+        // Whether this profile used AI access before there were profiles to choose from is decided now: before
+        // anything in this run can save a rule and so look like an earlier version did (ADR 0021 R12).
+        let _ = core.ai_as_before();
         Ok(core)
     }
 

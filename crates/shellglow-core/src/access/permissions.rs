@@ -704,8 +704,10 @@ impl PermissionSet {
             source = Source::Raised(e.id.clone());
             until = Some(e.until);
         }
+        // Rules that count as they did before profiles go as far as the highest profile lets them: an
+        // organisation that allows that much holds nothing back.
         if let Some(most) = self.ceiling.autonomy
-            && level.is_none_or(|l| most < l)
+            && most < level.unwrap_or(Autonomy::Full)
         {
             level = Some(most);
             source = Source::Organisation;

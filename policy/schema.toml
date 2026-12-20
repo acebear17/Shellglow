@@ -2144,14 +2144,14 @@ platforms = ["windows", "linux"]
 # How much AI programs do on their own, where they work and how far they go alone (ADR 0021 R12 to R15).
 [[setting]]
 key = "ai_access.autonomy"
-note = "A profile never gives an AI program more than the rules do: it only decides how often a person is asked. As a policy this is the highest profile people can use, also when they raise one for a while."
+note = "A profile never gives an AI program more than the rules do: it only decides how often a person is asked. As a policy this is the highest profile people can use, also when they raise one for a while. It can't be recommended: everyone starts with Assisted and chooses more themselves."
 type = "enum"
 default = "assisted"
 values = ["assisted", "semi", "full"]
 labels = ["Assisted", "Semi-autonomous", "Fully autonomous"]
 tighten = "lower"
 enforced = true
-recommended = true
+recommended = false
 category = "AI access"
 title = "How much AI programs do on their own"
 description = "Assisted: you review and approve actions before the AI makes changes. Semi-autonomous: the AI can perform approved routine actions independently and asks before anything outside those permissions. Fully autonomous: the AI can act independently within your permissions and configured safety limits."

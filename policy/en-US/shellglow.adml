@@ -1365,7 +1365,7 @@ It can only make the user&apos;s own choice stricter.</string>
       <string id="ai_access_enabled">Allow AI access</string>
       <string id="ai_access_autonomy_help">Assisted: you review and approve actions before the AI makes changes. Semi-autonomous: the AI can perform approved routine actions independently and asks before anything outside those permissions. Fully autonomous: the AI can act independently within your permissions and configured safety limits.
 
-A profile never gives an AI program more than the rules do: it only decides how often a person is asked. As a policy this is the highest profile people can use, also when they raise one for a while.
+A profile never gives an AI program more than the rules do: it only decides how often a person is asked. As a policy this is the highest profile people can use, also when they raise one for a while. It can&apos;t be recommended: everyone starts with Assisted and chooses more themselves.
 
 Default: assisted
 Allowed: assisted, semi, full
@@ -3217,16 +3217,6 @@ Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 It only makes the starting value stricter: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ai_access_enabled_recommended">Allow AI access</string>
-      <string id="ai_access_autonomy_recommended_help">Assisted: you review and approve actions before the AI makes changes. Semi-autonomous: the AI can perform approved routine actions independently and asks before anything outside those permissions. Fully autonomous: the AI can act independently within your permissions and configured safety limits.
-
-A profile never gives an AI program more than the rules do: it only decides how often a person is asked. As a policy this is the highest profile people can use, also when they raise one for a while.
-
-Default: assisted
-Allowed: assisted, semi, full
-Example: semi (Semi-autonomous)
-
-It only makes the starting value stricter: the user&apos;s own choice and managed policy outrank it.</string>
-      <string id="ai_access_autonomy_recommended">How much AI programs do on their own</string>
       <string id="ai_terminals_handling_recommended_help">Background: run authorized operations without opening additional terminal tabs. Dedicated terminal: open a separate terminal so you can watch the AI work and take over at any time. Ask me: choose whether the AI should open a new terminal, use a selected session or work in the background.
 
 Default: dedicated
@@ -4765,9 +4755,6 @@ It only chooses the starting value: the user&apos;s own choice and managed polic
       <presentation id="hosts_hide_offline_recommended" />
       <presentation id="hosts_hide_grouped_recommended" />
       <presentation id="ai_access_enabled_recommended" />
-      <presentation id="ai_access_autonomy_recommended">
-        <dropdownList refId="ai_access_autonomy_recommended_value" noSort="true" defaultItem="0">How much AI programs do on their own:</dropdownList>
-      </presentation>
       <presentation id="ai_terminals_handling_recommended">
         <dropdownList refId="ai_terminals_handling_recommended_value" noSort="true" defaultItem="1">Where AI programs work:</dropdownList>
       </presentation>

@@ -1082,6 +1082,8 @@ async fn an_ai_program_changes_no_file_where_policy_allows_only_uploads() {
     let w = world().await;
     trusting(&w.core);
     w.core.settings.set("ai_access.max_mode", Value::Str("allow".into())).unwrap();
+    // A new profile asks about every change (ADR 0021 R12); this is about what policy still holds when it doesn't.
+    w.core.settings.set("ai_access.autonomy", Value::Str("full".into())).unwrap();
     w.core
         .set_grants(vec![Grant {
             scope: Scope::All,

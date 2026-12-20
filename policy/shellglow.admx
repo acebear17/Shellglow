@@ -3001,17 +3001,6 @@
       <enabledValue><decimal value="1" /></enabledValue>
       <disabledValue><decimal value="0" /></disabledValue>
     </policy>
-    <policy name="ai_access_autonomy_recommended" class="Both" displayName="$(string.ai_access_autonomy_recommended)" explainText="$(string.ai_access_autonomy_recommended_help)" presentation="$(presentation.ai_access_autonomy_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
-      <parentCategory ref="Cat_AI_access_recommended" />
-      <supportedOn ref="SUPPORTED_Shellglow" />
-      <elements>
-        <enum id="ai_access_autonomy_recommended_value" valueName="ai_access.autonomy" required="true">
-          <item displayName="$(string.ai_access_autonomy_item0)"><value><string>assisted</string></value></item>
-          <item displayName="$(string.ai_access_autonomy_item1)"><value><string>semi</string></value></item>
-          <item displayName="$(string.ai_access_autonomy_item2)"><value><string>full</string></value></item>
-        </enum>
-      </elements>
-    </policy>
     <policy name="ai_terminals_handling_recommended" class="Both" displayName="$(string.ai_terminals_handling_recommended)" explainText="$(string.ai_terminals_handling_recommended_help)" presentation="$(presentation.ai_terminals_handling_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
       <parentCategory ref="Cat_AI_access_recommended" />
       <supportedOn ref="SUPPORTED_Shellglow" />
