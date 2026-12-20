@@ -408,7 +408,13 @@ impl Ui {
     /// Put a snippet into the terminal in front of the person.
     pub fn snippet_here(self: &Rc<Self>, id: &str) {
         let Ok(Some(s)) = self.core.store.get::<Snippet>(id) else { return };
+        // Not into a terminal an AI program holds: said before anything is asked, and again should a program get
+        // the terminal while the blanks are filled in.
+        if let Some(held) = self.active().filter(|id| self.is_held(id)) {
+            return self.kept_from(&held);
+        }
         self.fill_blanks(s.script, BTreeMap::new(), |ui, script, values| match ui.active() {
+            Some(id) if ui.is_held(&id) => ui.kept_from(&id),
             Some(id) => match ui.core.type_snippet(&id, &script, &values) {
                 Ok(()) => ui.api().set_page("terminal".into()),
                 Err(e) => ui.toast_error(&e),
@@ -419,8 +425,17 @@ impl Ui {
     pub fn macro_play(self: &Rc<Self>, id: &str) {
         let Some(session) = self.active() else { return self.toast(&self.say("nothing-chosen", "", ""), 1) };
         self.api().set_page("terminal".into());
-        let (core, id) = (self.core.clone(), id.to_string());
-        self.attempt(async move { core.play_macro(&id, &session).await }, |_, _| {});
+        // A macro types: never into a terminal an AI program holds.
+        if self.is_held(&session) {
+            return self.show_kept(&session);
+        }
+        let (core, id, into) = (self.core.clone(), id.to_string(), session.clone());
+        self.spawn(async move { core.play_macro(&id, &session).await }, move |ui, played| match played {
+            Ok(_) | Err(Error::Cancelled) => {}
+            // A program got the terminal while the macro played: it ended there, said as any typing is.
+            Err(_) if ui.is_held(&into) => ui.show_kept(&into),
+            Err(e) => ui.toast_error(&e),
+        });
     }
     pub fn macro_remove(&self, id: &str) {
         let name = self.core.store.get::<Macro>(id).ok().flatten().map(|m| m.label).unwrap_or_default();
@@ -997,6 +1012,8 @@ impl Ui {
     /// Something the AI access page shows changed in the core (a program came in, the kill switch, a call on
     /// record): its rows and its record are shown again, without reading the programs' settings again.
     pub fn ai_live(&self) {
+        // Terminals a program holds say how it is doing, whatever page is open.
+        self.refresh_held();
         if self.api().get_page() != "ai" {
             return;
         }
@@ -1150,6 +1167,8 @@ impl Ui {
             a.set_approvals(rows.clone());
             a.set_approvals_calm(false);
         });
+        // A terminal a program holds says that it waits for an answer, or doesn't any more.
+        self.refresh_held();
     }
     pub fn approve(&self, id: i32, yes: bool) {
         self.refresh_approvals();

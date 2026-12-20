@@ -91,6 +91,8 @@ component Tab inherits Rectangle {
     background: front ? Theme.raised : mine || t.has-hover || close-btn.hot ? Theme.hover : transparent;
     accessible-role: tab;
     accessible-label: data.title;
+    // Who types in it, and how that program is doing, in words: the mark beside the name shows the same.
+    accessible-description: data.held-text;
     accessible-item-selected: data.active;
     accessible-action-default => { Api.pick-tab(root.data.id); }
     // The strip is one stop for the keyboard, on the tab in front; the arrows move along it.
@@ -220,7 +222,30 @@ component Tab inherits Rectangle {
         accessible-role: image;
         accessible-label: root.data.ai == "" ? @tr("Used by an AI program") : @tr("Used by {}", root.data.ai);
     }
-    Label { x: (root.data.ai-used ? 44px : 26px) * Theme.scale; width: max(0px, parent.width - (parent.width > 84px * Theme.scale ? 58px : 32px) * Theme.scale - (root.data.ai-used ? 18px : 0px) * Theme.scale); text: root.data.panes > 1 ? root.data.title + "  +" + (root.data.panes - 1) : root.data.title; color: root.data.active ? Theme.text : Theme.soft; font-weight: root.data.unseen ? 700 : 500; }
+    // A terminal an AI program holds, or a view of what one runs: a framed mark, where a program that only passed
+    // by leaves the plain one above. An eye for a view. Beside it, how the program is doing, by its shape: going,
+    // asking, paused. The words are the tab's description.
+    property <bool> held-doing: root.data.held-state > 0 && root.data.held-state < 4;
+    property <length> mark-w: (root.data.held ? (root.held-doing ? 36px : 22px) : root.data.ai-used ? 18px : 0px) * Theme.scale;
+    if root.data.held : Rectangle {
+        x: 24px * Theme.scale;
+        y: (parent.height - self.height) / 2;
+        width: root.mark-w - 2px * Theme.scale;
+        height: 18px * Theme.scale;
+        border-radius: Theme.r1;
+        border-width: Theme.edge;
+        border-color: Theme.accent;
+        Icon { x: 3px * Theme.scale; y: (parent.height - self.height) / 2; source: root.data.held-view ? Icons.eye : Icons.ai; tone: Theme.accent; size: 13px * Theme.scale; accessible-role: none; }
+        if root.held-doing : Icon {
+            x: 18px * Theme.scale;
+            y: (parent.height - self.height) / 2;
+            source: root.data.held-state == 1 ? Icons.play : root.data.held-state == 2 ? Icons.help : Icons.pause;
+            tone: root.data.held-state == 2 ? Theme.warn : Theme.soft;
+            size: 12px * Theme.scale;
+            accessible-role: none;
+        }
+    }
+    Label { x: 26px * Theme.scale + root.mark-w; width: max(0px, parent.width - (parent.width > 84px * Theme.scale ? 58px : 32px) * Theme.scale - root.mark-w); text: root.data.panes > 1 ? root.data.title + "  +" + (root.data.panes - 1) : root.data.title; color: root.data.active ? Theme.text : Theme.soft; font-weight: root.data.unseen ? 700 : 500; }
     if root.data.unseen : Rectangle { x: parent.width - 40px * Theme.scale; width: 7px * Theme.scale; height: self.width; border-radius: self.width / 2; background: Theme.accent; }
     close-btn := IconButton { visible: (t.has-hover || self.hot || self.focused || root.data.active) && root.width > 84px * Theme.scale; size: 22px * Theme.scale; x: parent.width - self.width - 6px * Theme.scale; icon: Icons.close; tip: @tr("Close tab"); name: self.tip + ": " + root.data.title; skipped: !root.data.active || root.width <= 84px * Theme.scale; clicked => { Api.close-tab(root.data.id); } }
     if root.front : Rectangle { y: parent.height - 2px; height: 2px; x: Theme.s2; width: parent.width - 16px; background: Theme.accent; border-radius: 1px; }
@@ -326,6 +351,34 @@ component Overlays inherits Rectangle {
             Button { text: Api.prompt-yes; primary: !Api.prompt-danger; danger: Api.prompt-danger; clicked => { Api.prompt-done(true); } }
             Button { text: Api.prompt-other; clicked => { Api.prompt-chose-other(); } }
             if !Api.prompt-held : Button { quiet: true; text: @tr("Cancel"); clicked => { Api.prompt-done(false); } }
+        }
+    }
+
+    // Sharing a terminal with an AI program: who gets it, what it sees and does there, and how to get it back.
+    // Enter doesn't share: only the button does.
+    if Api.share-open : Dialog {
+        up: Api.share-open;
+        visible: !Api.locked;
+        title: Words.say("share-title", "", "");
+        hold: true;
+        dismissed => { Api.share-done(false); }
+        if Api.share.programs.length > 1 : Choice { label: @tr("AI program"); options: Api.share.programs; index: Api.share.index; picked(i) => { Api.share-pick(i); } }
+        if Api.share.programs.length == 1 : Label { text: @tr("AI program: {}", Api.share.program); font-weight: 600; wrap: word-wrap; }
+        Label { text: @tr("Terminal: {} on {}", Api.share.terminal, Api.share.host); wrap: word-wrap; }
+        if Api.share.profile != "" : Label { text: @tr("Profile: {}", Api.share.profile); wrap: word-wrap; }
+        if Api.share.sees != "" : Label { text: Api.share.sees; color: Theme.soft; wrap: word-wrap; }
+        if Api.share.does != "" : Label { text: Api.share.does; color: Theme.soft; wrap: word-wrap; }
+        Label { text: @tr("The strip under the terminal has Pause, Take over and Stop. Sharing ends when you take over."); color: Theme.soft; wrap: word-wrap; }
+        if Api.share.problem != "" : HorizontalLayout {
+            spacing: Theme.s2;
+            VerticalLayout { alignment: start; Icon { source: Icons.warn; tone: Theme.warn; size: 16px * Theme.scale; accessible-role: none; } }
+            Label { horizontal-stretch: 1; text: Api.share.problem; wrap: word-wrap; }
+        }
+        HorizontalLayout {
+            alignment: end;
+            spacing: Theme.s2;
+            Button { text: @tr("Cancel"); clicked => { Api.share-done(false); } }
+            if Api.share.problem == "" : Button { primary: true; text: @tr("Share"); clicked => { Api.share-done(true); } }
         }
     }
 

@@ -247,6 +247,8 @@ pub struct State {
     /// What each choice of the AI rule editor stands for: hosts and groups, then programs (None: every one).
     pub ai_scopes: Vec<shellglow_core::access::Scope>,
     pub ai_programs: Vec<Option<String>>,
+    /// The programs the question about sharing a terminal offers, as it was asked: each one's id and name.
+    pub sharing: Vec<(String, String)>,
     /// The kinds of entry the AI audit log leaves out, by their place in `pages::AUDIT_KINDS`; none at first.
     pub audit_hidden: std::collections::BTreeSet<usize>,
     /// Questions a notification was shown for.
@@ -692,6 +694,7 @@ impl Ui {
                 // Nothing half done is left for whoever comes next.
                 a.set_palette_open(false);
                 a.set_menu_open(false);
+                a.set_share_open(false);
                 // Asked again once the person is back: it must not take what is typed as the PIN.
                 a.set_asking(false);
             }
@@ -1255,6 +1258,9 @@ impl Ui {
         }
         if let Some(id) = what.as_deref().and_then(|w| w.strip_prefix("grant:")) {
             return self.grant_back(id);
+        }
+        if let Some(program) = what.as_deref().and_then(|w| w.strip_prefix(crate::hands::RESUME)) {
+            return self.ai_resume(Some(program).filter(|p| !p.is_empty()));
         }
         if what.as_deref() == Some("vault:make") {
             return self.setup_vault(crate::vault::After::Nothing);
@@ -2268,7 +2274,7 @@ impl Ui {
             // Sessions an AI program opened or closed (ADR 0021 R3).
             Event::Opened(id) => {
                 if let Some(s) = self.core.session(&id) {
-                    self.show_session(&s);
+                    self.session_opened(&s);
                 }
             }
             Event::Closed(id) => self.close_pane(&id),
@@ -2756,6 +2762,10 @@ impl Ui {
         ] {
             items.push((format!("do:{id}"), title, detail, icon, None));
         }
+        // The terminal in front: what its strip offers while an AI program holds it, or sharing it.
+        for (id, title) in self.ai_commands() {
+            items.push((format!("ai:{id}"), title, word("page-ai"), "ai", None));
+        }
         for t in self.app.global::<crate::Tools>().get_list().iter() {
             let off = !self.tool_on(&t.id);
             let detail = if off { held("tool", true) } else { word("page-tools") };
@@ -2869,6 +2879,12 @@ impl Ui {
             "scripts" => self.script_do(rest, ""),
             "space" => self.workspace_open(rest),
             "do" => self.action(rest),
+            "ai" => {
+                if let Some(front) = self.active() {
+                    self.open_page("terminal");
+                    self.ai_do(&front, rest);
+                }
+            }
             "tool" => self.open_tool(rest),
             "content" => {
                 if let Some((pane, what)) = rest.split_once(':')
@@ -2931,8 +2947,13 @@ impl Ui {
                 if id == "record" {
                     return self.toggle_record();
                 }
+                let was = self.api().get_broadcast();
                 self.toggle_broadcast();
                 let on = self.api().get_broadcast();
+                // Not switched on from a terminal an AI program holds: the terminal itself says why.
+                if on == was {
+                    return;
+                }
                 self.toast(
                     &self.say(if on { "broadcast-on" } else { "broadcast-off" }, "", ""),
                     i32::from(on),
@@ -3026,6 +3047,8 @@ impl Ui {
                 _ => {}
             },
             "term" => self.term_action(id),
+            // The controls of a terminal an AI program holds, from its strip's menu.
+            "ai" => self.ai_do(rest, id),
             "highlight" => self.highlight_session(rest, id),
             "content" => {
                 if let Some(c) = self.content(rest) {
@@ -3048,6 +3071,14 @@ impl Ui {
                 "back" => self.dock(rest, 0, i32::MAX),
                 "own-window" => self.detach_tab(rest, None),
                 "keep-session" | "keep-name" => self.keep_tab(rest),
+                // The terminal in front of that tab: shared with an AI program, or taken back from one.
+                "share-ai" | "take-over" => {
+                    let session =
+                        self.state.borrow().tabs.iter().find(|t| t.id == rest).map(|t| t.active.clone());
+                    if let Some(session) = session {
+                        self.ai_do(&session, if id == "share-ai" { "share" } else { "take-over" });
+                    }
+                }
                 "rename" => {
                     if let Some(i) = self.tab_index(rest) {
                         self.pick_tab(i);

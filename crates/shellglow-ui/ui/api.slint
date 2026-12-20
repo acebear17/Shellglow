@@ -8,7 +8,19 @@ export struct GroupRow { id: string, name: string, count: int }
 export struct TagRow { name: string, on: bool }
 export struct Crumb { id: string, name: string }
 // ai-used: an AI program used the session in front (ADR 0003 #4); ai: its name, empty when not known.
-export struct TabRow { id: string, title: string, icon: string, state: int, active: bool, unseen: bool, tone: string, panes: int, ai-used: bool, ai: string }
+// held: an AI program types into one of its terminals, or one of them shows what a program runs (ADR 0021 R15);
+// holder: that program's name; held-view: it only shows. held-state: 0 not said, 1 working, 2 waiting for the
+// person, 3 paused, 4 idle. held-text: all of it in words, for who can't see the mark.
+export struct TabRow { id: string, title: string, icon: string, state: int, active: bool, unseen: bool, tone: string, panes: int, ai-used: bool, ai: string, held: bool, holder: string, held-view: bool, held-state: int, held-text: string }
+// The strip of a terminal an AI program holds (ADR 0021 R15). on: it is held; an ordinary terminal has no strip.
+// view: it only shows what the program's commands print. profile: 0 none was chosen, 1 assisted, 2
+// semi-autonomous, 3 fully autonomous. state: 1 working, 2 waiting for the person, 3 paused, 4 idle. detail: the
+// time and the changes it has left. paused: the program is paused, so it can be let go on. kept: someone just typed
+// here, and nothing of it went anywhere; kept-text says who has the terminal.
+export struct AiBarData { on: bool, program: string, view: bool, profile: int, profile-text: string, state: int, state-text: string, detail: string, paused: bool, kept: bool, kept-text: string }
+// What sharing a terminal with an AI program would mean, for the person to confirm. programs: those that can be
+// chosen, when there is more than one. problem: why it can't be shared, instead of the button.
+export struct ShareData { session: string, program: string, programs: [string], index: int, terminal: string, host: string, profile: string, sees: string, does: string, problem: string }
 // state: 0 connecting, 1 ready, 2 retrying, 3 ended
 // A remote desktop in a pane (ADR 0038). pointer: 0 this computer's, 1 none, 2 the cursor picture.
 // scaling: 0 fit the pane, 1 actual size, 2 stretch, 3 zoom by the percentage in zoom.
@@ -22,7 +34,7 @@ export struct DocData { view: int, busy: bool, note: string, place: string, side
 // kind: what the pane shows. Empty for a terminal; otherwise the kind its content registered
 // (docs/dev/workspace-content.md), whose own data is in the struct of its name: desk for "desktop", doc for
 // "document".
-export struct PaneRow { kind: string, desk: DeskData, doc: DocData, id: string, title: string, x: float, y: float, w: float, h: float, rows: [image], cell-h: int, state: int, state-text: string, active: bool, chosen: bool, offset: int, history: int, cut: bool, lines: int, read-only: bool, recording: bool, ground: color, can-retry: bool, cell-w: int, ghost: image, ghost-col: int, ghost-row: int, ghost-on: bool, remark: image, remark-row: int, remark-level: int, remark-on: bool, lift: bool, assist-text: string }
+export struct PaneRow { kind: string, desk: DeskData, doc: DocData, id: string, title: string, x: float, y: float, w: float, h: float, rows: [image], cell-h: int, state: int, state-text: string, active: bool, chosen: bool, offset: int, history: int, cut: bool, lines: int, read-only: bool, recording: bool, ground: color, can-retry: bool, cell-w: int, ghost: image, ghost-col: int, ghost-row: int, ghost-on: bool, remark: image, remark-row: int, remark-level: int, remark-on: bool, lift: bool, assist-text: string, ai: AiBarData }
 export struct DividerRow { path: string, columns: bool, x: float, y: float, w: float, h: float, at: float }
 export struct ServerRow { id: string, title: string, note: string, address: string, running: bool, enabled: bool, locked: bool, folder: bool, password: bool, dhcp: bool, writes: bool, list: bool, port: string, reach: string, reach-warn: bool, fingerprint: string }
 // state: 0 left, 1 connected, 2 answered, 3 not answered, 4 heard
@@ -350,6 +362,15 @@ export global Api {
     in-out property <int> back-to-pane;
     callback toggle-focus-mode();
     callback toggle-broadcast();
+    // A terminal an AI program holds, and what the person does about it: "pause" or "resume" the program,
+    // "take-over" the terminal, "stop" the program on that host, "menu" for all of them in one menu, "share" to
+    // ask about sharing a terminal of the person's own.
+    callback ai-do(string, string);
+    // Sharing a terminal with an AI program: asked first.
+    in-out property <bool> share-open;
+    in property <ShareData> share;
+    callback share-pick(int);
+    callback share-done(bool);
     callback toggle-record();
     callback toggle-macro();
     in property <bool> macro-on;
@@ -921,7 +942,7 @@ export global Api {
         || self.reservations-open || self.ai-add-open || self.picker-open || self.recording != "" || self.asking
         || self.menu-open || self.sheet-open || self.forward-open || self.snippet-open || self.run-review-open
         || self.macro-open || self.key-making || self.identity-adding || self.edit-conflict.open
-        || self.script-form-open;
+        || self.script-form-open || self.share-open;
     // The Keys page's own two dialogs: a new key, a new sign-in.
     in-out property <bool> key-making;
     in-out property <bool> identity-adding;
@@ -1883,6 +1904,55 @@ export global Words {
         if (id == "update-restart") { return @tr("Shellglow was updated. Restart Windows to finish replacing the files that were in use."); }
         if (id == "update-busy") { return @tr("The update didn't install: another installation was running. Try again once it has finished."); }
         if (id == "update-failed") { return @tr("The update didn't install (the Windows installer stopped with code {}). You still have the version you had.", a); }
+        if (id == "ai-held-tab") { return @tr("{} is using this terminal: {}", a, b); }
+        if (id == "ai-held-tab-plain") { return @tr("{} is using this terminal", a); }
+        if (id == "ai-view-tab") { return @tr("Shows what {} runs: {}", a, b); }
+        if (id == "ai-view-tab-plain") { return @tr("Shows what {} runs", a); }
+        if (id == "ai-working") { return @tr("Working"); }
+        if (id == "ai-waiting") { return @tr("Waiting for your answer"); }
+        if (id == "ai-idle") { return @tr("Idle"); }
+        if (id == "ai-paused-you") { return @tr("Paused by you"); }
+        if (id == "ai-paused-window") { return @tr("Paused: its time on its own is over"); }
+        if (id == "ai-paused-requests") { return @tr("Paused: it made all the changes it may"); }
+        if (id == "ai-paused-failures") { return @tr("Paused: too many of its changes went wrong"); }
+        if (id == "ai-raised-left") { return @tr("Raised for {n} more minute" | "Raised for {n} more minutes" % a.to-float()); }
+        if (id == "ai-window-left") { return @tr("On its own for {n} more minute" | "On its own for {n} more minutes" % a.to-float()); }
+        if (id == "ai-changes") { return @tr("{} of {} changes used", a, b); }
+        if (id == "ai-pause") { return @tr("Pause"); }
+        if (id == "ai-resume") { return @tr("Resume"); }
+        if (id == "ai-pause-named") { return @tr("Pause {}", a); }
+        if (id == "ai-resume-named") { return @tr("Resume {}", a); }
+        if (id == "ai-stop-named") { return @tr("Stop {} on this host", a); }
+        if (id == "take-over") { return @tr("Take over"); }
+        if (id == "ai-take-over-this") { return @tr("Take over this terminal"); }
+        if (id == "share-ai") { return @tr("Share with AI agent…"); }
+        if (id == "ai-typed-view") { return @tr("Nothing can be typed here"); }
+        if (id == "ai-taken-over") { return @tr("This terminal is yours again. Nothing was stopped: what runs in it goes on."); }
+        if (id == "ai-paused-done") { return @tr("{} is paused. What it already started on a server goes on there.", a); }
+        if (id == "ai-resumed-done") { return @tr("{} goes on.", a); }
+        if (id == "ai-stopped-done") { return @tr("{} is stopped on this host and paused. Calls cancelled: {}. What already runs on the server may go on there.", a, b); }
+        if (id == "share-title") { return @tr("Share this terminal with an AI program?"); }
+        if (id == "share-none") { return @tr("No AI program is connected. Connect one on the AI access page first."); }
+        if (id == "share-shell") { return @tr("This computer"); }
+        if (id == "share-as-before") { return @tr("No profile chosen: your rules count as they are"); }
+        if (id == "share-sees") { return @tr("It reads what is on the screen and what scrolled by, as far as your rules allow."); }
+        if (id == "share-sees-ask") { return @tr("It reads what is on the screen and what scrolled by. You are asked first."); }
+        if (id == "share-sees-no") { return @tr("Your rules don't let it read this terminal."); }
+        if (id == "share-does") { return @tr("It types here without asking you each time."); }
+        if (id == "share-does-ask") { return @tr("It types here. You are asked before it does."); }
+        if (id == "share-does-no") { return @tr("Your rules don't let it type here."); }
+        if (id == "share-no-held") { return @tr("{} has it already.", a); }
+        if (id == "share-no-gone") { return @tr("This terminal is closed."); }
+        if (id == "share-no-off") { return @tr("Sharing terminals with AI programs is turned off. Settings › AI access has the switch."); }
+        if (id == "share-no-host") { return @tr("Its host isn't saved any more."); }
+        if (id == "share-no-rules") { return @tr("Your rules don't let this program type on this host. The AI access page has the rules."); }
+        if (id == "share-no-read-only") { return @tr("This terminal is read only: nothing can be typed there."); }
+        if (id == "share-no-connection") { return @tr("This terminal isn't connected."); }
+        if (id == "share-no-secret") { return @tr("This terminal is asking for a password."); }
+        if (id == "share-no-full") { return @tr("A full-screen program is open in this terminal."); }
+        if (id == "share-no-unsent") { return @tr("Something typed on its line hasn't been sent. Press Enter or Ctrl+C there first."); }
+        if (id == "share-no-broadcast") { return @tr("Typing goes to several terminals at once right now. Turn that off first."); }
+        if (id == "share-done") { return @tr("Shared with {}. Take over when you want the terminal back.", a); }
         if (id == "update-installed") { return @tr("Shellglow {} is installed. It opens as the new version the next time you start it.", a); }
         return id;
     }

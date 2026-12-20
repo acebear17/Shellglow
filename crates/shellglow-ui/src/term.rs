@@ -66,6 +66,9 @@ pub struct PaneView {
     pub focused: bool,
     /// What Assist shows over this pane, drawn once per change: never in the terminal's rows (ADR 0032 §4).
     pub assist: crate::assist::Shown,
+    /// Someone typed here while an AI program holds it: whether the words about that show, and which showing it
+    /// is, so the one that hides them knows when it is late (`hands.rs`).
+    pub kept: (bool, u64),
 }
 
 impl Ui {
@@ -131,6 +134,7 @@ impl Ui {
             dragging: false,
             focused: false,
             assist: crate::assist::Shown::default(),
+            kept: (false, 0),
         })
     }
 
@@ -155,13 +159,15 @@ impl Ui {
 
     // ---- opening ----
 
-    fn add_tab(self: &Rc<Self>, s: &Live) {
+    /// `front`: the new tab comes to the front, as a tab the person opened does. Otherwise it is added behind
+    /// what they are looking at, and nothing they are doing is disturbed.
+    fn add_tab(self: &Rc<Self>, s: &Live, front: bool) {
         let Some(v) = self.view_for(s) else {
             self.core.close_session(&s.id);
             return;
         };
         let color = s.host.as_deref().and_then(|h| self.core.host(h)).map(|h| h.color).unwrap_or_default();
-        {
+        let shown = {
             let mut st = self.state.borrow_mut();
             st.views.insert(s.id.clone(), v);
             let tab = Tab {
@@ -181,18 +187,26 @@ impl Ui {
             let here = st.at(0);
             let on_hosts = self.app.global::<crate::Api>().get_page() == "hosts";
             match st.tabs.get_mut(here) {
-                Some(t) if t.blank && on_hosts => *t = tab,
+                Some(t) if front && t.blank && on_hosts => *t = tab,
                 _ => {
                     st.tabs.push(tab);
-                    st.tab = st.tabs.len() - 1;
+                    if front {
+                        st.tab = st.tabs.len() - 1;
+                    }
                 }
             }
-        }
+            // Behind: it is still the one in view when the main window had no tab of its own.
+            front || st.tabs.get(st.at(0)).is_some_and(|t| t.id == s.id)
+        };
         self.within(0, || {
-            self.api().set_page("terminal".into());
-            self.close_sheet();
+            if front {
+                self.api().set_page("terminal".into());
+                self.close_sheet();
+            }
             self.refresh_tabs();
-            self.refresh_panes();
+            if shown {
+                self.refresh_panes();
+            }
         });
     }
     /// A tab for something that isn't a terminal (see `content.rs`).
@@ -235,12 +249,19 @@ impl Ui {
     }
     pub fn open_in_tab(self: &Rc<Self>, host: &str) {
         match self.core.open_host(host, (100, 30)) {
-            Ok(s) => self.add_tab(&s),
+            Ok(s) => self.add_tab(&s, true),
             Err(e) => self.toast_error(&e),
         }
     }
     pub fn show_session(self: &Rc<Self>, s: &Live) {
-        self.add_tab(s);
+        self.add_tab(s, true);
+    }
+    /// A session the core opened by itself gets its tab. One an AI program holds (a terminal it opened, a view of
+    /// what it runs) comes in behind what the person is doing, unless they asked for it in front; any other comes
+    /// to the front as it always did.
+    pub fn session_opened(self: &Rc<Self>, s: &Live) {
+        let behind = s.held().is_some() && !self.core.settings.bool("ai_terminals.focus_new");
+        self.add_tab(s, !behind);
     }
     /// A new tab starts where every connection starts: the hosts.
     pub fn new_tab(self: &Rc<Self>) {
@@ -290,7 +311,7 @@ impl Ui {
         match self.core.open_shell(choice, None, (100, 30)) {
             Ok(s) => {
                 self.core.remember_shell(&s.title());
-                self.add_tab(&s);
+                self.add_tab(&s, true);
             }
             Err(e) => self.toast_error(&e),
         }
@@ -331,8 +352,16 @@ impl Ui {
             .filter(|(_, t)| t.win == win)
             .map(|(i, t)| {
                 let none = if t.blank { -1 } else { 3 };
-                // The mark stays while any session of the tab was used by an AI program.
-                let ai = t.layout.panes().iter().find_map(|p| self.core.session(p).and_then(|s| s.ai_user()));
+                let panes = t.layout.panes();
+                // A terminal an AI program holds says so whatever the settings; its own mark stands for the
+                // program, so the mark of one that only passed by isn't drawn beside it.
+                let held = if t.blank { None } else { self.held_mark(&panes, &t.active) };
+                // The mark stays while any session of the tab was used by an AI program. It shows what passed, so
+                // it is left out when the person turned such marks off.
+                let ai = panes
+                    .iter()
+                    .find_map(|p| self.core.session(p).and_then(|s| s.ai_user()))
+                    .filter(|_| held.is_none() && self.core.settings.bool("ai_terminals.activity_marks"));
                 // What isn't a terminal says its own icon and how it is.
                 let content = self.content(&t.active);
                 let icon = match &content {
@@ -344,17 +373,27 @@ impl Ui {
                     Some(c) => number(&c.state()),
                     None => self.core.session(&t.active).map_or(none, |s| number(&s.state())),
                 };
+                // The program's name is in the tab's own words too, not only in its mark.
+                let title = match &held {
+                    Some(h) => Self::held_title(&t.title, &h.holder),
+                    None => t.title.clone(),
+                };
                 TabRow {
                     ai_used: ai.is_some(),
                     ai: ai.unwrap_or_default().into(),
                     id: t.id.as_str().into(),
-                    title: t.title.as_str().into(),
+                    title: title.into(),
                     icon: icon.into(),
                     state,
                     active: i == front,
                     unseen: t.unseen,
                     tone: t.color.as_str().into(),
-                    panes: t.layout.panes().len() as i32,
+                    panes: panes.len() as i32,
+                    held: held.is_some(),
+                    held_view: held.as_ref().is_some_and(|h| h.view),
+                    held_state: held.as_ref().map_or(0, |h| h.state),
+                    held_text: held.as_ref().map(|h| h.text.clone()).unwrap_or_default().into(),
+                    holder: held.map(|h| h.holder).unwrap_or_default().into(),
                 }
             })
             .collect();
@@ -1183,6 +1222,17 @@ impl Ui {
             let t = st.tabs.iter().find(|t| t.id == id);
             (t.map(|t| t.active.clone()).unwrap_or_default(), t.map(|t| t.title.clone()).unwrap_or_default())
         };
+        // The terminal in front of the tab: one an AI program types into can be taken over; one of the person's
+        // own can be shared, where AI access is on. A view is neither's to type into.
+        match self.core.session(&session).map(|s| s.held()) {
+            Some(Some(held)) if held.kind != shellglow_core::live::HeldAs::View => {
+                items.push(("take-over", "terminal", "", false));
+            }
+            Some(None) if self.core.settings.bool("ai_access.enabled") => {
+                items.push(("share-ai", "ai", "", false));
+            }
+            _ => {}
+        }
         let host = self.core.session(&session).and_then(|s| s.host.clone());
         if let Some(h) = host {
             match self.core.store.get::<shellglow_core::model::Host>(&h).ok().flatten() {
@@ -1463,6 +1513,7 @@ impl Ui {
             LiveState::Ended(why) => self.why(why),
             LiveState::Ready => String::new(),
         };
+        let ai = self.ai_bar(&s, v.kept.0);
         Some(PaneRow {
             kind: "".into(),
             desk: crate::DeskData::default(),
@@ -1478,7 +1529,8 @@ impl Ui {
             state: number(&state),
             state_text: text.into(),
             active: st.tabs.get(st.at(self.win.get())).is_some_and(|t| t.active == id),
-            chosen: v.chosen,
+            // Typing into several panes never reaches one an AI program holds, so it isn't shown as chosen.
+            chosen: v.chosen && !ai.on,
             offset: offset as i32,
             history: history as i32,
             cut,
@@ -1498,6 +1550,7 @@ impl Ui {
             remark_on: v.assist.view.remark.is_some(),
             lift: v.assist.view.lift,
             assist_text: v.assist.view.description().into(),
+            ai,
         })
     }
     /// Bring one pane's row up to date without touching the others.
@@ -1537,7 +1590,8 @@ impl Ui {
                         && new.remark_row == old.remark_row
                         && new.remark_level == old.remark_level
                         && new.lift == old.lift
-                        && new.assist_text == old.assist_text;
+                        && new.assist_text == old.assist_text
+                        && new.ai == old.ai;
                     if !same {
                         panes.set_row_data(i, new);
                     }
@@ -1713,8 +1767,11 @@ impl Ui {
         match n {
             // Only a remote desktop says this, and that is never a terminal.
             Notice::Clipboard => {}
-            // Who the terminal listens to changed, or a person typed into one an AI program holds.
-            Notice::UsedByAi | Notice::Hands | Notice::Kept => self.refresh_tabs(),
+            Notice::UsedByAi => self.refresh_tabs(),
+            // Who the terminal listens to changed: its tab says so, and its strip comes or goes.
+            Notice::Hands => self.hands_changed(id),
+            // A person typed into one an AI program holds. The core sent nothing and kept nothing.
+            Notice::Kept => self.show_kept(id),
             Notice::RecordingFailed => {
                 self.touch_pane(id);
                 self.toast(&self.say("log-failed", "", ""), 1);
@@ -2142,11 +2199,19 @@ impl Ui {
     pub fn toggle_broadcast(&self) {
         let a = self.api();
         let on = !a.get_broadcast();
+        // Never switched on from a terminal an AI program holds: nothing typed there would go anywhere.
+        if on && let Some(id) = self.active().filter(|id| self.is_held(id)) {
+            return self.show_kept(&id);
+        }
         a.set_broadcast(on);
         // What Assist would type would go to one pane only: it keeps quiet while typing goes to several.
         self.core.assist_broadcasting(on);
     }
     pub fn toggle_pane(&self, id: &str) {
+        // A terminal an AI program holds is never one of those typed into together.
+        if self.is_held(id) {
+            return self.show_kept(id);
+        }
         if let Some(v) = self.state.borrow_mut().views.get_mut(id) {
             v.chosen = !v.chosen;
         }
@@ -2166,7 +2231,10 @@ impl Ui {
         }
         let st = self.state.borrow();
         let all = st.tabs.get(st.at(self.win.get())).map(|t| t.layout.panes()).unwrap_or_default();
-        all.into_iter().filter(|p| p == id || st.views.get(p).is_some_and(|v| v.chosen)).collect()
+        // The others it goes to are the person's own: one an AI program holds is passed by.
+        all.into_iter()
+            .filter(|p| p == id || (st.views.get(p).is_some_and(|v| v.chosen) && !self.is_held(p)))
+            .collect()
     }
 
     /// A key typed into a terminal pane. `ctrl` is the terminal's Ctrl; `command` is Command on a Mac, which is the
@@ -2203,6 +2271,7 @@ impl Ui {
             || a.get_paste_open()
             || a.get_picker_open()
             || a.get_import_step() > 0
+            || a.get_share_open()
         {
             return true;
         }
@@ -2239,6 +2308,8 @@ impl Ui {
             match act.id {
                 "terminal.copy" => self.term_action("copy"),
                 "terminal.paste" | "terminal.paste_other" => self.term_action("paste"),
+                // Nothing is offered for a line that isn't the person's to type on.
+                "terminal.suggest" if s.held().is_some() => self.show_kept(id),
                 "terminal.suggest" => {
                     let list = self.core.suggest(id, 7);
                     a.set_suggestion(0);
@@ -2332,6 +2403,17 @@ impl Ui {
         // still goes along as Alt, as it does with Command for Assist's keys.
         let option_types = crate::keys::MAC && !ctrl && !command && matches!(&key, Key::Text(_));
         let mods = Mods { shift, alt: alt && !altgr && !option_types, ctrl: ctrl && !altgr };
+        // An AI program types here, or this only shows what one runs: a key that would have been typed goes
+        // nowhere. It isn't kept for later, Assist never sees it, and the view stays where it was scrolled to.
+        if !command && s.held().is_some() {
+            // Tab isn't typed there either, so it does what it does everywhere else: it goes on to the strip,
+            // whose buttons hold the program back or give the terminal back.
+            if key == Key::Tab && !ctrl && !alt {
+                return false;
+            }
+            self.show_kept(id);
+            return true;
+        }
         // Assist takes only its own keys, and only while a suggestion or remark shows; the rest pass untouched. On a
         // Mac its keys are Command ones, as the app's are and as the shortcuts page writes them (⌘→). A Command key
         // that isn't Assist's goes nowhere, so the suggestion stays; Control goes to the terminal, never to Assist.
@@ -2419,8 +2501,10 @@ impl Ui {
             return;
         }
         let mods = Mods { shift, alt, ctrl };
-        // A program that asked for the mouse gets it; Shift keeps it for the window.
-        if !shift && s.with(|t| t.wants_mouse()) {
+        // A program that asked for the mouse gets it; Shift keeps it for the window. In a terminal an AI program
+        // holds the mouse is always the window's: it selects and scrolls, and sends nothing.
+        let by_ai = s.held();
+        if !shift && by_ai.is_none() && s.with(|t| t.wants_mouse()) {
             let held = self.state.borrow().views.get(id).is_some_and(|v| v.dragging);
             let m = match kind {
                 0 => Mouse::Press(button.clamp(0, 2) as u8),
@@ -2533,6 +2617,9 @@ impl Ui {
                         // Nothing to choose when the organisation chose.
                         .filter(|(id, ..)| !decided || *id != "highlighting")
                         .filter(|(id, ..)| !no_files || *id != "files-here")
+                        // Nothing is pasted where an AI program types, and a view is nobody's to type into.
+                        .filter(|(id, ..)| by_ai.is_none() || *id != "paste")
+                        .filter(|(id, ..)| !s.is_view() || *id != "read-only")
                         .map(|(id, icon, keys)| (*id, *icon, keys.as_str(), false))
                         .collect();
                     self.menu("term:", &items);
@@ -2573,6 +2660,12 @@ impl Ui {
             return self.zoom(if dy > 0.0 { 1 } else { -1 });
         }
         let up = dy > 0.0;
+        // Where an AI program types, the wheel only looks: it never sends the program's mouse or its arrows.
+        if s.held().is_some() {
+            let n = ((dy.abs() / 20.0).round() as i32).clamp(1, 12);
+            s.with(|t| t.scroll(if up { n } else { -n }));
+            return self.paint(id);
+        }
         if !shift && s.with(|t| t.wants_mouse()) {
             if let Some((col, row, _)) = self.cell_at(id, x, y) {
                 let m = if up { Mouse::WheelUp } else { Mouse::WheelDown };
@@ -2728,6 +2821,8 @@ impl Ui {
                 s.with(|t| t.reset());
                 self.paint(&id);
             }
+            // A view is never typed into, whatever this says: it isn't switched there.
+            "read-only" if s.is_view() => self.show_kept(&id),
             "read-only" => {
                 let was = s.read_only.fetch_xor(true, std::sync::atomic::Ordering::Relaxed);
                 self.toast(&self.say("read-only", "", ""), i32::from(!was));
@@ -2774,6 +2869,11 @@ impl Ui {
     pub fn paste(self: &Rc<Self>, id: &str, text: String) {
         if self.is_locked() {
             return;
+        }
+        // Pasted, dropped or middle-clicked into a terminal an AI program holds: it goes nowhere, and no
+        // question is asked about a text that won't be sent.
+        if self.is_held(id) {
+            return self.show_kept(id);
         }
         let set = &self.core.settings;
         let checks = Checks {
