@@ -32,6 +32,8 @@ shellglow-osbind.workspace = true
 [dev-dependencies]
 # The other end of the conversation, for tests only.
 rmcp = { workspace = true, features = ["client"] }
+# An empty policy for the test that runs the whole app.
+shellglow-policy.workspace = true
 
 [lints]
 workspace = true
