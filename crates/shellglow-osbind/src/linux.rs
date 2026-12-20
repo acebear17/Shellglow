@@ -189,10 +189,13 @@ pub(crate) fn make_private(path: &Path, folder: bool) -> io::Result<()> {
 
 /// Where the system keeps a program, never found through `PATH`, which whoever started Shellglow chose.
 pub(crate) fn tool(name: &str) -> Option<String> {
-    ["/usr/bin", "/bin", "/usr/sbin", "/sbin", "/run/current-system/sw/bin"]
-        .iter()
-        .map(|d| format!("{d}/{name}"))
-        .find(|p| Path::new(p).is_file())
+    let paths: Vec<std::path::PathBuf> =
+        ["/usr/bin", "/bin", "/usr/sbin", "/sbin", "/run/current-system/sw/bin"]
+            .iter()
+            .map(|d| Path::new(d).join(name))
+            .collect();
+    // In a Flatpak, the computer's, at the same paths (ADR 0017, item 10).
+    crate::host::first_program(&paths).map(|p| p.to_string_lossy().into_owned())
 }
 
 /// Questions that answer at once.
@@ -206,8 +209,12 @@ pub(crate) fn run(
     input: &[u8],
     limit: Duration,
 ) -> Result<Zeroizing<Vec<u8>>, BindingError> {
-    let mut child = Command::new(program)
-        .args(args)
+    let mut command = Command::new(program);
+    command.args(args);
+    // In a Flatpak, started on the computer outside it (ADR 0017, item 10).
+    let mut command =
+        crate::host::outside_of(&command).map_err(|_| BindingError::Unavailable)?.unwrap_or(command);
+    let mut child = command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
