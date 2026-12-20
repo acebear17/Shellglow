@@ -17,6 +17,7 @@ __pycache__/
 /packaging/arch/pkg/
 /packaging/arch/*.tar.*
 /packaging/windows/obj/
+/packaging/flatpak/deb/
 *.wixpdb
 
 # Keys, certificates and secrets: never commit these
