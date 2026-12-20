@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!--
-  The pages a person sees when they open the MSI (ADR 0034, ADR 0068): welcome, who it is for, licence, what leaves
+  The pages a person sees when they open the MSI (ADR 0034): welcome, who it is for, licence, what leaves
   your computer, ready, progress, done. Welcome, progress and the error pages are WiX's own with Shellglow's pictures;
   the rest are here. The words are in en-US.wxl. /quiet and /passive (how updates install) show none of them.
 -->

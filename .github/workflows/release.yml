@@ -10,7 +10,7 @@ permissions:
 # The public half of the release key (ADR 0019), built into the app so it only installs signed updates.
 env:
   SHELLGLOW_RELEASE_KEY: ${{ vars.SHELLGLOW_RELEASE_KEY }}
-  # TRANSITIONAL (ADR 0068): 0.3.1's updater, in a copy installed for one person, only takes
+  # TRANSITIONAL (ADR 0034): 0.3.1's updater, in a copy installed for one person, only takes
   # Shellglow-<version>-<arch>-user.msi. The one installer is published under that name too until the ADR's criteria
   # are met; then this is "false".
   OLD_NAMES: "true"
@@ -56,7 +56,7 @@ jobs:
     uses: ./.github/workflows/packages.yml
     with: { version: "${{ needs.versions.outputs.version }}" }
   # The files of a release in one folder, not yet listed or signed: every package, the Group Policy templates as one
-  # file, every platform's bills of materials as one archive (ADR 0068), and the installers under 0.3.1's names while
+  # file, every platform's bills of materials as one archive (ADR 0034), and the installers under 0.3.1's names while
   # they are kept. Refused unless it holds exactly the files of a release. No secret here.
   assemble:
     needs: [versions, packages]

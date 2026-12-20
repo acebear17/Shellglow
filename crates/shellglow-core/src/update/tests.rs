@@ -397,7 +397,7 @@ fn how_this_copy_was_installed_decides_the_installer() {
             Install::Msi
         );
         assert_eq!(Install::find(Path::new(r"C:\Users\a\shellglow.exe"), &none, &pf), Install::Other);
-        // The folder of a copy installed for one person (ADR 0068).
+        // The folder of a copy installed for one person (ADR 0034).
         let both = |name: &str| match name {
             "ProgramFiles" => Some(r"C:\Program Files".into()),
             "LOCALAPPDATA" => Some(r"C:\Users\a\AppData\Local".into()),
@@ -543,7 +543,7 @@ fn each_windows_copy_finds_its_installer_in_a_release() {
             }
         }
         // 0.3.1 for one person: the copy under its old name, which is the same installer, while a release has
-        // one; nothing once it doesn't (ADR 0068).
+        // one; nothing once it doesn't (ADR 0034).
         assert_eq!(
             chosen_by_0_3_1(true, arch, &with_old_names, "0.4.0"),
             Some(format!("Shellglow-0.4.0-{name}-user.msi"))

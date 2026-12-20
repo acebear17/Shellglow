@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
-# Release CI check of the installer for one architecture (ADR 0034, ADR 0068), which installs for one person or for
+# Release CI check of the installer for one architecture (ADR 0034), which installs for one person or for
 # everyone. It installs, starts, upgrades, repairs and removes Shellglow in every way the release supports, and checks
 # where each copy lands:
-#   - silent installs of each scope, with the properties in docs/install/windows.md and ADR 0068, and with none
+#   - silent installs of each scope, with the properties in docs/install/windows.md and ADR 0034, and with none
 #     (what Shellglow 0.3.1 and older run to update themselves);
 #   - the pages a person sees (pages.ps1): choosing a scope, going back and forth, a scope that is already installed,
 #     repair and removal from the MSI;
@@ -236,7 +236,7 @@ Assert-Installed 'none'
 $newer = if ([version]($Version -split '-')[0] -gt [version]'0.3.1') { $msi } else { $Next }
 $newerVersion = if ($newer -eq $msi) { $Version } else { $nextVersion }
 # For one person: Shellglow 0.3.1 updates itself with the file of the release named -<arch>-user.msi, and runs it with
-# /passive /norestart and nothing else. The release keeps that name for this installer for a while (ADR 0068).
+# /passive /norestart and nothing else. The release keeps that name for this installer for a while (ADR 0034).
 Invoke-Msi @('/i', "`"$legacyUser`"", '/qn') -Name legacy-user
 Assert-Installed 'user' '0.3.1' -Legacy
 $transitional = Join-Path $logs "Shellglow-$newerVersion-$Arch-user.msi"

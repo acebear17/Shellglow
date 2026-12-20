@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 name: windows
-# The Windows installer (ADR 0034, ADR 0068) and the portable zip, on Intel/AMD and on ARM: built, then put through
+# The Windows installer (ADR 0034) and the portable zip, on Intel/AMD and on ARM: built, then put through
 # packaging/windows/check.ps1, which installs, upgrades, repairs and removes Shellglow in every way a release supports,
 # on a machine that is thrown away after it. Called by packages.yml for every release and every week; started by hand,
 # or by a pull request that changes how the installer is made. It holds no secret and can't write to the repository.

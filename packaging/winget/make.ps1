@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Writes the winget manifests (version, installer, default locale) for the installers (x64 and arm64) into <Out>, with
-# the real SHA-256 of each MSI in <Dist>. One installer installs for one person or for everyone (ADR 0068), so each
+# the real SHA-256 of each MSI in <Dist>. One installer installs for one person or for everyone (ADR 0034), so each
 # architecture is listed twice, once per scope, with the properties that choose it. The release workflow runs this
 # and checks the result with `winget validate`; sending them to winget-pkgs stays the maintainer's step (ADR 0004 M5).
 param(

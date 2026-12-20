@@ -118,7 +118,7 @@ impl Install {
     /// The end of the name of the file that fits this computer, among a release's files.
     fn suffix(self, arch: &str) -> Option<String> {
         match (self, arch) {
-            // One installer for both scopes (ADR 0068); `installer` tells it which. The copies named
+            // One installer for both scopes (ADR 0034); `installer` tells it which. The copies named
             // `-<arch>-user.msi` some releases still carry are for 0.3.1, which only knows that name.
             (Self::Msi | Self::MsiUser, "x86_64") => Some("-x64.msi".into()),
             (Self::Msi | Self::MsiUser, "aarch64") => Some("-arm64.msi".into()),
@@ -769,7 +769,7 @@ pub fn installer(
             let windows =
                 std::env::var_os("SystemRoot").map_or_else(|| PathBuf::from(r"C:\Windows"), PathBuf::from);
             let mut all = args(&["/i"]);
-            // The scope it is in now (ADR 0068): the installer alone would install for one person.
+            // The scope it is in now (ADR 0034): the installer alone would install for one person.
             let scope: &[&str] = if install == Install::Msi {
                 &["ALLUSERS=1"]
             } else {

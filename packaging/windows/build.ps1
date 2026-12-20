@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Makes, for one architecture (x64 or arm64), the version read from Cargo.toml:
-#   dist\Shellglow-<version>-<arch>.msi          installs for one person or for everyone (ADR 0068): the person
+#   dist\Shellglow-<version>-<arch>.msi          installs for one person or for everyone (ADR 0034): the person
 #                                                chooses on its pages, a silent install with properties
 #   dist\Shellglow-<version>-windows-<arch>.zip  the same programs to run from any folder, without installing,
 #                                                with a Shellglow-Data folder that keeps its settings beside it

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-# Goes through the installer's pages (ADR 0034, ADR 0068) as a person would, pressing its buttons. Every page has to
+# Goes through the installer's pages (ADR 0034) as a person would, pressing its buttons. Every page has to
 # show up, with its words.
 #   -Scope user|machine    what to choose on the scope page ("Install just for me" or "Install for everyone"); the
 #                          pages after it have to say the same.

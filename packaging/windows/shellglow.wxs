@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!--
-  One MSI for each architecture that installs either for one person or for everyone (ADR 0068, Windows Installer's
+  One MSI for each architecture that installs either for one person or for everyone (ADR 0034, Windows Installer's
   "single package authoring": ALLUSERS=2 with MSIINSTALLPERUSER). The person chooses on the scope page (pages.wxs);
   a silent install chooses with properties:
   - for one person (the default): ALLUSERS=2 MSIINSTALLPERUSER=1. %LOCALAPPDATA%\Programs\Shellglow, the account's

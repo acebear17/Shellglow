@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Installs the last release, runs it, installs this build over it, and uninstalls that: the new version must be
 # the only one installed, must start, and what the person had must survive both. For one person and for everyone.
-# Up to 0.3.1 a release had an installer for each (-user.msi and .msi); since ADR 0068 one installer does both, chosen
+# Up to 0.3.1 a release had an installer for each (-user.msi and .msi); since ADR 0034 one installer does both, chosen
 # with Windows Installer's own properties.
 # Runs on a throwaway CI machine: it installs and removes Shellglow.
 param(

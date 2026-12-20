@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""The files of a release (ADR 0068): the software bills of materials gathered into one archive, and the whole set
+"""The files of a release (ADR 0034): the software bills of materials gathered into one archive, and the whole set
 checked before it is listed in SHA256SUMS and signed.
 
     python3 scripts/release/assets.py sbom --version 0.4.0 --input sbom --output dist/Shellglow-0.4.0-SBOM.zip
