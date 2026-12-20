@@ -154,6 +154,8 @@ class Release(unittest.TestCase):
             (replaced("SBOM/index.json", b"{"), "index isn't JSON"),
             (replaced("SBOM/index.json", json.dumps(dict(index, release="0.3.1"))), "isn't the archive"),
             (replaced("SBOM/index.json", json.dumps(doubled)), "every document once"),
+            (replaced("SBOM/index.json", json.dumps(dict(index, files=["SBOM/windows/x64/alpha.cdx.json"]))),
+             "every document once"),
             (replaced("SBOM/index.json", json.dumps(renamed)), "names .* wrongly"),
         ]:
             with self.subTest(reason=reason), warnings.catch_warnings():

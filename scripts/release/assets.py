@@ -186,7 +186,8 @@ def verify(archive: Path, version: str, root: Path | None = None) -> dict:
         if not isinstance(index, dict) or index.get("release") != version:
             raise Refused(f"{archive.name} isn't the archive of release {version}")
         records = index.get("files")
-        if not isinstance(records, list) or [r.get("path") for r in records] != list(wanted):
+        if not isinstance(records, list) or not all(isinstance(r, dict) for r in records) \
+                or [r.get("path") for r in records] != list(wanted):
             raise Refused(f"{archive.name}'s index doesn't list every document once, in order")
         for record in records:
             platform, arch, crate = wanted[record["path"]]
