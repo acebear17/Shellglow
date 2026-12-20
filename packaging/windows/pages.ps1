@@ -32,15 +32,18 @@ public static class Pages {
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
     [DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr window);
-    [DllImport("user32.dll")] static extern IntPtr GetParent(IntPtr window);
+    [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr window, uint flags);
+    [DllImport("user32.dll")] static extern IntPtr GetDesktopWindow();
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr window, StringBuilder text, int size);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr window, StringBuilder text, int size);
     [DllImport("user32.dll")] static extern bool PostMessage(IntPtr window, uint message, IntPtr w, IntPtr l);
     [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr window, uint message, IntPtr w, IntPtr l);
     static string Words(IntPtr window) { var s = new StringBuilder(2048); GetWindowText(window, s, s.Capacity); return s.ToString().Replace("&", ""); }
-    // Enabled, and so are the windows it sits in: a radio button of a disabled group can't be pressed.
+    // Enabled, and so are the windows it sits in: a radio button of a disabled group can't be pressed. Only the
+    // windows it sits in, up to its page: the page that opened a message is disabled while the message is open.
     static bool Enabled(IntPtr window) {
-        for (IntPtr w = window; w != IntPtr.Zero; w = GetParent(w)) if (!IsWindowEnabled(w)) return false;
+        IntPtr desktop = GetDesktopWindow();
+        for (IntPtr w = window; w != IntPtr.Zero && w != desktop; w = GetAncestor(w, 1 /* GA_PARENT */)) if (!IsWindowEnabled(w)) return false;
         return true;
     }
     // What the installer's open pages show: a line for each piece of text or button that can be seen.
