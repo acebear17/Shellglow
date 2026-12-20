@@ -423,37 +423,117 @@ fn run(cli: &Cli, started: Instant, only: Option<&Only>) -> Result<(), Fail> {
         ui.focused_win.set(None);
         app.window().set_minimized(true);
     }
-    // A window kept in the tray is hidden, and the program goes on: only Quit ends it.
-    slint::run_event_loop_until_quit()?;
-    // Nothing is taken on any more: a start from now on waits for this one to end, then opens.
-    drop(listening);
-    // A highlighting rule typed in the last moment.
-    ui.highlight_keep();
-    ui.remember_open();
-    drop(guard);
-    // The servers' ports close with Shellglow: one question, and only if one is open (ADR 0024). Not answered in
-    // time, it is left to the next start. The servers stop first, so nothing listens when the rule that keeps
-    // Public networks out goes. From here on no start gets a way in any more, and everything closes, also what
-    // a start still under way had opened.
-    rt.block_on(async {
-        // Scripts stop first, while the connections they use are still there to be told.
-        ui.scripts.shared.close().await;
-        let _ = tokio::time::timeout(Duration::from_secs(120), core.servers.shut_down()).await;
-        // While the connections are still there, so every transfer ends where it can go on from.
-        core.transfers.stop().await;
-        let _ = tokio::time::timeout(Duration::from_secs(2), core.shut_down()).await;
+    let (ui2, c2, handle) = (ui.clone(), core.clone(), rt.handle().clone());
+    let listening = OnlyWhenRun(listening);
+    ENDING.with(|e| {
+        *e.borrow_mut() = Some(Box::new(move || {
+            let (ui, core) = (ui2, c2);
+            // Nothing is taken on any more: a start from now on waits for this one to end, then opens.
+            listening.end();
+            // A highlighting rule typed in the last moment.
+            ui.highlight_keep();
+            ui.remember_open();
+            // The servers' ports close with Shellglow: one question, and only if one is open (ADR 0024). Not
+            // answered in time, it is left to the next start. The servers stop first, so nothing listens when the
+            // rule that keeps Public networks out goes. From here on no start gets a way in any more, and
+            // everything closes, also what a start still under way had opened.
+            handle.block_on(async {
+                // Scripts stop first, while the connections they use are still there to be told.
+                ui.scripts.shared.close().await;
+                let _ = tokio::time::timeout(Duration::from_secs(120), core.servers.shut_down()).await;
+                // While the connections are still there, so every transfer ends where it can go on from.
+                core.transfers.stop().await;
+                let _ = tokio::time::timeout(Duration::from_secs(2), core.shut_down()).await;
+            });
+            core.transfers.close();
+            // No window is left to say it in, and nothing tries again after this.
+            if core.transfers.unsaved().is_some() {
+                notice::last(&ui.say("transfers-lost", "", ""));
+            }
+            if core.stops_unsaved() {
+                notice::last(&ui.say("stops-lost", "", ""));
+            }
+            Ui::end();
+        }));
     });
-    core.transfers.close();
-    // No window is left to say it in, and nothing tries again after this.
-    if core.transfers.unsaved().is_some() {
-        notice::last(&ui.say("transfers-lost", "", ""));
-    }
-    if core.stops_unsaved() {
-        notice::last(&ui.say("stops-lost", "", ""));
-    }
-    Ui::end();
+    #[cfg(target_os = "macos")]
+    let _ = slint::invoke_from_event_loop(listen_to_the_mac);
+    // A window kept in the tray is hidden, and the program goes on: only Quit ends it.
+    let ran = slint::run_event_loop_until_quit();
+    end_now();
+    ran?;
+    drop(guard);
     rt.shutdown_timeout(Duration::from_millis(300));
     Ok(())
+}
+
+thread_local! {
+    /// What has to be done before Shellglow ends, once: after the event loop, or where macOS ends the program
+    /// without going back to it (ADR 0067).
+    static ENDING: std::cell::RefCell<Option<Box<dyn FnOnce()>>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Do what has to be done before Shellglow ends, unless it was done already.
+fn end_now() {
+    let ending = ENDING.with(|e| e.borrow_mut().take());
+    if let Some(ending) = ending {
+        ending();
+    }
+}
+
+/// Something the last steps end, and only they: thrown away unused, as when the process ends without them, it is
+/// left as it is, so nothing looks ended that wasn't.
+struct OnlyWhenRun<T>(Option<T>);
+
+impl<T> OnlyWhenRun<T> {
+    fn end(mut self) {
+        drop(self.0.take());
+    }
+}
+
+impl<T> Drop for OnlyWhenRun<T> {
+    fn drop(&mut self) {
+        if let Some(kept) = self.0.take() {
+            std::mem::forget(kept);
+        }
+    }
+}
+
+/// The Dock's Quit, logging out, restarting, shutting down and other programs' quit requests go through Shellglow,
+/// as Quit in the app menu does; a click on the Dock icon, or opening Shellglow again, brings its window back
+/// (ADR 0067). Where it can't, those go around Shellglow as before; the macOS check in CI, run every week, for
+/// every release and for a change to the bindings, makes sure they don't.
+#[cfg(target_os = "macos")]
+fn listen_to_the_mac() {
+    let may_quit = || {
+        let mut now = true;
+        with_ui(|ui| now = ui.ends_unasked());
+        if now {
+            // macOS ends the process as soon as this returns, without going back to the event loop. A step that
+            // panics doesn't keep it: what came before is done, and nothing could do it again.
+            let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(end_now));
+        } else {
+            // Nothing ends: it is asked as Quit in the app menu asks, and logging out stops.
+            let _ = slint::invoke_from_event_loop(|| with_ui(|ui| ui.app_menu("quit")));
+        }
+        now
+    };
+    // The main window, when it is in the menu bar or minimised; windows on screen are left as they are.
+    let reopen = || {
+        let _ = slint::invoke_from_event_loop(|| {
+            with_ui(|ui| {
+                let window = ui.app.window();
+                if !window.is_visible() || window.is_minimized() {
+                    ui.tray_do("show");
+                }
+            });
+        });
+    };
+    // Said where a terminal shows it. The macOS check in CI fails when this happens: Shellglow then ends without its
+    // last steps, and leaves its socket behind.
+    if let Err(e) = shellglow_osbind::on_app_requests(may_quit, reopen) {
+        eprintln!("{e}");
+    }
 }
 
 /// An installer that has to replace Shellglow closes it when nothing would be lost, and Windows opens it again with

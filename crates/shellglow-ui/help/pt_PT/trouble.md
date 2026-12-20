@@ -175,7 +175,7 @@ Sem cofre, o Shellglow funciona na mesma, mas as palavras-passe que escreve não
 
 ## Um Shellglow de cada vez {#trouble-one}
 
-Cada conta executa um só Shellglow. Se o iniciar outra vez, a janela aberta passa para a frente, mesmo a partir da área de notificação. O que pediu, como um anfitrião, um script ou uma pasta, abre nessa janela; enquanto estiver bloqueada, o pedido espera que a desbloqueie. No macOS, abrir o Shellglow outra vez ainda não traz de volta uma janela deixada na barra de menus: escolha **Mostrar o Shellglow** no menu do ícone do Shellglow na barra de menus.
+Cada conta executa um só Shellglow. Se o iniciar outra vez, a janela aberta passa para a frente, mesmo a partir da área de notificação. O que pediu, como um anfitrião, um script ou uma pasta, abre nessa janela; enquanto estiver bloqueada, o pedido espera que a desbloqueie.
 
 Por vezes isso não é possível, e o Shellglow diz porquê:
 

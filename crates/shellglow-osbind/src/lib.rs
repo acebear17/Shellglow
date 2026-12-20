@@ -22,6 +22,8 @@
 //!   to the Shellglow already running (ADR 0057).
 //! - On Windows, [`on_setup`] and [`reopen_after_setup`]: an installer closes Shellglow when nothing would be lost, and
 //!   Windows opens it again (ADR 0034).
+//! - On macOS, [`on_app_requests`]: the Dock's Quit, logging out, restarting, shutting down and other programs' quit
+//!   requests go through Shellglow, and a click on the Dock icon or opening it again brings its window back (ADR 0067).
 //! - [`system_looks`]: whether the person asked the whole system for less motion and nothing see-through.
 //! - [`pointer_on_screen`]: where the pointer is while files from another program are dragged over a window.
 //! - On Windows, [`window_move_ended`]: a window carried by its title bar once may be carried again, even when
@@ -39,6 +41,8 @@ mod linux_contain;
 mod looks;
 #[cfg(target_os = "macos")]
 mod macos;
+#[cfg(target_os = "macos")]
+mod macos_app;
 mod pointer;
 #[cfg(unix)]
 mod unix_group;
@@ -61,6 +65,8 @@ pub use linux::portal_picks_files;
 #[cfg(target_os = "linux")]
 pub use linux_contain::contained_start;
 pub use looks::{SystemLooks, system_looks};
+#[cfg(target_os = "macos")]
+pub use macos_app::on_app_requests;
 pub use pointer::pointer_on_screen;
 #[cfg(unix)]
 pub use unix_group::{effective_uid, own_session, own_session_outliving, stop_group};

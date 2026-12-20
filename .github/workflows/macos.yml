@@ -3,8 +3,8 @@ name: macos
 # The Mac app (ADR 0067): built on Apple silicon and on Intel, one disk image each, signed ad hoc (there is no
 # Developer ID and no notarization), then checked as a person installs it: on the machine that built it (macOS 15)
 # and on the newest macOS of the same kind (26). Called by packages.yml for every release and every week; started
-# by hand, or by a pull request that changes how the app is packaged. It holds no secret and can't write to the
-# repository.
+# by hand, or by a pull request that changes how the app is packaged or the bindings that answer macOS's quit
+# requests. It holds no secret and can't write to the repository.
 on:
   workflow_call:
     inputs:
@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
   pull_request:
     # What bundle.sh reads besides the programs, and what decides which programs and libraries go in: a change to
-    # any of them can break the image.
+    # any of them can break the image. And the answers to macOS's quit requests, which only check.sh tries.
     paths:
       - "Cargo.toml"
       - "Cargo.lock"
@@ -22,6 +22,7 @@ on:
       - "crates/shellglow-ui/ui/icons/logo.svg"
       - "LICENSE"
       - "assets/fonts/OFL.txt"
+      - "crates/shellglow-osbind/src/macos_app.rs"
 permissions:
   contents: read
 concurrency:
