@@ -123,6 +123,19 @@ fn locate(
         return None;
     }
     let on_path: Vec<PathBuf> = path.map(|p| std::env::split_paths(p).collect()).unwrap_or_default();
+    on_path
+        .into_iter()
+        .chain(after_path(home, more))
+        // Never a folder named relative to wherever Shellglow was started.
+        .filter(|d| d.has_root())
+        .map(|d| d.join(program))
+        .find(|p| runs(p))
+}
+
+/// Where [`locate`] looks after the PATH: where a person's own installs go, `more`, then the system's own folders.
+#[cfg(any(unix, test))]
+fn after_path(home: Option<&std::path::Path>, more: &[std::path::PathBuf]) -> Vec<std::path::PathBuf> {
+    use std::path::PathBuf;
     let own = home.into_iter().flat_map(|h| {
         [
             ".local/bin",
@@ -138,19 +151,14 @@ fn locate(
         ]
         .map(|d| h.join(d))
     });
-    on_path
-        .into_iter()
-        .chain(own)
-        .chain(more.iter().cloned())
+    own.chain(more.iter().cloned())
         .chain(
             // The system's own folders only: Homebrew's shared one belongs to whoever installed it, so on a
             // shared computer it may be another person's (those who use it have it on their PATH).
             ["/snap/bin", "/var/lib/snapd/snap/bin", "/usr/local/bin"].map(PathBuf::from),
         )
-        // Never a folder named relative to wherever Shellglow was started.
         .filter(|d| d.has_root())
-        .map(|d| d.join(program))
-        .find(|p| runs(p))
+        .collect()
 }
 
 /// Where own installs go when a person moved them with their settings: `XDG_DATA_HOME` for pnpm, fnm and
@@ -356,6 +364,12 @@ pub(crate) fn find_program(program: &str) -> Option<std::path::PathBuf> {
     #[cfg(unix)]
     {
         let home = std::env::var_os("HOME").map(std::path::PathBuf::from);
+        // In a Flatpak, the computer's programs, found on the computer (ADR 0017, item 7).
+        if shellglow_osbind::host::sandboxed() {
+            let more = moved_installs(home.as_deref(), shellglow_osbind::host::host_var);
+            let folders = after_path(home.as_deref(), &more);
+            return shellglow_osbind::host::find(&[program], &folders).into_iter().next().flatten();
+        }
         locate(
             program,
             std::env::var_os("PATH").as_deref(),
@@ -464,6 +478,10 @@ fn prepare(
     outliving: bool,
 ) -> std::io::Result<Command> {
     #[cfg(unix)]
+    if shellglow_osbind::host::sandboxed() {
+        return prepare_outside(program, args, env, &[], std::path::Path::new("/"), piped, outliving);
+    }
+    #[cfg(unix)]
     let found = find_program(program);
     #[cfg(unix)]
     let mut command = match &found {
@@ -524,17 +542,84 @@ fn prepare(
     Ok(command)
 }
 
+/// [`prepare`] in a Flatpak: the computer's program, started on the computer outside it in `folder`, its settings
+/// (`env`, and `plain`, which is never secret) handed over in a file only this account can read, never on a
+/// command line (ADR 0017, item 7). What `flatpak-spawn` starts there ends when the `flatpak-spawn` here is
+/// stopped. Settings or a folder given to the command made are `flatpak-spawn`'s own, not the program's.
+#[cfg(unix)]
+fn prepare_outside(
+    program: &str,
+    args: &[&str],
+    env: &[(&str, &Secret)],
+    plain: &[(&str, &std::ffi::OsStr)],
+    folder: &std::path::Path,
+    piped: bool,
+    outliving: bool,
+) -> std::io::Result<Command> {
+    use std::ffi::OsString;
+    let found = if program.contains('/') {
+        Some(std::path::PathBuf::from(program)).filter(|p| shellglow_osbind::host::is_program(p))
+    } else {
+        find_program(program)
+    };
+    let found = found.ok_or(std::io::ErrorKind::NotFound)?;
+    let mut settings: Vec<(OsString, Option<OsString>)> = Vec::new();
+    // What it starts in turn (the `node` of an npm install) is found beside it too.
+    if let (Some(dir), Some(path)) = (found.parent(), shellglow_osbind::host::host_path()) {
+        let mut all = vec![dir.to_path_buf()];
+        all.extend(std::env::split_paths(&path));
+        if let Ok(joined) = std::env::join_paths(all) {
+            settings.push(("PATH".into(), Some(joined)));
+        }
+    }
+    settings
+        .extend(env.iter().map(|(name, value)| (OsString::from(name), Some(OsString::from(value.expose())))));
+    settings.extend(plain.iter().map(|(name, value)| (OsString::from(name), Some(value.to_os_string()))));
+    let args: Vec<OsString> = args.iter().map(OsString::from).collect();
+    let made = shellglow_osbind::host::command(found.as_os_str(), &args, &settings, Some(folder));
+    // The copies of the secrets made here are wiped, whatever happened.
+    for value in settings.into_iter().filter_map(|(_, value)| value) {
+        drop(zeroize::Zeroizing::new(std::os::unix::ffi::OsStringExt::into_vec(value)));
+    }
+    let mut command = made?;
+    settle(&mut command);
+    command
+        .stdin(if piped { Stdio::piped() } else { Stdio::null() })
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    if outliving {
+        shellglow_osbind::own_session_outliving(&mut command);
+    } else {
+        shellglow_osbind::own_session(&mut command);
+    }
+    Ok(command)
+}
+
 /// An AI app Assist asks (ADR 0032 §2): found as the managers' programs are, started in `folder` (an empty one of
 /// Shellglow's), without a console window, its input and output piped, and stopped when it is dropped. It is
 /// started from an async task, on whichever of the runtime's threads runs it, and may outlive that thread (the
 /// long-lived Claude Code does): on Linux it isn't tied to the thread, and its group is stopped when let go.
+/// `env` is added to its environment (never a secret). Both are given here: in a Flatpak they are handed over to
+/// the program on the computer, which the command made doesn't run itself.
 pub(crate) fn app_command(
     program: &str,
     args: &[&str],
+    env: &[(&str, &std::ffi::OsStr)],
     folder: &std::path::Path,
 ) -> std::io::Result<tokio::process::Command> {
-    let mut c = prepare(program, args, &[], true, true)?;
-    c.current_dir(folder);
+    #[cfg(unix)]
+    let made = if shellglow_osbind::host::sandboxed() {
+        prepare_outside(program, args, &[], env, folder, true, true)
+    } else {
+        prepare(program, args, &[], true, true)
+    };
+    #[cfg(not(unix))]
+    let made = prepare(program, args, &[], true, true);
+    let mut c = made?;
+    if !shellglow_osbind::host::sandboxed() {
+        c.envs(env.iter().copied());
+        c.current_dir(folder);
+    }
     #[cfg(windows)]
     no_window(&mut c);
     let mut c = tokio::process::Command::from(c);
@@ -1242,7 +1327,7 @@ mod tests {
         let _ = std::fs::remove_file(dir.join("marker.txt"));
         let (program, args) = starts_a_helper(&dir);
         let args: Vec<&str> = args.iter().map(String::as_str).collect();
-        let mut c = app_command(&program, &args, &dir).unwrap();
+        let mut c = app_command(&program, &args, &[], &dir).unwrap();
         let (child, tree) = spawn_app(&mut c).unwrap();
         // The helper is running (a `.cmd` file's or a shell's), then the app is stopped while it runs.
         tokio::time::sleep(Duration::from_millis(1500)).await;
@@ -1261,7 +1346,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let (program, args) = starts_a_helper(&dir);
         let args: Vec<&str> = args.iter().map(String::as_str).collect();
-        let mut c = app_command(&program, &args, &dir).unwrap();
+        let mut c = app_command(&program, &args, &[], &dir).unwrap();
         let (mut child, tree) = spawn_app(&mut c).unwrap();
         tokio::time::sleep(Duration::from_millis(500)).await;
         let began = Instant::now();
@@ -1276,7 +1361,7 @@ mod tests {
     fn marks(dir: &std::path::Path) -> (tokio::process::Command, std::path::PathBuf) {
         let mark = dir.join("ran.txt");
         let line = format!("echo x> {}", mark.display());
-        (app_command("cmd", &["/d", "/c", &line], dir).unwrap(), mark)
+        (app_command("cmd", &["/d", "/c", &line], &[], dir).unwrap(), mark)
     }
 
     #[cfg(windows)]

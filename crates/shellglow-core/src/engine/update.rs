@@ -186,8 +186,9 @@ impl Core {
             view.size = file.size;
             let installable = self.updates.runs;
             view.drag = install == Install::Mac;
-            // On a Mac the download is what gets installed, by hand: it is told unchecked as well.
-            view.unsigned = (installable || view.drag) && !signed;
+            // On a Mac, and from a Flatpak, the download is what gets installed, by hand: it is told unchecked as
+            // well.
+            view.unsigned = (installable || view.drag || install == Install::Flatpak) && !signed;
             view.can_install = installable && signed;
             view.no_prompt = !installable && matches!(install, Install::Deb | Install::Rpm);
         }

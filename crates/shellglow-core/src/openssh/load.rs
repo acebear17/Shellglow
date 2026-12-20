@@ -232,7 +232,8 @@ impl LoadOptions {
     }
 }
 
-/// The system's SSH folder: `%ProgramData%\ssh` on Windows, `/etc/ssh` elsewhere.
+/// The system's SSH folder: `%ProgramData%\ssh` on Windows, `/etc/ssh` elsewhere (`/run/host/etc/ssh` in a
+/// Flatpak, where the computer's `/etc` is).
 pub fn system_folder() -> PathBuf {
     #[cfg(windows)]
     {
@@ -242,7 +243,7 @@ pub fn system_folder() -> PathBuf {
     }
     #[cfg(not(windows))]
     {
-        PathBuf::from("/etc/ssh")
+        shellglow_osbind::host::system_file(Path::new("/etc/ssh"))
     }
 }
 
@@ -730,6 +731,8 @@ impl<'a> Reader<'a> {
             None => PathBuf::from(pattern),
         };
         let full = if expanded.is_absolute() { expanded } else { base.join(expanded) };
+        // In a Flatpak, the computer's `/etc/ssh` is at `/run/host/etc/ssh` (ADR 0017, item 8).
+        let full = shellglow_osbind::host::system_file(&full);
         // By its text first: only looking at `\\server\share` would already contact that server.
         if !self.written_inside(&full) {
             let msg = format!("{shown} was not followed: it is outside the approved folders");

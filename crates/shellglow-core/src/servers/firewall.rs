@@ -273,6 +273,15 @@ const WAIT_FOR_ADMIN: &str = "SHELLGLOW_FIREWALL_WAIT_FOR_ADMIN";
 fn run_within(mut command: Command, input: Option<&str>, limit: std::time::Duration) -> std::io::Result<Ran> {
     use std::io::Read;
     let elevated = command.get_envs().any(|(key, value)| key == WAIT_FOR_ADMIN && value.is_some());
+    // In a Flatpak, the computer's programs, started outside it (ADR 0017, item 7). A change as the administrator is
+    // not stopped with Shellglow: its end is always waited for, so its ledger is right (ADR 0024).
+    let outside = match elevated {
+        true => shellglow_osbind::host::lasting(&command)?,
+        false => shellglow_osbind::host::outside_of(&command)?,
+    };
+    if let Some(outside) = outside {
+        command = outside;
+    }
     command.stdout(Stdio::piped()).stderr(Stdio::piped());
     command.stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() });
     let mut child = command.spawn()?;
@@ -332,6 +341,17 @@ impl Runner for SystemRunner {
     }
     fn read(&self, path: &Path) -> std::io::Result<String> {
         use std::io::{Error, ErrorKind, Read};
+        // In a Flatpak, the computer's `/etc` is at `/run/host/etc`; its other folders aren't there, so a file in
+        // one may be there but can't be read (ADR 0017, item 8).
+        let mapped = shellglow_osbind::host::system_file(path);
+        if shellglow_osbind::host::sandboxed() && mapped == path && !path.starts_with("/proc") {
+            return Err(Error::new(ErrorKind::PermissionDenied, "outside the sandbox"));
+        }
+        // A link there leads to the sandbox's files, not the computer's: unreadable, never taken for no file.
+        if shellglow_osbind::host::through_a_link(&mapped) {
+            return Err(Error::new(ErrorKind::PermissionDenied, "a link the sandbox can't follow"));
+        }
+        let path = mapped.as_path();
         // Looked at before it is opened: opening a named pipe (FIFO) would wait for a writer.
         if !std::fs::metadata(path)?.is_file() {
             return Err(Error::new(ErrorKind::InvalidInput, "not a regular file"));
@@ -349,6 +369,9 @@ impl Runner for SystemRunner {
         Ok(text)
     }
     fn exists(&self, path: &Path) -> bool {
+        if shellglow_osbind::host::sandboxed() {
+            return shellglow_osbind::host::is_program(path);
+        }
         path.exists()
     }
 }

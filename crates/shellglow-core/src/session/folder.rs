@@ -122,7 +122,11 @@ impl Place {
     }
     /// The program runs as this process now, with this code if it was asked to say its folder.
     pub(crate) fn runs(&mut self, program: &Program, process: Option<u32>, code: Option<String>) {
-        let moving = cfg!(target_os = "linux") && MOVING.contains(&program.name().as_str());
+        // In a Flatpak the process is `flatpak-spawn`, in the sandbox: where the shell is, on the computer, only the
+        // shell can say.
+        let moving = cfg!(target_os = "linux")
+            && !shellglow_osbind::host::sandboxed()
+            && MOVING.contains(&program.name().as_str());
         self.source = match (process.filter(|_| moving), code) {
             (Some(process), _) => Source::System(process),
             (None, Some(code)) => Source::Shell(code),

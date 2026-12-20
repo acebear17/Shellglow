@@ -206,10 +206,7 @@ async fn run(job: &Job<'_>, requests: &Requests, since: u64) -> Result<(bool, Ve
     if requests.now() != since {
         return Err(stopped());
     }
-    let mut c = app_command(job.program, job.args, job.folder)?;
-    for (name, value) in job.env {
-        c.env(name, value);
-    }
+    let mut c = app_command(job.program, job.args, job.env, job.folder)?;
     c.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
     let (mut child, tree) = spawn_app(&mut c)?;
     let tree = Arc::new(tree);
@@ -451,8 +448,8 @@ impl Claude {
         ready(&self.folder)?;
         let system = claude_instruction(quick);
         let args = Self::args(model, effort, &system, true);
-        let mut c = app_command(&self.program, &args, &self.folder)?;
-        c.env(CLAUDE_SAFE_MODE, "1");
+        let safe = [(CLAUDE_SAFE_MODE, std::ffi::OsStr::new("1"))];
+        let mut c = app_command(&self.program, &args, &safe, &self.folder)?;
         c.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
         let (mut child, tree) = spawn_app(&mut c)?;
         let tree = Arc::new(tree);

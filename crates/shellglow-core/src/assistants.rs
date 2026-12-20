@@ -30,7 +30,17 @@ impl Places {
     pub fn here() -> Option<Self> {
         let local = if cfg!(windows) { dirs::data_local_dir() } else { None };
         let packages = local.as_ref().map(|d| d.join("Packages"));
-        Some(Self { home: dirs::home_dir()?, config: dirs::config_dir()?, packages, local, commands: true })
+        let home = dirs::home_dir()?;
+        // In a Flatpak, the computer's settings folder, where the AI apps keep theirs, not the app's own.
+        let config = if shellglow_osbind::host::sandboxed() {
+            shellglow_osbind::host::host_var("XDG_CONFIG_HOME")
+                .map(PathBuf::from)
+                .filter(|p| p.is_absolute())
+                .unwrap_or_else(|| home.join(".config"))
+        } else {
+            dirs::config_dir()?
+        };
+        Some(Self { home, config, packages, local, commands: true })
     }
     /// Nowhere: for names only.
     fn none() -> Self {
@@ -143,8 +153,29 @@ struct Entry<'a> {
     key: &'a str,
 }
 impl Entry<'_> {
-    fn args(&self) -> [String; 2] {
-        ["--profile".into(), self.profile.to_string_lossy().into_owned()]
+    fn args(&self) -> Vec<String> {
+        bridge_args(shellglow_osbind::host::app_id().as_deref(), self.profile)
+    }
+}
+
+/// The arguments an AI app starts the bridge with. From a Flatpak (`app`, its id), the program is Flatpak's own on
+/// the computer, told to start the bridge inside the app's sandbox (ADR 0017, item 11).
+fn bridge_args(app: Option<&str>, profile: &Path) -> Vec<String> {
+    let mut args = Vec::new();
+    if let Some(app) = app {
+        args.extend(["run".into(), "--command=shellglow-mcp".into(), app.to_string()]);
+    }
+    args.extend(["--profile".into(), profile.to_string_lossy().into_owned()]);
+    args
+}
+
+/// The command line an AI app starts the bridge with, for a person who sets it up by hand: `program`, and from a
+/// Flatpak what tells Flatpak to start the bridge.
+pub fn bridge_line(program: &Path) -> String {
+    let program = program.to_string_lossy();
+    match shellglow_osbind::host::app_id() {
+        Some(app) => format!("{program} run --command=shellglow-mcp {app}"),
+        None => program.into_owned(),
     }
 }
 
@@ -385,7 +416,7 @@ fn toml_with(text: &str, entry: Option<&Entry<'_>>) -> Option<String> {
             "{}{gap}[mcp_servers.{NAME}]\ncommand = {}\nargs = [{}]\nenv = {{ {KEY_VARIABLE} = {} }}\n",
             *before,
             toml_text(&e.program.to_string_lossy()),
-            e.args().map(|a| toml_text(&a)).join(", "),
+            e.args().iter().map(|a| toml_text(a)).collect::<Vec<_>>().join(", "),
             *key
         );
         out.zeroize();
@@ -557,6 +588,18 @@ mod tests {
         assert!(!fresh.exists());
         held.join().unwrap();
         let _ = std::fs::remove_dir_all(&p.home);
+    }
+    #[test]
+    fn from_a_flatpak_the_bridge_is_started_through_flatpak() {
+        let profile = Path::new("/home/a/.var/app/io.github.acebear17.Shellglow/config/shellglow");
+        let shown = profile.to_string_lossy().into_owned();
+        assert_eq!(bridge_args(None, profile), ["--profile", shown.as_str()]);
+        assert_eq!(
+            bridge_args(Some("io.github.acebear17.Shellglow"), profile),
+            ["run", "--command=shellglow-mcp", "io.github.acebear17.Shellglow", "--profile", shown.as_str()]
+        );
+        // Outside a Flatpak the line is the program alone, as before.
+        assert_eq!(bridge_line(Path::new("/usr/bin/shellglow-mcp")), "/usr/bin/shellglow-mcp");
     }
     #[test]
     fn only_programs_that_are_here_are_listed() {

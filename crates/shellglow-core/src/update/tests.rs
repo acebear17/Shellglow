@@ -194,6 +194,33 @@ fn a_mac_is_offered_the_disk_image_for_its_kind() {
 }
 
 #[test]
+fn a_flatpak_is_offered_the_bundle_for_its_kind() {
+    let body = format!(
+        r#"{{"tag_name":"v0.2.0","body":"","draft":false,"prerelease":false,"assets":[
+            {{"name":"Shellglow-0.2.0-x86_64.flatpak","size":12,"browser_download_url":"{FILES}Shellglow-0.2.0-x86_64.flatpak"}},
+            {{"name":"Shellglow-0.2.0-aarch64.flatpak","size":13,"browser_download_url":"{FILES}Shellglow-0.2.0-aarch64.flatpak"}},
+            {{"name":"Shellglow-0.2.0-x86_64.AppImage","size":14,"browser_download_url":"{FILES}Shellglow-0.2.0-x86_64.AppImage"}},
+            {{"name":"shellglow-0.2.0-1.x86_64.rpm","size":11,"browser_download_url":"{FILES}shellglow-0.2.0-1.x86_64.rpm"}}]}}"#
+    );
+    for (arch, name) in
+        [("aarch64", "Shellglow-0.2.0-aarch64.flatpak"), ("x86_64", "Shellglow-0.2.0-x86_64.flatpak")]
+    {
+        let (u, _) =
+            updater(Fake::default().answer(LATEST, 200, body.as_bytes()), Install::Flatpak, arch, None);
+        let offer = runtime().block_on(u.check()).unwrap().unwrap();
+        assert_eq!(offer.file.map(|f| f.name), Some(name.into()), "{arch}");
+    }
+    // A release made before there was a Flatpak has nothing for it.
+    let (u, _) = updater(
+        Fake::default().answer(LATEST, 200, &release("v0.2.0", "")),
+        Install::Flatpak,
+        "x86_64",
+        None,
+    );
+    assert_eq!(runtime().block_on(u.check()).unwrap().unwrap().file, None);
+}
+
+#[test]
 fn the_same_an_older_a_test_or_no_release_is_not_offered() {
     for body in [
         release("v0.1.0", ""),
@@ -454,6 +481,11 @@ fn how_this_copy_was_installed_decides_the_installer() {
         assert_eq!(Install::find(Path::new("/usr/bin/shellglow"), &atomic, &no_var), Install::Other);
         assert_eq!(Install::find(Path::new("/usr/bin/shellglow"), &none, &no_var), Install::Other);
         assert_eq!(Install::find(Path::new("/home/a/shellglow"), &all, &no_var), Install::Other);
+        // A Flatpak's programs are under /app, and only a sandbox has /.flatpak-info.
+        let flatpak = |p: &Path| p == Path::new("/.flatpak-info");
+        assert_eq!(Install::find(Path::new("/app/bin/shellglow"), &flatpak, &no_var), Install::Flatpak);
+        assert_eq!(Install::find(Path::new("/app/bin/shellglow"), &none, &no_var), Install::Other);
+        assert_eq!(Install::find(Path::new("/usr/bin/shellglow"), &flatpak, &no_var), Install::Other);
     }
     let file = Path::new("/tmp/x.deb");
     let (program, args) = installer(Install::Deb, file, &all).unwrap();
@@ -465,6 +497,11 @@ fn how_this_copy_was_installed_decides_the_installer() {
     assert_eq!(installer(Install::Deb, file, &none), None, "without pkexec it can't be installed from here");
     assert_eq!(installer(Install::Other, file, &all), None);
     assert_eq!(installer(Install::Mac, file, &all), None, "the person drags the new app over the old one");
+    assert_eq!(
+        installer(Install::Flatpak, file, &all),
+        None,
+        "the person installs the bundle as they did this one"
+    );
     let (program, args) = installer(Install::Msi, Path::new(r"C:\x.msi"), &none).unwrap();
     assert!(program.ends_with("msiexec.exe"));
     assert_eq!(args.first().map(|a| a.to_string_lossy().into_owned()), Some("/i".into()));

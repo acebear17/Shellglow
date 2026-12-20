@@ -57,14 +57,22 @@ pub struct PlatformRunner {
 
 impl CommandRunner for PlatformRunner {
     fn run(&self, command: &str, folder: &Path) -> BoxFuture<'static, Result<CommandOutcome>> {
-        let mut process = quiet_command(&self.shell.program);
-        shell_argument(&mut process, &self.shell.command_flag, command);
-        process
-            .current_dir(plain(folder))
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .kill_on_drop(true);
+        let run = Some((self.shell.command_flag.as_str(), command));
+        let mut process = match super::shell::outside(&self.shell.program, run, &[], folder) {
+            Ok(Some((program, args))) => {
+                let mut process = quiet_command(program);
+                process.args(args).current_dir(super::shell::home());
+                process
+            }
+            Ok(None) => {
+                let mut process = quiet_command(&self.shell.program);
+                shell_argument(&mut process, &self.shell.command_flag, command);
+                process.current_dir(plain(folder));
+                process
+            }
+            Err(e) => return Box::pin(async move { Err(e) }),
+        };
+        process.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
         Box::pin(async move {
             let mut child = process.spawn()?;
             let mut tree = super::shell::Tree::of(&child);

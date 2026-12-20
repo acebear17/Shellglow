@@ -64,7 +64,17 @@ fn folders() -> Vec<PathBuf> {
         v
     } else {
         let mut v = vec![PathBuf::from("/usr/share/fonts"), PathBuf::from("/usr/local/share/fonts")];
-        if let Some(d) = dirs::data_dir() {
+        if shellglow_osbind::host::sandboxed() {
+            // In a Flatpak: where it shows the computer's fonts, and the person's own under their real name, not
+            // the app's data folder.
+            v.extend(["/run/host/fonts", "/run/host/local-fonts", "/run/host/user-fonts"].map(PathBuf::from));
+            let data = shellglow_osbind::host::host_var("XDG_DATA_HOME")
+                .map(PathBuf::from)
+                .filter(|p| p.is_absolute());
+            if let Some(d) = data.or_else(|| dirs::home_dir().map(|h| h.join(".local/share"))) {
+                v.push(d.join("fonts"));
+            }
+        } else if let Some(d) = dirs::data_dir() {
             v.push(d.join("fonts"));
         }
         v

@@ -44,9 +44,30 @@ pub fn shells(exists: &dyn Fn(&str) -> bool) -> Vec<Program> {
             p("PowerShell", "pwsh", POWERSHELL_ARGS),
             p("sh", "sh", &[]),
         ];
+        // In a Flatpak `$SHELL` is the sandbox's: the person's own is the computer's.
+        if shellglow_osbind::host::sandboxed() {
+            return found_on_the_computer(own_first(all, shellglow_osbind::host::own_shell().as_deref()));
+        }
         own_first(all, std::env::var("SHELL").ok().as_deref())
     };
     all.into_iter().filter(|s| exists(&s.path)).collect()
+}
+
+/// In a Flatpak, the shells there are on the computer, each by where it is found there: asked once for all of them,
+/// so starting one asks nothing more (ADR 0017, item 7).
+fn found_on_the_computer(all: Vec<Program>) -> Vec<Program> {
+    let names: Vec<&str> = all.iter().map(|p| p.path.as_str()).collect();
+    let found = shellglow_osbind::host::find(&names, &[]);
+    all.into_iter()
+        .zip(found)
+        .filter_map(|(mut p, at)| {
+            if p.path.contains('/') {
+                return shellglow_osbind::host::is_program(std::path::Path::new(&p.path)).then_some(p);
+            }
+            p.path = at?.to_string_lossy().into_owned();
+            Some(p)
+        })
+        .collect()
 }
 
 /// The shell the person chose for themselves (`$SHELL`) first, as they set it.
@@ -106,9 +127,16 @@ impl Program {
         name.strip_suffix(".exe").unwrap_or(name).to_string()
     }
     /// Whether a saved local shell's address names this program: by its label, its path, or (on Windows, where
-    /// Windows' own programs are named in full) the file name of its path in any capitals.
+    /// Windows' own programs are named in full) the file name of its path in any capitals. In a Flatpak, where a
+    /// shell is kept by its full path on the computer, by that path's file name too.
     pub fn answers_to(&self, address: &str) -> bool {
         if self.label == address || self.path == address {
+            return true;
+        }
+        if shellglow_osbind::host::sandboxed()
+            && !address.contains('/')
+            && std::path::Path::new(&self.path).file_name().is_some_and(|n| n == address)
+        {
             return true;
         }
         cfg!(windows)
@@ -137,8 +165,15 @@ fn resolved(path: &str) -> std::ffi::OsString {
     crate::secrets::runner::find_program(path).map_or_else(|| path.into(), std::path::PathBuf::into_os_string)
 }
 
-/// Whether a program is on the PATH (or is a full path that exists).
+/// Whether a program is on the PATH (or is a full path that exists). In a Flatpak, the computer's PATH and files.
 pub fn on_path(name: &str) -> bool {
+    if shellglow_osbind::host::sandboxed() {
+        return if name.contains('/') {
+            shellglow_osbind::host::is_program(std::path::Path::new(name))
+        } else {
+            shellglow_osbind::host::find(&[name], &[]).into_iter().next().flatten().is_some()
+        };
+    }
     if name.contains('/') || name.contains('\\') {
         return std::path::Path::new(name).exists();
     }
@@ -264,6 +299,29 @@ fn locale_for(system: &str, has: impl Fn(&str) -> bool) -> (&'static str, String
     ("LC_CTYPE", "UTF-8".into())
 }
 
+/// The settings every program in a terminal gets.
+const TERMINAL_ENV: [(&str, &str); 3] =
+    [("TERM", "xterm-256color"), ("COLORTERM", "truecolor"), ("TERM_PROGRAM", "Shellglow")];
+
+/// In a Flatpak, a terminal's program started on the computer outside it, with its settings and folder handed
+/// over (ADR 0017, item 7); `flatpak-spawn` itself starts in the home folder.
+fn outside(p: &Program) -> std::io::Result<CommandBuilder> {
+    use std::ffi::OsString;
+    let env: Vec<(OsString, Option<OsString>)> = TERMINAL_ENV
+        .iter()
+        .map(|(k, v)| (*k, *v))
+        .chain(p.env.iter().map(|(k, v)| (k.as_str(), v.as_str())))
+        .map(|(k, v)| (OsString::from(k), Some(OsString::from(v))))
+        .collect();
+    let folder = p.folder.clone().map(std::path::PathBuf::from).or_else(dirs::home_dir);
+    let args: Vec<OsString> = p.args.iter().map(OsString::from).collect();
+    let (program, args) =
+        shellglow_osbind::host::program_and_args(&resolved(&p.path), &args, &env, folder.as_deref())?;
+    let mut cmd = CommandBuilder::new(program);
+    cmd.args(args);
+    Ok(cmd)
+}
+
 /// Start a program in a new terminal.
 pub fn open(p: &Program, cols: u16, rows: u16) -> Result<Link> {
     start(p, cols, rows).map(|(link, _)| link)
@@ -274,11 +332,16 @@ pub(crate) fn start(p: &Program, cols: u16, rows: u16) -> Result<(Link, Option<u
     let fail = |e: String| Error::Connect(format!("{} didn't start: {e}", p.label));
     let size = PtySize { rows, cols, pixel_width: 0, pixel_height: 0 };
     let pair = native_pty_system().openpty(size).map_err(|e| fail(e.to_string()))?;
-    let mut cmd = CommandBuilder::new(resolved(&p.path));
-    cmd.args(&p.args);
-    cmd.env("TERM", "xterm-256color");
-    cmd.env("COLORTERM", "truecolor");
-    cmd.env("TERM_PROGRAM", "Shellglow");
+    let mut cmd = if shellglow_osbind::host::sandboxed() {
+        outside(p).map_err(|e| fail(e.to_string()))?
+    } else {
+        let mut cmd = CommandBuilder::new(resolved(&p.path));
+        cmd.args(&p.args);
+        cmd
+    };
+    for (k, v) in TERMINAL_ENV {
+        cmd.env(k, v);
+    }
     // macOS starts an app from Finder or the Dock with no locale set, and a shell would then take its text for
     // ASCII. Like Terminal, Shellglow gives the system's language when nothing says otherwise.
     #[cfg(target_os = "macos")]
@@ -292,6 +355,12 @@ pub(crate) fn start(p: &Program, cols: u16, rows: u16) -> Result<(Link, Option<u
         cmd.env(k, v);
     }
     match &p.folder {
+        // In a Flatpak the folder was handed over: the computer's may not be in the sandbox.
+        _ if shellglow_osbind::host::sandboxed() => {
+            if let Some(h) = dirs::home_dir() {
+                cmd.cwd(h);
+            }
+        }
         Some(f) => cmd.cwd(f),
         None => {
             if let Some(h) = dirs::home_dir() {

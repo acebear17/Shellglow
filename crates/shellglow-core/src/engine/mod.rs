@@ -314,6 +314,11 @@ pub struct Core {
     making: Mutex<HashMap<Id, Arc<tokio::sync::Mutex<()>>>>,
     /// The shells of this computer, and when they were looked for.
     shells_found: Mutex<Option<(std::time::Instant, Vec<Program>)>>,
+    /// In a Flatpak, whether a worker is asking the computer for its shells, and the first answer told.
+    shells_asking: AtomicBool,
+    shells_answered: std::sync::Condvar,
+    /// The first answer took too long and an empty list was given meanwhile: the answer, when it comes, is told.
+    shells_gave_up: AtomicBool,
     /// What was last found of the shells and WSL systems that local hosts open, looked for off the window's
     /// thread (ADR 0028).
     local_found: Mutex<online::LocalSeen>,
@@ -479,6 +484,9 @@ impl Core {
                 shared: Mutex::default(),
                 making: Mutex::default(),
                 shells_found: Mutex::default(),
+                shells_asking: AtomicBool::new(false),
+                shells_answered: std::sync::Condvar::new(),
+                shells_gave_up: AtomicBool::new(false),
                 local_found: Mutex::default(),
                 forwards: tokio::sync::Mutex::default(),
                 waiting: Mutex::default(),
@@ -523,6 +531,10 @@ impl Core {
         });
         let me = Arc::downgrade(&core);
         core.runtime.spawn(core.scrollback.clone().watch(move || me.upgrade().map(|c| c.sessions())));
+        // In a Flatpak the computer's shells are asked for now, so they are known when the window first wants them.
+        if shellglow_osbind::host::sandboxed() {
+            core.ask_for_shells();
+        }
         Ok(core)
     }
 
@@ -1423,6 +1435,12 @@ impl Core {
         l
     }
     pub fn shells(&self) -> Vec<Program> {
+        // In a Flatpak they are asked of the computer, which can take a moment: by a worker, asked as Shellglow
+        // starts. Only the first answer is waited for; after that the list found last stands while a worker asks
+        // again, and a change is told (ADR 0017, item 7).
+        if shellglow_osbind::host::sandboxed() {
+            return self.shells_from_the_computer();
+        }
         let mut kept = lock(&self.shells_found);
         match kept.as_ref() {
             Some((at, found)) if at.elapsed() < Duration::from_secs(60) => found.clone(),
@@ -1432,6 +1450,69 @@ impl Core {
                 found
             }
         }
+    }
+    /// [`Core::shells`] in a Flatpak.
+    fn shells_from_the_computer(&self) -> Vec<Program> {
+        let kept = lock(&self.shells_found);
+        let Some((at, found)) = kept.as_ref() else {
+            // Never answered yet: the first answer is waited for, a few seconds at most.
+            self.ask_for_shells();
+            let (kept, _) = self
+                .shells_answered
+                .wait_timeout_while(kept, Duration::from_secs(12), |kept| kept.is_none())
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if kept.is_none() {
+                self.shells_gave_up.store(true, Ordering::SeqCst);
+            }
+            return kept.as_ref().map(|(_, found)| found.clone()).unwrap_or_default();
+        };
+        let (old, found) = (at.elapsed() >= Duration::from_secs(60), found.clone());
+        drop(kept);
+        if old {
+            self.ask_for_shells();
+        }
+        found
+    }
+    /// In a Flatpak, a worker asks the computer for its shells, unless one is asking already.
+    fn ask_for_shells(&self) {
+        if self.shells_asking.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        let Some(me) = self.me.upgrade() else {
+            self.shells_asking.store(false, Ordering::SeqCst);
+            return;
+        };
+        self.runtime.spawn(async move {
+            let now =
+                tokio::task::spawn_blocking(|| local::shells(&local::on_path)).await.unwrap_or_default();
+            let changed = {
+                let mut kept = lock(&me.shells_found);
+                // None found is likely the computer not answering: what was found before stays, and the next call
+                // asks again rather than in a minute.
+                let at = if now.is_empty() {
+                    std::time::Instant::now()
+                        .checked_sub(Duration::from_secs(60))
+                        .unwrap_or_else(std::time::Instant::now)
+                } else {
+                    std::time::Instant::now()
+                };
+                let before = kept.take().map(|(_, found)| found);
+                let now = match before {
+                    Some(ref found) if now.is_empty() => found.clone(),
+                    _ => now,
+                };
+                let changed = before.is_some_and(|found| found != now);
+                *kept = Some((at, now));
+                changed
+            };
+            let changed = changed | me.shells_gave_up.swap(false, Ordering::SeqCst);
+            me.shells_asking.store(false, Ordering::SeqCst);
+            me.shells_answered.notify_all();
+            // The lists that show them are read again.
+            if changed {
+                me.tell(Event::Saved);
+            }
+        });
     }
     pub fn close_session(&self, id: &str) {
         if let Some(s) = self.session(id) {
