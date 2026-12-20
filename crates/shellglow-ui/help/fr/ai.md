@@ -152,7 +152,7 @@ Shellglow indique quel profil compte pour un programme sur un hôte, et ce qui l
 
 - Cela ne donne toujours rien que vos règles ne donnent pas, et ne dépasse jamais le profil le plus élevé de votre organisation.
 - Relever de nouveau pour le même programme et le même hôte remplace le relèvement précédent.
-- Il prend fin de lui-même quand la durée est écoulée. Il prend fin aussi quand vous appuyez sur **Terminer maintenant**, quand Shellglow est verrouillé, avec **Tout arrêter maintenant**, quand l'accès IA est désactivé ou activé, et quand Shellglow quitte.
+- Il prend fin de lui-même quand la durée est écoulée. Il prend fin aussi quand vous appuyez sur **Terminer maintenant**, quand Shellglow est verrouillé, avec **Tout arrêter maintenant**, quand l'accès IA est désactivé ou activé, quand le programme est déconnecté ou reconnecté avec une nouvelle clé, et quand Shellglow quitte.
 - **Terminer maintenant** arrête aussi les appels qui n'ont été effectués que grâce à lui.
 
 Votre organisation peut interdire de relever un profil.
@@ -248,7 +248,7 @@ Un terminal ne peut pas être partagé :
 - tant qu'un programme en plein écran, comme un éditeur, y est ouvert ;
 - tant que quelque chose que vous avez tapé n'a pas été envoyé ;
 - tant qu'il n'est pas connecté, ou qu'il ne fait qu'afficher ;
-- tant que **Taper dans tous les volets** est activé pour lui ;
+- tant que **Taper dans tous les volets** est activé, dans n'importe quel onglet ;
 - tant qu'un autre programme d'IA le tient ;
 - quand **Me laisser partager mes terminaux avec des programmes d'IA** est désactivé dans **Paramètres**, **Accès IA**.
 

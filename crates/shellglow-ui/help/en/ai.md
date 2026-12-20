@@ -152,7 +152,7 @@ Shellglow shows which profile counts for a program on a host, and what set it.
 
 - It still gives nothing your rules don't, and it never goes past your organisation's highest profile.
 - Raising again for the same program and host takes the place of the earlier one.
-- It ends by itself when the time is over. It also ends when you press **End now**, when Shellglow is locked, with **Stop everything now**, when AI access is turned off or on, and when Shellglow quits.
+- It ends by itself when the time is over. It also ends when you press **End now**, when Shellglow is locked, with **Stop everything now**, when AI access is turned off or on, when the program is disconnected or connected again with a new key, and when Shellglow quits.
 - **End now** also stops the calls that went ahead only because of it.
 
 Your organisation can forbid raising.
@@ -248,7 +248,7 @@ A terminal can't be shared:
 - while a full-screen program, such as an editor, is open in it;
 - while something you typed hasn't been sent;
 - while it isn't connected, or only shows;
-- while **Type into all panes** is on for it;
+- while **Type into all panes** is on, in any tab;
 - while another AI program holds it;
 - when **Let me share my terminals with AI programs** is off in **Settings**, **AI access**.
 

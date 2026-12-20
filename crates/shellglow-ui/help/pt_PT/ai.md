@@ -152,7 +152,7 @@ O Shellglow mostra que perfil conta para um programa num servidor, e o que o def
 
 - Continua a não dar nada que as suas regras não deem, e nunca passa acima do perfil mais alto da sua organização.
 - Elevar de novo para o mesmo programa e o mesmo servidor substitui a elevação anterior.
-- Termina sozinha quando o tempo acaba. Termina também quando prime **Terminar já**, quando o Shellglow é bloqueado, com **Parar tudo já**, quando o acesso de IA é desligado ou ligado, e quando o Shellglow sai.
+- Termina sozinha quando o tempo acaba. Termina também quando prime **Terminar já**, quando o Shellglow é bloqueado, com **Parar tudo já**, quando o acesso de IA é desligado ou ligado, quando o programa é desligado ou ligado de novo com uma chave nova, e quando o Shellglow sai.
 - **Terminar já** interrompe também os pedidos que só avançaram por causa dela.
 
 A sua organização pode proibir a elevação.
@@ -248,7 +248,7 @@ Um terminal não pode ser partilhado:
 - enquanto tem aberto um programa de ecrã inteiro, como um editor;
 - enquanto algo que escreveu ainda não foi enviado;
 - enquanto não está ligado, ou só mostra;
-- enquanto **Escrever em todos os painéis** está ligado para ele;
+- enquanto **Escrever em todos os painéis** está ligado, em qualquer separador;
 - enquanto outro programa de IA o tem;
 - quando **Permitir-me partilhar os meus terminais com programas de IA** está desligado em **Definições**, **Acesso de IA**.
 

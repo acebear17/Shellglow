@@ -152,7 +152,7 @@ Shellglow zeigt, welches Profil für ein Programm auf einem Host gilt und wodurc
 
 - Auch dann gibt es nichts, was Ihre Regeln nicht geben, und es geht nie über das höchste Profil Ihrer Organisation hinaus.
 - Erneutes Anheben für dasselbe Programm und denselben Host ersetzt das frühere.
-- Es endet von selbst, wenn die Zeit um ist. Es endet auch, wenn Sie auf **Jetzt beenden** klicken, wenn Shellglow gesperrt wird, mit **Alles sofort stoppen**, wenn der KI-Zugriff aus- oder eingeschaltet wird und wenn Shellglow beendet wird.
+- Es endet von selbst, wenn die Zeit um ist. Es endet auch, wenn Sie auf **Jetzt beenden** klicken, wenn Shellglow gesperrt wird, mit **Alles sofort stoppen**, wenn der KI-Zugriff aus- oder eingeschaltet wird, wenn das Programm getrennt oder mit einem neuen Schlüssel erneut verbunden wird und wenn Shellglow beendet wird.
 - **Jetzt beenden** stoppt auch die Aufrufe, die nur deswegen ausgeführt wurden.
 
 Ihre Organisation kann das Anheben verbieten.
@@ -248,7 +248,7 @@ Ein Terminal lässt sich nicht teilen:
 - solange darin ein Vollbildprogramm geöffnet ist, etwa ein Editor;
 - solange etwas, das Sie getippt haben, noch nicht gesendet ist;
 - solange es nicht verbunden ist oder nur anzeigt;
-- solange **In alle Bereiche eingeben** dafür eingeschaltet ist;
+- solange **In alle Bereiche eingeben** eingeschaltet ist, in irgendeinem Tab;
 - solange ein anderes KI-Programm es hat;
 - wenn **Meine Terminals mit KI-Programmen teilen lassen** unter **Einstellungen**, **KI-Zugriff** ausgeschaltet ist.
 
