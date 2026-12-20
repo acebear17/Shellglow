@@ -202,6 +202,9 @@ impl Drop for Connection {
 struct Here {
     open: usize,
     turn: u64,
+    /// Whether something already waits to give its terminals back: one for each program, however often it
+    /// comes and goes.
+    waiting: bool,
 }
 
 /// What a gate is made of.
@@ -877,13 +880,9 @@ impl Gate {
     pub fn shared(self: &Arc<Self>, to: Option<&str>, named: Option<&str>) {
         self.person_did(to, named, "shared a terminal with the program");
         let key = to.map(str::to_string);
-        let waiting = {
-            let mut here = lock(&self.here);
-            let h = here.entry(key.clone()).or_default();
-            (h.open == 0).then_some(h.turn)
-        };
-        if let Some(turn) = waiting {
-            self.hand_back_later(key, turn);
+        let away = lock(&self.here).entry(key.clone()).or_default().open == 0;
+        if away {
+            self.hand_back_later(key);
         }
     }
 
@@ -907,47 +906,73 @@ impl Gate {
 
     /// One connection of a program closed.
     fn left(self: &Arc<Self>, program: Option<String>) {
-        let last = {
+        let away = {
             let mut here = lock(&self.here);
             let h = here.entry(program.clone()).or_default();
             h.open = h.open.saturating_sub(1);
             h.turn += 1;
-            (h.open == 0).then_some(h.turn)
+            h.open == 0
         };
-        if let Some(turn) = last {
-            self.hand_back_later(program, turn);
+        if away {
+            self.hand_back_later(program);
         }
     }
 
     /// Once [`GateOptions::handback_after`] has passed without this program coming or going, the terminals it
-    /// holds go back to the person. Whatever runs in them is left alone.
-    fn hand_back_later(self: &Arc<Self>, program: Option<String>, turn: u64) {
+    /// holds go back to the person. Whatever runs in them is left alone. One watch for each program.
+    fn hand_back_later(self: &Arc<Self>, program: Option<String>) {
+        let Ok(runtime) = tokio::runtime::Handle::try_current() else {
+            // Nothing to wait on: at once, rather than never.
+            let turn = lock(&self.here).get(&program).map_or(0, |h| h.turn);
+            self.hand_back(&program, turn);
+            return;
+        };
+        {
+            let mut here = lock(&self.here);
+            let h = here.entry(program.clone()).or_default();
+            if h.waiting {
+                return;
+            }
+            h.waiting = true;
+        }
         // Waiting keeps nothing alive: a gate that is gone by then has no terminals to give back.
-        let gate = Arc::downgrade(self);
-        let hand_back = move || {
-            let Some(gate) = gate.upgrade() else { return };
-            {
-                let mut here = lock(&gate.here);
-                if here.get(&program).is_none_or(|h| h.open > 0 || h.turn != turn) {
+        let (gate, wait) = (Arc::downgrade(self), self.options.handback_after);
+        drop(runtime.spawn(async move {
+            loop {
+                let Some(turn) = gate.upgrade().and_then(|g| lock(&g.here).get(&program).map(|h| h.turn))
+                else {
+                    return;
+                };
+                tokio::time::sleep(wait).await;
+                if gate.upgrade().is_none_or(|g| g.hand_back(&program, turn)) {
                     return;
                 }
-                here.remove(&program);
             }
-            let terminals = gate.workspace.let_go(Some(program.as_deref()), None);
-            if terminals > 0 {
-                let what = format!("the program is not connected any more: {terminals} terminals taken back");
-                gate.note_control("shellglow", program.as_deref(), None, &what);
+        }));
+    }
+
+    /// Give a program's terminals back if it has been away since `turn`. False: it came and went meanwhile,
+    /// so its time starts anew.
+    fn hand_back(&self, program: &Option<String>, turn: u64) -> bool {
+        {
+            let mut here = lock(&self.here);
+            let Some(h) = here.get_mut(program) else { return true };
+            if h.open > 0 {
+                // It is here: when it leaves, a new watch starts.
+                h.waiting = false;
+                return true;
             }
-        };
-        let wait = self.options.handback_after;
-        match tokio::runtime::Handle::try_current() {
-            Ok(runtime) => drop(runtime.spawn(async move {
-                tokio::time::sleep(wait).await;
-                hand_back();
-            })),
-            // Nothing to wait on: at once, rather than never.
-            Err(_) => hand_back(),
+            if h.turn != turn {
+                return false;
+            }
+            here.remove(program);
         }
+        let terminals = self.workspace.let_go(Some(program.as_deref()), None);
+        if terminals > 0 {
+            let what = format!("the program is not connected any more: {terminals} terminals taken back");
+            self.note_control("shellglow", program.as_deref(), None, &what);
+        }
+        true
     }
 
     /// Whether a call of this program about this host, or about this terminal when one is named, is under way,
