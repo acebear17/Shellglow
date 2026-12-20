@@ -49,11 +49,13 @@ function Assert-Logged([string] $Words) {
     if (-not (Select-String -LiteralPath $script:lastLog -SimpleMatch $Words -Quiet)) { throw "$script:lastLog doesn't say '$Words'" }
 }
 
-# The Shellglow entries of Add or Remove Programs, for this account ("user") and for everyone ("machine").
+# The Shellglow products Windows Installer lists in Settings, Apps, for this account ("user") and for everyone
+# ("machine"). A product installed for one account has no Uninstall key: Windows Installer keeps both kinds here.
 function Get-Entries([string] $Scope) {
-    $root = if ($Scope -eq 'user') { 'HKCU:' } else { 'HKLM:' }
-    @(Get-ChildItem "$root\Software\Microsoft\Windows\CurrentVersion\Uninstall" -ErrorAction SilentlyContinue |
-        Get-ItemProperty | Where-Object DisplayName -eq 'Shellglow')
+    $sid = if ($Scope -eq 'user') { [Security.Principal.WindowsIdentity]::GetCurrent().User.Value } else { 'S-1-5-18' }
+    @(Get-ChildItem "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Installer\UserData\$sid\Products" -ErrorAction SilentlyContinue |
+        ForEach-Object { Get-ItemProperty -Path (Join-Path $_.PSPath 'InstallProperties') -ErrorAction SilentlyContinue } |
+        Where-Object DisplayName -eq 'Shellglow')
 }
 
 function Test-Starts([string] $Exe) {
@@ -278,8 +280,10 @@ Assert-Installed 'none'
 # ---- An ordinary account -----------------------------------------------------------------------------------------
 # Installs for itself without an administrator; can't install for everyone. A made-up account, removed afterwards.
 $account = 'sgcheck'
-$password = 'Sg-' + [guid]::NewGuid().ToString('N').Substring(0, 20) + '!a1'
-$secure = ConvertTo-SecureString $password -AsPlainText -Force
+# A random password, made in place and never kept as text; uppercase, symbol and digit for the password rules.
+$secure = [Security.SecureString]::new()
+foreach ($c in ('Sg-' + [guid]::NewGuid().ToString('N').Substring(0, 20) + '!a1').ToCharArray()) { $secure.AppendChar($c) }
+$secure.MakeReadOnly()
 $credential = New-Object System.Management.Automation.PSCredential ".\$account", $secure
 New-LocalUser -Name $account -Password $secure -AccountNeverExpires -PasswordNeverExpires | Out-Null
 try {
