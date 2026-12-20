@@ -290,8 +290,24 @@ foreach ($c in ('Sg-' + [guid]::NewGuid().ToString('N').Substring(0, 20) + '!a1'
 $secure.MakeReadOnly()
 $credential = New-Object System.Management.Automation.PSCredential ".\$account", $secure
 New-LocalUser -Name $account -Password $secure -AccountNeverExpires -PasswordNeverExpires | Out-Null
+# Windows Server, unlike Windows 10 and 11, lets an ordinary account install only what an administrator assigned it
+# (DisableMSI unset; the installer ends with 1625). The x64 machines run Windows Server: for this part, they get the
+# setting Windows 10 and 11 have, and it is taken away again after.
+$installerPolicy = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Installer'
+$server = (Get-CimInstance Win32_OperatingSystem).ProductType -ne 1
+$hadPolicy = $null -ne (Get-ItemProperty -Path $installerPolicy -Name DisableMSI -ErrorAction SilentlyContinue)
+if ($server -and -not $hadPolicy) {
+    New-Item -Path $installerPolicy -Force | Out-Null
+    New-ItemProperty -Path $installerPolicy -Name DisableMSI -Value 0 -PropertyType DWord -Force | Out-Null
+}
 try {
     Add-LocalGroupMember -Group (Get-LocalGroup -SID 'S-1-5-32-545').Name -Member $account
+    # For everyone, first, while the account has nothing installed: afterwards the same package would only look at its
+    # own copy and do nothing.
+    $code = Invoke-MsiAs $account $credential @('/i', "`"$msi`"", 'ALLUSERS=1', '/qn', '/l*v', "`"$logs\standard-machine.log`"")
+    if ($code -eq 0) { throw 'an ordinary account installed for everyone without an administrator' }
+    if (Test-Path -LiteralPath $machineFolder) { throw "an ordinary account's refused install left $machineFolder" }
+    Assert-Installed 'none'
     $code = Invoke-MsiAs $account $credential @('/i', "`"$msi`"", 'ALLUSERS=2', 'MSIINSTALLPERUSER=1', '/qn', '/l*v', "`"$logs\standard-user.log`"")
     if ($code -ne 0) { throw "an ordinary account's install for itself ended with $code" }
     $sid = (Get-LocalUser -Name $account).SID.Value
@@ -300,15 +316,13 @@ try {
     if (-not (Test-Path -LiteralPath $theirs)) { throw "an ordinary account's install isn't in its own profile: $theirs" }
     # Only that account's: nothing for everyone, nothing in this account.
     Assert-Installed 'none'
-    $code = Invoke-MsiAs $account $credential @('/i', "`"$msi`"", 'ALLUSERS=1', '/qn', '/l*v', "`"$logs\standard-machine.log`"")
-    if ($code -eq 0) { throw 'an ordinary account installed for everyone without an administrator' }
-    if (Test-Path -LiteralPath $machineFolder) { throw "an ordinary account's refused install left $machineFolder" }
     $code = Invoke-MsiAs $account $credential @('/x', "`"$msi`"", '/qn', '/l*v', "`"$logs\standard-remove.log`"")
     if ($code -ne 0) { throw "an ordinary account's uninstall ended with $code" }
     if (Test-Path -LiteralPath $theirs) { throw "an ordinary account's uninstall left $theirs" }
 } finally {
     Get-CimInstance Win32_UserProfile | Where-Object { $_.LocalPath -like "*\$account" } | Remove-CimInstance -ErrorAction SilentlyContinue
     Remove-LocalUser -Name $account -ErrorAction SilentlyContinue
+    if ($server -and -not $hadPolicy) { Remove-ItemProperty -Path $installerPolicy -Name DisableMSI -ErrorAction SilentlyContinue }
 }
 
 # ---- The pages ---------------------------------------------------------------------------------------------------
