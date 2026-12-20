@@ -130,7 +130,7 @@ Ao fechar um separador, uma janela ou o Shellglow, aparece primeiro a pergunta *
 
 O texto que não está guardado só existe no seu separador, nunca num ficheiro próprio, por isso não pode ser recuperado se o Shellglow parar inesperadamente. Uma área de trabalho guardada lembra-se de que ficheiros estavam abertos, não do que foi escrito neles. Um ficheiro num anfitrião que não está guardado (aberto com a ligação rápida) não é lembrado.
 
-Enquanto o Shellglow está bloqueado, os documentos ficam escondidos, e nada é aberto, guardado ou fechado.
+Enquanto o Shellglow está bloqueado, os documentos ficam escondidos, e nada é aberto, guardado ou fechado. Sair nessa altura faz perder o que não está guardado: consulte [O ecrã de bloqueio](#vault-lock).
 
 #### O que a sua organização decide
 

@@ -8073,6 +8073,7 @@ dependencies = [
  "getrandom 0.3.4",
  "keyring",
  "libc",
+ "objc2 0.6.5",
  "thiserror 2.0.21",
  "tokio",
  "windows-sys 0.61.2",

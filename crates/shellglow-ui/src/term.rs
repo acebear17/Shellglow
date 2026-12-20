@@ -106,9 +106,9 @@ impl Ui {
         let set = &self.core.settings;
         let pt = self.core.decided_number(o.font_size.map(u32::from), "terminal.font_size");
         let pt = f32::from(u16::try_from(pt).unwrap_or(13));
-        let font = shellglow_core::terminal::fonts::file(&set.text("terminal.font_family"));
+        let font = shellglow_core::terminal::fonts::find(&set.text("terminal.font_family"));
         let size = pt * 1.15 * self.scale();
-        Renderer::new(size, 1.0, self.theme_of(o), font.as_deref())
+        Renderer::with_font(size, 1.0, self.theme_of(o), &font)
             .or_else(|| Renderer::new(size, 1.0, theme::default_theme(), None))
     }
     /// A renderer dressed for one session.

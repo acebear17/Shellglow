@@ -62,7 +62,7 @@ for lang in "$here"/*.lproj; do
 done
 install -m 644 LICENSE "$app/Contents/Resources/LICENSE"
 mkdir -p "$app/Contents/Resources/fonts"
-install -m 644 assets/fonts/OFL.txt "$app/Contents/Resources/fonts/OFL.txt"
+install -m 644 assets/fonts/*.txt "$app/Contents/Resources/fonts/"
 
 # Signed ad hoc, from the inside out, after the last change to the bundle: the helper, then the app, which seals
 # Info.plist and the resources. This says the files are whole, not who made them: there is no Developer ID and

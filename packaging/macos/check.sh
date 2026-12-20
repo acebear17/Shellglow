@@ -94,7 +94,9 @@ for points in 16 32 128 256 512; do
         [ -s "$work/icon.iconset/$name" ] || fail "the icon has no $name"
     done
 done
-for file in "$app/Contents/Resources/LICENSE" "$app/Contents/Resources/fonts/OFL.txt"; do
+for file in "$app/Contents/Resources/LICENSE" "$app/Contents/Resources/fonts/OFL-JetBrainsMono.txt" \
+    "$app/Contents/Resources/fonts/OFL-CascadiaMono.txt" "$app/Contents/Resources/fonts/OFL-FiraCode.txt" \
+    "$app/Contents/Resources/fonts/LICENSE-Hack.txt" "$app/Contents/Resources/fonts/OFL-SourceCodePro.txt"; do
     [ -s "$file" ] || fail "$file is missing"
 done
 for language in en de fr pt-PT; do
@@ -137,9 +139,15 @@ within 60 "$app/Contents/MacOS/shellglow" --screenshot "$work/window.png"
 echo "picture: $(sips -g pixelWidth -g pixelHeight "$work/window.png" | tail -n 2 | tr -s ' \n' ' ')"
 
 # Started as Finder starts it, with a new profile, then asked to quit by an Apple Event, as the Dock's Quit and
-# logging out ask. It must end, and not by crashing. This doesn't show that it ended in order: macOS ends it
-# without Shellglow's own steps (docs/install/macos.md). Twice, so the second start reads what the first kept.
+# logging out ask. It must end in order, through Shellglow's own last steps (ADR 0067), and not by crashing. The
+# socket other starts hand over through (ADR 0057) shows they began: it is there while Shellglow runs, and only
+# the first of those steps takes it away. A later step that panics leaves a crash report, checked below.
+# Twice, so the second start reads what the first kept.
 profile="$work/profile"
+claims="$account_home/Library/Caches/Shellglow/claims"
+door() { find "$claims" -maxdepth 1 -name 'instance*.sock' 2> /dev/null | grep -q .; }
+# One left by a Shellglow that was stopped in an earlier run; none runs now (checked above), as at its own start.
+find "$claims" -maxdepth 1 -name 'instance*.sock' -delete 2> /dev/null || true
 for round in 1 2; do
     open -n -g -a "$app" --args --profile "$profile"
     started=1
@@ -151,15 +159,18 @@ for round in 1 2; do
     # Long enough to open the profile and draw.
     sleep 10
     pgrep -f "$app/Contents/MacOS/shellglow" > /dev/null || fail "start $round: Shellglow ended by itself"
+    door || fail "start $round: Shellglow doesn't listen for other starts"
     osascript -e "tell application id \"$id\" to quit" || fail "start $round: Shellglow didn't take the request to quit"
     for _ in $(seq 1 60); do
         pgrep -f "$app/Contents/MacOS/shellglow" > /dev/null || break
         sleep 1
     done
     if pgrep -f "$app/Contents/MacOS/shellglow" > /dev/null; then fail "start $round: Shellglow didn't quit"; fi
+    if door; then fail "start $round: Shellglow ended without its own last steps"; fi
     started=""
     [ -n "$(ls -A "$profile" 2> /dev/null)" ] || fail "start $round: nothing was kept in the profile"
-    echo "start $round: started, drew, quit; the profile holds $(find "$profile" -type f | wc -l | tr -d ' ') files"
+    kept=$(find "$profile" -type f | wc -l | tr -d ' ')
+    echo "start $round: started, drew, quit in order; the profile holds $kept files"
 done
 # A crash leaves a report in the profile (ADR 0004 #6), and macOS keeps its own, written a moment later.
 sleep 5

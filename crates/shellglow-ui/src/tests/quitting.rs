@@ -294,6 +294,23 @@ fn the_lock_screen_asks_twice_while_transfers_go_on() {
 }
 
 #[test]
+fn quitting_from_outside_ends_at_once_only_where_quit_in_the_tray_would() {
+    let w = world();
+    assert!(w.ui.ends_unasked(), "nothing going on");
+    terminal(&w);
+    assert!(!w.ui.ends_unasked(), "a connected terminal is asked about");
+    assert_eq!(asked(&w), None, "deciding asks nothing");
+    let a = w.ui.app.global::<Api>();
+    a.set_locked(true);
+    assert!(!w.ui.ends_unasked(), "locked, the first Quit only warns");
+    w.ui.tray_do("quit");
+    assert!(w.ui.quit_armed.get());
+    assert!(w.ui.ends_unasked(), "the second ends it");
+    a.set_lock_busy(true);
+    assert!(!w.ui.ends_unasked(), "never while the vault is being opened or written");
+}
+
+#[test]
 fn with_keeping_off_unfinished_transfers_are_named_as_lost() {
     let w = world();
     let dir = Folder::new();
