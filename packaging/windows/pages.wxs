@@ -132,14 +132,14 @@
            button carries the shield for everyone, unless setup already runs as one. Repair and removal keep WiX's
            own page (VerifyReadyDlg). -->
       <Dialog Id="ReadyDlg" Width="370" Height="270" Title="!(loc.SetupTitle)" TrackDiskSpace="yes">
-        <Control Id="Install" Type="PushButton" X="212" Y="243" Width="80" Height="17" Default="yes" Hidden="yes" ElevationShield="yes" Text="!(loc.VerifyReadyDlgInstall)" ShowCondition="ScopeChoice = &quot;machine&quot; AND NOT Privileged" HideCondition="ScopeChoice &lt;&gt; &quot;machine&quot; OR Privileged">
+        <Control Id="Install" Type="PushButton" X="212" Y="243" Width="80" Height="17" Default="yes" Hidden="yes" ElevationShield="yes" Text="!(loc.VerifyReadyDlgInstall)" ShowCondition="ScopeChoice = &quot;machine&quot; AND NOT MsiRunningElevated" HideCondition="ScopeChoice &lt;&gt; &quot;machine&quot; OR MsiRunningElevated">
           <Publish Event="EndDialog" Value="Return" Condition="OutOfDiskSpace &lt;&gt; 1" />
           <Publish Event="SpawnDialog" Value="OutOfRbDiskDlg" Condition="OutOfDiskSpace = 1 AND OutOfNoRbDiskSpace = 0 AND (PROMPTROLLBACKCOST=&quot;P&quot; OR NOT PROMPTROLLBACKCOST)" />
           <Publish Event="EndDialog" Value="Return" Condition="OutOfDiskSpace = 1 AND OutOfNoRbDiskSpace = 0 AND PROMPTROLLBACKCOST=&quot;D&quot;" />
           <Publish Event="EnableRollback" Value="False" Condition="OutOfDiskSpace = 1 AND OutOfNoRbDiskSpace = 0 AND PROMPTROLLBACKCOST=&quot;D&quot;" />
           <Publish Event="SpawnDialog" Value="OutOfDiskDlg" Condition="(OutOfDiskSpace = 1 AND OutOfNoRbDiskSpace = 1) OR (OutOfDiskSpace = 1 AND PROMPTROLLBACKCOST=&quot;F&quot;)" />
         </Control>
-        <Control Id="InstallNoShield" Type="PushButton" X="212" Y="243" Width="80" Height="17" Default="yes" Hidden="yes" Text="!(loc.VerifyReadyDlgInstall)" ShowCondition="ScopeChoice &lt;&gt; &quot;machine&quot; OR Privileged" HideCondition="ScopeChoice = &quot;machine&quot; AND NOT Privileged">
+        <Control Id="InstallNoShield" Type="PushButton" X="212" Y="243" Width="80" Height="17" Default="yes" Hidden="yes" Text="!(loc.VerifyReadyDlgInstall)" ShowCondition="ScopeChoice &lt;&gt; &quot;machine&quot; OR MsiRunningElevated" HideCondition="ScopeChoice = &quot;machine&quot; AND NOT MsiRunningElevated">
           <Publish Event="EndDialog" Value="Return" Condition="OutOfDiskSpace &lt;&gt; 1" />
           <Publish Event="SpawnDialog" Value="OutOfRbDiskDlg" Condition="OutOfDiskSpace = 1 AND OutOfNoRbDiskSpace = 0 AND (PROMPTROLLBACKCOST=&quot;P&quot; OR NOT PROMPTROLLBACKCOST)" />
           <Publish Event="EndDialog" Value="Return" Condition="OutOfDiskSpace = 1 AND OutOfNoRbDiskSpace = 0 AND PROMPTROLLBACKCOST=&quot;D&quot;" />
@@ -159,7 +159,7 @@
         <Control Id="ScopeUser" Type="Text" X="25" Y="70" Width="320" Height="40" NoPrefix="yes" Hidden="yes" Text="!(loc.ReadyUser)" ShowCondition="ScopeChoice = &quot;user&quot;" HideCondition="ScopeChoice &lt;&gt; &quot;user&quot;" />
         <Control Id="ScopeMachine" Type="Text" X="25" Y="70" Width="320" Height="40" NoPrefix="yes" Hidden="yes" Text="!(loc.ReadyMachine)" ShowCondition="ScopeChoice = &quot;machine&quot;" HideCondition="ScopeChoice &lt;&gt; &quot;machine&quot;" />
         <Control Id="Text" Type="Text" X="25" Y="120" Width="320" Height="40" NoPrefix="yes" Text="!(loc.ReadyText)" />
-        <Control Id="Asks" Type="Text" X="25" Y="165" Width="320" Height="30" NoPrefix="yes" Hidden="yes" Text="!(loc.ReadyAsks)" ShowCondition="ScopeChoice = &quot;machine&quot; AND NOT Privileged" HideCondition="ScopeChoice &lt;&gt; &quot;machine&quot; OR Privileged" />
+        <Control Id="Asks" Type="Text" X="25" Y="165" Width="320" Height="30" NoPrefix="yes" Hidden="yes" Text="!(loc.ReadyAsks)" ShowCondition="ScopeChoice = &quot;machine&quot; AND NOT MsiRunningElevated" HideCondition="ScopeChoice &lt;&gt; &quot;machine&quot; OR MsiRunningElevated" />
       </Dialog>
 
       <Dialog Id="DoneDlg" Width="370" Height="270" Title="!(loc.SetupTitle)">
