@@ -797,6 +797,37 @@ export component ServersPage inherits Rectangle {
     }
 }
 
+// What a question says besides the call itself: the profile it is asked under, the terminal of the person's own
+// a yes would hand over, and where the call should work when that is asked too. Each place is a yes, so none can
+// be pressed for a moment after the list changed, as "Allow once" can't.
+component AskExtras inherits VerticalLayout {
+    in property <ApprovalRow> ask;
+    // The person's own tick: it goes with the question it was made for.
+    property <bool> remember;
+    property <int> asked: root.ask.id;
+    changed asked => { root.remember = false; }
+    spacing: Theme.s1;
+    if root.ask.profile != "" : Label { text: @tr("Profile: {}", root.ask.profile); font-size: Theme.t-small; color: Theme.soft; wrap: word-wrap; }
+    if root.ask.share != "" : HorizontalLayout {
+        spacing: Theme.s2;
+        VerticalLayout { alignment: start; Icon { source: Icons.terminal; tone: Theme.accent; size: 14px * Theme.scale; accessible-role: none; } }
+        Label { horizontal-stretch: 1; text: @tr("A yes shares your terminal “{}” with it: only it types there until you take over.", root.ask.share); font-size: Theme.t-small; wrap: word-wrap; }
+    }
+    if root.ask.placed : Label { text: @tr("Where should it work? Choosing a place allows it."); font-size: Theme.t-small; color: Theme.soft; wrap: word-wrap; }
+    for p in root.ask.places : Button {
+        leading: true;
+        text: p.title;
+        enabled: Api.approvals-calm;
+        clicked => { Api.approve-at(root.ask.id, p.id, root.remember && root.ask.can-remember); }
+    }
+    if root.ask.placed && root.ask.can-remember : Toggle {
+        text: @tr("Remember for this program on this host");
+        note: @tr("A terminal of your own is never remembered.");
+        value: root.remember;
+        changed(on) => { root.remember = on; }
+    }
+}
+
 // What an AI program asks for, shown over whatever page is open, so it isn't missed while one is elsewhere.
 // The same question, with the same answers, as on the AI page.
 export component AskBanner inherits Rectangle {
@@ -839,6 +870,7 @@ export component AskBanner inherits Rectangle {
             }
         }
         if root.ask.stand : Label { text: @tr("Always allow: this exact command, on this host, from this program, from now on."); font-size: Theme.t-small; color: Theme.faint; wrap: word-wrap; }
+        AskExtras { ask: root.ask; }
         HorizontalLayout {
             spacing: Theme.s2;
             padding-top: Theme.s1;
@@ -847,7 +879,8 @@ export component AskBanner inherits Rectangle {
             if root.ask.stand : Button { quiet: true; text: @tr("Always allow"); enabled: Api.approvals-calm; clicked => { Api.approve-always(root.ask.id); } }
             Rectangle { width: Theme.s2; }
             Button { text: @tr("No"); clicked => { Api.approve(root.ask.id, false); } }
-            Button { primary: true; text: @tr("Allow once"); enabled: Api.approvals-calm; clicked => { Api.approve(root.ask.id, true); } }
+            // A question that asks where is answered by choosing a place above.
+            if !root.ask.placed : Button { primary: true; text: @tr("Allow once"); enabled: Api.approvals-calm; clicked => { Api.approve(root.ask.id, true); } }
         }
     }
 }
@@ -950,12 +983,14 @@ export component AiPage inherits Rectangle {
                                 }
                                 // Only this command, word for word, on this host, from this program.
                                 if p.stand : Label { text: @tr("Always allow: this exact command, on this host, from this program, from now on."); font-size: Theme.t-small; color: Theme.faint; wrap: word-wrap; }
+                                AskExtras { ask: p; }
                                 HorizontalLayout {
                                     spacing: Theme.s2;
                                     if p.stand : Button { quiet: true; text: @tr("Always allow"); enabled: Api.approvals-calm; clicked => { Api.approve-always(p.id); } }
                                     Rectangle { horizontal-stretch: 1; }
                                     Button { text: @tr("No"); clicked => { Api.approve(p.id, false); } }
-                                    Button { primary: true; text: @tr("Allow once"); enabled: Api.approvals-calm; clicked => { Api.approve(p.id, true); } }
+                                    // A question that asks where is answered by choosing a place above.
+                                    if !p.placed : Button { primary: true; text: @tr("Allow once"); enabled: Api.approvals-calm; clicked => { Api.approve(p.id, true); } }
                                 }
                             }
                         }

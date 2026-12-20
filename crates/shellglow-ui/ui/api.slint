@@ -101,7 +101,11 @@ export struct AskData { id: int, kind: int, title: string, text: string, detail:
 // stand: "always allow" can be offered for it.
 // who: the name the program gave itself; program: the name Shellglow knows it by, by its key (empty when it can't
 // tell). Only the second goes outside Shellglow.
-export struct ApprovalRow { id: int, who: string, program: string, what: string, why: string, host: string, stand: bool }
+// profile: the profile the call is judged under, in words; empty when none was chosen. share: the tab a yes hands
+// to the program. placed: the question also asks where the call should work, and a yes says where: places are
+// the answers (id "background", "dedicated" or "shared:" and a terminal's id); can-remember: the answer may be
+// kept for this program on this host.
+export struct ApprovalRow { id: int, who: string, program: string, what: string, why: string, host: string, stand: bool, profile: string, share: string, placed: bool, places: [PlainRow], can-remember: bool }
 export struct HostForm {
     id: string, label: string, address: string, port: string, username: string, protocol: int, group: int, identity: int, key: int, jump: int,
     tags: string, notes: string, tone: int, has-password: bool, password: string, secret-ref: string, proxy-kind: int, proxy-host: string, proxy-port: string,
@@ -778,6 +782,9 @@ export global Api {
     callback grant-add(int, int, int);
     callback grant-remove(string);
     callback approve(int, bool);
+    // Yes to a question that asks where the call should work: the question, the place's id, and whether to keep
+    // the answer for that program on that host.
+    callback approve-at(int, string, bool);
 
     // workspaces
     in property <[PlainRow]> workspaces;
@@ -1953,6 +1960,10 @@ export global Words {
         if (id == "share-no-unsent") { return @tr("Something typed on its line hasn't been sent. Press Enter or Ctrl+C there first."); }
         if (id == "share-no-broadcast") { return @tr("Typing goes to several terminals at once right now. Turn that off first."); }
         if (id == "share-done") { return @tr("Shared with {}. Take over when you want the terminal back.", a); }
+        if (id == "place-background") { return @tr("Run in the background"); }
+        if (id == "place-dedicated-view") { return @tr("Show it in a tab"); }
+        if (id == "place-dedicated-terminal") { return @tr("Open a terminal for it"); }
+        if (id == "place-shared") { return @tr("Use “{}”", a); }
         if (id == "update-installed") { return @tr("Shellglow {} is installed. It opens as the new version the next time you start it.", a); }
         return id;
     }

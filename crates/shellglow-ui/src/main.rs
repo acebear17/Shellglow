@@ -1298,6 +1298,7 @@ fn wire(a: Api<'_>, win: u32) {
         on_prompt_chose_other => |ui| ui.prompt_other();
         on_share_pick => |ui, i| ui.share_pick(i);
         on_share_done => |ui, yes| ui.share_done(yes);
+        on_approve_at => |ui, id, place, remember| ui.approve_at(id, &place, remember);
         on_shortcut_search => |ui, _t| ui.show_shortcuts();
         on_shortcut_record => |ui, id| ui.shortcut_record(&id);
         on_shortcut_save => |ui, replace| ui.shortcut_save(replace);

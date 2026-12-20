@@ -5389,6 +5389,7 @@ fn a_question_notice_names_the_program_and_the_host_but_never_the_command() {
         why: "".into(),
         host: "web admin".into(),
         stand: false,
+        ..Default::default()
     };
     let (title, body) = ui.notice_words(&row);
     let all = format!("{title} {body}");

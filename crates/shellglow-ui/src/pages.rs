@@ -1146,7 +1146,14 @@ impl Ui {
             .filter_map(|p| Some((crate::ui::small(p.id)?, p)))
             .map(|(id, p)| ApprovalRow {
                 id,
-                stand: p.standing.is_some(),
+                // A yes that says where is the only yes such a question takes: "always allow" isn't one.
+                stand: p.standing.is_some() && p.place.is_none(),
+                profile: self.profile_words(p.profile).1.into(),
+                // The tab by the name the person sees on it.
+                share: p.share.as_deref().map(|s| self.tab_title_of(s)).unwrap_or_default().into(),
+                placed: p.place.is_some(),
+                can_remember: p.place.as_ref().is_some_and(|q| q.can_remember),
+                places: model(p.place.as_ref().map(|q| self.place_rows(q, p.tool)).unwrap_or_default()),
                 // Only what it said of itself: the program's own name is beside it.
                 who: p.told.into(),
                 program: p
@@ -1170,6 +1177,37 @@ impl Ui {
         // A terminal a program holds says that it waits for an answer, or doesn't any more.
         self.refresh_held();
     }
+    /// The answers to "where should this work": one for each place the question offers, then the person's own
+    /// terminals it can use. (id "background", "dedicated", or "shared:" and the terminal's id)
+    fn place_rows(&self, q: &shellglow_core::access::PlaceQuestion, tool: Tool) -> Vec<PlainRow> {
+        use shellglow_core::access::Handling;
+        let row = |id: String, title: String, icon: &str| PlainRow {
+            id: id.into(),
+            title: title.into(),
+            detail: "".into(),
+            on: false,
+            icon: icon.into(),
+        };
+        let own = if tool == Tool::OpenSession { "place-dedicated-terminal" } else { "place-dedicated-view" };
+        let places = q.choices.iter().filter_map(|h| match h {
+            Handling::Dedicated => Some(row("dedicated".into(), self.say(own, "", ""), "terminal")),
+            Handling::Background => Some(row("background".into(), self.say("place-background", "", ""), "")),
+            // Asking is what is being done: it is no answer.
+            Handling::Ask => None,
+        });
+        let terminals = q.terminals.iter().map(|t| {
+            let title = Some(self.tab_title_of(&t.session)).filter(|n| !n.is_empty());
+            let title = title.unwrap_or_else(|| t.title.clone());
+            row(format!("shared:{}", t.session), self.say("place-shared", &title, ""), "terminal")
+        });
+        places.chain(terminals).collect()
+    }
+    /// The name on the tab a terminal is in; empty when it is in none.
+    pub(crate) fn tab_title_of(&self, session: &str) -> String {
+        let st = self.state.borrow();
+        let tab = st.tabs.iter().find(|t| t.layout.panes().iter().any(|p| p == session));
+        tab.map(|t| t.title.clone()).unwrap_or_default()
+    }
     pub fn approve(&self, id: i32, yes: bool) {
         self.refresh_approvals();
         if yes && !self.api().get_approvals_calm() {
@@ -1177,6 +1215,28 @@ impl Ui {
         }
         if let Some(id) = crate::ui::big(id) {
             self.core.approvals.answer(id, yes);
+        }
+        self.refresh_approvals();
+    }
+    /// Yes to a question that also asks where the call should work: the place chosen is the yes. `remember`
+    /// keeps it for that program on that host, which the core does only where the question allows it and
+    /// never for a terminal of the person's own.
+    pub fn approve_at(&self, id: i32, place: &str, remember: bool) {
+        use shellglow_core::access::Place;
+        self.refresh_approvals();
+        // As any yes: not for a moment after the list changed, when another question may be under the pointer.
+        if !self.api().get_approvals_calm() {
+            return;
+        }
+        let Some(id) = crate::ui::big(id) else { return };
+        let place = match (place, place.strip_prefix("shared:")) {
+            ("background", _) => Place::Background,
+            ("dedicated", _) => Place::Dedicated,
+            (_, Some(session)) if !session.is_empty() => Place::Shared(session.into()),
+            _ => return,
+        };
+        if let Err(e) = self.core.ai_answer_at(id, place, remember) {
+            self.toast_error(&e);
         }
         self.refresh_approvals();
     }
