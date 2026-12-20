@@ -13,12 +13,12 @@
   Upgrades. Windows Installer upgrades only within one scope, so an installed Shellglow keeps its scope:
   - The package's UpgradeCode is the one the MSI for one person always had, so those copies and every later one
     upgrade like any MSI (MajorUpgrade). The old MSI for one person refuses to install over a newer one.
-  - The MSI for everyone used another UpgradeCode until 0.3.1: the Upgrade element below finds those copies and
+  - The MSI for everyone used another UpgradeCode up to 0.3.1: the Upgrade element below finds those copies and
     removes them first when this one installs for everyone. Keep it while such a copy may still be installed.
   - Installed the other way round, a second copy would be made. Upgrades are found only in the scope being
     installed, so the copies of either scope are found here by their marks: the registry value every copy for one
     person has (HKCU\Software\Shellglow\Installed, App) with its program beside it, the one a copy for everyone has from 0.4 (the same under
-    HKLM), and the program a copy for everyone had until 0.3.1 (its component's GUID, which Windows Installer
+    HKLM), and the program a copy for everyone had up to 0.3.1 (its component's GUID, which Windows Installer
     still knows). The scope page keeps the scope that is installed, and a silent install that would make a second
     copy stops and says why (Refuse* below).
 -->

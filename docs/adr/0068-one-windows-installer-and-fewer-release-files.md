@@ -70,7 +70,8 @@ Copies already installed must keep their way forward:
    the old packages' don't fit a package that installs either way.
 6. **The updater** of this version and later takes `-<arch>.msi` in both scopes, and runs it with the scope it is in:
    `ALLUSERS=2 MSIINSTALLPERUSER=1` for one person, `ALLUSERS=1` for everyone. `finish_update` works out the scope
-   from where the program is, instead of assuming everyone.
+   from where the program is, instead of assuming everyone. A copy for everyone is managed and doesn't update itself
+   today; the property keeps it in its scope should that change.
 7. **For 0.3.1, the installer is published a second time** under the name it looks for,
    `Shellglow-<version>-<arch>-user.msi`. It is the same file byte for byte (the release check compares them), listed
    in `SHA256SUMS`, signed and attested like every file. Run as 0.3.1 runs it, with no property, it installs for one
@@ -103,7 +104,8 @@ Copies already installed must keep their way forward:
 11. **Checks.** `windows.yml` builds the installer and `check.ps1` runs it on throwaway machines, x64 and ARM64. The
     workflow runs for every release, every week, and on any pull request that changes the installer. It covers:
     silent installs in each scope, with and without the properties; repair and removal; the refusals; upgrades and
-    downgrades; both migrations from 0.3.1's published, signature-checked installers, including 0.3.1's own update
+    downgrades; both migrations from 0.3.1's published installers, checked against its `SHA256SUMS` (and its signature where the
+    release key is available), including 0.3.1's own update
     file name; SYSTEM; an ordinary account; every page in both scopes, locked and open; repair and removal from the
     pages; installing over an open Shellglow; and the portable zip. The updater's tests check the choice of file
     against the files a release publishes, both as this version chooses and as 0.3.1 chooses.

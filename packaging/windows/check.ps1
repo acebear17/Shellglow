@@ -2,7 +2,7 @@
 # Release CI check of the installer for one architecture (ADR 0034, ADR 0068), which installs for one person or for
 # everyone. It installs, starts, upgrades, repairs and removes Shellglow in every way the release supports, and checks
 # where each copy lands:
-#   - silent installs of each scope, with the properties written down in docs/install/windows.md, and with none
+#   - silent installs of each scope, with the properties in docs/install/windows.md and ADR 0068, and with none
 #     (what Shellglow 0.3.1 and older run to update themselves);
 #   - the pages a person sees (pages.ps1): choosing a scope, going back and forth, a scope that is already installed,
 #     repair and removal from the MSI;
@@ -87,8 +87,8 @@ function Test-Starts([string] $Exe) {
 # What is installed is exactly one copy of `Scope` ("user", "machine" or "none"), of `Version` when given: its
 # files, the policy templates where Group Policy expects them, its Start menu shortcut, its mark in the registry and
 # one entry in Add or Remove Programs; and nothing of the other scope. `-Legacy`: put there by one of 0.3.1's
-# installers, which had no script worker and no mark yet, so only the program, its shortcut and its entry are looked
-# for.
+# installers, which had no script worker (and the one for everyone no mark), so only the program, its shortcut and
+# its entry are looked for.
 function Assert-Installed([string] $Scope, [string] $Version, [switch] $Legacy) {
     $places = @{
         user = @{ Folder = $userFolder; Menu = $userMenu; Mark = 'HKCU:\Software\Shellglow\Installed' }

@@ -31,7 +31,7 @@ Open the installer. After the welcome page it asks who should use Shellglow:
 
 If Shellglow is already installed, the installer keeps it that way and shows which.
 
-An account can't have both its own copy and the copy for everyone. To switch, uninstall Shellglow in
+The installer won't make a second copy beside one it finds for your account or for everyone. To switch, uninstall Shellglow in
 **Settings > Apps > Installed apps**, then install it the other way. Your hosts, settings and vault are kept.
 
 ## Silent installs and deployment
@@ -44,19 +44,21 @@ Without a property it installs for the account that runs it.
 | Install for the current account | `msiexec /i Shellglow-<version>-x64.msi /qn` |
 | Install for everyone | `msiexec /i Shellglow-<version>-x64.msi ALLUSERS=1 /qn` (as an administrator) |
 | Install for everyone, with defaults | `msiexec /i Shellglow-<version>-x64.msi ALLUSERS=1 SHELLGLOW_UPDATES_CHECK=0 SHELLGLOW_AI_ACCESS=0 SHELLGLOW_LANGUAGE=de /qn` |
-| Update | the same command with the newer installer |
+| Update | the same command with the newer installer, with `ALLUSERS=1` again for everyone |
 | Repair | `msiexec /fa Shellglow-<version>-x64.msi /qn` |
 | Uninstall | `msiexec /x Shellglow-<version>-x64.msi /qn` |
 
-Add `/l*v install.log` to keep a log. `/passive` shows progress and asks no questions, though installing for everyone
-from an account that isn't running as an administrator still brings up Windows' administrator prompt.
+Add `/l*v install.log` to keep a log, or use `/passive` instead of `/qn` to show progress.
 
 - **The defaults** (`SHELLGLOW_UPDATES_CHECK`, `SHELLGLOW_AI_ACCESS`, `SHELLGLOW_LANGUAGE`) are written as recommended
   policy only when installing for everyone. Give them again with each update, or set them by Group Policy instead.
   The [policy reference](../policy-reference.md) lists the values.
 - **As SYSTEM** (Intune, Configuration Manager, a startup script), add `ALLUSERS=1`. Without it the installer refuses,
   because it would install for the SYSTEM account, which nobody signs in to.
-- **An ordinary account** can install for itself, but not for everyone.
+- **Installed for everyone**, an update without `ALLUSERS=1` stops instead of making a second copy for the account
+  that runs it.
+- **An ordinary account** can install for itself, but not for everyone. Windows Server, unlike Windows 10 and 11,
+  lets it install only what an administrator assigned it.
 - **Intune:** as a Windows app (Win32), use the commands above, with install behaviour *System* and `ALLUSERS=1`, or
   *User* without it. To detect it, look for the value `App` = `1` under `HKEY_LOCAL_MACHINE\SOFTWARE\Shellglow\Installed`
   (everyone) or `HKEY_CURRENT_USER\Software\Shellglow\Installed` (one account). The product code changes with each
@@ -73,7 +75,8 @@ machines (`packaging/windows/check.ps1`). Intune, Group Policy and winget themse
 
 Up to 0.3.1 there were two installers, `-user.msi` for one person and `.msi` for everyone.
 
-- **Installed for one person:** Shellglow offers the update itself, or run the new installer. It stays installed for
+- **Installed for one person:** Shellglow offers the update itself for as long as releases carry its old file name
+  (see ADR 0068), or run the new installer. It stays installed for
   you, with everything you had.
 - **Installed for everyone:** run the new installer as an administrator with `ALLUSERS=1`, or open it and choose
   everyone. It replaces the old one in the same folder. Settings and the organisation's own policies stay. Defaults
