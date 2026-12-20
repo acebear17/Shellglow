@@ -105,7 +105,9 @@ function Assert-Installed([string] $Scope, [string] $Version, [switch] $Legacy) 
             if (-not (Test-Path -LiteralPath $p.Menu)) { throw "$Scope copy: no Start menu shortcut at $($p.Menu)" }
             if (-not $Legacy -and (Get-ItemProperty -Path $p.Mark -ErrorAction SilentlyContinue).App -ne 1) { throw "$Scope copy: no mark at $($p.Mark)" }
             if ($entries.Count -ne 1) { throw "$Scope copy: $($entries.Count) entries in Add or Remove Programs: $($entries.DisplayVersion -join ', ')" }
-            if ($Version -and $entries[0].DisplayVersion -ne $Version) { throw "$Scope copy: version $($entries[0].DisplayVersion), not $Version" }
+            # Windows Installer keeps the numbers alone: 1.2.0-rc.1 is installed as 1.2.0 (build.ps1).
+            $numbers = ($Version -split '-')[0]
+            if ($Version -and $entries[0].DisplayVersion -ne $numbers) { throw "$Scope copy: version $($entries[0].DisplayVersion), not $numbers" }
         } else {
             if (Test-Path -LiteralPath $p.Folder) { throw "a $s copy is there too: $($p.Folder)" }
             if (Test-Path -LiteralPath $p.Menu) { throw "a $s shortcut is there too: $($p.Menu)" }

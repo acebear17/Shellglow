@@ -11,7 +11,8 @@
   <String Id="ScopeKeptUser" Value="Shellglow is already installed just for you, so it is updated the same way. To install it for everyone, first remove it in Settings, Apps." />
   <String Id="ScopeKeptMachine" Value="Shellglow is already installed for everyone on this computer, so it is updated the same way." />
   <String Id="ReadyUser" Value="Shellglow will be installed just for you, in %LOCALAPPDATA%\Programs\Shellglow." />
-  <String Id="ReadyMachine" Value="Shellglow will be installed for everyone, in Program Files\Shellglow. Windows asks for an administrator when you click Install." />
+  <String Id="ReadyMachine" Value="Shellglow will be installed for everyone, in Program Files\Shellglow." />
+  <String Id="ReadyAsks" Value="Windows asks for an administrator when you click Install." />
   <String Id="ReadyText" Value="Click Install to begin. Click Back to review or change your choices." />
   <String Id="LicenceTitle" Value="{\WixUI_Font_Title}Licence" />
   <String Id="LicenceDescription" Value="Shellglow is free software. You don't have to accept this to use it." />
@@ -38,5 +39,5 @@
   <String Id="Downgrade" Value="A newer Shellglow is installed." />
   <String Id="RefuseSystemProfile" Value="Shellglow can't be installed for the SYSTEM account alone. To install it for everyone on this computer, add ALLUSERS=1 to the command line." />
   <String Id="RefuseBesideMachine" Value="Shellglow is already installed for everyone on this computer. To update it, run this installer as an administrator with ALLUSERS=1." />
-  <String Id="RefuseBesideUser" Value="Shellglow is already installed just for this account. Remove it in Settings, Apps first, then install it for everyone, or update it with MSIINSTALLPERUSER=1." />
+  <String Id="RefuseBesideUser" Value="Shellglow is already installed just for this account. Remove it in Settings, Apps first, then install it for everyone, or update it without ALLUSERS=1." />
 </WixLocalization>

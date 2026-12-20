@@ -16,10 +16,12 @@
          asked for on the command line, else for one person. Locked when a copy of one scope only is installed:
          changing scope means removing that copy first. -->
     <Property Id="ScopeChoice" Value="user" />
-    <SetProperty Id="ScopeChoice" Action="ScopeStartsMachine" Value="machine" Sequence="ui" After="SetSHELLGLOW_MACHINE_ANY" Condition="NOT Installed AND (ALLUSERS = 1 OR (SHELLGLOW_MACHINE_ANY AND NOT SHELLGLOW_USER_FOUND))" />
+    <SetProperty Id="ScopeChoice" Action="ScopeStartsMachine" Value="machine" Sequence="ui" After="SetSHELLGLOW_MACHINE_ANY" Condition="NOT Installed AND ((ALLUSERS = 1 AND NOT (SHELLGLOW_USER_FOUND AND NOT SHELLGLOW_MACHINE_ANY)) OR (SHELLGLOW_MACHINE_ANY AND NOT SHELLGLOW_USER_FOUND))" />
     <SetProperty Id="ScopeLocked" Value="1" Sequence="ui" After="ScopeStartsMachine" Condition="NOT Installed AND ((SHELLGLOW_MACHINE_ANY AND NOT SHELLGLOW_USER_FOUND) OR (SHELLGLOW_USER_FOUND AND NOT SHELLGLOW_MACHINE_ANY))" />
     <!-- A folder given on the command line, before it is worked out: the scope page keeps it. -->
     <SetProperty Id="FolderGiven" Value="[INSTALLFOLDER]" Sequence="ui" Before="CostInitialize" Condition="INSTALLFOLDER" />
+    <!-- Given without the backslash at its end, which Windows Installer adds only to folders it works out itself. -->
+    <SetProperty Id="FolderGiven" Action="EndFolderGiven" Value="[FolderGiven]\" Sequence="ui" After="SetFolderGiven" Condition="FolderGiven AND NOT (FolderGiven &gt;&gt; &quot;\&quot;)" />
 
     <!-- Through Explorer, as from the Start menu. Started by the installer itself, Windows couldn't open it again after a
          later install (Restart Manager, error 352). The path is the one the scope page chose: these pages work out
@@ -157,6 +159,7 @@
         <Control Id="ScopeUser" Type="Text" X="25" Y="70" Width="320" Height="40" NoPrefix="yes" Hidden="yes" Text="!(loc.ReadyUser)" ShowCondition="ScopeChoice = &quot;user&quot;" HideCondition="ScopeChoice &lt;&gt; &quot;user&quot;" />
         <Control Id="ScopeMachine" Type="Text" X="25" Y="70" Width="320" Height="40" NoPrefix="yes" Hidden="yes" Text="!(loc.ReadyMachine)" ShowCondition="ScopeChoice = &quot;machine&quot;" HideCondition="ScopeChoice &lt;&gt; &quot;machine&quot;" />
         <Control Id="Text" Type="Text" X="25" Y="120" Width="320" Height="40" NoPrefix="yes" Text="!(loc.ReadyText)" />
+        <Control Id="Asks" Type="Text" X="25" Y="165" Width="320" Height="30" NoPrefix="yes" Hidden="yes" Text="!(loc.ReadyAsks)" ShowCondition="ScopeChoice = &quot;machine&quot; AND NOT Privileged" HideCondition="ScopeChoice &lt;&gt; &quot;machine&quot; OR Privileged" />
       </Dialog>
 
       <Dialog Id="DoneDlg" Width="370" Height="270" Title="!(loc.SetupTitle)">

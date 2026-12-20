@@ -16,6 +16,9 @@ param(
     [string] $Out = (Join-Path $PSScriptRoot '..\..\dist')
 )
 $ErrorActionPreference = 'Stop'
+# Folders given relative to where this was started from, before it moves to its own.
+if ($Bin) { $Bin = (Resolve-Path $Bin).Path }
+$Out = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Out)
 Set-Location $PSScriptRoot
 if ($Version) {
     $version = $Version
@@ -24,7 +27,7 @@ if ($Version) {
     if (-not $line) { throw 'no version in Cargo.toml' }
     $version = $line.Matches[0].Groups[1].Value
 }
-$bin = if ($Bin) { (Resolve-Path $Bin).Path } else { (Resolve-Path ..\..\target\release).Path }
+$bin = if ($Bin) { $Bin } else { (Resolve-Path ..\..\target\release).Path }
 # The installer's own version is numbers only: a pre-release (1.2.0-rc.1) installs as 1.2.0.
 $numbers = ($version -split '-')[0]
 if ($numbers -notmatch '^\d+\.\d+\.\d+$') { throw "unexpected version $version" }

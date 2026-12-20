@@ -17,7 +17,7 @@
     removes them first when this one installs for everyone. Keep it while such a copy may still be installed.
   - Installed the other way round, a second copy would be made. Upgrades are found only in the scope being
     installed, so the copies of either scope are found here by their marks: the registry value every copy for one
-    person has (HKCU\Software\Shellglow\Installed, App), the one a copy for everyone has from 0.4 (the same under
+    person has (HKCU\Software\Shellglow\Installed, App) with its program beside it, the one a copy for everyone has from 0.4 (the same under
     HKLM), and the program a copy for everyone had until 0.3.1 (its component's GUID, which Windows Installer
     still knows). The scope page keeps the scope that is installed, and a silent install that would make a second
     copy stops and says why (Refuse* below).
@@ -44,10 +44,18 @@
     <Icon Id="Shellglow.exe" SourceFile="$(var.Bin)/shellglow.exe" />
     <Property Id="ARPPRODUCTICON" Value="Shellglow.exe" />
 
-    <!-- The copies already installed, of either scope (see the top). -->
-    <Property Id="SHELLGLOW_USER_FOUND" Secure="yes">
+    <!-- The copies already installed, of either scope (see the top). This account's: its mark (written by this package
+         and by 0.3.1's installer for one person) and the program where they put it. The mark alone isn't enough: with
+         a roaming profile it follows the account to computers where Shellglow was never installed. -->
+    <Property Id="SHELLGLOW_USER_MARK" Secure="yes">
       <RegistrySearch Root="HKCU" Key="Software\Shellglow\Installed" Name="App" Type="raw" />
     </Property>
+    <Property Id="SHELLGLOW_USER_PROGRAM" Secure="yes">
+      <DirectorySearch Id="UserProgramFolder" Path="[LocalAppDataFolder]Programs\Shellglow" Depth="0">
+        <FileSearch Name="shellglow.exe" />
+      </DirectorySearch>
+    </Property>
+    <SetProperty Id="SHELLGLOW_USER_FOUND" Value="1" Sequence="both" After="AppSearch" Condition="SHELLGLOW_USER_MARK AND SHELLGLOW_USER_PROGRAM" />
     <Property Id="SHELLGLOW_MACHINE_FOUND" Secure="yes">
       <RegistrySearch Root="HKLM" Key="Software\Shellglow\Installed" Name="App" Type="raw" Bitness="always64" />
     </Property>
@@ -55,7 +63,7 @@
     <Property Id="SHELLGLOW_LEGACY_MACHINE_FOUND" Secure="yes">
       <ComponentSearch Guid="49DE5A4D-4E92-5423-B8BF-292C1930F436" Type="file" />
     </Property>
-    <SetProperty Id="SHELLGLOW_MACHINE_ANY" Value="1" Sequence="both" After="AppSearch" Condition="SHELLGLOW_MACHINE_FOUND OR SHELLGLOW_LEGACY_MACHINE_FOUND" />
+    <SetProperty Id="SHELLGLOW_MACHINE_ANY" Value="1" Sequence="both" After="SetSHELLGLOW_USER_FOUND" Condition="SHELLGLOW_MACHINE_FOUND OR SHELLGLOW_LEGACY_MACHINE_FOUND" />
 
     <!-- A silent install that would make a second copy, or put Shellglow in the profile of the account Windows itself
          runs as (Intune, Configuration Manager and Group Policy install as it), stops before it changes anything. The
