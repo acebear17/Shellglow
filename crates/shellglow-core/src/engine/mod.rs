@@ -288,6 +288,8 @@ pub struct Core {
     passbolt: Arc<Passbolt>,
     /// One password manager is connected at a time: their programs keep settings of their own.
     connecting: Mutex<()>,
+    /// A terminal or a view for an AI program is counted and opened in one step (ADR 0021 R14).
+    pub(crate) ai_opening: Mutex<()>,
     bitwarden: Arc<Bitwarden>,
     keepassxc: Arc<KeePassXc>,
     pub transfers: TransferQueue,
@@ -463,6 +465,7 @@ impl Core {
                 kept,
                 passbolt,
                 connecting: Mutex::default(),
+                ai_opening: Mutex::default(),
                 bitwarden,
                 keepassxc,
                 transfers,
@@ -527,7 +530,10 @@ impl Core {
         core.runtime.spawn(core.scrollback.clone().watch(move || me.upgrade().map(|c| c.sessions())));
         // Whether this profile used AI access before there were profiles to choose from is decided now: before
         // anything in this run can save a rule and so look like an earlier version did (ADR 0021 R12).
-        let _ = core.ai_as_before();
+        // Where that can't be written down the profile counts as a new one, which is the careful way round.
+        if let Err(e) = core.settle_ai_start() {
+            log::warn!("whether AI access was used before couldn't be saved: {e}");
+        }
         Ok(core)
     }
 

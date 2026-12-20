@@ -110,6 +110,15 @@ pub trait Workspace: Send + Sync {
     fn open_session<'a>(&'a self, host: &'a str) -> BoxFuture<'a, Result<Id>>;
     /// Closes a session and its tab.
     fn close_session<'a>(&'a self, session: &'a str) -> BoxFuture<'a, Result<()>>;
+    /// [`close_session`](Self::close_session) for a terminal the program holds, which nobody was asked about:
+    /// looked at and closed in one step, so one the person took back a moment before stays open.
+    fn close_own_session<'a>(
+        &'a self,
+        session: &'a str,
+        _program: Option<&'a str>,
+    ) -> BoxFuture<'a, Result<()>> {
+        self.close_session(session)
+    }
     /// Sends a file of this computer (already checked: inside a shared folder) to a server. Returns its size.
     fn upload_file<'a>(
         &'a self,

@@ -232,6 +232,22 @@ impl Workspace for Fake {
         self.note(format!("close {session}"));
         ready(())
     }
+    fn close_own_session<'a>(
+        &'a self,
+        session: &'a str,
+        program: Option<&'a str>,
+    ) -> BoxFuture<'a, Result<()>> {
+        if let Some(all) = &*self.hands.lock().unwrap() {
+            let theirs =
+                matches!(all.get(session), Some(Control::Program { id }) if id.as_deref() == program);
+            if !theirs {
+                return Box::pin(async {
+                    Err(Error::Denied("that terminal doesn't listen to this program any more".into()))
+                });
+            }
+        }
+        self.close_session(session)
+    }
     fn upload_file<'a>(
         &'a self,
         host: &'a str,

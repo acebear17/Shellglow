@@ -732,6 +732,10 @@ impl PermissionSet {
     /// only for as long as it allows, and only on a saved host. It gives nothing the rules don't: they are asked
     /// the same way, under another profile.
     pub fn raise(&mut self, e: Elevation) -> Result<()> {
+        if self.autonomy.is_none() {
+            // The rules count as they did before profiles: there is none to raise, and none is said to be.
+            return Err(Error::Invalid("choose a profile first; there is nothing to raise yet".into()));
+        }
         let Some(most) = self.elevation_minutes() else {
             return Err(Error::Denied("your organisation doesn't allow raising a profile".into()));
         };
@@ -750,10 +754,20 @@ impl PermissionSet {
         Ok(())
     }
 
-    /// Take over the profiles raised under the rules before these, as far as these still allow them.
+    /// Take over the profiles raised under the rules before these, as far as these still allow them: none above
+    /// the highest profile, and none for longer than a profile may be raised now.
     pub fn keep_raised(&mut self, raised: Vec<Elevation>) {
-        let (most, off) = (self.ceiling.autonomy, self.ceiling.no_elevation);
-        self.elevations = raised.into_iter().filter(|e| !off && most.is_none_or(|m| e.level <= m)).collect();
+        let most = self.ceiling.autonomy;
+        let Some(longest) = self.elevation_minutes() else {
+            self.elevations = Vec::new();
+            return;
+        };
+        let longest = i64::from(longest).saturating_mul(60);
+        self.elevations = raised
+            .into_iter()
+            .filter(|e| most.is_none_or(|m| e.level <= m))
+            .map(|e| Elevation { until: e.until.min(e.made_at.saturating_add(longest)), ..e })
+            .collect();
     }
 
     /// Take back a raised profile, if it is there.
@@ -821,7 +835,8 @@ impl PermissionSet {
             limits: self.limits(),
             handling: self.handling(),
             sharing: self.may_share(),
-            elevation_minutes: self.elevation_minutes(),
+            // Where no profile was chosen there is none to raise.
+            elevation_minutes: self.autonomy.and(self.elevation_minutes()),
         };
         for tool in Tool::ALL {
             match self.outlook(tool, host, program, now) {

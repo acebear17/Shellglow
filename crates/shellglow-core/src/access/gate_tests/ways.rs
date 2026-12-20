@@ -1290,3 +1290,93 @@ async fn a_terminal_shared_with_a_program_that_never_comes_in_goes_back() {
     tokio::time::sleep(Duration::from_millis(200)).await;
     assert_eq!(w.said(Event::Control).len(), before);
 }
+
+#[tokio::test]
+async fn a_terminal_shared_while_its_program_is_away_has_the_whole_time_to_be_come_in_for() {
+    let options = GateOptions { handback_after: Duration::from_millis(1200), ..options() };
+    let w = world_with(vec![grant(Scope::All, Mode::Allow)], options);
+    let (claude, _key) = Program::connect("claude", "Claude", NOW).unwrap();
+    // It goes away holding one terminal, and most of its time passes.
+    w.fake.set_control("s-db", held_by("claude"));
+    drop(w.gate.connected(Some(&claude)));
+    tokio::time::sleep(Duration::from_millis(900)).await;
+    // The person shares another with it now: that one has the whole time, not what was left of the first.
+    w.fake.set_control("s-web", held_by("claude"));
+    w.gate.shared(Some("claude"), Some("web-label"));
+    tokio::time::sleep(Duration::from_millis(600)).await;
+    assert_eq!(w.fake.control("s-web"), held_by("claude"));
+    w.until(|w| w.fake.control("s-web") == taken_back()).await;
+    assert_eq!(w.fake.control("s-db"), taken_back());
+}
+
+#[tokio::test]
+async fn a_terminal_is_handed_over_only_for_a_call_that_runs() {
+    // Paused while the question about sharing waits: the yes starts nothing, and the terminal stays the
+    // person's.
+    let w = under(Some(Autonomy::Full), Mode::Allow);
+    w.fake.track();
+    w.gate.update(|p| p.sharing = true);
+    let call = w.by("claude", "send_input", typing("s-web"));
+    let q = w.question().await;
+    assert!(w.gate.pause(Some("claude")));
+    assert!(w.queue.answer(q.id, true));
+    assert!(why(&call.await.unwrap()).starts_with("a person paused this program"));
+    assert_eq!(w.fake.control("s-web"), person());
+    assert_eq!((w.fake.count("hand "), w.fake.count("send ")), (0, 0));
+    assert!(!w.has(Event::Control, "tester: the person shared this terminal with the program"));
+}
+
+#[tokio::test]
+async fn a_terminal_taken_back_while_its_program_closes_it_stays_open() {
+    // Under Assisted, closing its own terminal is asked about like any change. The person takes the terminal
+    // back while the question waits and then says yes to what was asked: it is theirs by then, and stays.
+    let w = under(Some(Autonomy::Assisted), Mode::Allow);
+    w.fake.track();
+    w.fake.set_control("s-web", held_by("claude"));
+    let call = w.by("claude", "close_session", json!({"session": "s-web"}));
+    let q = w.question().await;
+    assert_eq!(q.why, "under Assisted, every change is asked about");
+    w.fake.set_control("s-web", taken_back());
+    assert!(w.queue.answer(q.id, true));
+    assert!(denied(&call.await.unwrap()));
+    assert_eq!(w.fake.count("close "), 0);
+    // While it is the program's, it closes it as the rules say, and another program's not at all.
+    let w = under(Some(Autonomy::Full), Mode::Allow);
+    w.fake.track();
+    w.fake.set_control("s-web", held_by("claude"));
+    w.fake.set_control("s-db", held_by("codex"));
+    assert!(w.claude("close_session", json!({"session": "s-web"})).await.is_ok());
+    assert!(denied(&w.claude("close_session", json!({"session": "s-db"})).await));
+    assert_eq!((w.fake.count("close s-web"), w.fake.count("close s-db")), (1, 0));
+    assert!(w.gate.pending().is_empty());
+}
+
+#[tokio::test]
+async fn a_raised_profile_goes_with_the_program_it_was_given_to() {
+    let w = under(Some(Autonomy::Assisted), Mode::Allow);
+    let (claude, _) = Program::connect("claude", "Claude", NOW).unwrap();
+    let (codex, _) = Program::connect("codex", "Codex", NOW).unwrap();
+    w.gate.set_programs(vec![claude, codex.clone()]);
+    w.gate.raise(Some("claude"), "web", None, Autonomy::Full, 15).unwrap();
+    let kept = w.gate.raise(Some("codex"), "web", None, Autonomy::Full, 15).unwrap();
+    // A new key for it: whoever comes in under that name next is asked as the chosen profile says.
+    let (again, _) = Program::connect("claude", "Claude", NOW).unwrap();
+    w.gate.set_programs(vec![again.clone(), codex]);
+    assert_eq!(w.gate.elevations(), [kept]);
+    assert!(w.has(Event::Control, "person: the raised profile ended: the program was disconnected"));
+    let gate = w.gate.clone();
+    let call =
+        tokio::spawn(async move { gate.call_by("tester", Some(&again), "run_command", uptime()).await });
+    let q = w.question().await;
+    assert_eq!(q.profile, Some(Autonomy::Assisted));
+    w.queue.answer(q.id, false);
+    assert!(denied(&call.await.unwrap()));
+}
+
+#[tokio::test]
+async fn where_no_profile_was_chosen_there_is_none_to_raise() {
+    let w = under(None, Mode::Ask);
+    assert!(w.gate.raise(Some("claude"), "web", None, Autonomy::Full, 15).is_err());
+    assert!(w.gate.elevations().is_empty());
+    assert!(w.said(Event::Control).iter().all(|c| !c.contains("raised")));
+}

@@ -159,9 +159,11 @@ impl Core {
         }
         // How much programs do on their own, and where (ADR 0021 R12 to R15). A profile that used AI access
         // before any of this existed keeps its rules as they counted then, without a profile and without limits,
-        // until the person chooses or the organisation decides: each setting counts once one of them set it.
+        // until the person chooses a profile: from then on everything counts as for anyone else. Before that a
+        // limit counts once the person set it themselves; what the organisation limits always counts
+        // ([`ai_policy`](Self::ai_policy)).
         let s = &self.settings;
-        let as_before = self.ai_as_before();
+        let as_before = self.ai_as_before() && s.own(AUTONOMY).is_none();
         let set = |key: &str| !as_before || s.own(key).is_some() || s.get(key).origin.is_policy();
         // What the person chose themselves, where they did: what the organisation allows is applied to it by the
         // rules, which can then say why a program gets less than was chosen.
@@ -221,6 +223,21 @@ impl Core {
                     .filter_map(|h| Handling::from_id(h))
                     .collect(),
             ),
+            // The organisation's own limits, whatever the person set and whether or not this profile has limits
+            // of its own yet.
+            limits: {
+                let most = |key: &str| {
+                    let most = s.policy().ceiling(key)?.as_int()?;
+                    Some(u32::try_from(most).unwrap_or(1).max(1))
+                };
+                Limits {
+                    window: most("ai_access.window_minutes").map(|m| Duration::from_secs(u64::from(m) * 60)),
+                    per_window: most("ai_access.max_changes_per_window"),
+                    per_minute: most("ai_access.max_changes_per_minute"),
+                    failures: most("ai_access.max_failures"),
+                    hosts: most("ai_access.max_hosts"),
+                }
+            },
             // What the organisation allows, not what the person chose: a person who turned sharing off isn't
             // told their organisation forbids it.
             sharing_allowed: s
@@ -228,30 +245,31 @@ impl Core {
                 .resolve("ai_access.share_terminals", Some(&shellglow_policy::Value::Bool(true)))
                 .value
                 .as_bool(),
-            ..AccessPolicy::default()
         }
     }
-    /// Whether this profile used AI access before there were profiles to choose from. Decided once, the first
-    /// time it is asked, and kept: then its rules count as they did (no profile, no limits, commands out of
-    /// sight) until the person chooses otherwise. Anyone else starts with the careful defaults.
+    /// Whether this profile used AI access before there were profiles to choose from: then its rules count as
+    /// they did (no profile, no limits, commands out of sight) until the person chooses a profile. Anyone else
+    /// starts with the careful defaults, and so does a profile where this couldn't be written down.
     pub fn ai_as_before(&self) -> bool {
-        if let Ok(Some(kept)) = self.store.setting::<bool>(AS_BEFORE) {
-            return kept;
+        self.store.setting::<bool>(AS_BEFORE).ok().flatten().unwrap_or(false)
+    }
+    /// Decide whether this profile used AI access before there were profiles, once, when the core starts on it:
+    /// before anything in this run can save a rule and so look like an earlier version did. Kept from then on.
+    pub(super) fn settle_ai_start(&self) -> Result<()> {
+        if self.store.setting::<bool>(AS_BEFORE)?.is_some() {
+            return Ok(());
         }
         let used = !self.grants().is_empty()
             || !self.programs().is_empty()
             || !self.standing().is_empty()
-            || self.store.setting::<i64>(TURNED_ON).ok().flatten().is_some()
+            || self.store.setting::<i64>(TURNED_ON)?.is_some()
             || self.settings.own(ENABLED).is_some();
-        if let Err(e) = self.store.set_setting(AS_BEFORE, &used) {
-            log::warn!("whether AI access was used before couldn't be saved: {e}");
-        }
         if used && self.settings.own(HANDLING).is_none() {
             // Commands stay out of sight, as they were. Written down, so the settings show it as chosen.
-            let _ =
-                self.settings.set(HANDLING, shellglow_policy::Value::Str(Handling::Background.id().into()));
+            self.settings.set(HANDLING, shellglow_policy::Value::Str(Handling::Background.id().into()))?;
         }
-        used
+        // Last: what went wrong halfway is decided anew the next time.
+        self.store.set_setting(AS_BEFORE, &used)
     }
     /// Whether the rules still count as they did before there were profiles: this profile used AI access then,
     /// and nobody has chosen a profile since.
@@ -963,6 +981,22 @@ impl Workspace for AiWorkspace {
             Ok(())
         })
     }
+    fn close_own_session<'a>(
+        &'a self,
+        session: &'a str,
+        program: Option<&'a str>,
+    ) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async move {
+            let c = self.core()?;
+            let s = c.session(session).ok_or_else(|| Error::NotFound("that session".into()))?;
+            if !s.close_as(program) {
+                return Err(Error::Denied("that terminal doesn't listen to this program any more".into()));
+            }
+            c.close_session(session);
+            c.tell(super::Event::Closed(session.into()));
+            Ok(())
+        })
+    }
     fn upload_file<'a>(
         &'a self,
         host: &'a str,
@@ -1125,6 +1159,9 @@ impl Workspace for AiWorkspace {
     ) -> BoxFuture<'a, Result<crate::model::Id>> {
         Box::pin(async move {
             let c = self.core()?;
+            // Counted and opened in one step: two calls at the same moment get the same terminal, or are counted
+            // one after the other. Nothing in here waits on a server.
+            let _one = c.ai_opening.lock().unwrap_or_else(PoisonError::into_inner);
             let own: Vec<Arc<Live>> = c
                 .sessions()
                 .into_iter()
@@ -1148,8 +1185,12 @@ impl Workspace for AiWorkspace {
             }
             let s = c.open_host(host, (80, 24))?;
             let held = Held { program: to.id.clone(), name: to.name.clone(), kind: HeldAs::Own };
-            // Held before the window hears of it, so it is shown as the program's from the start.
-            s.hand_to(held, false).map_err(not_handed)?;
+            // Held before the window hears of it, so it is shown as the program's from the start. One that
+            // can't be handed over is closed again: it was opened for the program, not for the person.
+            if let Err(e) = s.hand_to(held, false) {
+                c.close_session(&s.id);
+                return Err(not_handed(e));
+            }
             if !to.name.is_empty() {
                 s.set_title(&format!("{} \u{b7} {}", s.title(), to.name));
             }

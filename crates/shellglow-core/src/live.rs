@@ -92,6 +92,9 @@ pub enum NotHanded {
 /// How often a person typing into a held terminal is told so.
 const KEPT_EVERY: Duration = Duration::from_millis(800);
 
+/// Why a terminal with an unfinished line isn't handed to an AI program.
+const UNSENT: &str = "something typed on its line hasn't been sent; press Enter or Ctrl+C there first";
+
 /// Tells the owner of a session (by id) what happened.
 pub type Tell = Arc<dyn Fn(&str, Notice) + Send + Sync>;
 
@@ -385,18 +388,19 @@ impl Live {
     /// [`send`](Self::send), unless a secret is being asked for on the screen as it is at that moment. `None`: it
     /// is, and nothing was sent.
     pub fn send_unless_secret(&self, bytes: &[u8]) -> Option<bool> {
-        if self.read_only.load(Ordering::Relaxed) || bytes.is_empty() || self.kept_from_person() {
+        if self.read_only.load(Ordering::Relaxed) || bytes.is_empty() {
             return Some(false);
         }
         let (line, sent) = self.with(|t| {
             let line = t.cursor_text();
-            (!secret_question(&t.question_text())).then(|| (line, self.reply(bytes.to_vec())))
+            (!secret_question(&t.question_text())).then(|| (line, self.send_person(bytes.to_vec())))
         })?;
+        let Some(sent) = sent else {
+            self.tell_kept();
+            return Some(false);
+        };
         // After the screen is let go: whoever stops a recording holds these two the other way round.
         self.record(bytes, &line, false);
-        if sent {
-            self.follow_line(bytes);
-        }
         Some(sent)
     }
     /// Adds what is typed to the macro being recorded, if one is.
@@ -448,7 +452,7 @@ impl Live {
             return Some("a full-screen program is open in it");
         }
         if self.unsent.load(Ordering::Relaxed) {
-            return Some("something typed on its line hasn't been sent; press Enter or Ctrl+C there first");
+            return Some(UNSENT);
         }
         None
     }
@@ -457,7 +461,8 @@ impl Live {
     /// programs can't both get it. The turn it is held for.
     pub fn hand_to(&self, to: Held, anew: bool) -> std::result::Result<u64, NotHanded> {
         // A terminal the program opens for itself isn't looked at: nobody typed there yet.
-        let unfit = if to.kind == HeldAs::Shared { self.unfit_for_ai() } else { None };
+        let shared = to.kind == HeldAs::Shared;
+        let unfit = if shared { self.unfit_for_ai() } else { None };
         let turn = {
             let mut h = lock(&self.hands);
             match &h.held {
@@ -471,6 +476,12 @@ impl Live {
             }
             if let Some(why) = unfit {
                 return Err(NotHanded::Unfit(why));
+            }
+            // Once more, now that nobody can type in between: what a person sends is followed while the hands
+            // are held ([`send_person`](Self::send_person)), so either their typing came first and is seen here,
+            // or it comes after and is kept back.
+            if shared && self.unsent.load(Ordering::Relaxed) {
+                return Err(NotHanded::Unfit(UNSENT));
             }
             h.held = Some(to);
             h.taken = false;
@@ -501,9 +512,26 @@ impl Live {
             h.turn += 1;
             h.held.take()
         };
-        self.unsent.store(false, Ordering::Relaxed);
+        // A line the program left unfinished stays what it is: the terminal isn't shared anew until it is sent
+        // or cleared.
         (self.tell)(&self.id, Notice::Hands);
         was
+    }
+    /// Close the terminal for the program that holds it: looked at and closed in one step, so one the person
+    /// took back a moment before is not closed for them. False: it isn't that program's, and it stays open.
+    pub fn close_as(&self, program: Option<&str>) -> bool {
+        {
+            let h = lock(&self.hands);
+            let its =
+                h.held.as_ref().is_some_and(|x| x.kind != HeldAs::View && x.program.as_deref() == program);
+            if !its {
+                return false;
+            }
+            // Closed while the hands are held; the rest of closing takes locks of its own, after.
+            let _ = self.closed.send(true);
+        }
+        self.close();
+        true
     }
     /// Send what an AI program types. Only the program the terminal listens to may; checked and sent in one
     /// step, so nothing arrives after the person took it back. `None`: it isn't that program's.
@@ -514,17 +542,34 @@ impl Live {
         let h = lock(&self.hands);
         match &h.held {
             Some(held) if held.kind != HeldAs::View && held.program.as_deref() == program => {
-                Some(self.reply(bytes))
+                let last = bytes.last().copied();
+                let sent = self.reply(bytes);
+                if sent && let Some(last) = last {
+                    self.follow_line(&[last]);
+                }
+                Some(sent)
             }
             _ => None,
         }
     }
-    /// Whether what a person types is kept back because a program holds the terminal. Says so to the window,
-    /// not more often than is useful.
-    fn kept_from_person(&self) -> bool {
-        if lock(&self.hands).held.is_none() {
-            return false;
+    /// Send what a person types, unless an AI program holds the terminal: looked at and sent in one step, like
+    /// [`send_as`](Self::send_as), so nothing of theirs arrives after the terminal was handed over, and a line
+    /// they left unfinished is known before it is. `None`: a program holds it, and nothing was sent.
+    fn send_person(&self, bytes: Vec<u8>) -> Option<bool> {
+        let h = lock(&self.hands);
+        if h.held.is_some() {
+            return None;
         }
+        let last = bytes.last().copied();
+        let sent = self.reply(bytes);
+        if sent && let Some(last) = last {
+            self.follow_line(&[last]);
+        }
+        Some(sent)
+    }
+    /// Say to the window that what a person typed was kept back because a program holds the terminal, not more
+    /// often than is useful.
+    fn tell_kept(&self) {
         let tell = {
             let mut at = lock(&self.kept_at);
             let due = at.is_none_or(|t| t.elapsed() >= KEPT_EVERY);
@@ -536,9 +581,9 @@ impl Live {
         if tell {
             (self.tell)(&self.id, Notice::Kept);
         }
-        true
     }
-    /// Follow whether the person left something on the line. Enter, Ctrl-C and Ctrl-U end or clear a line.
+    /// Follow whether something was left on the line, by whoever types here. Enter, Ctrl-C and Ctrl-U end or
+    /// clear a line.
     fn follow_line(&self, bytes: &[u8]) {
         if let Some(last) = bytes.last() {
             self.unsent.store(!matches!(last, b'\r' | b'\n' | 0x03 | 0x15), Ordering::Relaxed);
@@ -548,7 +593,11 @@ impl Live {
     /// Send typed bytes. False when nothing is connected, the session only shows, or an AI program holds it
     /// (ADR 0021 R15): then nothing is sent and nothing is kept for later.
     pub fn send(&self, bytes: Vec<u8>) -> bool {
-        if self.read_only.load(Ordering::Relaxed) || bytes.is_empty() || self.kept_from_person() {
+        if self.read_only.load(Ordering::Relaxed) || bytes.is_empty() {
+            return false;
+        }
+        if lock(&self.hands).held.is_some() {
+            self.tell_kept();
             return false;
         }
         // Nothing typed into a hidden question is ever recorded.
@@ -557,11 +606,15 @@ impl Live {
         // A paste can hold its Enter, and more than one line.
         let enter = bytes.iter().any(|b| matches!(b, b'\r' | b'\n'));
         let line = if recording && enter { self.with(|t| t.cursor_text()) } else { String::new() };
-        self.record(&bytes, &line, hidden);
-        let last = bytes.last().copied();
-        let sent = self.reply(bytes);
-        if sent && let Some(last) = last {
-            self.follow_line(&[last]);
+        // Looked at once more in the step that sends: the terminal may have been handed over meanwhile. What
+        // was kept back is not recorded either.
+        let typed = if recording { bytes.clone() } else { Vec::new() };
+        let Some(sent) = self.send_person(bytes) else {
+            self.tell_kept();
+            return false;
+        };
+        if recording {
+            self.record(&typed, &line, hidden);
         }
         sent
     }
@@ -1131,6 +1184,45 @@ mod tests {
         }
     }
 
+    #[tokio::test(flavor = "multi_thread")]
+    async fn what_a_person_types_while_a_terminal_is_handed_over_is_never_joined_with_the_programs() {
+        let (l, _, mut end, job) = connected().await;
+        for round in 0..300 {
+            let start = Arc::new(std::sync::Barrier::new(2));
+            let (typing, starting) = (l.clone(), start.clone());
+            let person = std::thread::spawn(move || {
+                starting.wait();
+                typing.send(b"sudo rm -rf ./build".to_vec())
+            });
+            let (sharing, starting) = (l.clone(), start.clone());
+            let share = std::thread::spawn(move || {
+                starting.wait();
+                sharing.hand_to(program("claude", HeldAs::Shared), true)
+            });
+            let (typed, handed) = (person.join().unwrap(), share.join().unwrap());
+            let there = arrived(&mut end);
+            match handed {
+                // Handed over: nothing of the person's is on the line the program types on.
+                Ok(_) => {
+                    assert!(!typed && there.is_empty(), "round {round}: {typed} {there:?}");
+                    assert_eq!(l.send_as(Some("claude"), b"uptime\r".to_vec()), Some(true));
+                    assert_eq!(arrived(&mut end), "uptime\r");
+                    assert!(l.take_back().is_some());
+                }
+                // The person was first: their line is theirs alone, and the terminal stays theirs.
+                Err(why) => {
+                    assert!(matches!(why, NotHanded::Unfit(_)), "round {round}: {why:?}");
+                    assert!(typed && there == "sudo rm -rf ./build", "round {round}: {typed} {there:?}");
+                    assert!(l.held().is_none());
+                    assert!(l.send(vec![0x03]));
+                    assert_eq!(arrived(&mut end), "\x03");
+                }
+            }
+        }
+        l.close();
+        let _ = job.await;
+    }
+
     #[tokio::test]
     async fn a_terminal_that_is_not_fit_to_be_typed_into_is_not_shared() {
         let shared = || program("claude", HeldAs::Shared);
@@ -1172,14 +1264,43 @@ mod tests {
         l.read_only.store(false, Ordering::Relaxed);
         // Fit: shared. A terminal a program opens for itself is not looked at, nobody typed there yet.
         assert_eq!(l.hand_to(shared(), true), Ok(1));
-        // Taking it back forgets the half-typed line the program may have left: the person starts clean.
+        // A line the program left unfinished is still there once the person has the terminal back: another
+        // program's text would be added to it, so it isn't shared anew until the person ends or clears it.
         assert_eq!(l.send_as(Some("claude"), b"half".to_vec()), Some(true));
+        assert!(l.take_back().is_some());
+        assert!(l.unfit_for_ai().is_some_and(|why| why.starts_with("something typed")));
+        assert!(matches!(l.hand_to(program("codex", HeldAs::Shared), true), Err(NotHanded::Unfit(_))));
+        assert!(l.send(vec![0x03]));
+        assert_eq!(l.hand_to(program("codex", HeldAs::Shared), true), Ok(3));
+        // A line the program ended leaves nothing behind.
+        assert_eq!(l.send_as(Some("codex"), b"uptime\r".to_vec()), Some(true));
         assert!(l.take_back().is_some());
         assert_eq!(l.unfit_for_ai(), None);
         l.close();
         let _ = job.await;
         // Closed: not connected any more.
         assert_eq!(l.unfit_for_ai(), Some("it isn't connected"));
+    }
+
+    #[tokio::test]
+    async fn a_program_closes_a_terminal_only_while_it_is_its_own() {
+        let (l, _, _end, job) = connected().await;
+        // The person's, another program's, and one the person took back: none of them is closed for it.
+        assert!(!l.close_as(Some("claude")));
+        assert_eq!(l.hand_to(program("codex", HeldAs::Own), false), Ok(1));
+        assert!(!l.close_as(Some("claude")) && !l.close_as(None));
+        assert!(l.take_back().is_some());
+        assert!(!l.close_as(Some("codex")));
+        assert!(!l.is_closed());
+        // Its own: closed.
+        assert_eq!(l.hand_to(program("claude", HeldAs::Shared), true), Ok(3));
+        assert!(l.close_as(Some("claude")));
+        assert!(l.is_closed());
+        let _ = job.await;
+        // A view is nobody's to close this way.
+        let (v, _) = live();
+        v.show_for(program("claude", HeldAs::Own));
+        assert!(!v.close_as(Some("claude")) && !v.is_closed());
     }
 
     #[tokio::test]

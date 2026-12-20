@@ -256,6 +256,8 @@ impl Core {
 
     /// The view of this program's commands on this host: the one it has, or a new one in a tab of its own.
     pub(crate) fn ai_view(&self, host: &str, by: &Holder) -> Result<Arc<Live>> {
+        // Counted and opened in one step, so two commands at the same moment share a view.
+        let _one = self.ai_opening.lock().unwrap_or_else(PoisonError::into_inner);
         let mine = |s: &Arc<Live>| s.held().is_some_and(|h| h.kind == HeldAs::View && h.program == by.id);
         let views: Vec<Arc<Live>> = self.sessions().into_iter().filter(mine).collect();
         let here = views.iter().find(|s| s.host.as_deref() == Some(host) && !s.is_closed());

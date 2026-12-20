@@ -449,7 +449,9 @@ fn a_raised_profile_is_narrow_short_and_gives_nothing_the_rules_do_not() {
     assert!(p.lower("raise-web").is_none());
     // Where no profile was chosen there is nothing to raise.
     let mut p = rules(vec![grant(Scope::All, Mode::Ask)], None);
-    p.raise(raised(Some("claude"), "web", Autonomy::Full, 5)).unwrap();
+    assert!(p.raise(raised(Some("claude"), "web", Autonomy::Full, 5)).is_err());
+    assert!(p.elevations.is_empty());
+    assert_eq!(p.preview(Some(&web()), Some("claude"), NOW).elevation_minutes, None);
     assert_eq!(p.effective(Some(&web()), Some("claude"), NOW).source, Source::AsBefore);
     assert_eq!(rank(&p.decide(&run(&web()))), 1);
 }
@@ -500,6 +502,12 @@ fn an_organisation_limits_or_forbids_raising_a_profile() {
     let mut next = base();
     next.keep_raised(kept);
     assert_eq!(next.elevations.len(), 2);
+    // And for no longer than a profile may be raised now.
+    let mut next = base();
+    next.tighten(&AccessPolicy { max_elevation_minutes: Some(2), ..AccessPolicy::default() });
+    next.keep_raised(p.elevations.clone());
+    assert_eq!(next.elevations.len(), 2);
+    assert!(next.elevations.iter().all(|e| e.until - e.made_at == 120), "{:?}", next.elevations);
 
     // Forbidden altogether.
     let mut p = base();

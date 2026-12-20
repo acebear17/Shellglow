@@ -116,6 +116,15 @@ impl Approver for ApprovalQueue {
     }
 }
 
+/// Where a call should work, as the person answered, is taken away with the call when it ends before reading
+/// it: stopped at that very moment, for one.
+struct Unread<'a>(&'a dyn Approver, u64);
+impl Drop for Unread<'_> {
+    fn drop(&mut self) {
+        let _ = self.0.placed(self.1);
+    }
+}
+
 /// A call that is being worked on.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct ActiveCall {
@@ -405,18 +414,61 @@ enum Act {
     Sessions,
     Forwards,
     Snippets,
-    ReadTerminal { session: Id, lines: usize },
-    Run { host: Id, command: String, timeout: Duration },
-    Send { session: Id, text: String, shell: Shell, typed: OwnedMutexGuard<Line> },
-    ListFiles { host: Id, path: String },
-    ReadFile { host: Id, path: String, max: usize },
-    Write { host: Id, path: String, data: String },
-    Forward { id: Id, start: bool },
-    Open { host: Id },
-    Close { session: Id },
-    Upload { host: Id, local: std::path::PathBuf, remote: String },
-    Download { host: Id, remote: String, local: std::path::PathBuf },
-    Delete { host: Id, path: String },
+    ReadTerminal {
+        session: Id,
+        lines: usize,
+    },
+    Run {
+        host: Id,
+        command: String,
+        timeout: Duration,
+    },
+    Send {
+        session: Id,
+        text: String,
+        shell: Shell,
+        typed: OwnedMutexGuard<Line>,
+    },
+    ListFiles {
+        host: Id,
+        path: String,
+    },
+    ReadFile {
+        host: Id,
+        path: String,
+        max: usize,
+    },
+    Write {
+        host: Id,
+        path: String,
+        data: String,
+    },
+    Forward {
+        id: Id,
+        start: bool,
+    },
+    Open {
+        host: Id,
+    },
+    /// `own`: it was the program's own when the call was planned, so nobody was asked.
+    Close {
+        session: Id,
+        own: bool,
+    },
+    Upload {
+        host: Id,
+        local: std::path::PathBuf,
+        remote: String,
+    },
+    Download {
+        host: Id,
+        remote: String,
+        local: std::path::PathBuf,
+    },
+    Delete {
+        host: Id,
+        path: String,
+    },
 }
 
 struct Plan {
@@ -661,8 +713,21 @@ impl Gate {
             gone
         };
         // What a program held doesn't stay with one that is no longer connected, or is another now.
-        for id in gone {
-            self.workspace.let_go(Some(Some(&id)), None);
+        for id in &gone {
+            self.workspace.let_go(Some(Some(id)), None);
+        }
+        // Nor does a profile raised for it: whoever comes in under that name next starts where the rules say.
+        let ended: Vec<Elevation> = {
+            let mut p = lock(&self.permissions);
+            let (ended, kept) = std::mem::take(&mut p.elevations)
+                .into_iter()
+                .partition(|e| e.program.as_ref().is_some_and(|id| gone.contains(id)));
+            p.elevations = kept;
+            ended
+        };
+        for e in &ended {
+            let what = "the raised profile ended: the program was disconnected";
+            self.person_did(e.program.as_deref(), Some(&e.host), what);
         }
         self.stop_refused();
         self.changes.send_modify(|n| *n = n.wrapping_add(1));
@@ -850,7 +915,7 @@ impl Gate {
         Ok(was.is_some())
     }
 
-    /// A person stops what a program does on one host (by its id; None: wherever it has no host): its calls
+    /// A person stops what a program does on one host (by its id; None: everywhere): its calls
     /// there are cancelled, questions about them go away, the terminals it holds there go back to the person,
     /// and it is paused. What already runs on the server may go on there. How many calls were cancelled.
     pub fn stop_on(&self, program: Option<&str>, host: Option<&str>, named: Option<&str>) -> usize {
@@ -858,8 +923,10 @@ impl Gate {
         let paused = self.guard.pause(program, self.clock.unix());
         let calls = self.cancel_where(program, host, None);
         let terminals = self.workspace.let_go(Some(program), host);
+        // A terminal without a host has no "here": the program is stopped wherever it is.
+        let place = if host.is_some() { "here" } else { "everywhere" };
         let what =
-            format!("stopped the program here: {calls} calls cancelled, {terminals} terminals taken back");
+            format!("stopped the program {place}: {calls} calls cancelled, {terminals} terminals taken back");
         self.person_did(program, named, &what);
         if paused {
             self.workspace.pauses_changed(&self.guard.pauses());
@@ -880,7 +947,13 @@ impl Gate {
     pub fn shared(self: &Arc<Self>, to: Option<&str>, named: Option<&str>) {
         self.person_did(to, named, "shared a terminal with the program");
         let key = to.map(str::to_string);
-        let away = lock(&self.here).entry(key.clone()).or_default().open == 0;
+        let away = {
+            let mut here = lock(&self.here);
+            let h = here.entry(key.clone()).or_default();
+            // Its time to come in for this one starts now, also when a wait for it is already under way.
+            h.turn += 1;
+            h.open == 0
+        };
         if away {
             self.hand_back_later(key);
         }
@@ -1583,6 +1656,7 @@ impl Gate {
                     ));
                 }
                 call.record(Event::Asked, Some(question.why.clone()), None)?;
+                let _unread = Unread(&*self.approver, call.id);
                 let asked = self.approver.ask(question);
                 let answer = tokio::time::timeout(self.options.approval_timeout, asked).await;
                 lock(&self.pending).remove(&call.id);
@@ -1640,19 +1714,6 @@ impl Gate {
         if !self.refused(&[call.id]).is_empty() {
             return Err(call.refuse(Event::Denied, "the rules changed before the call could start"));
         }
-        if plan.share
-            && let Some(session) = &plan.session
-        {
-            // The person said yes to this: the terminal listens to the program from here on.
-            if let Err(e) = self.workspace.hand_over(session, &self.holder(program)) {
-                return Err(call.refuse(Event::Denied, &e.to_string()));
-            }
-            call.record(
-                Event::Control,
-                Some("the person shared this terminal with the program".into()),
-                None,
-            )?;
-        }
         // Counted and started in one step, so calls that come together can't pass a limit together.
         let ticket = if changes {
             let (steady, wall) = (self.clock.monotonic(), self.clock.unix());
@@ -1669,6 +1730,21 @@ impl Gate {
         } else {
             None
         };
+        if plan.share
+            && let Some(session) = &plan.session
+        {
+            // The person said yes to this: the terminal listens to the program from here on. Only now that
+            // nothing else can refuse the call, so a terminal is never handed over for a call that doesn't run.
+            // A call that ends here counts as stopped, neither way.
+            if let Err(e) = self.workspace.hand_over(session, &self.holder(program)) {
+                return Err(call.refuse(Event::Denied, &e.to_string()));
+            }
+            call.record(
+                Event::Control,
+                Some("the person shared this terminal with the program".into()),
+                None,
+            )?;
+        }
         let result = self.act(tool, program, plan.act, place).await.map(|v| self.clean_value(v));
         if let Some(ticket) = ticket {
             // A call that couldn't be carried out went wrong. A command that ran and said so itself did not.
@@ -2036,15 +2112,16 @@ impl Gate {
                 let a: SessionArgs = read(args)?;
                 let host = self.session(tool, &a.session, program).await?;
                 let text = "close the session".to_string();
-                let must_ask = match self.workspace.control(&a.session) {
+                let (must_ask, own) = match self.workspace.control(&a.session) {
                     Control::Program { id } if id.as_deref() != program => {
                         return Err(Error::Denied(OTHERS.into()));
                     }
-                    Control::Person { .. } => Some(THEIR_TERMINAL),
-                    _ => None,
+                    Control::Program { .. } => (None, true),
+                    Control::Person { .. } => (Some(THEIR_TERMINAL), false),
+                    Control::Untracked => (None, false),
                 };
                 let session = a.session.clone();
-                let act = Act::Close { session: a.session };
+                let act = Act::Close { session: a.session, own };
                 let mut plan = Plan::new(self.session_request(tool, &host, program), act)
                     .about(&host, text.clone(), text)
                     .on(&session);
@@ -2243,8 +2320,13 @@ impl Gate {
                 w.used_by(&session, &named());
                 Ok(json!({ "session": session }))
             }
-            Act::Close { session } => {
-                w.close_session(&session).await?;
+            Act::Close { session, own } => {
+                if own {
+                    // Nobody was asked because it was the program's: closed only while it still is.
+                    w.close_own_session(&session, program).await?;
+                } else {
+                    w.close_session(&session).await?;
+                }
                 Ok(json!({ "closed": true }))
             }
             Act::Upload { host, local, remote } => {

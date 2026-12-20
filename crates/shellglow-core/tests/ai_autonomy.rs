@@ -356,21 +356,70 @@ async fn a_profile_that_used_ai_access_before_keeps_its_rules_until_the_person_c
     }
     assert!(w.core.approvals.pending().is_empty() && w.views().is_empty());
     assert_eq!(w.core.gate().unwrap().reading(Some("claude")).used, 0);
-    // Choosing a profile is what ends it, and only for what was chosen: no limit appears by itself.
+    // A limit the person sets themselves counts from then on, and only that one.
+    w.set("ai_access.max_failures", Value::Int(2));
+    let p = w.core.gate().unwrap().permissions();
+    assert_eq!((p.autonomy, p.limits), (None, Limits { failures: Some(2), ..Limits::NONE }));
+    w.core.reset_setting("ai_access.max_failures").unwrap();
+    // Choosing a profile is what ends it: from then on this profile is like any other, limits and all.
     w.word(AUTONOMY, "assisted");
     assert!(w.core.ai_as_before() && !w.core.ai_profile_unchosen());
     let p = w.core.gate().unwrap().permissions();
-    assert_eq!((p.autonomy, p.limits), (Some(Autonomy::Assisted), Limits::NONE));
+    assert_eq!(p.autonomy, Some(Autonomy::Assisted));
+    assert_eq!(
+        p.limits,
+        Limits {
+            window: Some(Duration::from_secs(15 * 60)),
+            per_window: Some(50),
+            per_minute: Some(20),
+            failures: Some(3),
+            hosts: Some(1),
+        }
+    );
     let job = w.start_run(&claude, "uptime");
     let q = w.question().await;
     assert!(w.core.approvals.answer(q.id, false));
     assert!(job.await.unwrap().is_err());
-    w.set("ai_access.max_failures", Value::Int(2));
-    assert_eq!(w.core.gate().unwrap().permissions().limits.failures, Some(2));
     // Taking the choice back is as before again.
     w.core.reset_setting(AUTONOMY).unwrap();
     assert!(w.core.ai_profile_unchosen());
+    assert_eq!(w.core.gate().unwrap().permissions().limits, Limits::NONE);
     w.run(&claude, "uptime").await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_the_organisation_limits_counts_for_a_profile_that_used_ai_access_before_too() {
+    // Written down at what the defaults are, to make them binding: no stricter than a new profile has anyway.
+    let org = Org(
+        Layer::MachineManaged,
+        vec![
+            ("ai_access.max_hosts", RawValue::Dword(1)),
+            ("ai_access.max_changes_per_window", RawValue::Dword(50)),
+        ],
+    );
+    let w = world_with(Policy::load(&org), |store| {
+        let rule = json!([{"id": "g1", "scope": {"kind": "all"}, "tools": ["run_command"], "mode": "allow"}]);
+        store.set_setting("ai.grants", &rule).unwrap();
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
+        store.set_setting("ai.turned_on", &i64::try_from(now).unwrap()).unwrap();
+        store.set_setting("ai_access.enabled", &true).unwrap();
+        store.set_setting("ai_access.max_mode", &"allow").unwrap();
+    })
+    .await;
+    assert!(w.core.ai_as_before() && w.core.ai_profile_unchosen());
+    let p = w.core.gate().unwrap().permissions();
+    // Nothing of the person's own yet, and still held to what the organisation says.
+    assert_eq!((p.autonomy, p.limits), (None, Limits::NONE));
+    let counted = Limits { per_window: Some(50), hosts: Some(1), ..Limits::NONE };
+    assert_eq!(p.limits(), counted);
+    assert_eq!(w.core.ai_preview(Some(&w.host), None).unwrap().limits, counted);
+    // A looser limit of the person's own changes nothing about it.
+    w.set("ai_access.max_changes_per_window", Value::Int(50));
+    assert_eq!(w.core.gate().unwrap().permissions().limits().per_window, Some(50));
+    // And it is counted: the program's changes use the window up.
+    let claude = w.program("claude", "Claude");
+    w.run(&claude, "uptime").await.unwrap();
+    assert_eq!(w.core.gate().unwrap().reading(Some("claude")).used, 1);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -520,9 +569,30 @@ async fn a_program_gets_a_terminal_of_its_own_and_the_person_can_take_it_over() 
     tokio::time::sleep(Duration::from_millis(200)).await;
     assert!(!text(&own).contains("late"), "nothing arrives after the person took it");
     assert!(!text(&own).contains("from-the-person"), "and what was kept from them is never sent later");
-    // The program gets a new one of its own, never the one that was taken.
-    let next = w.call(&claude, "open_session", json!({"host": w.host})).await.unwrap();
+    // Nor does it close it without the person: that is asked about now, like any terminal of theirs.
+    let job = w.start(&claude, "close_session", json!({"session": id}));
+    let q = w.question().await;
+    assert_eq!(q.why, "it is a terminal the person opened");
+    assert!(w.core.approvals.answer(q.id, false));
+    assert!(job.await.unwrap().is_err());
+    assert!(w.core.session(&id).is_some());
+    // The program gets a new one of its own, never the one that was taken. Asked for twice at the same moment,
+    // it is still one; and its own it closes itself.
+    let (one, two) = (
+        w.start(&claude, "open_session", json!({"host": w.host})),
+        w.start(&claude, "open_session", json!({"host": w.host})),
+    );
+    let next = one.await.unwrap().unwrap();
+    assert_eq!(session_of(&two.await.unwrap().unwrap()), session_of(&next));
     assert_ne!(session_of(&next), id);
+    let own_now = |core: &Core| {
+        let its = |s: &Arc<Live>| s.held().is_some_and(|h| h.kind == HeldAs::Own);
+        core.sessions().iter().filter(|s| its(s)).count()
+    };
+    assert_eq!(own_now(&w.core), 1);
+    w.call(&claude, "close_session", json!({"session": session_of(&next)})).await.unwrap();
+    assert!(w.core.session(&session_of(&next)).is_none());
+    assert_eq!(own_now(&w.core), 0);
     let record = w.record();
     assert!(record.iter().any(|e| e.event == Audited::Control && e.client == "person"), "{record:?}");
     assert!(!format!("{record:?}").contains("typed-after"));

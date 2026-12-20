@@ -240,6 +240,21 @@ impl Policy {
             .collect()
     }
 
+    /// The most managed policy leaves open for a setting that can only be made stricter, if it sets one: what
+    /// the person's own choice is held to, whatever they chose and whether or not they chose. `None`: managed
+    /// policy says nothing about it, or the setting is not one that tightens.
+    #[must_use]
+    pub fn ceiling(&self, key: &str) -> Option<Value> {
+        let setting = Schema::embedded().setting(key)?;
+        if setting.tighten == Tighten::None {
+            return None;
+        }
+        self.set(key, true)
+            .into_iter()
+            .map(|(_, limit)| limit.clone())
+            .reduce(|one, other| stricter(setting, &one, &other))
+    }
+
     /// What the organisation recommends for a setting it leaves to the person, if anything: what the setting
     /// goes back to when the person's own choice is taken away.
     #[must_use]
