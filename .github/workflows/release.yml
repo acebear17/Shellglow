@@ -158,7 +158,8 @@ jobs:
       - name: The release is complete
         run: |
           stage=signed
-          [ -f dist/SHA256SUMS.sig ] || stage=listed
+          # Only a trial run may go without the signature; a release tag always needs it.
+          [ "$GITHUB_EVENT_NAME" = push ] || [ -f dist/SHA256SUMS.sig ] || stage=listed
           python3 source/scripts/release/assets.py check --version "$VERSION" --dir dist --stage "$stage" ${{ env.OLD_NAMES == 'true' && '--transitional' || '' }}
   # The release the app's updater reads. Only for a release tag: a trial run stops after the check above.
   publish:
