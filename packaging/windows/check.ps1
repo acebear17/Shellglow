@@ -86,8 +86,10 @@ function Test-Starts([string] $Exe) {
 
 # What is installed is exactly one copy of `Scope` ("user", "machine" or "none"), of `Version` when given: its
 # files, the policy templates where Group Policy expects them, its Start menu shortcut, its mark in the registry and
-# one entry in Add or Remove Programs; and nothing of the other scope.
-function Assert-Installed([string] $Scope, [string] $Version) {
+# one entry in Add or Remove Programs; and nothing of the other scope. `-Legacy`: put there by one of 0.3.1's
+# installers, which had no script worker and no mark yet, so only the program, its shortcut and its entry are looked
+# for.
+function Assert-Installed([string] $Scope, [string] $Version, [switch] $Legacy) {
     $places = @{
         user = @{ Folder = $userFolder; Menu = $userMenu; Mark = 'HKCU:\Software\Shellglow\Installed' }
         machine = @{ Folder = $machineFolder; Menu = $machineMenu; Mark = 'HKLM:\SOFTWARE\Shellglow\Installed' }
@@ -96,11 +98,12 @@ function Assert-Installed([string] $Scope, [string] $Version) {
         $p = $places[$s]
         $entries = Get-Entries $s
         if ($s -eq $Scope) {
-            foreach ($file in 'shellglow.exe', 'shellglow-mcp.exe', 'shellglow-script-worker.exe', 'LICENSE', 'fonts\OFL.txt', 'policy\shellglow.admx', 'policy\en-US\shellglow.adml') {
+            $files = if ($Legacy) { @('shellglow.exe') } else { @('shellglow.exe', 'shellglow-mcp.exe', 'shellglow-script-worker.exe', 'LICENSE', 'fonts\OFL.txt', 'policy\shellglow.admx', 'policy\en-US\shellglow.adml') }
+            foreach ($file in $files) {
                 if (-not (Test-Path -LiteralPath (Join-Path $p.Folder $file))) { throw "$Scope copy: not installed: $file in $($p.Folder)" }
             }
             if (-not (Test-Path -LiteralPath $p.Menu)) { throw "$Scope copy: no Start menu shortcut at $($p.Menu)" }
-            if ((Get-ItemProperty -Path $p.Mark -ErrorAction SilentlyContinue).App -ne 1) { throw "$Scope copy: no mark at $($p.Mark)" }
+            if (-not $Legacy -and (Get-ItemProperty -Path $p.Mark -ErrorAction SilentlyContinue).App -ne 1) { throw "$Scope copy: no mark at $($p.Mark)" }
             if ($entries.Count -ne 1) { throw "$Scope copy: $($entries.Count) entries in Add or Remove Programs: $($entries.DisplayVersion -join ', ')" }
             if ($Version -and $entries[0].DisplayVersion -ne $Version) { throw "$Scope copy: version $($entries[0].DisplayVersion), not $Version" }
         } else {
@@ -235,7 +238,7 @@ $newerVersion = if ($newer -eq $msi) { $Version } else { $nextVersion }
 # For one person: Shellglow 0.3.1 updates itself with the file of the release named -<arch>-user.msi, and runs it with
 # /passive /norestart and nothing else. The release keeps that name for this installer for a while (ADR 0068).
 Invoke-Msi @('/i', "`"$legacyUser`"", '/qn') -Name legacy-user
-Assert-Installed 'user' '0.3.1'
+Assert-Installed 'user' '0.3.1' -Legacy
 $transitional = Join-Path $logs "Shellglow-$newerVersion-$Arch-user.msi"
 Copy-Item -LiteralPath $newer -Destination $transitional -Force
 Invoke-Msi @('/i', "`"$transitional`"", '/passive', '/norestart') -Name legacy-user-update
@@ -252,6 +255,7 @@ $managed = 'HKLM:\SOFTWARE\Policies\Shellglow'
 New-Item -Path $managed -Force | Out-Null
 New-ItemProperty -Path $managed -Name 'ui.theme' -Value 'dark' -PropertyType String -Force | Out-Null
 Invoke-Msi @('/i', "`"$legacyMachine`"", '/qn') -Name legacy-machine
+Assert-Installed 'machine' '0.3.1' -Legacy
 Invoke-Msi @('/i', "`"$newer`"", '/qn') -Expect 1603 -Name beside-legacy-machine
 Assert-Logged 'already installed for everyone on this computer'
 if (-not (Test-Path (Join-Path $machineFolder 'shellglow.exe'))) { throw 'the refused install changed the copy for everyone' }
