@@ -18,9 +18,7 @@ param(
     # Shellglow-0.3.1-<arch>-user.msi, as published.
     [Parameter(Mandatory)] [string] $Legacy,
     # This installer built with a later version (build.ps1 -Version), to upgrade to and downgrade from.
-    [Parameter(Mandatory)] [string] $Next,
-    # What the programs say with --version: the release's own, unless they were built for another.
-    [string] $ProgramVersion = $Version
+    [Parameter(Mandatory)] [string] $Next
 )
 $ErrorActionPreference = 'Stop'
 $msi = (Resolve-Path (Join-Path $Dist "Shellglow-$Version-$Arch.msi")).Path
@@ -67,7 +65,7 @@ function Test-Starts([string] $Exe) {
     $file = Join-Path $logs 'version.txt'
     $p = Start-Process -FilePath $Exe -ArgumentList '--version' -RedirectStandardOutput $file -Wait -PassThru -NoNewWindow
     $out = Get-Content -Raw -LiteralPath $file
-    if ($p.ExitCode -ne 0 -or "$out" -notmatch [regex]::Escape(($ProgramVersion -split '-')[0])) {
+    if ($p.ExitCode -ne 0 -or "$out" -notmatch [regex]::Escape(($Version -split '-')[0])) {
         throw "$Exe --version said '$out'"
     }
     # --version exits before loading the window system. Render a real window too, with made-up

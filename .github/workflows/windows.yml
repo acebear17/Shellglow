@@ -39,8 +39,6 @@ jobs:
     defaults: { run: { shell: pwsh } }
     env:
       ARCH: ${{ matrix.arch }}
-      # TEMPORARY, while the installer is being built: the programs of the last release, not this build's.
-      PAYLOAD: release
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
@@ -59,7 +57,6 @@ jobs:
           "next=$($v.Major).$($v.Minor).$($v.Build + 1)" | Out-File -Append -Encoding utf8 $env:GITHUB_OUTPUT
       # rustup installs the Rust that rust-toolchain.toml pins; the ARM image may not have rustup itself.
       - name: Rust
-        if: env.PAYLOAD != 'release'
         run: |
           if (-not (Get-Command rustup -ErrorAction SilentlyContinue)) {
             $target = if ($env:ARCH -eq 'arm64') { 'aarch64-pc-windows-msvc' } else { 'x86_64-pc-windows-msvc' }
@@ -76,7 +73,7 @@ jobs:
           }
       # ring is built with Clang on Windows on ARM; LLVM's own installer, checked against its SHA-256.
       - name: Clang
-        if: matrix.arch == 'arm64' && env.PAYLOAD != 'release'
+        if: matrix.arch == 'arm64'
         run: |
           if (-not (Get-Command clang -ErrorAction SilentlyContinue)) {
             $msi = "$env:RUNNER_TEMP\llvm.msi"
@@ -91,24 +88,13 @@ jobs:
       # ci.yml, which runs them on Windows for every change to the code. Tests launch Git's POSIX utilities on
       # Windows, just as the regular CI job does. The program and its own tests are each built alone first: compiled
       # side by side, the window's crate may not fit in the machine's memory (see ci.yml).
-      - if: github.event_name != 'pull_request' && env.PAYLOAD != 'release'
+      - if: github.event_name != 'pull_request'
         run: |
           cargo test --locked --workspace --test i18n --no-run
           cargo test --locked --workspace --bin shellglow --no-run
           cargo test --locked --workspace
         shell: bash
       - run: cargo build --locked --release
-        if: env.PAYLOAD != 'release'
-      # TEMPORARY: the last release's programs, with the script worker it didn't have yet stood in by the program.
-      - name: Programs of the last release
-        if: env.PAYLOAD == 'release'
-        env: { GH_TOKEN: "${{ github.token }}" }
-        run: |
-          gh release download v0.3.1 --repo $env:GITHUB_REPOSITORY --pattern "Shellglow-0.3.1-windows-$env:ARCH.zip" --dir payload
-          Expand-Archive payload\*.zip -DestinationPath payload
-          New-Item -ItemType Directory -Force target\release | Out-Null
-          Copy-Item payload\Shellglow\shellglow.exe, payload\Shellglow\shellglow-mcp.exe target\release\
-          Copy-Item payload\Shellglow\shellglow.exe target\release\shellglow-script-worker.exe
       - run: dotnet tool restore
         working-directory: packaging/windows
       - run: ./packaging/windows/build.ps1 -Arch $env:ARCH
@@ -135,9 +121,8 @@ jobs:
       - name: Install, upgrade, repair and remove
         timeout-minutes: 60
         run: |
-          $programs = if ($env:PAYLOAD -eq 'release') { '0.3.1' } else { '${{ steps.version.outputs.version }}' }
           ./packaging/windows/check.ps1 -Version '${{ steps.version.outputs.version }}' -Arch $env:ARCH -Legacy legacy `
-            -Next "$env:RUNNER_TEMP\next\Shellglow-${{ steps.version.outputs.next }}-$env:ARCH.msi" -ProgramVersion $programs
+            -Next "$env:RUNNER_TEMP\next\Shellglow-${{ steps.version.outputs.next }}-$env:ARCH.msi"
       - name: What the installers were doing
         if: failure()
         run: |
@@ -150,7 +135,7 @@ jobs:
       # What is inside, as for the other systems: one file per crate, which release.yml gathers into one archive
       # with theirs.
       - name: Software bill of materials
-        if: github.event_name != 'pull_request' && env.PAYLOAD != 'release'
+        if: github.event_name != 'pull_request'
         run: |
           cargo install --locked cargo-cyclonedx@0.5.10
           cargo cyclonedx --format json
