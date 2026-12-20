@@ -811,11 +811,15 @@ mod tests {
         std::io::BufReader::new(ran.stdout.take().unwrap()).read_line(&mut line).unwrap();
         let pid: u32 = line.trim().parse().unwrap();
         assert!(ran.wait().unwrap().success());
+        // Ended, whether or not anything has collected it yet: in a container nothing may (a zombie, state Z).
+        let stat = || std::fs::read_to_string(format!("/proc/{pid}/stat")).ok();
+        let ended =
+            |stat: &str| stat.rsplit_once(')').is_some_and(|(_, rest)| rest.trim_start().starts_with('Z'));
         let gone = (0..50).any(|_| {
             std::thread::sleep(std::time::Duration::from_millis(100));
-            !Path::new(&format!("/proc/{pid}")).exists()
+            stat().is_none_or(|s| ended(&s))
         });
-        assert!(gone, "{pid} outlived the program that started it");
+        assert!(gone, "{pid} outlived the program that started it: {:?}", stat());
         // A program that isn't a group's leader: nothing is watched, and its exit code comes through.
         let ran = Command::new(HOST_SHELL)
             .args(["-c", &format!("{WATCHED}{RUN}"), "shellglow-host", HOST_SHELL, "-c", "exit 7"])
