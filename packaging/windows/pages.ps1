@@ -130,10 +130,12 @@ function Assert-Scope([string] $Chosen, [bool] $Open) {
     $end = (Get-Date).AddSeconds(10)
     while ($true) {
         $states = @{ user = [Pages]::State($msiexec.Id, $scopePage, $me); machine = [Pages]::State($msiexec.Id, $scopePage, $everyone) }
-        $chosen = ($states[$Chosen] -band 1) -eq 1 -and ($states[$(if ($Chosen -eq 'user') { 'machine' } else { 'user' })] -band 1) -eq 0
-        $open = ($states.user -band 2) -eq 2 -and ($states.machine -band 2) -eq 2
-        $closed = ($states.user -band 2) -eq 0 -and ($states.machine -band 2) -eq 0
-        if ($chosen -and (($Open -and $open) -or (-not $Open -and $closed))) { break }
+        # Names unlike the parameters': PowerShell's names ignore case, so $chosen would be $Chosen.
+        $other = if ($Chosen -eq 'user') { 'machine' } else { 'user' }
+        $isChosen = ($states[$Chosen] -band 1) -eq 1 -and ($states[$other] -band 1) -eq 0
+        $bothOpen = ($states.user -band 2) -eq 2 -and ($states.machine -band 2) -eq 2
+        $bothClosed = ($states.user -band 2) -eq 0 -and ($states.machine -band 2) -eq 0
+        if ($isChosen -and (($Open -and $bothOpen) -or (-not $Open -and $bothClosed))) { break }
         if ((Get-Date) -gt $end) { throw "the scope page should show '$Chosen' chosen and $(if ($Open) { 'open' } else { 'locked' }); states $($states | ConvertTo-Json -Compress); shown: $(Get-Shown)" }
         Start-Sleep -Milliseconds 200
     }
