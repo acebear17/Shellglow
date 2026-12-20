@@ -2,6 +2,7 @@
 //! The engine: one object the window and the AI server both talk to.
 
 mod ai;
+mod ai_view;
 mod assist;
 pub mod batch;
 mod desktop;
@@ -1375,7 +1376,8 @@ impl Core {
 
     /// The reopenable part of a terminal. Arbitrary programs and transient connections have none.
     pub fn saved_terminal(&self, id: &str) -> Option<crate::workspace::SavedPane> {
-        let live = self.session(id)?;
+        // A view of an AI program's commands is no terminal: there is nothing of it to open again.
+        let live = self.session(id).filter(|l| !l.is_view())?;
         let host = live.host.as_deref().filter(|h| self.workspace_host(h).is_some()).map(str::to_owned);
         let shell = live.shell_choice.get().cloned();
         (host.is_some() || shell.is_some()).then(|| crate::workspace::SavedPane {
@@ -1449,8 +1451,8 @@ impl Core {
     /// Connect again, in the same tab.
     pub fn reconnect(&self, id: &str) -> Result<()> {
         let s = self.session(id).ok_or_else(|| Error::NotFound("that session".into()))?;
-        // Asked twice in a row: one is enough.
-        if !matches!(s.state(), State::Ended(_) | State::Retrying(_)) {
+        // Asked twice in a row: one is enough. A view of an AI program's commands never connects.
+        if !matches!(s.state(), State::Ended(_) | State::Retrying(_)) || s.is_view() {
             return Ok(());
         }
         let host =

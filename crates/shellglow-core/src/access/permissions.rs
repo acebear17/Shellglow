@@ -2,8 +2,11 @@
 //! What an assistant may do. Everything is off until a person allows it, a "no" always beats a "yes", and
 //! company policy can only take permissions away.
 
+use super::autonomy::{Autonomy, Effective, Elevation, Outlook, Source};
 use super::command::{self, Analysis, Part, Shell};
+use super::guard::Limits;
 use super::paths;
+use super::place::{Handling, Remembered};
 use super::programs::{KEYLESS, WEB};
 use crate::model::Id;
 use crate::{Error, Result};
@@ -196,6 +199,11 @@ pub struct Grant {
     /// When not empty, the grant is only for these AI programs (their ids). A call from a program Shellglow
     /// can't tell apart is covered only by grants for every program.
     pub programs: Vec<String>,
+    /// The most a program does on its own wherever this rule reaches (ADR 0021 R12). None: the rule sets no
+    /// limit of its own. Like a refusal, it holds for everything the rule covers, however specific another rule
+    /// is, and after the rule expires.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub autonomy: Option<Autonomy>,
 }
 
 impl Grant {
@@ -312,6 +320,18 @@ pub struct AccessPolicy {
     /// The programs that may use AI access, by id; `other` stands for a program without a key. Assistants on the
     /// web are left to `web_allowed`.
     pub allowed_programs: Option<BTreeSet<String>>,
+    /// The most a program does on its own (ADR 0021 R12).
+    pub max_autonomy: Option<Autonomy>,
+    /// `false`: a person can't raise a profile for a while. `true` changes nothing.
+    pub elevation_allowed: Option<bool>,
+    /// The longest a profile may be raised for.
+    pub max_elevation_minutes: Option<u32>,
+    /// Limits on what a program does on its own (ADR 0021 R13); each can only be made stricter.
+    pub limits: Limits,
+    /// Where a program may work (ADR 0021 R14); policy can only remove some.
+    pub allowed_places: Option<BTreeSet<Handling>>,
+    /// `false`: no terminal a person opened is shared with a program. `true` changes nothing.
+    pub sharing_allowed: Option<bool>,
 }
 
 /// Every limit policy has set so far. Never saved, so it can't be edited away: it is applied on each start.
@@ -328,6 +348,12 @@ struct Ceiling {
     hosts: Vec<BTreeSet<String>>,
     denied: Vec<Regex>,
     minutes: Option<u32>,
+    autonomy: Option<Autonomy>,
+    no_elevation: bool,
+    elevation_minutes: Option<u32>,
+    limits: Limits,
+    places: Option<BTreeSet<Handling>>,
+    no_sharing: bool,
 }
 
 /// One command a person allowed for good when they were asked about it: on one host, with one tool, from one
@@ -428,8 +454,53 @@ pub struct PermissionSet {
     /// settings, so never saved here.
     #[serde(skip)]
     pub local_folders: Vec<std::path::PathBuf>,
+    /// The profile the person chose (ADR 0021 R12). None: they never chose one, so the rules count as they did
+    /// before profiles existed. From the settings, so never saved here.
+    #[serde(skip)]
+    pub autonomy: Option<Autonomy>,
+    /// Profiles raised for a while; never saved, so quitting ends them.
+    #[serde(skip)]
+    pub elevations: Vec<Elevation>,
+    /// The person's own limits on what a program does on its own (ADR 0021 R13). From the settings.
+    #[serde(skip)]
+    pub limits: Limits,
+    /// Where the person wants programs to work (ADR 0021 R14). From the settings.
+    #[serde(skip)]
+    pub handling: Handling,
+    /// What the person said to do for one program on one host, when asked where it should work. Saved apart.
+    #[serde(skip)]
+    pub places: Vec<Remembered>,
+    /// Whether the person lets terminals they opened be shared with a program at all. From the settings.
+    #[serde(skip)]
+    pub sharing: bool,
     #[serde(skip)]
     ceiling: Ceiling,
+}
+
+/// The longest a profile is raised for when policy names no limit, in minutes.
+pub const MAX_ELEVATION_MINUTES: u32 = 60;
+
+/// What a program may do on a host as the rules stand, for showing before something is changed. Made by asking
+/// the rules themselves ([`PermissionSet::outlook`]), tool by tool: what a call says can still get it asked
+/// about or refused, and nothing is allowed where this says it isn't.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Preview {
+    pub effective: Effective,
+    /// Tools it uses without anyone being asked.
+    pub alone: Vec<Tool>,
+    /// Tools a person is asked about once in each session.
+    pub asks_once: Vec<Tool>,
+    /// Tools a person is asked about every time.
+    pub asks: Vec<Tool>,
+    /// Tools it doesn't have.
+    pub refused: Vec<Tool>,
+    pub limits: Limits,
+    /// Where its commands run. None: the organisation allows no way.
+    pub handling: Option<Handling>,
+    /// Whether a terminal the person opened can be shared with it.
+    pub sharing: bool,
+    /// The longest its profile may be raised for, in minutes. None: it may not be raised.
+    pub elevation_minutes: Option<u32>,
 }
 
 const OFF: &str = "AI access is off";
@@ -583,7 +654,192 @@ impl PermissionSet {
         if let Some(m) = policy.max_session_minutes {
             c.minutes = Some(c.minutes.map_or(m, |old| old.min(m)));
         }
+        if let Some(a) = policy.max_autonomy {
+            c.autonomy = Some(c.autonomy.map_or(a, |old| old.min(a)));
+        }
+        c.no_elevation |= policy.elevation_allowed == Some(false);
+        if let Some(m) = policy.max_elevation_minutes {
+            c.elevation_minutes = Some(c.elevation_minutes.map_or(m, |old| old.min(m)));
+        }
+        c.limits = c.limits.stricter(policy.limits);
+        if let Some(p) = &policy.allowed_places {
+            c.places =
+                Some(c.places.take().map_or_else(|| p.clone(), |old| old.intersection(p).copied().collect()));
+        }
+        c.no_sharing |= policy.sharing_allowed == Some(false);
+        // What was raised before can't stay above what is allowed now.
+        let (most, off) = (c.autonomy, c.no_elevation);
+        self.elevations.retain(|e| !off && most.is_none_or(|m| e.level <= m));
         problems
+    }
+
+    /// The profile that counts for this program on this host, and what set it: the person's choice, held lower
+    /// by any rule that reaches the host and program, raised for a while if the person did that, and never past
+    /// what the organisation allows.
+    pub fn effective(&self, host: Option<&HostScope>, program: Option<&str>, now: i64) -> Effective {
+        let chosen = self.autonomy;
+        let mut level = chosen;
+        let mut source = if chosen.is_some() { Source::Chosen } else { Source::AsBefore };
+        let reaches = |g: &Grant| match &g.scope {
+            Scope::All => true,
+            Scope::Host(id) => host.is_some_and(|h| h.id == *id),
+            Scope::Group(id) => host.is_some_and(|h| h.groups.contains(id)),
+        };
+        for g in self.grants.iter().filter(|g| g.covers(program) && reaches(g)) {
+            if let Some(cap) = g.autonomy
+                && level.is_none_or(|l| cap < l)
+            {
+                level = Some(cap);
+                source = Source::Rule(g.id.clone());
+            }
+        }
+        let mut until = None;
+        let raised = host.and_then(|h| {
+            self.elevations.iter().filter(|e| e.fits(program, &h.id, now)).max_by_key(|e| e.level)
+        });
+        if let Some(e) = raised
+            && level.is_some_and(|l| e.level > l)
+        {
+            level = Some(e.level);
+            source = Source::Raised(e.id.clone());
+            until = Some(e.until);
+        }
+        if let Some(most) = self.ceiling.autonomy
+            && level.is_none_or(|l| most < l)
+        {
+            level = Some(most);
+            source = Source::Organisation;
+            until = None;
+        }
+        Effective { level, source, chosen, until }
+    }
+
+    /// The most the organisation lets a program do on its own, when it says.
+    pub fn max_autonomy(&self) -> Option<Autonomy> {
+        self.ceiling.autonomy
+    }
+
+    /// The longest a profile may be raised for, in minutes. None: the organisation doesn't allow raising one.
+    pub fn elevation_minutes(&self) -> Option<u32> {
+        let most =
+            self.ceiling.elevation_minutes.map_or(MAX_ELEVATION_MINUTES, |m| m.min(MAX_ELEVATION_MINUTES));
+        (!self.ceiling.no_elevation && most > 0).then_some(most)
+    }
+
+    /// Raise the profile for one program on one host for a while. Only ever up to what the organisation allows,
+    /// only for as long as it allows, and only on a saved host. It gives nothing the rules don't: they are asked
+    /// the same way, under another profile.
+    pub fn raise(&mut self, e: Elevation) -> Result<()> {
+        let Some(most) = self.elevation_minutes() else {
+            return Err(Error::Denied("your organisation doesn't allow raising a profile".into()));
+        };
+        if e.host.is_empty() || e.until <= e.made_at {
+            return Err(Error::Invalid("a profile is raised on one saved host, for a while".into()));
+        }
+        if e.until - e.made_at > i64::from(most).saturating_mul(60) {
+            return Err(Error::Invalid(format!("a profile can be raised for {most} minutes at most")));
+        }
+        if self.ceiling.autonomy.is_some_and(|m| e.level > m) {
+            return Err(Error::Denied("your organisation doesn't allow that profile".into()));
+        }
+        // One at a time for a program on a host: the new one takes the old one's place.
+        self.elevations.retain(|old| !(old.program == e.program && old.host == e.host));
+        self.elevations.push(e);
+        Ok(())
+    }
+
+    /// Take over the profiles raised under the rules before these, as far as these still allow them.
+    pub fn keep_raised(&mut self, raised: Vec<Elevation>) {
+        let (most, off) = (self.ceiling.autonomy, self.ceiling.no_elevation);
+        self.elevations = raised.into_iter().filter(|e| !off && most.is_none_or(|m| e.level <= m)).collect();
+    }
+
+    /// Take back a raised profile, if it is there.
+    pub fn lower(&mut self, id: &str) -> Option<Elevation> {
+        let at = self.elevations.iter().position(|e| e.id == id)?;
+        Some(self.elevations.remove(at))
+    }
+
+    /// Take out the raised profiles whose time is over, and hand them back.
+    pub fn ended_elevations(&mut self, now: i64) -> Vec<Elevation> {
+        let (live, over) = std::mem::take(&mut self.elevations).into_iter().partition(|e| e.live(now));
+        self.elevations = live;
+        over
+    }
+
+    /// The limits that count: the person's, and the organisation's where those are stricter.
+    pub fn limits(&self) -> Limits {
+        self.limits.stricter(self.ceiling.limits)
+    }
+
+    /// Whether the organisation lets programs work this way.
+    pub fn place_allowed(&self, place: Handling) -> bool {
+        self.ceiling.places.as_ref().is_none_or(|p| p.contains(&place))
+    }
+
+    /// Where programs work: the person's choice, or, when the organisation doesn't allow that one, the most
+    /// visible way it does allow. None: it allows none, so nothing that needs a place can run.
+    pub fn handling(&self) -> Option<Handling> {
+        if self.place_allowed(self.handling) {
+            return Some(self.handling);
+        }
+        [Handling::Dedicated, Handling::Ask, Handling::Background]
+            .into_iter()
+            .find(|h| self.place_allowed(*h))
+    }
+
+    /// What the person said to do for this program on this host, if they did and it is still allowed.
+    pub fn remembered(&self, program: Option<&str>, host: &str) -> Option<Handling> {
+        self.places
+            .iter()
+            .find(|r| r.program.as_deref() == program && r.host == host)
+            .map(|r| r.place)
+            .filter(|p| *p != Handling::Ask && self.place_allowed(*p))
+    }
+
+    /// Keep what the person said to do for this program on this host. Only a choice that can be kept: never a
+    /// terminal of theirs, and never "ask".
+    pub fn remember_place(&mut self, program: Option<&str>, host: &str, place: Handling) -> bool {
+        if place == Handling::Ask || host.is_empty() {
+            return false;
+        }
+        self.places.retain(|r| !(r.program.as_deref() == program && r.host == host));
+        self.places.push(Remembered { program: program.map(str::to_string), host: host.into(), place });
+        true
+    }
+
+    /// What a program may do on a host as the rules stand right now.
+    pub fn preview(&self, host: Option<&HostScope>, program: Option<&str>, now: i64) -> Preview {
+        let mut v = Preview {
+            effective: self.effective(host, program, now),
+            alone: Vec::new(),
+            asks_once: Vec::new(),
+            asks: Vec::new(),
+            refused: Vec::new(),
+            limits: self.limits(),
+            handling: self.handling(),
+            sharing: self.may_share(),
+            elevation_minutes: self.elevation_minutes(),
+        };
+        for tool in Tool::ALL {
+            match self.outlook(tool, host, program, now) {
+                Outlook::Alone => v.alone.push(tool),
+                Outlook::AsksOnce => v.asks_once.push(tool),
+                Outlook::Asks => v.asks.push(tool),
+                Outlook::Refused => v.refused.push(tool),
+            }
+        }
+        v
+    }
+
+    /// Whether a terminal the person opened may be shared with a program at all.
+    pub fn may_share(&self) -> bool {
+        self.sharing && !self.ceiling.no_sharing
+    }
+
+    /// Whether the organisation forbids sharing, whatever the person chose.
+    pub fn sharing_forbidden(&self) -> bool {
+        self.ceiling.no_sharing
     }
 
     /// Why nothing at all is allowed right now, if so.
@@ -761,21 +1017,77 @@ impl PermissionSet {
             let best = chosen.map(|g| self.capped(g.mode)).max().unwrap_or_default();
             return if best >= Mode::Read { decision } else { deny(NOT_SHARED) };
         }
+        // The profile is one more limit on the mode (ADR 0021 R12): it never gives what a rule doesn't, and
+        // under Assisted no earlier yes answers a question.
+        let profile = self.effective(r.host.as_ref(), r.program.as_deref(), r.now);
         // A command allowed for good only answers the question the mode would ask; it allows nothing else.
-        let stands = self.standing.iter().any(|s| s.fits(r));
-        let once = self.once.iter().any(|o| o.fits(r));
+        let stands = profile.reuses_a_yes() && self.standing.iter().any(|s| s.fits(r));
+        let once = profile.reuses_a_yes() && self.once.iter().any(|o| o.fits(r));
         for g in chosen {
-            let mode = self.capped(g.mode);
+            let own = self.capped(g.mode);
+            let mode = own.min(profile.most());
             // Never past what policy allows: a company that caps it at asking keeps asking, and a mode capped
             // below asking once is never lifted by an earlier yes.
             let asks = matches!(mode, Mode::Ask | Mode::AskOnce);
             let lifted = (asks && stands && self.capped(Mode::Allow) == Mode::Allow)
                 || (mode == Mode::AskOnce && once);
-            let mode = if lifted { Mode::Allow } else { mode };
-            decision = decision.strictest(by_mode(mode, r.tool));
+            let by = match (lifted, profile.level) {
+                (true, _) => by_mode(Mode::Allow, r.tool),
+                // Said in the profile's words when the profile, not the rule, is why it is asked.
+                (false, Some(level)) if mode < own && !r.tool.only_reads() => by_profile(level),
+                (false, _) => by_mode(mode, r.tool),
+            };
+            decision = decision.strictest(by);
             decision = decision.strictest(allow_lists(g, r, analysis.as_ref(), path.as_deref()));
         }
         decision
+    }
+
+    /// What a tool comes to for this program on this host before anything about a single call is looked at: the
+    /// same rules [`PermissionSet::decide`] goes by, without the command or path. A call can still be asked about
+    /// or refused for what it says; it is never allowed where this says it isn't.
+    pub fn outlook(&self, tool: Tool, host: Option<&HostScope>, program: Option<&str>, now: i64) -> Outlook {
+        if self.closed_for(program, now).is_some()
+            || !self.policy_allows_tool(tool)
+            || !self.policy_allows_host(host)
+        {
+            return Outlook::Refused;
+        }
+        let rank = |g: &Grant| -> Option<usize> {
+            match &g.scope {
+                Scope::All => Some(0),
+                Scope::Host(id) => host.filter(|h| h.id == *id).map(|h| h.groups.len() + 1),
+                Scope::Group(id) => {
+                    let h = host?;
+                    h.groups.iter().position(|g| g == id).map(|i| h.groups.len() - i)
+                }
+            }
+        };
+        let matching: Vec<(usize, &Grant)> = self
+            .grants
+            .iter()
+            .filter(|g| g.tools.contains(&tool) && g.covers(program))
+            .filter_map(|g| rank(g).map(|n| (n, g)))
+            .collect();
+        if matching.iter().any(|(_, g)| g.mode == Mode::Off) {
+            return Outlook::Refused;
+        }
+        let live: Vec<(usize, &Grant)> = matching.into_iter().filter(|(_, g)| g.live(now)).collect();
+        let Some(top) = live.iter().map(|(n, _)| *n).max() else { return Outlook::Refused };
+        let own = live.iter().any(|(n, g)| *n == top && !g.programs.is_empty());
+        let most = self.effective(host, program, now).most();
+        let mode = live
+            .iter()
+            .filter(|(n, g)| *n == top && (!own || !g.programs.is_empty()))
+            .map(|(_, g)| self.capped(g.mode).min(most))
+            .min()
+            .unwrap_or_default();
+        match (mode, tool.only_reads()) {
+            (Mode::Off, _) | (Mode::Read, false) => Outlook::Refused,
+            (Mode::Ask, false) => Outlook::Asks,
+            (Mode::AskOnce, false) => Outlook::AsksOnce,
+            _ => Outlook::Alone,
+        }
     }
 
     fn built_in(&self, r: &Request, a: Option<&Analysis>, path: Option<&str>) -> Decision {
@@ -847,6 +1159,15 @@ impl PermissionSet {
             d = d.strictest(ask(why));
         }
         d
+    }
+}
+
+/// Why a change is asked about when the profile, not the rule that shares it, is what asks.
+fn by_profile(level: Autonomy) -> Decision {
+    match level {
+        Autonomy::Assisted => ask("under Assisted, every change is asked about"),
+        Autonomy::Semi => ask("under Semi-autonomous, a change is asked about once in each session"),
+        Autonomy::Full => Decision::Allow,
     }
 }
 

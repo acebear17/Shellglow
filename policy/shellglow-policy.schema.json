@@ -104,6 +104,20 @@
       "title": "AI tools allowed",
       "type": "array"
     },
+    "ai_access.autonomy": {
+      "default": "assisted",
+      "description": "Assisted: you review and approve actions before the AI makes changes. Semi-autonomous: the AI can perform approved routine actions independently and asks before anything outside those permissions. Fully autonomous: the AI can act independently within your permissions and configured safety limits.",
+      "enum": [
+        "assisted",
+        "semi",
+        "full"
+      ],
+      "examples": [
+        "semi"
+      ],
+      "title": "How much AI programs do on their own",
+      "type": "string"
+    },
     "ai_access.denied_commands": {
       "default": [],
       "description": "Commands AI tools may never run. * matches any text.",
@@ -120,6 +134,26 @@
       },
       "title": "Commands AI may never run",
       "type": "array"
+    },
+    "ai_access.elevation_allowed": {
+      "default": true,
+      "description": "Lets people give one AI program a higher profile on one host for some minutes. It never goes past 'How much AI programs do on their own'.",
+      "examples": [
+        true
+      ],
+      "title": "Allow raising a profile for a while",
+      "type": "boolean"
+    },
+    "ai_access.elevation_minutes": {
+      "default": 15,
+      "description": "The longest one AI program can be given a higher profile on one host. It ends by itself.",
+      "examples": [
+        15
+      ],
+      "maximum": 60,
+      "minimum": 5,
+      "title": "Raise a profile for at most (minutes)",
+      "type": "integer"
     },
     "ai_access.enabled": {
       "default": false,
@@ -145,6 +179,50 @@
       },
       "title": "Folders on this computer AI may send from and fetch to",
       "type": "array"
+    },
+    "ai_access.max_changes_per_minute": {
+      "default": 20,
+      "description": "More than this are refused until the minute is over.",
+      "examples": [
+        20
+      ],
+      "maximum": 600,
+      "minimum": 1,
+      "title": "Changes an AI program may make in a minute",
+      "type": "integer"
+    },
+    "ai_access.max_changes_per_window": {
+      "default": 50,
+      "description": "Only changes you weren't asked about count; looking never does. At the limit it is paused until you let it go on.",
+      "examples": [
+        50
+      ],
+      "maximum": 100000,
+      "minimum": 1,
+      "title": "Changes an AI program may make in that time",
+      "type": "integer"
+    },
+    "ai_access.max_failures": {
+      "default": 3,
+      "description": "A change that couldn't be carried out counts. A command that ran and reported an error doesn't.",
+      "examples": [
+        3
+      ],
+      "maximum": 100,
+      "minimum": 1,
+      "title": "Failed changes in a row before an AI program is paused",
+      "type": "integer"
+    },
+    "ai_access.max_hosts": {
+      "default": 1,
+      "description": "While it changes something on this many hosts, changes on another are refused.",
+      "examples": [
+        1
+      ],
+      "maximum": 64,
+      "minimum": 1,
+      "title": "Hosts an AI program may change at once",
+      "type": "integer"
     },
     "ai_access.max_mode": {
       "default": "ask",
@@ -173,6 +251,39 @@
       "title": "Turn AI access off after (minutes)",
       "type": "integer"
     },
+    "ai_access.session_handling_allowed": {
+      "default": [
+        "background",
+        "dedicated",
+        "ask"
+      ],
+      "description": "The ways of working people can choose from under 'Where AI programs work'.",
+      "examples": [
+        [
+          "background",
+          "dedicated"
+        ]
+      ],
+      "items": {
+        "enum": [
+          "background",
+          "dedicated",
+          "ask"
+        ],
+        "type": "string"
+      },
+      "title": "Ways AI programs may work",
+      "type": "array"
+    },
+    "ai_access.share_terminals": {
+      "default": true,
+      "description": "You share a terminal from its tab menu and confirm it each time. Off: AI programs type only into terminals they opened.",
+      "examples": [
+        true
+      ],
+      "title": "Let me share my terminals with AI programs",
+      "type": "boolean"
+    },
     "ai_access.web_allowed": {
       "default": false,
       "description": "Lets assistants you use in a web browser connect through a tunnel you open. Off until you turn it on. Each still needs your rules and your answers.",
@@ -181,6 +292,17 @@
       ],
       "title": "Allow assistants on the web",
       "type": "boolean"
+    },
+    "ai_access.window_minutes": {
+      "default": 15,
+      "description": "Counted from its first change you weren't asked about. Then it is paused until you let it go on.",
+      "examples": [
+        15
+      ],
+      "maximum": 1440,
+      "minimum": 1,
+      "title": "Time an AI program may work on its own (minutes)",
+      "type": "integer"
     },
     "ai_assist.accept_key": {
       "default": "right",
@@ -384,6 +506,56 @@
       ],
       "title": "Shortcut that turns AI Assist on or off",
       "type": "string"
+    },
+    "ai_terminals.activity_marks": {
+      "default": true,
+      "description": "A mark on the tab while it does something. Who a terminal listens to is always shown.",
+      "examples": [
+        true
+      ],
+      "title": "Show when an AI program is working",
+      "type": "boolean"
+    },
+    "ai_terminals.focus_new": {
+      "default": false,
+      "description": "Off: it opens in a tab beside yours and you stay where you are.",
+      "examples": [
+        true
+      ],
+      "title": "Switch to a new AI terminal when it opens",
+      "type": "boolean"
+    },
+    "ai_terminals.handling": {
+      "default": "dedicated",
+      "description": "Background: run authorized operations without opening additional terminal tabs. Dedicated terminal: open a separate terminal so you can watch the AI work and take over at any time. Ask me: choose whether the AI should open a new terminal, use a selected session or work in the background.",
+      "enum": [
+        "background",
+        "dedicated",
+        "ask"
+      ],
+      "examples": [
+        "ask"
+      ],
+      "title": "Where AI programs work",
+      "type": "string"
+    },
+    "ai_terminals.keep_open": {
+      "default": true,
+      "description": "Off: a view of an AI program's commands closes a few minutes after the last one ended. Terminals are never closed for you.",
+      "examples": [
+        true
+      ],
+      "title": "Keep AI views open afterwards",
+      "type": "boolean"
+    },
+    "ai_terminals.reuse": {
+      "default": true,
+      "description": "An AI program keeps one tab for each host instead of opening a new one every time.",
+      "examples": [
+        true
+      ],
+      "title": "Use the same AI terminal again",
+      "type": "boolean"
     },
     "ai_web.port": {
       "default": 47821,

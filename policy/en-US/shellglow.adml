@@ -1363,6 +1363,131 @@ Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 It can only make the user&apos;s own choice stricter.</string>
       <string id="ai_access_enabled">Allow AI access</string>
+      <string id="ai_access_autonomy_help">Assisted: you review and approve actions before the AI makes changes. Semi-autonomous: the AI can perform approved routine actions independently and asks before anything outside those permissions. Fully autonomous: the AI can act independently within your permissions and configured safety limits.
+
+A profile never gives an AI program more than the rules do: it only decides how often a person is asked. As a policy this is the highest profile people can use, also when they raise one for a while.
+
+Default: assisted
+Allowed: assisted, semi, full
+Example: semi (Semi-autonomous)
+
+It can only make the user&apos;s own choice stricter.</string>
+      <string id="ai_access_autonomy">How much AI programs do on their own</string>
+      <string id="ai_terminals_handling_help">Background: run authorized operations without opening additional terminal tabs. Dedicated terminal: open a separate terminal so you can watch the AI work and take over at any time. Ask me: choose whether the AI should open a new terminal, use a selected session or work in the background.
+
+Default: dedicated
+Allowed: background, dedicated, ask
+Example: ask (Ask me)
+
+When set, users cannot change it.</string>
+      <string id="ai_terminals_handling">Where AI programs work</string>
+      <string id="ai_access_session_handling_allowed_help">The ways of working people can choose from under &apos;Where AI programs work&apos;.
+
+Leave out background to require that every command an AI program runs is shown. Leave only dedicated to require a tab of its own for each program. When the way a person chose isn&apos;t listed, the most visible listed way is used.
+
+Default: background, dedicated, ask
+Allowed, each written exactly as shown before the = sign:
+background = Background
+dedicated = Dedicated terminal
+ask = Ask me
+Enter each entry on its own line. Example:
+background
+dedicated
+
+If any entry is misspelt, in the wrong case or not one of the allowed values, Shellglow ignores this whole policy, not only that entry. The policy then has no effect: what it was meant to limit is not limited by it. Other policies and the user&apos;s own choice still apply, and Shellglow still starts. To check, open Settings, About, Policies in Shellglow: the policy is listed there as Ignored, with the reason.
+
+It can only make the user&apos;s own choice stricter.</string>
+      <string id="ai_access_session_handling_allowed">Ways AI programs may work</string>
+      <string id="ai_terminals_focus_new_help">Off: it opens in a tab beside yours and you stay where you are.
+
+Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
+
+When set, users cannot change it.</string>
+      <string id="ai_terminals_focus_new">Switch to a new AI terminal when it opens</string>
+      <string id="ai_terminals_reuse_help">An AI program keeps one tab for each host instead of opening a new one every time.
+
+Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
+
+When set, users cannot change it.</string>
+      <string id="ai_terminals_reuse">Use the same AI terminal again</string>
+      <string id="ai_terminals_keep_open_help">Off: a view of an AI program&apos;s commands closes a few minutes after the last one ended. Terminals are never closed for you.
+
+Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
+
+When set, users cannot change it.</string>
+      <string id="ai_terminals_keep_open">Keep AI views open afterwards</string>
+      <string id="ai_terminals_activity_marks_help">A mark on the tab while it does something. Who a terminal listens to is always shown.
+
+Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
+
+When set, users cannot change it.</string>
+      <string id="ai_terminals_activity_marks">Show when an AI program is working</string>
+      <string id="ai_access_share_terminals_help">You share a terminal from its tab menu and confirm it each time. Off: AI programs type only into terminals they opened.
+
+Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
+
+It can only make the user&apos;s own choice stricter.</string>
+      <string id="ai_access_share_terminals">Let me share my terminals with AI programs</string>
+      <string id="ai_access_window_minutes_help">Counted from its first change you weren&apos;t asked about. Then it is paused until you let it go on.
+
+Default: 15
+Allowed: 1 to 1440
+Example: 15
+
+It can only make the user&apos;s own choice stricter.</string>
+      <string id="ai_access_window_minutes">Time an AI program may work on its own (minutes)</string>
+      <string id="ai_access_max_changes_per_window_help">Only changes you weren&apos;t asked about count; looking never does. At the limit it is paused until you let it go on.
+
+Default: 50
+Allowed: 1 to 100000
+Example: 50
+
+It can only make the user&apos;s own choice stricter.</string>
+      <string id="ai_access_max_changes_per_window">Changes an AI program may make in that time</string>
+      <string id="ai_access_max_changes_per_minute_help">More than this are refused until the minute is over.
+
+Default: 20
+Allowed: 1 to 600
+Example: 20
+
+It can only make the user&apos;s own choice stricter.</string>
+      <string id="ai_access_max_changes_per_minute">Changes an AI program may make in a minute</string>
+      <string id="ai_access_max_failures_help">A change that couldn&apos;t be carried out counts. A command that ran and reported an error doesn&apos;t.
+
+Default: 3
+Allowed: 1 to 100
+Example: 3
+
+It can only make the user&apos;s own choice stricter.</string>
+      <string id="ai_access_max_failures">Failed changes in a row before an AI program is paused</string>
+      <string id="ai_access_max_hosts_help">While it changes something on this many hosts, changes on another are refused.
+
+Default: 1
+Allowed: 1 to 64
+Example: 1
+
+It can only make the user&apos;s own choice stricter.</string>
+      <string id="ai_access_max_hosts">Hosts an AI program may change at once</string>
+      <string id="ai_access_elevation_allowed_help">Lets people give one AI program a higher profile on one host for some minutes. It never goes past &apos;How much AI programs do on their own&apos;.
+
+Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
+
+It can only make the user&apos;s own choice stricter.</string>
+      <string id="ai_access_elevation_allowed">Allow raising a profile for a while</string>
+      <string id="ai_access_elevation_minutes_help">The longest one AI program can be given a higher profile on one host. It ends by itself.
+
+Default: 15
+Allowed: 5 to 60
+Example: 15
+
+It can only make the user&apos;s own choice stricter.</string>
+      <string id="ai_access_elevation_minutes">Raise a profile for at most (minutes)</string>
       <string id="ai_access_max_mode_help">The most an AI tool may ever be given.
 
 Default: ask
@@ -3092,6 +3217,131 @@ Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 It only makes the starting value stricter: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ai_access_enabled_recommended">Allow AI access</string>
+      <string id="ai_access_autonomy_recommended_help">Assisted: you review and approve actions before the AI makes changes. Semi-autonomous: the AI can perform approved routine actions independently and asks before anything outside those permissions. Fully autonomous: the AI can act independently within your permissions and configured safety limits.
+
+A profile never gives an AI program more than the rules do: it only decides how often a person is asked. As a policy this is the highest profile people can use, also when they raise one for a while.
+
+Default: assisted
+Allowed: assisted, semi, full
+Example: semi (Semi-autonomous)
+
+It only makes the starting value stricter: the user&apos;s own choice and managed policy outrank it.</string>
+      <string id="ai_access_autonomy_recommended">How much AI programs do on their own</string>
+      <string id="ai_terminals_handling_recommended_help">Background: run authorized operations without opening additional terminal tabs. Dedicated terminal: open a separate terminal so you can watch the AI work and take over at any time. Ask me: choose whether the AI should open a new terminal, use a selected session or work in the background.
+
+Default: dedicated
+Allowed: background, dedicated, ask
+Example: ask (Ask me)
+
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
+      <string id="ai_terminals_handling_recommended">Where AI programs work</string>
+      <string id="ai_access_session_handling_allowed_recommended_help">The ways of working people can choose from under &apos;Where AI programs work&apos;.
+
+Leave out background to require that every command an AI program runs is shown. Leave only dedicated to require a tab of its own for each program. When the way a person chose isn&apos;t listed, the most visible listed way is used.
+
+Default: background, dedicated, ask
+Allowed, each written exactly as shown before the = sign:
+background = Background
+dedicated = Dedicated terminal
+ask = Ask me
+Enter each entry on its own line. Example:
+background
+dedicated
+
+If any entry is misspelt, in the wrong case or not one of the allowed values, Shellglow ignores this whole policy, not only that entry. The policy then has no effect: what it was meant to limit is not limited by it. Other policies and the user&apos;s own choice still apply, and Shellglow still starts. To check, open Settings, About, Policies in Shellglow: the policy is listed there as Ignored, with the reason.
+
+It only makes the starting value stricter: the user&apos;s own choice and managed policy outrank it.</string>
+      <string id="ai_access_session_handling_allowed_recommended">Ways AI programs may work</string>
+      <string id="ai_terminals_focus_new_recommended_help">Off: it opens in a tab beside yours and you stay where you are.
+
+Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
+
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
+      <string id="ai_terminals_focus_new_recommended">Switch to a new AI terminal when it opens</string>
+      <string id="ai_terminals_reuse_recommended_help">An AI program keeps one tab for each host instead of opening a new one every time.
+
+Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
+
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
+      <string id="ai_terminals_reuse_recommended">Use the same AI terminal again</string>
+      <string id="ai_terminals_keep_open_recommended_help">Off: a view of an AI program&apos;s commands closes a few minutes after the last one ended. Terminals are never closed for you.
+
+Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
+
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
+      <string id="ai_terminals_keep_open_recommended">Keep AI views open afterwards</string>
+      <string id="ai_terminals_activity_marks_recommended_help">A mark on the tab while it does something. Who a terminal listens to is always shown.
+
+Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
+
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
+      <string id="ai_terminals_activity_marks_recommended">Show when an AI program is working</string>
+      <string id="ai_access_share_terminals_recommended_help">You share a terminal from its tab menu and confirm it each time. Off: AI programs type only into terminals they opened.
+
+Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
+
+It only makes the starting value stricter: the user&apos;s own choice and managed policy outrank it.</string>
+      <string id="ai_access_share_terminals_recommended">Let me share my terminals with AI programs</string>
+      <string id="ai_access_window_minutes_recommended_help">Counted from its first change you weren&apos;t asked about. Then it is paused until you let it go on.
+
+Default: 15
+Allowed: 1 to 1440
+Example: 15
+
+It only makes the starting value stricter: the user&apos;s own choice and managed policy outrank it.</string>
+      <string id="ai_access_window_minutes_recommended">Time an AI program may work on its own (minutes)</string>
+      <string id="ai_access_max_changes_per_window_recommended_help">Only changes you weren&apos;t asked about count; looking never does. At the limit it is paused until you let it go on.
+
+Default: 50
+Allowed: 1 to 100000
+Example: 50
+
+It only makes the starting value stricter: the user&apos;s own choice and managed policy outrank it.</string>
+      <string id="ai_access_max_changes_per_window_recommended">Changes an AI program may make in that time</string>
+      <string id="ai_access_max_changes_per_minute_recommended_help">More than this are refused until the minute is over.
+
+Default: 20
+Allowed: 1 to 600
+Example: 20
+
+It only makes the starting value stricter: the user&apos;s own choice and managed policy outrank it.</string>
+      <string id="ai_access_max_changes_per_minute_recommended">Changes an AI program may make in a minute</string>
+      <string id="ai_access_max_failures_recommended_help">A change that couldn&apos;t be carried out counts. A command that ran and reported an error doesn&apos;t.
+
+Default: 3
+Allowed: 1 to 100
+Example: 3
+
+It only makes the starting value stricter: the user&apos;s own choice and managed policy outrank it.</string>
+      <string id="ai_access_max_failures_recommended">Failed changes in a row before an AI program is paused</string>
+      <string id="ai_access_max_hosts_recommended_help">While it changes something on this many hosts, changes on another are refused.
+
+Default: 1
+Allowed: 1 to 64
+Example: 1
+
+It only makes the starting value stricter: the user&apos;s own choice and managed policy outrank it.</string>
+      <string id="ai_access_max_hosts_recommended">Hosts an AI program may change at once</string>
+      <string id="ai_access_elevation_allowed_recommended_help">Lets people give one AI program a higher profile on one host for some minutes. It never goes past &apos;How much AI programs do on their own&apos;.
+
+Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
+
+It only makes the starting value stricter: the user&apos;s own choice and managed policy outrank it.</string>
+      <string id="ai_access_elevation_allowed_recommended">Allow raising a profile for a while</string>
+      <string id="ai_access_elevation_minutes_recommended_help">The longest one AI program can be given a higher profile on one host. It ends by itself.
+
+Default: 15
+Allowed: 5 to 60
+Example: 15
+
+It only makes the starting value stricter: the user&apos;s own choice and managed policy outrank it.</string>
+      <string id="ai_access_elevation_minutes_recommended">Raise a profile for at most (minutes)</string>
       <string id="ai_access_max_mode_recommended_help">The most an AI tool may ever be given.
 
 Default: ask
@@ -3579,6 +3829,12 @@ It only chooses the starting value: the user&apos;s own choice and managed polic
       <string id="vault_save_passwords_item0">ask</string>
       <string id="vault_save_passwords_item1">always</string>
       <string id="vault_save_passwords_item2">never</string>
+      <string id="ai_access_autonomy_item0">assisted</string>
+      <string id="ai_access_autonomy_item1">semi</string>
+      <string id="ai_access_autonomy_item2">full</string>
+      <string id="ai_terminals_handling_item0">background</string>
+      <string id="ai_terminals_handling_item1">dedicated</string>
+      <string id="ai_terminals_handling_item2">ask</string>
       <string id="ai_access_max_mode_item0">off</string>
       <string id="ai_access_max_mode_item1">read</string>
       <string id="ai_access_max_mode_item2">ask</string>
@@ -3953,6 +4209,40 @@ It only chooses the starting value: the user&apos;s own choice and managed polic
       <presentation id="hosts_hide_offline" />
       <presentation id="hosts_hide_grouped" />
       <presentation id="ai_access_enabled" />
+      <presentation id="ai_access_autonomy">
+        <dropdownList refId="ai_access_autonomy_value" noSort="true" defaultItem="0">How much AI programs do on their own:</dropdownList>
+      </presentation>
+      <presentation id="ai_terminals_handling">
+        <dropdownList refId="ai_terminals_handling_value" noSort="true" defaultItem="1">Where AI programs work:</dropdownList>
+      </presentation>
+      <presentation id="ai_access_session_handling_allowed">
+        <text>Ways AI programs may work, one on each line:</text>
+        <multiTextBox refId="ai_access_session_handling_allowed_value" defaultHeight="8" />
+      </presentation>
+      <presentation id="ai_terminals_focus_new" />
+      <presentation id="ai_terminals_reuse" />
+      <presentation id="ai_terminals_keep_open" />
+      <presentation id="ai_terminals_activity_marks" />
+      <presentation id="ai_access_share_terminals" />
+      <presentation id="ai_access_window_minutes">
+        <decimalTextBox refId="ai_access_window_minutes_value" defaultValue="15">Time an AI program may work on its own (minutes):</decimalTextBox>
+      </presentation>
+      <presentation id="ai_access_max_changes_per_window">
+        <decimalTextBox refId="ai_access_max_changes_per_window_value" defaultValue="50">Changes an AI program may make in that time:</decimalTextBox>
+      </presentation>
+      <presentation id="ai_access_max_changes_per_minute">
+        <decimalTextBox refId="ai_access_max_changes_per_minute_value" defaultValue="20">Changes an AI program may make in a minute:</decimalTextBox>
+      </presentation>
+      <presentation id="ai_access_max_failures">
+        <decimalTextBox refId="ai_access_max_failures_value" defaultValue="3">Failed changes in a row before an AI program is paused:</decimalTextBox>
+      </presentation>
+      <presentation id="ai_access_max_hosts">
+        <decimalTextBox refId="ai_access_max_hosts_value" defaultValue="1">Hosts an AI program may change at once:</decimalTextBox>
+      </presentation>
+      <presentation id="ai_access_elevation_allowed" />
+      <presentation id="ai_access_elevation_minutes">
+        <decimalTextBox refId="ai_access_elevation_minutes_value" defaultValue="15">Raise a profile for at most (minutes):</decimalTextBox>
+      </presentation>
       <presentation id="ai_access_max_mode">
         <dropdownList refId="ai_access_max_mode_value" noSort="true" defaultItem="2">Highest AI permission:</dropdownList>
       </presentation>
@@ -4475,6 +4765,40 @@ It only chooses the starting value: the user&apos;s own choice and managed polic
       <presentation id="hosts_hide_offline_recommended" />
       <presentation id="hosts_hide_grouped_recommended" />
       <presentation id="ai_access_enabled_recommended" />
+      <presentation id="ai_access_autonomy_recommended">
+        <dropdownList refId="ai_access_autonomy_recommended_value" noSort="true" defaultItem="0">How much AI programs do on their own:</dropdownList>
+      </presentation>
+      <presentation id="ai_terminals_handling_recommended">
+        <dropdownList refId="ai_terminals_handling_recommended_value" noSort="true" defaultItem="1">Where AI programs work:</dropdownList>
+      </presentation>
+      <presentation id="ai_access_session_handling_allowed_recommended">
+        <text>Ways AI programs may work, one on each line:</text>
+        <multiTextBox refId="ai_access_session_handling_allowed_recommended_value" defaultHeight="8" />
+      </presentation>
+      <presentation id="ai_terminals_focus_new_recommended" />
+      <presentation id="ai_terminals_reuse_recommended" />
+      <presentation id="ai_terminals_keep_open_recommended" />
+      <presentation id="ai_terminals_activity_marks_recommended" />
+      <presentation id="ai_access_share_terminals_recommended" />
+      <presentation id="ai_access_window_minutes_recommended">
+        <decimalTextBox refId="ai_access_window_minutes_recommended_value" defaultValue="15">Time an AI program may work on its own (minutes):</decimalTextBox>
+      </presentation>
+      <presentation id="ai_access_max_changes_per_window_recommended">
+        <decimalTextBox refId="ai_access_max_changes_per_window_recommended_value" defaultValue="50">Changes an AI program may make in that time:</decimalTextBox>
+      </presentation>
+      <presentation id="ai_access_max_changes_per_minute_recommended">
+        <decimalTextBox refId="ai_access_max_changes_per_minute_recommended_value" defaultValue="20">Changes an AI program may make in a minute:</decimalTextBox>
+      </presentation>
+      <presentation id="ai_access_max_failures_recommended">
+        <decimalTextBox refId="ai_access_max_failures_recommended_value" defaultValue="3">Failed changes in a row before an AI program is paused:</decimalTextBox>
+      </presentation>
+      <presentation id="ai_access_max_hosts_recommended">
+        <decimalTextBox refId="ai_access_max_hosts_recommended_value" defaultValue="1">Hosts an AI program may change at once:</decimalTextBox>
+      </presentation>
+      <presentation id="ai_access_elevation_allowed_recommended" />
+      <presentation id="ai_access_elevation_minutes_recommended">
+        <decimalTextBox refId="ai_access_elevation_minutes_recommended_value" defaultValue="15">Raise a profile for at most (minutes):</decimalTextBox>
+      </presentation>
       <presentation id="ai_access_max_mode_recommended">
         <dropdownList refId="ai_access_max_mode_recommended_value" noSort="true" defaultItem="2">Highest AI permission:</dropdownList>
       </presentation>

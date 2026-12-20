@@ -1,0 +1,323 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! The view of what an AI program's commands print (ADR 0021 R14). A command an AI program runs goes over a
+//! channel of its own, apart from every terminal, and comes back as text and an exit code. Where the person
+//! wants to watch, that same output is also shown here as it arrives. It is not a shell: nothing can be typed
+//! there, the command isn't run a second time for it, and nothing is shown that the server didn't send, apart
+//! from the lines Shellglow adds about each command, which look unlike a prompt on purpose.
+
+use super::Core;
+use crate::access::Holder;
+use crate::live::{Held, HeldAs, Live, State};
+use crate::words::{fill, say};
+use crate::{Error, Result};
+use std::sync::atomic::Ordering;
+use std::sync::{Arc, Mutex, PoisonError, Weak};
+use std::time::Duration;
+
+/// The most views one program has open at once: past that, one it has is used again.
+const MOST_VIEWS: usize = 8;
+/// The size a view starts with, until the window gives it its own.
+const SIZE: (usize, usize) = (100, 30);
+/// How long after its last command a view closes, where the person doesn't want them kept.
+const IDLE: Duration = Duration::from_secs(5 * 60);
+
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+enum At {
+    #[default]
+    Text,
+    /// After the escape character.
+    Escape,
+    /// In a sequence that starts with `ESC [`.
+    Control,
+    /// In such a sequence that is too long to be a colour: left out up to its end.
+    Skipped,
+    /// In a string (a title, a clipboard request and the like), which is left out whole.
+    String,
+    /// In such a string, after an escape character that may end it.
+    StringEscape,
+    /// After the byte that starts a two-byte control character.
+    High,
+}
+
+/// Makes what a command printed safe to show in a view. A command run this way has no terminal, so it has no
+/// business moving the cursor, setting a title or asking for the clipboard: only text and colours are let
+/// through. Lines end the way a terminal needs. Pieces can be cut anywhere; what is unfinished is kept for the
+/// next one.
+#[derive(Default)]
+pub(crate) struct Plain {
+    at: At,
+    /// The sequence being read, to be let through whole or not at all.
+    kept: Vec<u8>,
+    /// Whether the last byte let through was a carriage return.
+    returned: bool,
+}
+
+/// The longest colour sequence that is let through.
+const MOST_KEPT: usize = 64;
+
+impl Plain {
+    pub(crate) fn pass(&mut self, raw: &[u8]) -> Vec<u8> {
+        let mut out = Vec::with_capacity(raw.len() + 8);
+        for &b in raw {
+            match self.at {
+                At::Text => self.text(b, &mut out),
+                At::Escape => match b {
+                    b'[' => {
+                        self.kept.clear();
+                        self.at = At::Control;
+                    }
+                    b']' | b'P' | b'X' | b'^' | b'_' => self.at = At::String,
+                    _ => self.at = At::Text,
+                },
+                At::Control => match b {
+                    0x20..=0x3f if self.kept.len() < MOST_KEPT => self.kept.push(b),
+                    0x20..=0x3f => self.at = At::Skipped,
+                    b'm' if self.kept.iter().all(|k| k.is_ascii_digit() || matches!(k, b';' | b':')) => {
+                        out.extend_from_slice(b"\x1b[");
+                        out.append(&mut self.kept);
+                        out.push(b'm');
+                        self.at = At::Text;
+                    }
+                    0x40..=0x7e => self.at = At::Text,
+                    // Not part of such a sequence: it is over, and this byte is looked at anew.
+                    _ => {
+                        self.at = At::Text;
+                        self.text(b, &mut out);
+                    }
+                },
+                At::Skipped => match b {
+                    0x20..=0x3f => {}
+                    0x40..=0x7e => self.at = At::Text,
+                    _ => {
+                        self.at = At::Text;
+                        self.text(b, &mut out);
+                    }
+                },
+                At::String => match b {
+                    0x07 => self.at = At::Text,
+                    0x1b => self.at = At::StringEscape,
+                    _ => {}
+                },
+                At::StringEscape => {
+                    self.at = match b {
+                        b'\\' => At::Text,
+                        0x1b => At::StringEscape,
+                        _ => At::String,
+                    }
+                }
+                At::High => {
+                    self.at = At::Text;
+                    // Control characters above the plain ones are left out; anything else is a letter.
+                    if !(0x80..=0x9f).contains(&b) {
+                        out.push(0xc2);
+                        self.text(b, &mut out);
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    fn text(&mut self, b: u8, out: &mut Vec<u8>) {
+        match b {
+            0x1b => self.at = At::Escape,
+            0xc2 => self.at = At::High,
+            b'\n' => {
+                if !self.returned {
+                    out.push(b'\r');
+                }
+                out.push(b'\n');
+                self.returned = false;
+            }
+            b'\r' | b'\t' => {
+                out.push(b);
+                self.returned = b == b'\r';
+            }
+            0x00..=0x1f | 0x7f => {}
+            _ => {
+                out.push(b);
+                self.returned = false;
+            }
+        }
+    }
+}
+
+/// Text Shellglow shows as it is: control characters are written out, so a command can't draw over what is said
+/// about it.
+fn written_out(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        match c {
+            '\n' => out.push_str("\r\n"),
+            c if c.is_control() => out.extend(c.escape_default()),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+/// A line of Shellglow's own in a view: dim, between rules, and never shaped like a prompt.
+fn own_line(text: &str) -> Vec<u8> {
+    format!("\x1b[0;2m\u{2500}\u{2500} {} \u{2500}\u{2500}\x1b[0m\r\n", written_out(text)).into_bytes()
+}
+
+/// One command being shown. However it ends, the view says so: also when it is stopped halfway.
+pub(crate) struct Run {
+    core: Weak<Core>,
+    view: Arc<Live>,
+    plain: Mutex<Plain>,
+    over: bool,
+}
+
+impl Run {
+    /// Says which program runs what, where, and that this is not a shell.
+    pub(crate) fn begin(core: &Core, view: Arc<Live>, by: &Holder, host: &str, command: &str) -> Self {
+        view.view_runs.0.fetch_add(1, Ordering::AcqRel);
+        let who = if by.name.is_empty() { say("An AI program") } else { by.name.clone() };
+        let said = fill("{} runs this on {}, over a channel of its own (not in a shell)", &[&who, host]);
+        let mut head = b"\r\n".to_vec();
+        head.extend(own_line(&said));
+        head.extend(format!("{}\r\n", written_out(command)).into_bytes());
+        head.extend(own_line(&say("What it prints")));
+        view.feed(&head);
+        Self { core: core.me.clone(), view, plain: Mutex::default(), over: false }
+    }
+    /// A piece of what the command printed, as it arrived.
+    pub(crate) fn show(&self, raw: &[u8]) {
+        let safe = self.plain.lock().unwrap_or_else(PoisonError::into_inner).pass(raw);
+        if !safe.is_empty() {
+            self.view.feed(&safe);
+        }
+    }
+    fn close(&mut self, text: &str) {
+        self.over = true;
+        let mut tail = b"\x1b[0m\r\n".to_vec();
+        tail.extend(own_line(text));
+        self.view.feed(&tail);
+        self.view.view_runs.1.fetch_add(1, Ordering::AcqRel);
+        if let Some(core) = self.core.upgrade() {
+            core.ai_view_rests(&self.view);
+        }
+    }
+    /// The command ended, with this exit code if the server said one.
+    pub(crate) fn ended(&mut self, code: Option<u32>, cut: bool) {
+        let mut text = match code {
+            Some(code) => fill("Ended with exit code {}", &[&code.to_string()]),
+            None => say("Ended; the server gave no exit code"),
+        };
+        if cut {
+            text.push_str(". ");
+            text.push_str(&say("The program was given only the first part of the output"));
+        }
+        self.close(&text);
+    }
+    /// It couldn't be run, or was cut off.
+    pub(crate) fn failed(&mut self, why: &Error) {
+        self.close(&fill("Did not finish: {}", &[&crate::words::error(why)]));
+    }
+}
+
+impl Drop for Run {
+    fn drop(&mut self) {
+        if !self.over {
+            self.close(&say("Stopped here. What it already started on the server may still be running"));
+        }
+    }
+}
+
+impl Core {
+    /// A command shown in a view ended. Where the person doesn't want views kept, it closes once nothing has
+    /// run in it for a while. One watch for each view, however many commands it shows.
+    fn ai_view_rests(&self, view: &Arc<Live>) {
+        const KEEP: &str = "ai_terminals.keep_open";
+        if self.settings.bool(KEEP) || view.view_watched.swap(true, Ordering::AcqRel) {
+            return;
+        }
+        let (me, view) = (self.me.clone(), view.clone());
+        self.runtime.spawn(async move {
+            loop {
+                let begun = view.view_runs.0.load(Ordering::Acquire);
+                tokio::time::sleep(IDLE).await;
+                let Some(core) = me.upgrade() else { return };
+                let resting = view.view_runs.0.load(Ordering::Acquire) == begun
+                    && view.view_runs.1.load(Ordering::Acquire) == begun;
+                if view.is_closed() || core.settings.bool(KEEP) {
+                    break;
+                }
+                if resting {
+                    core.close_session(&view.id);
+                    core.tell(super::Event::Closed(view.id.clone()));
+                    break;
+                }
+            }
+            view.view_watched.store(false, Ordering::Release);
+        });
+    }
+
+    /// The view of this program's commands on this host: the one it has, or a new one in a tab of its own.
+    pub(crate) fn ai_view(&self, host: &str, by: &Holder) -> Result<Arc<Live>> {
+        let mine = |s: &Arc<Live>| s.held().is_some_and(|h| h.kind == HeldAs::View && h.program == by.id);
+        let views: Vec<Arc<Live>> = self.sessions().into_iter().filter(mine).collect();
+        let here = views.iter().find(|s| s.host.as_deref() == Some(host) && !s.is_closed());
+        if let Some(view) = here
+            && (self.settings.bool("ai_terminals.reuse") || views.len() >= MOST_VIEWS)
+        {
+            return Ok(view.clone());
+        }
+        if views.len() >= MOST_VIEWS {
+            return Err(Error::Denied(
+                "this program has as many views open as it may; close one first".into(),
+            ));
+        }
+        let h = self.host(host).ok_or_else(|| Error::NotFound("that host".into()))?;
+        let name = if h.label.is_empty() { h.address.clone() } else { h.label.clone() };
+        let title = if by.name.is_empty() { name } else { format!("{name} \u{b7} {}", by.name) };
+        let view = self.new_live(&title, Some(&h), h.protocol, SIZE);
+        view.read_only.store(true, Ordering::Relaxed);
+        view.show_for(Held { program: by.id.clone(), name: by.name.clone(), kind: HeldAs::View });
+        view.set_state(State::Ready);
+        self.tell(super::Event::Opened(view.id.clone()));
+        Ok(view)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn shown(pieces: &[&[u8]]) -> String {
+        let mut p = Plain::default();
+        let out: Vec<u8> = pieces.iter().flat_map(|piece| p.pass(piece)).collect();
+        String::from_utf8_lossy(&out).into_owned()
+    }
+
+    #[test]
+    fn text_and_colours_are_shown_and_lines_end_as_a_terminal_needs() {
+        assert_eq!(shown(&[b"one\ntwo\r\nthree\n"]), "one\r\ntwo\r\nthree\r\n");
+        assert_eq!(shown(&[b"\x1b[1;31mred\x1b[0m\n"]), "\x1b[1;31mred\x1b[0m\r\n");
+        assert_eq!(shown(&["caf\u{e9} \u{2713} \u{a0}x".as_bytes()]), "caf\u{e9} \u{2713} \u{a0}x");
+        assert_eq!(shown(&[b"a\tb"]), "a\tb");
+    }
+
+    #[test]
+    fn nothing_that_moves_the_cursor_names_the_tab_or_asks_for_the_clipboard_gets_through() {
+        // Clear the screen, move home, set a title, ask for the clipboard, switch screens, ring the bell.
+        let raw: &[u8] = b"a\x1b[2J\x1b[Hb\x1b]0;title\x07c\x1b]52;c;aGk=\x1b\\d\x1b[?1049he\x07f\x08g\x1bcZ";
+        assert_eq!(shown(&[raw]), "abcdefgZ");
+        // The same, however the pieces are cut.
+        let cut: Vec<&[u8]> = raw.chunks(1).collect();
+        assert_eq!(shown(&cut), "abcdefgZ");
+        // The control characters above the plain ones, which some terminals read as the start of a sequence.
+        assert_eq!(shown(&[b"x\xc2\x9b2Jy\xc2\x9d0;t\x07z"]), "x2Jy0;tz");
+        // A sequence too long to be a colour is left out whole, and text after it is text again.
+        let long = format!("\x1b[{}m", "1;".repeat(80));
+        assert_eq!(shown(&[long.as_bytes(), b"ok"]), "ok");
+    }
+
+    #[test]
+    fn what_shellglow_says_itself_cannot_be_drawn_over() {
+        let line = String::from_utf8(own_line("ran \x1b[2Jthis\r")).unwrap_or_default();
+        assert!(!line.contains("\x1b[2J") && line.contains("\\u{1b}[2Jthis\\r"));
+        assert_eq!(written_out("a\nb"), "a\r\nb");
+    }
+}

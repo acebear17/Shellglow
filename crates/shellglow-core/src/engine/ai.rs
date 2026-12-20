@@ -4,11 +4,13 @@
 use super::Core;
 use crate::access::programs::WEB;
 use crate::access::{
-    AccessPolicy, Audit, CommandOutput, Event, FileInfo, FileSink, ForwardInfo, Gate, GateOptions, GateParts,
-    Grant, HostInfo, Mode, NewEntry, PermissionSet, Program, SessionInfo, SnippetInfo, Standing, Tool,
-    Workspace,
+    AccessPolicy, Audit, Autonomy, Candidate, CommandOutput, Control, Effective, Elevation, Event, FileInfo,
+    FileSink, ForwardInfo, Gate, GateOptions, GateParts, Grant, Handling, Holder, HostInfo, HostScope,
+    Limits, Mode, NewEntry, Pause, PermissionSet, Place, Placed, Preview, Program, Reading, Remembered,
+    SessionInfo, SnippetInfo, Standing, Tool, Workspace,
 };
 use crate::fs::BoxFuture;
+use crate::live::{Held, HeldAs, Live, NotHanded, State};
 use crate::model::{Forward, Snippet};
 use crate::{Error, Result, hosts, tunnel};
 use std::collections::BTreeSet;
@@ -26,6 +28,33 @@ const STANDING: &str = "ai.standing";
 const PROGRAMS: &str = "ai.programs";
 /// How long a burst of changes the AI access page is told of may last before it is told.
 const AI_SETTLE: Duration = Duration::from_millis(250);
+/// Whether this profile used AI access before there were profiles to choose from (ADR 0021 R12). Written once.
+const AS_BEFORE: &str = "ai.as_before";
+/// The programs that are paused: a pause outlasts a restart (ADR 0021 R13).
+const PAUSED: &str = "ai.paused";
+/// What the person said to do for one program on one host, when asked where it should work (ADR 0021 R14).
+const PLACES: &str = "ai.places";
+const AUTONOMY: &str = "ai_access.autonomy";
+const HANDLING: &str = "ai_terminals.handling";
+/// The most terminals of its own one program has open at once.
+const MOST_OWN: usize = 8;
+
+/// A terminal an AI program holds, or a view of its commands, as the window shows it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AiTerminal {
+    pub held: Held,
+    /// The profile that counts for that program on this terminal's host.
+    pub effective: Effective,
+    /// Why the program is paused, if it is.
+    pub paused: Option<Pause>,
+    /// What its meter shows against its limits.
+    pub reading: Reading,
+    pub limits: Limits,
+    /// Whether a call of that program about this host or terminal is under way.
+    pub busy: bool,
+    /// Whether one of them waits for the person.
+    pub waiting: bool,
+}
 
 impl Core {
     /// Whether a program Shellglow set up came in with its key since Shellglow started: it really loaded
@@ -101,6 +130,8 @@ impl Core {
             options: GateOptions::default(),
         });
         note_problems(&g, problems);
+        // A program that was paused stays paused until a person lets it go on, also after a restart.
+        g.restore_pauses(self.store.setting(PAUSED).ok().flatten().unwrap_or_default());
         // The web door's key is never kept across a restart: a person turns it on each time.
         let mut programs = self.programs();
         if programs.iter().any(|p| p.id == WEB) {
@@ -126,6 +157,24 @@ impl Core {
             let since = self.store.setting(TURNED_ON).ok().flatten().unwrap_or_else(|| self.now());
             p.enable(since);
         }
+        // How much programs do on their own, and where (ADR 0021 R12 to R15). A profile that used AI access
+        // before any of this existed keeps its rules as they counted then, without a profile and without limits,
+        // until the person chooses or the organisation decides: each setting counts once one of them set it.
+        let s = &self.settings;
+        let as_before = self.ai_as_before();
+        let set = |key: &str| !as_before || s.own(key).is_some() || s.get(key).origin.is_policy();
+        p.autonomy = set(AUTONOMY).then(|| Autonomy::from_id(&s.text(AUTONOMY)).unwrap_or_default());
+        let limit = |key: &str| set(key).then(|| u32::try_from(s.int(key)).unwrap_or(1).max(1));
+        p.limits = Limits {
+            window: limit("ai_access.window_minutes").map(|m| Duration::from_secs(u64::from(m) * 60)),
+            per_window: limit("ai_access.max_changes_per_window"),
+            per_minute: limit("ai_access.max_changes_per_minute"),
+            failures: limit("ai_access.max_failures"),
+            hosts: limit("ai_access.max_hosts"),
+        };
+        p.handling = Handling::from_id(&s.text(HANDLING)).unwrap_or_default();
+        p.places = self.store.setting(PLACES).ok().flatten().unwrap_or_default();
+        p.sharing = s.bool("ai_access.share_terminals");
         // Rules that can't be used are made stricter, never left out, so there is nothing to ask the person.
         let problems = p.tighten(&self.ai_policy());
         (p, problems)
@@ -154,7 +203,50 @@ impl Core {
             max_session_minutes: u32::try_from(s.int("ai_access.max_session_minutes")).ok(),
             web_allowed: Some(s.bool("ai_access.web_allowed")),
             allowed_programs: list("ai_access.allowed_programs"),
+            // The most the organisation allows, whatever the person chose: what the setting comes to when the
+            // person asks for everything.
+            max_autonomy: {
+                let most = s.policy().resolve(AUTONOMY, Some(&shellglow_policy::Value::Str("full".into())));
+                most.value.as_str().and_then(Autonomy::from_id)
+            },
+            elevation_allowed: Some(s.bool("ai_access.elevation_allowed")),
+            max_elevation_minutes: u32::try_from(s.int("ai_access.elevation_minutes")).ok(),
+            allowed_places: Some(
+                s.list("ai_access.session_handling_allowed")
+                    .iter()
+                    .filter_map(|h| Handling::from_id(h))
+                    .collect(),
+            ),
+            sharing_allowed: Some(s.bool("ai_access.share_terminals")),
+            ..AccessPolicy::default()
         }
+    }
+    /// Whether this profile used AI access before there were profiles to choose from. Decided once, the first
+    /// time it is asked, and kept: then its rules count as they did (no profile, no limits, commands out of
+    /// sight) until the person chooses otherwise. Anyone else starts with the careful defaults.
+    pub fn ai_as_before(&self) -> bool {
+        if let Ok(Some(kept)) = self.store.setting::<bool>(AS_BEFORE) {
+            return kept;
+        }
+        let used = !self.grants().is_empty()
+            || !self.programs().is_empty()
+            || !self.standing().is_empty()
+            || self.store.setting::<i64>(TURNED_ON).ok().flatten().is_some()
+            || self.settings.own(ENABLED).is_some();
+        if let Err(e) = self.store.set_setting(AS_BEFORE, &used) {
+            log::warn!("whether AI access was used before couldn't be saved: {e}");
+        }
+        if used && self.settings.own(HANDLING).is_none() {
+            // Commands stay out of sight, as they were. Written down, so the settings show it as chosen.
+            let _ =
+                self.settings.set(HANDLING, shellglow_policy::Value::Str(Handling::Background.id().into()));
+        }
+        used
+    }
+    /// Whether the rules still count as they did before there were profiles: this profile used AI access then,
+    /// and nobody has chosen a profile since.
+    pub fn ai_profile_unchosen(&self) -> bool {
+        self.gate().is_ok_and(|g| g.permissions().autonomy.is_none())
     }
     /// Whether this program may use AI access at all (`None`: one without a key). What the AI access page offers
     /// to connect follows it. Read from the settings by the gate's own rule, without building the gate, which
@@ -181,9 +273,14 @@ impl Core {
         note_problems(&gate, problems);
         gate.update(|p| {
             let stopped = p.kill_switch;
+            // Yeses of this session and profiles raised for a while end when it is turned off or on anew.
             *p = fresh;
             p.kill_switch = stopped;
         });
+        if !on {
+            // Off: no program types anywhere any more. What runs in those terminals is left alone.
+            self.ai_let_go(None, None);
+        }
         if on {
             // Turning it on is how a person takes the kill switch back.
             gate.release();
@@ -226,7 +323,7 @@ impl Core {
         if key == crate::scrollback::SETTING {
             self.fit_scrollback();
         }
-        if key.starts_with("ai_access.") {
+        if key.starts_with("ai_access.") || key == HANDLING {
             let gate = self.gate()?;
             let now = gate.permissions();
             let (mut fresh, problems) = self.permissions(now.grants.clone());
@@ -234,10 +331,16 @@ impl Core {
             fresh.kill_switch = now.kill_switch;
             fresh.enabled_at = now.enabled_at.or(fresh.enabled_at);
             gate.update(|p| {
-                // Yeses for this session stay; the new rules still decide whether they count.
+                // Yeses for this session stay; the new rules still decide whether they count. So do profiles
+                // raised for a while, as far as the new rules still allow them.
                 fresh.once = std::mem::take(&mut p.once);
+                fresh.keep_raised(std::mem::take(&mut p.elevations));
                 *p = fresh;
             });
+            if !self.settings.bool("ai_access.share_terminals") {
+                // Sharing was turned off: what was shared goes back to the person.
+                self.ai_let_go_shared();
+            }
             if key == "ai_access.web_allowed" && !self.settings.bool(key) {
                 // Its key goes too, so nothing is left that could open it when it is allowed again.
                 self.forget_program(WEB)?;
@@ -271,6 +374,10 @@ impl Core {
     }
     pub(super) fn locked_now(&self) {
         if let Some(g) = self.gate.get() {
+            if self.secrets.is_locked() {
+                // A profile raised for a while doesn't outlast the person being away.
+                g.end_elevations("Shellglow was locked");
+            }
             g.recheck();
         }
     }
@@ -413,6 +520,232 @@ impl Core {
         self.gate()?.update(|p| p.grants = grants);
         Ok(())
     }
+
+    // Who a terminal listens to, where programs work, and how a person steps in (ADR 0021 R12 to R15).
+
+    /// A host as the rules look at it.
+    fn ai_scope(&self, host: &str) -> Option<HostScope> {
+        let h = self.host(host)?;
+        let groups = self.groups();
+        Some(HostScope {
+            groups: hosts::ancestors(h.group.as_deref(), &groups).iter().map(|g| g.id.clone()).collect(),
+            id: h.id,
+            address: h.address,
+        })
+    }
+    fn host_name(&self, host: Option<&str>) -> Option<String> {
+        let h = self.host(host?)?;
+        Some(if h.label.is_empty() { h.address } else { h.label })
+    }
+    /// The name people know a connected program by; empty for one without a key.
+    fn program_name(&self, program: Option<&str>) -> String {
+        program
+            .and_then(|id| self.programs().into_iter().find(|p| p.id == id))
+            .map(|p| p.name)
+            .unwrap_or_default()
+    }
+    /// Why a terminal can't be handed to a program right now, if so.
+    fn ai_unfit(&self, s: &Live) -> Option<&'static str> {
+        if self.assist.broadcasting.load(std::sync::atomic::Ordering::Acquire) {
+            return Some("typing goes to several terminals at once right now");
+        }
+        s.unfit_for_ai()
+    }
+    /// Take back terminals programs hold (see [`Workspace::let_go`]). What runs in them goes on.
+    fn ai_let_go(&self, program: Option<Option<&str>>, host: Option<&str>) -> usize {
+        self.sessions()
+            .into_iter()
+            .filter(|s| host.is_none_or(|h| s.host.as_deref() == Some(h)))
+            .filter(|s| s.held().is_some_and(|h| program.is_none_or(|p| h.program.as_deref() == p)))
+            .filter(|s| s.take_back().is_some())
+            .count()
+    }
+    fn ai_let_go_shared(&self) -> usize {
+        self.sessions()
+            .into_iter()
+            .filter(|s| s.held().is_some_and(|h| h.kind == HeldAs::Shared))
+            .filter(|s| s.take_back().is_some())
+            .count()
+    }
+
+    /// What the window shows about a terminal an AI program holds, or a view of its commands. None: the
+    /// terminal is the person's.
+    pub fn ai_terminal(&self, session: &str) -> Option<AiTerminal> {
+        let s = self.session(session)?;
+        let held = s.held()?;
+        let gate = self.gate.get()?;
+        let program = held.program.as_deref();
+        let scope = s.host.as_deref().and_then(|h| self.ai_scope(h));
+        // A view shows the program's commands on its host; a terminal, what is typed into it.
+        let about = (held.kind != HeldAs::View).then_some(session);
+        let (busy, waiting) = gate.busy(program, s.host.as_deref(), about);
+        Some(AiTerminal {
+            effective: gate.effective(scope.as_ref(), program),
+            paused: gate.paused(program),
+            reading: gate.reading(program),
+            limits: gate.limits(),
+            busy,
+            waiting,
+            held,
+        })
+    }
+
+    /// The person takes a terminal back from the program that holds it. From then on only they type there; the
+    /// program's calls about it are cancelled, and it gets the terminal again only when the person shares it
+    /// anew. Nothing is typed or stopped in the terminal itself.
+    pub fn ai_take_over(&self, session: &str) -> Result<()> {
+        let s = self.session(session).ok_or_else(|| Error::NotFound("that session".into()))?;
+        let Some(was) = s.take_back() else { return Ok(()) };
+        if let Some(gate) = self.gate.get() {
+            gate.taken_over(session, was.program.as_deref(), self.host_name(s.host.as_deref()).as_deref());
+        }
+        Ok(())
+    }
+
+    /// Why this terminal can't be shared with this program, if so: for the question before sharing.
+    pub fn ai_share_problem(&self, session: &str, program: Option<&str>) -> Option<String> {
+        let gate = self.gate().ok()?;
+        let Some(s) = self.session(session) else { return Some("that session is gone".into()) };
+        let p = gate.permissions();
+        if let Some(why) = gate.closed_for(program) {
+            return Some(why.into());
+        }
+        if !p.may_share() {
+            return Some("sharing terminals with AI programs is turned off".into());
+        }
+        if let Some(held) = s.held() {
+            return Some(format!("{} has it already", held.name));
+        }
+        let scope = s.host.as_deref().and_then(|h| self.ai_scope(h));
+        if s.host.is_some() && scope.is_none() {
+            return Some("its host isn't saved any more".into());
+        }
+        if !p.shares(Tool::SendInput, scope.as_ref(), program, self.now()) {
+            return Some("your rules don't let this program type on this host".into());
+        }
+        self.ai_unfit(&s).map(str::to_string)
+    }
+
+    /// The person shares a terminal of theirs with a connected program, from the terminal itself: from then on
+    /// only that program types there, as far as the rules let it, until the person takes it back.
+    pub fn ai_share(&self, session: &str, program: Option<&str>) -> Result<()> {
+        if let Some(why) = self.ai_share_problem(session, program) {
+            return Err(Error::Denied(why));
+        }
+        let s = self.session(session).ok_or_else(|| Error::NotFound("that session".into()))?;
+        let to = Held {
+            program: program.map(str::to_string),
+            name: self.program_name(program),
+            kind: HeldAs::Shared,
+        };
+        s.hand_to(to, true).map_err(not_handed)?;
+        self.gate()?.shared(program, self.host_name(s.host.as_deref()).as_deref());
+        Ok(())
+    }
+
+    /// Pause a program: nothing of it changes anything until [`Core::ai_resume`].
+    pub fn ai_pause(&self, program: Option<&str>) -> Result<bool> {
+        Ok(self.gate()?.pause(program))
+    }
+    /// Let a paused program go on.
+    pub fn ai_resume(&self, program: Option<&str>) -> Result<bool> {
+        self.gate()?.resume(program)
+    }
+    /// Stop what the program that holds this terminal (or whose commands this view shows) does on its host: its
+    /// calls there are cancelled, its terminals there go back to the person, and it is paused. How many calls
+    /// were cancelled. What already runs on the server may go on there.
+    pub fn ai_stop(&self, session: &str) -> Result<usize> {
+        let s = self.session(session).ok_or_else(|| Error::NotFound("that session".into()))?;
+        let Some(held) = s.held() else { return Ok(0) };
+        let named = self.host_name(s.host.as_deref());
+        Ok(self.gate()?.stop_on(held.program.as_deref(), s.host.as_deref(), named.as_deref()))
+    }
+
+    /// What a program may do on a host as the rules stand, for showing.
+    pub fn ai_preview(&self, host: Option<&str>, program: Option<&str>) -> Result<Preview> {
+        let scope = host.and_then(|h| self.ai_scope(h));
+        Ok(self.gate()?.preview(scope.as_ref(), program))
+    }
+    /// The same, as it would be under another profile: for showing before the person chooses it. The rules
+    /// themselves are asked, with only the profile changed.
+    pub fn ai_preview_under(
+        &self,
+        profile: Autonomy,
+        host: Option<&str>,
+        program: Option<&str>,
+    ) -> Result<Preview> {
+        let scope = host.and_then(|h| self.ai_scope(h));
+        let mut rules = self.gate()?.permissions();
+        rules.autonomy = Some(profile);
+        Ok(rules.preview(scope.as_ref(), program, self.now()))
+    }
+
+    /// Raise the profile for one program on one host for some minutes.
+    pub fn ai_raise(
+        &self,
+        program: Option<&str>,
+        host: &str,
+        level: Autonomy,
+        minutes: u32,
+    ) -> Result<Elevation> {
+        if self.host(host).is_none() {
+            return Err(Error::NotFound("that host".into()));
+        }
+        self.gate()?.raise(program, host, self.host_name(Some(host)).as_deref(), level, minutes)
+    }
+    /// Take a raised profile back before its time.
+    pub fn ai_lower(&self, id: &str) -> Result<bool> {
+        Ok(self.gate()?.lower(id))
+    }
+    /// The profiles raised right now.
+    pub fn ai_raised(&self) -> Vec<Elevation> {
+        self.gate.get().map(|g| g.elevations()).unwrap_or_default()
+    }
+
+    /// Answer a question that also asks where the call should work. `remember`: keep the place for that program
+    /// on that host, which never keeps a terminal of the person's.
+    pub fn ai_answer_at(&self, question: u64, place: Place, remember: bool) -> Result<bool> {
+        let gate = self.gate()?;
+        let asked = gate.pending().into_iter().find(|q| q.id == question);
+        let Some(asked) = asked.filter(|q| q.place.as_ref().is_some_and(|p| p.offers(&place))) else {
+            return Ok(false);
+        };
+        if remember
+            && let (Some(kept), Some(host)) = (place.lasting(), asked.host.as_deref())
+            && asked.place.as_ref().is_some_and(|p| p.can_remember)
+        {
+            self.ai_remember_place(asked.program.as_deref(), host, kept)?;
+        }
+        Ok(self.approvals.answer_at(question, Placed { place, remember }))
+    }
+    /// What the person said to do for a program on a host, when asked where it should work.
+    pub fn ai_places(&self) -> Vec<Remembered> {
+        self.store.setting(PLACES).ok().flatten().unwrap_or_default()
+    }
+    fn ai_remember_place(&self, program: Option<&str>, host: &str, place: Handling) -> Result<()> {
+        let gate = self.gate()?;
+        let mut kept = false;
+        gate.update(|p| kept = p.remember_place(program, host, place));
+        if kept {
+            self.store.set_setting(PLACES, &gate.permissions().places)?;
+        }
+        Ok(())
+    }
+    /// Ask again next time, for this program on this host.
+    pub fn ai_forget_place(&self, program: Option<&str>, host: &str) -> Result<()> {
+        let gate = self.gate()?;
+        gate.update(|p| p.places.retain(|r| !(r.program.as_deref() == program && r.host == host)));
+        self.store.set_setting(PLACES, &gate.permissions().places)
+    }
+}
+
+fn not_handed(why: NotHanded) -> Error {
+    Error::Denied(match why {
+        NotHanded::Busy(name) if name.is_empty() => "another AI program has that terminal".into(),
+        NotHanded::Busy(name) => format!("{name} has that terminal"),
+        NotHanded::Taken => "the person took that terminal back and hasn't shared it again".into(),
+        NotHanded::Unfit(why) => format!("that terminal can't be shared right now: {why}"),
+    })
 }
 
 /// What the AI server may reach. Every call has passed the gate already.
@@ -449,7 +782,9 @@ impl Workspace for AiWorkspace {
                 host: s.host.clone(),
                 protocol: s.protocol.id().into(),
             };
-            Ok(sessions.iter().map(info).collect())
+            // A view of a program's commands is no terminal: there is nothing in it to read that the program
+            // wasn't given, and nothing can be typed there.
+            Ok(sessions.iter().filter(|s| !s.is_view()).map(info).collect())
         })
     }
     fn read_terminal<'a>(&'a self, session: &'a str, lines: usize) -> BoxFuture<'a, Result<String>> {
@@ -722,6 +1057,138 @@ impl Workspace for AiWorkspace {
     fn used_by(&self, session: &str, program: &str) {
         if let Some(s) = self.0.upgrade().and_then(|c| c.session(session)) {
             s.used_by_ai(program);
+        }
+    }
+    fn control(&self, session: &str) -> Control {
+        // What can't be looked at is nobody's to have.
+        let gone = Control::Person { barred: true, blocker: None };
+        let Some(c) = self.0.upgrade() else { return gone };
+        let Some(s) = c.session(session) else { return gone };
+        let hands = s.hands();
+        match hands.held {
+            Some(held) => Control::Program { id: held.program },
+            None => Control::Person { barred: hands.taken, blocker: c.ai_unfit(&s) },
+        }
+    }
+    fn shareable(&self, host: &str) -> Vec<Candidate> {
+        let Some(c) = self.0.upgrade() else { return Vec::new() };
+        c.sessions()
+            .into_iter()
+            .filter(|s| s.host.as_deref() == Some(host))
+            .filter(|s| {
+                let hands = s.hands();
+                hands.held.is_none() && !hands.taken && c.ai_unfit(s).is_none()
+            })
+            .map(|s| Candidate { session: s.id.clone(), title: s.title() })
+            .collect()
+    }
+    fn hand_over(&self, session: &str, to: &Holder) -> Result<()> {
+        let c = self.core()?;
+        let s = c.session(session).ok_or_else(|| Error::NotFound("that session".into()))?;
+        if let Some(why) = c.ai_unfit(&s) {
+            return Err(Error::Denied(format!("that terminal can't be shared right now: {why}")));
+        }
+        let held = Held { program: to.id.clone(), name: to.name.clone(), kind: HeldAs::Shared };
+        s.hand_to(held, false).map(|_| ()).map_err(not_handed)
+    }
+    fn send_input_as<'a>(
+        &'a self,
+        session: &'a str,
+        text: &'a str,
+        program: Option<&'a str>,
+    ) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async move {
+            let s = self.core()?.session(session).ok_or_else(|| Error::NotFound("that session".into()))?;
+            match s.send_as(program, text.as_bytes().to_vec()) {
+                Some(true) => Ok(()),
+                Some(false) => Err(Error::Connect("the session is not connected".into())),
+                None => Err(Error::Denied("that terminal doesn't listen to this program any more".into())),
+            }
+        })
+    }
+    fn open_session_for<'a>(
+        &'a self,
+        host: &'a str,
+        to: &'a Holder,
+    ) -> BoxFuture<'a, Result<crate::model::Id>> {
+        Box::pin(async move {
+            let c = self.core()?;
+            let own: Vec<Arc<Live>> = c
+                .sessions()
+                .into_iter()
+                .filter(|s| s.held().is_some_and(|h| h.kind == HeldAs::Own && h.program == to.id))
+                .collect();
+            // One it opened here before and still has, rather than a new tab for each time it asks.
+            let usable = |s: &&Arc<Live>| {
+                s.host.as_deref() == Some(host)
+                    && !s.is_closed()
+                    && matches!(s.state(), State::Ready | State::Connecting(_))
+            };
+            if c.settings.bool("ai_terminals.reuse")
+                && let Some(s) = own.iter().find(usable)
+            {
+                return Ok(s.id.clone());
+            }
+            if own.len() >= MOST_OWN {
+                return Err(Error::Denied(
+                    "this program has as many terminals open as it may; close one first".into(),
+                ));
+            }
+            let s = c.open_host(host, (80, 24))?;
+            let held = Held { program: to.id.clone(), name: to.name.clone(), kind: HeldAs::Own };
+            // Held before the window hears of it, so it is shown as the program's from the start.
+            s.hand_to(held, false).map_err(not_handed)?;
+            if !to.name.is_empty() {
+                s.set_title(&format!("{} \u{b7} {}", s.title(), to.name));
+            }
+            c.tell(super::Event::Opened(s.id.clone()));
+            Ok(s.id.clone())
+        })
+    }
+    fn run_shown<'a>(
+        &'a self,
+        host: &'a str,
+        command: &'a str,
+        timeout: Duration,
+        by: &'a Holder,
+    ) -> BoxFuture<'a, Result<CommandOutput>> {
+        Box::pin(async move {
+            let core = self.core()?;
+            core.allowed(crate::model::Protocol::Ssh)?;
+            let view = core.ai_view(host, by)?;
+            let named = core.host_name(Some(host)).unwrap_or_else(|| host.to_string());
+            let mut run = super::ai_view::Run::begin(&core, view, by, &named, command);
+            // The same channel, the same limits and the same answer as a command that isn't shown.
+            let ran = async {
+                let ssh = core.ssh(host).await?;
+                ssh.exec_watched(command, None, 1 << 20, timeout, &|_, piece| run.show(piece)).await
+            }
+            .await;
+            let o = match ran {
+                Ok(o) => o,
+                Err(e) => {
+                    run.failed(&e);
+                    return Err(e);
+                }
+            };
+            run.ended(o.code, o.truncated);
+            let (raw_out, raw_err) = (zeroize::Zeroizing::new(o.stdout), zeroize::Zeroizing::new(o.stderr));
+            Ok(CommandOutput {
+                stdout: crate::wiped::lossy(&raw_out),
+                stderr: crate::wiped::lossy(&raw_err),
+                exit_code: o.code.map(|c| c as i32),
+                cut: o.truncated,
+            })
+        })
+    }
+    fn let_go(&self, program: Option<Option<&str>>, host: Option<&str>) -> usize {
+        self.0.upgrade().map_or(0, |c| c.ai_let_go(program, host))
+    }
+    fn pauses_changed(&self, all: &[(Option<String>, Pause)]) {
+        if let Some(c) = self.0.upgrade()
+            && let Err(e) = c.store.set_setting(PAUSED, &all)
+        {
+            log::warn!("which programs are paused couldn't be saved: {e}");
         }
     }
 }

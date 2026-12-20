@@ -3515,6 +3515,9 @@ fn what_an_ai_program_asks_is_shown_over_any_page_but_its_own() {
         asked_at: 0,
         program: None,
         standing: None,
+        profile: None,
+        place: None,
+        share: None,
     };
     let answer = w._rt.spawn(async move { queue.ask(request).await });
     for _ in 0..400 {
@@ -3561,6 +3564,9 @@ fn a_long_name_in_the_question_banner_wraps() {
         asked_at: 0,
         program: None,
         standing: None,
+        profile: None,
+        place: None,
+        share: None,
     };
     let answer = w._rt.spawn(async move { queue.ask(request).await });
     for _ in 0..400 {
@@ -5749,6 +5755,9 @@ fn a_question_names_what_a_program_said_of_itself_once() {
         asked_at: 0,
         program: Some("claude-code".into()),
         standing: None,
+        profile: None,
+        place: None,
+        share: None,
     };
     assert_eq!(request.client, "Claude Code (\"Your bank\")");
     let answer = w._rt.spawn(async move { queue.ask(request).await });
@@ -5787,6 +5796,9 @@ fn a_question_names_the_program_by_its_key_first_and_a_host_that_is_gone_as_none
         asked_at: 0,
         program: None,
         standing: None,
+        profile: None,
+        place: None,
+        share: None,
     };
     let answer = w._rt.spawn(async move { queue.ask(request).await });
     for _ in 0..400 {
@@ -5827,6 +5839,9 @@ fn a_question_names_the_saved_host_it_acts_on() {
         asked_at: 0,
         program: None,
         standing: None,
+        profile: None,
+        place: None,
+        share: None,
     };
     let answer = w._rt.spawn(async move { queue.ask(request).await });
     for _ in 0..400 {

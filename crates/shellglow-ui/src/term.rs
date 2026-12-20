@@ -1713,7 +1713,8 @@ impl Ui {
         match n {
             // Only a remote desktop says this, and that is never a terminal.
             Notice::Clipboard => {}
-            Notice::UsedByAi => self.refresh_tabs(),
+            // Who the terminal listens to changed, or a person typed into one an AI program holds.
+            Notice::UsedByAi | Notice::Hands | Notice::Kept => self.refresh_tabs(),
             Notice::RecordingFailed => {
                 self.touch_pane(id);
                 self.toast(&self.say("log-failed", "", ""), 1);

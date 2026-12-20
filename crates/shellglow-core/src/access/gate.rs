@@ -2,10 +2,13 @@
 //! The one door an assistant's calls go through: check, record, ask the person, do it, hide secrets, record.
 
 use super::audit::{Audit, Event, NewEntry};
+use super::autonomy::{Autonomy, Effective, Elevation};
 use super::clock::Clock;
 use super::command::{self, Shell};
+use super::guard::{Guard, Limits, Outcome, Pause, Reading, Stop};
 use super::paths;
-use super::permissions::{Decision, HostScope, PermissionSet, Request, Standing, Tool};
+use super::permissions::{Decision, HostScope, PermissionSet, Preview, Request, Standing, Tool};
+use super::place::{Control, Handling, Holder, Place, PlaceQuestion, Placed};
 use super::programs::{self, Program};
 use super::redact::{Scrub, map_strings, plain, plain_name, redact};
 use super::workspace::{HostInfo, Workspace};
@@ -43,17 +46,28 @@ pub struct ApprovalRequest {
     pub asked_at: i64,
     /// What "always allow" would add, when it can be offered: only where that alone would allow the call.
     pub standing: Option<Standing>,
+    /// The profile the call is judged under (ADR 0021 R12). None: the person never chose one.
+    pub profile: Option<Autonomy>,
+    /// Where it should work, when the person is asked that with it (ADR 0021 R14). A yes then says where.
+    pub place: Option<PlaceQuestion>,
+    /// The terminal of the person's own that a yes hands to the program, by its id (ADR 0021 R15).
+    pub share: Option<Id>,
 }
 
 /// Asks the person. No answer in time means no.
 pub trait Approver: Send + Sync {
     fn ask(&self, request: ApprovalRequest) -> BoxFuture<'_, bool>;
+    /// Where the person said a call should work, when they were asked that with it. Taken once, after a yes.
+    fn placed(&self, _id: u64) -> Option<Placed> {
+        None
+    }
 }
 
 /// An approver that keeps questions until someone answers them, for a user interface to show.
 #[derive(Default)]
 pub struct ApprovalQueue {
     waiting: Mutex<BTreeMap<u64, (ApprovalRequest, oneshot::Sender<bool>)>>,
+    placed: Mutex<HashMap<u64, Placed>>,
 }
 
 impl ApprovalQueue {
@@ -66,6 +80,17 @@ impl ApprovalQueue {
     /// Answer a question. False when it isn't waiting any more.
     pub fn answer(&self, id: u64, yes: bool) -> bool {
         lock(&self.waiting).remove(&id).is_some_and(|(_, tx)| tx.send(yes).is_ok())
+    }
+    /// Say yes to a question that also asks where the call should work, and say where. False when it isn't
+    /// waiting any more.
+    pub fn answer_at(&self, id: u64, placed: Placed) -> bool {
+        let Some((_, tx)) = lock(&self.waiting).remove(&id) else { return false };
+        lock(&self.placed).insert(id, placed);
+        let told = tx.send(true).is_ok();
+        if !told {
+            lock(&self.placed).remove(&id);
+        }
+        told
     }
 }
 
@@ -85,6 +110,9 @@ impl Approver for ApprovalQueue {
             lock(&self.waiting).insert(id, (request, tx));
             rx.await.unwrap_or(false)
         })
+    }
+    fn placed(&self, id: u64) -> Option<Placed> {
+        lock(&self.placed).remove(&id)
     }
 }
 
@@ -165,6 +193,9 @@ struct Active {
     requests: Vec<Request>,
     /// None while planning or asking; false for automatic execution, true after person approval.
     approved: Option<bool>,
+    /// The host it is about, by its id, and the terminal, once that is known: what a person stops by.
+    host: Option<Id>,
+    session: Option<Id>,
     stop: watch::Sender<bool>,
 }
 
@@ -215,6 +246,8 @@ pub struct Gate {
     /// The wall clock and the steady clock when the gate was made or a person last turned AI access on. Time
     /// goes on from there by the steady clock however the wall clock is set (see `now`).
     since: Mutex<(i64, Duration)>,
+    /// What each program did on its own, against its limits (ADR 0021 R13).
+    guard: Guard,
 }
 
 /// Read beyond what was asked for, to recognise secrets at the end.
@@ -226,6 +259,15 @@ const HIDDEN_BACK: &str =
 const GONE: &str =
     "this program isn't connected to Shellglow any more; connect it again on the AI access page";
 const UNRECORDED: &str = "the call couldn't be recorded, so it wasn't allowed";
+const OTHERS: &str = "another AI program is using that terminal";
+const TAKEN_BACK: &str =
+    "the person took that terminal back; only they can share it again, from its tab in Shellglow";
+const NO_SHARING: &str =
+    "terminals a person opened aren't shared with AI programs here; open one of your own with open_session";
+const NO_PLACE: &str = "your organisation allows no way for this to be run";
+const NOT_PLACED: &str = "the person didn't say where it should work";
+const WHERE: &str = "the person chooses where it works";
+const THEIR_TERMINAL: &str = "it is a terminal the person opened";
 /// How long the same refusal is counted instead of written again, in seconds.
 const QUIET_FOR: i64 = 60;
 const MAX_QUIET: usize = 64;
@@ -353,12 +395,40 @@ struct Plan {
     detail: Option<String>,
     /// For the person, word for word.
     what: String,
+    /// The terminal it is about, if it is about one.
+    session: Option<Id>,
+    /// That terminal is the person's: a yes to this call hands it to the program.
+    share: bool,
+    /// Why a person is asked whatever the rules allow, if so.
+    must_ask: Option<&'static str>,
+}
+
+/// Where a call works.
+enum Where {
+    /// It isn't the kind of call that has a place.
+    Nowhere,
+    At(Place),
+    Ask(PlaceQuestion),
 }
 
 impl Plan {
     fn new(request: Request, act: Act) -> Self {
         let what = request.tool.id().to_string();
-        Self { requests: vec![request], act, host: None, host_id: None, detail: None, what }
+        Self {
+            requests: vec![request],
+            act,
+            host: None,
+            host_id: None,
+            detail: None,
+            what,
+            session: None,
+            share: false,
+            must_ask: None,
+        }
+    }
+    fn on(mut self, session: &str) -> Self {
+        self.session = Some(session.into());
+        self
     }
     fn about(mut self, host: &HostInfo, detail: String, what: String) -> Self {
         self.host = Some(name_of(host));
@@ -448,6 +518,7 @@ impl Gate {
             quiet: Mutex::default(),
             since: Mutex::new((parts.clock.unix(), parts.clock.monotonic())),
             clock: parts.clock,
+            guard: Guard::new(),
         })
     }
 
@@ -479,13 +550,19 @@ impl Gate {
 
     /// Change the permissions. Calls the new rules refuse are stopped.
     pub fn update(&self, change: impl FnOnce(&mut PermissionSet)) {
-        let (was, is, turned_on) = {
+        let (was, is, turned_on, said) = {
             let mut p = lock(&self.permissions);
             let was = (p.enabled, p.kill_switch);
             let at = p.enabled_at;
+            let before = Chosen::of(&p);
             change(&mut p);
-            (was, (p.enabled, p.kill_switch), p.enabled && (!was.0 || p.enabled_at != at))
+            let said = before.changes(&Chosen::of(&p));
+            (was, (p.enabled, p.kill_switch), p.enabled && (!was.0 || p.enabled_at != at), said)
         };
+        // What a person changed about how much programs do alone, and where: each on record.
+        for what in said {
+            self.person_did(None, None, &what);
+        }
         if turned_on {
             // Renewal resets only session duration, never the history of expired grants.
             lock(&self.permissions).enabled_at = Some(self.now());
@@ -521,9 +598,14 @@ impl Gate {
         lock(&self.permissions).kill_switch
     }
 
-    /// Stop every call now and refuse every new one until `release`.
+    /// Stop every call now and refuse every new one until `release`. Profiles raised for a while end, and every
+    /// terminal a program holds goes back to the person, with whatever runs there left alone.
     pub fn kill(&self) {
-        self.update(|p| p.kill_switch = true);
+        self.update(|p| {
+            p.kill_switch = true;
+            p.elevations.clear();
+        });
+        self.workspace.let_go(None, None);
     }
 
     /// Take back the kill switch. Calls it stopped stay stopped.
@@ -535,7 +617,16 @@ impl Gate {
     /// The programs a person connected, each with its own key. Calls of a program that is no longer among
     /// them, or has a new key, are stopped.
     pub fn set_programs(&self, list: Vec<Program>) {
-        *lock(&self.programs) = list;
+        let gone: Vec<String> = {
+            let mut programs = lock(&self.programs);
+            let gone = programs.iter().filter(|p| !p.still_in(&list)).map(|p| p.id.clone()).collect();
+            *programs = list;
+            gone
+        };
+        // What a program held doesn't stay with one that is no longer connected, or is another now.
+        for id in gone {
+            self.workspace.let_go(Some(Some(&id)), None);
+        }
         self.stop_refused();
         self.changes.send_modify(|n| *n = n.wrapping_add(1));
         self.stirred();
@@ -631,6 +722,224 @@ impl Gate {
             log::warn!("a command was allowed for good, but that couldn't be put on record: {e}");
         }
         Ok(standing)
+    }
+
+    /// On record: something a person did about a program, or about all of them.
+    fn person_did(&self, program: Option<&str>, host: Option<&str>, what: &str) {
+        let entry = NewEntry {
+            program: program.map(str::to_string),
+            host: host.map(str::to_string),
+            reason: Some(what.to_string()),
+            ..NewEntry::new(0, Event::Control, "person", "ai_access")
+        };
+        if let Err(e) = self.audit.record(entry) {
+            log::warn!("{what}, but that couldn't be put on record: {e}");
+        }
+        self.stirred();
+    }
+
+    /// The program as a terminal knows who holds it.
+    fn holder(&self, program: Option<&str>) -> Holder {
+        Holder {
+            id: program.map(str::to_string),
+            name: program.and_then(|p| self.program(p)).map(|p| p.name).unwrap_or_default(),
+        }
+    }
+
+    /// The profile that counts for this program on this host right now, and what set it.
+    pub fn effective(&self, host: Option<&HostScope>, program: Option<&str>) -> Effective {
+        self.permissions().effective(host, program, self.now())
+    }
+
+    /// What this program may do on this host as the rules stand right now: the rules themselves are asked, the
+    /// same way a call asks them.
+    pub fn preview(&self, host: Option<&HostScope>, program: Option<&str>) -> Preview {
+        self.permissions().preview(host, program, self.now())
+    }
+
+    /// The limits that count now.
+    pub fn limits(&self) -> Limits {
+        self.permissions().limits()
+    }
+
+    /// What a program's meter shows.
+    pub fn reading(&self, program: Option<&str>) -> Reading {
+        self.guard.reading(program, &self.limits(), self.clock.monotonic())
+    }
+
+    /// Why a program is paused, if it is.
+    pub fn paused(&self, program: Option<&str>) -> Option<Pause> {
+        self.guard.paused(program)
+    }
+
+    /// Every paused program.
+    pub fn pauses(&self) -> Vec<(Option<String>, Pause)> {
+        self.guard.pauses()
+    }
+
+    /// Put back the pauses saved before Shellglow was closed.
+    pub fn restore_pauses(&self, all: Vec<(Option<String>, Pause)>) {
+        self.guard.restore(all);
+    }
+
+    /// A person pauses a program: nothing of it changes anything until they let it go on. What it already
+    /// started on a server goes on there; it can still look. False when it was paused already.
+    pub fn pause(&self, program: Option<&str>) -> bool {
+        let did = self.guard.pause(program, self.clock.unix());
+        if did {
+            self.person_did(program, None, "paused the program");
+            self.workspace.pauses_changed(&self.guard.pauses());
+        }
+        did
+    }
+
+    /// A person lets a paused program go on. Its next change is looked at like any other, by the rules as they
+    /// are then, and opens a new window. Refused while nothing is allowed at all.
+    pub fn resume(&self, program: Option<&str>) -> Result<bool> {
+        if let Some(why) = self.closed_for(program) {
+            return Err(Error::Denied(why.into()));
+        }
+        let was = self.guard.resume(program);
+        if was.is_some() {
+            self.person_did(program, None, "let the program go on");
+            self.workspace.pauses_changed(&self.guard.pauses());
+        }
+        Ok(was.is_some())
+    }
+
+    /// A person stops what a program does on one host (by its id; None: wherever it has no host): its calls
+    /// there are cancelled, questions about them go away, the terminals it holds there go back to the person,
+    /// and it is paused. What already runs on the server may go on there. How many calls were cancelled.
+    pub fn stop_on(&self, program: Option<&str>, host: Option<&str>, named: Option<&str>) -> usize {
+        // Paused first, so nothing new starts while the rest is stopped.
+        let paused = self.guard.pause(program, self.clock.unix());
+        let calls = self.cancel_where(program, host, None);
+        let terminals = self.workspace.let_go(Some(program), host);
+        let what =
+            format!("stopped the program here: {calls} calls cancelled, {terminals} terminals taken back");
+        self.person_did(program, named, &what);
+        if paused {
+            self.workspace.pauses_changed(&self.guard.pauses());
+        }
+        calls
+    }
+
+    /// A person took a terminal back from a program: its calls about that terminal are cancelled, with any
+    /// question about them. How many.
+    pub fn taken_over(&self, session: &str, from: Option<&str>, named: Option<&str>) -> usize {
+        let calls = self.cancel_where(from, None, Some(session));
+        self.person_did(from, named, "took the terminal back from the program");
+        calls
+    }
+
+    /// A person shared a terminal of theirs with a program, from the terminal itself.
+    pub fn shared(&self, to: Option<&str>, named: Option<&str>) {
+        self.person_did(to, named, "shared a terminal with the program");
+    }
+
+    /// Whether a call of this program about this host, or about this terminal when one is named, is under way,
+    /// and whether one of them waits for the person.
+    pub fn busy(&self, program: Option<&str>, host: Option<&str>, session: Option<&str>) -> (bool, bool) {
+        let waiting: Vec<u64> = lock(&self.pending).keys().copied().collect();
+        let active = lock(&self.active);
+        let mine = active.values().filter(|a| {
+            a.program.as_deref() == program
+                && match session {
+                    Some(s) => a.session.as_deref() == Some(s),
+                    None => a.session.is_none() && a.host.as_deref() == host && a.host.is_some(),
+                }
+        });
+        mine.fold((false, false), |(busy, asks), a| {
+            let asking = waiting.contains(&a.call.id);
+            (busy || !asking, asks || asking)
+        })
+    }
+
+    fn cancel_where(&self, program: Option<&str>, host: Option<&str>, session: Option<&str>) -> usize {
+        lock(&self.active)
+            .values()
+            .filter(|a| a.program.as_deref() == program)
+            .filter(|a| host.is_none_or(|h| a.host.as_deref() == Some(h)))
+            .filter(|a| session.is_none_or(|s| a.session.as_deref() == Some(s)))
+            .filter(|a| a.stop.send(true).is_ok())
+            .count()
+    }
+
+    /// Raise the profile for one program on one host for some minutes (ADR 0021 R12). It gives nothing the
+    /// rules don't: they are asked as before, under the other profile, and the organisation's limits stay.
+    pub fn raise(
+        &self,
+        program: Option<&str>,
+        host: &str,
+        named: Option<&str>,
+        level: Autonomy,
+        minutes: u32,
+    ) -> Result<Elevation> {
+        if let Some(why) = self.closed_for(program) {
+            return Err(Error::Denied(why.into()));
+        }
+        let now = self.now();
+        let e = Elevation {
+            id: crate::model::new_id(),
+            program: program.map(str::to_string),
+            host: host.to_string(),
+            level,
+            made_at: now,
+            until: now.saturating_add(i64::from(minutes).saturating_mul(60)),
+        };
+        lock(&self.permissions).raise(e.clone())?;
+        self.person_did(
+            program,
+            named,
+            &format!("raised the profile to {} for {minutes} minutes", level.id()),
+        );
+        self.changes.send_modify(|n| *n = n.wrapping_add(1));
+        Ok(e)
+    }
+
+    /// Take back a raised profile before its time. Calls that only it allowed are stopped.
+    pub fn lower(&self, id: &str) -> bool {
+        let Some(e) = lock(&self.permissions).lower(id) else { return false };
+        self.person_did(e.program.as_deref(), Some(&e.host), "took back the raised profile");
+        self.recheck();
+        true
+    }
+
+    /// End every raised profile: when Shellglow is locked, for one.
+    pub fn end_elevations(&self, why: &str) -> usize {
+        let ended = std::mem::take(&mut lock(&self.permissions).elevations);
+        for e in &ended {
+            self.person_did(e.program.as_deref(), Some(&e.host), &format!("the raised profile ended: {why}"));
+        }
+        if !ended.is_empty() {
+            self.recheck();
+        }
+        ended.len()
+    }
+
+    /// The profiles raised right now. Those whose time is over are taken out and put on record first.
+    pub fn elevations(&self) -> Vec<Elevation> {
+        self.tidy();
+        lock(&self.permissions).elevations.clone()
+    }
+
+    /// Put on record the raised profiles whose time is over. They stopped counting the moment it was.
+    fn tidy(&self) {
+        let over = {
+            let mut p = lock(&self.permissions);
+            if p.elevations.is_empty() {
+                return;
+            }
+            let now = self.now();
+            p.ended_elevations(now)
+        };
+        for e in over {
+            self.person_did(
+                e.program.as_deref(),
+                Some(&e.host),
+                "the raised profile ended: its time is over",
+            );
+        }
     }
 
     /// Calls being worked on, oldest first.
@@ -862,6 +1171,8 @@ impl Gate {
                     known,
                     requests: Vec::new(),
                     approved: None,
+                    host: None,
+                    session: None,
                     stop,
                 };
                 active.insert(id, a);
@@ -988,6 +1299,7 @@ impl Gate {
         if self.workspace.locked() {
             return (Decision::Deny(LOCKED.into()), false);
         }
+        self.tidy();
         // On a copy: however long it takes, the kill switch is never waiting for it.
         let mut p = self.permissions();
         let now = self.now();
@@ -1036,33 +1348,77 @@ impl Gate {
         if let Some(a) = lock(&self.active).get_mut(&call.id) {
             a.call.host.clone_from(&plan.host);
             a.requests.clone_from(&plan.requests);
+            a.host.clone_from(&plan.host_id);
+            a.session.clone_from(&plan.session);
         }
-        let approved;
+        // Only what changes something is held to the limits; looking never is (ADR 0021 R13).
+        let changes = !tool.only_reads();
+        let rules = self.permissions();
+        let limits = rules.limits();
+        let profile =
+            rules.effective(plan.requests.first().and_then(|r| r.host.as_ref()), program, self.now());
         let (decision, by_earlier_yes) = self.decide_and_how(&plan.requests);
-        match decision {
-            Decision::Deny(why) => return Err(call.refuse(Event::Denied, &why)),
-            Decision::Allow => {
+        // The rules asked about this very call, or it is about something only the person can give.
+        let rules_ask = matches!(decision, Decision::Ask(_));
+        let decision = match (decision, plan.must_ask) {
+            (Decision::Allow, Some(why)) => Decision::Ask(why.into()),
+            (other, _) => other,
+        };
+        if let Decision::Deny(why) = &decision {
+            return Err(call.refuse(Event::Denied, why));
+        }
+        // A program that is paused, or busy on as many hosts as it may be, is told so before a person is asked.
+        if changes && let Err(stop) = self.guard.check(program, plan.host_id.as_deref(), &limits) {
+            return Err(call.refuse(Event::Denied, &stop.words()));
+        }
+        // Where it works is settled after whether it may, and never changes that (ADR 0021 R14).
+        let wanted = match self.place_of(&plan, program, &rules) {
+            Ok(w) => w,
+            Err(why) => return Err(call.refuse(Event::Denied, why)),
+        };
+        drop(rules);
+        let (mut place, place_asked) = match wanted {
+            Where::Nowhere => (None, None),
+            Where::At(p) => (Some(p), None),
+            Where::Ask(q) => (None, Some(q)),
+        };
+        let asked_why = match (decision, &place_asked) {
+            (Decision::Ask(why), _) => Some(why),
+            (_, Some(_)) => Some(WHERE.to_string()),
+            _ => None,
+        };
+        let approved;
+        // Whether the person was asked about this very call. What nobody was asked about counts against the limits.
+        let person_said_yes = asked_why.is_some() && (rules_ask || plan.must_ask.is_some());
+        match asked_why {
+            None => {
                 // Allowed only by a yes given earlier in the session: a person approved this one too.
                 approved = by_earlier_yes;
                 self.note_guess(call, guessed)?;
-                call.record(Event::Allowed, None, None)?;
+                call.record(Event::Allowed, how(&profile, &plan.act, place.as_ref()), None)?;
             }
-            Decision::Ask(_) if !self.can_show(&plan.what) => {
+            Some(_) if !self.can_show(&plan.what) => {
                 return Err(call.refuse(Event::Denied, "it is too long for a person to check"));
             }
-            Decision::Ask(why) => {
+            Some(why) => {
                 self.note_guess(call, guessed)?;
                 let question = ApprovalRequest {
                     id: call.id,
                     client: call.client.to_string(),
                     told: call.told.to_string(),
                     program: program.map(str::to_string),
-                    standing: self.standing_for(&plan.requests),
+                    // Only where the rules alone ask: a person's terminal, or a place, is asked about each time.
+                    standing: (rules_ask && plan.must_ask.is_none())
+                        .then(|| self.standing_for(&plan.requests))
+                        .flatten(),
                     tool,
                     host: plan.host_id.clone(),
                     what: visible(&plan.what),
                     why,
                     asked_at: self.clock.unix(),
+                    profile: profile.level,
+                    place: place_asked.clone(),
+                    share: plan.session.clone().filter(|_| plan.share),
                 };
                 let crowded = {
                     let mut pending = lock(&self.pending);
@@ -1084,6 +1440,7 @@ impl Gate {
                 let asked = self.approver.ask(question);
                 let answer = tokio::time::timeout(self.options.approval_timeout, asked).await;
                 lock(&self.pending).remove(&call.id);
+                let chosen = self.approver.placed(call.id);
                 let no = match answer {
                     Ok(true) => None,
                     Ok(false) => Some("the person said no"),
@@ -1096,15 +1453,24 @@ impl Gate {
                 if let Decision::Deny(why) = self.decide(&plan.requests) {
                     return Err(call.refuse(Event::Denied, &why));
                 }
-                call.record(Event::Approved, None, None)?;
-                approved = true;
-                // In "Ask once per session" mode the yes holds for this program, tool and host from now on.
-                let now = self.now();
-                let mut p = lock(&self.permissions);
-                for r in &plan.requests {
-                    p.remember_once(&Request { now, ..r.clone() });
+                if let Some(q) = &place_asked {
+                    // Only a place that was offered: nothing else is fallen back on.
+                    match chosen.map(|c| c.place).filter(|p| q.offers(p)) {
+                        Some(p) => place = Some(p),
+                        None => return Err(call.refuse(Event::Refused, NOT_PLACED)),
+                    }
                 }
-                drop(p);
+                call.record(Event::Approved, how(&profile, &plan.act, place.as_ref()), None)?;
+                approved = person_said_yes || by_earlier_yes;
+                if rules_ask {
+                    // In "Ask once per session" mode the yes holds for this program, tool and host from now on.
+                    let now = self.now();
+                    let mut p = lock(&self.permissions);
+                    for r in &plan.requests {
+                        p.remember_once(&Request { now, ..r.clone() });
+                    }
+                    drop(p);
+                }
             }
         }
         if let Some(active) = lock(&self.active).get_mut(&call.id) {
@@ -1113,7 +1479,43 @@ impl Gate {
         if !self.refused(&[call.id]).is_empty() {
             return Err(call.refuse(Event::Denied, "the rules changed before the call could start"));
         }
-        let result = self.act(tool, program, plan.act).await.map(|v| self.clean_value(v));
+        if plan.share
+            && let Some(session) = &plan.session
+        {
+            // The person said yes to this: the terminal listens to the program from here on.
+            if let Err(e) = self.workspace.hand_over(session, &self.holder(program)) {
+                return Err(call.refuse(Event::Denied, &e.to_string()));
+            }
+            call.record(
+                Event::Control,
+                Some("the person shared this terminal with the program".into()),
+                None,
+            )?;
+        }
+        // Counted and started in one step, so calls that come together can't pass a limit together.
+        let ticket = if changes {
+            let (steady, wall) = (self.clock.monotonic(), self.clock.unix());
+            match self.guard.start(program, plan.host_id.as_deref(), !person_said_yes, &limits, steady, wall)
+            {
+                Ok(ticket) => Some(ticket),
+                Err(stop) => {
+                    if let Stop::Paused { pause, fresh: true } = stop {
+                        self.paused_itself(program, call.client, pause);
+                    }
+                    return Err(call.refuse(Event::Denied, &stop.words()));
+                }
+            }
+        } else {
+            None
+        };
+        let result = self.act(tool, program, plan.act, place).await.map(|v| self.clean_value(v));
+        if let Some(ticket) = ticket {
+            // A call that couldn't be carried out went wrong. A command that ran and said so itself did not.
+            let outcome = if result.is_ok() { Outcome::Finished } else { Outcome::Failed };
+            if let Some(pause) = ticket.done(outcome, &limits, self.clock.unix()) {
+                self.paused_itself(program, call.client, pause);
+            }
+        }
         match result {
             Ok(v) => {
                 let bytes = u64::try_from(v.to_string().len()).ok();
@@ -1125,6 +1527,91 @@ impl Gate {
                 call.record(Event::Failed, Some(e.to_string()), None)?;
                 Err(e)
             }
+        }
+    }
+
+    /// A program reached one of its limits and is paused: on record, saved, and the page is told.
+    fn paused_itself(&self, program: Option<&str>, client: &str, pause: Pause) {
+        let entry = NewEntry {
+            program: program.map(str::to_string),
+            reason: Some(format!("paused: {}", pause.why.words())),
+            ..NewEntry::new(0, Event::Control, client, "ai_access")
+        };
+        if let Err(e) = self.audit.record(entry) {
+            log::warn!("a program was paused, but that couldn't be put on record: {e}");
+        }
+        self.workspace.pauses_changed(&self.guard.pauses());
+        self.stirred();
+    }
+
+    /// Where a call works: what the person said for this program on this host, or their choice for all, as far
+    /// as the organisation allows it. Only running a command and opening a terminal have a place.
+    fn place_of(
+        &self,
+        plan: &Plan,
+        program: Option<&str>,
+        p: &PermissionSet,
+    ) -> std::result::Result<Where, &'static str> {
+        let lasting =
+            |h: Handling| if h == Handling::Dedicated { Place::Dedicated } else { Place::Background };
+        match &plan.act {
+            Act::Run { host, .. } => {
+                if let Some(h) = p.remembered(program, host) {
+                    return Ok(Where::At(lasting(h)));
+                }
+                match p.handling().ok_or(NO_PLACE)? {
+                    Handling::Ask => {
+                        let choices: Vec<Handling> = [Handling::Dedicated, Handling::Background]
+                            .into_iter()
+                            .filter(|h| p.place_allowed(*h))
+                            .collect();
+                        match choices.as_slice() {
+                            [] => Err(NO_PLACE),
+                            [one] => Ok(Where::At(lasting(*one))),
+                            _ => Ok(Where::Ask(PlaceQuestion {
+                                choices,
+                                terminals: Vec::new(),
+                                can_remember: true,
+                            })),
+                        }
+                    }
+                    h => Ok(Where::At(lasting(h))),
+                }
+            }
+            // A terminal it opens is its own, in a tab. Only a person who wants to be asked is offered theirs.
+            Act::Open { host } => {
+                let ask = p.handling() == Some(Handling::Ask) && p.remembered(program, host).is_none();
+                let terminals =
+                    if ask && p.may_share() { self.workspace.shareable(host) } else { Vec::new() };
+                if terminals.is_empty() {
+                    Ok(Where::At(Place::Dedicated))
+                } else {
+                    Ok(Where::Ask(PlaceQuestion {
+                        choices: vec![Handling::Dedicated],
+                        terminals,
+                        can_remember: true,
+                    }))
+                }
+            }
+            _ => Ok(Where::Nowhere),
+        }
+    }
+
+    /// Whether typing into this terminal needs the person to share it first (true), or the program has it
+    /// already. Refused when it is someone else's, or the person's and not to be had.
+    fn typing_into(&self, session: &str, program: Option<&str>) -> Result<bool> {
+        match self.workspace.control(session) {
+            Control::Untracked => Ok(false),
+            Control::Program { id } if id.as_deref() == program => Ok(false),
+            Control::Program { .. } => Err(Error::Denied(OTHERS.into())),
+            Control::Person { barred: true, .. } => Err(Error::Denied(TAKEN_BACK.into())),
+            Control::Person { .. } if !self.permissions().may_share() => {
+                Err(Error::Denied(NO_SHARING.into()))
+            }
+            Control::Person { blocker: Some(why), .. } => Err(Error::Denied(format!(
+                "that terminal can't be shared right now: {why}. open one of your own with open_session"
+            ))),
+            Control::Person { .. } => Ok(true),
         }
     }
 
@@ -1257,6 +1744,7 @@ impl Gate {
                     return Err(Error::Invalid("there is nothing to type".into()));
                 }
                 let host = self.session(tool, &a.session, program).await?;
+                let share = self.typing_into(&a.session, program)?;
                 let typed = self.typed(&a.session).lock_owned().await;
                 let mut request = self.session_request(tool, &host, program);
                 // Together with what is already on the line, so a command can't be typed in halves.
@@ -1277,8 +1765,16 @@ impl Gate {
                 request.command = Some(line);
                 // It may answer a question for a password that we didn't recognise, so only how long it is.
                 let detail = format!("typed {} characters", a.text.chars().count());
+                let session = a.session.clone();
                 let act = Act::Send { session: a.session, text: a.text, shell, typed };
-                Ok(Plan::new(request, act).about(&host, detail, what))
+                let mut plan = Plan::new(request, act).about(&host, detail, what).on(&session);
+                if share {
+                    // Theirs to give, whatever the rules allow, and asked about each time it would be given.
+                    plan.share = true;
+                    plan.must_ask = Some(THEIR_TERMINAL);
+                    plan.what = format!("share this terminal with the program, and {}", plan.what);
+                }
+                Ok(plan)
             }
             Tool::RunCommand => {
                 let a: CommandArgs = read(args)?;
@@ -1377,12 +1873,20 @@ impl Gate {
                 let a: SessionArgs = read(args)?;
                 let host = self.session(tool, &a.session, program).await?;
                 let text = "close the session".to_string();
+                let must_ask = match self.workspace.control(&a.session) {
+                    Control::Program { id } if id.as_deref() != program => {
+                        return Err(Error::Denied(OTHERS.into()));
+                    }
+                    Control::Person { .. } => Some(THEIR_TERMINAL),
+                    _ => None,
+                };
+                let session = a.session.clone();
                 let act = Act::Close { session: a.session };
-                Ok(Plan::new(self.session_request(tool, &host, program), act).about(
-                    &host,
-                    text.clone(),
-                    text,
-                ))
+                let mut plan = Plan::new(self.session_request(tool, &host, program), act)
+                    .about(&host, text.clone(), text)
+                    .on(&session);
+                plan.must_ask = must_ask;
+                Ok(plan)
             }
             Tool::UploadFile | Tool::DownloadFile => {
                 let a: TransferArgs = read(args)?;
@@ -1445,7 +1949,7 @@ impl Gate {
         lock(&self.typed).len()
     }
 
-    async fn act(&self, tool: Tool, program: Option<&str>, act: Act) -> Result<Value> {
+    async fn act(&self, tool: Tool, program: Option<&str>, act: Act, place: Option<Place>) -> Result<Value> {
         let w = &self.workspace;
         // The name people see, for the mark on a session's tab.
         let named = || program.and_then(|p| self.program(p)).map(|p| p.name).unwrap_or_default();
@@ -1494,8 +1998,14 @@ impl Gate {
                 Ok(json!({ "text": text }))
             }
             Act::Run { host, command, timeout } => {
-                // The workspace keeps time too; this is for when it doesn't.
-                let run = w.run_command(&host, &command, timeout);
+                // The same command, run the same way and once. In the program's own tab, what it prints is also
+                // shown there as it arrives.
+                let by = self.holder(program);
+                let run = match place {
+                    Some(Place::Dedicated) => w.run_shown(&host, &command, timeout, &by),
+                    // The workspace keeps time too; this is for when it doesn't.
+                    _ => w.run_command(&host, &command, timeout),
+                };
                 match tokio::time::timeout(timeout + Duration::from_secs(5), run).await {
                     Ok(out) => {
                         let mut out = out?;
@@ -1518,7 +2028,7 @@ impl Gate {
                 // Even if sending fails halfway, assume it arrived.
                 follow(&mut typed, &text, shell);
                 w.used_by(&session, &named());
-                w.send_input(&session, &text).await?;
+                w.send_input_as(&session, &text, program).await?;
                 Ok(json!({ "sent": true }))
             }
             Act::ListFiles { host, path } => {
@@ -1557,7 +2067,16 @@ impl Gate {
                 Ok(json!({ "running": start }))
             }
             Act::Open { host } => {
-                let session = w.open_session(&host).await?;
+                let by = self.holder(program);
+                let session = match place {
+                    // The person picked one of theirs for it instead.
+                    Some(Place::Shared(session)) => {
+                        w.hand_over(&session, &by)?;
+                        self.shared(program, None);
+                        session
+                    }
+                    _ => w.open_session_for(&host, &by).await?,
+                };
                 w.used_by(&session, &named());
                 Ok(json!({ "session": session }))
             }
@@ -1579,6 +2098,63 @@ impl Gate {
             }
         }
     }
+}
+
+/// What a person chose about how much programs do alone and where they work, to tell when it changed.
+#[derive(PartialEq)]
+struct Chosen {
+    autonomy: Option<Autonomy>,
+    handling: Handling,
+    limits: Limits,
+    sharing: bool,
+    raised: Vec<Elevation>,
+}
+
+impl Chosen {
+    fn of(p: &PermissionSet) -> Self {
+        Self {
+            autonomy: p.autonomy,
+            handling: p.handling,
+            limits: p.limits(),
+            sharing: p.may_share(),
+            raised: p.elevations.clone(),
+        }
+    }
+
+    /// What is different now, in words for the record.
+    fn changes(&self, now: &Self) -> Vec<String> {
+        let mut said = Vec::new();
+        if self.autonomy != now.autonomy {
+            said.push(format!("the profile is now {}", now.autonomy.map_or("not chosen", Autonomy::id)));
+        }
+        if self.handling != now.handling {
+            said.push(format!("programs now work: {}", now.handling.id()));
+        }
+        if self.limits != now.limits {
+            said.push("the limits on what programs do on their own changed".into());
+        }
+        if self.sharing != now.sharing {
+            let may = if now.sharing { "may" } else { "may no longer" };
+            said.push(format!("terminals a person opened {may} be shared with programs"));
+        }
+        for e in self.raised.iter().filter(|e| !now.raised.contains(e)) {
+            said.push(format!("the raised profile on {} ended early", e.host));
+        }
+        said
+    }
+}
+
+/// How a call that goes ahead is judged and shown, for the record: the profile, when the person chose one, and
+/// where a command's output is shown.
+fn how(profile: &Effective, act: &Act, place: Option<&Place>) -> Option<String> {
+    let level = profile.level.map(Autonomy::id);
+    let shown = match (act, place) {
+        (Act::Run { .. }, Some(Place::Dedicated)) => Some("shown in the program's own tab"),
+        (Act::Open { .. }, Some(Place::Shared(_))) => Some("in a terminal the person shared"),
+        _ => None,
+    };
+    let said: Vec<&str> = level.into_iter().chain(shown).collect();
+    (!said.is_empty()).then(|| said.join("; "))
 }
 
 /// The most characters of what a program says of itself that the record keeps.
@@ -1612,6 +2188,9 @@ fn file_plan(requests: Vec<Request>, act: Act, host: &HostInfo, path: &str, verb
         host_id: Some(host.id.clone()),
         detail: Some(text.clone()),
         what: text,
+        session: None,
+        share: false,
+        must_ask: None,
     }
 }
 

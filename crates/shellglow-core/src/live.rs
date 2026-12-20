@@ -40,7 +40,57 @@ pub enum Notice {
     Term(TermEvent),
     /// A remote desktop copied text: [`crate::desktop::Desktop::take_copied`] has it.
     Clipboard,
+    /// Who the terminal listens to changed: [`Live::hands`] (ADR 0021 R15).
+    Hands,
+    /// A person typed into a terminal an AI program holds. Nothing of it was sent.
+    Kept,
 }
+
+/// What an AI program has of a terminal (ADR 0021 R15).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HeldAs {
+    /// A terminal the program opened for itself.
+    Own,
+    /// A terminal of the person's, which they shared with it.
+    Shared,
+    /// Not a terminal: what the program's commands print is shown here, and nothing can be typed.
+    View,
+}
+
+/// The AI program a terminal listens to, or whose commands a view shows.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Held {
+    /// Its id (None: one without a key).
+    pub program: Option<String>,
+    /// The name people see.
+    pub name: String,
+    pub kind: HeldAs,
+}
+
+/// Who a terminal listens to.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Hands {
+    /// The program that types here. None: the person does.
+    pub held: Option<Held>,
+    /// The person took it back from a program: none gets it again unless the person shares it anew.
+    pub taken: bool,
+    /// Moves every time it changes hands, so what was decided before knows it is late.
+    pub turn: u64,
+}
+
+/// Why a terminal can't be handed to a program.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum NotHanded {
+    /// Another program has it, by the name people see.
+    Busy(String),
+    /// The person took it back, and hasn't shared it again.
+    Taken,
+    /// It can't be typed into right now.
+    Unfit(&'static str),
+}
+
+/// How often a person typing into a held terminal is told so.
+const KEPT_EVERY: Duration = Duration::from_millis(800);
 
 /// Tells the owner of a session (by id) what happened.
 pub type Tell = Arc<dyn Fn(&str, Notice) + Send + Sync>;
@@ -94,6 +144,16 @@ pub struct Live {
     memory: std::sync::OnceLock<Arc<Scrollback>>,
     weight: AtomicUsize,
     shown: Mutex<Shown>,
+    /// Who it listens to. Memory only: after a restart every terminal is the person's.
+    hands: Mutex<Hands>,
+    /// Whether the person typed something on the line that they haven't sent yet, as far as that can be followed.
+    unsent: AtomicBool,
+    /// When the person was last told that their typing was kept back.
+    kept_at: Mutex<Option<Instant>>,
+    /// For a view of an AI program's commands: how many it began to show, and how many of those ended.
+    pub(crate) view_runs: (std::sync::atomic::AtomicU64, std::sync::atomic::AtomicU64),
+    /// Whether something waits to close this view once it rests.
+    pub(crate) view_watched: AtomicBool,
 }
 
 /// When a terminal was on the screen; in order, the one to compact first comes first.
@@ -169,6 +229,11 @@ impl Live {
             memory: std::sync::OnceLock::new(),
             weight: AtomicUsize::new(0),
             shown: Mutex::default(),
+            hands: Mutex::default(),
+            unsent: AtomicBool::new(false),
+            kept_at: Mutex::new(None),
+            view_runs: Default::default(),
+            view_watched: AtomicBool::new(false),
             closed: watch::channel(false).0,
             tell,
         })
@@ -320,7 +385,7 @@ impl Live {
     /// [`send`](Self::send), unless a secret is being asked for on the screen as it is at that moment. `None`: it
     /// is, and nothing was sent.
     pub fn send_unless_secret(&self, bytes: &[u8]) -> Option<bool> {
-        if self.read_only.load(Ordering::Relaxed) || bytes.is_empty() {
+        if self.read_only.load(Ordering::Relaxed) || bytes.is_empty() || self.kept_from_person() {
             return Some(false);
         }
         let (line, sent) = self.with(|t| {
@@ -329,6 +394,9 @@ impl Live {
         })?;
         // After the screen is let go: whoever stops a recording holds these two the other way round.
         self.record(bytes, &line, false);
+        if sent {
+            self.follow_line(bytes);
+        }
         Some(sent)
     }
     /// Adds what is typed to the macro being recorded, if one is.
@@ -351,9 +419,136 @@ impl Live {
         (self.tell)(&self.id, Notice::Assist);
     }
 
-    /// Send typed bytes. False when nothing is connected or the session only shows.
-    pub fn send(&self, bytes: Vec<u8>) -> bool {
+    /// Who the terminal listens to.
+    pub fn hands(&self) -> Hands {
+        lock(&self.hands).clone()
+    }
+    /// The AI program that types here, or whose commands this view shows.
+    pub fn held(&self) -> Option<Held> {
+        lock(&self.hands).held.clone()
+    }
+    /// Whether this is a view of what a program's commands print, not a terminal.
+    pub fn is_view(&self) -> bool {
+        lock(&self.hands).held.as_ref().is_some_and(|h| h.kind == HeldAs::View)
+    }
+    /// Why it can't be handed to an AI program right now, if so. What is on the screen is looked at as it is at
+    /// this moment; nothing is typed, cleared or sent to find out.
+    pub fn unfit_for_ai(&self) -> Option<&'static str> {
+        if self.read_only.load(Ordering::Relaxed) {
+            return Some("it only shows, nothing can be typed there");
+        }
+        if self.is_closed() || self.state() != State::Ready {
+            return Some("it isn't connected");
+        }
+        let (asks, full) = self.with(|t| (secret_question(&t.question_text()), t.alt_screen()));
+        if asks {
+            return Some("it is asking for a password");
+        }
+        if full {
+            return Some("a full-screen program is open in it");
+        }
+        if self.unsent.load(Ordering::Relaxed) {
+            return Some("something typed on its line hasn't been sent; press Enter or Ctrl+C there first");
+        }
+        None
+    }
+    /// Hand the terminal to an AI program: from now on only it types here. `anew`: the person shared it
+    /// themselves just now, which is the only way back after they took it from a program. One step, so two
+    /// programs can't both get it. The turn it is held for.
+    pub fn hand_to(&self, to: Held, anew: bool) -> std::result::Result<u64, NotHanded> {
+        // A terminal the program opens for itself isn't looked at: nobody typed there yet.
+        let unfit = if to.kind == HeldAs::Shared { self.unfit_for_ai() } else { None };
+        let turn = {
+            let mut h = lock(&self.hands);
+            match &h.held {
+                // The same program again: it has it already, as what it had it.
+                Some(now) if now.program == to.program && now.kind != HeldAs::View => return Ok(h.turn),
+                Some(now) => return Err(NotHanded::Busy(now.name.clone())),
+                None => {}
+            }
+            if h.taken && !anew {
+                return Err(NotHanded::Taken);
+            }
+            if let Some(why) = unfit {
+                return Err(NotHanded::Unfit(why));
+            }
+            h.held = Some(to);
+            h.taken = false;
+            h.turn += 1;
+            h.turn
+        };
+        (self.tell)(&self.id, Notice::Hands);
+        Ok(turn)
+    }
+    /// Make this the view of what a program's commands print. Only for one made for that.
+    pub(crate) fn show_for(&self, program: Held) {
+        {
+            let mut h = lock(&self.hands);
+            h.held = Some(Held { kind: HeldAs::View, ..program });
+            h.turn += 1;
+        }
+        (self.tell)(&self.id, Notice::Hands);
+    }
+    /// The person takes the terminal back, or it is taken from the program for them. Nothing is typed, and what
+    /// runs there goes on. The program that had it; None when the person had it already, or it is a view.
+    pub fn take_back(&self) -> Option<Held> {
+        let was = {
+            let mut h = lock(&self.hands);
+            if h.held.as_ref().is_none_or(|x| x.kind == HeldAs::View) {
+                return None;
+            }
+            h.taken = true;
+            h.turn += 1;
+            h.held.take()
+        };
+        self.unsent.store(false, Ordering::Relaxed);
+        (self.tell)(&self.id, Notice::Hands);
+        was
+    }
+    /// Send what an AI program types. Only the program the terminal listens to may; checked and sent in one
+    /// step, so nothing arrives after the person took it back. `None`: it isn't that program's.
+    pub fn send_as(&self, program: Option<&str>, bytes: Vec<u8>) -> Option<bool> {
         if self.read_only.load(Ordering::Relaxed) || bytes.is_empty() {
+            return Some(false);
+        }
+        let h = lock(&self.hands);
+        match &h.held {
+            Some(held) if held.kind != HeldAs::View && held.program.as_deref() == program => {
+                Some(self.reply(bytes))
+            }
+            _ => None,
+        }
+    }
+    /// Whether what a person types is kept back because a program holds the terminal. Says so to the window,
+    /// not more often than is useful.
+    fn kept_from_person(&self) -> bool {
+        if lock(&self.hands).held.is_none() {
+            return false;
+        }
+        let tell = {
+            let mut at = lock(&self.kept_at);
+            let due = at.is_none_or(|t| t.elapsed() >= KEPT_EVERY);
+            if due {
+                *at = Some(Instant::now());
+            }
+            due
+        };
+        if tell {
+            (self.tell)(&self.id, Notice::Kept);
+        }
+        true
+    }
+    /// Follow whether the person left something on the line. Enter, Ctrl-C and Ctrl-U end or clear a line.
+    fn follow_line(&self, bytes: &[u8]) {
+        if let Some(last) = bytes.last() {
+            self.unsent.store(!matches!(last, b'\r' | b'\n' | 0x03 | 0x15), Ordering::Relaxed);
+        }
+    }
+
+    /// Send typed bytes. False when nothing is connected, the session only shows, or an AI program holds it
+    /// (ADR 0021 R15): then nothing is sent and nothing is kept for later.
+    pub fn send(&self, bytes: Vec<u8>) -> bool {
+        if self.read_only.load(Ordering::Relaxed) || bytes.is_empty() || self.kept_from_person() {
             return false;
         }
         // Nothing typed into a hidden question is ever recorded.
@@ -363,7 +558,12 @@ impl Live {
         let enter = bytes.iter().any(|b| matches!(b, b'\r' | b'\n'));
         let line = if recording && enter { self.with(|t| t.cursor_text()) } else { String::new() };
         self.record(&bytes, &line, hidden);
-        self.reply(bytes)
+        let last = bytes.last().copied();
+        let sent = self.reply(bytes);
+        if sent && let Some(last) = last {
+            self.follow_line(&[last]);
+        }
+        sent
     }
     /// Send bytes the terminal itself answers with.
     pub fn reply(&self, bytes: Vec<u8>) -> bool {
