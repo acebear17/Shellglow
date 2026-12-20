@@ -232,7 +232,7 @@ Example: https://it.example.com/shellglow/highlighting.json
 
 When set, users cannot change it.</string>
       <string id="terminal_highlight_managed_source">Managed highlighting profiles</string>
-      <string id="terminal_osc52_clipboard_help">Whether programs in a terminal (OSC 52) or on a remote screen (VNC) may write or read the local clipboard.
+      <string id="terminal_osc52_clipboard_help">Whether programs in a terminal may put text on the local clipboard (OSC 52). They can never read it, so Copy and paste works the same as Copy only. Remote desktops have their own clipboard setting.
 
 Default: write
 Allowed: off, write, read_write
@@ -1023,7 +1023,7 @@ Example: Enabled (1) turns it on; Disabled (0) turns it off.
 When set, users cannot change it.</string>
       <string id="tools_wake_on_lan">Allow Wake-on-LAN</string>
       <string id="Cat_Local_servers">Local servers</string>
-      <string id="servers_enabled_help">Turns on the servers page in Tools, where you can make this computer a server. Nothing runs until you start it there.
+      <string id="servers_enabled_help">Allows the local servers in Tools, where you can make this computer a server. Turning on a server there turns this on too. Each server also has its own switch, and nothing runs until you start it.
 
 Default: off
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
@@ -1865,7 +1865,7 @@ t+/+A+CGpDHW1gCxHi0XXatOEFoOF9ZfntqEUA6cUpw=
 
 When set, users cannot change it.</string>
       <string id="scripts_trusted_signers">Trusted script signers</string>
-      <string id="scripts_require_process_isolation_help">Runs every script in a process of its own, which Shellglow can end at any time. Scripts you import run that way whatever this says. Where Shellglow has no such process, scripts then don&apos;t run.
+      <string id="scripts_require_process_isolation_help">Where Shellglow&apos;s script process is installed beside it, every script already runs in it, shut in by the system, and Shellglow can end it at any time. Turned on, scripts don&apos;t run where there is no such process; turned off, your own scripts and the ones that come with Shellglow then run inside Shellglow. Scripts you import, or that turn up in the scripts folder, only ever run in that process.
 
 Default: off
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
@@ -2136,7 +2136,7 @@ Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="terminal_highlight_export_recommended">Export highlighting profiles</string>
-      <string id="terminal_osc52_clipboard_recommended_help">Whether programs in a terminal (OSC 52) or on a remote screen (VNC) may write or read the local clipboard.
+      <string id="terminal_osc52_clipboard_recommended_help">Whether programs in a terminal may put text on the local clipboard (OSC 52). They can never read it, so Copy and paste works the same as Copy only. Remote desktops have their own clipboard setting.
 
 Default: write
 Allowed: off, write, read_write
@@ -2752,7 +2752,7 @@ Example: Enabled (1) turns it on; Disabled (0) turns it off.
 It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="tools_wake_on_lan_recommended">Allow Wake-on-LAN</string>
       <string id="Cat_Local_servers_recommended">Local servers</string>
-      <string id="servers_enabled_recommended_help">Turns on the servers page in Tools, where you can make this computer a server. Nothing runs until you start it there.
+      <string id="servers_enabled_recommended_help">Allows the local servers in Tools, where you can make this computer a server. Turning on a server there turns this on too. Each server also has its own switch, and nothing runs until you start it.
 
 Default: off
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
@@ -3459,7 +3459,7 @@ Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="scripts_require_signed_recommended">Run only signed scripts</string>
-      <string id="scripts_require_process_isolation_recommended_help">Runs every script in a process of its own, which Shellglow can end at any time. Scripts you import run that way whatever this says. Where Shellglow has no such process, scripts then don&apos;t run.
+      <string id="scripts_require_process_isolation_recommended_help">Where Shellglow&apos;s script process is installed beside it, every script already runs in it, shut in by the system, and Shellglow can end it at any time. Turned on, scripts don&apos;t run where there is no such process; turned off, your own scripts and the ones that come with Shellglow then run inside Shellglow. Scripts you import, or that turn up in the scripts folder, only ever run in that process.
 
 Default: off
 Example: Enabled (1) turns it on; Disabled (0) turns it off.

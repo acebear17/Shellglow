@@ -5613,8 +5613,8 @@ msgid "Clipboard access by remote programs"
 msgstr "Accès au presse-papiers par les programmes distants"
 
 msgctxt "SettingWords"
-msgid "Whether programs in a terminal (OSC 52) or on a remote screen (VNC) may write or read the local clipboard."
-msgstr "Si les programmes d'un terminal (OSC 52) ou d'un écran distant (VNC) peuvent écrire ou lire le presse-papiers local."
+msgid "Whether programs in a terminal may put text on the local clipboard (OSC 52). They can never read it, so Copy and paste works the same as Copy only. Remote desktops have their own clipboard setting."
+msgstr "Si les programmes d'un terminal peuvent mettre du texte dans le presse-papiers local (OSC 52). Ils ne peuvent jamais le lire : Copier et coller agit donc comme Copie seulement. Les bureaux à distance ont leur propre réglage du presse-papiers."
 
 msgctxt "SettingWords"
 msgid "Off"
@@ -5957,8 +5957,8 @@ msgid "Enable local servers"
 msgstr "Activer les serveurs locaux"
 
 msgctxt "SettingWords"
-msgid "Turns on the servers page in Tools, where you can make this computer a server. Nothing runs until you start it there."
-msgstr "Active la page des serveurs dans Outils, où vous pouvez faire de cet ordinateur un serveur. Rien ne fonctionne tant que vous ne l'y démarrez pas."
+msgid "Allows the local servers in Tools, where you can make this computer a server. Turning on a server there turns this on too. Each server also has its own switch, and nothing runs until you start it."
+msgstr "Autorise les serveurs locaux dans Outils, où vous pouvez faire de cet ordinateur un serveur. Y activer un serveur active aussi ce réglage. Chaque serveur a en plus son propre interrupteur, et rien ne fonctionne tant que vous ne le démarrez pas."
 
 msgctxt "SettingWords"
 msgid "Let other computers connect"
@@ -11486,8 +11486,8 @@ msgid "Run scripts in a separate process"
 msgstr "Exécuter les scripts dans un processus séparé"
 
 msgctxt "SettingWords"
-msgid "Runs every script in a process of its own, which Shellglow can end at any time. Scripts you import run that way whatever this says. Where Shellglow has no such process, scripts then don't run."
-msgstr "Exécute chaque script dans son propre processus, que Shellglow peut arrêter à tout moment. Les scripts que vous importez s'exécutent ainsi quel que soit ce réglage. Là où Shellglow n'a pas de tel processus, les scripts ne s'exécutent alors pas."
+msgid "Where Shellglow's script process is installed beside it, every script already runs in it, shut in by the system, and Shellglow can end it at any time. Turned on, scripts don't run where there is no such process; turned off, your own scripts and the ones that come with Shellglow then run inside Shellglow. Scripts you import, or that turn up in the scripts folder, only ever run in that process."
+msgstr "Là où le processus de scripts de Shellglow est installé à côté de lui, chaque script s'y exécute déjà, isolé par le système, et Shellglow peut l'arrêter à tout moment. Activé, les scripts ne s'exécutent pas là où ce processus manque ; désactivé, vos propres scripts et ceux fournis avec Shellglow s'exécutent alors dans Shellglow lui-même. Les scripts que vous importez, ou qui apparaissent dans le dossier des scripts, ne s'exécutent que dans ce processus."
 
 msgctxt "SettingWords"
 msgid "Longest script run"

@@ -103,7 +103,7 @@ setting stricter.
 | `terminal.highlight_import` | on/off | on |  | managed, recommended | Whether highlighting profiles may be imported from files. |
 | `terminal.highlight_export` | on/off | on |  | managed, recommended | Whether highlighting profiles may be exported to files. |
 | `terminal.highlight_managed_source` | text | empty |  | managed | Where the organisation's highlighting profiles are: an https:// address, a local path or a shared folder (never http://). It follows policy/highlight-profiles.schema.json; its profiles are offered read-only, with ids that start managed:. Fetched with the managed host directory; empty offers none. Example: `https://it.example.com/shellglow/highlighting.json` |
-| `terminal.osc52_clipboard` | choice | `write` | off, write, read_write | managed, recommended | Whether programs in a terminal (OSC 52) or on a remote screen (VNC) may write or read the local clipboard. Example: `read_write` |
+| `terminal.osc52_clipboard` | choice | `write` | off, write, read_write | managed, recommended | Whether programs in a terminal may put text on the local clipboard (OSC 52). They can never read it, so Copy and paste works the same as Copy only. Remote desktops have their own clipboard setting. Example: `read_write` |
 | `terminal.hyperlinks` | on/off | on |  | managed, recommended | Makes links in terminal output clickable. |
 | `terminal.activity_marker` | on/off | on |  | managed, recommended | Shows a marker on background tabs that have new output. |
 | `terminal.confirm_close_running` | on/off | on |  | managed, recommended | Asks before closing a tab whose session is still running. |
@@ -261,7 +261,7 @@ setting stricter.
 
 | Key | Type | Default | Allowed | Policy | Description |
 |---|---|---|---|---|---|
-| `servers.enabled` | on/off | off |  | managed, recommended | Turns on the servers page in Tools, where you can make this computer a server. Nothing runs until you start it there. |
+| `servers.enabled` | on/off | off |  | managed, recommended | Allows the local servers in Tools, where you can make this computer a server. Turning on a server there turns this on too. Each server also has its own switch, and nothing runs until you start it. |
 | `servers.allow_non_loopback` | on/off | off |  | managed, recommended | When off, only programs on this computer can reach your servers. |
 | `servers.http` | on/off | off |  | managed, recommended | Lets you start it from Local Servers. It shares a folder as a web page. |
 | `servers.tftp` | on/off | off |  | managed, recommended | Lets you start it from Local Servers. It sends files to network devices. |
@@ -410,7 +410,7 @@ setting stricter.
 | `scripts.allow_persistent_approvals` | on/off | on |  | managed, recommended | Lets you approve one exact version of a script for good. Turned off, every run that needs a permission asks. |
 | `scripts.require_signed` | on/off | off |  | managed, recommended | Runs only scripts and modules signed with a key listed under Trusted script signers, and the scripts that come with Shellglow. A signed script still asks for its permissions. |
 | `scripts.trusted_signers` | list | empty |  | managed | Public keys whose signatures on scripts count: Ed25519 keys, 32 bytes each, in Base64. Example: `t+/+A+CGpDHW1gCxHi0XXatOEFoOF9ZfntqEUA6cUpw=` |
-| `scripts.require_process_isolation` | on/off | off |  | managed, recommended | Runs every script in a process of its own, which Shellglow can end at any time. Scripts you import run that way whatever this says. Where Shellglow has no such process, scripts then don't run. |
+| `scripts.require_process_isolation` | on/off | off |  | managed, recommended | Where Shellglow's script process is installed beside it, every script already runs in it, shut in by the system, and Shellglow can end it at any time. Turned on, scripts don't run where there is no such process; turned off, your own scripts and the ones that come with Shellglow then run inside Shellglow. Scripts you import, or that turn up in the scripts folder, only ever run in that process. |
 | `scripts.max_duration_secs` | number | 600 | 1 to 600 | managed, recommended | How long a script may run, in seconds, before it is stopped. Example: `600` |
 | `scripts.max_memory_mb` | number | 64 | 8 to 64 | managed, recommended | How much memory one script may use, in megabytes. Example: `64` |
 | `scripts.max_concurrency` | number | 8 | 1 to 8 | managed, recommended | How many connections, commands and file operations one script may have running at the same time. Example: `8` |

@@ -5613,8 +5613,8 @@ msgid "Clipboard access by remote programs"
 msgstr "Zwischenablage-Zugriff durch entfernte Programme"
 
 msgctxt "SettingWords"
-msgid "Whether programs in a terminal (OSC 52) or on a remote screen (VNC) may write or read the local clipboard."
-msgstr "Ob Programme in einem Terminal (OSC 52) oder auf einem entfernten Bildschirm (VNC) die lokale Zwischenablage schreiben oder lesen dürfen."
+msgid "Whether programs in a terminal may put text on the local clipboard (OSC 52). They can never read it, so Copy and paste works the same as Copy only. Remote desktops have their own clipboard setting."
+msgstr "Ob Programme in einem Terminal Text in die lokale Zwischenablage legen dürfen (OSC 52). Lesen können sie sie nie, daher wirkt Kopieren und einfügen wie Nur kopieren. Remotedesktops haben eine eigene Einstellung für die Zwischenablage."
 
 msgctxt "SettingWords"
 msgid "Off"
@@ -5957,8 +5957,8 @@ msgid "Enable local servers"
 msgstr "Lokale Server aktivieren"
 
 msgctxt "SettingWords"
-msgid "Turns on the servers page in Tools, where you can make this computer a server. Nothing runs until you start it there."
-msgstr "Schaltet die Serverseite unter Werkzeuge ein, auf der Sie diesen Computer zum Server machen können. Nichts läuft, bis Sie es dort starten."
+msgid "Allows the local servers in Tools, where you can make this computer a server. Turning on a server there turns this on too. Each server also has its own switch, and nothing runs until you start it."
+msgstr "Erlaubt die lokalen Server unter Werkzeuge, mit denen Sie diesen Computer zum Server machen können. Wenn Sie dort einen Server einschalten, wird diese Einstellung ebenfalls eingeschaltet. Jeder Server hat außerdem einen eigenen Schalter, und nichts läuft, bis Sie ihn starten."
 
 msgctxt "SettingWords"
 msgid "Let other computers connect"
@@ -11486,8 +11486,8 @@ msgid "Run scripts in a separate process"
 msgstr "Skripte in einem eigenen Prozess ausführen"
 
 msgctxt "SettingWords"
-msgid "Runs every script in a process of its own, which Shellglow can end at any time. Scripts you import run that way whatever this says. Where Shellglow has no such process, scripts then don't run."
-msgstr "Führt jedes Skript in einem eigenen Prozess aus, den Shellglow jederzeit beenden kann. Importierte Skripte laufen immer so, unabhängig von dieser Einstellung. Wo Shellglow keinen solchen Prozess hat, laufen Skripte dann nicht."
+msgid "Where Shellglow's script process is installed beside it, every script already runs in it, shut in by the system, and Shellglow can end it at any time. Turned on, scripts don't run where there is no such process; turned off, your own scripts and the ones that come with Shellglow then run inside Shellglow. Scripts you import, or that turn up in the scripts folder, only ever run in that process."
+msgstr "Wo der Skriptprozess von Shellglow daneben installiert ist, läuft schon jedes Skript darin, vom System abgeschirmt, und Shellglow kann ihn jederzeit beenden. Eingeschaltet laufen Skripte nicht, wo es keinen solchen Prozess gibt; ausgeschaltet laufen Ihre eigenen Skripte und die mit Shellglow gelieferten dann in Shellglow selbst. Importierte oder im Skriptordner aufgetauchte Skripte laufen nur in diesem Prozess."
 
 msgctxt "SettingWords"
 msgid "Longest script run"

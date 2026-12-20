@@ -227,7 +227,7 @@ pub const CATALOGUE: &[Directive] = &[
     d("VersionAddendum", Preserved, "Not applied by the native engine."),
     d("VisualHostKey", Preserved, "Shellglow shows fingerprints in the window."),
     d("WarnWeakCrypto", Preserved, "Shellglow's algorithm settings decide what is offered."),
-    d("XAuthLocation", Preserved, "Shellglow does not run xauth; kept as inactive text.").runs().tilde(),
+    d("XAuthLocation", Preserved, "Not used: Shellglow finds xauth itself for untrusted X11 forwarding; kept as inactive text.").runs().tilde(),
     // Obsolete names OpenSSH still accepts and ignores.
     d("Cipher", Deprecated, "SSH protocol 1 only."),
     d("CompressionLevel", Deprecated, "Removed from OpenSSH."),

@@ -1184,7 +1184,7 @@
     },
     "scripts.require_process_isolation": {
       "default": false,
-      "description": "Runs every script in a process of its own, which Shellglow can end at any time. Scripts you import run that way whatever this says. Where Shellglow has no such process, scripts then don't run.",
+      "description": "Where Shellglow's script process is installed beside it, every script already runs in it, shut in by the system, and Shellglow can end it at any time. Turned on, scripts don't run where there is no such process; turned off, your own scripts and the ones that come with Shellglow then run inside Shellglow. Scripts you import, or that turn up in the scripts folder, only ever run in that process.",
       "examples": [
         true
       ],
@@ -1262,7 +1262,7 @@
     },
     "servers.enabled": {
       "default": false,
-      "description": "Turns on the servers page in Tools, where you can make this computer a server. Nothing runs until you start it there.",
+      "description": "Allows the local servers in Tools, where you can make this computer a server. Turning on a server there turns this on too. Each server also has its own switch, and nothing runs until you start it.",
       "examples": [
         true
       ],
@@ -2072,7 +2072,7 @@
     },
     "terminal.osc52_clipboard": {
       "default": "write",
-      "description": "Whether programs in a terminal (OSC 52) or on a remote screen (VNC) may write or read the local clipboard.",
+      "description": "Whether programs in a terminal may put text on the local clipboard (OSC 52). They can never read it, so Copy and paste works the same as Copy only. Remote desktops have their own clipboard setting.",
       "enum": [
         "off",
         "write",
