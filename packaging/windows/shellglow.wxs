@@ -109,7 +109,19 @@
         <File Id="Licence" Source="../../LICENSE" KeyPath="yes" />
       </Component>
       <Component Id="Fonts" Guid="f9c05209-63b8-448f-b883-70120e602a2f" Directory="FontsDir">
-        <File Id="Fonts" Source="../../assets/fonts/OFL.txt" KeyPath="yes" />
+        <File Id="Fonts" Source="../../assets/fonts/OFL-JetBrainsMono.txt" KeyPath="yes" />
+      </Component>
+      <Component Id="FontCascadia" Guid="9748f819-9070-48c4-ad80-64d4f03f1082" Directory="FontsDir">
+        <File Id="FontCascadia" Source="../../assets/fonts/OFL-CascadiaMono.txt" KeyPath="yes" />
+      </Component>
+      <Component Id="FontFira" Guid="d050def4-4161-4d08-b293-388a2b387863" Directory="FontsDir">
+        <File Id="FontFira" Source="../../assets/fonts/OFL-FiraCode.txt" KeyPath="yes" />
+      </Component>
+      <Component Id="FontHack" Guid="3974d370-e28d-4bc8-a361-0ee6c30c0736" Directory="FontsDir">
+        <File Id="FontHack" Source="../../assets/fonts/LICENSE-Hack.txt" KeyPath="yes" />
+      </Component>
+      <Component Id="FontSourceCode" Guid="378b0987-07ef-42a6-96a8-573fba56f863" Directory="FontsDir">
+        <File Id="FontSourceCode" Source="../../assets/fonts/OFL-SourceCodePro.txt" KeyPath="yes" />
       </Component>
       <Component Id="Admx" Guid="ae8db12b-3807-4d8c-bc2e-4438d13505c8" Directory="PolicyFolder">
         <File Id="Admx" Source="../../policy/shellglow.admx" KeyPath="yes" />

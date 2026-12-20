@@ -60,7 +60,7 @@ The size of the text in terminals is set on the [Terminal](#settings-terminal) p
 
 How terminals look and how copying and pasting behave. See also [Terminals](#terminal).
 
-- **Terminal font**: the font of terminals. **JetBrains Mono** (the default) always comes with Shellglow; the list also offers well-known fixed-width fonts installed on this computer.
+- **Terminal font**: the font of terminals. **JetBrains Mono** (the default), **Cascadia Mono**, **Fira Code**, **Hack** and **Source Code Pro** always come with Shellglow; the list also offers well-known fixed-width fonts installed on this computer.
 - **Terminal font size**: in points, from 6 to 72. The default is 13. **Bigger text** and **Smaller text** (**Ctrl+=** and **Ctrl+-** unless you changed them) change it too.
 - **Scrollback lines**: how many lines each terminal keeps after they scroll off the top. The default is 100000.
 - **Scrollback memory**: how much memory the scrollback of all terminals together may take, in MB, from 128 to 65536. The default is 1024. Near it, Shellglow keeps older lines in a compact form; you can still scroll, search and copy them. Only when that isn't enough are the oldest lines let go, and the terminal says so when you scroll to its oldest line.

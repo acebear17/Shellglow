@@ -96,7 +96,7 @@ function Assert-Installed([string] $Scope, [string] $Version, [switch] $Legacy) 
         $p = $places[$s]
         $entries = Get-Entries $s
         if ($s -eq $Scope) {
-            $files = if ($Legacy) { @('shellglow.exe') } else { @('shellglow.exe', 'shellglow-mcp.exe', 'shellglow-script-worker.exe', 'LICENSE', 'fonts\OFL.txt', 'policy\shellglow.admx', 'policy\en-US\shellglow.adml') }
+            $files = if ($Legacy) { @('shellglow.exe') } else { @('shellglow.exe', 'shellglow-mcp.exe', 'shellglow-script-worker.exe', 'LICENSE', 'fonts\OFL-JetBrainsMono.txt', 'fonts\OFL-CascadiaMono.txt', 'fonts\OFL-FiraCode.txt', 'fonts\LICENSE-Hack.txt', 'fonts\OFL-SourceCodePro.txt', 'policy\shellglow.admx', 'policy\en-US\shellglow.adml') }
             foreach ($file in $files) {
                 if (-not (Test-Path -LiteralPath (Join-Path $p.Folder $file))) { throw "$Scope copy: not installed: $file in $($p.Folder)" }
             }

@@ -130,7 +130,7 @@ Beim Schließen eines Tabs, eines Fensters oder von Shellglow wird zuerst gefrag
 
 Nicht gespeicherter Text steht nur in seinem Tab, nie in einer eigenen Datei, und lässt sich daher nicht zurückholen, wenn Shellglow unerwartet beendet wird. Ein gespeicherter Arbeitsbereich merkt sich, welche Dateien offen waren, nicht, was in sie getippt wurde. Eine Datei auf einem nicht gespeicherten Host (mit Schnellverbindung geöffnet) merkt er sich nicht.
 
-Solange Shellglow gesperrt ist, sind Dokumente ausgeblendet, und nichts wird geöffnet, gespeichert oder geschlossen.
+Solange Shellglow gesperrt ist, sind Dokumente ausgeblendet, und nichts wird geöffnet, gespeichert oder geschlossen. Wer Shellglow dann beendet, verwirft, was nicht gespeichert ist: siehe [Der Sperrbildschirm](#vault-lock).
 
 #### Was Ihre Organisation festlegt
 

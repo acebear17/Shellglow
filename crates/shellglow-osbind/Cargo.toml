@@ -32,6 +32,10 @@ libc.workspace = true
 keyring.workspace = true
 getrandom.workspace = true
 
+[target.'cfg(target_os = "macos")'.dependencies]
+# What AppKit asks the app: to quit, and to come forward (ADR 0067). The version the tray already brings.
+objc2 = "=0.6.5"
+
 [dev-dependencies]
 tokio = { workspace = true, features = ["net", "rt"] }
 
