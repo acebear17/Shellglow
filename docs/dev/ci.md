@@ -8,7 +8,8 @@ This page is for whoever changes a workflow or has to read a failed one. `CONTRI
 | `scheduled.yml` | each night, each Saturday, by hand | what takes too long or varies too much for a pull request |
 | `packages.yml` | called by the two beside it | builds, installs and starts every package |
 | `macos.yml` | called by `packages.yml`; a pull request that changes `packaging/macos/`, `.cargo/config.toml`, `Cargo.toml`, `Cargo.lock`, the logo, `LICENSE`, the font licence or this workflow; by hand | builds the Mac app on Apple silicon and Intel, makes and checks a disk image of each, and checks each again on the newest macOS |
-| `release.yml` | a release tag; by hand as a trial | calls `packages.yml`, then signs and publishes |
+| `windows.yml` | called by `packages.yml`; a pull request that changes `packaging/windows/` or this workflow; by hand | builds the Windows installer and portable zip on x64 and ARM64, then installs, upgrades, repairs and removes them in both scopes, from 0.3.1's installers too (ADR 0068) |
+| `release.yml` | a release tag; by hand as a trial | calls `packages.yml`, gathers the bills of materials into one archive, checks that the release holds exactly its files, then signs and publishes |
 | `ci-images.yml` | each Monday, and when its recipe changes | the Linux images the tests run in |
 | `scorecard.yml` | each merge to `main`, each Tuesday, when a branch rule changes, by hand | OpenSSF Scorecard: its findings go to the Security tab's code scanning (category `scorecard`), its score to scorecard.dev. Only reports |
 
@@ -27,7 +28,8 @@ This page is for whoever changes a workflow or has to read a failed one. `CONTRI
 | `… performance` | a budget of ADR 0004 #1: more than 5 % worse than the commit it starts from, or a start of 300 ms | see `benches/README.md` |
 | `macos … (not required)` | never stops a merge. It shows whether the build and the tests pass on Apple silicon and Intel Macs | in CI only |
 | `build …`, `check … on macos-26…` (`macos.yml`) | the app, its disk image, signature, Info.plist, icon, architecture, oldest macOS, libraries, or a start and quit through Launch Services; or the keychain binding on a keychain made for the run | `packaging/macos/` on a Mac: `bundle.sh`, `dmg.sh`, then `check.sh`; the keychain binding: `SHELLGLOW_TEST_BINDING=macos-keychain cargo test -p shellglow-osbind --lib -- macos::tests`, in an account or virtual Mac made for it, as `macos.yml` does |
-| `quality` | a mistake in a workflow or script, a crate boundary an ADR decided, a missing licence line, a `Cargo.lock` that doesn't match | `bash scripts/quality/lint.sh`, `python3 scripts/quality/architecture.py` |
+| `build x64`, `build arm64` (`windows.yml`) | the installer doesn't build, fails Windows Installer's checks (ICE), or installs, upgrades, repairs, removes or shows its pages wrongly in some scope | `packaging/windows/build.ps1`, then `check.ps1`, on a machine you can throw away: it installs and removes Shellglow, and makes and removes an account |
+| `quality` | a mistake in a workflow or script, a crate boundary an ADR decided, a missing licence line, a `Cargo.lock` that doesn't match, or a failing test of the quality or release scripts | `bash scripts/quality/lint.sh`, `python3 scripts/quality/architecture.py`, `python3 -m unittest discover -s scripts/release -p 'test_*.py'` |
 
 **Advisory**: on a run's summary page, never as a comment, and never failing a check by what it finds: coverage (the `coverage` job), changed dependencies (`quality`), and the programs' size (`… performance`). `coverage` does fail when a test fails or the measurement is incomplete.
 
