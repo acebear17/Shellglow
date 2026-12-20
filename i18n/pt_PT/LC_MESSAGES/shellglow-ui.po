@@ -11991,3 +11991,1103 @@ msgstr "O Shellglow pode continuar a funcionar na barra de menus, para que as li
 msgctxt "Words"
 msgid "Set up, not connected yet. Fully quit {}, also from the menu bar, and open it again."
 msgstr "Configurado, ainda não ligado. Feche completamente o {}, também na barra de menus, e abra-o de novo."
+
+msgctxt "AiWords"
+msgid "General"
+msgstr "Geral"
+
+msgctxt "AiWords"
+msgid "Autonomy"
+msgstr "Autonomia"
+
+msgctxt "AiWords"
+msgid "AI session handling"
+msgstr "Gestão das sessões de IA"
+
+msgctxt "AiWords"
+msgid "Where should AI agents work?"
+msgstr "Onde devem trabalhar os agentes de IA?"
+
+msgctxt "AiWords"
+msgid "Limits"
+msgstr "Limites"
+
+msgctxt "AiWords"
+msgid "Permissions"
+msgstr "Permissões"
+
+msgctxt "AiWords"
+msgid "Notifications"
+msgstr "Notificações"
+
+msgctxt "AiWords"
+msgid "You review and approve actions before the AI makes changes."
+msgstr "Revê e aprova as ações antes de a IA fazer alterações."
+
+msgctxt "AiWords"
+msgid "The AI can perform approved routine actions independently and asks before anything outside those permissions."
+msgstr "A IA pode executar sozinha ações de rotina aprovadas e pergunta antes de fazer o que esteja fora dessas permissões."
+
+msgctxt "AiWords"
+msgid "The AI can act independently within your permissions and configured safety limits."
+msgstr "A IA pode agir sozinha dentro das suas permissões e dos limites de segurança configurados."
+
+msgctxt "AiWords"
+msgid "{}: {} at most"
+msgstr "{}: no máximo {}"
+
+msgctxt "AiWords"
+msgid "No profile is chosen yet, so your rules count as they did before. Choosing one changes that."
+msgstr "Ainda não foi escolhido nenhum perfil, por isso as suas regras contam como antes. Escolher um muda isso."
+
+msgctxt "AiWords"
+msgid "A rule for every host holds this at {}. The AI access page has the rules."
+msgstr "Uma regra para todos os servidores mantém isto em {}. As regras estão na página Acesso de IA."
+
+msgctxt "AiWords"
+msgid "{n} rule holds this lower where it applies. The AI access page has the rules."
+msgid_plural "{n} rules hold this lower where they apply. The AI access page has the rules."
+msgstr[0] "{n} regra mantém isto mais baixo onde se aplica. As regras estão na página Acesso de IA."
+msgstr[1] "{n} regras mantêm isto mais baixo onde se aplicam. As regras estão na página Acesso de IA."
+
+msgctxt "AiWords"
+msgid "Run authorized operations without opening additional terminal tabs."
+msgstr "Executar as operações autorizadas sem abrir mais separadores de terminal."
+
+msgctxt "AiWords"
+msgid "Open a separate terminal so you can watch the AI work and take over at any time."
+msgstr "Abrir um terminal separado para poder ver a IA a trabalhar e assumir o controlo em qualquer altura."
+
+msgctxt "AiWords"
+msgid "Choose whether the AI should open a new terminal, use a selected session or work in the background."
+msgstr "Escolher se a IA deve abrir um terminal novo, usar uma sessão escolhida ou trabalhar em segundo plano."
+
+msgctxt "AiWords"
+msgid "Recommended"
+msgstr "Recomendado"
+
+msgctxt "AiWords"
+msgid "{}: none of these is allowed, so nothing that needs a place runs."
+msgstr "{}: nenhuma destas formas é permitida, por isso nada do que precisa de um local é executado."
+
+msgctxt "AiWords"
+msgid "{} isn't allowed by your organisation, so {} is used."
+msgstr "{} não é permitido pela sua organização, por isso é usado {}."
+
+msgctxt "AiWords"
+msgid "AI terminal options"
+msgstr "Opções dos terminais de IA"
+
+msgctxt "AiWords"
+msgid "How AI terminals open and stay, sharing your own terminals, and remembered answers."
+msgstr "Como os terminais de IA abrem e ficam abertos, a partilha dos seus terminais e as respostas guardadas."
+
+msgctxt "AiWords"
+msgid "Show"
+msgstr "Mostrar"
+
+msgctxt "AiWords"
+msgid "Hide"
+msgstr "Ocultar"
+
+msgctxt "AiWords"
+msgid "Change…"
+msgstr "Alterar…"
+
+msgctxt "AiWords"
+msgid "Remembered answers"
+msgstr "Respostas guardadas"
+
+msgctxt "AiWords"
+msgid "None. When you are asked where a program should work, you can keep the answer for that program on that host."
+msgstr "Nenhuma. Quando lhe for perguntado onde um programa deve trabalhar, pode guardar a resposta para esse programa nesse servidor."
+
+msgctxt "AiWords"
+msgid "What you said to do for a program on a host. Forget one to be asked again."
+msgstr "O que decidiu para um programa num servidor. Esqueça uma para voltar a ser-lhe perguntado."
+
+msgctxt "AiWords"
+msgid "{} on {}"
+msgstr "{} em {}"
+
+msgctxt "AiWords"
+msgid "Runs in the background"
+msgstr "Corre em segundo plano"
+
+msgctxt "AiWords"
+msgid "Works in a tab of its own"
+msgstr "Trabalha num separador próprio"
+
+msgctxt "AiWords"
+msgid "Forget"
+msgstr "Esquecer"
+
+msgctxt "AiWords"
+msgid "Forgotten. You are asked again next time."
+msgstr "Esquecida. Da próxima vez volta a ser-lhe perguntado."
+
+msgctxt "AiWords"
+msgid "a host that isn't saved any more"
+msgstr "servidor que já não está guardado"
+
+msgctxt "AiWords"
+msgid "Limits on working alone"
+msgstr "Limites para trabalhar sozinho"
+
+msgctxt "AiWords"
+msgid "No limits apply yet. Each one counts once you set it."
+msgstr "Ainda não se aplica nenhum limite. Cada um conta assim que o definir."
+
+msgctxt "AiWords"
+msgid "Doesn't count yet. It does once you set it."
+msgstr "Ainda não conta. Passa a contar assim que o definir."
+
+msgctxt "AiWords"
+msgid "{} in {}"
+msgstr "{} em {}"
+
+msgctxt "AiWords"
+msgid "{n} change"
+msgid_plural "{n} changes"
+msgstr[0] "{n} alteração"
+msgstr[1] "{n} alterações"
+
+msgctxt "AiWords"
+msgid "{n} minute"
+msgid_plural "{n} minutes"
+msgstr[0] "{n} minuto"
+msgstr[1] "{n} minutos"
+
+msgctxt "AiWords"
+msgid "{n} minute on its own"
+msgid_plural "{n} minutes on its own"
+msgstr[0] "{n} minuto sozinho"
+msgstr[1] "{n} minutos sozinho"
+
+msgctxt "AiWords"
+msgid "{} a minute"
+msgstr "{} por minuto"
+
+msgctxt "AiWords"
+msgid "pause after {n} failure"
+msgid_plural "pause after {n} failures"
+msgstr[0] "pausa após {n} falha"
+msgstr[1] "pausa após {n} falhas"
+
+msgctxt "AiWords"
+msgid "{n} host at a time"
+msgid_plural "{n} hosts at a time"
+msgstr[0] "{n} servidor de cada vez"
+msgstr[1] "{n} servidores de cada vez"
+
+msgctxt "AiWords"
+msgid "What every AI program may do on every host"
+msgstr "O que qualquer programa de IA pode fazer em qualquer servidor"
+
+msgctxt "AiWords"
+msgid "Rules for single hosts, groups or programs are on the AI access page."
+msgstr "As regras para servidores, grupos ou programas específicos estão na página Acesso de IA."
+
+msgctxt "AiWords"
+msgid "{}: {}"
+msgstr "{}: {}"
+
+msgctxt "AiWords"
+msgid "Without asking"
+msgstr "Sem perguntar"
+
+msgctxt "AiWords"
+msgid "Asked once in each session"
+msgstr "Perguntado uma vez por sessão"
+
+msgctxt "AiWords"
+msgid "Asked every time"
+msgstr "Perguntado sempre"
+
+msgctxt "AiWords"
+msgid "Not shared, or refused"
+msgstr "Não partilhado, ou recusado"
+
+msgctxt "AiWords"
+msgid "looking at hosts, terminals and files"
+msgstr "ver servidores, terminais e ficheiros"
+
+msgctxt "AiWords"
+msgid "commands, typing, sessions and forwards"
+msgstr "comandos, escrita, sessões e reencaminhamentos"
+
+msgctxt "AiWords"
+msgid "writing, sending, fetching and deleting files"
+msgstr "escrever, enviar, buscar e eliminar ficheiros"
+
+msgctxt "AiWords"
+msgid "Raise for a while…"
+msgstr "Elevar durante algum tempo…"
+
+msgctxt "AiWords"
+msgid "Raise the profile of {} for a while…"
+msgstr "Elevar o perfil de {} durante algum tempo…"
+
+msgctxt "AiWords"
+msgid "End the raised profile of {} now"
+msgstr "Terminar já o perfil elevado de {}"
+
+msgctxt "AiWords"
+msgid "Your organisation doesn't allow raising a profile."
+msgstr "A sua organização não permite elevar um perfil."
+
+msgctxt "AiWords"
+msgid "A profile is raised on a saved host. Save one on the Hosts page first."
+msgstr "Um perfil é elevado num servidor guardado. Guarde primeiro um na página Servidores."
+
+msgctxt "AiWords"
+msgid "No profile is chosen, so there is nothing to raise. Settings › AI access has the profiles."
+msgstr "Não há nenhum perfil escolhido, por isso não há nada para elevar. Os perfis estão em Definições › Acesso de IA."
+
+msgctxt "AiWords"
+msgid "{} already works under {} here. Nothing higher is allowed."
+msgstr "{} já trabalha aqui com o perfil {}. Não é permitido nada mais alto."
+
+msgctxt "AiWords"
+msgid "It ends by itself after {n} minute, when Shellglow is locked, or when you end it."
+msgid_plural "It ends by itself after {n} minutes, when Shellglow is locked, or when you end it."
+msgstr[0] "Termina sozinho ao fim de {n} minuto, quando o Shellglow é bloqueado, ou quando o terminar."
+msgstr[1] "Termina sozinho ao fim de {n} minutos, quando o Shellglow é bloqueado, ou quando o terminar."
+
+msgctxt "AiWords"
+msgid "New: without asking"
+msgstr "Novo: sem perguntar"
+
+msgctxt "AiWords"
+msgid "New: asked only once in each session"
+msgstr "Novo: perguntado só uma vez por sessão"
+
+msgctxt "AiWords"
+msgid "Nothing changes here. The rules for this host already decide it."
+msgstr "Aqui nada muda. As regras deste servidor já o decidem."
+
+msgctxt "AiWords"
+msgid "Still asked every time"
+msgstr "Continua a ser perguntado sempre"
+
+msgctxt "AiWords"
+msgid "{} is raised to {}. It ends by itself."
+msgstr "{} foi elevado para {}. A elevação termina sozinha."
+
+msgctxt "AiWords"
+msgid "End now"
+msgstr "Terminar já"
+
+msgctxt "AiWords"
+msgid "End the raised profile of {} on {}"
+msgstr "Terminar o perfil elevado de {} em {}"
+
+msgctxt "AiWords"
+msgid "The raised profile has ended."
+msgstr "O perfil elevado terminou."
+
+msgctxt "AiWords"
+msgid "since {}"
+msgstr "desde {}"
+
+msgctxt "AiWords"
+msgid "Show what {} is doing"
+msgstr "Mostrar o que {} está a fazer"
+
+msgctxt "AiWords"
+msgid "{n} change on its own"
+msgid_plural "{n} changes on its own"
+msgstr[0] "{n} alteração feita sozinho"
+msgstr[1] "{n} alterações feitas sozinho"
+
+msgctxt "AiWords"
+msgid "{} failed in a row"
+msgstr "falhas seguidas: {}"
+
+msgctxt "AiWords"
+msgid "busy on {n} host"
+msgid_plural "busy on {n} hosts"
+msgstr[0] "ocupado em {n} servidor"
+msgstr[1] "ocupado em {n} servidores"
+
+msgctxt "AiWords"
+msgid "Take over {}"
+msgstr "Assumir o controlo de {}"
+
+msgctxt "AiWords"
+msgid "{} · {} at most"
+msgstr "{} · no máximo {}"
+
+msgctxt "AiWords"
+msgid "You"
+msgstr "Você"
+
+msgctxt "AiWords"
+msgid "Paused {}"
+msgstr "{} posto em pausa"
+
+msgctxt "AiWords"
+msgid "Let {} go on"
+msgstr "{} retomado"
+
+msgctxt "AiWords"
+msgid "Stopped {}"
+msgstr "{} parado"
+
+msgctxt "AiWords"
+msgid "Calls cancelled: {}. Terminals taken back: {}."
+msgstr "Pedidos cancelados: {}. Terminais recuperados: {}."
+
+msgctxt "AiWords"
+msgid "Took a terminal back from {}"
+msgstr "Terminal recuperado de {}"
+
+msgctxt "AiWords"
+msgid "Shared a terminal with {}"
+msgstr "Terminal partilhado com {}"
+
+msgctxt "AiWords"
+msgid "Raised {} to {}"
+msgstr "{} elevado para {}"
+
+msgctxt "AiWords"
+msgid "for {n} minute"
+msgid_plural "for {n} minutes"
+msgstr[0] "durante {n} minuto"
+msgstr[1] "durante {n} minutos"
+
+msgctxt "AiWords"
+msgid "Ended the raised profile of {}"
+msgstr "Perfil elevado de {} terminado"
+
+msgctxt "AiWords"
+msgid "The raised profile of {} ended: Shellglow was locked"
+msgstr "O perfil elevado de {} terminou: o Shellglow foi bloqueado"
+
+msgctxt "AiWords"
+msgid "The raised profile of {} ended: its time was over"
+msgstr "O perfil elevado de {} terminou: o tempo acabou"
+
+msgctxt "AiWords"
+msgid "The raised profile on {} ended early"
+msgstr "O perfil elevado em {} terminou mais cedo"
+
+msgctxt "AiWords"
+msgid "The profile is now {}"
+msgstr "O perfil é agora {}"
+
+msgctxt "AiWords"
+msgid "No profile is chosen any more"
+msgstr "Já não há nenhum perfil escolhido"
+
+msgctxt "AiWords"
+msgid "AI programs now work: {}"
+msgstr "Os programas de IA trabalham agora: {}"
+
+msgctxt "AiWords"
+msgid "The limits on working alone changed"
+msgstr "Os limites para trabalhar sozinho mudaram"
+
+msgctxt "AiWords"
+msgid "Your terminals may be shared with AI programs"
+msgstr "Os seus terminais podem ser partilhados com programas de IA"
+
+msgctxt "AiWords"
+msgid "Your terminals may no longer be shared with AI programs"
+msgstr "Os seus terminais já não podem ser partilhados com programas de IA"
+
+msgctxt "AiWords"
+msgid "AI access turned on"
+msgstr "Acesso de IA ligado"
+
+msgctxt "AiWords"
+msgid "AI access turned off"
+msgstr "Acesso de IA desligado"
+
+msgctxt "AiWords"
+msgid "Everything stopped"
+msgstr "Tudo parado"
+
+msgctxt "AiWords"
+msgid "{} was paused: its time on its own was over"
+msgstr "{} ficou em pausa: o tempo para trabalhar sozinho acabou"
+
+msgctxt "AiWords"
+msgid "{} was paused: it made all the changes it may"
+msgstr "{} ficou em pausa: fez todas as alterações que pode"
+
+msgctxt "AiWords"
+msgid "{} was paused: too many of its changes went wrong"
+msgstr "{} ficou em pausa: demasiadas alterações suas falharam"
+
+msgctxt "AiWords"
+msgid "under {}"
+msgstr "com o perfil {}"
+
+msgctxt "AiWords"
+msgid "shown in the program's own tab"
+msgstr "mostrado no separador próprio do programa"
+
+msgctxt "AiWords"
+msgid "in a terminal you shared"
+msgstr "num terminal que partilhou"
+
+msgctxt "AiWords"
+msgid "you shared this terminal with the program"
+msgstr "partilhou este terminal com o programa"
+
+msgctxt "AiWords"
+msgid "under Assisted, every change is asked about"
+msgstr "com Assistido, cada alteração é perguntada"
+
+msgctxt "AiWords"
+msgid "under Semi-autonomous, a change is asked about once in each session"
+msgstr "com Semiautónomo, uma alteração é perguntada uma vez por sessão"
+
+msgctxt "AiWords"
+msgid "every change is asked about"
+msgstr "cada alteração é perguntada"
+
+msgctxt "AiWords"
+msgid "a change is asked about once in each session"
+msgstr "uma alteração é perguntada uma vez por sessão"
+
+msgctxt "AiWords"
+msgid "always allowed"
+msgstr "sempre permitido"
+
+msgctxt "OptionCard"
+msgid "Current"
+msgstr "Atual"
+
+msgctxt "OptionCard"
+msgid "Not available"
+msgstr "Indisponível"
+
+msgctxt "NowList"
+msgid "Nothing is running."
+msgstr "Nada está a correr."
+
+msgctxt "FullQuestion"
+msgid "Let AI programs act on their own?"
+msgstr "Deixar os programas de IA agir sozinhos?"
+
+msgctxt "FullQuestion"
+msgid "For every AI program on every host, as your rules stand:"
+msgstr "Para qualquer programa de IA em qualquer servidor, com as suas regras como estão:"
+
+msgctxt "FullQuestion"
+msgid "Every call is still checked against your rules, and a rule for a host or a program can hold it lower. “Stop everything now” on the AI access page stops all of it."
+msgstr "Cada pedido continua a ser verificado pelas suas regras, e uma regra para um servidor ou um programa pode manter o perfil mais baixo. “Parar tudo já”, na página Acesso de IA, interrompe tudo."
+
+msgctxt "FullQuestion"
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgctxt "FullQuestion"
+msgid "Choose Fully autonomous"
+msgstr "Escolher Totalmente autónomo"
+
+msgctxt "RaiseQuestion"
+msgid "Raise a profile for a while?"
+msgstr "Elevar um perfil durante algum tempo?"
+
+msgctxt "RaiseQuestion"
+msgid "AI program"
+msgstr "Programa de IA"
+
+msgctxt "RaiseQuestion"
+msgid "AI program: {}"
+msgstr "Programa de IA: {}"
+
+msgctxt "RaiseQuestion"
+msgid "Host"
+msgstr "Servidor"
+
+msgctxt "RaiseQuestion"
+msgid "Host: {}"
+msgstr "Servidor: {}"
+
+msgctxt "RaiseQuestion"
+msgid "Profile now: {}"
+msgstr "Perfil atual: {}"
+
+msgctxt "RaiseQuestion"
+msgid "Raise to"
+msgstr "Elevar para"
+
+msgctxt "RaiseQuestion"
+msgid "For how long"
+msgstr "Durante quanto tempo"
+
+msgctxt "RaiseQuestion"
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgctxt "RaiseQuestion"
+msgid "Raise"
+msgstr "Elevar"
+
+msgctxt "Words"
+msgid "{} is using this terminal: {}"
+msgstr "{} está a usar este terminal: {}"
+
+msgctxt "Words"
+msgid "{} is using this terminal"
+msgstr "{} está a usar este terminal"
+
+msgctxt "Words"
+msgid "Shows what {} runs: {}"
+msgstr "Mostra o que {} executa: {}"
+
+msgctxt "Words"
+msgid "Shows what {} runs"
+msgstr "Mostra o que {} executa"
+
+msgctxt "Words"
+msgid "Working"
+msgstr "A trabalhar"
+
+msgctxt "Words"
+msgid "Waiting for your answer"
+msgstr "À espera da sua resposta"
+
+msgctxt "Words"
+msgid "Idle"
+msgstr "Inativo"
+
+msgctxt "Words"
+msgid "Paused by you"
+msgstr "Posto em pausa por si"
+
+msgctxt "Words"
+msgid "Paused: its time on its own is over"
+msgstr "Em pausa: o tempo para trabalhar sozinho acabou"
+
+msgctxt "Words"
+msgid "Paused: it made all the changes it may"
+msgstr "Em pausa: fez todas as alterações que pode"
+
+msgctxt "Words"
+msgid "Paused: too many of its changes went wrong"
+msgstr "Em pausa: demasiadas alterações suas falharam"
+
+msgctxt "Words"
+msgid "Raised for {n} more minute"
+msgid_plural "Raised for {n} more minutes"
+msgstr[0] "Elevado durante mais {n} minuto"
+msgstr[1] "Elevado durante mais {n} minutos"
+
+msgctxt "Words"
+msgid "On its own for {n} more minute"
+msgid_plural "On its own for {n} more minutes"
+msgstr[0] "Sozinho durante mais {n} minuto"
+msgstr[1] "Sozinho durante mais {n} minutos"
+
+msgctxt "Words"
+msgid "{} of {} changes used"
+msgstr "{} de {} alterações usadas"
+
+msgctxt "Words"
+msgid "Pause"
+msgstr "Pausar"
+
+msgctxt "Words"
+msgid "Resume"
+msgstr "Retomar"
+
+msgctxt "Words"
+msgid "Pause {}"
+msgstr "Pausar {}"
+
+msgctxt "Words"
+msgid "Resume {}"
+msgstr "Retomar {}"
+
+msgctxt "Words"
+msgid "Stop {} on this host"
+msgstr "Parar {} neste servidor"
+
+msgctxt "Words"
+msgid "Take over"
+msgstr "Assumir o controlo"
+
+msgctxt "Words"
+msgid "Take over this terminal"
+msgstr "Assumir o controlo deste terminal"
+
+msgctxt "Words"
+msgid "Share with AI agent…"
+msgstr "Partilhar com agente de IA…"
+
+msgctxt "Words"
+msgid "Nothing can be typed here"
+msgstr "Aqui não se pode escrever nada"
+
+msgctxt "Words"
+msgid "This terminal is yours again. Nothing was stopped: what runs in it goes on."
+msgstr "Este terminal volta a ser seu. Nada foi parado: o que corre nele continua."
+
+msgctxt "Words"
+msgid "{} is paused. What it already started on a server goes on there."
+msgstr "{} está em pausa. O que já iniciou num servidor continua lá."
+
+msgctxt "Words"
+msgid "{} goes on."
+msgstr "{} continua."
+
+msgctxt "Words"
+msgid "{} is stopped on this host and paused. Calls cancelled: {}. What already runs on the server may go on there."
+msgstr "{} foi parado neste servidor e está em pausa. Pedidos cancelados: {}. O que já corre no servidor pode continuar lá."
+
+msgctxt "Words"
+msgid "Share this terminal with an AI program?"
+msgstr "Partilhar este terminal com um programa de IA?"
+
+msgctxt "Words"
+msgid "No AI program is connected. Connect one on the AI access page first."
+msgstr "Não está ligado nenhum programa de IA. Ligue primeiro um na página Acesso de IA."
+
+msgctxt "Words"
+msgid "No profile chosen, so your rules count as they are"
+msgstr "Nenhum perfil escolhido, por isso as suas regras contam tal como estão"
+
+msgctxt "Words"
+msgid "It reads what is on the screen and what scrolled by, as far as your rules allow."
+msgstr "Lê o que está no ecrã e o que já passou, até onde as suas regras permitem."
+
+msgctxt "Words"
+msgid "It reads what is on the screen and what scrolled by. You are asked first."
+msgstr "Lê o que está no ecrã e o que já passou. É-lhe perguntado primeiro."
+
+msgctxt "Words"
+msgid "Your rules don't let it read this terminal."
+msgstr "As suas regras não o deixam ler este terminal."
+
+msgctxt "Words"
+msgid "It types here without asking you each time."
+msgstr "Escreve aqui sem lhe perguntar de cada vez."
+
+msgctxt "Words"
+msgid "It types here. You are asked before it does."
+msgstr "Escreve aqui. É-lhe perguntado antes."
+
+msgctxt "Words"
+msgid "Your rules don't let it type here."
+msgstr "As suas regras não o deixam escrever aqui."
+
+msgctxt "Words"
+msgid "{} has it already."
+msgstr "{} já o tem."
+
+msgctxt "Words"
+msgid "This terminal is closed."
+msgstr "Este terminal está fechado."
+
+msgctxt "Words"
+msgid "Sharing terminals with AI programs is turned off. Settings › AI access has the switch."
+msgstr "A partilha de terminais com programas de IA está desligada. O interruptor está em Definições › Acesso de IA."
+
+msgctxt "Words"
+msgid "Its host isn't saved any more."
+msgstr "O servidor dele já não está guardado."
+
+msgctxt "Words"
+msgid "Your rules don't let this program type on this host. The AI access page has the rules."
+msgstr "As suas regras não deixam este programa escrever neste servidor. As regras estão na página Acesso de IA."
+
+msgctxt "Words"
+msgid "This terminal is read only: nothing can be typed there."
+msgstr "Este terminal é só de leitura: não se pode escrever nada nele."
+
+msgctxt "Words"
+msgid "This terminal isn't connected."
+msgstr "Este terminal não está ligado."
+
+msgctxt "Words"
+msgid "This terminal is asking for a password."
+msgstr "Este terminal está a pedir uma palavra-passe."
+
+msgctxt "Words"
+msgid "A full-screen program is open in this terminal."
+msgstr "Está aberto um programa de ecrã inteiro neste terminal."
+
+msgctxt "Words"
+msgid "Something typed on its line hasn't been sent. Press Enter or Ctrl+C there first."
+msgstr "Há algo escrito na linha dele que não foi enviado. Prima primeiro Enter ou Ctrl+C nesse terminal."
+
+msgctxt "Words"
+msgid "“Type into all panes” is on. Turn it off first."
+msgstr "“Escrever em todos os painéis” está ligado. Desligue-o primeiro."
+
+msgctxt "Words"
+msgid "Shared with {}. Take over when you want the terminal back."
+msgstr "Partilhado com {}. Assuma o controlo quando quiser o terminal de volta."
+
+msgctxt "Words"
+msgid "Run in the background"
+msgstr "Executar em segundo plano"
+
+msgctxt "Words"
+msgid "Show it in a tab"
+msgstr "Mostrar num separador"
+
+msgctxt "Words"
+msgid "Open a terminal for it"
+msgstr "Abrir um terminal para ele"
+
+msgctxt "Words"
+msgid "Use “{}”"
+msgstr "Usar “{}”"
+
+msgctxt "Overlays"
+msgid "AI program"
+msgstr "Programa de IA"
+
+msgctxt "Overlays"
+msgid "AI program: {}"
+msgstr "Programa de IA: {}"
+
+msgctxt "Overlays"
+msgid "Terminal: {} on {}"
+msgstr "Terminal: {} em {}"
+
+msgctxt "Overlays"
+msgid "Profile: {}"
+msgstr "Perfil: {}"
+
+msgctxt "Overlays"
+msgid "The strip under the terminal has Pause, Take over and Stop. Sharing ends when you take over."
+msgstr "A barra por baixo do terminal tem Pausar, Assumir o controlo e Parar. A partilha termina quando assume o controlo."
+
+msgctxt "Overlays"
+msgid "Share"
+msgstr "Partilhar"
+
+msgctxt "AskExtras"
+msgid "Profile: {}"
+msgstr "Perfil: {}"
+
+msgctxt "AskExtras"
+msgid "A yes shares your terminal “{}” with it: only it types there until you take over."
+msgstr "Um sim partilha o seu terminal “{}” com ele: só ele escreve lá até o recuperar com Assumir o controlo."
+
+msgctxt "AskExtras"
+msgid "Where should it work? Choosing a place allows it."
+msgstr "Onde deve trabalhar? Escolher um local permite-o."
+
+msgctxt "AskExtras"
+msgid "Remember for this program on this host"
+msgstr "Guardar a resposta para este programa neste servidor"
+
+msgctxt "AskExtras"
+msgid "A terminal of your own is never remembered."
+msgstr "Um terminal seu nunca fica guardado."
+
+msgctxt "AiPage"
+msgid "Stops every AI call and turns AI access off until you turn it on again."
+msgstr "Interrompe todos os pedidos de IA e desliga o acesso de IA até o voltar a ligar."
+
+msgctxt "AiPage"
+msgid "Now"
+msgstr "Agora"
+
+msgctxt "AiPage"
+msgid "On its own"
+msgstr "Sozinho"
+
+msgctxt "AiPage"
+msgid "On its own: as the profile says"
+msgstr "Sozinho: como definido no perfil"
+
+msgctxt "AiPage"
+msgid "On its own: Assisted at most"
+msgstr "Sozinho: no máximo Assistido"
+
+msgctxt "AiPage"
+msgid "On its own: Semi-autonomous at most"
+msgstr "Sozinho: no máximo Semiautónomo"
+
+msgctxt "PlainWords"
+msgid "An AI program"
+msgstr "Um programa de IA"
+
+msgctxt "PlainWords"
+msgid "{} runs this on {}, over a channel of its own (not in a shell)"
+msgstr "{} executa isto em {}, por um canal próprio (não numa shell)"
+
+msgctxt "PlainWords"
+msgid "What it prints"
+msgstr "O que é escrito"
+
+msgctxt "PlainWords"
+msgid "Ended with exit code {}"
+msgstr "Terminou com o código de saída {}"
+
+msgctxt "PlainWords"
+msgid "Ended; the server gave no exit code"
+msgstr "Terminou; o servidor não deu código de saída"
+
+msgctxt "PlainWords"
+msgid "The program was given only the first part of the output"
+msgstr "O programa recebeu apenas a primeira parte da saída"
+
+msgctxt "PlainWords"
+msgid "Did not finish: {}"
+msgstr "Não terminou: {}"
+
+msgctxt "PlainWords"
+msgid "Stopped here. What it already started on the server may still be running"
+msgstr "Parado aqui. O que já iniciou no servidor pode continuar a correr"
+
+msgctxt "PlainWords"
+msgid "this program has as many views open as it may; close one first"
+msgstr "este programa tem abertas todas as vistas que pode ter; feche primeiro uma"
+
+msgctxt "PlainWords"
+msgid "this program has as many terminals open as it may; close one first"
+msgstr "este programa tem abertos todos os terminais que pode ter; feche primeiro um"
+
+msgctxt "PlainWords"
+msgid "that host"
+msgstr "esse servidor"
+
+msgctxt "PlainWords"
+msgid "that session"
+msgstr "essa sessão"
+
+msgctxt "PlainWords"
+msgid "that path"
+msgstr "esse caminho"
+
+msgctxt "PlainWords"
+msgid "that snippet"
+msgstr "esse excerto"
+
+msgctxt "PlainWords"
+msgid "that question"
+msgstr "essa pergunta"
+
+msgctxt "PlainWords"
+msgid "the session is not connected"
+msgstr "a sessão não está ligada"
+
+msgctxt "PlainWords"
+msgid "that terminal doesn't listen to this program any more"
+msgstr "esse terminal já não obedece a este programa"
+
+msgctxt "PlainWords"
+msgid "assistants on the web aren't allowed"
+msgstr "os assistentes na web não são permitidos"
+
+msgctxt "PlainWords"
+msgid "that home folder isn't known"
+msgstr "essa pasta pessoal não é conhecida"
+
+msgctxt "PlainWords"
+msgid "your organisation turned snippets off"
+msgstr "a sua organização desativou os excertos"
+
+msgctxt "PlainWords"
+msgid "the file is too big to send this way"
+msgstr "o ficheiro é demasiado grande para ser enviado desta forma"
+
+msgctxt "PlainWords"
+msgid "the file is too big to fetch this way"
+msgstr "o ficheiro é demasiado grande para ser obtido desta forma"
+
+msgctxt "PlainWords"
+msgid "only a file can be fetched"
+msgstr "só um ficheiro pode ser obtido"
+
+msgctxt "PlainWords"
+msgid "only a file can be removed"
+msgstr "só um ficheiro pode ser removido"
+
+msgctxt "PlainWords"
+msgid "only text files can be read"
+msgstr "só é possível ler ficheiros de texto"
+
+msgctxt "PlainWords"
+msgid "the arguments don't fit this tool"
+msgstr "os argumentos não servem para esta ferramenta"
+
+msgctxt "PlainWords"
+msgid "there is nothing to type"
+msgstr "não há nada para escrever"
+
+msgctxt "PlainWords"
+msgid "the text is too long"
+msgstr "o texto é demasiado longo"
+
+msgctxt "PlainWords"
+msgid "the command took too long"
+msgstr "o comando demorou demasiado"
+
+msgctxt "PlainWords"
+msgid "commands can't be shown here"
+msgstr "os comandos não podem ser mostrados aqui"
+
+msgctxt "PlainWords"
+msgid "only one short command can be allowed for good"
+msgstr "só um comando curto pode ser permitido de vez"
+
+msgctxt "PlainWords"
+msgid "this can't be allowed for good"
+msgstr "isto não pode ser permitido de vez"
+
+msgctxt "PlainWords"
+msgid "the rule is too long"
+msgstr "a regra é demasiado longa"
+
+msgctxt "PlainWords"
+msgid "your organisation doesn't allow raising a profile"
+msgstr "a sua organização não permite elevar um perfil"
+
+msgctxt "PlainWords"
+msgid "a profile is raised on one saved host, for a while"
+msgstr "um perfil é elevado num único servidor guardado, durante algum tempo"
+
+msgctxt "PlainWords"
+msgid "your organisation doesn't allow that profile"
+msgstr "a sua organização não permite esse perfil"
+
+msgctxt "SettingWords"
+msgid "How much AI programs do on their own"
+msgstr "Quanto os programas de IA fazem sozinhos"
+
+msgctxt "SettingWords"
+msgid "Assisted: you review and approve actions before the AI makes changes. Semi-autonomous: the AI can perform approved routine actions independently and asks before anything outside those permissions. Fully autonomous: the AI can act independently within your permissions and configured safety limits."
+msgstr "Assistido: revê e aprova as ações antes de a IA fazer alterações. Semiautónomo: a IA pode executar sozinha ações de rotina aprovadas e pergunta antes de fazer o que esteja fora dessas permissões. Totalmente autónomo: a IA pode agir sozinha dentro das suas permissões e dos limites de segurança configurados."
+
+msgctxt "SettingWords"
+msgid "Assisted"
+msgstr "Assistido"
+
+msgctxt "SettingWords"
+msgid "Semi-autonomous"
+msgstr "Semiautónomo"
+
+msgctxt "SettingWords"
+msgid "Fully autonomous"
+msgstr "Totalmente autónomo"
+
+msgctxt "SettingWords"
+msgid "Where AI programs work"
+msgstr "Onde trabalham os programas de IA"
+
+msgctxt "SettingWords"
+msgid "Background: run authorized operations without opening additional terminal tabs. Dedicated terminal: open a separate terminal so you can watch the AI work and take over at any time. Ask me: choose whether the AI should open a new terminal, use a selected session or work in the background."
+msgstr "Em segundo plano: executar as operações autorizadas sem abrir mais separadores de terminal. Terminal dedicado: abrir um terminal separado para poder ver a IA a trabalhar e assumir o controlo em qualquer altura. Perguntar-me: escolher se a IA deve abrir um terminal novo, usar uma sessão escolhida ou trabalhar em segundo plano."
+
+msgctxt "SettingWords"
+msgid "Background"
+msgstr "Em segundo plano"
+
+msgctxt "SettingWords"
+msgid "Dedicated terminal"
+msgstr "Terminal dedicado"
+
+msgctxt "SettingWords"
+msgid "Ask me"
+msgstr "Perguntar-me"
+
+msgctxt "SettingWords"
+msgid "Switch to a new AI terminal when it opens"
+msgstr "Mudar para um novo terminal de IA quando abre"
+
+msgctxt "SettingWords"
+msgid "Off: it opens in a tab beside yours and you stay where you are."
+msgstr "Desligado: abre num separador ao lado dos seus e fica onde está."
+
+msgctxt "SettingWords"
+msgid "Use the same AI terminal again"
+msgstr "Voltar a usar o mesmo terminal de IA"
+
+msgctxt "SettingWords"
+msgid "An AI program keeps one tab for each host instead of opening a new one every time."
+msgstr "Um programa de IA mantém um separador por servidor em vez de abrir um novo de cada vez."
+
+msgctxt "SettingWords"
+msgid "Keep AI views open afterwards"
+msgstr "Manter as vistas de IA abertas depois"
+
+msgctxt "SettingWords"
+msgid "Off: a view of an AI program's commands closes a few minutes after the last one ended. Terminals are never closed for you."
+msgstr "Desligado: uma vista dos comandos de um programa de IA fecha alguns minutos depois de o último terminar. Os terminais nunca são fechados sozinhos."
+
+msgctxt "SettingWords"
+msgid "Show when an AI program is working"
+msgstr "Mostrar quando um programa de IA está a trabalhar"
+
+msgctxt "SettingWords"
+msgid "A mark on the tab while it does something. Who a terminal listens to is always shown."
+msgstr "Uma marca no separador enquanto faz alguma coisa. A quem um terminal obedece é sempre mostrado."
+
+msgctxt "SettingWords"
+msgid "Let me share my terminals with AI programs"
+msgstr "Permitir-me partilhar os meus terminais com programas de IA"
+
+msgctxt "SettingWords"
+msgid "You share a terminal from its tab menu and confirm it each time. Off: AI programs type only into terminals they opened."
+msgstr "Partilha um terminal a partir do menu do separador e confirma de cada vez. Desligado: os programas de IA só escrevem nos terminais que abriram."
+
+msgctxt "SettingWords"
+msgid "Time an AI program may work on its own (minutes)"
+msgstr "Tempo que um programa de IA pode trabalhar sozinho (minutos)"
+
+msgctxt "SettingWords"
+msgid "Counted from its first change you weren't asked about. Then it is paused until you let it go on."
+msgstr "Contado a partir da primeira alteração sobre a qual não lhe foi perguntado. Depois disso fica em pausa até o deixar continuar."
+
+msgctxt "SettingWords"
+msgid "Changes an AI program may make in that time"
+msgstr "Alterações que um programa de IA pode fazer nesse tempo"
+
+msgctxt "SettingWords"
+msgid "Only changes you weren't asked about count; looking never does. At the limit it is paused until you let it go on."
+msgstr "Só contam as alterações sobre as quais não lhe foi perguntado; ver nunca conta. No limite, fica em pausa até o deixar continuar."
+
+msgctxt "SettingWords"
+msgid "Changes an AI program may make in a minute"
+msgstr "Alterações que um programa de IA pode fazer num minuto"
+
+msgctxt "SettingWords"
+msgid "More than this are refused until the minute is over."
+msgstr "As que passarem disso são recusadas até o minuto acabar."
+
+msgctxt "SettingWords"
+msgid "Failed changes in a row before an AI program is paused"
+msgstr "Alterações falhadas seguidas até um programa de IA ser posto em pausa"
+
+msgctxt "SettingWords"
+msgid "A change that couldn't be carried out counts. A command that ran and reported an error doesn't."
+msgstr "Conta uma alteração que não pôde ser feita. Um comando que correu e devolveu um erro não conta."
+
+msgctxt "SettingWords"
+msgid "Hosts an AI program may change at once"
+msgstr "Servidores que um programa de IA pode alterar ao mesmo tempo"
+
+msgctxt "SettingWords"
+msgid "While it changes something on this many hosts, changes on another are refused."
+msgstr "Enquanto altera algo neste número de servidores, as alterações noutro são recusadas."
+
+msgctxt "SettingWords"
+msgid "Raise a profile for at most (minutes)"
+msgstr "Elevar um perfil no máximo durante (minutos)"
+
+msgctxt "SettingWords"
+msgid "The longest one AI program can be given a higher profile on one host. It ends by itself."
+msgstr "O tempo mais longo durante o qual um programa de IA pode receber um perfil mais alto num servidor. Termina sozinho."
+
+msgctxt "Pane"
+msgid "Stop"
+msgstr "Parar"
+
+msgctxt "Pane"
+msgid "AI program controls"
+msgstr "Controlos do programa de IA"
+
+msgctxt "Pane"
+msgid "A view, not a shell: it shows what the program runs. Nothing can be typed here."
+msgstr "Uma vista, não uma shell: mostra o que o programa executa. Aqui não se pode escrever nada."
