@@ -267,23 +267,18 @@ Assert-Installed 'none'
 if ((Get-ItemProperty -Path $managed).'ui.theme' -ne 'dark') { throw "uninstalling removed the organisation's policy" }
 Remove-Item -Path $managed -Recurse -Force
 
-# Both copies of 0.3.1 side by side, if its installers allow it: the update for one person, as 0.3.1 runs it, replaces
+# Both copies of 0.3.1 side by side, which its installers allow: the update for one person, as 0.3.1 runs it, replaces
 # only that copy. The copy for everyone stays as it is: Windows Installer finds the products to upgrade only in the
 # scope being installed, even with the old UpgradeCode for everyone in the package.
 Invoke-Msi @('/i', "`"$legacyMachine`"", '/qn') -Name both-legacy-machine
-$code = Invoke-Msi @('/i', "`"$legacyUser`"", '/qn') -Expect 0, 1603 -Name both-legacy-user
-Write-Output $code
-if ($code -match ': 0$') {
-    Invoke-Msi @('/i', "`"$transitional`"", '/passive', '/norestart') -Name both-legacy-user-update
-    $user = Get-Entries 'user'
-    $machine = Get-Entries 'machine'
-    if ($user.Count -ne 1 -or $user[0].DisplayVersion -ne ($newerVersion -split '-')[0]) { throw "the copy for one person: $($user.DisplayVersion -join ', ')" }
-    if ($machine.Count -ne 1 -or $machine[0].DisplayVersion -ne '0.3.1') { throw "the copy for everyone changed: $($machine.DisplayVersion -join ', ')" }
-    if (-not (Test-Path (Join-Path $machineFolder 'shellglow.exe'))) { throw 'the update for one person removed the copy for everyone' }
-    Invoke-Msi @('/x', "`"$newer`"", '/qn') -Name both-user-remove
-} else {
-    Write-Output "0.3.1's installer for one person doesn't install beside its copy for everyone"
-}
+Invoke-Msi @('/i', "`"$legacyUser`"", '/qn') -Name both-legacy-user
+Invoke-Msi @('/i', "`"$transitional`"", '/passive', '/norestart') -Name both-legacy-user-update
+$user = Get-Entries 'user'
+$machine = Get-Entries 'machine'
+if ($user.Count -ne 1 -or $user[0].DisplayVersion -ne ($newerVersion -split '-')[0]) { throw "the copy for one person: $($user.DisplayVersion -join ', ')" }
+if ($machine.Count -ne 1 -or $machine[0].DisplayVersion -ne '0.3.1') { throw "the copy for everyone changed: $($machine.DisplayVersion -join ', ')" }
+if (-not (Test-Path (Join-Path $machineFolder 'shellglow.exe'))) { throw 'the update for one person removed the copy for everyone' }
+Invoke-Msi @('/x', "`"$newer`"", '/qn') -Name both-user-remove
 Invoke-Msi @('/x', "`"$legacyMachine`"", '/qn') -Name both-machine-remove
 Assert-Installed 'none'
 
