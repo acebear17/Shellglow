@@ -565,8 +565,9 @@ impl Live {
         }
         sent
     }
-    /// Send bytes the terminal itself answers with.
-    pub fn reply(&self, bytes: Vec<u8>) -> bool {
+    /// Send bytes the terminal itself answers with. Everything that is sent goes through here, and only from
+    /// this file: who may type is decided before it.
+    fn reply(&self, bytes: Vec<u8>) -> bool {
         lock(&self.out).as_ref().is_some_and(|tx| tx.try_send(ToRemote::Data(bytes)).is_ok())
     }
     /// Fit the screen to a new size at once. The server is told once the size stops changing
@@ -1008,5 +1009,199 @@ mod tests {
         l.close();
         let (_, why) = tokio::time::timeout(Duration::from_secs(2), job).await.unwrap().unwrap();
         assert_eq!(why, "closed");
+    }
+
+    // Who a terminal listens to (ADR 0021 R15).
+
+    type Served = tokio::task::JoinHandle<(Option<i32>, String)>;
+    /// A terminal with a server at the other end.
+    async fn connected() -> (Arc<Live>, Arc<Mutex<Vec<Notice>>>, crate::session::LinkEnd, Served) {
+        let (l, seen) = live();
+        let (link, end) = crate::session::link();
+        let l2 = l.clone();
+        let job = tokio::spawn(async move { l2.serve(link, &String::new).await });
+        while l.state() != State::Ready {
+            tokio::task::yield_now().await;
+        }
+        (l, seen, end, job)
+    }
+    /// Everything the server was sent since the last look, as text.
+    fn arrived(end: &mut crate::session::LinkEnd) -> String {
+        let mut all = Vec::new();
+        while let Ok(m) = end.rx.try_recv() {
+            if let ToRemote::Data(d) = m {
+                all.extend(d);
+            }
+        }
+        String::from_utf8_lossy(&all).into_owned()
+    }
+    fn program(id: &str, kind: HeldAs) -> Held {
+        Held { program: Some(id.into()), name: format!("{id} program"), kind }
+    }
+    fn count(seen: &Arc<Mutex<Vec<Notice>>>, what: &Notice) -> usize {
+        lock(seen).iter().filter(|n| *n == what).count()
+    }
+
+    #[tokio::test]
+    async fn only_the_one_a_terminal_listens_to_types_into_it() {
+        let (l, seen, mut end, job) = connected().await;
+        assert_eq!(l.hands(), Hands::default());
+        assert!(l.send(b"ls\r".to_vec()));
+        assert_eq!(arrived(&mut end), "ls\r");
+        // Handed to a program: the person's keys, pastes, snippets and scripts all end here, and go nowhere.
+        assert_eq!(l.hand_to(program("claude", HeldAs::Shared), false), Ok(1));
+        assert_eq!(count(&seen, &Notice::Hands), 1);
+        for _ in 0..50 {
+            assert!(!l.send(b"rm -rf /\r".to_vec()));
+            assert_eq!(l.send_unless_secret(b"rm -rf /\r"), Some(false));
+        }
+        assert_eq!(arrived(&mut end), "");
+        assert_eq!(count(&seen, &Notice::Kept), 1, "said once, not for every key");
+        // The program it listens to types; no other does, and none without a key passes for it.
+        assert_eq!(l.send_as(Some("claude"), b"uptime\r".to_vec()), Some(true));
+        assert_eq!(l.send_as(Some("codex"), b"id\r".to_vec()), None);
+        assert_eq!(l.send_as(None, b"id\r".to_vec()), None);
+        assert_eq!(arrived(&mut end), "uptime\r");
+        // What the terminal itself answers the server still goes: that is nobody's typing.
+        l.feed(b"\x1b[6n");
+        assert_eq!(arrived(&mut end), "\x1b[1;1R");
+        // Taken back: the person types at once, the program not at all, and nothing typed meanwhile turns up.
+        assert_eq!(l.take_back().map(|h| h.program), Some(Some("claude".into())));
+        assert_eq!(l.send_as(Some("claude"), b"uptime\r".to_vec()), None);
+        assert!(l.send(b"x".to_vec()));
+        assert_eq!(arrived(&mut end), "x");
+        assert_eq!(count(&seen, &Notice::Hands), 2);
+        // A terminal that only shows sends for nobody.
+        assert_eq!(l.hand_to(program("claude", HeldAs::Own), true), Ok(3));
+        l.read_only.store(true, Ordering::Relaxed);
+        assert_eq!(l.send_as(Some("claude"), b"uptime\r".to_vec()), Some(false));
+        assert_eq!(arrived(&mut end), "");
+        l.close();
+        let _ = job.await;
+    }
+
+    #[test]
+    fn a_terminal_goes_to_one_program_at_a_time_and_back_only_by_the_person() {
+        let (l, seen) = live();
+        let own = |id: &str| program(id, HeldAs::Own);
+        assert_eq!(l.take_back(), None, "there is nothing to take from oneself");
+        assert_eq!(l.hand_to(own("claude"), false), Ok(1));
+        // The same program again has it already; another is told who has it.
+        assert_eq!(l.hand_to(own("claude"), false), Ok(1));
+        assert_eq!(l.hand_to(program("claude", HeldAs::Shared), false), Ok(1));
+        assert_eq!(l.held().map(|h| h.kind), Some(HeldAs::Own), "held as what it was given as");
+        assert_eq!(l.hand_to(own("codex"), false), Err(NotHanded::Busy("claude program".into())));
+        assert_eq!(l.hand_to(own("codex"), true), Err(NotHanded::Busy("claude program".into())));
+        assert_eq!(count(&seen, &Notice::Hands), 1);
+        // Taken back: no program gets it by asking, not the one that had it and not another.
+        assert!(l.take_back().is_some());
+        let h = l.hands();
+        assert_eq!((h.held, h.taken, h.turn), (None, true, 2));
+        assert_eq!(l.hand_to(own("claude"), false), Err(NotHanded::Taken));
+        assert_eq!(l.hand_to(own("codex"), false), Err(NotHanded::Taken));
+        assert_eq!(l.hands().turn, 2);
+        // Only the person shares it anew, and then it is that program's.
+        assert_eq!(l.hand_to(own("codex"), true), Ok(3));
+        let h = l.hands();
+        assert_eq!((h.held.map(|x| x.program), h.taken), (Some(Some("codex".into())), false));
+        // Every change of hands moves the turn, so an answer that comes late can tell it is late.
+        assert!(l.take_back().is_some());
+        assert_eq!(l.hands().turn, 4);
+        assert_eq!(count(&seen, &Notice::Hands), 4);
+    }
+
+    #[test]
+    fn two_programs_asking_at_the_same_moment_cannot_both_get_a_terminal() {
+        for round in 0..200 {
+            let (l, _) = live();
+            let start = Arc::new(std::sync::Barrier::new(2));
+            let ask = |id: &'static str| {
+                let (l, start) = (l.clone(), start.clone());
+                std::thread::spawn(move || {
+                    start.wait();
+                    l.hand_to(program(id, HeldAs::Own), false).is_ok()
+                })
+            };
+            let (a, b) = (ask("claude"), ask("codex"));
+            let got = [a.join().unwrap(), b.join().unwrap()];
+            assert_eq!(got.iter().filter(|g| **g).count(), 1, "round {round}: {got:?}");
+            let winner = if got[0] { "claude" } else { "codex" };
+            assert_eq!(l.held().and_then(|h| h.program).as_deref(), Some(winner));
+            assert_eq!(l.hands().turn, 1);
+        }
+    }
+
+    #[tokio::test]
+    async fn a_terminal_that_is_not_fit_to_be_typed_into_is_not_shared() {
+        let shared = || program("claude", HeldAs::Shared);
+        // Not connected.
+        let (l, _) = live();
+        assert_eq!(l.unfit_for_ai(), Some("it isn't connected"));
+        assert_eq!(l.hand_to(shared(), true), Err(NotHanded::Unfit("it isn't connected")));
+        assert_eq!(l.hands(), Hands::default());
+
+        let (l, _, mut end, job) = connected().await;
+        assert_eq!(l.unfit_for_ai(), None);
+        // Something the person typed and didn't send: a program's text would be added to it.
+        assert!(l.send(b"sudo rm".to_vec()));
+        assert!(l.unfit_for_ai().is_some_and(|why| why.starts_with("something typed")));
+        assert!(matches!(l.hand_to(shared(), true), Err(NotHanded::Unfit(_))));
+        // Enter, Ctrl-C or Ctrl-U end it, by the person's own hand: nothing is cleared for them.
+        for end_of_line in [b"\r".to_vec(), vec![0x03], vec![0x15]] {
+            assert!(l.send(b"x".to_vec()));
+            assert!(l.unfit_for_ai().is_some());
+            assert!(l.send(end_of_line));
+            assert_eq!(l.unfit_for_ai(), None);
+        }
+        // A question for a password on the screen.
+        l.feed(b"\r\n[sudo] password for admin: ");
+        assert_eq!(l.unfit_for_ai(), Some("it is asking for a password"));
+        assert!(matches!(l.hand_to(shared(), true), Err(NotHanded::Unfit(_))));
+        l.feed(b"\r\n$ ");
+        assert_eq!(l.unfit_for_ai(), None);
+        // A full-screen program (an editor, a pager).
+        l.feed(b"\x1b[?1049h");
+        assert_eq!(l.unfit_for_ai(), Some("a full-screen program is open in it"));
+        l.feed(b"\x1b[?1049l");
+        assert_eq!(l.unfit_for_ai(), None);
+        // Finding out typed nothing: the server got only what the person sent.
+        assert_eq!(arrived(&mut end), "sudo rmx\rx\x03x\x15");
+        // One that only shows.
+        l.read_only.store(true, Ordering::Relaxed);
+        assert!(l.unfit_for_ai().is_some());
+        l.read_only.store(false, Ordering::Relaxed);
+        // Fit: shared. A terminal a program opens for itself is not looked at, nobody typed there yet.
+        assert_eq!(l.hand_to(shared(), true), Ok(1));
+        // Taking it back forgets the half-typed line the program may have left: the person starts clean.
+        assert_eq!(l.send_as(Some("claude"), b"half".to_vec()), Some(true));
+        assert!(l.take_back().is_some());
+        assert_eq!(l.unfit_for_ai(), None);
+        l.close();
+        let _ = job.await;
+        // Closed: not connected any more.
+        assert_eq!(l.unfit_for_ai(), Some("it isn't connected"));
+    }
+
+    #[tokio::test]
+    async fn a_view_is_typed_into_by_nobody_and_is_never_a_terminal_of_anyones() {
+        let (l, seen, mut end, job) = connected().await;
+        l.show_for(program("claude", HeldAs::Own));
+        assert!(l.is_view());
+        assert_eq!(l.held().map(|h| h.kind), Some(HeldAs::View));
+        // Not the person, not the program whose commands it shows, not another.
+        assert!(!l.send(b"ls\r".to_vec()));
+        assert_eq!(l.send_unless_secret(b"ls\r"), Some(false));
+        assert_eq!(l.send_as(Some("claude"), b"ls\r".to_vec()), None);
+        assert_eq!(l.send_as(Some("codex"), b"ls\r".to_vec()), None);
+        assert_eq!(arrived(&mut end), "");
+        assert_eq!(count(&seen, &Notice::Kept), 1);
+        // It can't be taken over or handed on: there is nothing in it to hold.
+        assert_eq!(l.take_back(), None);
+        assert!(l.is_view());
+        assert!(matches!(l.hand_to(program("claude", HeldAs::Own), true), Err(NotHanded::Busy(_))));
+        assert!(matches!(l.hand_to(program("codex", HeldAs::Shared), true), Err(NotHanded::Busy(_))));
+        assert_eq!(l.send_as(Some("claude"), b"ls\r".to_vec()), None);
+        l.close();
+        let _ = job.await;
     }
 }
