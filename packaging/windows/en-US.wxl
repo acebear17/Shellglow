@@ -2,6 +2,17 @@
 <!-- The words on the installer's own pages (pages.wxs). WiX brings those of its standard pages. -->
 <WixLocalization Culture="en-US" xmlns="http://wixtoolset.org/schemas/v4/wxl">
   <String Id="SetupTitle" Value="[ProductName] Setup" />
+  <String Id="ScopeTitle" Value="{\WixUI_Font_Title}Who should use Shellglow?" />
+  <String Id="ScopeDescription" Value="Choose who can use Shellglow on this computer." />
+  <String Id="ScopeUser" Value="Install just for &amp;me" />
+  <String Id="ScopeUserText" Value="Only your Windows account can use this installation. Administrator privileges aren't required. It goes in %LOCALAPPDATA%\Programs\Shellglow and keeps itself up to date." />
+  <String Id="ScopeMachine" Value="Install for &amp;everyone" />
+  <String Id="ScopeMachineText" Value="All users on this computer can use Shellglow. Administrator privileges are required. It goes in Program Files\Shellglow, and whoever looks after this computer installs updates." />
+  <String Id="ScopeKeptUser" Value="Shellglow is already installed just for you, so it is updated the same way. To install it for everyone, first remove it in Settings, Apps." />
+  <String Id="ScopeKeptMachine" Value="Shellglow is already installed for everyone on this computer, so it is updated the same way." />
+  <String Id="ReadyUser" Value="Shellglow will be installed just for you, in %LOCALAPPDATA%\Programs\Shellglow." />
+  <String Id="ReadyMachine" Value="Shellglow will be installed for everyone, in Program Files\Shellglow. Windows asks for an administrator when you click Install." />
+  <String Id="ReadyText" Value="Click Install to begin. Click Back to review or change your choices." />
   <String Id="LicenceTitle" Value="{\WixUI_Font_Title}Licence" />
   <String Id="LicenceDescription" Value="Shellglow is free software. You don't have to accept this to use it." />
   <String Id="PrivacyTitle" Value="{\WixUI_Font_Title}What leaves your computer" />
@@ -23,4 +34,9 @@
   <String Id="DoneStart" Value="&amp;Start Shellglow now" />
   <String Id="RemovedTitle" Value="{\WixUI_Font_Bigger}Shellglow was removed" />
   <String Id="RemovedDescription" Value="Your hosts, settings, vault and logs are still in %APPDATA%\Shellglow. Delete that folder if you don't want to keep them." />
+  <!-- Shown by a silent install that is refused (shellglow.wxs), and in its log. -->
+  <String Id="Downgrade" Value="A newer Shellglow is installed." />
+  <String Id="RefuseSystemProfile" Value="Shellglow can't be installed for the SYSTEM account alone. To install it for everyone on this computer, add ALLUSERS=1 to the command line." />
+  <String Id="RefuseBesideMachine" Value="Shellglow is already installed for everyone on this computer. To update it, run this installer as an administrator with ALLUSERS=1." />
+  <String Id="RefuseBesideUser" Value="Shellglow is already installed just for this account. Remove it in Settings, Apps first, then install it for everyone, or update it with MSIINSTALLPERUSER=1." />
 </WixLocalization>

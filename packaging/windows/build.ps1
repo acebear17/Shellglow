@@ -1,21 +1,35 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Makes, for one architecture (x64 or arm64), the version read from Cargo.toml:
-#   dist\Shellglow-<version>-<arch>.msi        for everyone, needs an administrator
-#   dist\Shellglow-<version>-<arch>-user.msi   for one person, no administrator
+#   dist\Shellglow-<version>-<arch>.msi          installs for one person or for everyone (ADR 0068): the person
+#                                                chooses on its pages, a silent install with properties
 #   dist\Shellglow-<version>-windows-<arch>.zip  the same programs to run from any folder, without installing,
 #                                                with a Shellglow-Data folder that keeps its settings beside it
 # and, for x64 only, the Group Policy templates (they are the same for every architecture).
 # Run after: cargo build --release; dotnet tool restore
-param([ValidateSet('x64', 'arm64')] [string] $Arch = 'x64')
+param(
+    [ValidateSet('x64', 'arm64')] [string] $Arch = 'x64',
+    # The folder with the programs, when not target\release: the installer's own checks use programs built before.
+    [string] $Bin,
+    # Another version than Cargo.toml's, only to try an upgrade from one build to the next.
+    [string] $Version,
+    # Where the files go.
+    [string] $Out = (Join-Path $PSScriptRoot '..\..\dist')
+)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
-$line = Select-String -Path ..\..\Cargo.toml -Pattern '^version\s*=\s*"([^"]+)"' | Select-Object -First 1
-if (-not $line) { throw 'no version in Cargo.toml' }
-$version = $line.Matches[0].Groups[1].Value
+if ($Version) {
+    $version = $Version
+} else {
+    $line = Select-String -Path ..\..\Cargo.toml -Pattern '^version\s*=\s*"([^"]+)"' | Select-Object -First 1
+    if (-not $line) { throw 'no version in Cargo.toml' }
+    $version = $line.Matches[0].Groups[1].Value
+}
+$bin = if ($Bin) { (Resolve-Path $Bin).Path } else { (Resolve-Path ..\..\target\release).Path }
 # The installer's own version is numbers only: a pre-release (1.2.0-rc.1) installs as 1.2.0.
 $numbers = ($version -split '-')[0]
 if ($numbers -notmatch '^\d+\.\d+\.\d+$') { throw "unexpected version $version" }
-New-Item -ItemType Directory -Force ..\..\dist | Out-Null
+New-Item -ItemType Directory -Force $Out | Out-Null
+$Out = (Resolve-Path $Out).Path
 
 # The pages' pictures and licence text, and WiX's standard pages (its UI extension, the version of wix in
 # dotnet-tools.json), checked against its SHA-256: update the two with wix.
@@ -31,29 +45,34 @@ if ($sha -ne $uiHash) { throw "unexpected WiX UI extension $sha" }
 Expand-Archive -LiteralPath $package -DestinationPath obj\wix-ui -Force
 $ui = (Resolve-Path obj\wix-ui\wixext5\WixToolset.UI.wixext.dll).Path
 
-foreach ($scope in @(@{ Name = 'perMachine'; Suffix = '' }, @{ Name = 'perUser'; Suffix = '-user' })) {
-    $out = "..\..\dist\Shellglow-$version-$Arch$($scope.Suffix).msi"
-    dotnet wix build shellglow.wxs pages.wxs -loc en-US.wxl -culture en-US -ext $ui -arch $Arch -d Version=$numbers -d Scope=$($scope.Name) -d Art=obj/art -o $out
-    if ($LASTEXITCODE -ne 0) { throw "wix build failed for $($scope.Name)" }
-}
+# One installer for both scopes. A file left from an earlier build, of this name or of the two installers before
+# 0.4 (-user.msi), is removed first, so only what this build made can be uploaded.
+Get-ChildItem $Out -Filter "Shellglow-*-$Arch*.msi" | Remove-Item -Force
+$msi = Join-Path $Out "Shellglow-$version-$Arch.msi"
+dotnet wix build shellglow.wxs pages.wxs -loc en-US.wxl -culture en-US -ext $ui -arch $Arch -d Version=$numbers -d "Bin=$bin" -d Art=obj/art -o $msi
+if ($LASTEXITCODE -ne 0) { throw 'wix build failed' }
+Remove-Item -Force -ErrorAction SilentlyContinue ([System.IO.Path]::ChangeExtension($msi, '.wixpdb'))
+# Windows Installer's own checks of the package, ICE105 among them: a package for both scopes must pass it.
+dotnet wix msi validate $msi
+if ($LASTEXITCODE -ne 0) { throw 'the installer did not pass validation' }
 
 # The portable copy: what the installer puts in its folder, without the policy templates.
 $stage = Join-Path ([System.IO.Path]::GetTempPath()) "shellglow-portable-$Arch"
 if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
 New-Item -ItemType Directory -Force "$stage\Shellglow\fonts" | Out-Null
-Copy-Item ..\..\target\release\shellglow.exe, ..\..\target\release\shellglow-mcp.exe, ..\..\target\release\shellglow-script-worker.exe, ..\..\LICENSE "$stage\Shellglow\"
+Copy-Item "$bin\shellglow.exe", "$bin\shellglow-mcp.exe", "$bin\shellglow-script-worker.exe", ..\..\LICENSE "$stage\Shellglow\"
 Copy-Item ..\..\assets\fonts\OFL.txt "$stage\Shellglow\fonts\"
 # A Shellglow-Data folder beside the program makes the copy keep its settings there, not in the account.
 New-Item -ItemType Directory -Force "$stage\Shellglow\Shellglow-Data" | Out-Null
 $note = "This copy of Shellglow keeps its settings, hosts and logs in this folder, so it can be moved or run from a USB drive.`r`nPasswords and keys stay in the encrypted vault in your own account, never here.`r`nDelete this folder to keep the settings in your account instead.`r`n"
 [System.IO.File]::WriteAllText("$stage\Shellglow\Shellglow-Data\README.txt", $note)
-$zip = "..\..\dist\Shellglow-$version-windows-$Arch.zip"
+$zip = Join-Path $Out "Shellglow-$version-windows-$Arch.zip"
 if (Test-Path $zip) { Remove-Item -Force $zip }
 Compress-Archive -Path "$stage\Shellglow" -DestinationPath $zip
 Remove-Item -Recurse -Force $stage
 
 if ($Arch -eq 'x64') {
-    Copy-Item ..\..\policy\shellglow.admx ..\..\dist\
-    New-Item -ItemType Directory -Force ..\..\dist\en-US | Out-Null
-    Copy-Item ..\..\policy\en-US\shellglow.adml ..\..\dist\en-US\
+    Copy-Item ..\..\policy\shellglow.admx $Out
+    New-Item -ItemType Directory -Force (Join-Path $Out 'en-US') | Out-Null
+    Copy-Item ..\..\policy\en-US\shellglow.adml (Join-Path $Out 'en-US')
 }
