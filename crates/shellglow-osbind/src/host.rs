@@ -19,6 +19,13 @@ const HOST_SHELL: &str = "/bin/sh";
 /// not have it. A file that can't be removed, or settings that can't be taken: the program isn't started.
 const HAND_OVER: &str =
     r#"exec 3<"$1"; command -p rm -f "$1" || exit 127; . /dev/fd/3 || exit 127; exec 3<&-; shift; exec "$@""#;
+/// Put before what the computer's shell runs for a program that ends with Shellglow. Stopping it reaches the
+/// computer only as SIGTERM, then SIGINT when `flatpak-spawn` is killed, and something it started may ignore both.
+/// So a watcher, in the program's process group, ignores them; once the program has ended it kills what is left of
+/// the group. Only when the program leads its own group, as Flatpak starts it, so no other group is ever touched.
+const WATCHED: &str = r#"g=$(command -p cut -d" " -f5 /proc/$$/stat 2>/dev/null); if [ "$g" = "$$" ]; then ( (trap "" INT TERM HUP; while kill -0 $$ 2>/dev/null; do command -p sleep 1; done; kill -s KILL -- -$$ 2>/dev/null) </dev/null >/dev/null 2>&1 & ); fi; "#;
+/// The program alone, when there are no settings to hand over.
+const RUN: &str = r#"exec "$@""#;
 
 /// Whether Shellglow runs in a Flatpak.
 #[must_use]
@@ -244,8 +251,14 @@ fn spawn_args(
         e.push(value);
         all.push(e);
     }
+    let watched = ends == Ends::WithShellglow;
+    let then = if settings.is_some() { HAND_OVER } else { RUN };
+    if watched || settings.is_some() {
+        let script = if watched { format!("{WATCHED}{then}") } else { then.to_string() };
+        all.extend([HOST_SHELL.into(), "-c".into(), script.into(), "shellglow-host".into()]);
+    }
     if let Some(file) = settings {
-        all.extend([HOST_SHELL.into(), "-c".into(), HAND_OVER.into(), "shellglow-host".into(), file.into()]);
+        all.push(file.into());
     }
     all.push(program.to_os_string());
     all.extend(args.iter().cloned());
@@ -607,8 +620,22 @@ mod tests {
             Some(Path::new("/home/a")),
             Ends::WithShellglow,
         );
-        assert_eq!(got, os(&["--host", "--watch-bus", "--directory=/home/a", "bash", "-l"]));
-        // An editor outlives Shellglow.
+        let watched = format!("{WATCHED}{RUN}");
+        assert_eq!(
+            got,
+            os(&[
+                "--host",
+                "--watch-bus",
+                "--directory=/home/a",
+                HOST_SHELL,
+                "-c",
+                &watched,
+                "shellglow-host",
+                "bash",
+                "-l"
+            ])
+        );
+        // An editor outlives Shellglow: started as it is, unwatched.
         let got = spawn_args(OsStr::new("gedit"), &os(&["/home/a/f"]), &[], None, None, Ends::ByItself);
         assert_eq!(got, os(&["--host", "gedit", "/home/a/f"]));
     }
@@ -618,6 +645,7 @@ mod tests {
         let file = Some(Path::new("/run/user/1/app/x/f"));
         let plain = [(OsString::from("PATH"), OsString::from("/usr/bin"))];
         let got = spawn_args(OsStr::new("bw"), &os(&["list"]), &plain, file, None, Ends::WithShellglow);
+        let watched = format!("{WATCHED}{HAND_OVER}");
         assert_eq!(
             got,
             os(&[
@@ -626,7 +654,7 @@ mod tests {
                 "--env=PATH=/usr/bin",
                 HOST_SHELL,
                 "-c",
-                HAND_OVER,
+                &watched,
                 "shellglow-host",
                 "/run/user/1/app/x/f",
                 "bw",
@@ -641,7 +669,20 @@ mod tests {
         // is never put on the command line instead.
         let only_plain = [(OsString::from("PATH"), Some(OsString::from("/usr/bin")))];
         let (_, args) = outside(OsStr::new("bw"), &[], &only_plain, None, Ends::WithShellglow).unwrap();
-        assert_eq!(args, os(&["--host", "--watch-bus", "--env=PATH=/usr/bin", "bw"]));
+        let watched = format!("{WATCHED}{RUN}");
+        assert_eq!(
+            args,
+            os(&[
+                "--host",
+                "--watch-bus",
+                "--env=PATH=/usr/bin",
+                HOST_SHELL,
+                "-c",
+                &watched,
+                "shellglow-host",
+                "bw"
+            ])
+        );
         for kept in
             [(OsString::from("BW_SESSION"), Some(OsString::from("SECRET"))), (OsString::from("PATH"), None)]
         {
@@ -750,6 +791,37 @@ mod tests {
             .unwrap();
         assert!(ran.success());
         assert!(!file.exists());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn what_a_program_leaves_behind_on_the_computer_ends_with_it() {
+        use std::io::BufRead;
+        use std::os::unix::process::CommandExt;
+        // A program that ends at once, leaving behind something that ignores being asked to end (SIGTERM) and
+        // Ctrl+C (SIGINT). Started in a group of its own, as Flatpak starts it.
+        let left = r#"(trap "" INT TERM; exec sleep 30) & echo $!"#;
+        let mut ran = Command::new(HOST_SHELL)
+            .args(["-c", &format!("{WATCHED}{RUN}"), "shellglow-host", HOST_SHELL, "-c", left])
+            .process_group(0)
+            .stdout(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut line = String::new();
+        std::io::BufReader::new(ran.stdout.take().unwrap()).read_line(&mut line).unwrap();
+        let pid: u32 = line.trim().parse().unwrap();
+        assert!(ran.wait().unwrap().success());
+        let gone = (0..50).any(|_| {
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            !Path::new(&format!("/proc/{pid}")).exists()
+        });
+        assert!(gone, "{pid} outlived the program that started it");
+        // A program that isn't a group's leader: nothing is watched, and its exit code comes through.
+        let ran = Command::new(HOST_SHELL)
+            .args(["-c", &format!("{WATCHED}{RUN}"), "shellglow-host", HOST_SHELL, "-c", "exit 7"])
+            .status()
+            .unwrap();
+        assert_eq!(ran.code(), Some(7));
     }
 
     #[cfg(unix)]
