@@ -35,7 +35,8 @@ modules:
       - install -Dm644 usr/share/icons/hicolor/scalable/apps/shellglow.svg /app/share/icons/hicolor/scalable/apps/io.github.acebear17.Shellglow.svg
       - install -Dm644 usr/share/metainfo/shellglow.metainfo.xml /app/share/metainfo/io.github.acebear17.Shellglow.metainfo.xml
       - sed -i -e 's|<id>shellglow</id>|<id>io.github.acebear17.Shellglow</id>|' -e 's|>shellglow.desktop<|>io.github.acebear17.Shellglow.desktop<|' /app/share/metainfo/io.github.acebear17.Shellglow.metainfo.xml
-      - install -Dm644 -t /app/share/doc/shellglow usr/share/doc/shellglow/LICENSE usr/share/doc/shellglow/OFL.txt
+      - install -Dm644 -t /app/share/doc/shellglow usr/share/doc/shellglow/LICENSE
+      - install -Dm644 -t /app/share/doc/shellglow/fonts usr/share/doc/shellglow/fonts/*
     sources:
       - type: dir
         path: deb
