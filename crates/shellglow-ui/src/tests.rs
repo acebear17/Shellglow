@@ -12,6 +12,7 @@ use slint::{ComponentHandle, Model};
 use std::rc::Rc;
 use std::sync::Arc;
 
+mod autonomy;
 mod desktops;
 mod dock;
 mod documents;
@@ -5690,7 +5691,10 @@ fn the_kinds_of_ai_tools_are_ticked_in_a_list_not_typed() {
     assert_eq!((ui.core.settings.list(key).len(), row().text.to_string()), (0, "None".into()));
     ui.tick_setting(key, 1, true);
     assert_eq!(ui.core.settings.list(key), ["act"]);
-    // A screen reader opens it by its name, and hears each as a box ticked or not, which it can tick.
+    // A screen reader opens it by its name, and hears each as a box ticked or not, which it can tick. The page
+    // is longer than the window, so the row is brought into view first, as going to a setting by name does.
+    ui.api().set_setting_target(key.into());
+    Typing::of(ui).settle();
     let open = labelled(ui, "Kinds of AI tools allowed");
     let open = open
         .iter()
