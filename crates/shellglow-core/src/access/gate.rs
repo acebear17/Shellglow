@@ -198,11 +198,13 @@ impl Default for GateOptions {
 pub struct Connection {
     gate: Arc<Gate>,
     program: Option<String>,
+    /// Which run of the program's connections it belongs to ([`Here::era`]).
+    era: u64,
 }
 
 impl Drop for Connection {
     fn drop(&mut self) {
-        self.gate.left(self.program.take());
+        self.gate.left(self.program.take(), self.era);
     }
 }
 
@@ -211,6 +213,11 @@ impl Drop for Connection {
 struct Here {
     open: usize,
     turn: u64,
+    /// Told apart from what was known of the program before it was disconnected or given a new key: a
+    /// connection from then counts for nothing now.
+    era: u64,
+    /// When its last connection closed, or a terminal was shared with it while it was away.
+    left_at: Option<tokio::time::Instant>,
     /// Whether something already waits to give its terminals back: one for each program, however often it
     /// comes and goes.
     waiting: bool,
@@ -293,6 +300,8 @@ pub struct Gate {
     guard: Guard,
     /// The connections each program has open right now (None: programs without a key). Memory only.
     here: Mutex<HashMap<Option<String>, Here>>,
+    /// Numbers for [`Here::era`].
+    eras: AtomicU64,
 }
 
 /// Read beyond what was asked for, to recognise secrets at the end.
@@ -608,6 +617,7 @@ impl Gate {
             clock: parts.clock,
             guard: Guard::new(),
             here: Mutex::default(),
+            eras: AtomicU64::new(0),
         })
     }
 
@@ -715,6 +725,13 @@ impl Gate {
         // What a program held doesn't stay with one that is no longer connected, or is another now.
         for id in &gone {
             self.workspace.let_go(Some(Some(id)), None);
+        }
+        // Its open connections are no longer this program's: whoever comes in under that name is counted anew.
+        {
+            let mut here = lock(&self.here);
+            for id in &gone {
+                here.remove(&Some(id.clone()));
+            }
         }
         // Nor does a profile raised for it: whoever comes in under that name next starts where the rules say.
         let ended: Vec<Elevation> = {
@@ -949,9 +966,12 @@ impl Gate {
         let key = to.map(str::to_string);
         let away = {
             let mut here = lock(&self.here);
-            let h = here.entry(key.clone()).or_default();
+            let h = self.here_of(&mut here, &key);
             // Its time to come in for this one starts now, also when a wait for it is already under way.
             h.turn += 1;
+            if h.open == 0 {
+                h.left_at = Some(tokio::time::Instant::now());
+            }
             h.open == 0
         };
         if away {
@@ -959,17 +979,31 @@ impl Gate {
         }
     }
 
+    /// What is known of a program's connections, started when there is nothing yet. Each start has a number
+    /// no earlier one had, so a connection from before a program was disconnected can't pass for one of now.
+    fn here_of<'a>(
+        &self,
+        here: &'a mut HashMap<Option<String>, Here>,
+        program: &Option<String>,
+    ) -> &'a mut Here {
+        here.entry(program.clone()).or_insert_with(|| Here {
+            era: self.eras.fetch_add(1, Ordering::Relaxed).wrapping_add(1),
+            ..Here::default()
+        })
+    }
+
     /// A program opened a connection (None: one without a key). Keep what this gives for as long as the
     /// connection is open, and drop it when it closes.
     pub fn connected(self: &Arc<Self>, program: Option<&Program>) -> Connection {
         let program = program.map(|p| p.id.clone());
-        {
+        let era = {
             let mut here = lock(&self.here);
-            let h = here.entry(program.clone()).or_default();
+            let h = self.here_of(&mut here, &program);
             h.open += 1;
             h.turn += 1;
-        }
-        Connection { gate: self.clone(), program }
+            h.era
+        };
+        Connection { gate: self.clone(), program, era }
     }
 
     /// Whether this program has a connection open right now.
@@ -978,12 +1012,16 @@ impl Gate {
     }
 
     /// One connection of a program closed.
-    fn left(self: &Arc<Self>, program: Option<String>) {
+    fn left(self: &Arc<Self>, program: Option<String>, era: u64) {
         let away = {
             let mut here = lock(&self.here);
-            let h = here.entry(program.clone()).or_default();
+            // One from before the program was disconnected or given a new key is not this program's.
+            let Some(h) = here.get_mut(&program).filter(|h| h.era == era) else { return };
             h.open = h.open.saturating_sub(1);
             h.turn += 1;
+            if h.open == 0 {
+                h.left_at = Some(tokio::time::Instant::now());
+            }
             h.open == 0
         };
         if away {
@@ -991,33 +1029,40 @@ impl Gate {
         }
     }
 
-    /// Once [`GateOptions::handback_after`] has passed without this program coming or going, the terminals it
-    /// holds go back to the person. Whatever runs in them is left alone. One watch for each program.
+    /// Once a program has been away for [`GateOptions::handback_after`], the terminals it holds go back to the
+    /// person. Whatever runs in them is left alone. One watch for each program.
     fn hand_back_later(self: &Arc<Self>, program: Option<String>) {
         let Ok(runtime) = tokio::runtime::Handle::try_current() else {
             // Nothing to wait on: at once, rather than never.
-            let turn = lock(&self.here).get(&program).map_or(0, |h| h.turn);
-            self.hand_back(&program, turn);
+            let now = lock(&self.here).get(&program).map(|h| (h.era, h.turn));
+            if let Some((era, turn)) = now {
+                self.hand_back(&program, era, turn);
+            }
             return;
         };
-        {
+        let era = {
             let mut here = lock(&self.here);
-            let h = here.entry(program.clone()).or_default();
+            let Some(h) = here.get_mut(&program) else { return };
             if h.waiting {
                 return;
             }
             h.waiting = true;
-        }
+            h.era
+        };
         // Waiting keeps nothing alive: a gate that is gone by then has no terminals to give back.
         let (gate, wait) = (Arc::downgrade(self), self.options.handback_after);
         drop(runtime.spawn(async move {
             loop {
-                let Some(turn) = gate.upgrade().and_then(|g| lock(&g.here).get(&program).map(|h| h.turn))
-                else {
-                    return;
-                };
-                tokio::time::sleep(wait).await;
-                if gate.upgrade().is_none_or(|g| g.hand_back(&program, turn)) {
+                let seen = gate.upgrade().and_then(|g| {
+                    lock(&g.here).get(&program).filter(|h| h.era == era).map(|h| (h.turn, h.left_at))
+                });
+                let Some((turn, left_at)) = seen else { return };
+                // From when it left, not from when this looked: coming and going adds nothing to the time.
+                match left_at {
+                    Some(at) => tokio::time::sleep_until(at + wait).await,
+                    None => tokio::time::sleep(wait).await,
+                }
+                if gate.upgrade().is_none_or(|g| g.hand_back(&program, era, turn)) {
                     return;
                 }
             }
@@ -1026,10 +1071,11 @@ impl Gate {
 
     /// Give a program's terminals back if it has been away since `turn`. False: it came and went meanwhile,
     /// so its time starts anew.
-    fn hand_back(&self, program: &Option<String>, turn: u64) -> bool {
+    fn hand_back(&self, program: &Option<String>, era: u64, turn: u64) -> bool {
         {
             let mut here = lock(&self.here);
-            let Some(h) = here.get_mut(program) else { return true };
+            // Disconnected or given a new key meanwhile: what it held went back then.
+            let Some(h) = here.get_mut(program).filter(|h| h.era == era) else { return true };
             if h.open > 0 {
                 // It is here: when it leaves, a new watch starts.
                 h.waiting = false;
@@ -1573,8 +1619,8 @@ impl Gate {
         // Only what changes something is held to the limits; looking never is (ADR 0021 R13).
         let changes = !tool.only_reads();
         let rules = self.permissions();
-        let limits = rules.limits();
-        let profile =
+        let mut limits = rules.limits();
+        let mut profile =
             rules.effective(plan.requests.first().and_then(|r| r.host.as_ref()), program, self.now());
         let (decision, by_earlier_yes) = self.decide_and_how(&plan.requests);
         // The rules asked about this very call, or it is about something only the person can give.
@@ -1672,6 +1718,19 @@ impl Gate {
                 // Things may have changed while the person was thinking.
                 if let Decision::Deny(why) = self.decide(&plan.requests) {
                     return Err(call.refuse(Event::Denied, &why));
+                }
+                let rules = self.permissions();
+                limits = rules.limits();
+                profile =
+                    rules.effective(plan.requests.first().and_then(|r| r.host.as_ref()), program, self.now());
+                // A terminal of the person's: only one that was offered counts as chosen at all.
+                let shares = plan.share
+                    || chosen.as_ref().is_some_and(|c| {
+                        matches!(c.place, Place::Shared(_))
+                            && place_asked.as_ref().is_some_and(|q| q.offers(&c.place))
+                    });
+                if shares && !rules.may_share() {
+                    return Err(call.refuse(Event::Denied, NO_SHARING));
                 }
                 if let Some(q) = &place_asked {
                     // Only a place that was offered: nothing else is fallen back on.
@@ -1818,8 +1877,11 @@ impl Gate {
             // A terminal it opens is its own, in a tab. Only a person who wants to be asked is offered theirs.
             Act::Open { host } => {
                 let ask = p.handling() == Some(Handling::Ask) && p.remembered(program, host).is_none();
+                // One of theirs is offered only where the rules let this program type on this host at all.
+                let scope = plan.requests.first().and_then(|r| r.host.as_ref());
+                let types = p.shares(Tool::SendInput, scope, program, self.now());
                 let terminals =
-                    if ask && p.may_share() { self.workspace.shareable(host) } else { Vec::new() };
+                    if ask && types && p.may_share() { self.workspace.shareable(host) } else { Vec::new() };
                 if terminals.is_empty() {
                     Ok(Where::At(Place::Dedicated))
                 } else {
@@ -1839,7 +1901,7 @@ impl Gate {
     fn typing_into(&self, session: &str, program: Option<&str>) -> Result<bool> {
         match self.workspace.control(session) {
             Control::Untracked => Ok(false),
-            Control::Program { id } if id.as_deref() == program => Ok(false),
+            Control::Program { id, .. } if id.as_deref() == program => Ok(false),
             Control::Program { .. } => Err(Error::Denied(OTHERS.into())),
             Control::Person { barred: true, .. } => Err(Error::Denied(TAKEN_BACK.into())),
             Control::Person { .. } if !self.permissions().may_share() => {
@@ -2113,11 +2175,12 @@ impl Gate {
                 let host = self.session(tool, &a.session, program).await?;
                 let text = "close the session".to_string();
                 let (must_ask, own) = match self.workspace.control(&a.session) {
-                    Control::Program { id } if id.as_deref() != program => {
+                    Control::Program { id, .. } if id.as_deref() != program => {
                         return Err(Error::Denied(OTHERS.into()));
                     }
-                    Control::Program { .. } => (None, true),
-                    Control::Person { .. } => (Some(THEIR_TERMINAL), false),
+                    Control::Program { own: true, .. } => (None, true),
+                    // One the person opened and shared with it is still theirs to close.
+                    Control::Program { .. } | Control::Person { .. } => (Some(THEIR_TERMINAL), false),
                     Control::Untracked => (None, false),
                 };
                 let session = a.session.clone();
@@ -2382,8 +2445,14 @@ impl Chosen {
             let may = if now.sharing { "may" } else { "may no longer" };
             said.push(format!("terminals a person opened {may} be shared with programs"));
         }
-        for e in self.raised.iter().filter(|e| !now.raised.contains(e)) {
-            said.push(format!("the raised profile on {} ended early", e.host));
+        for e in &self.raised {
+            match now.raised.iter().find(|n| n.id == e.id) {
+                None => said.push(format!("the raised profile on {} ended early", e.host)),
+                Some(n) if n.until < e.until => {
+                    said.push(format!("the raised profile on {} now ends sooner", e.host));
+                }
+                Some(_) => {}
+            }
         }
         said
     }

@@ -112,8 +112,9 @@ pub enum Control {
     /// The person. `barred`: this program had it and the person took it back or stopped it, so the program gets
     /// it again only when the person shares it anew. `blocker`: why it can't be shared right now, if so.
     Person { barred: bool, blocker: Option<&'static str> },
-    /// An AI program, by its id (None: one without a key).
-    Program { id: Option<String> },
+    /// An AI program, by its id (None: one without a key). `own`: one it opened for itself, not one the person
+    /// opened and shared with it.
+    Program { id: Option<String>, own: bool },
 }
 
 /// A program a terminal is handed to.

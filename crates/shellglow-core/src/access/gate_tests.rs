@@ -239,7 +239,7 @@ impl Workspace for Fake {
     ) -> BoxFuture<'a, Result<()>> {
         if let Some(all) = &*self.hands.lock().unwrap() {
             let theirs =
-                matches!(all.get(session), Some(Control::Program { id }) if id.as_deref() == program);
+                matches!(all.get(session), Some(Control::Program { id, .. }) if id.as_deref() == program);
             if !theirs {
                 return Box::pin(async {
                     Err(Error::Denied("that terminal doesn't listen to this program any more".into()))
@@ -288,12 +288,12 @@ impl Workspace for Fake {
         let mut hands = self.hands.lock().unwrap();
         let Some(all) = hands.as_mut() else { return Ok(()) };
         match all.get(session) {
-            Some(Control::Program { id }) if *id != to.id => {
+            Some(Control::Program { id, .. }) if *id != to.id => {
                 Err(Error::Denied("another AI program is using that terminal".into()))
             }
             Some(Control::Person { blocker: Some(why), .. }) => Err(Error::Denied((*why).into())),
             _ => {
-                all.insert(session.into(), Control::Program { id: to.id.clone() });
+                all.insert(session.into(), Control::Program { id: to.id.clone(), own: false });
                 drop(hands);
                 self.note(format!("hand {session} to {:?} ({})", to.id, to.name));
                 Ok(())
@@ -308,7 +308,7 @@ impl Workspace for Fake {
     ) -> BoxFuture<'a, Result<()>> {
         if let Some(all) = &*self.hands.lock().unwrap() {
             let theirs =
-                matches!(all.get(session), Some(Control::Program { id }) if id.as_deref() == program);
+                matches!(all.get(session), Some(Control::Program { id, .. }) if id.as_deref() == program);
             if !theirs {
                 return Box::pin(async {
                     Err(Error::Denied("that terminal doesn't listen to this program".into()))
@@ -326,7 +326,7 @@ impl Workspace for Fake {
         // One of its own per host, handed back while it still has it.
         let id = format!("s-{host}-of-{}", to.id.as_deref().unwrap_or("nobody"));
         let reused = matches!(all.get(&id), Some(Control::Program { .. }));
-        all.insert(id.clone(), Control::Program { id: to.id.clone() });
+        all.insert(id.clone(), Control::Program { id: to.id.clone(), own: true });
         drop(hands);
         if !reused {
             let mut opened = self.opened.lock().unwrap();
@@ -355,7 +355,7 @@ impl Workspace for Fake {
         let Some(all) = hands.as_mut() else { return 0 };
         let mut n = 0;
         for (session, control) in all.iter_mut() {
-            let Control::Program { id } = control else { continue };
+            let Control::Program { id, .. } = control else { continue };
             let theirs = program.is_none_or(|p| id.as_deref() == p);
             let there = host.is_none_or(|h| self.host_of(session).as_deref() == Some(h));
             if theirs && there {

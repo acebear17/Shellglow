@@ -12,7 +12,7 @@ use shellglow_core::access::{
 };
 use shellglow_core::engine::{Core, Event, Parts};
 use shellglow_core::live::{HeldAs, Live, Notice, State};
-use shellglow_core::model::{Host, Options};
+use shellglow_core::model::{Host, Options, Snippet};
 use shellglow_core::secret::Secret;
 use shellglow_core::secrets::{MemoryKeychain, NoRunner, VaultPlace};
 use shellglow_core::servers::{
@@ -363,7 +363,7 @@ async fn a_profile_that_used_ai_access_before_keeps_its_rules_until_the_person_c
     w.core.reset_setting("ai_access.max_failures").unwrap();
     // Choosing a profile is what ends it: from then on this profile is like any other, limits and all.
     w.word(AUTONOMY, "assisted");
-    assert!(w.core.ai_as_before() && !w.core.ai_profile_unchosen());
+    assert!(!w.core.ai_as_before() && !w.core.ai_profile_unchosen());
     let p = w.core.gate().unwrap().permissions();
     assert_eq!(p.autonomy, Some(Autonomy::Assisted));
     assert_eq!(
@@ -380,11 +380,15 @@ async fn a_profile_that_used_ai_access_before_keeps_its_rules_until_the_person_c
     let q = w.question().await;
     assert!(w.core.approvals.answer(q.id, false));
     assert!(job.await.unwrap().is_err());
-    // Taking the choice back is as before again.
+    // For good: taking the choice back gives the careful start everyone has, not the earlier state.
     w.core.reset_setting(AUTONOMY).unwrap();
-    assert!(w.core.ai_profile_unchosen());
-    assert_eq!(w.core.gate().unwrap().permissions().limits, Limits::NONE);
-    w.run(&claude, "uptime").await.unwrap();
+    assert!(!w.core.ai_as_before() && !w.core.ai_profile_unchosen());
+    let p = w.core.gate().unwrap().permissions();
+    assert_eq!((p.autonomy, p.limits.per_window), (Some(Autonomy::Assisted), Some(50)));
+    let job = w.start_run(&claude, "uptime");
+    let q = w.question().await;
+    assert!(w.core.approvals.answer(q.id, false));
+    assert!(job.await.unwrap().is_err());
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -395,6 +399,8 @@ async fn what_the_organisation_limits_counts_for_a_profile_that_used_ai_access_b
         vec![
             ("ai_access.max_hosts", RawValue::Dword(1)),
             ("ai_access.max_changes_per_window", RawValue::Dword(50)),
+            // Where programs work is the organisation's to say here: nothing is written down for the person.
+            (HANDLING, RawValue::Str("dedicated".into())),
         ],
     );
     let w = world_with(Policy::load(&org), |store| {
@@ -410,6 +416,8 @@ async fn what_the_organisation_limits_counts_for_a_profile_that_used_ai_access_b
     let p = w.core.gate().unwrap().permissions();
     // Nothing of the person's own yet, and still held to what the organisation says.
     assert_eq!((p.autonomy, p.limits), (None, Limits::NONE));
+    assert_eq!(w.core.settings.text(HANDLING), "dedicated");
+    assert!(w.core.settings.own(HANDLING).is_none());
     let counted = Limits { per_window: Some(50), hosts: Some(1), ..Limits::NONE };
     assert_eq!(p.limits(), counted);
     assert_eq!(w.core.ai_preview(Some(&w.host), None).unwrap().limits, counted);
@@ -1015,13 +1023,14 @@ async fn a_profile_of_the_version_before_means_what_it_meant() {
             assert!(!same || now == *before, "{profile}: {program:?} {tool:?} {about:?}");
         }
     }
-    // Starting again changes nothing about that.
+    // The choice ended the earlier state, and starting again changes nothing about that.
+    assert_eq!(old.row("ai.as_before").as_deref(), Some("false"));
     let Old { core, root, _tidy } = old;
     let gone = Arc::downgrade(&core);
     drop(core);
     until("the app has closed", || gone.upgrade().is_none()).await;
     let again = core_at(&root, Policy::default(), &Arc::default(), Arc::new(ManualClock::new(THEN + 60)));
-    assert!(again.ai_as_before() && !again.ai_profile_unchosen());
+    assert!(!again.ai_as_before() && !again.ai_profile_unchosen());
     assert_eq!(again.gate().unwrap().permissions().autonomy, Some(Autonomy::Full));
 }
 
@@ -1054,4 +1063,74 @@ async fn a_profile_that_never_used_ai_access_starts_careful_and_off() {
     // What the profile held before is as it was.
     assert_eq!(old.core.settings.int("ssh.keepalive_secs"), 42);
     assert_eq!(old.core.hosts().len(), 2);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_a_host_types_when_it_connects_is_typed_in_a_programs_terminal_too_and_first() {
+    let w = world().await;
+    w.share_all(Mode::Allow);
+    w.word(AUTONOMY, "full");
+    // The host's own start: typed for every connection, whoever the terminal listens to.
+    let snippet =
+        Snippet { label: "start".into(), script: "echo host-start-line".into(), ..Snippet::default() };
+    let id = w.core.store.put(&snippet).unwrap();
+    let mut h = w.core.host(&w.host).unwrap();
+    h.options.startup_snippet = Some(id);
+    w.core.save_host(h).unwrap();
+    let claude = w.program("claude", "Claude");
+    let own = session_of(&w.call(&claude, "open_session", json!({"host": w.host})).await.unwrap());
+    let s = w.core.session(&own).unwrap();
+    until("its terminal is ready", || s.state() == State::Ready).await;
+    // Until that is typed, the program waits its turn and is told so.
+    let early = w.call(&claude, "send_input", json!({"session": own, "text": "echo too-early\n"})).await;
+    let waited = match &early {
+        Err(why) => {
+            assert!(why.to_string().contains("still being set up"), "{why}");
+            true
+        }
+        // Only where this test itself was held up for longer than the host's start takes.
+        Ok(_) => {
+            assert!(!s.setting_up());
+            false
+        }
+    };
+    until("the host's start was typed", || text(&s).contains("host-start-line")).await;
+    until("and is done", || !s.setting_up()).await;
+    assert!(!waited || !text(&s).contains("too-early"));
+    w.call(&claude, "send_input", json!({"session": own, "text": "echo in-turn\n"})).await.unwrap();
+    until("the program typed after it", || text(&s).contains("in-turn")).await;
+    let seen = text(&s);
+    assert!(seen.find("host-start-line") < seen.find("in-turn"), "{seen}");
+    // Run by hand, a snippet is the person's typing: kept back while the program holds the terminal.
+    w.core.type_snippet(&own, "echo by-hand", &BTreeMap::new()).unwrap();
+    tokio::time::sleep(Duration::from_millis(150)).await;
+    assert!(!text(&s).contains("by-hand"));
+    assert_eq!(w.noticed(&own, &Notice::Kept), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_ninth_host_gets_a_view_by_closing_the_one_that_was_quiet_longest() {
+    let w = world().await;
+    w.share_all(Mode::Allow);
+    w.word(AUTONOMY, "full");
+    let claude = w.program("claude", "Claude");
+    let mut hosts = vec![w.host.clone()];
+    for n in 1..9 {
+        let mut h = w.core.host(&w.host).unwrap();
+        h.id = String::new();
+        h.label = format!("test {n}");
+        hosts.push(w.core.save_host(h).unwrap());
+    }
+    for host in &hosts[..8] {
+        w.call(&claude, "run_command", json!({"host": host, "command": "uptime"})).await.unwrap();
+        tokio::time::sleep(Duration::from_millis(30)).await;
+    }
+    assert_eq!(w.views().len(), 8);
+    let first = w.views().into_iter().find(|v| v.host.as_deref() == Some(hosts[0].as_str())).unwrap();
+    let ninth = w.call(&claude, "run_command", json!({"host": hosts[8], "command": "uptime"})).await.unwrap();
+    assert_eq!(ninth.get("exit_code"), Some(&json!(0)));
+    until("the view that was quiet longest is closed", || first.is_closed()).await;
+    assert_eq!(w.views().iter().filter(|v| !v.is_closed()).count(), 8);
+    assert!(w.views().iter().any(|v| v.host.as_deref() == Some(hosts[8].as_str())));
+    assert!(w.core.gate().unwrap().paused(Some("claude")).is_none());
 }

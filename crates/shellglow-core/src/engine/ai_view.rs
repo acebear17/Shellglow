@@ -14,7 +14,7 @@ use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, PoisonError, Weak};
 use std::time::Duration;
 
-/// The most views one program has open at once: past that, one it has is used again.
+/// The most views one program has open at once: past that, the one that has been quiet longest makes room.
 const MOST_VIEWS: usize = 8;
 /// The size a view starts with, until the window gives it its own.
 const SIZE: (usize, usize) = (100, 30);
@@ -170,9 +170,9 @@ pub(crate) struct Run {
 }
 
 impl Run {
-    /// Says which program runs what, where, and that this is not a shell.
+    /// Says which program runs what, where, and that this is not a shell. In a view from [`Core::ai_view`],
+    /// which counted this command as begun.
     pub(crate) fn begin(core: &Core, view: Arc<Live>, by: &Holder, host: &str, command: &str) -> Self {
-        view.view_runs.0.fetch_add(1, Ordering::AcqRel);
         let who = if by.name.is_empty() { say("An AI program") } else { by.name.clone() };
         let said = fill("{} runs this on {}, over a channel of its own (not in a shell)", &[&who, host]);
         let mut head = b"\r\n".to_vec();
@@ -254,7 +254,9 @@ impl Core {
         });
     }
 
-    /// The view of this program's commands on this host: the one it has, or a new one in a tab of its own.
+    /// The view of this program's commands on this host: the one it has, or a new one in a tab of its own. A
+    /// command is counted as begun in it in the same step, so it isn't closed to make room for another before
+    /// [`Run::begin`] writes into it.
     pub(crate) fn ai_view(&self, host: &str, by: &Holder) -> Result<Arc<Live>> {
         // Counted and opened in one step, so two commands at the same moment share a view.
         let _one = self.ai_opening.lock().unwrap_or_else(PoisonError::into_inner);
@@ -264,12 +266,22 @@ impl Core {
         if let Some(view) = here
             && (self.settings.bool("ai_terminals.reuse") || views.len() >= MOST_VIEWS)
         {
+            view.view_runs.0.fetch_add(1, Ordering::AcqRel);
             return Ok(view.clone());
         }
         if views.len() >= MOST_VIEWS {
-            return Err(Error::Denied(
-                "this program has as many views open as it may; close one first".into(),
-            ));
+            // Room is made by closing the one that has been quiet longest. Never one a command runs in.
+            let resting = |v: &&Arc<Live>| {
+                v.view_runs.0.load(Ordering::Acquire) == v.view_runs.1.load(Ordering::Acquire)
+            };
+            let Some(oldest) = views.iter().filter(resting).max_by_key(|v| v.quiet_for()) else {
+                return Err(Error::Denied(
+                    "this program shows commands on as many hosts at once as it may; try again when one has ended"
+                        .into(),
+                ));
+            };
+            self.close_session(&oldest.id);
+            self.tell(super::Event::Closed(oldest.id.clone()));
         }
         let h = self.host(host).ok_or_else(|| Error::NotFound("that host".into()))?;
         let name = if h.label.is_empty() { h.address.clone() } else { h.label.clone() };
@@ -278,6 +290,7 @@ impl Core {
         view.read_only.store(true, Ordering::Relaxed);
         view.show_for(Held { program: by.id.clone(), name: by.name.clone(), kind: HeldAs::View });
         view.set_state(State::Ready);
+        view.view_runs.0.fetch_add(1, Ordering::AcqRel);
         self.tell(super::Event::Opened(view.id.clone()));
         Ok(view)
     }

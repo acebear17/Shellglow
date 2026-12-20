@@ -1667,7 +1667,7 @@ impl Core {
             match name {
                 None => tell(NotRun::MacroGone),
                 Some(name) if !self.settings.bool("macros.enabled") => tell(NotRun::MacrosOff(name)),
-                Some(name) => match self.play_macro(id, &live.id).await {
+                Some(name) => match self.play_macro_as(id, &live.id, true).await {
                     Ok(_) | Err(Error::Cancelled) => {}
                     Err(e) => tell(NotRun::Refused { name, why: crate::words::plain(&e) }),
                 },
@@ -1686,7 +1686,7 @@ impl Core {
         if !variables.is_empty() {
             return Err(NotRun::Asks { snippet: name(), variables });
         }
-        match self.type_snippet(session, &s.script, &BTreeMap::new()) {
+        match self.type_snippet_as(session, &s.script, &BTreeMap::new(), true) {
             // Closed already: nothing to say about it.
             Ok(()) | Err(Error::NotFound(_)) => Ok(()),
             Err(e) => Err(NotRun::Refused { name: name(), why: crate::words::plain(&e) }),
@@ -1699,6 +1699,8 @@ impl Core {
         self.remember(live, &h);
         let o = hosts::effective(&h, &self.groups());
         let Ok(core) = self.arc() else { return };
+        // Said before the terminal is ready: an AI program that holds it types only once this is done.
+        let setting_up = (o.startup_snippet.is_some() || o.startup_macro.is_some()).then(|| live.set_up());
         let l = live.clone();
         let link = live.links.fetch_add(1, std::sync::atomic::Ordering::AcqRel) + 1;
         self.runtime.spawn(async move {
@@ -1708,6 +1710,7 @@ impl Core {
             if l.links.load(std::sync::atomic::Ordering::Acquire) == link {
                 core.run_at_start(&l, &o, link == 1).await;
             }
+            drop(setting_up);
             let conn = lock(&l.ssh).clone();
             // The system's name, for the host's icon.
             if h.os.is_empty()

@@ -30,8 +30,13 @@ fn person() -> Control {
 fn taken_back() -> Control {
     Control::Person { barred: true, blocker: None }
 }
+/// A terminal the person opened and shared with this program.
 fn held_by(program: &str) -> Control {
-    Control::Program { id: Some(program.into()) }
+    Control::Program { id: Some(program.into()), own: false }
+}
+/// A terminal this program opened for itself.
+fn own_of(program: &str) -> Control {
+    Control::Program { id: Some(program.into()), own: true }
 }
 /// Every tool once, with a folder of this computer shared so the transfers have somewhere to go.
 fn everything(w: &World) -> Vec<(&'static str, Value)> {
@@ -889,7 +894,7 @@ async fn a_terminal_a_program_opens_is_its_own() {
     w.fake.track();
     let opened = w.claude("open_session", json!({"host": "web"})).await.unwrap();
     let id = opened["session"].as_str().unwrap().to_string();
-    assert_eq!(w.fake.control(&id), held_by("claude"));
+    assert_eq!(w.fake.control(&id), own_of("claude"));
     // It types there without anyone being asked to share anything.
     assert!(w.claude("send_input", typing(&id)).await.is_ok());
     assert_eq!(w.fake.count(&format!("send {id}")), 1);
@@ -900,7 +905,7 @@ async fn a_terminal_a_program_opens_is_its_own() {
     let on_db = w.claude("open_session", json!({"host": "db"})).await.unwrap();
     assert_ne!(codex["session"], id.as_str());
     assert_ne!(on_db["session"], id.as_str());
-    assert_eq!(w.fake.control(on_db["session"].as_str().unwrap()), held_by("claude"));
+    assert_eq!(w.fake.control(on_db["session"].as_str().unwrap()), own_of("claude"));
     // One program can't type into, or close, another's.
     let theirs = codex["session"].as_str().unwrap();
     assert_eq!(
@@ -1131,11 +1136,39 @@ async fn a_person_who_is_asked_may_give_one_of_their_terminals_instead_of_a_new_
     assert!(call.await.unwrap().is_ok());
     let again = w.gate.call_from("tester", Some("codex"), "open_session", json!({"host": "web"})).await;
     assert!(again.is_ok());
-    // Sharing turned off: their terminals are not offered at all.
+    // Sharing turned off while the question waits: a terminal picked then is not handed over.
+    w.fake
+        .offered
+        .lock()
+        .unwrap()
+        .push(("db".into(), Candidate { session: "s-db".into(), title: "db".into() }));
+    let call = w.by("cursor", "open_session", json!({"host": "db"}));
+    let q = w.question().await;
     w.gate.update(|p| p.sharing = false);
+    assert!(w.queue.answer_at(q.id, Placed { place: Place::Shared("s-db".into()), remember: false }));
+    assert!(denied(&call.await.unwrap()));
+    assert_eq!(w.fake.control("s-db"), person());
+    // Sharing turned off: their terminals are not offered at all.
     let other = w.gate.call_from("tester", Some("cursor"), "open_session", json!({"host": "web"})).await;
     assert!(other.is_ok());
     assert!(w.gate.pending().is_empty());
+    // Nor is one offered to a program the rules don't let type on that host: it could do nothing with it.
+    let opens = Grant { tools: [Tool::OpenSession].into_iter().collect(), ..grant(Scope::All, Mode::Allow) };
+    let w = world(vec![opens]);
+    w.fake.track();
+    w.gate.update(|p| {
+        p.autonomy = Some(Autonomy::Full);
+        p.sharing = true;
+        p.handling = Handling::Ask;
+    });
+    w.fake
+        .offered
+        .lock()
+        .unwrap()
+        .push(("web".into(), Candidate { session: "s-web".into(), title: "web".into() }));
+    assert!(w.claude("open_session", json!({"host": "web"})).await.is_ok());
+    assert!(w.gate.pending().is_empty());
+    assert_eq!(w.fake.control("s-web"), person());
 }
 
 #[tokio::test]
@@ -1332,7 +1365,7 @@ async fn a_terminal_taken_back_while_its_program_closes_it_stays_open() {
     // back while the question waits and then says yes to what was asked: it is theirs by then, and stays.
     let w = under(Some(Autonomy::Assisted), Mode::Allow);
     w.fake.track();
-    w.fake.set_control("s-web", held_by("claude"));
+    w.fake.set_control("s-web", own_of("claude"));
     let call = w.by("claude", "close_session", json!({"session": "s-web"}));
     let q = w.question().await;
     assert_eq!(q.why, "under Assisted, every change is asked about");
@@ -1343,12 +1376,20 @@ async fn a_terminal_taken_back_while_its_program_closes_it_stays_open() {
     // While it is the program's, it closes it as the rules say, and another program's not at all.
     let w = under(Some(Autonomy::Full), Mode::Allow);
     w.fake.track();
-    w.fake.set_control("s-web", held_by("claude"));
-    w.fake.set_control("s-db", held_by("codex"));
+    w.fake.set_control("s-web", own_of("claude"));
+    w.fake.set_control("s-db", own_of("codex"));
     assert!(w.claude("close_session", json!({"session": "s-web"})).await.is_ok());
     assert!(denied(&w.claude("close_session", json!({"session": "s-db"})).await));
     assert_eq!((w.fake.count("close s-web"), w.fake.count("close s-db")), (1, 0));
     assert!(w.gate.pending().is_empty());
+    // One the person opened and shared with it is still theirs to close: asked about, whatever the rules allow.
+    w.fake.set_control("s-web", held_by("claude"));
+    let call = w.by("claude", "close_session", json!({"session": "s-web"}));
+    let q = w.question().await;
+    assert_eq!(q.why, "it is a terminal the person opened");
+    assert!(w.queue.answer(q.id, false));
+    assert!(denied(&call.await.unwrap()));
+    assert_eq!(w.fake.count("close s-web"), 1);
 }
 
 #[tokio::test]
@@ -1379,4 +1420,48 @@ async fn where_no_profile_was_chosen_there_is_none_to_raise() {
     assert!(w.gate.raise(Some("claude"), "web", None, Autonomy::Full, 15).is_err());
     assert!(w.gate.elevations().is_empty());
     assert!(w.said(Event::Control).iter().all(|c| !c.contains("raised")));
+}
+
+#[tokio::test]
+async fn a_connection_from_before_a_new_key_does_not_keep_the_program_here() {
+    let w = impatient();
+    let (claude, _) = Program::connect("claude", "Claude", NOW).unwrap();
+    w.gate.set_programs(vec![claude.clone()]);
+    let old = w.gate.connected(Some(&claude));
+    // A new key: the conversation still open under the old one is not the program any more.
+    let (again, _) = Program::connect("claude", "Claude", NOW).unwrap();
+    w.gate.set_programs(vec![again.clone()]);
+    assert!(!w.gate.is_here(Some("claude")));
+    let new = w.gate.connected(Some(&again));
+    w.fake.set_control("s-web", own_of("claude"));
+    drop(new);
+    w.until(|w| w.fake.control("s-web") == taken_back()).await;
+    // And when the old one closes at last, it takes nothing from the one that is here now.
+    let here = w.gate.connected(Some(&again));
+    w.fake.set_control("s-db", own_of("claude"));
+    drop(old);
+    tokio::time::sleep(Duration::from_millis(250)).await;
+    assert!(w.gate.is_here(Some("claude")));
+    assert_eq!(w.fake.control("s-db"), own_of("claude"));
+    drop(here);
+    w.until(|w| w.fake.control("s-db") == taken_back()).await;
+}
+
+#[tokio::test]
+async fn coming_and_going_adds_nothing_to_the_time_a_program_may_be_away() {
+    let wait = Duration::from_millis(1200);
+    let w =
+        world_with(vec![grant(Scope::All, Mode::Allow)], GateOptions { handback_after: wait, ..options() });
+    let (claude, _) = Program::connect("claude", "Claude", NOW).unwrap();
+    w.fake.set_control("s-web", own_of("claude"));
+    drop(w.gate.connected(Some(&claude)));
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let back = w.gate.connected(Some(&claude));
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    drop(back);
+    // Counted from when it last left: not a whole time more after the first wait saw that it had been back.
+    let left = std::time::Instant::now();
+    w.until(|w| w.fake.control("s-web") == taken_back()).await;
+    let took = left.elapsed();
+    assert!(took >= Duration::from_millis(1100) && took < Duration::from_millis(1650), "{took:?}");
 }

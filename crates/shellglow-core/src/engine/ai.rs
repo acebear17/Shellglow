@@ -164,7 +164,7 @@ impl Core {
         // ([`ai_policy`](Self::ai_policy)).
         let s = &self.settings;
         let as_before = self.ai_as_before() && s.own(AUTONOMY).is_none();
-        let set = |key: &str| !as_before || s.own(key).is_some() || s.get(key).origin.is_policy();
+        let set = |key: &str| !as_before || s.own(key).is_some();
         // What the person chose themselves, where they did: what the organisation allows is applied to it by the
         // rules, which can then say why a program gets less than was chosen.
         let chosen = || s.own(AUTONOMY).and_then(|v| v.as_str().and_then(Autonomy::from_id));
@@ -264,7 +264,8 @@ impl Core {
             || !self.standing().is_empty()
             || self.store.setting::<i64>(TURNED_ON)?.is_some()
             || self.settings.own(ENABLED).is_some();
-        if used && self.settings.own(HANDLING).is_none() {
+        // Not where the organisation decides where programs work: then that is what counts anyway.
+        if used && self.settings.own(HANDLING).is_none() && !self.settings.get(HANDLING).locked {
             // Commands stay out of sight, as they were. Written down, so the settings show it as chosen.
             self.settings.set(HANDLING, shellglow_policy::Value::Str(Handling::Background.id().into()))?;
         }
@@ -352,6 +353,11 @@ impl Core {
             self.fit_scrollback();
         }
         if key.starts_with("ai_access.") || key == HANDLING {
+            if key == AUTONOMY && self.settings.own(AUTONOMY).is_some() && self.ai_as_before() {
+                // A profile was chosen: from here on this profile is like any other, also when the choice is
+                // taken back later.
+                self.store.set_setting(AS_BEFORE, &false)?;
+            }
             let gate = self.gate()?;
             let now = gate.permissions();
             let (mut fresh, problems) = self.permissions(now.grants.clone());
@@ -1112,7 +1118,7 @@ impl Workspace for AiWorkspace {
         let Some(s) = c.session(session) else { return gone };
         let hands = s.hands();
         match hands.held {
-            Some(held) => Control::Program { id: held.program },
+            Some(held) => Control::Program { own: held.kind == HeldAs::Own, id: held.program },
             None => Control::Person { barred: hands.taken, blocker: c.ai_unfit(&s) },
         }
     }
@@ -1147,6 +1153,9 @@ impl Workspace for AiWorkspace {
             let s = self.core()?.session(session).ok_or_else(|| Error::NotFound("that session".into()))?;
             match s.send_as(program, text.as_bytes().to_vec()) {
                 Some(true) => Ok(()),
+                Some(false) if s.setting_up() => {
+                    Err(Error::Connect("that terminal is still being set up; try again in a moment".into()))
+                }
                 Some(false) => Err(Error::Connect("the session is not connected".into())),
                 None => Err(Error::Denied("that terminal doesn't listen to this program any more".into())),
             }

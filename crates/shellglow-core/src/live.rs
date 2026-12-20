@@ -89,6 +89,14 @@ pub enum NotHanded {
     Unfit(&'static str),
 }
 
+/// A connection that is still to type what its host types by itself ([`Live::set_up`]).
+pub(crate) struct SettingUp(Arc<Live>);
+impl Drop for SettingUp {
+    fn drop(&mut self) {
+        self.0.setup.fetch_sub(1, Ordering::AcqRel);
+    }
+}
+
 /// How often a person typing into a held terminal is told so.
 const KEPT_EVERY: Duration = Duration::from_millis(800);
 
@@ -134,6 +142,9 @@ pub struct Live {
     /// Connections made so far, the first and every one after a drop: what is typed once a session connects is
     /// for that connection only.
     pub links: std::sync::atomic::AtomicU64,
+    /// How many connections are still to type what the host types by itself when it connects (its start
+    /// snippet or macro). While any is, an AI program that holds the terminal waits its turn.
+    setup: std::sync::atomic::AtomicU32,
     /// Counts the monitors started, so an old one knows to stop.
     pub monitors: std::sync::atomic::AtomicU64,
     started: Instant,
@@ -224,6 +235,7 @@ impl Live {
             typed: Mutex::new(None),
             runs: std::sync::atomic::AtomicU64::new(0),
             links: std::sync::atomic::AtomicU64::new(0),
+            setup: std::sync::atomic::AtomicU32::new(0),
             monitors: std::sync::atomic::AtomicU64::new(0),
             read_only: AtomicBool::new(false),
             started: Instant::now(),
@@ -528,7 +540,7 @@ impl Live {
                 return false;
             }
             // Closed while the hands are held; the rest of closing takes locks of its own, after.
-            let _ = self.closed.send(true);
+            self.closed.send_replace(true);
         }
         self.close();
         true
@@ -542,6 +554,10 @@ impl Live {
         let h = lock(&self.hands);
         match &h.held {
             Some(held) if held.kind != HeldAs::View && held.program.as_deref() == program => {
+                // The host is still typing what it types when it connects: the program's turn comes after.
+                if self.setting_up() {
+                    return Some(false);
+                }
                 let last = bytes.last().copied();
                 let sent = self.reply(bytes);
                 if sent && let Some(last) = last {
@@ -551,6 +567,30 @@ impl Live {
             }
             _ => None,
         }
+    }
+    /// Whether what the host types by itself when it connects is under way, or about to be.
+    pub fn setting_up(&self) -> bool {
+        self.setup.load(Ordering::Acquire) > 0
+    }
+    /// Say that it is, for as long as what this gives is kept.
+    pub(crate) fn set_up(self: &Arc<Self>) -> SettingUp {
+        self.setup.fetch_add(1, Ordering::AcqRel);
+        SettingUp(self.clone())
+    }
+    /// Send what the host itself types when it connects (its start snippet or macro). That is part of
+    /// connecting, the person's standing word for this host and nobody's typing: it is typed whoever the
+    /// terminal listens to, in the same step as anything else that is sent, and never into one that only shows.
+    pub(crate) fn send_setup(&self, bytes: Vec<u8>) -> bool {
+        if self.read_only.load(Ordering::Relaxed) || bytes.is_empty() {
+            return false;
+        }
+        let _hands = lock(&self.hands);
+        let last = bytes.last().copied();
+        let sent = self.reply(bytes);
+        if sent && let Some(last) = last {
+            self.follow_line(&[last]);
+        }
+        sent
     }
     /// Send what a person types, unless an AI program holds the terminal: looked at and sent in one step, like
     /// [`send_as`](Self::send_as), so nothing of theirs arrives after the terminal was handed over, and a line
@@ -651,7 +691,7 @@ impl Live {
         !full
     }
     pub fn close(&self) {
-        let _ = self.closed.send(true);
+        self.closed.send_replace(true);
         if let Some(tx) = lock(&self.out).take() {
             let _ = tx.try_send(ToRemote::Close);
         }
@@ -1280,6 +1320,36 @@ mod tests {
         let _ = job.await;
         // Closed: not connected any more.
         assert_eq!(l.unfit_for_ai(), Some("it isn't connected"));
+    }
+
+    #[tokio::test]
+    async fn what_a_host_types_when_it_connects_is_typed_whoever_holds_the_terminal_and_first() {
+        let (l, _, mut end, job) = connected().await;
+        assert_eq!(l.hand_to(program("claude", HeldAs::Own), false), Ok(1));
+        let setting_up = l.set_up();
+        assert!(l.setting_up());
+        // The program waits its turn, the host's own start is typed, and a person's typing is kept back as ever.
+        assert_eq!(l.send_as(Some("claude"), b"early\r".to_vec()), Some(false));
+        assert!(l.send_setup(b"export A=1\r".to_vec()));
+        assert!(!l.send(b"x".to_vec()));
+        assert_eq!(arrived(&mut end), "export A=1\r");
+        // Two connections one after the other: done when both are.
+        let again = l.set_up();
+        drop(setting_up);
+        assert!(l.setting_up());
+        drop(again);
+        assert!(!l.setting_up());
+        assert_eq!(l.send_as(Some("claude"), b"uptime\r".to_vec()), Some(true));
+        assert_eq!(arrived(&mut end), "uptime\r");
+        // A line it leaves unfinished is known, like anyone's; and nothing is typed into one that only shows.
+        assert!(l.take_back().is_some());
+        assert!(l.send_setup(b"half".to_vec()));
+        assert!(l.unfit_for_ai().is_some_and(|why| why.starts_with("something typed")));
+        l.read_only.store(true, Ordering::Relaxed);
+        assert!(!l.send_setup(b"x\r".to_vec()));
+        assert_eq!(arrived(&mut end), "half");
+        l.close();
+        let _ = job.await;
     }
 
     #[tokio::test]

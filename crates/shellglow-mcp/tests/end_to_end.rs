@@ -852,7 +852,9 @@ mod end_to_end {
 
     #[tokio::test]
     async fn an_assistant_that_went_away_keeps_no_terminal() {
-        let options = GateOptions { handback_after: Duration::from_millis(80), ..GateOptions::default() };
+        // Long enough that coming back in time doesn't depend on how busy the machine is.
+        let away = Duration::from_millis(1500);
+        let options = GateOptions { handback_after: away, ..GateOptions::default() };
         let w = world_with(Mode::Allow, &Tool::ALL, options);
         let (codex, _key) = Program::connect("codex", "Codex", 0).unwrap();
         w.gate.set_programs(vec![codex.clone()]);
@@ -862,14 +864,14 @@ mod end_to_end {
         let second = connected_as(&w, Some(codex.clone())).await;
         assert!(w.gate.is_here(Some("codex")) && !w.gate.is_here(None));
         first.cancel().await.unwrap();
-        tokio::time::sleep(Duration::from_millis(250)).await;
+        tokio::time::sleep(away + Duration::from_millis(300)).await;
         assert!(w.gate.is_here(Some("codex")));
         assert_eq!(let_go(&w), 0);
         // The last one ends, and it comes back in time: nothing is taken from it.
         second.cancel().await.unwrap();
         until(|| !w.gate.is_here(Some("codex"))).await;
         let back = connected_as(&w, Some(codex.clone())).await;
-        tokio::time::sleep(Duration::from_millis(250)).await;
+        tokio::time::sleep(away + Duration::from_millis(300)).await;
         assert_eq!(let_go(&w), 0);
         // Gone for good: what it held goes back to the person, and that is on record.
         back.cancel().await.unwrap();
