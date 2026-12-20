@@ -31,8 +31,8 @@ Open the installer. After the welcome page it asks who should use Shellglow:
 
 If Shellglow is already installed, the installer keeps it that way and shows which.
 
-You can't have both on one computer. To switch, uninstall Shellglow in **Settings > Apps > Installed apps**, then
-install it the other way. Your hosts, settings and vault are kept.
+An account can't have both its own copy and the copy for everyone. To switch, uninstall Shellglow in
+**Settings > Apps > Installed apps**, then install it the other way. Your hosts, settings and vault are kept.
 
 ## Silent installs and deployment
 
@@ -48,7 +48,8 @@ Without a property it installs for the account that runs it.
 | Repair | `msiexec /fa Shellglow-<version>-x64.msi /qn` |
 | Uninstall | `msiexec /x Shellglow-<version>-x64.msi /qn` |
 
-Add `/l*v install.log` to keep a log. `/passive` shows progress and asks nothing.
+Add `/l*v install.log` to keep a log. `/passive` shows progress and asks no questions, though installing for everyone
+from an account that isn't running as an administrator still brings up Windows' administrator prompt.
 
 - **The defaults** (`SHELLGLOW_UPDATES_CHECK`, `SHELLGLOW_AI_ACCESS`, `SHELLGLOW_LANGUAGE`) are written as recommended
   policy only when installing for everyone. Give them again with each update, or set them by Group Policy instead.
@@ -75,8 +76,10 @@ Up to 0.3.1 there were two installers, `-user.msi` for one person and `.msi` for
 - **Installed for one person:** Shellglow offers the update itself, or run the new installer. It stays installed for
   you, with everything you had.
 - **Installed for everyone:** run the new installer as an administrator with `ALLUSERS=1`, or open it and choose
-  everyone. It replaces the old one in the same folder. Settings and policies stay. Deploy only the new installer from
-  then on: an old installer for everyone run afterwards doesn't know the new one and would install beside it.
+  everyone. It replaces the old one in the same folder. Settings and the organisation's own policies stay. Defaults
+  given to the old installer (`SHELLGLOW_UPDATES_CHECK` and the others) go with it: give them again. Deploy only the
+  new installer from then on: an old installer for everyone run afterwards doesn't know the new one and would install
+  beside it.
 
 ## Software bills of materials
 

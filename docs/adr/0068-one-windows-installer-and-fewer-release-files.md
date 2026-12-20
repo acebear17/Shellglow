@@ -14,8 +14,8 @@
 ## Context
 
 Release 0.3.1 published 53 files, besides the two source archives GitHub adds. 36 of them were software bills of
-materials, one CycloneDX file per crate on each of four platforms. The macOS disk images added since bring 12 more,
-so the next release would have had 67. Four were Windows installers: one for everyone and one for one person, on
+materials, one CycloneDX file per crate on each of four platforms. The Mac builds added since bring two disk images
+and 18 more of those files, so the next release would have had 73. Four were Windows installers: one for everyone and one for one person, on
 x64 and on ARM64. People had to choose the scope from a file name before they had read anything. The bills of
 materials buried the files people actually download.
 
@@ -57,13 +57,17 @@ Copies already installed must keep their way forward:
    message that says what to do instead:
    - to install for the SYSTEM account alone. A deployment tool running as SYSTEM without `ALLUSERS=1` would put
      Shellglow in the system profile, where nobody would see it;
-   - to install for one person where Shellglow is installed for everyone, or the other way round. Windows Installer
-     only finds earlier versions in the same scope, so allowing it would leave two copies that update separately.
+   - to install for one person where Shellglow is installed for everyone, or for everyone where the account running
+     it has its own copy. Windows Installer only finds earlier versions in the same scope, so allowing it would leave
+     two copies that update separately. An account's own copy is its mark under `HKCU\Software\Shellglow\Installed`
+     together with the program in its folder: with a roaming profile the mark alone would follow the account to
+     computers where Shellglow was never installed.
 5. **Upgrades.** The new package keeps the UpgradeCode of the installer for one person, so 0.3.1 and earlier copies
    for one person upgrade in place. An older MSI for one person refuses to install over a newer one, as before. When
    it installs for everyone, the package also removes the old installer for everyone (its UpgradeCode in the
-   `Upgrade` table), keeping the folder, the settings and every policy. Components have new GUIDs: the old
-   packages' don't fit a package that installs either way.
+   `Upgrade` table). The folder, the settings and the organisation's own policy stay; the recommended values the old
+   installer wrote go with it unless the properties are given again, as on any upgrade. Components have new GUIDs:
+   the old packages' don't fit a package that installs either way.
 6. **The updater** of this version and later takes `-<arch>.msi` in both scopes, and runs it with the scope it is in:
    `ALLUSERS=2 MSIINSTALLPERUSER=1` for one person, `ALLUSERS=1` for everyone. `finish_update` works out the scope
    from where the program is, instead of assuming everyone.
@@ -76,17 +80,19 @@ Copies already installed must keep their way forward:
    - the last release that carries them says so in its notes.
 
    Then `OLD_NAMES` in `release.yml` becomes `"false"`, and this ADR gets a line with the date. A copy of 0.3.1 for
-   one person then finds no file for itself and offers the release page. The installer downloaded from there still
-   upgrades it in place, so nobody is left without a way forward.
+   one person then finds no file for itself and says the release has nothing to install on this computer yet. The
+   installer downloaded from the release page still upgrades it in place, so nobody is left without a way forward.
 8. **The bills of materials are one archive**, `Shellglow-<version>-SBOM.zip`, with each document unchanged at
    `SBOM/<os>/<arch>/<crate>.cdx.json` and `SBOM/index.json`. The index lists the release, and each document's
    crate, platform, architecture, path and SHA-256. Entries are sorted and carry no time of their own, so the same
-   documents make the same archive. `scripts/release/assets.py` builds it in `release.yml`'s sign job, after every
-   platform's files are gathered and before `SHA256SUMS` is written, so the archive is listed, signed and attested
-   like the rest. It refuses a missing, unexpected, doubled or invalid document. What it expects is every workspace
+   documents make the same archive. `scripts/release/assets.py` builds it in `release.yml`'s `assemble` job, after
+   every platform's files are gathered and before the `sign` job writes `SHA256SUMS`, so the archive is listed, signed
+   and attested like the rest. The `sign` job still runs only fixed commands: nothing from the repository runs where
+   the signing key is. It refuses a missing, unexpected, doubled or invalid document. What it expects is every workspace
    crate (read from `Cargo.toml`) on every platform it lists, not a count. The loose documents stay in the build's
    own artifacts and are never published.
-9. **The release is checked as a whole**, before and after signing (`assets.py check`). It must hold exactly the
+9. **The release is checked as a whole**, before and after signing (`assets.py check`, in the `assemble` and
+   `complete` jobs; `publish` waits for `complete`). It must hold exactly the
    files of a release, with no loose bill of materials. The copies under 0.3.1's name must be the installers
    themselves. `SHA256SUMS` must list every other file with its SHA-256. A release then has 18 files of its own,
    20 while item 7's copies last: two installers, two portable zips, two AppImages, two `.deb`, two `.rpm`, the
@@ -105,7 +111,7 @@ Copies already installed must keep their way forward:
 ## Why
 
 One download per architecture, and the scope is chosen on a page that explains it instead of in a file name. It
-stays an MSI, which Group Policy, Intune, winget and every deployment tool already handle. A release goes from 67
+stays an MSI, which Group Policy, Intune, winget and every deployment tool already handle. A release goes from 73
 files to 18, and nothing is lost: the bills of materials are all there, checked, and covered by the same signature.
 
 ## Costs and risks
@@ -113,7 +119,9 @@ files to 18, and nothing is lost: the bills of materials are all there, checked,
 - An old MSI for everyone (0.3.1 or earlier) run over a newer copy installed for everyone isn't refused. Its
   UpgradeCode is not the new one, so it doesn't see it. Those MSIs are run by administrators. `docs/install/windows.md`
   tells them to deploy only the new one.
-- One person and everyone can't both have Shellglow on the same computer, which the two packages allowed.
+- One account can't have both its own copy and the copy for everyone, which the two packages allowed. The installer
+  only sees the account running it: installing for everyone isn't refused where another account has its own copy,
+  and a copy for one person put in a folder of its own (`INSTALLFOLDER`) isn't seen.
 - Recommended policy written by the installer is removed on upgrade unless the properties are given again. That was
   already so. Managed policy (Group Policy, Intune) is never touched.
 - For a while each release carries the Windows installer twice. Those two files cost download space, not trust: they
