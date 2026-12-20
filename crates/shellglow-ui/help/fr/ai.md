@@ -159,7 +159,7 @@ Votre organisation peut interdire de relever un profil.
 
 #### Si vous utilisiez déjà l'accès IA
 
-Si vous utilisiez l'accès IA avant qu'il y ait des profils, rien ne change tout seul. Vos règles comptent comme avant : sans profil, sans limites, et les commandes s'exécutent sans être affichées (**Où travaillent les programmes d'IA** est réglé sur **En arrière-plan**). Shellglow le dit tant que vous n'avez pas choisi de profil. Dès que vous choisissez un profil, tout compte comme pour tout le monde : le profil, et les [limites](#ai-limits) à leurs valeurs dans les **Paramètres**. Jusque-là, une limite ne compte que si vous la définissez vous-même. Ce que votre organisation limite compte toujours.
+Si vous utilisiez l'accès IA avant qu'il y ait des profils, rien ne change tout seul. Vos règles comptent comme avant : sans profil, sans limites, et les commandes s'exécutent sans être affichées (**Où travaillent les programmes d'IA** est réglé sur **En arrière-plan**). Shellglow le dit tant que vous n'avez pas choisi de profil. Dès que vous choisissez un profil, tout compte comme pour tout le monde : le profil, et les [limites](#ai-limits) à leurs valeurs dans les **Paramètres**. Jusque-là, une limite ne compte que si vous la définissez vous-même. Ce que votre organisation limite compte toujours. Choisir un profil y met fin pour de bon : si vous réinitialisez le profil plus tard, vous obtenez **Assisté**, pas l'état d'avant.
 
 Une chose vaut pour tout le monde, même si vous utilisiez déjà l'accès IA : un programme d'IA ne tape dans un terminal que vous avez ouvert qu'après que vous l'avez [partagé](#ai-share).
 
@@ -214,7 +214,7 @@ L'onglet qui affiche les commandes d'un programme d'IA est une vue. Elle affiche
 - On ne peut ni la partager ni y prendre la main. Un programme d'IA ne la trouve pas parmi les sessions ouvertes.
 - Une commande qui devrait être affichée et ne peut pas l'être n'est pas exécutée.
 
-Quand **Réutiliser le même terminal d'IA** est activé, un programme garde une vue par hôte ; il peut en avoir huit au plus. Quand **Garder les vues d'IA ouvertes ensuite** est désactivé, une vue se ferme cinq minutes après la fin de sa dernière commande.
+Quand **Réutiliser le même terminal d'IA** est activé, un programme garde une vue par hôte ; il peut en avoir huit au plus. Pour un neuvième hôte, la vue restée le plus longtemps sans activité se ferme pour faire de la place. Quand **Garder les vues d'IA ouvertes ensuite** est désactivé, une vue se ferme cinq minutes après la fin de sa dernière commande.
 
 #### Un terminal propre au programme
 
@@ -230,9 +230,9 @@ Un nouvel onglet pour un programme d'IA s'ouvre à côté des vôtres et le clav
 
 Un terminal n'écoute qu'un côté à la fois : vous, ou un programme d'IA. Quand un programme tient un terminal, son onglet dit lequel.
 
-Tant qu'un programme tient un terminal, ce que vous y tapez, collez ou envoyez n'est pas envoyé, et n'est pas gardé pour être envoyé plus tard. Cela vaut aussi pour les extraits, les macros, les scripts et la saisie dans plusieurs volets. Shellglow vous le dit et propose **Prendre la main**. Vous pouvez toujours faire défiler, sélectionner, copier et rechercher.
+Tant qu'un programme tient un terminal, ce que vous y tapez, collez ou envoyez n'est pas envoyé, et n'est pas gardé pour être envoyé plus tard. Cela vaut aussi pour les extraits, les macros, les scripts et la saisie dans plusieurs volets. Shellglow vous le dit et propose **Prendre la main**. Vous pouvez toujours faire défiler, sélectionner, copier et rechercher. Ce qu'un hôte tape de lui-même à la connexion (**Exécuter à la connexion** et **Macro à la connexion**) est tapé malgré tout, et le programme attend que ce soit terminé.
 
-Un programme d'IA ne tape que dans un terminal qu'il tient : un terminal qu'il a ouvert, ou un terminal que vous avez partagé avec lui. Il ne peut ni taper dans un terminal tenu par un autre programme ni le fermer, et la fermeture d'un des vôtres fait toujours l'objet d'une question.
+Un programme d'IA ne tape que dans un terminal qu'il tient : un terminal qu'il a ouvert, ou un terminal que vous avez partagé avec lui. Il ne peut ni taper dans un terminal tenu par un autre programme ni le fermer. Il ne ferme sans question qu'un terminal qu'il a ouvert lui-même ; la fermeture d'un des vôtres fait toujours l'objet d'une question, même si vous l'avez partagé avec lui.
 
 #### Partager un terminal
 

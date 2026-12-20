@@ -159,7 +159,7 @@ Ihre Organisation kann das Anheben verbieten.
 
 #### Wenn Sie den KI-Zugriff schon verwendet haben
 
-Wenn Sie den KI-Zugriff schon verwendet haben, bevor es Profile gab, ändert sich nichts von selbst. Ihre Regeln gelten wie bisher: ohne Profil, ohne Grenzen, und Befehle laufen, ohne angezeigt zu werden (**Wo KI-Programme arbeiten** steht auf **Im Hintergrund**). Shellglow sagt das, bis Sie ein Profil wählen. Sobald Sie ein Profil wählen, gilt alles wie für alle anderen: das Profil und die [Grenzen](#ai-limits) mit ihren Werten in den **Einstellungen**. Bis dahin gilt eine Grenze erst, wenn Sie sie selbst festlegen. Was Ihre Organisation begrenzt, gilt immer.
+Wenn Sie den KI-Zugriff schon verwendet haben, bevor es Profile gab, ändert sich nichts von selbst. Ihre Regeln gelten wie bisher: ohne Profil, ohne Grenzen, und Befehle laufen, ohne angezeigt zu werden (**Wo KI-Programme arbeiten** steht auf **Im Hintergrund**). Shellglow sagt das, bis Sie ein Profil wählen. Sobald Sie ein Profil wählen, gilt alles wie für alle anderen: das Profil und die [Grenzen](#ai-limits) mit ihren Werten in den **Einstellungen**. Bis dahin gilt eine Grenze erst, wenn Sie sie selbst festlegen. Was Ihre Organisation begrenzt, gilt immer. Mit der Wahl eines Profils endet das dauerhaft: Wenn Sie das Profil später zurücksetzen, gilt **Assistiert**, nicht der frühere Zustand.
 
 Eines gilt für alle, auch wenn Sie den KI-Zugriff schon verwendet haben: Ein KI-Programm tippt in ein Terminal, das Sie geöffnet haben, erst, nachdem Sie es [geteilt](#ai-share) haben.
 
@@ -214,7 +214,7 @@ Der Tab, der die Befehle eines KI-Programms zeigt, ist eine Ansicht. Sie zeigt a
 - Sie lässt sich nicht teilen oder übernehmen. Ein KI-Programm findet sie nicht unter den offenen Sitzungen.
 - Ein Befehl, der angezeigt werden soll und nicht angezeigt werden kann, wird nicht ausgeführt.
 
-Ist **Dasselbe KI-Terminal wiederverwenden** eingeschaltet, behält ein Programm eine Ansicht je Host; es kann höchstens acht haben. Ist **KI-Ansichten danach geöffnet lassen** ausgeschaltet, schließt sich eine Ansicht fünf Minuten nach dem Ende ihres letzten Befehls.
+Ist **Dasselbe KI-Terminal wiederverwenden** eingeschaltet, behält ein Programm eine Ansicht je Host; es kann höchstens acht haben. Für einen neunten Host schließt sich die Ansicht, in der am längsten nichts geschehen ist. Ist **KI-Ansichten danach geöffnet lassen** ausgeschaltet, schließt sich eine Ansicht fünf Minuten nach dem Ende ihres letzten Befehls.
 
 #### Ein eigenes Terminal des Programms
 
@@ -230,9 +230,9 @@ Ein neuer Tab für ein KI-Programm öffnet sich neben Ihren, und die Tastatur bl
 
 Ein Terminal hört immer nur auf eine Seite: auf Sie oder auf ein KI-Programm. Hat ein Programm ein Terminal, steht auf dem Tab, welches.
 
-Solange ein Programm ein Terminal hat, kommt dort nicht an, was Sie tippen, einfügen oder senden, und es wird auch nicht für später aufgehoben. Das gilt ebenso für Snippets, Makros, Skripte und das Eingeben in mehrere Bereiche. Shellglow sagt es Ihnen und bietet **Übernehmen** an. Scrollen, markieren, kopieren und suchen können Sie weiterhin.
+Solange ein Programm ein Terminal hat, kommt dort nicht an, was Sie tippen, einfügen oder senden, und es wird auch nicht für später aufgehoben. Das gilt ebenso für Snippets, Makros, Skripte und das Eingeben in mehrere Bereiche. Shellglow sagt es Ihnen und bietet **Übernehmen** an. Scrollen, markieren, kopieren und suchen können Sie weiterhin. Was ein Host beim Verbinden von selbst eingibt (**Beim Verbinden ausführen** und **Makro beim Verbinden**), wird trotzdem eingegeben, und das Programm wartet, bis das erledigt ist.
 
-Ein KI-Programm tippt nur in ein Terminal, das es hat: eines, das es selbst geöffnet hat, oder eines, das Sie mit ihm geteilt haben. Es kann weder in ein Terminal eines anderen Programms tippen noch es schließen, und das Schließen eines Ihrer Terminals wird immer erfragt.
+Ein KI-Programm tippt nur in ein Terminal, das es hat: eines, das es selbst geöffnet hat, oder eines, das Sie mit ihm geteilt haben. Es kann weder in ein Terminal eines anderen Programms tippen noch es schließen. Ohne Frage schließt es nur ein Terminal, das es selbst geöffnet hat; das Schließen eines Ihrer Terminals wird immer erfragt, auch wenn Sie es mit ihm geteilt haben.
 
 #### Ein Terminal teilen
 

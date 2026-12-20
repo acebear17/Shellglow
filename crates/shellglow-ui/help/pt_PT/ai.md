@@ -159,7 +159,7 @@ A sua organização pode proibir a elevação.
 
 #### Se já usava o acesso de IA
 
-Se já usava o acesso de IA antes de haver perfis, nada muda sozinho. As suas regras contam como contavam: sem perfil, sem limites, e com os comandos a correr fora da vista (**Onde trabalham os programas de IA** fica em **Em segundo plano**). O Shellglow di-lo até escolher um perfil. Assim que escolhe um perfil, tudo conta como para qualquer pessoa: o perfil e os [limites](#ai-limits) com os valores das **Definições**. Até lá, um limite só conta quando o define. O que a sua organização limita conta sempre.
+Se já usava o acesso de IA antes de haver perfis, nada muda sozinho. As suas regras contam como contavam: sem perfil, sem limites, e com os comandos a correr fora da vista (**Onde trabalham os programas de IA** fica em **Em segundo plano**). O Shellglow di-lo até escolher um perfil. Assim que escolhe um perfil, tudo conta como para qualquer pessoa: o perfil e os [limites](#ai-limits) com os valores das **Definições**. Até lá, um limite só conta quando o define. O que a sua organização limita conta sempre. Escolher um perfil acaba com isto de vez: se mais tarde repuser o perfil, fica com **Assistido**, não com o estado anterior.
 
 Uma coisa vale para todos, mesmo que já usasse o acesso de IA: um programa de IA só escreve num terminal aberto por si depois de o [partilhar](#ai-share).
 
@@ -214,7 +214,7 @@ O separador que mostra os comandos de um programa de IA é uma vista. Mostra; n�
 - Não pode ser partilhada nem assumida. Um programa de IA não a encontra entre as sessões abertas.
 - Um comando que devia ser mostrado e não pode ser não é executado.
 
-Com **Voltar a usar o mesmo terminal de IA** ligado, um programa mantém uma vista por servidor; pode ter oito no máximo. Com **Manter as vistas de IA abertas depois** desligado, uma vista fecha cinco minutos depois de o último comando terminar.
+Com **Voltar a usar o mesmo terminal de IA** ligado, um programa mantém uma vista por servidor; pode ter oito no máximo. Para um nono servidor, a vista que está há mais tempo sem atividade fecha para dar lugar. Com **Manter as vistas de IA abertas depois** desligado, uma vista fecha cinco minutos depois de o último comando terminar.
 
 #### Um terminal próprio do programa
 
@@ -230,9 +230,9 @@ Um separador novo de um programa de IA abre ao lado dos seus e o teclado fica on
 
 Um terminal obedece a um lado de cada vez: a si, ou a um programa de IA. Quando um programa tem um terminal, o separador diz qual.
 
-Enquanto um programa tem um terminal, o que escreve, cola ou envia para lá não é enviado, nem fica guardado para ser enviado mais tarde. O mesmo vale para excertos, macros, scripts e a escrita em vários painéis. O Shellglow avisa-o e oferece **Assumir o controlo**. Pode continuar a deslocar, selecionar, copiar e procurar.
+Enquanto um programa tem um terminal, o que escreve, cola ou envia para lá não é enviado, nem fica guardado para ser enviado mais tarde. O mesmo vale para excertos, macros, scripts e a escrita em vários painéis. O Shellglow avisa-o e oferece **Assumir o controlo**. Pode continuar a deslocar, selecionar, copiar e procurar. O que um servidor escreve sozinho ao ligar (**Executar ao ligar** e **Macro ao ligar**) é escrito na mesma, e o programa espera até isso acabar.
 
-Um programa de IA só escreve num terminal que tem: um que ele próprio abriu, ou um que foi partilhado com ele por si. Não pode escrever num terminal de outro programa, nem fechá-lo, e fechar um terminal que está consigo é sempre perguntado.
+Um programa de IA só escreve num terminal que tem: um que ele próprio abriu, ou um que foi partilhado com ele por si. Não pode escrever num terminal de outro programa, nem fechá-lo. Só fecha sem pergunta um terminal que ele próprio abriu; fechar um terminal seu é sempre perguntado, mesmo que o tenha partilhado com ele.
 
 #### Partilhar um terminal
 

@@ -159,7 +159,7 @@ Your organisation can forbid raising.
 
 #### If you used AI access before
 
-If you used AI access before there were profiles, nothing changes by itself. Your rules count as they did: no profile, no limits, and commands run out of sight (**Where AI programs work** is set to **Background**). Shellglow says so until you choose a profile. Once you choose a profile, everything counts as for anyone else: the profile, and the [limits](#ai-limits) at their values in **Settings**. Until then a limit counts only once you set it yourself. What your organisation limits always counts.
+If you used AI access before there were profiles, nothing changes by itself. Your rules count as they did: no profile, no limits, and commands run out of sight (**Where AI programs work** is set to **Background**). Shellglow says so until you choose a profile. Once you choose a profile, everything counts as for anyone else: the profile, and the [limits](#ai-limits) at their values in **Settings**. Until then a limit counts only once you set it yourself. What your organisation limits always counts. Choosing a profile ends this for good: if you reset the profile later, you get **Assisted**, not the earlier state.
 
 One thing is the same for everyone, also if you used AI access before: an AI program types into a terminal you opened only after you [shared](#ai-share) it.
 
@@ -214,7 +214,7 @@ The tab that shows an AI program's commands is a view. It shows; it isn't a shel
 - It can't be shared or taken over. An AI program doesn't find it among the open sessions.
 - A command that should be shown and can't be isn't run.
 
-With **Use the same AI terminal again** on, a program keeps one view for each host; it can have eight at most. With **Keep AI views open afterwards** off, a view closes five minutes after its last command ended.
+With **Use the same AI terminal again** on, a program keeps one view for each host; it can have eight at most. For a ninth host, the view that has been quiet longest closes to make room. With **Keep AI views open afterwards** off, a view closes five minutes after its last command ended.
 
 #### A terminal of the program's own
 
@@ -230,9 +230,9 @@ A new tab for an AI program opens beside yours and the keyboard stays where it i
 
 A terminal listens to one side at a time: you, or one AI program. When a program holds a terminal, its tab says which.
 
-While a program holds a terminal, what you type, paste or send there isn't sent, and isn't kept to be sent later. That goes for snippets, macros, scripts and typing into several panes too. Shellglow tells you, and offers **Take over**. You can still scroll, select, copy and search.
+While a program holds a terminal, what you type, paste or send there isn't sent, and isn't kept to be sent later. That goes for snippets, macros, scripts and typing into several panes too. Shellglow tells you, and offers **Take over**. You can still scroll, select, copy and search. What a host types by itself when it connects (**Run when connected** and **Macro when connected**) is typed all the same, and the program waits until that is done.
 
-An AI program types only into a terminal it holds: one it opened, or one you shared with it. It can't type into or close a terminal another program holds, and closing one of yours is always asked about.
+An AI program types only into a terminal it holds: one it opened, or one you shared with it. It can't type into or close a terminal another program holds. It closes without a question only a terminal it opened itself; closing one of yours is always asked about, also one you shared with it.
 
 #### Sharing a terminal
 
