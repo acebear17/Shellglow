@@ -130,7 +130,7 @@ Closing a tab, a window or Shellglow first asks **Save the changes to** the docu
 
 Text that isn't saved is only in its tab, never in a file of its own, so it can't be brought back if Shellglow stops unexpectedly. A saved workspace remembers which files were open, not what was typed in them. A file on a host that isn't saved (opened with Quick connect) is not remembered.
 
-While Shellglow is locked, documents are hidden, and nothing is opened, saved or closed.
+While Shellglow is locked, documents are hidden, and nothing is opened, saved or closed. Quitting from the lock screen loses what isn't saved: see [The lock screen](#vault-lock).
 
 #### What your organisation decides
 

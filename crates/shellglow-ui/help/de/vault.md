@@ -103,7 +103,7 @@ Verbindungen, Weiterleitungen und Server, die bereits laufen, laufen weiter. KI-
 
 #### Den Sperrbildschirm verlassen
 
-Die Schaltflächen der Titelleiste funktionieren weiterhin, das Fenster kann also verschoben, verkleinert oder geschlossen werden. Wo der Tresor hier nicht geöffnet werden kann oder es keinen Infobereich gibt, zeigt der Sperrbildschirm **Shellglow beenden**. Laufen noch Sitzungen, fragt er ein zweites Mal (**Es laufen noch Sitzungen: Wählen Sie erneut Shellglow beenden, um sie zu beenden.**), damit ein einzelner Klick sie nie versehentlich beendet.
+Die Schaltflächen der Titelleiste funktionieren weiterhin, das Fenster kann also verschoben, minimiert oder geschlossen werden; würde das Schließen etwas beenden, wird das Fenster stattdessen minimiert. Wo der Tresor hier nicht geöffnet werden kann oder es keinen Infobereich gibt, zeigt der Sperrbildschirm **Shellglow beenden**. Läuft noch etwas, fragt der Sperrbildschirm ein zweites Mal (**Es läuft noch etwas: Wählen Sie erneut Shellglow beenden, um es zu beenden.**), damit ein einzelner Klick es nie versehentlich beendet. Hat ein Dokument ungespeicherte Änderungen, weist die Meldung stattdessen darauf hin: Entsperren Sie, um die Änderungen zu speichern, oder wählen Sie erneut **Shellglow beenden**, um sie zu verwerfen. **Shellglow beenden** im Infobereich verhält sich genauso: Wählen Sie es erneut, um Shellglow zu beenden.
 
 Nur beim Start, wenn der Tresor noch nicht geprüft werden kann (zum Beispiel, weil Ihr Schlüsselbund noch gesperrt ist), lässt Sie **Ohne gespeicherte Passwörter fortfahren** ohne ihn hinein. **Sperren** versucht es später erneut mit dem Tresor.
 

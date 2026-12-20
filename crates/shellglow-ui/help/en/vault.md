@@ -103,7 +103,7 @@ Connections, forwarding and servers that are already running keep running. AI pr
 
 #### Leaving the lock screen
 
-The title bar's buttons still work, so the window can be moved, made smaller or closed. Where the vault can't be opened here, or there is no tray, the lock screen shows **Quit Shellglow**. If sessions are still running, it asks a second time (**Sessions are still running: select Quit Shellglow again to end them.**), so one click never ends them by accident.
+The title bar's buttons still work, so the window can be moved, made smaller or closed; if closing it would end something, it is made smaller instead. Where the vault can't be opened here, or there is no tray, the lock screen shows **Quit Shellglow**. If something is still running, the lock screen asks a second time (**Something is still running: select Quit Shellglow again to end it.**), so one click never ends it by accident. If a document has changes that aren't saved, the message says so instead: unlock to save them, or select **Quit Shellglow** again to lose them. **Quit Shellglow** in the tray works the same way: choose it again to quit.
 
 At start-up only, if the vault can't be checked yet (for example, your keyring is still locked), **Continue without saved passwords** lets you in without it. **Lock** tries the vault again later.
 

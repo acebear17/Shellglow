@@ -103,7 +103,7 @@ As ligações, os reencaminhamentos e os servidores que já estão em funcioname
 
 #### Sair do ecrã de bloqueio
 
-Os botões da barra de título continuam a funcionar, por isso a janela pode ser movida, minimizada ou fechada. Onde o cofre não pode ser aberto aqui, ou não há área de notificação, o ecrã de bloqueio mostra **Sair do Shellglow**. Se ainda houver sessões em curso, pergunta uma segunda vez (**Ainda há sessões em curso: selecione Sair do Shellglow de novo para as terminar.**), para que um só clique nunca as termine por engano.
+Os botões da barra de título continuam a funcionar, por isso a janela pode ser movida, minimizada ou fechada; se fechá-la terminar alguma coisa, é minimizada em vez disso. Onde o cofre não pode ser aberto aqui, ou não há área de notificação, o ecrã de bloqueio mostra **Sair do Shellglow**. Se ainda houver algo em curso, o ecrã de bloqueio pergunta uma segunda vez (**Ainda há algo em curso: selecione Sair do Shellglow de novo para o terminar.**), para que um só clique nunca o termine por engano. Se um documento tiver alterações por guardar, a mensagem muda e avisa disso: desbloqueie para as guardar, ou selecione **Sair do Shellglow** de novo para as perder. **Sair do Shellglow** na área de notificação funciona da mesma forma: selecione-o de novo para sair.
 
 Só ao arrancar, se o cofre ainda não puder ser verificado (por exemplo, o seu porta-chaves ainda está bloqueado), **Continuar sem palavras-passe guardadas** deixa-o entrar sem ele. **Bloquear** volta a tentar o cofre mais tarde.
 

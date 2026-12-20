@@ -130,7 +130,7 @@ Fermer un onglet, une fenêtre ou Shellglow demande d'abord **Enregistrer les mo
 
 Le texte non enregistré n'existe que dans son onglet, jamais dans un fichier à lui : il ne peut donc pas être récupéré si Shellglow s'arrête de façon inattendue. Un espace de travail enregistré retient quels fichiers étaient ouverts, pas ce qui y a été tapé. Un fichier sur un hôte non enregistré (ouvert avec la connexion rapide) n'est pas retenu.
 
-Tant que Shellglow est verrouillé, les documents sont masqués, et rien n'est ouvert, enregistré ni fermé.
+Tant que Shellglow est verrouillé, les documents sont masqués, et rien n'est ouvert, enregistré ni fermé. Quitter depuis l'écran de verrouillage fait perdre ce qui n'est pas enregistré : voir [L'écran de verrouillage](#vault-lock).
 
 #### Ce que décide votre organisation
 

@@ -103,7 +103,7 @@ Les connexions, redirections et serveurs déjà en cours continuent de fonctionn
 
 #### Quitter l'écran de verrouillage
 
-Les boutons de la barre de titre fonctionnent toujours : la fenêtre peut être déplacée, réduite ou fermée. Lorsque le coffre ne peut pas être ouvert ici, ou qu'il n'y a pas de zone de notification, l'écran de verrouillage affiche **Quitter Shellglow**. Si des sessions sont encore en cours, il demande une seconde fois (**Des sessions sont encore en cours : sélectionnez à nouveau Quitter Shellglow pour les fermer.**), afin qu'un seul clic ne les ferme jamais par accident.
+Les boutons de la barre de titre fonctionnent toujours : la fenêtre peut être déplacée, réduite ou fermée ; si la fermer arrête quelque chose, elle est réduite à la place. Lorsque le coffre ne peut pas être ouvert ici, ou qu'il n'y a pas de zone de notification, l'écran de verrouillage affiche **Quitter Shellglow**. Si quelque chose est encore en cours, l'écran de verrouillage demande une seconde fois (**Quelque chose est encore en cours : sélectionnez à nouveau Quitter Shellglow pour l'arrêter.**), afin qu'un seul clic ne l'arrête jamais par accident. Si un document contient des modifications non enregistrées, le message le signale à la place : déverrouillez pour les enregistrer, ou sélectionnez à nouveau **Quitter Shellglow** pour les perdre. **Quitter Shellglow** dans la zone de notification fonctionne de la même façon : sélectionnez-le à nouveau pour quitter.
 
 Au démarrage uniquement, si le coffre ne peut pas encore être vérifié (par exemple parce que votre trousseau est encore verrouillé), **Continuer sans mots de passe enregistrés** vous laisse entrer sans lui. **Verrouiller** réessaie le coffre plus tard.
 
