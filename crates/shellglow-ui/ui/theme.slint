@@ -41,6 +41,11 @@ export global Theme {
     out property <color> assist-remark-info: d ? #8fb4d8 : l ? #2f5f8f : #87d7ff;
     out property <color> assist-remark-warning: d ? #e8b45a : l ? #8f6100 : #ffff5f;
     out property <color> assist-remark-error: d ? #ee7a70 : l ? #b3372c : #ff8080;
+    // How much an AI program does on its own (ADR 0021 R12): each profile has a tint of its own, beside its mark
+    // and its name. Never the only thing that tells them apart.
+    out property <color> profile-assisted: d ? #8fb4d8 : l ? #2f5f8f : #87d7ff;
+    out property <color> profile-semi: warn;
+    out property <color> profile-full: bad;
     in property <bool> solid;
     out property <color> veil: solid ? ground : d ? #0b0c0fb0 : l ? #3a342a80 : #000000d0;
     out property <color> shade: #00000050;

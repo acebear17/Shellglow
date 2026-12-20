@@ -249,6 +249,12 @@ pub struct State {
     pub ai_programs: Vec<Option<String>>,
     /// The programs the question about sharing a terminal offers, as it was asked: each one's id and name.
     pub sharing: Vec<(String, String)>,
+    /// The parts of Settings › AI access that are open, by the key of their line.
+    pub ai_more: std::collections::BTreeSet<&'static str>,
+    /// The remembered answers Settings › AI access shows, as it shows them: each one's program and host.
+    pub ai_forgettable: Vec<(Option<String>, Id)>,
+    /// What the question about raising a profile offers, while it is open.
+    pub raising: Option<crate::autonomy::Raising>,
     /// The kinds of entry the AI audit log leaves out, by their place in `pages::AUDIT_KINDS`; none at first.
     pub audit_hidden: std::collections::BTreeSet<usize>,
     /// Questions a notification was shown for.
@@ -695,6 +701,8 @@ impl Ui {
                 a.set_palette_open(false);
                 a.set_menu_open(false);
                 a.set_share_open(false);
+                a.set_raise_open(false);
+                a.set_ai_full_open(false);
                 // Asked again once the person is back: it must not take what is typed as the PIN.
                 a.set_asking(false);
             }
@@ -1261,6 +1269,9 @@ impl Ui {
         }
         if let Some(program) = what.as_deref().and_then(|w| w.strip_prefix(crate::hands::RESUME)) {
             return self.ai_resume(Some(program).filter(|p| !p.is_empty()));
+        }
+        if let Some(raised) = what.as_deref().and_then(|w| w.strip_prefix(crate::autonomy::LOWER)) {
+            return self.ai_end_raised(raised);
         }
         if what.as_deref() == Some("vault:make") {
             return self.setup_vault(crate::vault::After::Nothing);
@@ -2867,6 +2878,8 @@ impl Ui {
             "settings" => self.open_settings(rest),
             "setting" => {
                 if let Some(s) = self.visible_settings(None).find(|s| s.key == rest) {
+                    // One behind a line that opens: opened, so there is something to show.
+                    self.ai_reveal(rest);
                     self.open_settings(&s.category);
                     self.api().set_setting_target(rest.into());
                 }

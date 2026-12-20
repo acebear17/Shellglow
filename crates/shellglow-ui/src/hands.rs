@@ -3,6 +3,7 @@
 //! and what a person does about them. The core decides who types where. Nothing here types anything, and
 //! nothing a person types into such a terminal is kept, sent later or passed on.
 
+use crate::autonomy::RaiseOffer;
 use crate::ui::{Ui, with_ui};
 use crate::{AiBarData, PlainRow, ShareData};
 use shellglow_core::access::{Autonomy, Preview, Source, Tool, Why};
@@ -33,7 +34,7 @@ impl Ui {
         if held.name.is_empty() { self.say("ask-notice-someone", "", "") } else { held.name.clone() }
     }
     /// The name people see for a program, by its id.
-    fn held_program_name(&self, program: Option<&str>) -> String {
+    pub(crate) fn held_program_name(&self, program: Option<&str>) -> String {
         program
             .and_then(|id| self.core.programs().into_iter().find(|p| p.id == id))
             .map(|p| p.name)
@@ -114,6 +115,7 @@ impl Ui {
             kept,
             kept_text: kept_text.into(),
             program: program.into(),
+            more: self.raise_offer(&s.id) != RaiseOffer::Nothing,
         }
     }
     /// A profile by its number (0 none chosen) and in the words Settings has for it.
@@ -212,7 +214,7 @@ impl Ui {
 
     /// Whether what a menu's line does only takes something from an AI program: that is never dropped.
     pub fn takes_from_ai(what: &str) -> bool {
-        matches!(what, "pause" | "take-over" | "stop")
+        matches!(what, "pause" | "take-over" | "stop" | "end-raise")
     }
     /// Whether the menu that is open is a held terminal's, and this line of it only takes from the program.
     pub fn menu_takes_from_ai(&self, what: &str) -> bool {
@@ -220,8 +222,9 @@ impl Ui {
             && self.state.borrow().menu_for.get(&self.win.get()).is_some_and(|t| t.starts_with("ai:"))
     }
     /// What a person does about a terminal an AI program holds, or about sharing one of their own. Pausing,
-    /// taking over and stopping only take something from the program: they work while a question is open and
-    /// while the window is locked. Letting it go on, and sharing, wait until the person is back.
+    /// taking over, stopping and ending a raised profile only take something from the program: they work while
+    /// a question is open and while the window is locked. Letting it go on, sharing, and raising its profile
+    /// wait until the person is back.
     pub fn ai_do(self: &Rc<Self>, session: &str, what: &str) {
         if !Self::takes_from_ai(what) && self.is_locked() {
             return;
@@ -242,6 +245,14 @@ impl Ui {
                 Err(e) => self.toast_error(&e),
             },
             ("resume", Some(_)) => return self.ai_resume(program.as_deref()),
+            ("raise", Some(_)) => {
+                let Some(host) = s.host.clone() else { return };
+                return self.raise_ask(Some((program, host)));
+            }
+            ("end-raise", Some(_)) => {
+                let RaiseOffer::End(id) = self.raise_offer(session) else { return };
+                self.ai_end_raised(&id);
+            }
             ("stop", Some(_)) => match self.core.ai_stop(session) {
                 Ok(calls) => {
                     let text = self.say("ai-stopped-done", &name, &calls.to_string());
@@ -267,7 +278,8 @@ impl Ui {
         }
         self.refresh_held();
     }
-    /// The strip's controls in one menu, for a pane too narrow to show them side by side.
+    /// The strip's controls in one menu, for a pane too narrow to show them side by side, with what the strip
+    /// has no button for: raising the program's profile for a while, or ending a raised one.
     fn ai_menu(&self, session: &str, held: &Held) {
         let name = self.holder_name(held);
         let paused = self.core.ai_terminal(session).is_some_and(|t| t.paused.is_some());
@@ -285,6 +297,13 @@ impl Ui {
         }];
         if held.kind != HeldAs::View {
             rows.push(row("take-over", self.say("ai-take-over-this", "", ""), "terminal", false));
+        }
+        match self.raise_offer(session) {
+            RaiseOffer::Raise => rows.push(row("raise", self.say("ai-raise-named", &name, ""), "up", false)),
+            RaiseOffer::End(_) => {
+                rows.push(row("end-raise", self.say("ai-end-raised-named", &name, ""), "close", false));
+            }
+            RaiseOffer::Nothing => {}
         }
         rows.push(row("stop", self.say("ai-stop-named", &name, ""), "stop", true));
         self.menu_rows(&format!("ai:{session}"), rows);
@@ -306,6 +325,11 @@ impl Ui {
         }];
         if held.kind != HeldAs::View {
             all.push(("take-over".into(), self.say("ai-take-over-this", "", "")));
+        }
+        match self.raise_offer(&s.id) {
+            RaiseOffer::Raise => all.push(("raise".into(), self.say("ai-raise-named", &name, ""))),
+            RaiseOffer::End(_) => all.push(("end-raise".into(), self.say("ai-end-raised-named", &name, ""))),
+            RaiseOffer::Nothing => {}
         }
         all.push(("stop".into(), self.say("ai-stop-named", &name, "")));
         all

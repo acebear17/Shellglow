@@ -10,7 +10,7 @@ use crate::{
     SettingRow, SnippetForm, SnippetRow,
 };
 use shellglow_core::access::programs::WEB;
-use shellglow_core::access::{AuditFilter, Event as Audit, Grant, Mode, Scope, Tool};
+use shellglow_core::access::{AuditFilter, Autonomy, Event as Audit, Grant, Mode, Scope, Tool};
 use shellglow_core::assistants::Restart;
 use shellglow_core::engine::Opened;
 use shellglow_core::import::Column;
@@ -859,6 +859,11 @@ impl Ui {
             .iter()
             .map(|g| {
                 let mode = self.say(mode_word(g.mode), "", "");
+                // How far a program goes on its own under this rule, when the rule holds that lower.
+                let mode = match g.autonomy {
+                    Some(most) => self.say("rule-cap", &mode, &self.profile_words(Some(most)).1),
+                    None => mode,
+                };
                 let detail = match g.programs.as_slice() {
                     [] => mode,
                     some => {
@@ -882,6 +887,7 @@ impl Ui {
         a.set_ai_address(ai_program().to_string_lossy().into_owned().into());
         self.refresh_assistants();
         self.refresh_approvals();
+        self.refresh_now();
     }
     /// What assistants did, of the kinds chosen, and whether the record of it is whole. Read and narrowed off the
     /// window's thread: it may be long. Only the newest answer is shown, so ticking fast never shows an older choice.
@@ -916,14 +922,28 @@ impl Ui {
         list.iter()
             .map(|e| {
                 let good = !matches!(e.event, Audit::Denied | Audit::Refused | Audit::Failed);
-                let more = e.detail.clone().or(e.reason.clone()).unwrap_or_default();
                 let kind = audit_kind(e.event).map(|(word, _)| self.say(word, "", "")).unwrap_or_default();
-                PlainRow {
-                    title: format!("{} {}", e.tool, e.host.clone().unwrap_or_default()).into(),
-                    detail: format!("{}  {}  {kind}  {more}", date(e.time), e.client).into(),
-                    on: good,
-                    ..PlainRow::default()
-                }
+                // What a person did about a program reads as a sentence; the rest as the tool and its host,
+                // with why it went the way it did.
+                let control = if e.event == Audit::Control { self.control_words(e) } else { None };
+                let (title, detail) = match control {
+                    // A sentence says what kind of entry it is by itself: when, who, and anything more.
+                    Some((said, more)) => {
+                        let you = e.client == "person";
+                        let who = if you { self.say("audit-you", "", "") } else { e.client.clone() };
+                        let parts = [date(e.time), who, more];
+                        (said, parts.into_iter().filter(|p| !p.is_empty()).collect::<Vec<_>>().join("  "))
+                    }
+                    None => {
+                        let why = || e.reason.as_deref().map(|r| self.audit_reason(r));
+                        let more = e.detail.clone().or_else(why).unwrap_or_default();
+                        (
+                            format!("{} {}", e.tool, e.host.clone().unwrap_or_default()),
+                            format!("{}  {}  {kind}  {more}", date(e.time), e.client),
+                        )
+                    }
+                };
+                PlainRow { title: title.into(), detail: detail.into(), on: good, ..PlainRow::default() }
             })
             .collect()
     }
@@ -1019,6 +1039,7 @@ impl Ui {
         }
         self.mark_assistants();
         self.refresh_audit();
+        self.refresh_now();
     }
     /// Show at once what is being worked on, without asking the programs again.
     fn mark_assistants(&self) {
@@ -1256,6 +1277,11 @@ impl Ui {
         self.refresh_ai();
     }
     pub fn grant_add(&self, scope: i32, mode: i32, program: i32) {
+        self.grant_add_capped(scope, mode, program, 0);
+    }
+    /// A rule from the editor's choices. `cap` holds a program lower than the profile where the rule applies:
+    /// 0 not at all, 1 at Assisted, 2 at Semi-autonomous.
+    pub fn grant_add_capped(&self, scope: i32, mode: i32, program: i32, cap: i32) {
         let (scope, program) = {
             let st = self.state.borrow();
             let scope = st.ai_scopes.get(scope.max(0) as usize).cloned().unwrap_or_default();
@@ -1271,6 +1297,11 @@ impl Ui {
                 2 => Mode::AskOnce,
                 3 => Mode::Allow,
                 _ => Mode::Ask,
+            },
+            autonomy: match cap {
+                1 => Some(Autonomy::Assisted),
+                2 => Some(Autonomy::Semi),
+                _ => None,
             },
             ..Grant::default()
         };
@@ -1825,7 +1856,7 @@ impl Ui {
                 Ok(()) => self.toast(&self.say("history-cleared", "", ""), 0),
                 Err(e) => self.toast_error(&e),
             }
-        } else {
+        } else if !self.ai_setting_action(key) {
             self.assist_action(key);
         }
     }
@@ -2187,7 +2218,12 @@ impl Ui {
             "Assist" => self.assist_rows(),
             _ => Vec::new(),
         };
-        rows.extend(self.visible_settings(Some(&cat)).map(|s| self.setting_row(s)));
+        if cat == crate::autonomy::PAGE {
+            // Part by part, with the profiles and the ways of working as cards.
+            rows.extend(self.ai_setting_rows());
+        } else {
+            rows.extend(self.visible_settings(Some(&cat)).map(|s| self.setting_row(s)));
+        }
         if cat == "Assist" {
             rows.extend(self.assist_host_row());
         }
@@ -2423,18 +2459,38 @@ impl Ui {
         self.put_settings(rows);
     }
     /// The settings page's rows: changed in place when they are the same rows, so the keyboard and the scroll
-    /// stay where they were while a password manager's state comes in.
+    /// stay where they were while a password manager's state comes in. On a page with a part that opens and
+    /// closes, the rows that came or went with it are put in or taken out where they are, and the rest stay,
+    /// so the keyboard stays on the line that was pressed.
     fn put_settings(&self, rows: Vec<SettingRow>) {
         use slint::Model;
         let a = self.api();
         let now = a.get_settings();
-        let same = now.row_count() == rows.len() && rows.iter().zip(now.iter()).all(|(r, n)| r.key == n.key);
-        if !same {
-            return a.set_settings(model(rows));
+        let old: Vec<slint::SharedString> = now.iter().map(|r| r.key).collect();
+        let head = old.iter().zip(&rows).take_while(|(o, r)| **o == r.key).count();
+        if head == old.len() && head == rows.len() {
+            for (i, row) in rows.into_iter().enumerate() {
+                if now.row_data(i).as_ref() != Some(&row) {
+                    now.set_row_data(i, row);
+                }
+            }
+            return;
         }
+        let most = old.len().min(rows.len()).saturating_sub(head);
+        let tail =
+            old.iter().rev().zip(rows.iter().rev()).take(most).take_while(|(o, r)| **o == r.key).count();
+        let opens = head + tail > 0 && rows.iter().any(|r| r.kind == 10);
+        let list = now.as_any().downcast_ref::<slint::VecModel<SettingRow>>().filter(|_| opens);
+        let Some(list) = list else { return a.set_settings(model(rows)) };
+        for _ in head..old.len().saturating_sub(tail) {
+            list.remove(head);
+        }
+        let fresh = rows.len().saturating_sub(tail);
         for (i, row) in rows.into_iter().enumerate() {
-            if now.row_data(i).as_ref() != Some(&row) {
-                now.set_row_data(i, row);
+            if (head..fresh).contains(&i) {
+                list.insert(i, row);
+            } else if list.row_data(i).as_ref() != Some(&row) {
+                list.set_row_data(i, row);
             }
         }
     }
@@ -2595,6 +2651,7 @@ impl Ui {
             from: self.say(if updates_managed { "updates-managed" } else { "managed" }, "", "").into(),
             action: "".into(),
             free_action: false,
+            inset: false,
         }
     }
     /// What the organisation recommends for a setting it leaves to the person, in words, and whether the person
@@ -2808,6 +2865,10 @@ impl Ui {
         }
         if key.starts_with("editor.") {
             self.documents_follow_settings();
+        }
+        // The strip of a terminal a program holds says the profile and the limits that count now.
+        if key.starts_with("ai_access.") || key.starts_with("ai_terminals.") {
+            self.refresh_held();
         }
         self.refresh_settings();
     }

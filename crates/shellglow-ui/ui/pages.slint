@@ -7,6 +7,7 @@ import { Highlight, HighlightPage } from "highlight.slint";
 import { HostPicker, RunView, RunReview } from "run.slint";
 import { MacroEditor } from "macro.slint";
 import { Button, IconButton, Field, Area, Toggle, Choice, MultiSelect, Chip, Line, PageHead, Empty, Label, Icon, Dialog, Stepper, NavItem, Status, Hit, Held } from "widgets.slint";
+import { CardGroup, Disclosure, NowList } from "ai.slint";
 
 component Panel inherits Rectangle {
     in property <string> title;
@@ -921,6 +922,8 @@ export component AiPage inherits Rectangle {
     property <int> scope: 0;
     property <int> mode: 1;
     property <int> program: 0;
+    // How far a program goes on its own under the rule being made: 0 as the profile says, then at most a profile.
+    property <int> cap: 0;
     property <int> shown-programs: Api.assistants.length + (Api.web-on ? 1 : 0);
     // A list that got shorter can't leave a choice pointing at nothing.
     property <int> scopes: Api.scope-names.length;
@@ -931,7 +934,7 @@ export component AiPage inherits Rectangle {
         PageHead {
             title: @tr("AI access");
             note: Api.ai-state;
-            if Api.ai-on : Button { danger: true; text: @tr("Stop everything now"); icon: Icons.stop; clicked => { Api.ai-kill(); } }
+            if Api.ai-on : Button { danger: true; text: @tr("Stop everything now"); description: @tr("Stops every AI call and turns AI access off until you turn it on again."); icon: Icons.stop; clicked => { Api.ai-kill(); } }
             Button { primary: !Api.ai-on; text: Api.ai-on ? @tr("Turn off") : @tr("Turn on"); clicked => { Api.ai-toggle(!Api.ai-on); } }
         }
         HorizontalLayout {
@@ -995,6 +998,29 @@ export component AiPage inherits Rectangle {
                             }
                         }
                         }
+                    }
+                }
+                // What is going on right now, and what can be done about each thing.
+                Panel {
+                    height: now.preferred-height;
+                    now := VerticalLayout {
+                        HorizontalLayout {
+                            height: max(36px * Theme.scale, Theme.control + Theme.s2);
+                            padding-left: Theme.s3;
+                            padding-right: Theme.s2;
+                            spacing: Theme.s2;
+                            Label { horizontal-stretch: 1; vertical-alignment: center; text: @tr("Now"); font-weight: 600; font-size: Theme.t-small; color: Theme.soft; }
+                            if Api.ai-raise-state != 0 : VerticalLayout {
+                                alignment: center;
+                                Button { quiet: true; icon: Icons.up; text: Words.say("ai-raise", "", ""); enabled: Api.ai-raise-state == 1; description: Api.ai-raise-why; clicked => { Api.raise-ask(); } }
+                            }
+                        }
+                        if Api.ai-raise-state == 2 && Api.ai-raise-why != "" : HorizontalLayout {
+                            padding-left: Theme.s3;
+                            padding-right: Theme.s3;
+                            Label { text: Api.ai-raise-why; font-size: Theme.t-small; color: Theme.soft; wrap: word-wrap; }
+                        }
+                        NowList { }
                     }
                 }
                 Panel {
@@ -1074,7 +1100,11 @@ export component AiPage inherits Rectangle {
                             spacing: Theme.s2;
                             Choice { horizontal-stretch: 1; min-width: 90px * Theme.scale; hint: @tr("How much"); options: [@tr("Look only"), @tr("Ask me each time"), @tr("Ask once per session"), @tr("Allow")]; index <=> root.mode; }
                             Choice { horizontal-stretch: 1; min-width: 90px * Theme.scale; hint: @tr("For"); options: Api.program-names; index <=> root.program; }
-                            Button { text: @tr("Add"); icon: Icons.plus; clicked => { Api.grant-add(root.scope, root.mode, root.program); } }
+                        }
+                        HorizontalLayout {
+                            spacing: Theme.s2;
+                            Choice { horizontal-stretch: 1; min-width: 90px * Theme.scale; hint: @tr("On its own"); options: [@tr("On its own: as the profile says"), @tr("On its own: Assisted at most"), @tr("On its own: Semi-autonomous at most")]; index <=> root.cap; }
+                            Button { text: @tr("Add"); icon: Icons.plus; clicked => { Api.grant-add-capped(root.scope, root.mode, root.program, root.cap); } }
                         }
                         if Api.grants.length == 0 : Label { text: @tr("Nothing is shared yet. Choose where, how much and for which program, then press Add."); color: Theme.soft; font-size: Theme.t-small; wrap: word-wrap; }
                         Flickable {
@@ -1446,7 +1476,7 @@ export component SettingsPage inherits Rectangle {
                     padding-left: Theme.s5;
                     padding-right: Theme.s5;
                     spacing: Theme.s-snug;
-                    for s in Api.settings : Rectangle {
+                    for s in Api.settings : entry := Rectangle {
                         property <bool> target: Api.setting-target != "" && Api.setting-target == s.key;
                         function show-target() {
                             if (self.target) {
@@ -1456,11 +1486,69 @@ export component SettingsPage inherits Rectangle {
                         init => { self.show-target(); }
                         changed target => { self.show-target(); }
                         changed y => { self.show-target(); }
+                        height: box.preferred-height;
+                        box := VerticalLayout {
+                        // What a line above opened stands in from the edge, under it.
+                        padding-left: s.inset ? Theme.s5 : 0px;
+                        // The name of a part of the page, and what it asks.
+                        if s.kind == 8 : VerticalLayout {
+                            padding-top: Theme.s3;
+                            padding-left: Theme.s1;
+                            spacing: Theme.s-hair;
+                            Label { text: s.title; font-size: Theme.t-strong; font-weight: 600; wrap: word-wrap; }
+                            if s.note != "" : Label { text: s.note; font-size: Theme.t-small; color: Theme.soft; wrap: word-wrap; }
+                        }
+                        // A few cards to choose one of, and what is to be said about the one that counts.
+                        if s.kind == 9 : VerticalLayout {
+                            spacing: Theme.s2;
+                            CardGroup {
+                                name: s.key == "ai_access.autonomy" ? Words.say("ai-part-autonomy", "", "") : Words.say("ai-where-question", "", "");
+                                cards: s.key == "ai_access.autonomy" ? Api.ai-profiles : Api.ai-handlings;
+                                stacked: root.width < 760px * Theme.scale;
+                                picked(id) => { if (s.key == "ai_access.autonomy") { Api.ai-pick-profile(id); } else { Api.ai-pick-handling(id); } }
+                            }
+                            if s.note != "" : HorizontalLayout {
+                                padding-left: Theme.s1;
+                                spacing: Theme.s2;
+                                VerticalLayout { alignment: start; padding-top: Theme.s-hair; Icon { source: Icons.help; size: 14px * Theme.scale; tone: Theme.soft; accessible-role: none; } }
+                                Label { horizontal-stretch: 1; text: s.note; font-size: Theme.t-small; color: Theme.soft; wrap: word-wrap; vertical-alignment: top; }
+                            }
+                        }
+                        // A part of the page that opens and closes.
+                        if s.kind == 10 : Disclosure {
+                            title: s.title;
+                            summary: s.note;
+                            action: s.action;
+                            open: s.on;
+                            border-color: entry.target ? Theme.accent : Theme.line;
+                            clicked => { Api.setting-action(s.key); }
+                        }
+                        // Words only: what something comes to.
+                        if s.kind == 11 : Rectangle {
+                            height: said.preferred-height;
+                            border-radius: Theme.r2;
+                            background: Theme.panel;
+                            border-width: Theme.edge;
+                            border-color: Theme.line;
+                            said := VerticalLayout {
+                                padding: Theme.s3;
+                                padding-left: Theme.s4;
+                                padding-right: Theme.s4;
+                                spacing: Theme.s1;
+                                Label { text: s.title; font-weight: 500; wrap: word-wrap; }
+                                HorizontalLayout {
+                                    spacing: Theme.s1;
+                                    if s.locked : VerticalLayout { alignment: start; Icon { source: Icons.lock; size: 14px * Theme.scale; tone: Theme.warn; accessible-role: none; } }
+                                    Label { horizontal-stretch: 1; text: s.note; font-size: Theme.t-small; color: Theme.soft; wrap: word-wrap; vertical-alignment: top; }
+                                }
+                            }
+                        }
+                        if s.kind < 8 : Rectangle {
                         height: max(62px * Theme.scale, words.preferred-height + 18px, s.kind == 7 ? Theme.chip + Theme.s-snug + Theme.control + 18px : 0px);
                         border-radius: Theme.r2;
                         background: Theme.panel;
                         border-width: Theme.edge;
-                        border-color: self.target ? Theme.accent : Theme.line;
+                        border-color: entry.target ? Theme.accent : Theme.line;
                         HorizontalLayout {
                             padding-left: Theme.s4;
                             padding-right: Theme.s4;
@@ -1541,6 +1629,8 @@ export component SettingsPage inherits Rectangle {
                                 }
                                 if s.kind == 6 : MultiSelect { hint: s.title; options: s.options; picked: s.picked; summary: s.text; enabled: !s.locked; toggled(i, on) => { Api.tick-setting(s.key, i, on); } }
                             }
+                        }
+                        }
                         }
                     }
                 }

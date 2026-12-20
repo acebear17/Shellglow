@@ -14,6 +14,7 @@ mod generated {
 use generated::*;
 
 mod assist;
+mod autonomy;
 mod content;
 mod demo;
 mod desk;
@@ -319,6 +320,10 @@ fn run(cli: &Cli, started: Instant, only: Option<&Only>) -> Result<(), Fail> {
             ui.remember_open();
             // The minutes a program has left, on the terminals it holds. Nothing is done while it holds none.
             ui.refresh_held();
+            // And on the AI access page, while it is the page shown.
+            if ui.api().get_page() == "ai" {
+                ui.refresh_now();
+            }
         });
     });
 
@@ -1038,6 +1043,9 @@ fn wire(a: Api<'_>, win: u32) {
         // only take something from it, so they are never dropped, not even when the lock comes down on the very
         // press. What gives a program something (letting it go on, sharing) is refused there while locked.
         on_ai_do => |ui, session, what| ui.ai_do(&session, &what);
+        // The same from the AI access page: taking a terminal over and ending a raised profile always work;
+        // letting a program go on and bringing a tab forward are refused there while locked.
+        on_ai_now_do => |ui, what, id| ui.ai_now_do(&what, &id);
         // A menu's line, the same way: the three above from a strip's menu; anything else only when not locked.
         on_menu_pick => |ui, id| if ui.menu_takes_from_ai(&id) || !ui.is_locked() { ui.menu_pick(&id) };
         // Help is only words: it opens on the lock screen too, at the page about it.
@@ -1268,6 +1276,7 @@ fn wire(a: Api<'_>, win: u32) {
         on_ai_connect => |ui, id, on| ui.ai_connect(&id, on);
         on_ai_copy => |ui| ui.ai_copy();
         on_grant_add => |ui, s, m, p| ui.grant_add(s, m, p);
+        on_grant_add_capped => |ui, s, m, p, cap| ui.grant_add_capped(s, m, p, cap);
         on_approve_always => |ui, id| ui.approve_always(id);
         on_standing_remove => |ui, id| ui.standing_remove(&id);
         on_web_toggle => |ui, on| ui.web_toggle(on);
@@ -1298,6 +1307,12 @@ fn wire(a: Api<'_>, win: u32) {
         on_prompt_chose_other => |ui| ui.prompt_other();
         on_share_pick => |ui, i| ui.share_pick(i);
         on_share_done => |ui, yes| ui.share_done(yes);
+        on_ai_pick_profile => |ui, id| ui.ai_pick_profile(&id);
+        on_ai_pick_handling => |ui, id| ui.ai_pick_handling(&id);
+        on_ai_full_done => |ui, yes| ui.ai_full_done(yes);
+        on_raise_ask => |ui| ui.raise_ask(None);
+        on_raise_pick => |ui, what, i| ui.raise_pick(&what, i);
+        on_raise_done => |ui, yes| ui.raise_done(yes);
         on_approve_at => |ui, id, place, remember| ui.approve_at(id, &place, remember);
         on_shortcut_search => |ui, _t| ui.show_shortcuts();
         on_shortcut_record => |ui, id| ui.shortcut_record(&id);

@@ -2272,6 +2272,8 @@ impl Ui {
             || a.get_picker_open()
             || a.get_import_step() > 0
             || a.get_share_open()
+            || a.get_raise_open()
+            || a.get_ai_full_open()
         {
             return true;
         }

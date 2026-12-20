@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // What the window shows, and what it asks for. It decides nothing itself.
+import { AiWords } from "ai-words.slint";
 
 // state: its sessions' dot, as a tab's (-1 none, 0 connecting, 1 ready, 2 retrying, 3 ended).
 // reach: whether it answers (0 unknown, 1 online, 2 offline); reach-note says the last check and when.
@@ -16,8 +17,19 @@ export struct TabRow { id: string, title: string, icon: string, state: int, acti
 // view: it only shows what the program's commands print. profile: 0 none was chosen, 1 assisted, 2
 // semi-autonomous, 3 fully autonomous. state: 1 working, 2 waiting for the person, 3 paused, 4 idle. detail: the
 // time and the changes it has left. paused: the program is paused, so it can be let go on. kept: someone just typed
-// here, and nothing of it went anywhere; kept-text says who has the terminal.
-export struct AiBarData { on: bool, program: string, view: bool, profile: int, profile-text: string, state: int, state-text: string, detail: string, paused: bool, kept: bool, kept-text: string }
+// here, and nothing of it went anywhere; kept-text says who has the terminal. more: its menu has something the
+// strip's own buttons don't (raising the program's profile for a while, or ending a raised one).
+export struct AiBarData { on: bool, program: string, view: bool, profile: int, profile-text: string, state: int, state-text: string, detail: string, paused: bool, kept: bool, kept-text: string, more: bool }
+// A choice shown as a card (ADR 0021 R12, R14): one of the three profiles, or one of the ways AI programs work.
+// tone: 0 none, 1 assisted, 2 semi-autonomous, 3 fully autonomous. current: the one that counts now. off: it
+// can't be chosen, and why says so in a line. tag: a word beside its name, such as that it is recommended.
+export struct AiCard { id: string, title: string, note: string, icon: string, tone: int, current: bool, off: bool, why: string, tag: string }
+// A line of what AI programs are doing right now. kind: 0 a call under way, 1 a paused program, 2 how far a
+// program has gone on its own, 3 a raised profile, 4 a terminal a program holds. act: what its button does
+// ("show", "resume", "end", "take-over"; empty: it has none), about id; action: the button's words, and name the
+// same with what it is about. show: the terminal the line itself brings forward (empty: none). level: how much
+// of what it may do on its own is used, from 0 to 1; below 0 when there is no such limit.
+export struct AiNowRow { kind: int, id: string, title: string, detail: string, icon: string, act: string, action: string, name: string, show: string, level: float }
 // What sharing a terminal with an AI program would mean, for the person to confirm. programs: those that can be
 // chosen, when there is more than one. problem: why it can't be shared, instead of the button.
 export struct ShareData { session: string, program: string, programs: [string], index: int, terminal: string, host: string, profile: string, sees: string, does: string, problem: string }
@@ -66,6 +78,10 @@ export struct ScriptRow { id: string, title: string, detail: string, head: bool,
 export struct ScriptField { kind: int, name: string, label: string, note: string, text: string, on: bool, options: [string], index: int, picked: [bool], problem: string, strong: bool }
 export struct KeyRow { id: string, title: string, detail: string, public: string }
 export struct PlainRow { id: string, title: string, detail: string, on: bool, icon: string }
+// Raising a profile for a while (ADR 0021 R12): for which program on which host (fixed: asked from a terminal,
+// so both are given), the profile now, the profiles and lengths to choose from, what would change, when it ends,
+// and why it can't be done, instead of the button.
+export struct RaiseData { fixed: bool, program: string, host: string, programs: [string], program-at: int, hosts: [string], host-at: int, now: string, levels: [string], level: int, minutes: [string], minute: int, lines: [PlainRow], ends: string, problem: string }
 // An AI program on this computer. busy: connecting or disconnecting right now.
 // lasting: what it is busy with can't be taken back (disconnecting a program policy leaves out).
 export struct AssistantRow { id: string, title: string, detail: string, on: bool, busy: bool, lasting: bool }
@@ -87,8 +103,12 @@ export struct SettingNavRow { heading: bool, label: string, page: int }
 export struct ShortcutRow { id: string, heading: bool, title: string, detail: string, keys: string, state: string, changed: bool, managed: bool }
 // A policy value as About → Policies lists it (ADR 0004 M8).
 export struct PolicyRow { key: string, value: string, source: string, status: string, ok: bool }
-export struct SettingRow { key: string, title: string, note: string, kind: int, folder: bool, on: bool, text: string, options: [string], picked: [bool], colors: [color], index: int, locked: bool, idle: bool, from: string, action: string, free-action: bool, advice: string, advised: bool }
+export struct SettingRow { key: string, title: string, note: string, kind: int, folder: bool, on: bool, text: string, options: [string], picked: [bool], colors: [color], index: int, locked: bool, idle: bool, from: string, action: string, free-action: bool, advice: string, advised: bool, inset: bool }
 // kind: 0 switch, 1 number, 2 text, 3 choice, 4 list, 5 a button only, 6 any of a few (picked says which), 7 a colour (colors beside options, the first the theme's own; index -1 is one typed; only the organisation's when locked). folder: text or a list of folders on this computer, with a button to choose one. action: the words of a button beside a switch, if it has one.
+// On Settings › AI access also: 8 the heading of a part of the page (note: a line under it), 9 a choice shown as
+// cards (by its key: the profiles or the ways of working; note: lines under them), 10 a part that opens and closes
+// (on: open; note: what it comes to; action: its button's words), 11 words only (title and note; locked: with a lock).
+// inset: it belongs to the part that opens above it.
 // idle: greyed because another setting makes it mean nothing (the PIN's hours while it never expires); not the organisation's.
 // free-action: locked fixes only the switch; the button and the note stay the person's (a manager the organisation turned on).
 // advice: what the organisation recommends for it, or that the system asks for it, in words; advised: the person chose otherwise, and can go back to it.
@@ -375,6 +395,14 @@ export global Api {
     in property <ShareData> share;
     callback share-pick(int);
     callback share-done(bool);
+    // Raising a profile for a while: asked first, with what would change. raise-ask: from the AI access page, where
+    // the program and the host are chosen in the question. raise-pick: another "program", "host", "level" or
+    // "minutes" was chosen there, by its place.
+    in-out property <bool> raise-open;
+    in property <RaiseData> raise;
+    callback raise-ask();
+    callback raise-pick(string, int);
+    callback raise-done(bool);
     callback toggle-record();
     callback toggle-macro();
     in property <bool> macro-on;
@@ -785,6 +813,24 @@ export global Api {
     // Yes to a question that asks where the call should work: the question, the place's id, and whether to keep
     // the answer for that program on that host.
     callback approve-at(int, string, bool);
+    // A rule with a profile of its own: 0 none, 1 assisted at most, 2 semi-autonomous at most.
+    callback grant-add-capped(int, int, int, int);
+    // What AI programs are doing right now, and what a line's button does about it (what, about which).
+    in property <[AiNowRow]> ai-now;
+    callback ai-now-do(string, string);
+    // Raising a profile from the page: 0 not offered (the organisation doesn't allow it), 1 offered, 2 not right
+    // now, and ai-raise-why says why.
+    in property <int> ai-raise-state;
+    in property <string> ai-raise-why;
+    // Settings › AI access: the profiles and the ways AI programs work, as cards.
+    in property <[AiCard]> ai-profiles;
+    in property <[AiCard]> ai-handlings;
+    callback ai-pick-profile(string);
+    callback ai-pick-handling(string);
+    // Asked before Fully autonomous is chosen: what would then go ahead without asking, line by line.
+    in-out property <bool> ai-full-open;
+    in property <[PlainRow]> ai-full-lines;
+    callback ai-full-done(bool);
 
     // workspaces
     in property <[PlainRow]> workspaces;
@@ -949,7 +995,7 @@ export global Api {
         || self.reservations-open || self.ai-add-open || self.picker-open || self.recording != "" || self.asking
         || self.menu-open || self.sheet-open || self.forward-open || self.snippet-open || self.run-review-open
         || self.macro-open || self.key-making || self.identity-adding || self.edit-conflict.open
-        || self.script-form-open || self.share-open;
+        || self.script-form-open || self.share-open || self.raise-open || self.ai-full-open;
     // The Keys page's own two dialogs: a new key, a new sign-in.
     in-out property <bool> key-making;
     in-out property <bool> identity-adding;
@@ -1965,6 +2011,7 @@ export global Words {
         if (id == "place-dedicated-terminal") { return @tr("Open a terminal for it"); }
         if (id == "place-shared") { return @tr("Use “{}”", a); }
         if (id == "update-installed") { return @tr("Shellglow {} is installed. It opens as the new version the next time you start it.", a); }
-        return id;
+        // What is said about how much AI programs do on their own has a file of its own.
+        return AiWords.say(id, a, b);
     }
 }

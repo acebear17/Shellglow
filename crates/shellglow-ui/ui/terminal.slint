@@ -137,7 +137,7 @@ component Pane inherits Rectangle {
     }
     // The pane in front takes the keyboard when it comes forward, or when what covered it is gone. Never while
     // something else is open, and never from a field the person is typing in.
-    property <bool> wanted: root.data.active && Api.page == "terminal" && !Api.locked && !Api.palette-open && !Api.find-open && !Api.prompt-open && !Api.paste-open && !Api.picker-open && Api.import-step == 0 && !Api.update-open && !Api.passbolt-open && !Api.bitwarden-open && !Api.reservations-open && !Api.ai-add-open && !Api.asking && !Api.menu-open && !Api.sheet-open && !Api.share-open && Api.suggestions.length == 0;
+    property <bool> wanted: root.data.active && Api.page == "terminal" && !Api.locked && !Api.palette-open && !Api.find-open && !Api.prompt-open && !Api.paste-open && !Api.picker-open && Api.import-step == 0 && !Api.update-open && !Api.passbolt-open && !Api.bitwarden-open && !Api.reservations-open && !Api.ai-add-open && !Api.asking && !Api.menu-open && !Api.sheet-open && !Api.share-open && !Api.raise-open && !Api.ai-full-open && Api.suggestions.length == 0;
     property <bool> due: true;
     changed wanted => { self.due = true; }
     Timer { interval: 60ms; running: root.due && root.wanted; triggered => { root.due = false; screen.focus(); } }
@@ -299,7 +299,8 @@ component Pane inherits Rectangle {
                 alignment: center;
                 Button { height: 24px * Theme.scale; quiet: true; danger: true; icon: Icons.stop; text: @tr("Stop"); name: Words.say("ai-stop-named", root.data.ai.program, ""); clicked => { Api.ai-do(root.data.id, "stop"); } }
             }
-            if root.narrow : VerticalLayout {
+            // Everything the strip does, in a menu: when its buttons don't fit, and when there is more than they say.
+            if root.narrow || root.data.ai.more : VerticalLayout {
                 alignment: center;
                 IconButton {
                     size: 24px * Theme.scale;

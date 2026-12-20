@@ -1,0 +1,336 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// How much AI programs do on their own, and where they work (ADR 0021 R12 to R15): the cards that choose a
+// profile or a way of working, a part of a page that opens and closes, a few choices side by side, what is going
+// on right now, and the two questions asked before a profile goes up.
+import { Theme } from "theme.slint";
+import { Api, Words, AiCard, AiNowRow, PlainRow } from "api.slint";
+import { Icons } from "icons.slint";
+import { Button, Choice, Label, Icon, Dialog, Hit, Line, Roving } from "widgets.slint";
+
+// The marks used here, by name, and the tint of each profile.
+global Marks {
+    pure public function of(n: string) -> image {
+        n == "eye" ? Icons.eye : n == "robot" ? Icons.robot : n == "server" ? Icons.server : n == "terminal" ? Icons.terminal
+        : n == "help" ? Icons.help : n == "play" ? Icons.play : n == "pause" ? Icons.pause : n == "check" ? Icons.check
+        : n == "close" ? Icons.close : n == "up" ? Icons.up : Icons.ai
+    }
+    pure public function tint(tone: int) -> color {
+        tone == 1 ? Theme.profile-assisted : tone == 2 ? Theme.profile-semi : tone == 3 ? Theme.profile-full : Theme.accent
+    }
+}
+
+// A choice shown as a card: its mark, its name and what it means; a tick and a word when it is the one that
+// counts; a lock, a word and the reason when it can't be chosen. Its tint is never the only thing that says so.
+export component OptionCard inherits Hit {
+    in property <AiCard> card;
+    property <color> ink: Marks.tint(card.tone);
+    name: card.title;
+    description: (card.current ? @tr("Current") + ". " : "") + (card.off ? @tr("Not available") + ". " : "") + (card.tag != "" ? card.tag + ". " : "") + card.note + (card.why != "" ? " " + card.why : "");
+    checkable: true;
+    checked: card.current;
+    enabled: !card.off;
+    accessible-role: radio-button;
+    min-height: body.min-height;
+    preferred-height: body.preferred-height;
+    border-radius: Theme.r2;
+    background: card.current ? root.ink.with-alpha(0.14) : root.down ? Theme.press : root.hot ? Theme.hover : Theme.panel;
+    border-width: card.current ? Theme.edge-strong : Theme.edge;
+    border-color: card.current ? root.ink : Theme.line;
+    body := VerticalLayout {
+        padding: Theme.s3;
+        spacing: Theme.s-snug;
+        alignment: start;
+        HorizontalLayout {
+            spacing: Theme.s2;
+            VerticalLayout {
+                alignment: start;
+                Rectangle {
+                    width: Theme.h2;
+                    height: Theme.h2;
+                    border-radius: Theme.r1;
+                    background: root.ink.with-alpha(0.18);
+                    Icon { source: Marks.of(root.card.icon); tone: root.card.off ? Theme.faint : root.ink; size: 17px * Theme.scale; accessible-role: none; }
+                }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                spacing: Theme.s-hair;
+                Label { text: root.card.title; font-weight: 600; wrap: word-wrap; color: root.card.off ? Theme.soft : Theme.text; accessible-role: none; }
+                if root.card.current : HorizontalLayout {
+                    alignment: start;
+                    spacing: Theme.s1;
+                    VerticalLayout { alignment: center; Icon { source: Icons.check; tone: root.ink; size: 13px * Theme.scale; accessible-role: none; } }
+                    Label { text: @tr("Current"); font-size: Theme.t-small; font-weight: 600; color: root.ink; accessible-role: none; }
+                }
+                if root.card.off : HorizontalLayout {
+                    alignment: start;
+                    spacing: Theme.s1;
+                    VerticalLayout { alignment: center; Icon { source: Icons.lock; tone: Theme.warn; size: 13px * Theme.scale; accessible-role: none; } }
+                    Label { text: @tr("Not available"); font-size: Theme.t-small; font-weight: 600; color: Theme.warn; accessible-role: none; }
+                }
+                if root.card.tag != "" && !root.card.off : Label { text: root.card.tag; font-size: Theme.t-small; color: Theme.soft; wrap: word-wrap; accessible-role: none; }
+            }
+        }
+        Label { text: root.card.note; font-size: Theme.t-small; color: Theme.soft; wrap: word-wrap; vertical-alignment: top; accessible-role: none; }
+        if root.card.why != "" : Label { text: root.card.why; font-size: Theme.t-small; color: Theme.warn; wrap: word-wrap; vertical-alignment: top; accessible-role: none; }
+    }
+}
+
+// A few such cards, of which one counts: side by side, or one under the other when there is no room. Tab goes
+// from card to card, and so do the arrows.
+export component CardGroup inherits Rectangle {
+    in property <[AiCard]> cards;
+    in property <string> name;
+    callback picked(string);
+    // No room side by side: said by the page, which knows how wide it is.
+    in property <bool> stacked;
+    // The card the arrows last went to, and a count that moves on each time they do.
+    property <int> go: -1;
+    property <int> turn;
+    function move(key: string, from: int) -> bool {
+        root.go = Roving.to(key, from, root.cards.length, root.stacked ? 1 : root.cards.length, 1);
+        if (root.go < 0 || root.go == from) { return false; }
+        root.turn += 1;
+        true
+    }
+    accessible-role: groupbox;
+    accessible-label: name;
+    min-height: inner.min-height;
+    preferred-height: inner.preferred-height;
+    inner := VerticalLayout {
+        if !root.stacked : HorizontalLayout {
+            spacing: Theme.s2;
+            for c[i] in root.cards : OptionCard {
+                horizontal-stretch: 1;
+                min-width: 0px;
+                preferred-width: 0px;
+                card: c;
+                property <int> turn: root.turn;
+                changed turn => { if (root.go == i) { self.take-focus(); } }
+                key(e) => { root.move(e.text, i) }
+                clicked => { root.picked(c.id); }
+            }
+        }
+        if root.stacked : VerticalLayout {
+            spacing: Theme.s2;
+            for c[i] in root.cards : OptionCard {
+                card: c;
+                property <int> turn: root.turn;
+                changed turn => { if (root.go == i) { self.take-focus(); } }
+                key(e) => { root.move(e.text, i) }
+                clicked => { root.picked(c.id); }
+            }
+        }
+    }
+}
+
+// A part of a page that opens and closes: what it is, what it comes to in a line, and a word for what pressing
+// it does. A screen reader hears whether it is open.
+export component Disclosure inherits Hit {
+    in property <string> title;
+    in property <string> summary;
+    in property <string> action;
+    in property <bool> open;
+    name: title;
+    description: summary;
+    accessible-expandable: true;
+    accessible-expanded: open;
+    accessible-action-expand => { root.clicked(); }
+    min-height: max(56px * Theme.scale, body.min-height);
+    preferred-height: max(56px * Theme.scale, body.preferred-height);
+    border-radius: Theme.r2;
+    background: root.down ? Theme.press : root.hot ? Theme.hover : Theme.panel;
+    border-width: Theme.edge;
+    border-color: Theme.line;
+    body := HorizontalLayout {
+        padding-left: Theme.s4;
+        padding-right: Theme.s3;
+        padding-top: Theme.s2;
+        padding-bottom: Theme.s2;
+        spacing: Theme.s3;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: Theme.s-hair;
+            Label { text: root.title; font-weight: 500; wrap: word-wrap; accessible-role: none; }
+            if root.summary != "" : Label { text: root.summary; font-size: Theme.t-small; color: Theme.soft; wrap: word-wrap; accessible-role: none; }
+        }
+        VerticalLayout { alignment: center; Label { text: root.action; font-weight: 500; color: Theme.accent; accessible-role: none; } }
+        VerticalLayout { alignment: center; Icon { source: root.open ? Icons.chevron : Icons.right; tone: Theme.soft; size: 14px * Theme.scale; accessible-role: none; } }
+    }
+}
+
+// A few choices side by side, one of them chosen: ticked as well as lit. Tab goes from one to the next, and so
+// do the arrows.
+export component Segmented inherits Rectangle {
+    in property <[string]> options;
+    in property <int> index;
+    in property <string> name;
+    callback picked(int);
+    property <int> go: -1;
+    property <int> turn;
+    function move(key: string, from: int) -> bool {
+        root.go = Roving.to(key, from, root.options.length, root.options.length, 1);
+        if (root.go < 0 || root.go == from) { return false; }
+        root.turn += 1;
+        true
+    }
+    height: Theme.control;
+    accessible-role: groupbox;
+    accessible-label: name;
+    border-radius: Theme.r1;
+    background: Theme.raised;
+    border-width: Theme.edge;
+    border-color: Theme.line;
+    HorizontalLayout {
+        padding: Theme.s-hair;
+        spacing: Theme.s-hair;
+        for o[i] in root.options : part := Hit {
+            property <bool> on: i == root.index;
+            property <int> turn: root.turn;
+            changed turn => { if (root.go == i) { self.take-focus(); } }
+            horizontal-stretch: 1;
+            name: root.name + ": " + o;
+            checkable: true;
+            checked: self.on;
+            accessible-role: radio-button;
+            border-radius: Theme.r0;
+            background: self.on ? Theme.tint : self.down ? Theme.press : self.hot ? Theme.hover : transparent;
+            border-width: self.on ? Theme.edge : 0px;
+            border-color: Theme.accent;
+            key(e) => { root.move(e.text, i) }
+            clicked => { root.picked(i); }
+            HorizontalLayout {
+                alignment: center;
+                spacing: Theme.s1;
+                padding-left: Theme.s2;
+                padding-right: Theme.s2;
+                if part.on : VerticalLayout { alignment: center; Icon { source: Icons.check; tone: Theme.accent; size: Theme.t-small; accessible-role: none; } }
+                Label { text: o; font-size: Theme.t-small; font-weight: part.on ? 600 : 400; color: part.on ? Theme.accent : Theme.text; accessible-role: none; }
+            }
+        }
+    }
+}
+
+// What something comes to, line by line: a mark, a heading, and what it is about.
+export component Outline inherits VerticalLayout {
+    in property <[PlainRow]> lines;
+    spacing: Theme.s2;
+    for l in root.lines : HorizontalLayout {
+        spacing: Theme.s2;
+        VerticalLayout { alignment: start; padding-top: Theme.s-hair; Icon { source: Marks.of(l.icon); tone: Theme.soft; size: 14px * Theme.scale; accessible-role: none; } }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: Theme.s-hair;
+            Label { text: l.title; font-size: Theme.t-small; font-weight: 600; wrap: word-wrap; }
+            if l.detail != "" : Label { text: l.detail; font-size: Theme.t-small; color: Theme.soft; wrap: word-wrap; }
+        }
+    }
+}
+
+// What AI programs are doing right now, a line for each thing: a call, a paused program, how far one has gone
+// on its own, a raised profile, a terminal one holds. Each says how it stands in words, and has the one button
+// that does something about it. A line with a terminal behind it brings that terminal forward.
+export component NowList inherits VerticalLayout {
+    padding: Theme.s2;
+    spacing: Theme.s1;
+    alignment: start;
+    if Api.ai-now.length == 0 : HorizontalLayout { padding-left: Theme.s2; Label { height: Theme.h3; text: @tr("Nothing is running."); color: Theme.soft; } }
+    for n in Api.ai-now : row := Line {
+        property <length> side: n.act != "" ? 130px * Theme.scale : 0px;
+        plain: n.show == "";
+        icon: Marks.of(n.icon);
+        icon-tone: n.kind == 1 ? Theme.warn : Theme.accent;
+        title: n.title;
+        detail: n.detail;
+        room: self.side;
+        clicked => { Api.ai-now-do("show", n.show); }
+        // How much of what it may do on its own is used: a bar under the words that say the same.
+        if n.level >= 0 : Rectangle {
+            x: 54px * Theme.scale;
+            y: parent.height - Theme.s-snug;
+            width: max(0px, parent.width - self.x - Theme.s-wide - row.side);
+            height: Theme.edge-strong;
+            border-radius: Theme.edge;
+            background: Theme.line;
+            accessible-role: none;
+            Rectangle {
+                x: 0;
+                width: parent.width * min(1, max(0, n.level));
+                border-radius: Theme.edge;
+                background: n.level >= 1 ? Theme.warn : Theme.accent;
+            }
+        }
+        if n.act != "" : Button {
+            x: parent.width - self.width - Theme.s2;
+            y: (parent.height - self.height) / 2;
+            width: 116px * Theme.scale;
+            text: n.action;
+            name: n.name;
+            clicked => { Api.ai-now-do(n.act, n.id); }
+        }
+    }
+}
+
+// Asked before Fully autonomous is chosen: what would then go ahead without asking, what would still be asked
+// about, what stays refused, and the limits. Enter doesn't choose it: only its button does.
+export component FullQuestion inherits Dialog {
+    up: Api.ai-full-open;
+    visible: !Api.locked;
+    title: @tr("Let AI programs act on their own?");
+    card-width: 500px * Theme.scale;
+    hold: true;
+    dismissed => { Api.ai-full-done(false); }
+    Label { text: Words.say("ai-profile-full", "", ""); wrap: word-wrap; }
+    Label { text: @tr("For every AI program on every host, as your rules stand:"); color: Theme.soft; wrap: word-wrap; }
+    Outline { lines: Api.ai-full-lines; }
+    Label { text: @tr("Every call is still checked against your rules, and a rule for a host or a program can hold it lower. “Stop everything now” on the AI access page stops all of it."); color: Theme.soft; wrap: word-wrap; }
+    HorizontalLayout {
+        alignment: end;
+        spacing: Theme.s2;
+        Button { text: @tr("Cancel"); clicked => { Api.ai-full-done(false); } }
+        Button { danger: true; text: @tr("Choose Fully autonomous"); clicked => { Api.ai-full-done(true); } }
+    }
+}
+
+// Asked before a profile is raised for a while: for which program on which host, to which profile, for how
+// long, what that changes and when it ends. Enter doesn't raise it: only its button does.
+export component RaiseQuestion inherits Dialog {
+    property <bool> choose-program: !Api.raise.fixed && Api.raise.programs.length > 1;
+    property <bool> choose-host: !Api.raise.fixed && Api.raise.hosts.length > 1;
+    up: Api.raise-open;
+    visible: !Api.locked;
+    title: @tr("Raise a profile for a while?");
+    card-width: 500px * Theme.scale;
+    hold: true;
+    dismissed => { Api.raise-done(false); }
+    if root.choose-program : Choice { label: @tr("AI program"); options: Api.raise.programs; index: Api.raise.program-at; picked(i) => { Api.raise-pick("program", i); } }
+    if !root.choose-program : Label { text: @tr("AI program: {}", Api.raise.program); font-weight: 600; wrap: word-wrap; }
+    if root.choose-host : Choice { label: @tr("Host"); options: Api.raise.hosts; index: Api.raise.host-at; picked(i) => { Api.raise-pick("host", i); } }
+    if !root.choose-host : Label { text: @tr("Host: {}", Api.raise.host); wrap: word-wrap; }
+    if Api.raise.now != "" : Label { text: @tr("Profile now: {}", Api.raise.now); wrap: word-wrap; }
+    if Api.raise.levels.length > 0 : VerticalLayout {
+        spacing: Theme.s1;
+        Label { text: @tr("Raise to"); font-size: Theme.t-small; color: Theme.soft; accessible-role: none; }
+        Segmented { name: @tr("Raise to"); options: Api.raise.levels; index: Api.raise.level; picked(i) => { Api.raise-pick("level", i); } }
+    }
+    if Api.raise.levels.length > 0 : VerticalLayout {
+        spacing: Theme.s1;
+        Label { text: @tr("For how long"); font-size: Theme.t-small; color: Theme.soft; accessible-role: none; }
+        Segmented { name: @tr("For how long"); options: Api.raise.minutes; index: Api.raise.minute; picked(i) => { Api.raise-pick("minutes", i); } }
+    }
+    if Api.raise.lines.length > 0 : Outline { lines: Api.raise.lines; }
+    if Api.raise.ends != "" : Label { text: Api.raise.ends; color: Theme.soft; wrap: word-wrap; }
+    if Api.raise.problem != "" : HorizontalLayout {
+        spacing: Theme.s2;
+        VerticalLayout { alignment: start; Icon { source: Icons.warn; tone: Theme.warn; size: 16px * Theme.scale; accessible-role: none; } }
+        Label { horizontal-stretch: 1; text: Api.raise.problem; wrap: word-wrap; }
+    }
+    HorizontalLayout {
+        alignment: end;
+        spacing: Theme.s2;
+        Button { text: @tr("Cancel"); clicked => { Api.raise-done(false); } }
+        if Api.raise.problem == "" && Api.raise.levels.length > 0 : Button { primary: true; text: @tr("Raise"); clicked => { Api.raise-done(true); } }
+    }
+}

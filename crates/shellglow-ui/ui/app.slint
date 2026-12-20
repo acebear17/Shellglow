@@ -9,6 +9,7 @@ import { HostsPage, HostSheet } from "hosts.slint";
 import { TerminalPage } from "terminal.slint";
 import { FilesPage, Side } from "files.slint";
 import { ForwardsPage, SnippetsPage, ScriptsPage, ScriptForm, KeysPage, LogsPage, ToolsPage, ServersPage, AiPage, AskBanner, SettingsPage } from "pages.slint";
+import { FullQuestion, RaiseQuestion } from "ai.slint";
 import { ScriptWords } from "script-words.slint";
 export { ScriptWords }
 
@@ -381,6 +382,11 @@ component Overlays inherits Rectangle {
             if Api.share.problem == "" : Button { primary: true; text: @tr("Share"); clicked => { Api.share-done(true); } }
         }
     }
+
+    // Before AI programs are let act on their own, and before a profile is raised for a while: what that
+    // changes, and a button that says what it does.
+    if Api.ai-full-open : FullQuestion { }
+    if Api.raise-open : RaiseQuestion { }
 
     if Api.edit-conflict.open : Dialog {
         up: Api.edit-conflict.open;
