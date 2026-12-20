@@ -111,8 +111,7 @@ Download from the [latest release][releases]. `x64` and `x86_64` are Intel/AMD. 
 
 | System | File | How |
 | --- | --- | --- |
-| Windows, just you | `Shellglow-<version>-<arch>-user.msi` | Run without administrator rights |
-| Windows, everyone | `Shellglow-<version>-<arch>.msi` | Run as an administrator |
+| Windows | `Shellglow-<version>-<arch>.msi` | Run it, then choose just you or everyone ([more](docs/install/windows.md)) |
 | Windows, no install | `Shellglow-<version>-windows-<arch>.zip` | Unzip and run `shellglow.exe` |
 | Debian, Ubuntu | the `.deb` | `sudo apt install ./<file>.deb` |
 | Fedora, RHEL | the `.rpm` | `sudo dnf install ./<file>.rpm` |
@@ -123,7 +122,7 @@ Download from the [latest release][releases]. `x64` and `x86_64` are Intel/AMD. 
 
 The Flatpak's local terminals open your computer's own shell, outside the sandbox. Installing it fetches the Freedesktop runtime from Flathub.
 
-Windows installers are unsigned, so SmartScreen may warn you. Verify the download before running the installer.
+The Windows installer is unsigned, so SmartScreen may warn you. Verify the download before running the installer.
 
 The Mac app has no Apple Developer ID and isn't notarized, so the first time you open it you allow it once in **System Settings > Privacy & Security** with **Open Anyway**. [Installing on a Mac](docs/install/macos.md) has the steps, what the keychain asks after each update, and what isn't on macOS yet.
 

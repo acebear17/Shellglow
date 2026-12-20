@@ -15,89 +15,11 @@ env:
   # update those with it (https://static.rust-lang.org/rustup/archive/<version>/<target>/rustup-init.sha256).
   RUSTUP_VERSION: "1.29.3"
 jobs:
-  # Installers for everyone and for one person, a portable zip, and the software bill of materials, on Intel/AMD
-  # and on ARM. Each installer is installed silently, started and uninstalled on the build machine.
+  # The installer, which installs for one person or for everyone, and a portable zip, on Intel/AMD and on ARM:
+  # installed, upgraded, repaired and removed every way a release supports (windows.yml).
   windows:
-    strategy:
-      matrix:
-        include:
-          - { runner: windows-latest, arch: x64 }
-          - { runner: windows-11-arm, arch: arm64 }
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 90 # a slow machine needs 55 for the tests and the program alone
-    defaults: { run: { shell: pwsh } }
-    env:
-      VERSION: ${{ inputs.version }}
-      ARCH: ${{ matrix.arch }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with: { dotnet-version: "8.0.x" }
-      # rustup installs the Rust that rust-toolchain.toml pins; the ARM image may not have rustup itself.
-      - name: Rust
-        run: |
-          if (-not (Get-Command rustup -ErrorAction SilentlyContinue)) {
-            $target = if ($env:ARCH -eq 'arm64') { 'aarch64-pc-windows-msvc' } else { 'x86_64-pc-windows-msvc' }
-            $expected = @{
-              'aarch64-pc-windows-msvc' = '407e0d72f81d26a01f9d032b8317908cbb2917ba22765474b682b41390792ad9'
-              'x86_64-pc-windows-msvc' = '38027d51d69a5d05493627a0634dbea52d6cd793c8f072d2373d3f4163eec7db'
-            }[$target]
-            Invoke-WebRequest "https://static.rust-lang.org/rustup/archive/$env:RUSTUP_VERSION/$target/rustup-init.exe" -OutFile "$env:RUNNER_TEMP\rustup-init.exe"
-            $sha = (Get-FileHash -Algorithm SHA256 "$env:RUNNER_TEMP\rustup-init.exe").Hash
-            if ($sha -ne $expected) { throw "unexpected rustup-init $sha" }
-            & "$env:RUNNER_TEMP\rustup-init.exe" -y --default-toolchain none --profile minimal
-            if ($LASTEXITCODE -ne 0) { throw 'rustup-init failed' }
-            "$env:USERPROFILE\.cargo\bin" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
-          }
-      # ring is built with Clang on Windows on ARM; LLVM's own installer, checked against its SHA-256.
-      - name: Clang
-        if: matrix.arch == 'arm64'
-        run: |
-          if (-not (Get-Command clang -ErrorAction SilentlyContinue)) {
-            $msi = "$env:RUNNER_TEMP\llvm.msi"
-            Invoke-WebRequest 'https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.7/LLVM-23.1.7-woa64.msi' -OutFile $msi
-            $sha = (Get-FileHash -Algorithm SHA256 $msi).Hash
-            if ($sha -ne '27BC304F1E9244C48C057F97170A7414E6B620BD5D7B9CDCFB137836D554F325') { throw "unexpected LLVM installer $sha" }
-            $p = Start-Process msiexec.exe -ArgumentList @('/i', "`"$msi`"", '/qn') -Wait -PassThru
-            if ($p.ExitCode -ne 0) { throw "LLVM install ended with $($p.ExitCode)" }
-            "$env:ProgramFiles\LLVM\bin" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
-          }
-      # Tests launch Git's POSIX utilities on Windows, just as the regular CI job does. The program and its own
-      # tests are each built alone first: compiled side by side, the window's crate may not fit in the
-      # machine's memory (see ci.yml).
-      - run: cargo test --locked --workspace --test i18n --no-run
-        shell: bash
-      - run: cargo test --locked --workspace --bin shellglow --no-run
-        shell: bash
-      - run: cargo test --locked --workspace
-        shell: bash
-      - run: cargo build --locked --release
-      - run: dotnet tool restore
-        working-directory: packaging/windows
-      - run: ./packaging/windows/build.ps1 -Arch $env:ARCH
-      # Takes a minute or two. An installer that waits for something would otherwise use up the job's time, and a job
-      # that runs out of time leaves no log.
-      - run: ./packaging/windows/check.ps1 -Version $env:VERSION -Arch $env:ARCH
-        timeout-minutes: 15
-      - name: What the installers were doing
-        if: failure()
-        run: |
-          Get-Process msiexec, shellglow -ErrorAction SilentlyContinue | Format-Table Name, Id, StartTime, MainWindowTitle
-          Get-ChildItem "$env:RUNNER_TEMP\*.log" | ForEach-Object { "== $($_.Name)"; Get-Content -Tail 40 -LiteralPath $_.FullName }
-      - name: Software bill of materials
-        run: |
-          cargo install --locked cargo-cyclonedx@0.5.10
-          cargo cyclonedx --format json
-          Get-ChildItem crates/*/*.cdx.json | ForEach-Object { Copy-Item $_ "dist/windows-$env:ARCH-$($_.Name)" }
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: "windows-${{ matrix.arch }}"
-          path: |
-            dist/*.msi
-            dist/*.zip
-            dist/*.cdx.json
-            dist/shellglow.admx
-            dist/en-US/*.adml
+    uses: ./.github/workflows/windows.yml
+    with: { version: "${{ inputs.version }}" }
   # The winget manifests list both architectures' installers, with their real SHA-256; sending them to
   # winget-pkgs is the maintainer's step.
   winget:

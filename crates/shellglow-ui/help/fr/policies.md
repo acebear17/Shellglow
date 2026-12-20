@@ -65,9 +65,9 @@ Shellglow est fourni avec un modèle d'administration, **shellglow.admx** avec s
 
 #### Valeurs par défaut du programme d'installation
 
-Le programme d'installation pour tous les utilisateurs de l'ordinateur accepte trois propriétés, SHELLGLOW_UPDATES_CHECK, SHELLGLOW_AI_ACCESS et SHELLGLOW_LANGUAGE, et les écrit comme stratégie recommandée pour l'ordinateur : chacun peut toujours choisir autrement. Le programme d'installation pour une seule personne les ignore, car un compte ordinaire ne peut pas écrire de stratégies : définissez-les plutôt par Stratégie de groupe.
+Quand le programme d'installation Windows installe pour tous les utilisateurs de l'ordinateur, il accepte trois propriétés, SHELLGLOW_UPDATES_CHECK, SHELLGLOW_AI_ACCESS et SHELLGLOW_LANGUAGE, et les écrit comme stratégie recommandée pour l'ordinateur : chacun peut toujours choisir autrement. Quand il installe pour une seule personne, il les ignore, car un compte ordinaire ne peut pas écrire de stratégies : définissez-les plutôt par Stratégie de groupe. Une installation silencieuse est pour une seule personne, sauf si la ligne de commande contient ALLUSERS=1.
 
-@index: registre Windows; ADMX; ADML; stratégie de groupe; Group Policy; Intune; HKEY_LOCAL_MACHINE; propriétés MSI
+@index: registre Windows; ADMX; ADML; stratégie de groupe; Group Policy; Intune; HKEY_LOCAL_MACHINE; propriétés MSI; ALLUSERS
 
 ## Sous Linux et macOS {#policies-linux}
 
