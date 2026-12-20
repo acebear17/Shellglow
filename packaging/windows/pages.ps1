@@ -123,7 +123,6 @@ function Assert-Page([string] $On, [string[]] $Words, [int] $Seconds = 60) {
 $scopePage = 'Who should use Shellglow'
 $me = 'Install just for me'
 $everyone = 'Install for everyone'
-$words = @{ user = $me; machine = $everyone }
 # The scope page shows `Chosen` as chosen; `Open`: either can still be chosen.
 function Assert-Scope([string] $Chosen, [bool] $Open) {
     Assert-Page $scopePage @($me, $everyone, 'Administrator privileges are required')
