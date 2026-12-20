@@ -590,6 +590,22 @@ impl Core {
         })
     }
 
+    /// The tab a call under way is shown in, if it is shown in one: the terminal it is about, or the view of
+    /// that program's commands on that host.
+    pub fn ai_tab_of(&self, call: &crate::access::ActiveCall) -> Option<crate::model::Id> {
+        if let Some(session) = &call.session {
+            return self.session(session).map(|s| s.id.clone());
+        }
+        let host = call.host_id.as_deref()?;
+        self.sessions()
+            .into_iter()
+            .find(|s| {
+                s.host.as_deref() == Some(host)
+                    && s.held().is_some_and(|h| h.kind == HeldAs::View && h.program == call.program)
+            })
+            .map(|s| s.id.clone())
+    }
+
     /// The person takes a terminal back from the program that holds it. From then on only they type there; the
     /// program's calls about it are cancelled, and it gets the terminal again only when the person shares it
     /// anew. Nothing is typed or stopped in the terminal itself.

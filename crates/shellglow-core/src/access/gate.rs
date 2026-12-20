@@ -125,6 +125,12 @@ pub struct ActiveCall {
     pub host: Option<String>,
     pub started_at: i64,
     pub waiting_for_person: bool,
+    /// The program it came from, by its id (None: one without a key).
+    pub program: Option<String>,
+    /// The host it is about, by its id, once that is known.
+    pub host_id: Option<Id>,
+    /// The terminal it is about, if it is about one.
+    pub session: Option<Id>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -947,7 +953,12 @@ impl Gate {
         let pending = lock(&self.pending).keys().copied().collect::<Vec<_>>();
         lock(&self.active)
             .values()
-            .map(|a| ActiveCall { waiting_for_person: pending.contains(&a.call.id), ..a.call.clone() })
+            .map(|a| ActiveCall {
+                waiting_for_person: pending.contains(&a.call.id),
+                host_id: a.host.clone(),
+                session: a.session.clone(),
+                ..a.call.clone()
+            })
             .collect()
     }
 
@@ -1164,6 +1175,9 @@ impl Gate {
                     host: None,
                     started_at: self.clock.unix(),
                     waiting_for_person: false,
+                    program: program.clone(),
+                    host_id: None,
+                    session: None,
                 };
                 let a = Active {
                     call: now,

@@ -19,6 +19,7 @@ mod update;
 mod vault;
 mod work;
 
+pub use ai::AiTerminal;
 pub use assist::LOCAL as ASSIST_LOCAL;
 pub use keys::ShortcutChange;
 pub use online::{CHECK as CHECK_HOSTS, HIDE_OFFLINE};
