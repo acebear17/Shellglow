@@ -567,6 +567,9 @@ fn what_the_windows_installer_answered_is_told() {
 #[test]
 fn finishing_runs_only_a_windows_installer() {
     assert!(finish_update(Path::new("/tmp/x.deb"), Path::new("/usr/bin/true"), &[]).is_err());
+    // An installer for a copy it didn't put in place (portable, or one of the system's packages) is never run.
+    let elsewhere = std::env::temp_dir().join("shellglow-not-installed").join("shellglow.exe");
+    assert!(matches!(finish_update(Path::new("x.msi"), &elsewhere, &[]), Err(Error::Denied(_))));
 }
 
 #[test]
