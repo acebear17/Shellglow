@@ -217,6 +217,7 @@ def release(version: str, transitional: bool) -> list[tuple[str, str]]:
             files.append((f"Linux {arch} AppImage", rf"Shellglow-{v}-{arch}\.AppImage"))
             files.append((f"Linux {arch} Debian package", rf"shellglow_{package}-1_{deb}\.deb"))
             files.append((f"Linux {arch} RPM package", rf"shellglow-{package}-1\.{rpm}\.rpm"))
+            files.append((f"Linux {arch} Flatpak", rf"Shellglow-{v}-{arch}\.flatpak"))
         elif system == "macos":
             files.append((f"macOS {arch} disk image", rf"Shellglow-{v}-macos-{arch}\.dmg"))
     files.append(("Arch Linux recipe", "PKGBUILD"))
