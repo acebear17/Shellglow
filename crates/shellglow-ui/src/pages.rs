@@ -2064,7 +2064,8 @@ impl Ui {
             .filter(move |s| s.show && category.is_none_or(|cat| s.category == cat))
             // Its switch is on the Highlighting page, with its profiles.
             .filter(|s| s.key != shellglow_core::terminal::highlight::profiles::ON)
-            // Only what means something here. Some Linux desktops have no tray to leave the window in.
+            // Only what means something here. Some Linux desktops have no tray to leave the window in, and a Mac
+            // none until the menu bar takes the item.
             .filter(|s| s.key != "ui.close_to_tray" || cfg!(windows) || self.has_tray())
             .filter(|s| s.supports(shellglow_policy::Platform::current()))
             // A setting that only means something with another one comes and goes with it.

@@ -86,9 +86,10 @@ ask again after an update.
 - **Control (⌃)** is the terminal's: ⌃C stops a program, ⌃D ends a shell.
 - **In a remote desktop**, ⌃ is sent as Ctrl and ⌘ as the Windows key.
 - **Option (⌥)** types the character macOS gives it, as in Terminal. Option as Meta isn't available yet.
-- **⌘Q** asks before closing anything that would be lost, as **Quit Shellglow** in its icon's menu does. While
-  Shellglow is locked and something is running, it asks for a second ⌘Q instead, which ends what is running. The
-  Dock's **Quit** and logging out close Shellglow straight away, so quit with ⌘Q when something is running.
+- **⌘Q** asks before closing anything that would be lost, as **Quit Shellglow** in the menu of Shellglow's icon
+  in the menu bar does. While Shellglow is locked and something is running, it asks for a second ⌘Q instead, which
+  ends what is running. The Dock's **Quit** and logging out close Shellglow straight away, so quit with ⌘Q when
+  something is running.
 
 ## Update
 
@@ -129,8 +130,8 @@ To be able to get them back, first copy **vault.sgv** somewhere safe, and keep i
   as Windows and Linux do.
 - **The Dock bringing the window back.** Shellglow's tray is its icon in the menu bar. A window you left there
   comes back from that icon's **Show Shellglow**, not from a click on Shellglow in the Dock or from opening it
-  again. If the icon is out of sight, for example under the notch, switch to Shellglow with ⌘Tab and choose
-  **Settings…** in its app menu.
+  again. If the icon is out of sight, for example hidden behind the camera housing, switch to Shellglow with ⌘Tab
+  and choose **Settings…** in its app menu.
 - **Opening files or links from Finder** with Shellglow.
 - **A local shell's folder following the terminal**, for new tabs and the file browser.
 - **Tools that read system details**: hardware, the ports in use and the network scan. Serial connections work.
