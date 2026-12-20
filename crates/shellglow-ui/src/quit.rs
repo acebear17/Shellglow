@@ -120,6 +120,16 @@ impl Ui {
     pub fn closing_loses_nothing(&self) -> bool {
         self.activity().is_empty()
     }
+    /// Whether Quit would end the program now, asking nothing: nothing would be lost, or, while locked, Quit was
+    /// chosen once already and the vault isn't being opened or written. The same rule as Quit in the tray.
+    #[cfg_attr(
+        not(any(target_os = "macos", test)),
+        allow(dead_code, reason = "only macOS asks from outside")
+    )]
+    pub fn ends_unasked(&self) -> bool {
+        self.closing_loses_nothing()
+            || (self.is_locked() && self.quit_armed.get() && !self.api().get_lock_busy())
+    }
     /// Every pane that isn't a terminal, in every window.
     pub(crate) fn content_panes(&self) -> Vec<Id> {
         self.contents_open().iter().map(|c| c.id().to_string()).collect()
