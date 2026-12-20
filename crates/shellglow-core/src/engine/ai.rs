@@ -695,6 +695,32 @@ impl Core {
         rules.autonomy = Some(profile);
         Ok(rules.preview(scope.as_ref(), program, self.now()))
     }
+    /// The same, as it would be with the profile raised for this program on this host: for showing before the
+    /// person raises it. A copy of the rules is asked, with only that raised profile added, and it is refused
+    /// there exactly as [`Core::ai_raise`] would refuse it. Nothing is kept and nothing is put on record.
+    pub fn ai_preview_raised(
+        &self,
+        level: Autonomy,
+        host: &str,
+        program: Option<&str>,
+        minutes: u32,
+    ) -> Result<Preview> {
+        if self.host(host).is_none() {
+            return Err(Error::NotFound("that host".into()));
+        }
+        let scope = self.ai_scope(host);
+        let mut rules = self.gate()?.permissions();
+        let now = self.now();
+        rules.raise(Elevation {
+            id: crate::model::new_id(),
+            program: program.map(str::to_string),
+            host: host.to_string(),
+            level,
+            made_at: now,
+            until: now.saturating_add(i64::from(minutes).saturating_mul(60)),
+        })?;
+        Ok(rules.preview(scope.as_ref(), program, now))
+    }
 
     /// Raise the profile for one program on one host for some minutes.
     pub fn ai_raise(
