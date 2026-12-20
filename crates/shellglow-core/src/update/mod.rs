@@ -118,11 +118,10 @@ impl Install {
     /// The end of the name of the file that fits this computer, among a release's files.
     fn suffix(self, arch: &str) -> Option<String> {
         match (self, arch) {
-            (Self::Msi, "x86_64") => Some("-x64.msi".into()),
-            (Self::Msi, "aarch64") => Some("-arm64.msi".into()),
-            // The installer for the same scope (ADR 0004 M5).
-            (Self::MsiUser, "x86_64") => Some("-x64-user.msi".into()),
-            (Self::MsiUser, "aarch64") => Some("-arm64-user.msi".into()),
+            // One installer for both scopes (ADR 0068); `installer` tells it which. The copies named
+            // `-<arch>-user.msi` some releases still carry are for 0.3.1, which only knows that name.
+            (Self::Msi | Self::MsiUser, "x86_64") => Some("-x64.msi".into()),
+            (Self::Msi | Self::MsiUser, "aarch64") => Some("-arm64.msi".into()),
             (Self::Deb, "x86_64") => Some("_amd64.deb".into()),
             (Self::Deb, "aarch64") => Some("_arm64.deb".into()),
             (Self::Rpm, "x86_64" | "aarch64") => Some(format!(".{arch}.rpm")),
@@ -689,7 +688,12 @@ pub fn finish_update(file: &Path, then: &Path, started_with: &[std::ffi::OsStrin
     if !file.extension().is_some_and(|e| e.eq_ignore_ascii_case("msi")) {
         return Err(Error::Denied("only a Windows installer is run here".into()));
     }
-    let (program, args) = installer(Install::Msi, file, &|p: &Path| p.exists())
+    // The scope of the copy being replaced, from where it is: the installer keeps it.
+    let install = Install::find(then, &|p: &Path| p.exists(), &|name| std::env::var_os(name));
+    if !matches!(install, Install::Msi | Install::MsiUser) {
+        return Err(Error::Denied("only a copy the Windows installer put in place is updated here".into()));
+    }
+    let (program, args) = installer(install, file, &|p: &Path| p.exists())
         .ok_or_else(|| Error::Unsupported("the installer".into()))?;
     // The window that started this holds the other end of our input until it has ended, so its files can be
     // replaced; a minute at most, in case something keeps it open.
@@ -765,6 +769,13 @@ pub fn installer(
             let windows =
                 std::env::var_os("SystemRoot").map_or_else(|| PathBuf::from(r"C:\Windows"), PathBuf::from);
             let mut all = args(&["/i"]);
+            // The scope it is in now (ADR 0068): the installer alone would install for one person.
+            let scope: &[&str] = if install == Install::Msi {
+                &["ALLUSERS=1"]
+            } else {
+                &["ALLUSERS=2", "MSIINSTALLPERUSER=1"]
+            };
+            all.extend(scope.iter().map(Into::into));
             all.extend(["/passive", "/norestart"].map(Into::into));
             Some((windows.join("System32").join("msiexec.exe"), all))
         }
