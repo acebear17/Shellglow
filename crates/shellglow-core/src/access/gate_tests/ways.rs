@@ -1,0 +1,1217 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! Through the gate: how far a program goes on its own (ADR 0021 R12), the limits on that (R13), where its
+//! commands work (R14) and who a terminal listens to (R15).
+
+use super::*;
+
+/// One rule for everything in this mode, under this profile.
+fn under(profile: Option<Autonomy>, mode: Mode) -> World {
+    let w = world(vec![grant(Scope::All, mode)]);
+    w.gate.update(|p| p.autonomy = profile);
+    w
+}
+fn limited(limits: Limits) -> World {
+    let w = under(Some(Autonomy::Full), Mode::Allow);
+    w.gate.update(|p| p.limits = limits);
+    w
+}
+fn uptime() -> Value {
+    json!({"host": "web", "command": "uptime"})
+}
+fn run_on(host: &str, command: &str) -> Value {
+    json!({"host": host, "command": command})
+}
+fn typing(session: &str) -> Value {
+    json!({"session": session, "text": "uptime\n"})
+}
+fn person() -> Control {
+    Control::Person { barred: false, blocker: None }
+}
+fn taken_back() -> Control {
+    Control::Person { barred: true, blocker: None }
+}
+fn held_by(program: &str) -> Control {
+    Control::Program { id: Some(program.into()) }
+}
+/// Every tool once, with a folder of this computer shared so the transfers have somewhere to go.
+fn everything(w: &World) -> Vec<(&'static str, Value)> {
+    let folder = shared_folder();
+    w.gate.update(|p| p.local_folders = vec![folder.clone()]);
+    every_call_in(&folder)
+}
+fn why(r: &Result<Value>) -> String {
+    match r {
+        Err(Error::Denied(why)) => why.clone(),
+        other => panic!("not refused: {other:?}"),
+    }
+}
+
+impl World {
+    /// A call of the program `claude`, waited for: it ends without anyone being asked, or it fails.
+    async fn claude(&self, tool: &str, args: Value) -> Result<Value> {
+        self.gate.call_from("tester", Some("claude"), tool, args).await
+    }
+    fn by(
+        &self,
+        program: &'static str,
+        tool: &'static str,
+        args: Value,
+    ) -> tokio::task::JoinHandle<Result<Value>> {
+        let gate = self.gate.clone();
+        tokio::spawn(async move { gate.call_from("tester", Some(program), tool, args).await })
+    }
+    /// The one question that waits for the person.
+    async fn question(&self) -> ApprovalRequest {
+        self.until(|w| w.gate.pending().len() == 1).await;
+        self.gate.pending().remove(0)
+    }
+    /// A call of `claude` that a person is asked about, and their yes.
+    async fn asked_and_yes(&self, tool: &'static str, args: Value) -> (ApprovalRequest, Result<Value>) {
+        let call = self.by("claude", tool, args);
+        let q = self.question().await;
+        assert!(self.queue.answer(q.id, true));
+        (q, call.await.unwrap())
+    }
+    /// What is on record of this kind, as `client: reason`.
+    fn said(&self, event: Event) -> Vec<String> {
+        let all = self.gate.audit().query(&AuditFilter::default()).unwrap();
+        all.iter()
+            .filter(|e| e.event == event)
+            .map(|e| format!("{}: {}", e.client, e.reason.clone().unwrap_or_default()))
+            .collect()
+    }
+    fn has(&self, event: Event, said: &str) -> bool {
+        self.said(event).iter().any(|s| s == said)
+    }
+    fn runs(&self) -> usize {
+        self.fake.count("run ")
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Profiles
+
+#[tokio::test]
+async fn assisted_asks_about_every_change_and_takes_no_earlier_yes() {
+    let w = under(Some(Autonomy::Assisted), Mode::Allow);
+    // Looking is not a change.
+    assert!(w.claude("list_hosts", json!({})).await.is_ok());
+    assert!(w.claude("read_terminal", json!({"session": "s-web"})).await.is_ok());
+    for _ in 0..3 {
+        let (q, r) = w.asked_and_yes("run_command", uptime()).await;
+        assert!(r.is_ok());
+        assert_eq!(q.profile, Some(Autonomy::Assisted));
+        assert_eq!(q.why, "under Assisted, every change is asked about");
+        assert_eq!(q.standing, None, "\"always allow\" would change nothing here, so it isn't offered");
+    }
+    assert_eq!(w.runs(), 3);
+    // A command allowed for good before the profile was chosen answers nothing either.
+    let mut r = Request::new(
+        Tool::RunCommand,
+        Some(HostScope { id: "web".into(), address: "web.example.org".into(), groups: vec!["prod".into()] }),
+        NOW,
+    );
+    r.command = Some("uptime".into());
+    r.program = Some("claude".into());
+    r.shell = Shell::Posix;
+    let standing = Standing::for_request(&r, "s1".into()).unwrap();
+    w.gate.update(|p| p.standing.push(standing));
+    let (_, r) = w.asked_and_yes("run_command", uptime()).await;
+    assert!(r.is_ok());
+    // A no is a no, and nothing ran for it.
+    let call = w.by("claude", "run_command", uptime());
+    let q = w.question().await;
+    w.queue.answer(q.id, false);
+    assert_eq!(why(&call.await.unwrap()), "the person said no");
+    assert_eq!(w.runs(), 4);
+    // On record: asked and approved each time, under the profile's name.
+    assert_eq!(w.said(Event::Asked).len(), 5);
+    assert_eq!(w.said(Event::Approved), ["tester: assisted"; 4]);
+}
+
+#[tokio::test]
+async fn semi_autonomous_goes_ahead_only_with_what_a_person_already_said_yes_to() {
+    let w = under(Some(Autonomy::Semi), Mode::Allow);
+    let (q, r) = w.asked_and_yes("run_command", uptime()).await;
+    assert!(r.is_ok());
+    assert_eq!(q.profile, Some(Autonomy::Semi));
+    assert_eq!(q.why, "under Semi-autonomous, a change is asked about once in each session");
+    assert!(q.standing.is_some(), "\"always allow\" is enough here, so it is offered");
+    // That tool on that host for that program now goes ahead, whatever the command.
+    assert!(w.claude("run_command", uptime()).await.is_ok());
+    assert!(w.claude("run_command", run_on("web", "df -h")).await.is_ok());
+    // Not another tool, not another host, not another program.
+    for (program, tool, args) in [
+        ("claude", "write_file", json!({"host": "web", "path": "/srv/app/x", "content": "hello"})),
+        ("claude", "run_command", run_on("db", "uptime")),
+        ("codex", "run_command", uptime()),
+    ] {
+        let call = w.by(program, tool, args);
+        let q = w.question().await;
+        w.queue.answer(q.id, false);
+        assert!(denied(&call.await.unwrap()));
+    }
+    // Until that host's session closes.
+    w.gate.session_closed("web");
+    let (_, r) = w.asked_and_yes("run_command", uptime()).await;
+    assert!(r.is_ok());
+    // A command allowed for good goes ahead after that too; another command is asked about again.
+    let call = w.by("claude", "run_command", run_on("db", "uptime"));
+    let q = w.question().await;
+    w.gate.allow_always(q.id).unwrap();
+    assert!(w.queue.answer(q.id, true));
+    assert!(call.await.unwrap().is_ok());
+    w.gate.session_closed("db");
+    assert!(w.claude("run_command", run_on("db", "uptime")).await.is_ok());
+    let call = w.by("claude", "run_command", run_on("db", "df -h"));
+    let q = w.question().await;
+    w.queue.answer(q.id, false);
+    assert!(denied(&call.await.unwrap()));
+    // What goes ahead on an earlier yes is on record as allowed, under the profile's name.
+    assert!(w.has(Event::Allowed, "tester: semi"));
+}
+
+#[tokio::test]
+async fn fully_autonomous_is_the_rules_as_written_and_no_more() {
+    let w = under(Some(Autonomy::Full), Mode::Allow);
+    for (tool, args) in everything(&w) {
+        let r = w.claude(tool, args.clone()).await;
+        assert!(r.is_ok(), "{tool}: {r:?}");
+    }
+    assert!(w.gate.pending().is_empty());
+    assert!(w.said(Event::Asked).is_empty());
+    // A rule that asks still asks, one that only lets it look still refuses, and a refusal stays one.
+    let w = under(Some(Autonomy::Full), Mode::Ask);
+    let (q, r) = w.asked_and_yes("run_command", uptime()).await;
+    assert!(r.is_ok());
+    assert_eq!((q.profile, q.why.as_str()), (Some(Autonomy::Full), "every change is asked about"));
+    let w = under(Some(Autonomy::Full), Mode::Read);
+    assert!(denied(&w.claude("run_command", uptime()).await));
+    assert!(w.claude("read_terminal", json!({"session": "s-web"})).await.is_ok());
+    assert!(w.gate.pending().is_empty());
+    let w = under(Some(Autonomy::Full), Mode::Allow);
+    assert!(denied(&w.claude("run_command", run_on("web", "cat /etc/shadow")).await));
+    assert!(denied(&w.claude("read_file", json!({"host": "web", "path": "~/.ssh/id_ed25519"})).await));
+    assert_eq!(w.runs(), 0);
+}
+
+#[tokio::test]
+async fn without_a_chosen_profile_everything_is_as_it_was() {
+    let w = under(None, Mode::Allow);
+    for (tool, args) in everything(&w) {
+        let r = w.claude(tool, args.clone()).await;
+        assert!(r.is_ok(), "{tool}: {r:?}");
+    }
+    // Nothing new on record: no profile named, nothing shown, no limit met.
+    let all = w.gate.audit().query(&AuditFilter::default()).unwrap();
+    assert!(all.iter().filter(|e| e.event == Event::Allowed).all(|e| e.reason.is_none()), "{all:?}");
+    assert!(all.iter().all(|e| e.event != Event::Control), "{all:?}");
+    assert_eq!(w.gate.reading(Some("claude")), Reading::default());
+    assert_eq!(w.fake.count("show "), 0);
+    let e = w.gate.effective(None, Some("claude"));
+    assert_eq!((e.level, e.source), (None, Source::AsBefore));
+    // A question carries no profile then.
+    let w = under(None, Mode::Ask);
+    let (q, _) = w.asked_and_yes("run_command", uptime()).await;
+    assert_eq!(q.profile, None);
+    assert_eq!(w.said(Event::Approved), ["tester: "]);
+}
+
+#[tokio::test]
+async fn no_profile_opens_anything_while_ai_access_is_off_stopped_or_locked() {
+    for profile in [None, Some(Autonomy::Assisted), Some(Autonomy::Semi), Some(Autonomy::Full)] {
+        // Off.
+        let w = under(profile, Mode::Allow);
+        w.gate.update(PermissionSet::disable);
+        for (tool, args) in every_call() {
+            assert!(denied(&w.claude(tool, args).await), "{tool} under {profile:?}");
+        }
+        assert!(w.gate.raise(Some("claude"), "web", None, Autonomy::Full, 5).is_err());
+        assert!(w.gate.resume(Some("claude")).is_err());
+        // Stopped with the kill switch.
+        let w = under(profile, Mode::Allow);
+        w.gate.kill();
+        for (tool, args) in every_call() {
+            assert!(denied(&w.claude(tool, args).await), "{tool} under {profile:?}");
+        }
+        assert!(w.gate.raise(Some("claude"), "web", None, Autonomy::Full, 5).is_err());
+        // Locked: nothing is reached and nobody is asked.
+        let w = under(profile, Mode::Allow);
+        w.fake.is_locked.store(true, Ordering::SeqCst);
+        for (tool, args) in every_call() {
+            assert!(denied(&w.claude(tool, args).await), "{tool} under {profile:?}");
+        }
+        assert_eq!(why(&w.claude("run_command", uptime()).await), "Shellglow is locked");
+        assert!(w.gate.pending().is_empty());
+        assert_eq!(w.runs() + w.fake.count("send ") + w.fake.count("open "), 0, "{:?}", w.fake.did());
+        // A rule whose time is over allows nothing under any profile.
+        let w = world(vec![Grant { expires_at: Some(NOW - 1), ..grant(Scope::All, Mode::Allow) }]);
+        w.gate.update(|p| p.autonomy = profile);
+        assert!(denied(&w.claude("run_command", uptime()).await));
+        assert!(denied(&w.claude("list_files", json!({"host": "web", "path": "/srv"})).await));
+    }
+}
+
+#[tokio::test]
+async fn a_profile_raised_for_a_while_ends_by_itself_and_can_be_taken_back() {
+    let w = under(Some(Autonomy::Assisted), Mode::Allow);
+    let e = w.gate.raise(Some("claude"), "web", Some("web-label"), Autonomy::Full, 15).unwrap();
+    assert_eq!((e.made_at, e.until), (NOW, NOW + 900));
+    assert_eq!(w.gate.elevations(), std::slice::from_ref(&e));
+    let scope = HostScope { id: "web".into(), address: String::new(), groups: Vec::new() };
+    assert_eq!(w.gate.effective(Some(&scope), Some("claude")).source, Source::Raised(e.id.clone()));
+    // Only that program on that host goes ahead.
+    assert!(w.claude("run_command", uptime()).await.is_ok());
+    for (program, host) in [("claude", "db"), ("codex", "web")] {
+        let call = w.by(program, "run_command", run_on(host, "uptime"));
+        let q = w.question().await;
+        assert_eq!(q.profile, Some(Autonomy::Assisted));
+        w.queue.answer(q.id, false);
+        assert!(denied(&call.await.unwrap()));
+    }
+    // Its time is over: the choice counts again, and that is put on record once.
+    w.clock.advance(899);
+    assert!(w.claude("run_command", uptime()).await.is_ok());
+    w.clock.advance(1);
+    let call = w.by("claude", "run_command", uptime());
+    let q = w.question().await;
+    assert_eq!(q.profile, Some(Autonomy::Assisted));
+    w.queue.answer(q.id, false);
+    assert!(denied(&call.await.unwrap()));
+    assert!(w.gate.elevations().is_empty());
+    let controls = w.said(Event::Control);
+    assert_eq!(
+        controls.iter().filter(|c| c.contains("raised")).collect::<Vec<_>>(),
+        [
+            "person: raised the profile to full for 15 minutes",
+            "person: the raised profile ended: its time is over"
+        ],
+    );
+
+    // Taken back early: a call that only it allowed is stopped, one a person approved goes on.
+    let w = under(Some(Autonomy::Assisted), Mode::Allow);
+    w.fake.hang.store(true, Ordering::SeqCst);
+    let approved = w.by("claude", "run_command", run_on("db", "uptime"));
+    let q = w.question().await;
+    w.queue.answer(q.id, true);
+    w.until(|w| w.runs() == 1).await;
+    let e = w.gate.raise(Some("claude"), "web", None, Autonomy::Full, 5).unwrap();
+    let alone = w.by("claude", "run_command", uptime());
+    w.until(|w| w.runs() == 2).await;
+    assert!(w.gate.lower(&e.id));
+    assert!(!w.gate.lower(&e.id), "there is nothing to take back twice");
+    assert!(matches!(alone.await.unwrap(), Err(Error::Cancelled)));
+    assert!(!approved.is_finished());
+    assert!(w.has(Event::Control, "person: took back the raised profile"));
+    // Longer than allowed, or to a profile the organisation doesn't allow: refused, and nothing is raised.
+    assert!(w.gate.raise(Some("claude"), "web", None, Autonomy::Full, 61).is_err());
+    w.gate.update(|p| {
+        p.tighten(&AccessPolicy { max_autonomy: Some(Autonomy::Semi), ..AccessPolicy::default() });
+    });
+    assert!(w.gate.raise(Some("claude"), "web", None, Autonomy::Full, 5).is_err());
+    assert!(w.gate.elevations().is_empty());
+    // Locking and the kill switch end what is raised.
+    w.gate.raise(Some("claude"), "web", None, Autonomy::Semi, 5).unwrap();
+    assert_eq!(w.gate.end_elevations("Shellglow was locked"), 1);
+    assert!(w.has(Event::Control, "person: the raised profile ended: Shellglow was locked"));
+    w.gate.raise(Some("claude"), "web", None, Autonomy::Semi, 5).unwrap();
+    w.gate.kill();
+    assert!(w.gate.elevations().is_empty());
+    w.gate.release();
+    assert!(w.gate.elevations().is_empty(), "letting go of the kill switch brings nothing back");
+    assert!(approved.await.unwrap().is_err());
+}
+
+#[tokio::test]
+async fn choosing_a_stricter_profile_stops_what_went_ahead_under_the_looser_one() {
+    let w = under(Some(Autonomy::Full), Mode::Allow);
+    w.fake.hang.store(true, Ordering::SeqCst);
+    let call = w.by("claude", "run_command", uptime());
+    w.until(|w| w.runs() == 1).await;
+    w.gate.update(|p| p.autonomy = Some(Autonomy::Assisted));
+    assert!(matches!(call.await.unwrap(), Err(Error::Cancelled)));
+    assert!(w.fake.dropped.load(Ordering::SeqCst));
+    assert!(w.has(Event::Control, "person: the profile is now assisted"));
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Limits
+
+#[tokio::test]
+async fn a_program_is_paused_at_the_first_change_past_what_a_window_allows() {
+    let w = limited(Limits { per_window: Some(3), ..Limits::NONE });
+    for n in 1..=3 {
+        assert!(w.claude("run_command", uptime()).await.is_ok(), "change {n}");
+    }
+    assert_eq!(w.gate.reading(Some("claude")).used, 3);
+    assert_eq!(w.gate.paused(Some("claude")), None, "exactly as many as allowed is allowed");
+    let r = w.claude("run_command", uptime()).await;
+    assert_eq!(
+        why(&r),
+        "this program made as many changes as it may on its own; a person can let it go on in Shellglow"
+    );
+    assert_eq!(w.runs(), 3);
+    let pause = w.gate.paused(Some("claude")).unwrap();
+    assert_eq!((pause.why, pause.at), (Why::Requests, NOW));
+    // Saved, so it outlasts a restart, and on record once.
+    assert_eq!(*w.fake.saved.lock().unwrap(), [(Some("claude".to_string()), pause)]);
+    let paused = "tester: paused: this program made as many changes as it may on its own";
+    assert_eq!(w.said(Event::Control).iter().filter(|c| *c == paused).count(), 1);
+    // Paused: nothing of it changes anything, wherever; nobody is asked; it can still look.
+    for (tool, args) in everything(&w) {
+        let r = w.claude(tool, args).await;
+        let reads = Tool::from_id(tool).unwrap().only_reads();
+        assert_eq!(r.is_ok(), reads, "{tool}: {r:?}");
+    }
+    assert!(w.gate.pending().is_empty());
+    assert_eq!(w.said(Event::Control).iter().filter(|c| *c == paused).count(), 1);
+    // Another program has a meter of its own.
+    assert!(w.gate.call_from("tester", Some("codex"), "run_command", uptime()).await.is_ok());
+    assert!(w.gate.call("run_command", uptime()).await.is_ok());
+    // A person lets it go on: a new window, counted from nothing.
+    assert!(w.gate.resume(Some("claude")).unwrap());
+    assert!(!w.gate.resume(Some("claude")).unwrap());
+    assert!(w.fake.saved.lock().unwrap().is_empty());
+    assert_eq!(w.gate.reading(Some("claude")).used, 0);
+    for _ in 0..3 {
+        assert!(w.claude("run_command", uptime()).await.is_ok());
+    }
+    assert!(denied(&w.claude("run_command", uptime()).await));
+    assert!(w.has(Event::Control, "person: let the program go on"));
+}
+
+#[tokio::test]
+async fn only_changes_nobody_was_asked_about_are_counted() {
+    // Every change is asked about and approved: a person was there each time, so none is counted.
+    let w = under(Some(Autonomy::Full), Mode::Ask);
+    w.gate.update(|p| p.limits = Limits { per_window: Some(1), per_minute: Some(1), ..Limits::NONE });
+    for _ in 0..4 {
+        let (_, r) = w.asked_and_yes("run_command", uptime()).await;
+        assert!(r.is_ok());
+    }
+    let reading = w.gate.reading(Some("claude"));
+    assert_eq!((reading.used, reading.open, reading.paused), (0, false, None));
+    // Looking is never counted, however much of it.
+    let w = limited(Limits { per_window: Some(1), per_minute: Some(1), ..Limits::NONE });
+    for _ in 0..30 {
+        assert!(w.claude("list_hosts", json!({})).await.is_ok());
+        assert!(w.claude("read_terminal", json!({"session": "s-web"})).await.is_ok());
+        assert!(w.claude("list_files", json!({"host": "web", "path": "/srv/app"})).await.is_ok());
+    }
+    assert_eq!(w.gate.reading(Some("claude")), Reading::default());
+    // What goes ahead on a yes given earlier is counted: nobody looked at that very call.
+    let w = under(Some(Autonomy::Semi), Mode::AskOnce);
+    w.gate.update(|p| p.limits = Limits { per_window: Some(2), ..Limits::NONE });
+    let (_, r) = w.asked_and_yes("run_command", uptime()).await;
+    assert!(r.is_ok());
+    assert_eq!(w.gate.reading(Some("claude")).used, 0);
+    assert!(w.claude("run_command", uptime()).await.is_ok());
+    assert!(w.claude("run_command", uptime()).await.is_ok());
+    assert_eq!(w.gate.reading(Some("claude")).used, 2);
+    assert!(denied(&w.claude("run_command", uptime()).await));
+    assert_eq!(w.gate.paused(Some("claude")).map(|p| p.why), Some(Why::Requests));
+    // A refused call is not a change.
+    let w = limited(Limits { per_window: Some(1), ..Limits::NONE });
+    for _ in 0..5 {
+        assert!(denied(&w.claude("run_command", run_on("web", "cat /etc/shadow")).await));
+    }
+    assert_eq!(w.gate.reading(Some("claude")).used, 0);
+}
+
+#[tokio::test]
+async fn too_many_changes_in_a_minute_are_refused_for_that_minute_only() {
+    let w = limited(Limits { per_minute: Some(2), ..Limits::NONE });
+    assert!(w.claude("run_command", uptime()).await.is_ok());
+    w.clock.advance(30);
+    assert!(w.claude("run_command", uptime()).await.is_ok());
+    let r = w.claude("run_command", uptime()).await;
+    assert_eq!(why(&r), "this program may make 2 changes a minute on its own; try again shortly");
+    assert_eq!(w.gate.paused(Some("claude")), None, "too fast is not a reason to pause");
+    // The first one is a minute old: there is room for one more, not two.
+    w.clock.advance(31);
+    assert!(w.claude("run_command", uptime()).await.is_ok());
+    assert!(denied(&w.claude("run_command", uptime()).await));
+    w.clock.advance(60);
+    assert!(w.claude("run_command", uptime()).await.is_ok());
+    assert_eq!(w.runs(), 4);
+}
+
+#[tokio::test]
+async fn changes_that_go_wrong_in_a_row_pause_the_program() {
+    let w = limited(Limits { failures: Some(3), ..Limits::NONE });
+    let fail = || run_on("web", "fail");
+    assert!(w.claude("run_command", fail()).await.is_err());
+    assert!(w.claude("run_command", fail()).await.is_err());
+    // One that works starts the count again.
+    assert!(w.claude("run_command", uptime()).await.is_ok());
+    assert_eq!(w.gate.reading(Some("claude")).failures, 0);
+    assert!(w.claude("run_command", fail()).await.is_err());
+    assert!(w.claude("run_command", fail()).await.is_err());
+    assert_eq!(w.gate.paused(Some("claude")), None);
+    // The third in a row still ran and failed as itself; the pause is what the next one meets.
+    let third = w.claude("run_command", fail()).await;
+    assert!(matches!(&third, Err(Error::Protocol(m)) if m.contains("could not connect")), "{third:?}");
+    assert_eq!(w.gate.paused(Some("claude")).map(|p| p.why), Some(Why::Failures));
+    let r = w.claude("run_command", uptime()).await;
+    assert_eq!(
+        why(&r),
+        "too many of this program's changes went wrong in a row; a person can let it go on in Shellglow"
+    );
+    assert_eq!(w.fake.count("run web fail"), 5);
+    assert!(w.has(Event::Control, "tester: paused: too many of this program's changes went wrong in a row"));
+    // Let go on, it starts from nothing.
+    w.gate.resume(Some("claude")).unwrap();
+    assert_eq!(w.gate.reading(Some("claude")).failures, 0);
+    assert!(w.claude("run_command", fail()).await.is_err());
+    assert_eq!(w.gate.paused(Some("claude")), None);
+    // A change stopped before it ended counts neither way.
+    let w = limited(Limits { failures: Some(1), ..Limits::NONE });
+    w.fake.hang.store(true, Ordering::SeqCst);
+    let call = w.by("claude", "run_command", uptime());
+    w.until(|w| w.gate.active().len() == 1 && w.runs() == 1).await;
+    assert!(w.gate.cancel(w.gate.active()[0].id));
+    assert!(matches!(call.await.unwrap(), Err(Error::Cancelled)));
+    let reading = w.gate.reading(Some("claude"));
+    assert_eq!((reading.failures, reading.paused, reading.busy), (0, None, 0));
+}
+
+#[tokio::test]
+async fn a_window_ends_after_its_time_and_a_person_opens_the_next() {
+    let w = limited(Limits { window: Some(Duration::from_secs(15 * 60)), ..Limits::NONE });
+    // No window until the first change nobody was asked about.
+    assert!(w.claude("list_hosts", json!({})).await.is_ok());
+    w.clock.advance(3600);
+    assert!(!w.gate.reading(Some("claude")).open);
+    assert!(w.claude("run_command", uptime()).await.is_ok());
+    let reading = w.gate.reading(Some("claude"));
+    assert_eq!((reading.open, reading.left, reading.used), (true, Some(900), 1));
+    w.clock.advance(899);
+    assert!(w.claude("run_command", uptime()).await.is_ok());
+    assert_eq!(w.gate.reading(Some("claude")).left, Some(1));
+    w.clock.advance(1);
+    let r = w.claude("run_command", uptime()).await;
+    assert_eq!(
+        why(&r),
+        "the time this program may work on its own is over; a person can let it go on in Shellglow"
+    );
+    assert_eq!(w.gate.paused(Some("claude")).map(|p| (p.why, p.at)), Some((Why::Window, NOW + 3600 + 900)));
+    assert_eq!(w.runs(), 2);
+    // Waiting longer opens nothing; a person does.
+    w.clock.advance(24 * 3600);
+    assert!(denied(&w.claude("run_command", uptime()).await));
+    w.gate.resume(Some("claude")).unwrap();
+    assert!(!w.gate.reading(Some("claude")).open);
+    assert!(w.claude("run_command", uptime()).await.is_ok());
+    assert_eq!(w.gate.reading(Some("claude")).left, Some(900));
+    // Setting the wall clock back doesn't stretch a window: it is kept by the steady clock.
+    w.clock.advance(600);
+    w.clock.set_unix(NOW);
+    assert_eq!(w.gate.reading(Some("claude")).left, Some(300));
+}
+
+#[tokio::test]
+async fn a_program_changes_things_on_as_many_hosts_at_once_as_it_may() {
+    let w = limited(Limits { hosts: Some(1), ..Limits::NONE });
+    w.fake.hang.store(true, Ordering::SeqCst);
+    let first = w.by("claude", "run_command", uptime());
+    w.until(|w| w.runs() == 1).await;
+    assert_eq!(w.gate.reading(Some("claude")).busy, 1);
+    let r = w.claude("run_command", run_on("db", "uptime")).await;
+    assert_eq!(why(&r), "this program is busy on another host, and may work on one at a time");
+    assert_eq!(w.gate.paused(Some("claude")), None);
+    // More on the same host is not another host; looking elsewhere is not a change; others are not it.
+    let second = w.by("claude", "run_command", run_on("web", "df -h"));
+    w.until(|w| w.runs() == 2).await;
+    assert!(w.claude("list_files", json!({"host": "db", "path": "/srv/app"})).await.is_ok());
+    let other = w.by("codex", "run_command", run_on("db", "uptime"));
+    w.until(|w| w.runs() == 3).await;
+    // Once it is done there, it may go elsewhere.
+    for id in w.gate.active().iter().map(|a| a.id) {
+        w.gate.cancel(id);
+    }
+    for call in [first, second, other] {
+        assert!(call.await.unwrap().is_err());
+    }
+    assert_eq!(w.gate.reading(Some("claude")).busy, 0);
+    w.fake.hang.store(false, Ordering::SeqCst);
+    assert!(w.claude("run_command", run_on("db", "uptime")).await.is_ok());
+
+    // It holds for changes a person said yes to as well: the yes was for the change, not for a second host.
+    let w = under(Some(Autonomy::Assisted), Mode::Allow);
+    w.gate.update(|p| p.limits = Limits { hosts: Some(1), ..Limits::NONE });
+    w.fake.hang.store(true, Ordering::SeqCst);
+    let first = w.by("claude", "run_command", uptime());
+    let q = w.question().await;
+    w.queue.answer(q.id, true);
+    w.until(|w| w.runs() == 1).await;
+    // Told so before anyone is asked.
+    assert!(why(&w.claude("run_command", run_on("db", "uptime")).await).contains("busy on another host"));
+    assert!(w.gate.pending().is_empty());
+    w.gate.kill();
+    assert!(first.await.unwrap().is_err());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn changes_that_come_together_cannot_pass_a_limit_together() {
+    let w = limited(Limits { per_window: Some(5), ..Limits::NONE });
+    let calls: Vec<_> =
+        (0..8).map(|n| w.by("claude", "run_command", run_on("web", &format!("echo {n}")))).collect();
+    let mut ok = 0;
+    for c in calls {
+        ok += usize::from(c.await.unwrap().is_ok());
+    }
+    assert_eq!(ok, 5);
+    assert_eq!(w.runs(), 5);
+    assert_eq!(w.gate.paused(Some("claude")).map(|p| p.why), Some(Why::Requests));
+    assert_eq!(w.said(Event::Control).iter().filter(|c| c.contains("paused:")).count(), 1);
+
+    // The same with the limit a minute has, in rounds, since one program has only so many calls at once.
+    let w = limited(Limits { per_minute: Some(7), ..Limits::NONE });
+    let mut ok = 0;
+    for round in 0..3 {
+        let calls: Vec<_> = (0..8)
+            .map(|n| w.by("claude", "run_command", run_on("web", &format!("echo {round} {n}"))))
+            .collect();
+        for c in calls {
+            ok += usize::from(c.await.unwrap().is_ok());
+        }
+    }
+    assert_eq!((ok, w.runs()), (7, 7));
+}
+
+#[tokio::test]
+async fn a_person_pauses_and_resumes_a_program() {
+    let w = under(Some(Autonomy::Full), Mode::Allow);
+    assert!(w.gate.pause(Some("claude")));
+    assert!(!w.gate.pause(Some("claude")), "it was paused already");
+    assert_eq!(w.gate.paused(Some("claude")).map(|p| p.why), Some(Why::Person));
+    assert_eq!(w.gate.pauses().len(), 1);
+    let r = w.claude("run_command", uptime()).await;
+    assert_eq!(why(&r), "a person paused this program in Shellglow; a person can let it go on in Shellglow");
+    assert!(w.claude("read_terminal", json!({"session": "s-web"})).await.is_ok());
+    assert!(w.gate.call_from("tester", Some("codex"), "run_command", uptime()).await.is_ok());
+    // Paused while a question about it waits: a yes to that question starts nothing.
+    let w2 = under(Some(Autonomy::Assisted), Mode::Allow);
+    let call = w2.by("claude", "run_command", uptime());
+    let q = w2.question().await;
+    assert!(w2.gate.pause(Some("claude")));
+    w2.queue.answer(q.id, true);
+    assert!(why(&call.await.unwrap()).starts_with("a person paused this program"));
+    assert_eq!(w2.runs(), 0);
+    // What it already started goes on: pausing stops nothing that runs.
+    let w3 = under(Some(Autonomy::Full), Mode::Allow);
+    w3.fake.hang.store(true, Ordering::SeqCst);
+    let running = w3.by("claude", "run_command", uptime());
+    w3.until(|w| w.runs() == 1).await;
+    assert!(w3.gate.pause(Some("claude")));
+    tokio::time::sleep(Duration::from_millis(30)).await;
+    assert!(!running.is_finished());
+    w3.gate.kill();
+    assert!(running.await.unwrap().is_err());
+    // Resuming is a person's doing, and not possible while nothing is allowed at all.
+    w.gate.update(PermissionSet::disable);
+    assert!(matches!(w.gate.resume(Some("claude")), Err(Error::Denied(_))));
+    w.gate.update(|p| p.enable(NOW));
+    w.gate.kill();
+    assert!(matches!(w.gate.resume(Some("claude")), Err(Error::Denied(_))));
+    w.gate.release();
+    assert_eq!(
+        w.gate.paused(Some("claude")).map(|p| p.why),
+        Some(Why::Person),
+        "the kill switch lifts no pause"
+    );
+    assert!(w.gate.resume(Some("claude")).unwrap());
+    assert!(w.claude("run_command", uptime()).await.is_ok());
+    assert!(w.has(Event::Control, "person: paused the program"));
+    assert!(w.has(Event::Control, "person: let the program go on"));
+    // A pause read back after a restart counts from the first call.
+    let again = under(Some(Autonomy::Full), Mode::Allow);
+    again.gate.restore_pauses(vec![(Some("claude".into()), Pause { why: Why::Window, at: NOW - 50 })]);
+    assert!(why(&again.claude("run_command", uptime()).await).starts_with("the time this program may work"));
+    assert!(again.gate.call_from("tester", Some("codex"), "run_command", uptime()).await.is_ok());
+}
+
+#[tokio::test]
+async fn stopping_a_program_on_a_host_cancels_its_calls_there_and_pauses_it() {
+    let w = under(Some(Autonomy::Full), Mode::Allow);
+    w.fake.set_control("s-web", held_by("claude"));
+    w.fake.set_control("s-db", held_by("claude"));
+    w.fake.hang.store(true, Ordering::SeqCst);
+    let here = w.by("claude", "run_command", uptime());
+    let elsewhere = w.by("claude", "run_command", run_on("db", "uptime"));
+    let other = w.by("codex", "run_command", uptime());
+    w.until(|w| w.runs() == 3).await;
+    assert_eq!(w.gate.busy(Some("claude"), Some("web"), None), (true, false));
+    assert_eq!(w.gate.stop_on(Some("claude"), Some("web"), Some("web-label")), 1);
+    assert!(matches!(here.await.unwrap(), Err(Error::Cancelled)));
+    assert!(!elsewhere.is_finished() && !other.is_finished());
+    // Its terminals there go back to the person; those elsewhere stay.
+    assert_eq!(w.fake.control("s-web"), taken_back());
+    assert_eq!(w.fake.control("s-db"), held_by("claude"));
+    // Paused everywhere, so nothing new starts until a person says so.
+    assert_eq!(w.gate.paused(Some("claude")).map(|p| p.why), Some(Why::Person));
+    assert_eq!(w.gate.paused(Some("codex")), None);
+    assert!(
+        w.has(Event::Control, "person: stopped the program here: 1 calls cancelled, 1 terminals taken back")
+    );
+    assert_eq!(w.gate.busy(Some("claude"), Some("web"), None), (false, false));
+    w.gate.kill();
+    assert!(elsewhere.await.unwrap().is_err() && other.await.unwrap().is_err());
+}
+
+#[tokio::test]
+async fn the_kill_switch_ends_everything_a_program_was_given() {
+    let w = under(Some(Autonomy::Assisted), Mode::Allow);
+    w.gate.update(|p| p.sharing = true);
+    w.fake.set_control("s-web", held_by("claude"));
+    w.fake.set_control("s-db", held_by("codex"));
+    w.gate.raise(Some("claude"), "web", None, Autonomy::Full, 60).unwrap();
+    w.fake.hang.store(true, Ordering::SeqCst);
+    let running = w.by("claude", "run_command", uptime());
+    w.until(|w| w.runs() == 1).await;
+    let asked = w.by("codex", "run_command", uptime());
+    let q = w.question().await;
+    w.gate.kill();
+    assert!(running.await.unwrap().is_err() && asked.await.unwrap().is_err());
+    assert!(w.gate.pending().is_empty());
+    assert!(!w.queue.answer(q.id, true), "a question that is gone can't be answered");
+    assert!(w.gate.elevations().is_empty());
+    assert_eq!(w.fake.control("s-web"), taken_back());
+    assert_eq!(w.fake.control("s-db"), taken_back());
+    // Released, nothing comes back: no raised profile, no terminal.
+    w.gate.release();
+    w.fake.hang.store(false, Ordering::SeqCst);
+    let call = w.by("claude", "run_command", uptime());
+    let q = w.question().await;
+    assert_eq!(q.profile, Some(Autonomy::Assisted));
+    w.queue.answer(q.id, false);
+    assert!(denied(&call.await.unwrap()));
+    let r = w.claude("send_input", typing("s-web")).await;
+    assert!(why(&r).contains("took"), "{r:?}");
+    assert!(w.gate.pending().is_empty());
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Where a command works
+
+#[tokio::test]
+async fn a_command_runs_once_wherever_it_is_shown_and_answers_the_same() {
+    let background = under(Some(Autonomy::Full), Mode::Allow);
+    let a = background.claude("run_command", uptime()).await.unwrap();
+    let about = |w: &World| w.fake.did().into_iter().filter(|d| d.contains("uptime")).collect::<Vec<_>>();
+    assert_eq!(about(&background), ["run web uptime"]);
+    assert_eq!(background.said(Event::Allowed), ["tester: full"]);
+
+    let shown = under(Some(Autonomy::Full), Mode::Allow);
+    shown.gate.update(|p| p.handling = Handling::Dedicated);
+    let b = shown.claude("run_command", uptime()).await.unwrap();
+    assert_eq!(
+        about(&shown),
+        ["show web uptime for Some(\"claude\")", "run web uptime"],
+        "shown, and run exactly once"
+    );
+    assert_eq!(a, b, "the program gets the same answer either way");
+    assert_eq!(shown.said(Event::Allowed), ["tester: full; shown in the program's own tab"]);
+    // A snippet is a command like any other.
+    assert!(shown.claude("run_snippet", json!({"host": "web", "snippet": "ok"})).await.is_ok());
+    assert_eq!(shown.fake.count("show web "), 2);
+    assert_eq!(shown.runs(), 2);
+    // Nothing else opens or shows anything: looking, files, forwards.
+    for (tool, args) in everything(&shown) {
+        if !matches!(tool, "run_command" | "run_snippet") {
+            assert!(shown.claude(tool, args).await.is_ok(), "{tool}");
+        }
+    }
+    assert_eq!(shown.fake.count("show "), 2);
+    // Where nothing can show it, it isn't run out of sight instead.
+    shown.fake.no_views.store(true, Ordering::SeqCst);
+    assert!(matches!(shown.claude("run_command", uptime()).await, Err(Error::Unsupported(_))));
+    assert_eq!(shown.runs(), 2);
+    // What a command printed is never on record, shown or not.
+    assert!(!shown.record().contains("ok token") && !shown.record().contains("abc123"));
+}
+
+#[tokio::test]
+async fn a_person_who_wants_to_be_asked_says_where_each_command_works() {
+    let w = under(Some(Autonomy::Full), Mode::Allow);
+    w.gate.update(|p| p.handling = Handling::Ask);
+    // Asked where, though the rules allow it: the question says so and offers both ways.
+    let call = w.by("claude", "run_command", uptime());
+    let q = w.question().await;
+    assert_eq!(q.why, "the person chooses where it works");
+    assert_eq!(
+        q.place,
+        Some(PlaceQuestion {
+            choices: vec![Handling::Dedicated, Handling::Background],
+            terminals: Vec::new(),
+            can_remember: true
+        })
+    );
+    assert_eq!((q.standing.clone(), q.share.clone()), (None, None));
+    assert!(w.queue.answer_at(q.id, Placed { place: Place::Dedicated, remember: false }));
+    assert!(call.await.unwrap().is_ok());
+    assert_eq!((w.fake.count("show web uptime"), w.runs()), (1, 1));
+    assert_eq!(w.said(Event::Approved), ["tester: full; shown in the program's own tab"]);
+    // Not remembered: asked again. A plain yes says nothing about where, so nothing runs.
+    let call = w.by("claude", "run_command", uptime());
+    let q = w.question().await;
+    assert!(w.queue.answer(q.id, true));
+    assert_eq!(why(&call.await.unwrap()), "the person didn't say where it should work");
+    // Nor does a place that wasn't offered.
+    let call = w.by("claude", "run_command", uptime());
+    let q = w.question().await;
+    assert!(w.queue.answer_at(q.id, Placed { place: Place::Shared("s-web".into()), remember: true }));
+    assert_eq!(why(&call.await.unwrap()), "the person didn't say where it should work");
+    // A no is a no.
+    let call = w.by("claude", "run_command", uptime());
+    let q = w.question().await;
+    assert!(w.queue.answer(q.id, false));
+    assert_eq!(why(&call.await.unwrap()), "the person said no");
+    assert_eq!(w.runs(), 1);
+    assert!(w.gate.permissions().places.is_empty());
+
+    // Remembered for this program on this host: no question there from now on.
+    let call = w.by("claude", "run_command", uptime());
+    let q = w.question().await;
+    assert!(w.queue.answer_at(q.id, Placed { place: Place::Background, remember: true }));
+    assert!(call.await.unwrap().is_ok());
+    assert_eq!(
+        w.gate.permissions().places,
+        [Remembered { program: Some("claude".into()), host: "web".into(), place: Handling::Background }]
+    );
+    assert_eq!(*w.fake.kept.lock().unwrap(), w.gate.permissions().places, "handed over to be saved");
+    assert!(w.claude("run_command", run_on("web", "df -h")).await.is_ok());
+    assert_eq!((w.fake.count("show "), w.runs()), (1, 3));
+    // Another host, another program: asked.
+    for (program, host) in [("claude", "db"), ("codex", "web")] {
+        let call = w.by(program, "run_command", run_on(host, "uptime"));
+        let q = w.question().await;
+        assert!(q.place.is_some(), "{program} on {host}");
+        w.queue.answer(q.id, false);
+        assert!(denied(&call.await.unwrap()));
+    }
+    // What was remembered counts only while the organisation still allows it. With one way left there is
+    // nothing to choose, so nobody is asked where.
+    w.gate.update(|p| {
+        p.tighten(&AccessPolicy {
+            allowed_places: Some([Handling::Dedicated, Handling::Ask].into_iter().collect()),
+            ..AccessPolicy::default()
+        });
+    });
+    assert!(w.claude("run_command", uptime()).await.is_ok());
+    assert_eq!(w.fake.count("show web uptime"), 2);
+}
+
+#[tokio::test]
+async fn one_question_asks_whether_and_where_and_only_a_yes_to_whether_is_a_persons_approval() {
+    // The rules ask and the person wants to say where: one question, not two.
+    let w = under(Some(Autonomy::Assisted), Mode::Allow);
+    w.gate.update(|p| {
+        p.handling = Handling::Ask;
+        p.limits = Limits { per_window: Some(1), ..Limits::NONE };
+    });
+    for _ in 0..3 {
+        let call = w.by("claude", "run_command", uptime());
+        let q = w.question().await;
+        assert_eq!(q.why, "under Assisted, every change is asked about");
+        assert!(q.place.is_some());
+        w.queue.answer_at(q.id, Placed { place: Place::Background, remember: false });
+        assert!(call.await.unwrap().is_ok());
+    }
+    assert_eq!(w.gate.reading(Some("claude")).used, 0, "the person approved each of them");
+
+    // Asked only where: that is not a yes to the change, so it counts against the limits.
+    let w = limited(Limits { per_window: Some(1), ..Limits::NONE });
+    w.gate.update(|p| p.handling = Handling::Ask);
+    let call = w.by("claude", "run_command", uptime());
+    let q = w.question().await;
+    w.queue.answer_at(q.id, Placed { place: Place::Background, remember: false });
+    assert!(call.await.unwrap().is_ok());
+    assert_eq!(w.gate.reading(Some("claude")).used, 1);
+    // Past the limit it is paused when the next one would start, whatever is answered about where.
+    let call = w.by("claude", "run_command", uptime());
+    let q = w.question().await;
+    w.queue.answer_at(q.id, Placed { place: Place::Background, remember: false });
+    assert!(denied(&call.await.unwrap()));
+    assert_eq!(w.gate.paused(Some("claude")).map(|p| p.why), Some(Why::Requests));
+    assert_eq!(w.runs(), 1);
+    // And once paused, nobody is asked anything.
+    assert!(denied(&w.claude("run_command", uptime()).await));
+    assert!(w.gate.pending().is_empty());
+}
+
+#[tokio::test]
+async fn an_organisation_decides_which_ways_there_are() {
+    let only = |places: &[Handling]| AccessPolicy {
+        allowed_places: Some(places.iter().copied().collect()),
+        ..AccessPolicy::default()
+    };
+    let none = "your organisation allows no way for this to be run";
+    // Background chosen, but only a tab of its own is allowed: shown.
+    let w = under(Some(Autonomy::Full), Mode::Allow);
+    w.gate.update(|p| {
+        p.tighten(&only(&[Handling::Dedicated]));
+    });
+    assert!(w.claude("run_command", uptime()).await.is_ok());
+    assert_eq!(w.fake.count("show "), 1);
+    // A tab chosen, but only out of sight is allowed: no tab.
+    let w = under(Some(Autonomy::Full), Mode::Allow);
+    w.gate.update(|p| {
+        p.handling = Handling::Dedicated;
+        p.tighten(&only(&[Handling::Background]));
+    });
+    assert!(w.claude("run_command", uptime()).await.is_ok());
+    assert_eq!((w.fake.count("show "), w.runs()), (0, 1));
+    // Only asking allowed, and neither way to answer: nothing that needs a place runs, and looking still works.
+    let w = under(Some(Autonomy::Full), Mode::Allow);
+    w.gate.update(|p| {
+        p.tighten(&only(&[Handling::Ask]));
+    });
+    assert_eq!(why(&w.claude("run_command", uptime()).await), none);
+    assert!(w.claude("list_hosts", json!({})).await.is_ok());
+    assert!(w.gate.pending().is_empty());
+    assert_eq!(w.runs(), 0);
+    // No way at all.
+    let w = under(Some(Autonomy::Full), Mode::Allow);
+    w.gate.update(|p| {
+        p.tighten(&only(&[]));
+    });
+    assert_eq!(why(&w.claude("run_command", uptime()).await), none);
+    assert_eq!(w.runs(), 0);
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Terminals
+
+#[tokio::test]
+async fn a_terminal_a_program_opens_is_its_own() {
+    let w = under(Some(Autonomy::Full), Mode::Allow);
+    w.fake.track();
+    let opened = w.claude("open_session", json!({"host": "web"})).await.unwrap();
+    let id = opened["session"].as_str().unwrap().to_string();
+    assert_eq!(w.fake.control(&id), held_by("claude"));
+    // It types there without anyone being asked to share anything.
+    assert!(w.claude("send_input", typing(&id)).await.is_ok());
+    assert_eq!(w.fake.count(&format!("send {id}")), 1);
+    // Asked for again, it gets the one it has; another program gets its own, on another host too.
+    assert_eq!(w.claude("open_session", json!({"host": "web"})).await.unwrap()["session"], id.as_str());
+    let codex =
+        w.gate.call_from("tester", Some("codex"), "open_session", json!({"host": "web"})).await.unwrap();
+    let on_db = w.claude("open_session", json!({"host": "db"})).await.unwrap();
+    assert_ne!(codex["session"], id.as_str());
+    assert_ne!(on_db["session"], id.as_str());
+    assert_eq!(w.fake.control(on_db["session"].as_str().unwrap()), held_by("claude"));
+    // One program can't type into, or close, another's.
+    let theirs = codex["session"].as_str().unwrap();
+    assert_eq!(
+        why(&w.claude("send_input", typing(theirs)).await),
+        "another AI program is using that terminal"
+    );
+    assert_eq!(
+        why(&w.claude("close_session", json!({"session": theirs})).await),
+        "another AI program is using that terminal"
+    );
+    assert_eq!(w.fake.count(&format!("send {theirs}")), 0);
+    // Its own it may close, by the rules alone.
+    assert!(w.claude("close_session", json!({"session": id})).await.is_ok());
+    assert!(w.gate.pending().is_empty());
+    assert_eq!(w.fake.count("open "), 4);
+}
+
+#[tokio::test]
+async fn typing_into_a_persons_terminal_needs_them_to_share_it_whatever_the_rules_allow() {
+    for profile in [None, Some(Autonomy::Assisted), Some(Autonomy::Semi), Some(Autonomy::Full)] {
+        let w = under(profile, Mode::Allow);
+        w.fake.track();
+        w.gate.update(|p| p.sharing = true);
+        let call = w.by("claude", "send_input", typing("s-web"));
+        let q = w.question().await;
+        assert_eq!(q.share.as_deref(), Some("s-web"));
+        // The rules' own reason comes first where they ask too; the question says what a yes gives either way.
+        let by_rules = match profile {
+            Some(Autonomy::Assisted) => "under Assisted, every change is asked about",
+            Some(Autonomy::Semi) => "under Semi-autonomous, a change is asked about once in each session",
+            _ => "it is a terminal the person opened",
+        };
+        assert_eq!(q.why, by_rules);
+        assert!(q.what.starts_with("share this terminal with the program, and type: uptime"), "{}", q.what);
+        assert_eq!(q.standing, None, "sharing is never allowed for good");
+        assert_eq!(w.fake.control("s-web"), person(), "nothing is handed over before the yes");
+        assert_eq!(w.fake.count("send "), 0);
+        assert!(w.queue.answer(q.id, true));
+        assert!(call.await.unwrap().is_ok(), "{profile:?}");
+        assert_eq!(w.fake.control("s-web"), held_by("claude"));
+        let did = w.fake.did();
+        let hand = did.iter().position(|d| d.starts_with("hand s-web to Some(\"claude\")")).unwrap();
+        let send = did.iter().position(|d| d.starts_with("send s-web")).unwrap();
+        assert!(hand < send, "handed over, then typed: {did:?}");
+        assert!(w.has(Event::Control, "tester: the person shared this terminal with the program"));
+    }
+}
+
+#[tokio::test]
+async fn a_shared_terminal_is_typed_into_by_the_rules_until_it_is_taken_back() {
+    let w = under(Some(Autonomy::Full), Mode::Allow);
+    w.fake.track();
+    w.gate.update(|p| {
+        p.sharing = true;
+        p.limits = Limits { per_window: Some(2), ..Limits::NONE };
+    });
+    let (q, r) = w.asked_and_yes("send_input", typing("s-web")).await;
+    assert!(r.is_ok() && q.share.is_some());
+    assert_eq!(w.gate.reading(Some("claude")).used, 0, "the person said yes to that one");
+    // From here on it is the program's: typed into as the rules say, and counted like any change.
+    assert!(w.claude("send_input", typing("s-web")).await.is_ok());
+    assert!(w.claude("send_input", typing("s-web")).await.is_ok());
+    assert_eq!(w.gate.reading(Some("claude")).used, 2);
+    assert_eq!(w.fake.count("send s-web"), 3);
+    // Sharing gives the terminal, not a way around the rules: what is refused stays refused there.
+    let secret = json!({"session": "s-web", "text": "cat /etc/shadow\n"});
+    assert!(denied(&w.claude("send_input", secret).await));
+    // Under Assisted every line typed there is still asked about, without sharing being asked again.
+    w.gate.update(|p| p.autonomy = Some(Autonomy::Assisted));
+    let (q, r) = w.asked_and_yes("send_input", typing("s-web")).await;
+    assert!(r.is_ok());
+    assert_eq!((q.share, q.why.as_str()), (None, "under Assisted, every change is asked about"));
+
+    // The person takes it back while a question about it waits: the question goes, the call ends, and the old
+    // question can't be answered any more.
+    let call = w.by("claude", "send_input", typing("s-web"));
+    let q = w.question().await;
+    assert_eq!(w.gate.busy(Some("claude"), None, Some("s-web")), (false, true));
+    w.fake.set_control("s-web", taken_back());
+    assert_eq!(w.gate.taken_over("s-web", Some("claude"), Some("web-label")), 1);
+    assert!(matches!(call.await.unwrap(), Err(Error::Cancelled)));
+    assert!(w.gate.pending().is_empty());
+    assert!(!w.queue.answer(q.id, true));
+    assert_eq!(w.fake.count("send s-web"), 4);
+    assert!(w.has(Event::Control, "person: took the terminal back from the program"));
+    // It doesn't get it again by asking: only the person can share it anew.
+    let r = w.claude("send_input", typing("s-web")).await;
+    assert!(why(&r).contains("took"), "{r:?}");
+    assert!(w.gate.pending().is_empty());
+    assert_eq!(w.fake.count("send s-web"), 4);
+    // Shared anew from the tab: on record as the person's doing, and it types again.
+    w.fake.set_control("s-web", held_by("claude"));
+    w.gate.shared(Some("claude"), Some("web-label"));
+    assert!(w.has(Event::Control, "person: shared a terminal with the program"));
+    let (_, r) = w.asked_and_yes("send_input", typing("s-web")).await;
+    assert!(r.is_ok());
+}
+
+#[tokio::test]
+async fn a_terminal_that_cannot_be_shared_is_refused_without_a_question() {
+    let w = under(Some(Autonomy::Full), Mode::Allow);
+    w.fake.track();
+    // The person doesn't share terminals at all (the setting is off).
+    let r = w.claude("send_input", typing("s-web")).await;
+    assert!(why(&r).contains("open_session"), "{r:?}");
+    // The organisation forbids it, whatever the person chose.
+    w.gate.update(|p| {
+        p.sharing = true;
+        p.tighten(&AccessPolicy { sharing_allowed: Some(false), ..AccessPolicy::default() });
+    });
+    assert!(denied(&w.claude("send_input", typing("s-web")).await));
+    // It is asking for a password, runs a full-screen program, has a half-typed line: whatever blocks it.
+    let w = under(Some(Autonomy::Full), Mode::Allow);
+    w.gate.update(|p| p.sharing = true);
+    let blocked = Control::Person { barred: false, blocker: Some("something is typed there and not sent") };
+    w.fake.set_control("s-web", blocked);
+    let r = w.claude("send_input", typing("s-web")).await;
+    assert!(why(&r).contains("something is typed there and not sent"), "{r:?}");
+    // The person said no: nothing is handed over and nothing typed.
+    w.fake.set_control("s-web", person());
+    let call = w.by("claude", "send_input", typing("s-web"));
+    let q = w.question().await;
+    w.queue.answer(q.id, false);
+    assert_eq!(why(&call.await.unwrap()), "the person said no");
+    // Nobody answers: the same.
+    let quick = world_with(
+        vec![grant(Scope::All, Mode::Allow)],
+        GateOptions { approval_timeout: Duration::from_millis(40), ..options() },
+    );
+    quick.fake.track();
+    quick.gate.update(|p| p.sharing = true);
+    assert_eq!(why(&quick.claude("send_input", typing("s-web")).await), "nobody answered in time");
+    for world in [&w, &quick] {
+        assert_eq!(world.fake.control("s-web"), person());
+        assert_eq!(world.fake.count("send "), 0);
+        assert_eq!(world.fake.count("hand "), 0);
+    }
+    assert!(w.gate.pending().is_empty());
+    // A rule that doesn't share the host shares no terminal on it either, and asks nobody.
+    let narrow = world(vec![grant(Scope::Host("db".into()), Mode::Allow)]);
+    narrow.fake.track();
+    narrow.gate.update(|p| p.sharing = true);
+    assert!(narrow.claude("send_input", typing("s-web")).await.is_err());
+    assert!(narrow.gate.pending().is_empty());
+    // Locked: nothing is shared, nobody is asked.
+    w.fake.is_locked.store(true, Ordering::SeqCst);
+    assert_eq!(why(&w.claude("send_input", typing("s-web")).await), "Shellglow is locked");
+    assert!(w.gate.pending().is_empty());
+}
+
+#[tokio::test]
+async fn two_programs_asking_for_the_same_terminal_cannot_both_get_it() {
+    let w = under(Some(Autonomy::Full), Mode::Allow);
+    w.fake.track();
+    w.gate.update(|p| p.sharing = true);
+    let a = w.by("claude", "send_input", typing("s-web"));
+    let q = w.question().await;
+    assert_eq!(q.program.as_deref(), Some("claude"));
+    // The second waits its turn at that terminal: one thing at a time is typed there, and asked about.
+    let b = w.by("codex", "send_input", typing("s-web"));
+    tokio::time::sleep(Duration::from_millis(40)).await;
+    assert_eq!(w.gate.pending().len(), 1);
+    assert!(w.queue.answer(q.id, true));
+    assert!(a.await.unwrap().is_ok());
+    // By then it is the first one's: the second is told so, and the person is not asked to give it twice.
+    assert_eq!(why(&b.await.unwrap()), "another AI program is using that terminal");
+    assert!(w.gate.pending().is_empty());
+    assert_eq!(w.fake.count("send s-web"), 1, "only the one who got it typed");
+    assert_eq!(w.fake.count("hand s-web"), 1);
+    assert_eq!(w.fake.control("s-web"), held_by("claude"));
+}
+
+#[tokio::test]
+async fn closing_a_persons_terminal_is_always_asked_about() {
+    let w = under(Some(Autonomy::Full), Mode::Allow);
+    w.fake.track();
+    let call = w.by("claude", "close_session", json!({"session": "s-web"}));
+    let q = w.question().await;
+    assert_eq!(q.why, "it is a terminal the person opened");
+    assert_eq!((q.share.clone(), q.standing.clone()), (None, None));
+    w.queue.answer(q.id, false);
+    assert!(denied(&call.await.unwrap()));
+    assert_eq!(w.fake.count("close "), 0);
+    let (_, r) = w.asked_and_yes("close_session", json!({"session": "s-web"})).await;
+    assert!(r.is_ok());
+    assert_eq!(w.fake.count("close s-web"), 1);
+}
+
+#[tokio::test]
+async fn a_person_who_is_asked_may_give_one_of_their_terminals_instead_of_a_new_one() {
+    let w = under(Some(Autonomy::Full), Mode::Allow);
+    w.fake.track();
+    w.gate.update(|p| {
+        p.sharing = true;
+        p.handling = Handling::Ask;
+    });
+    // None of theirs is open on that host: the program just gets its own.
+    assert!(w.claude("open_session", json!({"host": "db"})).await.is_ok());
+    assert!(w.gate.pending().is_empty());
+    // One is: they are offered it beside a new one.
+    let theirs = Candidate { session: "s-web".into(), title: "web".into() };
+    w.fake.offered.lock().unwrap().push(("web".into(), theirs.clone()));
+    let call = w.by("claude", "open_session", json!({"host": "web"}));
+    let q = w.question().await;
+    let place = q.place.clone().unwrap();
+    assert_eq!((place.choices, place.terminals), (vec![Handling::Dedicated], vec![theirs]));
+    assert!(w.queue.answer_at(q.id, Placed { place: Place::Shared("s-web".into()), remember: true }));
+    assert_eq!(call.await.unwrap().unwrap()["session"], "s-web");
+    assert_eq!(w.fake.control("s-web"), held_by("claude"));
+    assert_eq!(w.fake.count("open web"), 0, "no new terminal was opened");
+    assert!(w.gate.permissions().places.is_empty(), "a picked terminal is never remembered");
+    assert!(w.has(Event::Approved, "tester: full; in a terminal the person shared"));
+    assert!(w.has(Event::Control, "person: shared a terminal with the program"));
+    // One that isn't on offer can't be picked, and one that changed hands meanwhile isn't handed over.
+    let call = w.by("codex", "open_session", json!({"host": "web"}));
+    let q = w.question().await;
+    assert!(w.queue.answer_at(q.id, Placed { place: Place::Shared("s-db".into()), remember: false }));
+    assert_eq!(why(&call.await.unwrap()), "the person didn't say where it should work");
+    let call = w.by("codex", "open_session", json!({"host": "web"}));
+    let q = w.question().await;
+    assert!(w.queue.answer_at(q.id, Placed { place: Place::Shared("s-web".into()), remember: false }));
+    assert!(call.await.unwrap().is_err());
+    assert_eq!(w.fake.control("s-web"), held_by("claude"));
+    // A new one of its own, remembered: no question next time.
+    let call = w.by("codex", "open_session", json!({"host": "web"}));
+    let q = w.question().await;
+    assert!(w.queue.answer_at(q.id, Placed { place: Place::Dedicated, remember: true }));
+    assert!(call.await.unwrap().is_ok());
+    let again = w.gate.call_from("tester", Some("codex"), "open_session", json!({"host": "web"})).await;
+    assert!(again.is_ok());
+    // Sharing turned off: their terminals are not offered at all.
+    w.gate.update(|p| p.sharing = false);
+    let other = w.gate.call_from("tester", Some("cursor"), "open_session", json!({"host": "web"})).await;
+    assert!(other.is_ok());
+    assert!(w.gate.pending().is_empty());
+}
+
+#[tokio::test]
+async fn a_program_that_is_no_longer_connected_keeps_no_terminal() {
+    let w = under(Some(Autonomy::Full), Mode::Allow);
+    let (claude, _) = Program::connect("claude", "Claude Code", NOW).unwrap();
+    let (codex, _) = Program::connect("codex", "Codex", NOW).unwrap();
+    w.gate.set_programs(vec![claude.clone(), codex.clone()]);
+    w.fake.track();
+    w.fake.set_control("s-db", held_by("codex"));
+    w.gate.update(|p| p.sharing = true);
+    let opened =
+        w.gate.call_by("tester", Some(&claude), "open_session", json!({"host": "web"})).await.unwrap();
+    assert!(w.fake.did().contains(&"open web for Some(\"claude\")".to_string()));
+    // The terminal knows the program by the name the person gave it.
+    let (gate, known) = (w.gate.clone(), claude.clone());
+    let call =
+        tokio::spawn(
+            async move { gate.call_by("tester", Some(&known), "send_input", typing("s-web")).await },
+        );
+    let q = w.question().await;
+    w.queue.answer(q.id, true);
+    assert!(call.await.unwrap().is_ok());
+    let did = w.fake.did();
+    assert!(did.contains(&"hand s-web to Some(\"claude\") (Claude Code)".to_string()), "{did:?}");
+    // Disconnected, or given a new key: what it held goes back, the other program's stays.
+    let (again, _) = Program::connect("claude", "Claude Code", NOW).unwrap();
+    w.gate.set_programs(vec![again, codex]);
+    assert_eq!(w.fake.control("s-web"), taken_back());
+    assert_eq!(w.fake.control(opened["session"].as_str().unwrap()), taken_back());
+    assert_eq!(w.fake.control("s-db"), held_by("codex"));
+}
+
+#[tokio::test]
+async fn the_record_of_all_this_holds_together_and_keeps_nothing_it_should_not() {
+    let w = under(Some(Autonomy::Semi), Mode::Allow);
+    w.fake.track();
+    w.gate.update(|p| {
+        p.sharing = true;
+        p.handling = Handling::Dedicated;
+        p.limits = Limits::careful();
+    });
+    let (_, r) = w.asked_and_yes("run_command", uptime()).await;
+    assert!(r.is_ok());
+    assert!(w.claude("run_command", uptime()).await.is_ok());
+    let secret = json!({"session": "s-web", "text": "export TOKEN=abc123\n"});
+    let (_, r) = w.asked_and_yes("send_input", secret).await;
+    assert!(r.is_ok());
+    w.gate.pause(Some("claude"));
+    w.gate.resume(Some("claude")).unwrap();
+    w.gate.raise(Some("claude"), "web", Some("web-label"), Autonomy::Full, 5).unwrap();
+    w.gate.stop_on(Some("claude"), Some("web"), Some("web-label"));
+    w.gate.taken_over("s-web", Some("claude"), Some("web-label"));
+    w.gate.kill();
+    // The chain is whole, and every step a person took is in it under their name.
+    let n = w.gate.audit().verify().unwrap();
+    assert!(n >= 20, "{n}");
+    let controls = w.said(Event::Control);
+    for said in [
+        "person: paused the program",
+        "person: let the program go on",
+        "person: raised the profile to full for 5 minutes",
+        "person: took the terminal back from the program",
+        "person: stopped with the kill switch",
+        "tester: the person shared this terminal with the program",
+    ] {
+        assert!(controls.contains(&said.to_string()), "{said} is missing from {controls:?}");
+    }
+    // Nothing a terminal showed or a command printed, and nothing that was typed, is in it.
+    let record = w.record();
+    for secret in ["abc123", "ok token", "hunter2", "secretbody", "TOKEN="] {
+        assert!(!record.contains(secret), "{secret} is on record");
+    }
+    // Every line of a person's is theirs alone: no program's name stands in for them.
+    let all = w.gate.audit().query(&AuditFilter::default()).unwrap();
+    let persons: Vec<_> = all.iter().filter(|e| e.client == "person").collect();
+    assert!(persons.len() >= 8, "{persons:?}");
+    assert!(persons.iter().all(|e| e.event == Event::Control && e.tool == "ai_access"));
+}

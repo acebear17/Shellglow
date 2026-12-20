@@ -35,3 +35,5 @@ pub use workspace::{CommandOutput, FileInfo, ForwardInfo, HostInfo, SessionInfo,
 
 #[cfg(test)]
 mod gate_tests;
+#[cfg(test)]
+mod profile_tests;

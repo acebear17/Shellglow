@@ -1469,8 +1469,23 @@ impl Gate {
                 }
                 if let Some(q) = &place_asked {
                     // Only a place that was offered: nothing else is fallen back on.
-                    match chosen.map(|c| c.place).filter(|p| q.offers(p)) {
-                        Some(p) => place = Some(p),
+                    match chosen.filter(|c| q.offers(&c.place)) {
+                        Some(c) => {
+                            // Kept for this program on this host when the person said so. Never a terminal.
+                            if c.remember
+                                && q.can_remember
+                                && let (Some(kept), Some(host)) = (c.place.lasting(), plan.host_id.as_deref())
+                            {
+                                let places = {
+                                    let mut p = lock(&self.permissions);
+                                    p.remember_place(program, host, kept).then(|| p.places.clone())
+                                };
+                                if let Some(places) = places {
+                                    self.workspace.places_changed(&places);
+                                }
+                            }
+                            place = Some(c.place);
+                        }
                         None => return Err(call.refuse(Event::Refused, NOT_PLACED)),
                     }
                 }
@@ -1758,8 +1773,10 @@ impl Gate {
                     return Err(Error::Invalid("there is nothing to type".into()));
                 }
                 let host = self.session(tool, &a.session, program).await?;
-                let share = self.typing_into(&a.session, program)?;
                 let typed = self.typed(&a.session).lock_owned().await;
+                // Looked at once it is this call's turn at the terminal: who it listens to may have changed
+                // while another call about it was under way.
+                let share = self.typing_into(&a.session, program)?;
                 let mut request = self.session_request(tool, &host, program);
                 // Together with what is already on the line, so a command can't be typed in halves.
                 let line = format!("{}{}", typed.text, a.text);

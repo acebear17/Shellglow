@@ -718,34 +718,20 @@ impl Core {
         self.gate.get().map(|g| g.elevations()).unwrap_or_default()
     }
 
-    /// Answer a question that also asks where the call should work. `remember`: keep the place for that program
-    /// on that host, which never keeps a terminal of the person's.
+    /// Answer a question that also asks where the call should work: yes, and there. `remember`: keep the place
+    /// for that program on that host, which never keeps a terminal of the person's (the gate does the keeping,
+    /// once the call really goes ahead there). False when the question is gone or didn't offer that place.
     pub fn ai_answer_at(&self, question: u64, place: Place, remember: bool) -> Result<bool> {
         let gate = self.gate()?;
         let asked = gate.pending().into_iter().find(|q| q.id == question);
-        let Some(asked) = asked.filter(|q| q.place.as_ref().is_some_and(|p| p.offers(&place))) else {
+        if !asked.is_some_and(|q| q.place.as_ref().is_some_and(|p| p.offers(&place))) {
             return Ok(false);
-        };
-        if remember
-            && let (Some(kept), Some(host)) = (place.lasting(), asked.host.as_deref())
-            && asked.place.as_ref().is_some_and(|p| p.can_remember)
-        {
-            self.ai_remember_place(asked.program.as_deref(), host, kept)?;
         }
         Ok(self.approvals.answer_at(question, Placed { place, remember }))
     }
     /// What the person said to do for a program on a host, when asked where it should work.
     pub fn ai_places(&self) -> Vec<Remembered> {
         self.store.setting(PLACES).ok().flatten().unwrap_or_default()
-    }
-    fn ai_remember_place(&self, program: Option<&str>, host: &str, place: Handling) -> Result<()> {
-        let gate = self.gate()?;
-        let mut kept = false;
-        gate.update(|p| kept = p.remember_place(program, host, place));
-        if kept {
-            self.store.set_setting(PLACES, &gate.permissions().places)?;
-        }
-        Ok(())
     }
     /// Ask again next time, for this program on this host.
     pub fn ai_forget_place(&self, program: Option<&str>, host: &str) -> Result<()> {
@@ -1205,6 +1191,13 @@ impl Workspace for AiWorkspace {
             && let Err(e) = c.store.set_setting(PAUSED, &all)
         {
             log::warn!("which programs are paused couldn't be saved: {e}");
+        }
+    }
+    fn places_changed(&self, all: &[Remembered]) {
+        if let Some(c) = self.0.upgrade()
+            && let Err(e) = c.store.set_setting(PLACES, &all)
+        {
+            log::warn!("where a program should work couldn't be saved: {e}");
         }
     }
 }

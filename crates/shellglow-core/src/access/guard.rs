@@ -238,6 +238,8 @@ impl Guard {
         if let Some(pause) = m.paused {
             return Err(Stop::Paused { pause, fresh: false });
         }
+        // While no limit is set at all nothing is counted, so setting one later starts from nothing.
+        let alone = alone && *limits != Limits::NONE;
         if alone {
             let over = match (m.opened, limits.window) {
                 (Some(at), Some(long)) => steady.saturating_sub(at) >= long,
@@ -557,6 +559,12 @@ mod tests {
             let t = g.start(None, Some(if n % 2 == 0 { "a" } else { "b" }), true, &Limits::NONE, at(n), NOW);
             assert_eq!(t.map(|t| t.done(Outcome::Failed, &Limits::NONE, NOW)).ok(), Some(None));
         }
+        // And nothing is counted: limits set later start from nothing, not from what went before them.
+        assert_eq!(g.reading(None, &Limits::NONE, at(500)), Reading::default());
+        let l = limits();
+        assert_eq!(one(&g, &l, 10_000), Ok(()));
+        let r = g.reading(P, &l, at(10_000));
+        assert_eq!((r.open, r.used, r.failures, r.left), (true, 1, 0, Some(600)));
         // The stricter of two sets of limits, one by one.
         let both =
             Limits::careful().stricter(Limits { hosts: Some(4), per_window: Some(10), ..Limits::NONE });

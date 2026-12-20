@@ -2,7 +2,7 @@
 //! What the AI gate needs from the running app. Nothing here carries passwords, keys or references to them.
 
 use super::guard::Pause;
-use super::place::{Candidate, Control, Holder};
+use super::place::{Candidate, Control, Holder, Remembered};
 use crate::Result;
 use crate::fs::BoxFuture;
 use crate::model::Id;
@@ -178,4 +178,6 @@ pub trait Workspace: Send + Sync {
     }
     /// The programs that are paused changed: they are saved, so a pause outlasts a restart.
     fn pauses_changed(&self, _all: &[(Option<String>, Pause)]) {}
+    /// What the person said to do for a program on a host, when asked where it should work, changed: saved too.
+    fn places_changed(&self, _all: &[Remembered]) {}
 }

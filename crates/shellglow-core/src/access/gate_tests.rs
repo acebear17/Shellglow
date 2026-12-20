@@ -5,9 +5,12 @@ use super::*;
 use crate::fs::BoxFuture;
 use crate::{Error, Result};
 use serde_json::{Value, json};
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+
+mod ways;
 
 const NOW: i64 = 1_800_000_000;
 const KEY: &str = "-----BEGIN OPENSSH PRIVATE KEY-----\nsecretbody\n-----END OPENSSH PRIVATE KEY-----";
@@ -25,6 +28,21 @@ struct Fake {
     vault_refuses: Mutex<Option<crate::error::VaultError>>,
     /// The host `web` runs Windows.
     windows: AtomicBool,
+    /// Shellglow is locked.
+    is_locked: AtomicBool,
+    /// Who each terminal listens to, once a test says terminals are kept track of ([`Fake::track`]). Until then
+    /// the fake is a workspace that keeps no track, as before there was any of it.
+    hands: Mutex<Option<HashMap<String, Control>>>,
+    /// Terminals the program opened: their id and host.
+    opened: Mutex<Vec<(String, String)>>,
+    /// Terminals of the person's that could be shared, by host.
+    offered: Mutex<Vec<(String, Candidate)>>,
+    /// Nothing can be shown: there is no window.
+    no_views: AtomicBool,
+    /// The pauses last handed over to be saved.
+    saved: Mutex<Vec<(Option<String>, Pause)>>,
+    /// The remembered places last handed over to be saved.
+    kept: Mutex<Vec<Remembered>>,
 }
 
 struct OnDrop(Arc<AtomicBool>);
@@ -40,6 +58,23 @@ impl Fake {
     }
     fn did(&self) -> Vec<String> {
         self.did.lock().unwrap().clone()
+    }
+    /// From now on the fake knows who each terminal listens to: the person, until it is handed over.
+    fn track(&self) {
+        self.hands.lock().unwrap().get_or_insert_with(HashMap::new);
+    }
+    fn set_control(&self, session: &str, control: Control) {
+        self.hands.lock().unwrap().get_or_insert_with(HashMap::new).insert(session.into(), control);
+    }
+    fn host_of(&self, session: &str) -> Option<String> {
+        match session {
+            "s-web" => Some("web".into()),
+            "s-db" => Some("db".into()),
+            other => self.opened.lock().unwrap().iter().find(|(id, _)| id == other).map(|(_, h)| h.clone()),
+        }
+    }
+    fn count(&self, start: &str) -> usize {
+        self.did().iter().filter(|d| d.starts_with(start)).count()
     }
 }
 
@@ -62,7 +97,7 @@ fn host(id: &str, group: &str) -> HostInfo {
 impl Workspace for Fake {
     fn stopped(&self) {}
     fn locked(&self) -> bool {
-        false
+        self.is_locked.load(Ordering::SeqCst)
     }
     fn asks_secret(&self, _: &str) -> bool {
         false
@@ -83,6 +118,7 @@ impl Workspace for Fake {
             protocol: "ssh".into(),
         };
         let mut all = vec![s("s-web", Some("web")), s("s-db", Some("db")), s("s-local", None)];
+        all.extend(self.opened.lock().unwrap().iter().map(|(id, host)| s(id, Some(host))));
         if self.gone.load(Ordering::SeqCst) {
             all.retain(|s| s.id != "s-db");
         }
@@ -220,6 +256,104 @@ impl Workspace for Fake {
     }
     fn used_by(&self, session: &str, program: &str) {
         self.note(format!("used {session} by {program:?}"));
+    }
+    fn control(&self, session: &str) -> Control {
+        match &*self.hands.lock().unwrap() {
+            None => Control::Untracked,
+            Some(all) => {
+                all.get(session).cloned().unwrap_or(Control::Person { barred: false, blocker: None })
+            }
+        }
+    }
+    fn shareable(&self, host: &str) -> Vec<Candidate> {
+        self.offered.lock().unwrap().iter().filter(|(h, _)| h == host).map(|(_, c)| c.clone()).collect()
+    }
+    fn hand_over(&self, session: &str, to: &Holder) -> Result<()> {
+        let mut hands = self.hands.lock().unwrap();
+        let Some(all) = hands.as_mut() else { return Ok(()) };
+        match all.get(session) {
+            Some(Control::Program { id }) if *id != to.id => {
+                Err(Error::Denied("another AI program is using that terminal".into()))
+            }
+            Some(Control::Person { blocker: Some(why), .. }) => Err(Error::Denied((*why).into())),
+            _ => {
+                all.insert(session.into(), Control::Program { id: to.id.clone() });
+                drop(hands);
+                self.note(format!("hand {session} to {:?} ({})", to.id, to.name));
+                Ok(())
+            }
+        }
+    }
+    fn send_input_as<'a>(
+        &'a self,
+        session: &'a str,
+        text: &'a str,
+        program: Option<&'a str>,
+    ) -> BoxFuture<'a, Result<()>> {
+        if let Some(all) = &*self.hands.lock().unwrap() {
+            let theirs =
+                matches!(all.get(session), Some(Control::Program { id }) if id.as_deref() == program);
+            if !theirs {
+                return Box::pin(async {
+                    Err(Error::Denied("that terminal doesn't listen to this program".into()))
+                });
+            }
+        }
+        self.send_input(session, text)
+    }
+    fn open_session_for<'a>(&'a self, host: &'a str, to: &'a Holder) -> BoxFuture<'a, Result<String>> {
+        let mut hands = self.hands.lock().unwrap();
+        let Some(all) = hands.as_mut() else {
+            drop(hands);
+            return self.open_session(host);
+        };
+        // One of its own per host, handed back while it still has it.
+        let id = format!("s-{host}-of-{}", to.id.as_deref().unwrap_or("nobody"));
+        let reused = matches!(all.get(&id), Some(Control::Program { .. }));
+        all.insert(id.clone(), Control::Program { id: to.id.clone() });
+        drop(hands);
+        if !reused {
+            let mut opened = self.opened.lock().unwrap();
+            opened.retain(|(old, _)| *old != id);
+            opened.push((id.clone(), host.into()));
+        }
+        self.note(format!("open {host} for {:?}{}", to.id, if reused { " again" } else { "" }));
+        ready(id)
+    }
+    fn run_shown<'a>(
+        &'a self,
+        host: &'a str,
+        command: &'a str,
+        timeout: Duration,
+        by: &'a Holder,
+    ) -> BoxFuture<'a, Result<CommandOutput>> {
+        if self.no_views.load(Ordering::SeqCst) {
+            return Box::pin(async { Err(Error::Unsupported("commands can't be shown here".into())) });
+        }
+        self.note(format!("show {host} {command} for {:?}", by.id));
+        self.run_command(host, command, timeout)
+    }
+    fn let_go(&self, program: Option<Option<&str>>, host: Option<&str>) -> usize {
+        self.note(format!("let go {program:?} {host:?}"));
+        let mut hands = self.hands.lock().unwrap();
+        let Some(all) = hands.as_mut() else { return 0 };
+        let mut n = 0;
+        for (session, control) in all.iter_mut() {
+            let Control::Program { id } = control else { continue };
+            let theirs = program.is_none_or(|p| id.as_deref() == p);
+            let there = host.is_none_or(|h| self.host_of(session).as_deref() == Some(h));
+            if theirs && there {
+                *control = Control::Person { barred: true, blocker: None };
+                n += 1;
+            }
+        }
+        n
+    }
+    fn pauses_changed(&self, all: &[(Option<String>, Pause)]) {
+        *self.saved.lock().unwrap() = all.to_vec();
+    }
+    fn places_changed(&self, all: &[Remembered]) {
+        *self.kept.lock().unwrap() = all.to_vec();
     }
 }
 
