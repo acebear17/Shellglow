@@ -33,7 +33,7 @@ Schalten Sie den KI-Zugriff oben auf der Seite mit **Einschalten** ein, dann [ve
 
 Was jedes Programm braucht, bevor es Shellglow lädt:
 
-- **Claude Desktop** und **LM Studio** müssen neu gestartet werden: Beenden Sie sie vollständig und öffnen Sie sie erneut. Bei Programmen, die im Infobereich bleiben, wie Claude Desktop, reicht es nicht, das Fenster zu schließen: Beenden Sie sie auch im Infobereich.
+- **Claude Desktop** und **LM Studio** müssen neu gestartet werden: Beenden Sie sie vollständig und öffnen Sie sie erneut. Bei Programmen, die im Infobereich bleiben, wie Claude Desktop, reicht es nicht, das Fenster zu schließen: Beenden Sie sie auch im Infobereich. Unter macOS ist das die Menüleiste.
 - Bei **Cursor**, **Windsurf** und **VS Code** muss das Fenster neu geladen werden (in VS Code mit dem Befehl **Developer: Reload Window**, in der deutschen Oberfläche **Entwickler: Fenster neu laden**), oder Sie schließen es und öffnen es erneut.
 - **Claude Code**, **Codex** und **Gemini CLI** brauchen eine neue Sitzung: Eine bereits laufende sieht Shellglow nicht.
 
@@ -134,7 +134,7 @@ Damit keine Geheimnisse auf die Festplatte gelangen, enthält das Protokoll nie 
 
 ## Alles stoppen {#ai-kill}
 
-Um den KI-Zugriff sofort zu stoppen, klicken Sie oben auf der Seite **KI-Zugriff** auf **Alles sofort stoppen** oder wählen Sie unter Windows und Linux **KI-Zugriff stoppen** im Menü des Infobereichs.
+Um den KI-Zugriff sofort zu stoppen, klicken Sie oben auf der Seite **KI-Zugriff** auf **Alles sofort stoppen** oder wählen Sie **KI-Zugriff stoppen** im Menü des Infobereichs (unter macOS im Menü des Shellglow-Symbols in der Menüleiste).
 
 Das stoppt jeden laufenden Aufruf, lehnt jeden neuen ab und schaltet den KI-Zugriff aus. Ihre Regeln und verbundenen Programme bleiben erhalten. Der KI-Zugriff bleibt ausgeschaltet, bis Sie wieder auf **Einschalten** klicken.
 

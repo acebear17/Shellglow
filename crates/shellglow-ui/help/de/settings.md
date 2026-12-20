@@ -15,7 +15,7 @@ Die Gruppen und ihre Seiten, der Reihe nach:
 
 Die Gruppennamen sind nur Überschriften: **Tab** springt von Seite zu Seite und überspringt sie. Jede Seite hat ihre eigene Seite in dieser Hilfe. Snippets und SSH-Schlüssel haben keine eigene Einstellungsseite: Snippets folgen den Einstellungen unter **Terminal**, und Schlüssel werden im Tresor aufbewahrt (siehe [Schlüssel](#keys)).
 
-Manche Zeilen erscheinen nur, wenn sie eine Bedeutung haben: **Beim Schließen des Fensters** gibt es nur unter Windows, und **Wenn der Platz voll ist** erscheint nur, solange **Speicherplatz für alle Protokolle (MB)** nicht 0 ist.
+Manche Zeilen erscheinen nur, wenn sie eine Bedeutung haben: **Beim Schließen des Fensters** gibt es nur mit Infobereich, und **Wenn der Platz voll ist** erscheint nur, solange **Speicherplatz für alle Protokolle (MB)** nicht 0 ist.
 
 #### Wie Änderungen wirksam werden
 
@@ -49,7 +49,7 @@ Wie das Fenster aussieht.
 - **Akzentfarbe**: die Farbe von Schaltflächen, Auswahl und anderen Hervorhebungen. Wählen Sie eine der Farben oder geben Sie eine als **#RRGGBB** ein. Die erste, **Die des Farbschemas**, ist der Standard, ebenso ein leeres Feld. Eine schlecht lesbare Farbe wird heller oder dunkler gemacht. Hat Ihre Organisation eine gewählt, lässt sie sich nicht ändern.
 - **Bewegung reduzieren**: schaltet Animationen der Oberfläche aus. Standardmäßig aus. Verlangt Ihr System weniger Bewegung, tut Shellglow das ohnehin, und die Einstellung sagt es: unter Windows, wenn **Animationseffekte** aus ist, unter Linux, wenn Ihr Desktop weniger Bewegung verlangt oder seine Animationen aus sind (GNOME, KDE Plasma und andere, die es Programmen mitteilen). Eine Änderung im System wird bemerkt, wenn Sie zu Shellglow zurückkehren.
 - **Transparenz reduzieren**: ersetzt durchscheinende Flächen durch deckende. Standardmäßig aus. Unter Windows gilt es auch, solange **Transparenzeffekte** aus ist. Linux-Desktops haben keine solche Einstellung, der Shellglow folgen könnte.
-- **Beim Schließen des Fensters** (nur Windows): was die Schließen-Schaltfläche tut. Beim ersten Schließen fragt Shellglow und merkt sich Ihre Antwort. **Fragen** fragt jedes Mal; **Im Infobereich weiterlaufen** hält Shellglow im Infobereich, sodass Verbindungen, Weiterleitungen und Server weiterlaufen; **Beenden** schließt Shellglow.
+- **Beim Schließen des Fensters** (mit Infobereich): was die Schließen-Schaltfläche tut. Beim ersten Schließen fragt Shellglow und merkt sich Ihre Antwort. **Fragen** fragt jedes Mal; **Im Infobereich weiterlaufen** hält Shellglow im Infobereich, sodass Verbindungen, Weiterleitungen und Server weiterlaufen; **Beenden** schließt Shellglow. Unter macOS ist der Infobereich die Menüleiste, und die Wahl heißt dort **In der Menüleiste weiterlaufen**.
 - **Textgröße**: die Größe des Oberflächentexts. **Klein** (100 %), **Mittel** (110 %, die Vorgabe), **Groß** (125 %) oder **Sehr groß** (150 %). Legt Ihre Organisation eine andere Größe fest, wird sie als Prozentwert angezeigt.
 
 Die Größe des Texts in Terminals wird stattdessen auf der Seite [Terminal](#settings-terminal) festgelegt.

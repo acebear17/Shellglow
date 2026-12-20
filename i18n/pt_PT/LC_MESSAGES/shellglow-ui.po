@@ -11967,3 +11967,27 @@ msgstr "O porta-chaves de sessão está bloqueado ou não deixou o Shellglow ent
 msgctxt "Words"
 msgid "The vault can't be checked yet: the login keychain may be locked, or didn't let Shellglow in. Unlock it, or quit Shellglow, open it again and choose Always Allow when macOS asks."
 msgstr "O cofre ainda não pode ser verificado: o porta-chaves de sessão pode estar bloqueado, ou não deixou o Shellglow entrar. Desbloqueie-o, ou saia do Shellglow, volte a abri-lo e escolha Permitir sempre quando o macOS perguntar."
+
+msgctxt "Words"
+msgid "Keep Shellglow running in the menu bar?"
+msgstr "Manter o Shellglow a funcionar na barra de menus?"
+
+msgctxt "Words"
+msgid "Closing the window can leave Shellglow running in the menu bar, so connections, forwarding and servers stay on. You can change this later in Settings."
+msgstr "Fechar a janela pode deixar o Shellglow a funcionar na barra de menus, para que as ligações, os reencaminhamentos e os servidores continuem ativos. Pode mudar isto mais tarde nas Definições."
+
+msgctxt "Words"
+msgid "Keep in menu bar"
+msgstr "Manter na barra de menus"
+
+msgctxt "Words"
+msgid "Keep running in the menu bar"
+msgstr "Continuar na barra de menus"
+
+msgctxt "Words"
+msgid "Shellglow can keep running in the menu bar, so connections, forwarding and servers stay on."
+msgstr "O Shellglow pode continuar a funcionar na barra de menus, para que as ligações, os reencaminhamentos e os servidores se mantenham ativos."
+
+msgctxt "Words"
+msgid "Set up, not connected yet. Fully quit {}, also from the menu bar, and open it again."
+msgstr "Configurado, ainda não ligado. Feche completamente o {}, também na barra de menus, e abra-o de novo."
