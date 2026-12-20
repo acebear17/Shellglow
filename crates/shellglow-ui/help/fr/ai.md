@@ -178,7 +178,7 @@ Les limites se trouvent dans **Paramètres**, **Accès IA** :
 - **Durée pendant laquelle un programme d'IA peut travailler seul (minutes)** : 15 au départ. Elle commence à la première modification pour laquelle la question ne vous a pas été posée. Une fois écoulée, le programme est mis en pause à sa prochaine modification de ce genre.
 - **Modifications qu'un programme d'IA peut faire pendant cette durée** : 50 au départ. Après ce nombre, le programme est mis en pause à la suivante.
 - **Modifications qu'un programme d'IA peut faire en une minute** : 20 au départ. Les suivantes sont refusées jusqu'à ce que la minute ait de nouveau de la place. Le programme n'est pas mis en pause.
-- **Modifications échouées de suite avant la mise en pause d'un programme d'IA** : 3 au départ. Une modification qui n'a pas pu être effectuée compte. Une commande qui s'est exécutée et a signalé une erreur ne compte pas.
+- **Modifications échouées de suite avant la mise en pause d'un programme d'IA** : 3 au départ. Une modification qui n'a pas pu être effectuée compte. Une commande qui s'est exécutée et a signalé une erreur ne compte pas. Un programme à qui il a été dit de réessayer dans un instant, par exemple tant que son terminal se connecte encore, ne compte pas non plus : cela ne consomme rien.
 - **Hôtes qu'un programme d'IA peut modifier en même temps** : 1 au départ. Tant qu'il modifie quelque chose sur ce nombre d'hôtes, une modification sur un autre hôte est refusée. Pour cette limite, les modifications auxquelles vous avez dit oui comptent aussi.
 
 Votre organisation peut seulement les rendre plus strictes.
@@ -199,7 +199,7 @@ Après **Reprendre**, la prochaine modification du programme est jugée selon vo
 
 - **En arrière-plan** : aucun onglet ne s'ouvre. La commande figure dans [le journal](#ai-record).
 - **Terminal dédié** (par défaut) : ce que la commande affiche apparaît, à mesure que cela arrive, dans un onglet qui porte le nom de l'hôte et du programme, par exemple **web-01 · Claude Code**.
-- **Me demander** : une question demande où la commande doit travailler, dans un onglet ou en arrière-plan. Quand la commande fait de toute façon l'objet d'une question, c'est la même. La réponse peut être conservée pour ce programme sur cet hôte, et retirée plus tard.
+- **Me demander** : une question demande où la commande doit travailler, dans un onglet ou en arrière-plan. Quand la commande fait de toute façon l'objet d'une question, c'est la même. La réponse peut être conservée pour ce programme sur cet hôte, et retirée plus tard. Une réponse conservée ne compte que tant que **Me demander** est choisi.
 
 Votre organisation peut retirer des façons de travailler, par exemple pour que chaque commande soit affichée.
 
@@ -274,7 +274,7 @@ Vous pouvez intervenir à tout moment :
 
 #### Ce qui rend aussi les terminaux
 
-- **L'accès IA est désactivé** : chaque terminal tenu par un programme redevient le vôtre. Les profils relevés et les oui de la session prennent fin.
+- **L'accès IA est désactivé**, par vous ou parce qu'il est resté activé aussi longtemps que votre organisation le permet : chaque terminal tenu par un programme redevient le vôtre. Les profils relevés et les oui de la session prennent fin.
 - **Me laisser partager mes terminaux avec des programmes d'IA** est désactivé : les terminaux partagés redeviennent les vôtres. Un terminal ouvert par un programme reste le sien.
 - **Un programme est déconnecté, ou reconnecté avec une nouvelle clé** : ses appels s'arrêtent et ses terminaux redeviennent les vôtres aussitôt.
 - **Un programme n'est plus connecté depuis une minute** : ses terminaux redeviennent les vôtres. Un programme qui ne fait que relancer sa connexion pendant ce temps les garde. Un terminal que vous avez partagé avec un programme qui ne tourne pas vous revient de la même façon.

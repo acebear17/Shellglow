@@ -178,7 +178,7 @@ Os limites estão em **Definições**, **Acesso de IA**:
 - **Tempo que um programa de IA pode trabalhar sozinho (minutos)**: 15 de início. Começa com a primeira alteração sobre a qual não lhe foi perguntado. Quando acaba, o programa fica em pausa na alteração seguinte desse género.
 - **Alterações que um programa de IA pode fazer nesse tempo**: 50 de início. Depois dessas, o programa fica em pausa na seguinte.
 - **Alterações que um programa de IA pode fazer num minuto**: 20 de início. As que passarem disso são recusadas até o minuto voltar a ter espaço. O programa não fica em pausa.
-- **Alterações falhadas seguidas até um programa de IA ser posto em pausa**: 3 de início. Conta uma alteração que não pôde ser feita. Um comando que correu e devolveu um erro não conta.
+- **Alterações falhadas seguidas até um programa de IA ser posto em pausa**: 3 de início. Conta uma alteração que não pôde ser feita. Um comando que correu e devolveu um erro não conta. Também não conta um programa a quem foi dito para tentar de novo daí a pouco, por exemplo enquanto o terminal dele ainda está a ligar: isso não gasta nada.
 - **Servidores que um programa de IA pode alterar ao mesmo tempo**: 1 de início. Enquanto altera algo nesse número de servidores, uma alteração noutro servidor é recusada. Para este limite, as alterações a que disse que sim também contam.
 
 A sua organização só pode tornar estes limites mais rigorosos.
@@ -199,7 +199,7 @@ Depois de **Retomar**, a alteração seguinte do programa é avaliada pelas suas
 
 - **Em segundo plano**: não abre nenhum separador. O comando fica no [registo](#ai-record).
 - **Terminal dedicado** (a predefinição): o que o comando escreve aparece, à medida que chega, num separador com o nome do servidor e do programa, como **web-01 · Claude Code**.
-- **Perguntar-me**: uma pergunta quer saber onde o comando deve trabalhar, num separador ou em segundo plano. Quando o comando já é perguntado de qualquer forma, é a mesma pergunta. A resposta pode ficar guardada para esse programa nesse servidor, e ser retirada mais tarde.
+- **Perguntar-me**: uma pergunta quer saber onde o comando deve trabalhar, num separador ou em segundo plano. Quando o comando já é perguntado de qualquer forma, é a mesma pergunta. A resposta pode ficar guardada para esse programa nesse servidor, e ser retirada mais tarde. Uma resposta guardada só conta enquanto **Perguntar-me** estiver escolhido.
 
 A sua organização pode retirar formas de trabalhar, por exemplo para que todos os comandos sejam mostrados.
 
@@ -274,7 +274,7 @@ Pode intervir em qualquer momento:
 
 #### O que mais devolve terminais
 
-- **O acesso de IA é desligado**: todos os terminais que um programa tem voltam a ser seus. Os perfis elevados e os sins da sessão terminam.
+- **O acesso de IA é desligado**, por si ou por ter estado ligado durante o tempo que a sua organização permite: todos os terminais que um programa tem voltam a ser seus. Os perfis elevados e os sins da sessão terminam.
 - **Permitir-me partilhar os meus terminais com programas de IA** é desligado: os terminais partilhados voltam a ser seus. Um terminal que um programa abriu continua a ser dele.
 - **Um programa é desligado, ou ligado de novo com uma chave nova**: os pedidos dele param e os terminais que tinha voltam a ser seus de imediato.
 - **Um programa deixa de estar ligado durante um minuto**: os terminais que tinha voltam a ser seus. Um programa que apenas reinicia a ligação nesse tempo mantém-nos. Um terminal que partilhou com um programa que não está a correr volta da mesma forma.

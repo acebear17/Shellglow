@@ -178,7 +178,7 @@ The limits are in **Settings**, **AI access**:
 - **Time an AI program may work on its own (minutes)**: 15 at first. It starts with the first change you weren't asked about. Once it is over, the program is paused at its next such change.
 - **Changes an AI program may make in that time**: 50 at first. After that many, the program is paused at its next one.
 - **Changes an AI program may make in a minute**: 20 at first. More are refused until the minute has room again. The program isn't paused.
-- **Failed changes in a row before an AI program is paused**: 3 at first. A change that couldn't be carried out counts. A command that ran and reported an error doesn't.
+- **Failed changes in a row before an AI program is paused**: 3 at first. A change that couldn't be carried out counts. A command that ran and reported an error doesn't. Nor does a program that was told to try again in a moment, for example while its terminal is still connecting: that uses up nothing.
 - **Hosts an AI program may change at once**: 1 at first. While it changes something on that many hosts, a change on another host is refused. For this limit, changes you said yes to count too.
 
 Your organisation can only make these stricter.
@@ -199,7 +199,7 @@ After **Resume**, the program's next change is judged by your rules as they are 
 
 - **Background**: no tab opens. The command is in [the record](#ai-record).
 - **Dedicated terminal** (the default): what the command prints appears, as it arrives, in a tab named after the host and the program, such as **web-01 · Claude Code**.
-- **Ask me**: a question asks where the command should work, in a tab or in the background. When the command is asked about anyway, it is the same question. The answer can be kept for that program on that host, and removed again later.
+- **Ask me**: a question asks where the command should work, in a tab or in the background. When the command is asked about anyway, it is the same question. The answer can be kept for that program on that host, and removed again later. A kept answer counts only while **Ask me** is chosen.
 
 Your organisation can take ways away, for example so that every command is shown.
 
@@ -274,7 +274,7 @@ You can step in at any time:
 
 #### What else gives terminals back
 
-- **AI access is turned off**: every terminal a program holds is yours again. Raised profiles and the yeses of the session end.
+- **AI access is turned off**, by you or because it has been on for as long as your organisation allows: every terminal a program holds is yours again. Raised profiles and the yeses of the session end.
 - **Let me share my terminals with AI programs** is turned off: shared terminals are yours again. A terminal a program opened stays its own.
 - **A program is disconnected, or connected again with a new key**: its calls stop and its terminals are yours again at once.
 - **A program hasn't been connected for a minute**: its terminals are yours again. A program that only starts its connection again in that time keeps them. A terminal you shared with a program that isn't running goes back the same way.

@@ -178,7 +178,7 @@ Die Grenzen stehen unter **Einstellungen**, **KI-Zugriff**:
 - **Zeit, die ein KI-Programm selbstständig arbeiten darf (Minuten)**: anfangs 15. Sie beginnt mit der ersten Änderung, zu der Sie nicht gefragt wurden. Ist sie um, wird das Programm bei seiner nächsten solchen Änderung pausiert.
 - **Änderungen, die ein KI-Programm in dieser Zeit vornehmen darf**: anfangs 50. Danach wird das Programm bei der nächsten pausiert.
 - **Änderungen, die ein KI-Programm in einer Minute vornehmen darf**: anfangs 20. Weitere werden abgelehnt, bis in der Minute wieder Platz ist. Das Programm wird nicht pausiert.
-- **Fehlgeschlagene Änderungen in Folge, bevor ein KI-Programm pausiert wird**: anfangs 3. Eine Änderung, die sich nicht ausführen ließ, zählt. Ein Befehl, der lief und einen Fehler meldete, zählt nicht.
+- **Fehlgeschlagene Änderungen in Folge, bevor ein KI-Programm pausiert wird**: anfangs 3. Eine Änderung, die sich nicht ausführen ließ, zählt. Ein Befehl, der lief und einen Fehler meldete, zählt nicht. Ebenso wenig zählt, wenn einem Programm gesagt wurde, es gleich noch einmal zu versuchen, etwa solange sein Terminal noch verbindet: Das verbraucht nichts.
 - **Hosts, die ein KI-Programm gleichzeitig ändern darf**: anfangs 1. Solange es auf so vielen Hosts etwas ändert, wird eine Änderung auf einem weiteren Host abgelehnt. Bei dieser Grenze zählen auch Änderungen, zu denen Sie Ja gesagt haben.
 
 Ihre Organisation kann diese nur strenger machen.
@@ -199,7 +199,7 @@ Nach **Fortsetzen** wird die nächste Änderung des Programms nach Ihren Regeln 
 
 - **Im Hintergrund**: Es öffnet sich kein Tab. Der Befehl steht im [Protokoll](#ai-record).
 - **Eigenes Terminal** (der Standard): Was der Befehl ausgibt, erscheint, sobald es eintrifft, in einem Tab, der nach dem Host und dem Programm benannt ist, etwa **web-01 · Claude Code**.
-- **Mich fragen**: Eine Frage will wissen, wo der Befehl arbeiten soll, in einem Tab oder im Hintergrund. Wird der Befehl ohnehin erfragt, ist es dieselbe Frage. Die Antwort kann für dieses Programm auf diesem Host behalten und später wieder entfernt werden.
+- **Mich fragen**: Eine Frage will wissen, wo der Befehl arbeiten soll, in einem Tab oder im Hintergrund. Wird der Befehl ohnehin erfragt, ist es dieselbe Frage. Die Antwort kann für dieses Programm auf diesem Host behalten und später wieder entfernt werden. Eine behaltene Antwort gilt nur, solange **Mich fragen** gewählt ist.
 
 Ihre Organisation kann Arbeitsweisen wegnehmen, zum Beispiel damit jeder Befehl angezeigt wird.
 
@@ -274,7 +274,7 @@ Sie können jederzeit eingreifen:
 
 #### Was Terminals sonst zurückgibt
 
-- **Der KI-Zugriff wird ausgeschaltet**: Jedes Terminal, das ein Programm hat, gehört wieder Ihnen. Angehobene Profile enden, ebenso jedes Ja, das für die Sitzung gegeben wurde.
+- **Der KI-Zugriff wird ausgeschaltet**, von Ihnen oder weil er so lange eingeschaltet war, wie Ihre Organisation es erlaubt: Jedes Terminal, das ein Programm hat, gehört wieder Ihnen. Angehobene Profile enden, ebenso jedes Ja, das für die Sitzung gegeben wurde.
 - **Meine Terminals mit KI-Programmen teilen lassen** wird ausgeschaltet: Geteilte Terminals gehören wieder Ihnen. Ein Terminal, das ein Programm geöffnet hat, bleibt seines.
 - **Ein Programm wird getrennt oder mit einem neuen Schlüssel erneut verbunden**: Seine Aufrufe werden gestoppt, und seine Terminals gehören sofort wieder Ihnen.
 - **Ein Programm ist seit einer Minute nicht mehr verbunden**: Seine Terminals gehören wieder Ihnen. Ein Programm, das seine Verbindung in dieser Zeit nur neu startet, behält sie. Ein Terminal, das Sie mit einem Programm geteilt haben, das gerade nicht läuft, geht auf dieselbe Weise zurück.
