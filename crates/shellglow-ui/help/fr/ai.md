@@ -161,6 +161,8 @@ Votre organisation peut interdire de relever un profil.
 
 Si vous utilisiez l'accès IA avant qu'il y ait des profils, rien ne change tout seul. Vos règles comptent comme avant : sans profil, sans limites, et les commandes s'exécutent sans être affichées (**Où travaillent les programmes d'IA** est réglé sur **En arrière-plan**). Shellglow le dit tant que vous n'avez pas choisi de profil. Un profil compte dès que vous le choisissez, et chaque [limite](#ai-limits) dès qu'elle est définie dans les **Paramètres**.
 
+Une chose vaut pour tout le monde, même si vous utilisiez déjà l'accès IA : un programme d'IA ne tape dans un terminal que vous avez ouvert qu'après que vous l'avez [partagé](#ai-share).
+
 Si vous commencez à utiliser l'accès IA maintenant, vous commencez avec **Assisté**, les limites à leurs valeurs par défaut et les commandes affichées dans un onglet.
 
 @index: profil; autonomie; Assisté; Semi-autonome; Entièrement autonome; Ce que les programmes d'IA font seuls; Relever pour un moment; Terminer maintenant; moins de questions
@@ -275,6 +277,7 @@ Vous pouvez intervenir à tout moment :
 - **L'accès IA est désactivé** : chaque terminal tenu par un programme redevient le vôtre. Les profils relevés et les oui de la session prennent fin.
 - **Me laisser partager mes terminaux avec des programmes d'IA** est désactivé : les terminaux partagés redeviennent les vôtres. Un terminal ouvert par un programme reste le sien.
 - **Un programme est déconnecté, ou reconnecté avec une nouvelle clé** : ses appels s'arrêtent et ses terminaux redeviennent les vôtres aussitôt.
+- **Un programme n'est plus connecté depuis une minute** : ses terminaux redeviennent les vôtres. Un programme qui ne fait que relancer sa connexion pendant ce temps les garde. Un terminal que vous avez partagé avec un programme qui ne tourne pas vous revient de la même façon.
 - **Shellglow quitte** : à sa réouverture, tous les terminaux sont les vôtres. Une pause est conservée, de même qu'une réponse conservée sur l'endroit où les commandes sont affichées. Les profils relevés ne le sont pas.
 
 Verrouiller Shellglow refuse tous les appels d'IA, arrête ceux qui sont en cours et met fin aux profils relevés. Un terminal tenu par un programme le reste : rien n'y est tapé tant que Shellglow est verrouillé, et le programme le retrouve après le déverrouillage, sauf si vous prenez la main.

@@ -161,6 +161,8 @@ Your organisation can forbid raising.
 
 If you used AI access before there were profiles, nothing changes by itself. Your rules count as they did: no profile, no limits, and commands run out of sight (**Where AI programs work** is set to **Background**). Shellglow says so until you choose a profile. A profile counts once you choose it, and each [limit](#ai-limits) once it is set in **Settings**.
 
+One thing is the same for everyone, also if you used AI access before: an AI program types into a terminal you opened only after you [shared](#ai-share) it.
+
 If you start using AI access now, you start with **Assisted**, the limits at their defaults, and commands shown in a tab.
 
 @index: profile; autonomy; Assisted; Semi-autonomous; Fully autonomous; How much AI programs do on their own; Raise for a while; End now; asked less often
@@ -275,6 +277,7 @@ You can step in at any time:
 - **AI access is turned off**: every terminal a program holds is yours again. Raised profiles and the yeses of the session end.
 - **Let me share my terminals with AI programs** is turned off: shared terminals are yours again. A terminal a program opened stays its own.
 - **A program is disconnected, or connected again with a new key**: its calls stop and its terminals are yours again at once.
+- **A program hasn't been connected for a minute**: its terminals are yours again. A program that only starts its connection again in that time keeps them. A terminal you shared with a program that isn't running goes back the same way.
 - **Shellglow quits**: when it opens again, every terminal is yours. A pause is kept, and so is a kept answer about where commands are shown. Raised profiles aren't.
 
 Locking Shellglow refuses every AI call, stops the ones running and ends raised profiles. A terminal a program holds stays held: nothing is typed into it while Shellglow is locked, and the program has it again after you unlock, unless you take it over.

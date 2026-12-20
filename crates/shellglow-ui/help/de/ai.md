@@ -161,6 +161,8 @@ Ihre Organisation kann das Anheben verbieten.
 
 Wenn Sie den KI-Zugriff schon verwendet haben, bevor es Profile gab, ändert sich nichts von selbst. Ihre Regeln gelten wie bisher: ohne Profil, ohne Grenzen, und Befehle laufen, ohne angezeigt zu werden (**Wo KI-Programme arbeiten** steht auf **Im Hintergrund**). Shellglow sagt das, bis Sie ein Profil wählen. Ein Profil gilt, sobald Sie es wählen, und jede [Grenze](#ai-limits), sobald sie in den **Einstellungen** festgelegt ist.
 
+Eines gilt für alle, auch wenn Sie den KI-Zugriff schon verwendet haben: Ein KI-Programm tippt in ein Terminal, das Sie geöffnet haben, erst, nachdem Sie es [geteilt](#ai-share) haben.
+
 Wenn Sie den KI-Zugriff jetzt zum ersten Mal verwenden, beginnen Sie mit **Assistiert**, den Grenzen auf ihren Standardwerten und Befehlen, die in einem Tab angezeigt werden.
 
 @index: Profil; Autonomie; Assistiert; Teilautonom; Vollautonom; Wie viel KI-Programme selbstständig tun; Vorübergehend anheben; Jetzt beenden; seltener gefragt werden
@@ -275,6 +277,7 @@ Sie können jederzeit eingreifen:
 - **Der KI-Zugriff wird ausgeschaltet**: Jedes Terminal, das ein Programm hat, gehört wieder Ihnen. Angehobene Profile enden, ebenso jedes Ja, das für die Sitzung gegeben wurde.
 - **Meine Terminals mit KI-Programmen teilen lassen** wird ausgeschaltet: Geteilte Terminals gehören wieder Ihnen. Ein Terminal, das ein Programm geöffnet hat, bleibt seines.
 - **Ein Programm wird getrennt oder mit einem neuen Schlüssel erneut verbunden**: Seine Aufrufe werden gestoppt, und seine Terminals gehören sofort wieder Ihnen.
+- **Ein Programm ist seit einer Minute nicht mehr verbunden**: Seine Terminals gehören wieder Ihnen. Ein Programm, das seine Verbindung in dieser Zeit nur neu startet, behält sie. Ein Terminal, das Sie mit einem Programm geteilt haben, das gerade nicht läuft, geht auf dieselbe Weise zurück.
 - **Shellglow wird beendet**: Wenn es wieder geöffnet wird, gehört jedes Terminal Ihnen. Eine Pause bleibt erhalten, ebenso eine behaltene Antwort dazu, wo Befehle angezeigt werden. Angehobene Profile nicht.
 
 Das Sperren von Shellglow lehnt jeden KI-Aufruf ab, stoppt die laufenden und beendet angehobene Profile. Ein Terminal, das ein Programm hat, bleibt bei ihm: Solange Shellglow gesperrt ist, wird nichts hineingetippt, und nach dem Entsperren hat das Programm es wieder, sofern Sie es nicht übernehmen.

@@ -161,6 +161,8 @@ A sua organização pode proibir a elevação.
 
 Se já usava o acesso de IA antes de haver perfis, nada muda sozinho. As suas regras contam como contavam: sem perfil, sem limites, e com os comandos a correr fora da vista (**Onde trabalham os programas de IA** fica em **Em segundo plano**). O Shellglow di-lo até escolher um perfil. Um perfil conta assim que o escolhe, e cada [limite](#ai-limits) assim que é definido nas **Definições**.
 
+Uma coisa vale para todos, mesmo que já usasse o acesso de IA: um programa de IA só escreve num terminal aberto por si depois de o [partilhar](#ai-share).
+
 Se começar a usar o acesso de IA agora, começa com **Assistido**, os limites nos valores predefinidos e os comandos mostrados num separador.
 
 @index: perfil; autonomia; Assistido; Semiautónomo; Totalmente autónomo; Quanto os programas de IA fazem sozinhos; Elevar durante algum tempo; Terminar já; menos perguntas
@@ -275,6 +277,7 @@ Pode intervir em qualquer momento:
 - **O acesso de IA é desligado**: todos os terminais que um programa tem voltam a ser seus. Os perfis elevados e os sins da sessão terminam.
 - **Permitir-me partilhar os meus terminais com programas de IA** é desligado: os terminais partilhados voltam a ser seus. Um terminal que um programa abriu continua a ser dele.
 - **Um programa é desligado, ou ligado de novo com uma chave nova**: os pedidos dele param e os terminais que tinha voltam a ser seus de imediato.
+- **Um programa deixa de estar ligado durante um minuto**: os terminais que tinha voltam a ser seus. Um programa que apenas reinicia a ligação nesse tempo mantém-nos. Um terminal que partilhou com um programa que não está a correr volta da mesma forma.
 - **O Shellglow sai**: quando volta a abrir, todos os terminais são seus. Uma pausa mantém-se, e também uma resposta guardada sobre onde os comandos são mostrados. Os perfis elevados não.
 
 Bloquear o Shellglow recusa todos os pedidos de IA, interrompe os que estão a correr e termina os perfis elevados. Um terminal que um programa tem continua com ele: nada é escrito nele enquanto o Shellglow está bloqueado, e o programa volta a tê-lo depois de desbloquear, a menos que assuma o controlo.
