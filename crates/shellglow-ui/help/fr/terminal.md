@@ -164,7 +164,7 @@ Shellglow marque aussi le texte collé pour que les programmes qui le prennent e
 
 Shellglow ouvre aussi des terminaux sur l'ordinateur devant vous.
 
-Les shells qu'il trouve sont listés sous **Cet ordinateur** dans la page **Hôtes**. Sous Windows, il peut s'agir de PowerShell 7, PowerShell, l'Invite de commandes, Git Bash et chaque distribution WSL installée. Sous Linux et macOS, ce sont votre propre shell et les autres installés, comme bash et zsh. Cliquez sur l'un d'eux pour l'ouvrir.
+Les shells qu'il trouve sont listés sous **Cet ordinateur** dans la page **Hôtes**. Sous Windows, il peut s'agir de PowerShell 7, PowerShell, l'Invite de commandes, Git Bash et chaque distribution WSL installée. Sous Linux et macOS, ce sont votre propre shell et les autres installés, comme bash et zsh. Cliquez sur l'un d'eux pour l'ouvrir. Dans le Flatpak, ce sont les shells de votre ordinateur, lancés hors du bac à sable, et non ceux qu'il contient.
 
 **Ctrl+Maj+T**, le bouton **Terminal local** et **Nouveau terminal** dans le menu de la zone de notification ouvrent le premier shell de la liste.
 
@@ -180,7 +180,7 @@ Votre organisation peut désactiver les shells locaux.
 
 Pendant que vous travaillez dans un terminal SSH, vous pouvez voir les fichiers du serveur à côté. À côté d'un shell de cet ordinateur, le volet montre les fichiers de cet ordinateur. Cliquez sur **Fichiers sur cet hôte** (**Fichiers de cet ordinateur** pour un shell local) dans la barre d'outils, ou choisissez-le dans le menu du clic droit. Un volet de fichiers s'ouvre à droite ; faites glisser son bord gauche pour l'élargir ou le rétrécir, et cliquez sur **Masquer les fichiers** pour le fermer.
 
-Avec **Suivre le dossier du terminal** activé, le volet des fichiers va dans le dossier où se trouve le terminal chaque fois que vous changez de dossier. Cela fonctionne avec PowerShell, l'invite de commandes et Git Bash sous Windows, et avec les shells sous Linux. Les autres shells locaux sont suivis quand ils indiquent à Shellglow où ils se trouvent. Si vous activez cette option alors qu'un shell local est ouvert, ouvrez un nouvel onglet pour qu'elle prenne effet.
+Avec **Suivre le dossier du terminal** activé, le volet des fichiers va dans le dossier où se trouve le terminal chaque fois que vous changez de dossier. Cela fonctionne avec PowerShell, l'invite de commandes et Git Bash sous Windows, et avec les shells sous Linux. Les autres shells locaux sont suivis quand ils indiquent à Shellglow où ils se trouvent. Si vous activez cette option alors qu'un shell local est ouvert, ouvrez un nouvel onglet pour qu'elle prenne effet. Dans le Flatpak, un shell local n'est suivi que s'il indique à Shellglow où il se trouve.
 
 Dans le volet des fichiers, vous pouvez :
 

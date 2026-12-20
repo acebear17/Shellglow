@@ -80,6 +80,8 @@ Jede Datei enthält ein JSON-Objekt, dessen Namen die Schlüssel der Einstellung
 
 Diese Ordner sollten nur für Administratoren beschreibbar sein, damit niemand seine eigenen verwalteten Richtlinien ändern kann. Die Ordner und Dateien müssen root gehören, und weder ihre Gruppe noch andere Benutzer dürfen in sie schreiben. Alles andere meldet Shellglow und verwendet es nicht.
 
+Das Flatpak liest dieselben Ordner des Computers, auf dem es läuft.
+
 @index: Linux-Richtlinien; macOS-Richtlinien; JSON; /etc/shellglow/policies; Ordner managed; Ordner recommended
 
 ## Die wirksamen Richtlinien ansehen {#policies-see}
