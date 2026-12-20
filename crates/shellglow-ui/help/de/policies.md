@@ -32,6 +32,18 @@ Shellglow verwendet den ersten dieser Werte, der festgelegt ist:
 
 Beim KI-Zugriff gilt jede festgelegte verwaltete Richtlinie gleichzeitig, und jede kann die Dinge nur strenger machen als Ihre eigene Einstellung: eine niedrigere **Höchste KI-Berechtigung**, weniger KI-Programme, Hosts, Werkzeuge oder Ordner, mehr Befehle, die die KI nie ausführen darf, oder eine kürzere Zeit, bis sich der KI-Zugriff selbst ausschaltet. Eine Richtlinie kann den KI-Zugriff ausschalten, aber nie einschalten: Das können nur Sie. Eine Regel, die sich nicht lesen lässt, schaltet den KI-Zugriff aus. Siehe [Regeln](#ai-rules).
 
+Dasselbe gilt für das, was KI-Programme selbstständig tun:
+
+- **Wie viel KI-Programme selbstständig tun** (ai_access.autonomy): Als Richtlinie ist das das höchste Profil, das Personen verwenden können, auch wenn sie eines vorübergehend anheben. Die Werte sind **assisted**, **semi** und **full**.
+- Ein Profil vorübergehend anheben (ai_access.elevation_allowed, in den Einstellungen nicht angezeigt): Eine Richtlinie kann es verbieten, nie erlauben. **Profil höchstens anheben für (Minuten)** (ai_access.elevation_minutes) lässt sich nur verkürzen.
+- Die Grenzen (ai_access.window_minutes, ai_access.max_changes_per_window, ai_access.max_changes_per_minute, ai_access.max_failures und ai_access.max_hosts): Jede lässt sich nur verkleinern.
+- **Wie KI-Programme arbeiten dürfen** (ai_access.session_handling_allowed, in den Einstellungen nicht angezeigt): welche von **background**, **dedicated** und **ask** Personen unter **Wo KI-Programme arbeiten** wählen können. Lassen Sie **background** weg, damit jeder Befehl angezeigt wird. Lassen Sie nur **dedicated** stehen, damit jedes Programm einen eigenen Tab erhält. Steht die Auswahl einer Person nicht in der Liste, wird die sichtbarste aufgeführte Arbeitsweise verwendet: dedicated, dann ask, dann background.
+- **Meine Terminals mit KI-Programmen teilen lassen** (ai_access.share_terminals): Eine Richtlinie kann es ausschalten, nie einschalten.
+
+Die übrigen Einstellungen für KI-Terminals (ai_terminals.handling, ai_terminals.focus_new, ai_terminals.reuse, ai_terminals.keep_open und ai_terminals.activity_marks) folgen der üblichen Reihenfolge oben. Siehe [Profile](#ai-profile), [Grenzen und Pausieren](#ai-limits) und [Wo KI-Programme arbeiten](#ai-where).
+
+Wer den KI-Zugriff schon verwendet hat, bevor es Profile gab, und noch keines gewählt hat, arbeitet ohne Profil und ohne Grenzen. Für diese Personen gilt das höchste Profil aus einer Richtlinie sofort, und eine Grenze aus einer Richtlinie gilt nur, wenn sie strenger ist als der Standard von Shellglow.
+
 Eine empfohlene Richtlinie macht nur den Anfangswert strenger, und Sie können ihn ändern.
 
 Einige Sicherheitslisten funktionieren genauso, etwa die SSH-Algorithmen, die Shellglow anbieten darf: Eine Richtlinie kann nur etwas daraus entfernen.
@@ -49,7 +61,9 @@ Ein Beispiel: Damit nur Claude Code und Codex Shellglow über MCP erreichen, set
 
 Das schränkt den KI-Assistenten nicht ein: Er hat eine eigene Liste (ai_assist.allowed_providers) und lässt sich ausschalten (ai_assist.enabled). Programme werden an einem Schlüssel in ihren eigenen Einstellungen unterschieden, den andere von Ihnen ausgeführte Software lesen kann: Die Liste hält nicht genehmigte Programme fern, schützt aber nicht vor bösartiger Software.
 
-@index: Vorrang; Reihenfolge; welcher Wert gilt; Computerrichtlinie; Benutzerrichtlinie; Richtlinie für KI-Zugriff; nur strenger; genaue Werte; falsch geschriebene Richtlinie; claude-code; claude_code
+Auch das Profil und die Arbeitsweisen von KI-Programmen haben feste Werte: **assisted**, **semi** und **full** für ai_access.autonomy sowie **background**, **dedicated** und **ask** für ai_access.session_handling_allowed. Ein anders geschriebener Wert, etwa semi-autonomous, führt dazu, dass Shellglow diese Richtlinie ignoriert, und dann schränkt sie nichts ein.
+
+@index: Vorrang; Reihenfolge; welcher Wert gilt; Computerrichtlinie; Benutzerrichtlinie; Richtlinie für KI-Zugriff; nur strenger; genaue Werte; falsch geschriebene Richtlinie; claude-code; claude_code; höchstes Profil; Richtlinie für KI-Grenzen; ai_access.autonomy; ai_access.session_handling_allowed
 
 ## Unter Windows {#policies-windows}
 

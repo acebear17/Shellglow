@@ -356,6 +356,19 @@ Consulte também [Passbolt](#managers-passbolt), [Bitwarden](#managers-bitwarden
 O que os programas de IA podem fazer com o Shellglow. Consulte também [Acesso de IA](#ai). Uma política só pode tornar estas definições mais restritas, por isso algumas escolhas podem estar limitadas.
 
 - **Permitir acesso de IA**: permite que ferramentas de IA usem o Shellglow através de MCP. Desligado por predefinição.
+- **Quanto os programas de IA fazem sozinhos**: o perfil, que diz quantas vezes lhe é perguntado dentro das suas regras: **Assistido** (o predefinido), **Semiautónomo** ou **Totalmente autónomo**. Nunca permite mais do que as regras. Consulte [Perfis](#ai-profile).
+- **Onde trabalham os programas de IA**: o que vê quando um programa de IA executa um comando: **Em segundo plano** (sem separador), **Terminal dedicado** (um separador que pode acompanhar; o predefinido) ou **Perguntar-me**. Consulte [Onde trabalham os programas de IA](#ai-where).
+- **Mudar para um novo terminal de IA quando abre**: desligado por predefinição, por isso um separador novo de um programa de IA abre ao lado dos seus sem o tirar de onde está.
+- **Voltar a usar o mesmo terminal de IA**: um programa de IA mantém um separador por servidor em vez de abrir um novo de cada vez. Ligado por predefinição.
+- **Manter as vistas de IA abertas depois**: ligado por predefinição. Quando está desligado, uma vista dos comandos de um programa de IA fecha cinco minutos depois de o último terminar. Um terminal nunca é fechado sozinho.
+- **Mostrar quando um programa de IA está a trabalhar**: uma marca no separador enquanto um programa faz lá alguma coisa. Ligado por predefinição. O programa a que um terminal obedece é sempre mostrado.
+- **Permitir-me partilhar os meus terminais com programas de IA**: partilha um terminal a partir do menu do separador e confirma de cada vez. Ligado por predefinição. Quando está desligado, os programas de IA só escrevem nos terminais que abriram. Consulte [A quem um terminal obedece](#ai-share).
+- **Tempo que um programa de IA pode trabalhar sozinho (minutos)**: contado a partir da primeira alteração sobre a qual não lhe foi perguntado; depois disso fica em pausa até o deixar continuar. O predefinido é 15. Consulte [Limites e pausa](#ai-limits).
+- **Alterações que um programa de IA pode fazer nesse tempo**: só contam as alterações sobre as quais não lhe foi perguntado. No limite, o programa fica em pausa. O predefinido é 50.
+- **Alterações que um programa de IA pode fazer num minuto**: as que passarem disso são recusadas até o minuto voltar a ter espaço. O predefinido é 20.
+- **Alterações falhadas seguidas até um programa de IA ser posto em pausa**: conta uma alteração que não pôde ser feita; um comando que correu e devolveu um erro não conta. O predefinido é 3.
+- **Servidores que um programa de IA pode alterar ao mesmo tempo**: enquanto altera algo neste número de servidores, as alterações noutro são recusadas. O predefinido é 1.
+- **Elevar um perfil no máximo durante (minutos)**: o tempo mais longo durante o qual um programa de IA pode receber um perfil mais alto num servidor, de 5 a 60. O predefinido é 15.
 - **Permissão máxima de IA**: o máximo que alguma vez pode ser dado a uma ferramenta de IA: **Desligado**, **Só ver**, **Perguntar sempre** (o predefinido), **Perguntar uma vez por sessão** ou **Permitir**. Consulte [Aprovações](#ai-approvals).
 - **Ferramentas de IA permitidas**: que ferramentas a IA pode usar. Um asterisco (o predefinido) significa todas; vazio significa nenhuma.
 - **Programas de IA permitidos**: os programas de IA que podem usar o Shellglow. **Outros programas** são os configurados à mão com o comando. Todos por predefinição; os assistentes na web têm a sua própria definição abaixo.
@@ -368,7 +381,7 @@ O que os programas de IA podem fazer com o Shellglow. Consulte também [Acesso d
 - **Permitir assistentes na web**: permite que assistentes na web se liguem através de um túnel que abre. Desligado por predefinição.
 - **Porta para assistentes na web**: onde o Shellglow escuta neste computador para o seu túnel. O predefinido é 47821.
 
-@index: acesso de IA; MCP; permissão de IA; ferramentas de IA; servidores permitidos; comandos proibidos; assistentes na web
+@index: acesso de IA; MCP; permissão de IA; ferramentas de IA; servidores permitidos; comandos proibidos; assistentes na web; perfil de IA; limites de IA; terminais de IA; partilhar terminais com IA
 
 ## Assistente IA {#settings-assist}
 

@@ -32,6 +32,18 @@ O Shellglow usa o primeiro destes que estiver definido:
 
 No acesso de IA, todas as políticas geridas definidas se aplicam ao mesmo tempo, e cada uma só pode tornar as coisas mais rigorosas do que a sua própria definição: uma **Permissão máxima de IA** mais baixa, menos programas de IA, servidores, ferramentas ou pastas, mais comandos que a IA nunca pode executar, ou menos tempo até o acesso de IA se desligar sozinho. Uma política pode desligar o acesso de IA, mas nunca ligá-lo: só o utilizador o pode ligar. Uma regra que não possa ser lida desliga o acesso de IA. Consulte [Regras](#ai-rules).
 
+O mesmo vale para o que os programas de IA fazem sozinhos:
+
+- **Quanto os programas de IA fazem sozinhos** (ai_access.autonomy): como política, é o perfil mais alto que as pessoas podem usar, também quando elevam um durante algum tempo. Os valores são **assisted**, **semi** e **full**.
+- Elevar um perfil durante algum tempo (ai_access.elevation_allowed, não aparece nas Definições): uma política pode proibi-lo, nunca permiti-lo. **Elevar um perfil no máximo durante (minutos)** (ai_access.elevation_minutes) só pode ficar mais curto.
+- Os limites (ai_access.window_minutes, ai_access.max_changes_per_window, ai_access.max_changes_per_minute, ai_access.max_failures e ai_access.max_hosts): cada um só pode ficar mais baixo.
+- **Formas como os programas de IA podem trabalhar** (ai_access.session_handling_allowed, não aparece nas Definições): quais de **background**, **dedicated** e **ask** as pessoas podem escolher em **Onde trabalham os programas de IA**. Deixe **background** de fora para que todos os comandos sejam mostrados. Deixe só **dedicated** para dar a cada programa um separador próprio. Quando a escolha de uma pessoa não está na lista, é usada a forma mais visível que lá esteja: dedicated, depois ask, depois background.
+- **Permitir-me partilhar os meus terminais com programas de IA** (ai_access.share_terminals): uma política pode desligá-lo, nunca ligá-lo.
+
+As outras definições dos terminais de IA (ai_terminals.handling, ai_terminals.focus_new, ai_terminals.reuse, ai_terminals.keep_open e ai_terminals.activity_marks) seguem a ordem habitual acima. Consulte [Perfis](#ai-profile), [Limites e pausa](#ai-limits) e [Onde trabalham os programas de IA](#ai-where).
+
+Quem já usava o acesso de IA antes de haver perfis, e ainda não escolheu nenhum, trabalha sem perfil e sem limites. Para essas pessoas, o perfil mais alto de uma política aplica-se de imediato, e um limite de uma política só se aplica quando é mais rigoroso do que o predefinido do Shellglow.
+
 Uma política recomendada só torna mais rigoroso o valor inicial, e pode alterá-lo.
 
 Algumas listas de segurança funcionam da mesma forma, como os algoritmos SSH que o Shellglow pode propor: uma política só pode retirar elementos delas.
@@ -49,7 +61,9 @@ Por exemplo, para que só o Claude Code e o Codex possam aceder ao Shellglow atr
 
 Isso não limita o Assistente IA, que tem a sua própria lista (ai_assist.allowed_providers) e pode ser desligado (ai_assist.enabled). Os programas distinguem-se por uma chave nas suas próprias definições, que outro software executado por si pode ler: a lista afasta programas não aprovados, mas não protege contra software malicioso.
 
-@index: precedência; que valor se aplica; política do computador; política do utilizador; política de acesso de IA; só torna mais rigoroso; valores exatos; política mal escrita; claude-code; claude_code
+O perfil e as formas como os programas de IA podem trabalhar também têm valores fixos: **assisted**, **semi** e **full** em ai_access.autonomy, e **background**, **dedicated** e **ask** em ai_access.session_handling_allowed. Um valor escrito de outra forma, como semi-autonomous, faz o Shellglow ignorar essa política, e então ela não limita nada.
+
+@index: precedência; que valor se aplica; política do computador; política do utilizador; política de acesso de IA; só torna mais rigoroso; valores exatos; política mal escrita; claude-code; claude_code; perfil mais alto; política dos limites de IA; ai_access.autonomy; ai_access.session_handling_allowed
 
 ## No Windows {#policies-windows}
 

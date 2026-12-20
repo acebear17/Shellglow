@@ -15,6 +15,16 @@ With your permission, an AI program can:
 
 These come in three kinds: tools that only look, tools that act (commands, typing, sessions, forwards) and tools that move or remove files. A tab an AI program has used is marked **Used by** with the program's name.
 
+#### Three things you set
+
+Three things are set apart from each other, and none of them changes another:
+
+- [Rules](#ai-rules) say what an AI program may do: on which hosts, with which tools, which commands and which files.
+- A [profile](#ai-profile) says how often you are asked within those rules. It never allows anything the rules don't.
+- [Where AI programs work](#ai-where) says what you see of it: a tab you can watch, or only the record.
+
+The AI program plans what to do. Shellglow decides whether each step may happen, asks you when it should, and writes it down. This is not AI Assist, which only suggests what to type: see [AI Assist](#settings-assist).
+
 #### What it can never do
 
 - Read your passwords, keys or anything in the [vault](#vault). A call that names a saved secret is refused, and after the third such call AI access turns itself off.
@@ -23,7 +33,7 @@ These come in three kinds: tools that only look, tools that act (commands, typin
 
 Turn AI access on with **Turn on** at the top of the page, then [connect a program](#ai-connect) and [give it rules](#ai-rules).
 
-@index: AI access; AI programs; MCP; assistants; what AI can do; Claude; Turn on
+@index: AI access; AI programs; MCP; assistants; what AI can do; Claude; Turn on; three things you set
 
 ## Connecting an AI program {#ai-connect}
 
@@ -74,6 +84,8 @@ Each question says who asks and where (for example **Claude Code wants to do thi
 
 When the list of questions changes, the buttons wait a moment before they can be pressed, so you don't allow something by accident.
 
+How often a question comes depends on the [profile](#ai-profile). A question can also ask where a command should be shown: see [Where AI programs work](#ai-where).
+
 #### Always allowed
 
 Commands you allowed for good are listed under **Always allowed** on the same page, each with **Take back**.
@@ -108,7 +120,166 @@ The nearest rule wins: a host's rule comes before its group's, and a group's bef
 
 Your organisation can only make these stricter.
 
+How much a program does without being asked has limits of its own: see [Limits and pausing](#ai-limits).
+
 @index: rules; What AI programs may do; Look only; Ask me each time; Ask once per session; Highest AI permission; Commands AI may never run; expiry
+
+## Profiles: how often you are asked {#ai-profile}
+
+A profile says how often Shellglow asks you before an AI program changes something. It works inside your rules: it never gives a program a host, a tool, a command or a file that your rules don't give it. Tools that only look aren't affected by it, and what is always refused or always asked about stays so.
+
+Choose the profile in **Settings**, **AI access**, under **How much AI programs do on their own**:
+
+- **Assisted**: You review and approve actions before the AI makes changes. Every change your rules allow is asked about. A yes you gave earlier isn't used again, neither **Always allow** nor a yes for the session. Both are kept, and count again under another profile.
+- **Semi-autonomous**: The AI can perform approved routine actions independently and asks before anything outside those permissions. Commands you always allowed, and a yes given for the session, are used again. A rule set to **Allow** counts as **Ask once per session**.
+- **Fully autonomous**: The AI can act independently within your permissions and configured safety limits. Rules count as they are written. The [limits](#ai-limits) say how much a program may do before it is paused.
+
+An example: Claude Code has a rule set to **Allow** on web-01, and **Highest AI permission** is **Allow**. Under **Assisted**, each command is asked about. Under **Semi-autonomous**, the first use of a tool there is asked about, and later ones in that session aren't. Under **Fully autonomous**, none is asked about. If **Highest AI permission** is left at **Ask each time**, the rule counts as **Ask me each time** under all three.
+
+#### The profile that counts
+
+For one program on one host, the profile you chose counts, with three exceptions:
+
+- A rule that reaches that host and program can name a profile of its own. The lower of the two then counts, also when a nearer rule names none.
+- You raised it for a while (see below).
+- Your organisation can set the highest profile. Nothing goes past it.
+
+Shellglow shows which profile counts for a program on a host, and what set it.
+
+#### Raising a profile for a while
+
+**Raise for a while…** gives one program a higher profile on one saved host, for some minutes. The longest time is **Raise a profile for at most (minutes)** in **Settings**, **AI access**: 15 minutes at first, and never more than 60.
+
+- It still gives nothing your rules don't, and it never goes past your organisation's highest profile.
+- Raising again for the same program and host takes the place of the earlier one.
+- It ends by itself when the time is over. It also ends when you press **End now**, when Shellglow is locked, with **Stop everything now**, when AI access is turned off or on, and when Shellglow quits.
+- **End now** also stops the calls that went ahead only because of it.
+
+Your organisation can forbid raising.
+
+#### If you used AI access before
+
+If you used AI access before there were profiles, nothing changes by itself. Your rules count as they did: no profile, no limits, and commands run out of sight (**Where AI programs work** is set to **Background**). Shellglow says so until you choose a profile. A profile counts once you choose it, and each [limit](#ai-limits) once it is set in **Settings**.
+
+If you start using AI access now, you start with **Assisted**, the limits at their defaults, and commands shown in a tab.
+
+@index: profile; autonomy; Assisted; Semi-autonomous; Fully autonomous; How much AI programs do on their own; Raise for a while; End now; asked less often
+
+## Limits and pausing {#ai-limits}
+
+Limits bound how much an AI program does without you. They count only changes you weren't asked about: a change you said yes to isn't counted. Looking is never counted, limited or paused.
+
+Each program is counted on its own, for as long as Shellglow runs. Programs set up by hand, without a key, are counted together.
+
+The limits are in **Settings**, **AI access**:
+
+- **Time an AI program may work on its own (minutes)**: 15 at first. It starts with the first change you weren't asked about. Once it is over, the program is paused at its next such change.
+- **Changes an AI program may make in that time**: 50 at first. After that many, the program is paused at its next one.
+- **Changes an AI program may make in a minute**: 20 at first. More are refused until the minute has room again. The program isn't paused.
+- **Failed changes in a row before an AI program is paused**: 3 at first. A change that couldn't be carried out counts. A command that ran and reported an error doesn't.
+- **Hosts an AI program may change at once**: 1 at first. While it changes something on that many hosts, a change on another host is refused. For this limit, changes you said yes to count too.
+
+Your organisation can only make these stricter.
+
+#### Paused
+
+A paused program can't change anything: each change is refused before you are asked, and the program is told why. It can still look. What it already started on a server goes on there.
+
+A program is paused when it reaches a limit, when you press **Pause**, or when you press **Stop** for it on a host. It stays paused until you press **Resume**, also after Shellglow is closed and opened again. **Resume** isn't possible while AI access is off or Shellglow is locked.
+
+After **Resume**, the program's next change is judged by your rules as they are then, and the time and the count start again from nothing. The counts also start again when Shellglow is opened again; a pause doesn't end that way.
+
+@index: limits; paused; Pause; Resume; time an AI program may work on its own; changes in a minute; failed changes; hosts at once
+
+## Where AI programs work {#ai-where}
+
+**Where AI programs work**, in **Settings**, **AI access**, decides what you see when an AI program runs a command or a snippet. It doesn't change what the program may do: every check is made first, wherever the command is shown, and the limits count the same.
+
+- **Background**: no tab opens. The command is in [the record](#ai-record).
+- **Dedicated terminal** (the default): what the command prints appears, as it arrives, in a tab named after the host and the program, such as **web-01 · Claude Code**.
+- **Ask me**: a question asks where the command should work, in a tab or in the background. When the command is asked about anyway, it is the same question. The answer can be kept for that program on that host, and removed again later.
+
+Your organisation can take ways away, for example so that every command is shown.
+
+#### A view is not a terminal
+
+The tab that shows an AI program's commands is a view. It shows; it isn't a shell.
+
+- Nothing can be typed in it, and it has no prompt.
+- Each command runs once, by itself, and the AI program gets the same answer as when nothing is shown: the output, the error output and the exit code. Nothing carries over from one command to the next.
+- It shows the text and colours the server sent. Shellglow's own lines, which say what program runs what and how it ended, are dimmer and set apart.
+- What you see is what the server sent. In the AI program's copy, anything that looks like a secret is replaced, as always.
+- It can't be shared or taken over. An AI program doesn't find it among the open sessions.
+- A command that should be shown and can't be isn't run.
+
+With **Use the same AI terminal again** on, a program keeps one view for each host; it can have eight at most. With **Keep AI views open afterwards** off, a view closes five minutes after its last command ended.
+
+#### A terminal of the program's own
+
+When an AI program opens a session, it gets a real terminal in a tab of its own, whatever is chosen above. It types there, and you can watch it and [take it over](#ai-step-in). A program can have eight at most. With **Use the same AI terminal again** on, it gets the one it already has on that host. If session logs are on, such a terminal is recorded like any other: see [Session logs](#logs).
+
+Under **Ask me**, the question about a new session also offers the terminals you have open on that host that can be [shared](#ai-share). A terminal chosen this way is never kept as an answer.
+
+A new tab for an AI program opens beside yours and the keyboard stays where it is, unless **Switch to a new AI terminal when it opens** is on.
+
+@index: where AI programs work; Background; Dedicated terminal; Ask me; view; AI terminal; watch an AI program; Keep AI views open afterwards; Use the same AI terminal again
+
+## Who a terminal listens to {#ai-share}
+
+A terminal listens to one side at a time: you, or one AI program. When a program holds a terminal, its tab says which.
+
+While a program holds a terminal, what you type, paste or send there isn't sent, and isn't kept to be sent later. That goes for snippets, macros, scripts and typing into several panes too. Shellglow tells you, and offers **Take over**. You can still scroll, select, copy and search.
+
+An AI program types only into a terminal it holds: one it opened, or one you shared with it. It can't type into or close a terminal another program holds, and closing one of yours is always asked about.
+
+#### Sharing a terminal
+
+To let an AI program type into a terminal you opened, choose **Share with AI agent…** in the tab's menu, and confirm. Shellglow asks each time.
+
+A program can also ask. When it wants to type into a terminal of yours, the question says that a yes shares the terminal with it, and shows what it wants to type. This is asked whatever your rules allow, and **Always allow** isn't offered.
+
+Sharing gives the program that one terminal. What it types there is still checked against your rules, line by line, and your rules must let that program type on that host.
+
+A terminal can't be shared:
+
+- while it asks for a password;
+- while a full-screen program, such as an editor, is open in it;
+- while something you typed hasn't been sent;
+- while it isn't connected, or only shows;
+- while **Type into all panes** is on for it;
+- while another AI program holds it;
+- when **Let me share my terminals with AI programs** is off in **Settings**, **AI access**.
+
+Nothing is typed into the terminal to find this out. After you took a terminal back, the program can't ask for it again: share it anew from the tab's menu.
+
+@index: share a terminal; Share with AI agent; who a terminal listens to; AI program holds a terminal; typing isn't sent; Let me share my terminals with AI programs
+
+## Pause, take over and stop {#ai-step-in}
+
+You can step in at any time:
+
+- **Pause**: one program, everywhere. It changes nothing until you press **Resume**. It can still look.
+- **Resume**: lets a paused program go on. Its next change is judged like any other. See [Limits and pausing](#ai-limits).
+- **Take over**: one terminal. It listens to you again at once. The program's calls about that terminal are cancelled, with any question about them. The program gets the terminal again only when you share it anew.
+- **Stop**: one program on one host. Its calls on that host are cancelled, the terminals it holds there are yours again, and the program is paused.
+- **Stop everything now**: every program. See [Stopping everything](#ai-kill).
+
+#### What these don't do
+
+- None of them ends or undoes what a server is already running. Shellglow closes its own connection to a command it cancels; whether the command then ends is up to the server.
+- **Take over** types nothing and leaves alone what runs in the terminal. To end a program running there, end it yourself, for example with **Ctrl+C**.
+- None of them changes your rules or disconnects the program.
+
+#### What else gives terminals back
+
+- **AI access is turned off**: every terminal a program holds is yours again. Raised profiles and the yeses of the session end.
+- **Let me share my terminals with AI programs** is turned off: shared terminals are yours again. A terminal a program opened stays its own.
+- **A program is disconnected, or connected again with a new key**: its calls stop and its terminals are yours again at once.
+- **Shellglow quits**: when it opens again, every terminal is yours. A pause is kept, and so is a kept answer about where commands are shown. Raised profiles aren't.
+
+Locking Shellglow refuses every AI call, stops the ones running and ends raised profiles. A terminal a program holds stays held: nothing is typed into it while Shellglow is locked, and the program has it again after you unlock, unless you take it over.
+
+@index: Pause; Resume; Take over; Stop; step in; take a terminal back; stop an AI program
 
 ## The record {#ai-record}
 
@@ -128,7 +299,13 @@ Unticking only changes what the page shows: everything is still written to the r
 
 The record is the file **audit.jsonl** in Shellglow's data folder. Each line carries a fingerprint of the one before, so a line changed or removed in the middle is noticed. Shellglow checks the record when the **AI access** page opens; if it has been tampered with or moved, Shellglow shows a warning and refuses AI calls.
 
-To keep secrets off the disk, the record never holds text an AI program typed into a session, only its length.
+To keep secrets off the disk, the record never holds text an AI program typed into a session, only its length. What a terminal or a view shows is never written to it.
+
+#### What you do is recorded too
+
+What you do about an AI program is in the same record, among the entries **AI access turned on, off or stopped**: pausing a program and letting it go on, stopping it, taking a terminal back, sharing one, raising a profile and its end, and changing the profile, the limits, where programs work or whether terminals may be shared. A program paused by a limit is recorded there as well, with the reason.
+
+Entries for what went ahead say which profile counted, and whether the command was shown in the program's tab or the session was opened in a terminal you shared.
 
 @index: record; audit; AI Audit Log; audit log filter; audit.jsonl; log of AI calls
 
@@ -136,7 +313,9 @@ To keep secrets off the disk, the record never holds text an AI program typed in
 
 To stop AI access at once, press **Stop everything now** at the top of the **AI access** page, or choose **Stop AI access** in the tray menu (on macOS, the menu of Shellglow's icon in the menu bar).
 
-This stops every call in progress, refuses every new one, and turns AI access off. Your rules and connected programs are kept. AI access stays off until you press **Turn on** again.
+This stops every call in progress, refuses every new one, and turns AI access off. It also ends every raised profile and gives every terminal an AI program holds back to you. Your rules and connected programs are kept. AI access stays off until you press **Turn on** again.
+
+It works while Shellglow is locked. It doesn't end what a server is already running: see [Pause, take over and stop](#ai-step-in).
 
 If Shellglow can't save that AI use is off, for example because the disk is full, it is off all the same and a warning stays on screen. Shellglow keeps trying to save it. If you close Shellglow before then, AI use may be on again the next time it starts.
 
