@@ -32,6 +32,18 @@ Shellglow utilise la première de ces sources qui est définie :
 
 Pour l'accès IA, toutes les stratégies gérées définies s'appliquent à la fois, et chacune ne peut que rendre les choses plus strictes que votre propre paramètre : une **Permission IA maximale** plus basse, moins de programmes d'IA, d'hôtes, d'outils ou de dossiers, davantage de commandes que l'IA ne peut jamais exécuter, ou un délai plus court avant que l'accès IA se désactive de lui-même. Une stratégie peut désactiver l'accès IA, mais jamais l'activer : vous seul pouvez l'activer. Une règle illisible désactive l'accès IA. Voir [Règles](#ai-rules).
 
+Il en va de même pour ce que les programmes d'IA font seuls :
+
+- **Ce que les programmes d'IA font seuls** (ai_access.autonomy) : comme stratégie, c'est le profil le plus élevé que les personnes peuvent utiliser, y compris quand elles en relèvent un pour un moment. Les valeurs sont **assisted**, **semi** et **full**.
+- Relever un profil pour un moment (ai_access.elevation_allowed, absent des Paramètres) : une stratégie peut l'interdire, jamais l'autoriser. **Relever un profil pendant au plus (minutes)** (ai_access.elevation_minutes) ne peut qu'être raccourci.
+- Les limites (ai_access.window_minutes, ai_access.max_changes_per_window, ai_access.max_changes_per_minute, ai_access.max_failures et ai_access.max_hosts) : chacune ne peut qu'être abaissée.
+- **Façons dont les programmes d'IA peuvent travailler** (ai_access.session_handling_allowed, absent des Paramètres) : lesquelles de **background**, **dedicated** et **ask** les personnes peuvent choisir sous **Où travaillent les programmes d'IA**. Omettez **background** pour que chaque commande soit affichée. Ne laissez que **dedicated** pour donner à chaque programme un onglet à lui. Quand le choix d'une personne n'est pas dans la liste, c'est la façon la plus visible de la liste qui est utilisée : dedicated, puis ask, puis background.
+- **Me laisser partager mes terminaux avec des programmes d'IA** (ai_access.share_terminals) : une stratégie peut le désactiver, jamais l'activer.
+
+Les autres paramètres des terminaux d'IA (ai_terminals.handling, ai_terminals.focus_new, ai_terminals.reuse, ai_terminals.keep_open et ai_terminals.activity_marks) suivent l'ordre habituel ci-dessus. Voir [Profils](#ai-profile), [Limites et mise en pause](#ai-limits) et [Où travaillent les programmes d'IA](#ai-where).
+
+Une personne qui utilisait l'accès IA avant qu'il y ait des profils, et qui n'en a pas encore choisi, travaille sans profil et sans limites. Pour elle, le profil le plus élevé d'une stratégie s'applique aussitôt, et une limite d'une stratégie ne s'applique que si elle est plus stricte que la valeur par défaut de Shellglow.
+
 Une stratégie recommandée ne rend plus stricte que la valeur de départ, et vous pouvez la modifier.
 
 Certaines listes de sécurité fonctionnent de la même façon, comme les algorithmes SSH que Shellglow peut proposer : une stratégie ne peut qu'en retirer.
@@ -49,7 +61,9 @@ Par exemple, pour que seuls Claude Code et Codex puissent accéder à Shellglow 
 
 Cela ne limite pas l'Assistant IA, qui a sa propre liste (ai_assist.allowed_providers) et peut être désactivé (ai_assist.enabled). Les programmes se distinguent par une clé placée dans leurs propres paramètres, que d'autres logiciels que vous exécutez peuvent lire : la liste écarte les programmes non approuvés, mais ne protège pas contre un logiciel malveillant.
 
-@index: priorité; quelle valeur s'applique; stratégie ordinateur; stratégie utilisateur; stratégie d'accès IA; plus strict uniquement; valeurs exactes; stratégie mal orthographiée; claude-code; claude_code
+Le profil et les façons dont les programmes d'IA peuvent travailler ont aussi des valeurs fixes : **assisted**, **semi** et **full** pour ai_access.autonomy, et **background**, **dedicated** et **ask** pour ai_access.session_handling_allowed. Une valeur écrite autrement, comme semi-autonomous, fait ignorer cette stratégie à Shellglow, et elle ne limite alors rien.
+
+@index: priorité; quelle valeur s'applique; stratégie ordinateur; stratégie utilisateur; stratégie d'accès IA; plus strict uniquement; valeurs exactes; stratégie mal orthographiée; claude-code; claude_code; profil le plus élevé; stratégie des limites d'IA; ai_access.autonomy; ai_access.session_handling_allowed
 
 ## Sous Windows {#policies-windows}
 

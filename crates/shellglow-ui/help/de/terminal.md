@@ -48,7 +48,11 @@ Das Zeichen eines Tabs unterscheidet sich in Form und Farbe: ein voller Punkt be
 
 Doppelklicken Sie auf einen Tab oder wählen Sie **Umbenennen** in seinem Menü, um ihm einen anderen Namen zu geben. **Tab-Farbe** im Host-Editor färbt die Tabs eines Hosts.
 
-@index: Tabs; neuer Tab; Tab schließen; Strg+T; Strg+Tab; Tab ziehen; eigenes Fenster; Tab umbenennen
+#### Tabs von KI-Programmen
+
+Arbeitet ein KI-Programm in einem Tab, steht auf dem Tab, welches Programm es ist. Was Sie in ein Terminal tippen, das ein Programm hat, wird nicht gesendet, bis Sie es übernehmen. Damit ein KI-Programm in ein Terminal tippen kann, das Sie geöffnet haben, wählen Sie im Menü des Tabs **Mit KI-Agent teilen…**. Siehe [Auf wen ein Terminal hört](#ai-share).
+
+@index: Tabs; neuer Tab; Tab schließen; Strg+T; Strg+Tab; Tab ziehen; eigenes Fenster; Tab umbenennen; KI-Terminal; Mit KI-Agent teilen
 
 ## Geteilte Bereiche {#terminal-split}
 

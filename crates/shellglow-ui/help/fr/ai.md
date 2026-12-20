@@ -15,6 +15,16 @@ Avec votre permission, un programme d'IA peut :
 
 Ces actions sont de trois sortes : les outils qui se contentent de consulter, les outils qui agissent (commandes, saisie, sessions, redirections) et les outils qui déplacent ou suppriment des fichiers. Un onglet utilisé par un programme d'IA est marqué **Utilisé par** suivi du nom du programme.
 
+#### Trois choses que vous réglez
+
+Trois choses se règlent séparément, et aucune ne change une autre :
+
+- Les [règles](#ai-rules) disent ce qu'un programme d'IA peut faire : sur quels hôtes, avec quels outils, quelles commandes et quels fichiers.
+- Un [profil](#ai-profile) dit à quelle fréquence la question vous est posée dans le cadre de ces règles. Il n'autorise jamais rien que les règles n'autorisent pas.
+- [Où travaillent les programmes d'IA](#ai-where) dit ce que vous en voyez : un onglet que vous pouvez suivre, ou seulement le journal.
+
+Le programme d'IA prévoit ce qu'il va faire. Shellglow décide si chaque étape peut avoir lieu, vous pose la question quand il le doit, et la consigne. Ce n'est pas l'Assistant IA, qui se contente de suggérer quoi taper : voir [Assistant IA](#settings-assist).
+
 #### Ce qu'il ne peut jamais faire
 
 - Lire vos mots de passe, vos clés ou quoi que ce soit dans le [coffre](#vault). Un appel qui désigne un secret enregistré est refusé, et après le troisième appel de ce genre, l'accès IA se désactive de lui-même.
@@ -23,7 +33,7 @@ Ces actions sont de trois sortes : les outils qui se contentent de consulter, le
 
 Activez l'accès IA avec **Activer** en haut de la page, puis [connectez un programme](#ai-connect) et [donnez-lui des règles](#ai-rules).
 
-@index: accès IA; programmes d'IA; intelligence artificielle; MCP; assistants; ce que l'IA peut faire; Claude; Activer
+@index: accès IA; programmes d'IA; intelligence artificielle; MCP; assistants; ce que l'IA peut faire; Claude; Activer; trois choses que vous réglez
 
 ## Connecter un programme d'IA {#ai-connect}
 
@@ -74,6 +84,8 @@ Chaque question dit qui demande et où (par exemple **Claude Code veut faire cec
 
 Quand la liste des questions change, les boutons attendent un instant avant de pouvoir être pressés, pour que vous n'autorisiez rien par accident.
 
+La fréquence des questions dépend du [profil](#ai-profile). Une question peut aussi demander où une commande doit être affichée : voir [Où travaillent les programmes d'IA](#ai-where).
+
 #### Toujours autorisés
 
 Les commandes que vous avez autorisées définitivement sont listées sous **Toujours autorisés** sur la même page, chacune avec **Retirer**.
@@ -108,7 +120,166 @@ La règle la plus proche l'emporte : la règle d'un hôte passe avant celle de s
 
 Votre organisation peut seulement les rendre plus stricts.
 
+Ce qu'un programme fait sans qu'on vous demande a ses propres limites : voir [Limites et mise en pause](#ai-limits).
+
 @index: règles; Ce que les programmes d'IA peuvent faire; Consulter seulement; Me demander à chaque fois; Demander une fois par session; Permission IA maximale; Commandes que l'IA ne peut jamais exécuter; expiration
+
+## Profils : à quelle fréquence la question vous est posée {#ai-profile}
+
+Un profil dit à quelle fréquence Shellglow vous pose la question avant qu'un programme d'IA modifie quelque chose. Il agit dans le cadre de vos règles : il ne donne jamais à un programme un hôte, un outil, une commande ou un fichier que vos règles ne lui donnent pas. Les outils qui se contentent de consulter ne sont pas concernés, et ce qui est toujours refusé ou fait toujours l'objet d'une question le reste.
+
+Choisissez le profil dans **Paramètres**, **Accès IA**, sous **Ce que les programmes d'IA font seuls** :
+
+- **Assisté** : Vous examinez et approuvez les actions avant que l'IA n'apporte des modifications. Chaque modification que vos règles autorisent fait l'objet d'une question. Un oui donné plus tôt n'est pas réutilisé, ni **Toujours autoriser** ni un oui pour la session. Les deux sont conservés et comptent de nouveau avec un autre profil.
+- **Semi-autonome** : L'IA peut effectuer seule les actions courantes approuvées et demande avant tout ce qui sort de ces permissions. Les commandes que vous avez toujours autorisées, et un oui donné pour la session, sont réutilisés. Une règle réglée sur **Autoriser** compte comme **Demander une fois par session**.
+- **Entièrement autonome** : L'IA peut agir seule dans la limite de vos permissions et des limites de sécurité configurées. Les règles comptent telles qu'elles sont écrites. Les [limites](#ai-limits) disent ce qu'un programme peut faire avant d'être mis en pause.
+
+Un exemple : Claude Code a une règle réglée sur **Autoriser** sur web-01, et la **Permission IA maximale** vaut **Autoriser**. Avec **Assisté**, chaque commande fait l'objet d'une question. Avec **Semi-autonome**, la première utilisation d'un outil sur cet hôte fait l'objet d'une question, et les suivantes dans cette session non. Avec **Entièrement autonome**, aucune n'en fait l'objet. Si la **Permission IA maximale** reste sur **Demander à chaque fois**, la règle compte comme **Me demander à chaque fois** avec les trois profils.
+
+#### Le profil qui compte
+
+Pour un programme sur un hôte, c'est le profil que vous avez choisi qui compte, à trois exceptions près :
+
+- Une règle qui couvre cet hôte et ce programme peut indiquer son propre profil. C'est alors le plus bas des deux qui compte, même quand une règle plus proche n'en indique aucun.
+- Vous l'avez relevé pour un moment (voir plus bas).
+- Votre organisation peut fixer le profil le plus élevé. Rien ne le dépasse.
+
+Shellglow indique quel profil compte pour un programme sur un hôte, et ce qui l'a fixé.
+
+#### Relever un profil pour un moment
+
+**Relever pour un moment…** donne à un programme un profil plus élevé sur un hôte enregistré, pendant quelques minutes. La durée la plus longue est celle de **Relever un profil pendant au plus (minutes)** dans **Paramètres**, **Accès IA** : 15 minutes au départ, et jamais plus de 60.
+
+- Cela ne donne toujours rien que vos règles ne donnent pas, et ne dépasse jamais le profil le plus élevé de votre organisation.
+- Relever de nouveau pour le même programme et le même hôte remplace le relèvement précédent.
+- Il prend fin de lui-même quand la durée est écoulée. Il prend fin aussi quand vous appuyez sur **Terminer maintenant**, quand Shellglow est verrouillé, avec **Tout arrêter maintenant**, quand l'accès IA est désactivé ou activé, et quand Shellglow quitte.
+- **Terminer maintenant** arrête aussi les appels qui n'ont été effectués que grâce à lui.
+
+Votre organisation peut interdire de relever un profil.
+
+#### Si vous utilisiez déjà l'accès IA
+
+Si vous utilisiez l'accès IA avant qu'il y ait des profils, rien ne change tout seul. Vos règles comptent comme avant : sans profil, sans limites, et les commandes s'exécutent sans être affichées (**Où travaillent les programmes d'IA** est réglé sur **En arrière-plan**). Shellglow le dit tant que vous n'avez pas choisi de profil. Un profil compte dès que vous le choisissez, et chaque [limite](#ai-limits) dès qu'elle est définie dans les **Paramètres**.
+
+Si vous commencez à utiliser l'accès IA maintenant, vous commencez avec **Assisté**, les limites à leurs valeurs par défaut et les commandes affichées dans un onglet.
+
+@index: profil; autonomie; Assisté; Semi-autonome; Entièrement autonome; Ce que les programmes d'IA font seuls; Relever pour un moment; Terminer maintenant; moins de questions
+
+## Limites et mise en pause {#ai-limits}
+
+Les limites bornent ce qu'un programme d'IA fait sans vous. Seules comptent les modifications pour lesquelles la question ne vous a pas été posée : une modification à laquelle vous avez dit oui n'est pas comptée. Consulter n'est jamais compté, limité ni mis en pause.
+
+Chaque programme est compté séparément, tant que Shellglow est ouvert. Les programmes configurés à la main, sans clé, sont comptés ensemble.
+
+Les limites se trouvent dans **Paramètres**, **Accès IA** :
+
+- **Durée pendant laquelle un programme d'IA peut travailler seul (minutes)** : 15 au départ. Elle commence à la première modification pour laquelle la question ne vous a pas été posée. Une fois écoulée, le programme est mis en pause à sa prochaine modification de ce genre.
+- **Modifications qu'un programme d'IA peut faire pendant cette durée** : 50 au départ. Après ce nombre, le programme est mis en pause à la suivante.
+- **Modifications qu'un programme d'IA peut faire en une minute** : 20 au départ. Les suivantes sont refusées jusqu'à ce que la minute ait de nouveau de la place. Le programme n'est pas mis en pause.
+- **Modifications échouées de suite avant la mise en pause d'un programme d'IA** : 3 au départ. Une modification qui n'a pas pu être effectuée compte. Une commande qui s'est exécutée et a signalé une erreur ne compte pas.
+- **Hôtes qu'un programme d'IA peut modifier en même temps** : 1 au départ. Tant qu'il modifie quelque chose sur ce nombre d'hôtes, une modification sur un autre hôte est refusée. Pour cette limite, les modifications auxquelles vous avez dit oui comptent aussi.
+
+Votre organisation peut seulement les rendre plus strictes.
+
+#### En pause
+
+Un programme en pause ne peut rien modifier : chaque modification est refusée avant que la question vous soit posée, et le programme apprend pourquoi. Il peut toujours consulter. Ce qu'il a déjà lancé sur un serveur s'y poursuit.
+
+Un programme est mis en pause quand il atteint une limite, quand vous appuyez sur **Mettre en pause**, ou quand vous appuyez sur **Arrêter** pour lui sur un hôte. Il reste en pause jusqu'à ce que vous appuyiez sur **Reprendre**, même après la fermeture et la réouverture de Shellglow. **Reprendre** n'est pas possible tant que l'accès IA est désactivé ou que Shellglow est verrouillé.
+
+Après **Reprendre**, la prochaine modification du programme est jugée selon vos règles telles qu'elles sont à ce moment-là, et la durée et le compte repartent de zéro. Les comptes repartent aussi de zéro quand Shellglow est rouvert ; une pause ne prend pas fin de cette façon.
+
+@index: limites; en pause; Mettre en pause; Reprendre; durée pendant laquelle un programme d'IA peut travailler seul; modifications en une minute; modifications échouées; hôtes en même temps
+
+## Où travaillent les programmes d'IA {#ai-where}
+
+**Où travaillent les programmes d'IA**, dans **Paramètres**, **Accès IA**, décide de ce que vous voyez quand un programme d'IA exécute une commande ou un extrait. Cela ne change pas ce que le programme peut faire : toutes les vérifications sont faites d'abord, où que la commande soit affichée, et les limites comptent de la même façon.
+
+- **En arrière-plan** : aucun onglet ne s'ouvre. La commande figure dans [le journal](#ai-record).
+- **Terminal dédié** (par défaut) : ce que la commande affiche apparaît, à mesure que cela arrive, dans un onglet qui porte le nom de l'hôte et du programme, par exemple **web-01 · Claude Code**.
+- **Me demander** : une question demande où la commande doit travailler, dans un onglet ou en arrière-plan. Quand la commande fait de toute façon l'objet d'une question, c'est la même. La réponse peut être conservée pour ce programme sur cet hôte, et retirée plus tard.
+
+Votre organisation peut retirer des façons de travailler, par exemple pour que chaque commande soit affichée.
+
+#### Une vue n'est pas un terminal
+
+L'onglet qui affiche les commandes d'un programme d'IA est une vue. Elle affiche ; ce n'est pas un shell.
+
+- On ne peut rien y taper, et elle n'a pas d'invite.
+- Chaque commande s'exécute une fois, seule, et le programme d'IA reçoit la même réponse que lorsque rien n'est affiché : la sortie, la sortie d'erreur et le code de sortie. Rien ne passe d'une commande à la suivante.
+- Elle affiche le texte et les couleurs que le serveur a envoyés. Les lignes de Shellglow lui-même, qui disent quel programme exécute quoi et comment cela s'est terminé, sont plus pâles et mises à part.
+- Vous voyez ce que le serveur a envoyé. Dans la copie du programme d'IA, tout ce qui ressemble à un secret est remplacé, comme toujours.
+- On ne peut ni la partager ni y prendre la main. Un programme d'IA ne la trouve pas parmi les sessions ouvertes.
+- Une commande qui devrait être affichée et ne peut pas l'être n'est pas exécutée.
+
+Quand **Réutiliser le même terminal d'IA** est activé, un programme garde une vue par hôte ; il peut en avoir huit au plus. Quand **Garder les vues d'IA ouvertes ensuite** est désactivé, une vue se ferme cinq minutes après la fin de sa dernière commande.
+
+#### Un terminal propre au programme
+
+Quand un programme d'IA ouvre une session, il reçoit un vrai terminal dans un onglet à lui, quel que soit le choix ci-dessus. Il y tape, et vous pouvez le regarder faire et [prendre la main](#ai-step-in). Un programme peut en avoir huit au plus. Quand **Réutiliser le même terminal d'IA** est activé, il reçoit celui qu'il a déjà sur cet hôte. Si les journaux de session sont activés, un tel terminal est enregistré comme n'importe quel autre : voir [Journaux de session](#logs).
+
+Avec **Me demander**, la question sur une nouvelle session propose aussi les terminaux que vous avez ouverts sur cet hôte et qui peuvent être [partagés](#ai-share). Un terminal choisi ainsi n'est jamais conservé comme réponse.
+
+Un nouvel onglet pour un programme d'IA s'ouvre à côté des vôtres et le clavier reste où il est, sauf si **Passer à un nouveau terminal d'IA quand il s'ouvre** est activé.
+
+@index: où travaillent les programmes d'IA; En arrière-plan; Terminal dédié; Me demander; vue; terminal d'IA; regarder un programme d'IA travailler; Garder les vues d'IA ouvertes ensuite; Réutiliser le même terminal d'IA
+
+## Qui un terminal écoute {#ai-share}
+
+Un terminal n'écoute qu'un côté à la fois : vous, ou un programme d'IA. Quand un programme tient un terminal, son onglet dit lequel.
+
+Tant qu'un programme tient un terminal, ce que vous y tapez, collez ou envoyez n'est pas envoyé, et n'est pas gardé pour être envoyé plus tard. Cela vaut aussi pour les extraits, les macros, les scripts et la saisie dans plusieurs volets. Shellglow vous le dit et propose **Prendre la main**. Vous pouvez toujours faire défiler, sélectionner, copier et rechercher.
+
+Un programme d'IA ne tape que dans un terminal qu'il tient : un terminal qu'il a ouvert, ou un terminal que vous avez partagé avec lui. Il ne peut ni taper dans un terminal tenu par un autre programme ni le fermer, et la fermeture d'un des vôtres fait toujours l'objet d'une question.
+
+#### Partager un terminal
+
+Pour laisser un programme d'IA taper dans un terminal que vous avez ouvert, choisissez **Partager avec un agent IA…** dans le menu de l'onglet, et confirmez. Shellglow demande à chaque fois.
+
+Un programme peut aussi le demander. Quand il veut taper dans un de vos terminaux, la question dit qu'un oui partage le terminal avec lui, et montre ce qu'il veut taper. Cette question est posée quoi que vos règles autorisent, et **Toujours autoriser** n'est pas proposé.
+
+Le partage donne au programme ce seul terminal. Ce qu'il y tape reste vérifié selon vos règles, ligne par ligne, et vos règles doivent permettre à ce programme de taper sur cet hôte.
+
+Un terminal ne peut pas être partagé :
+
+- tant qu'il demande un mot de passe ;
+- tant qu'un programme en plein écran, comme un éditeur, y est ouvert ;
+- tant que quelque chose que vous avez tapé n'a pas été envoyé ;
+- tant qu'il n'est pas connecté, ou qu'il ne fait qu'afficher ;
+- tant que **Taper dans tous les volets** est activé pour lui ;
+- tant qu'un autre programme d'IA le tient ;
+- quand **Me laisser partager mes terminaux avec des programmes d'IA** est désactivé dans **Paramètres**, **Accès IA**.
+
+Rien n'est tapé dans le terminal pour le savoir. Une fois que vous avez repris un terminal, le programme ne peut plus le redemander : partagez-le de nouveau depuis le menu de l'onglet.
+
+@index: partager un terminal; Partager avec un agent IA; qui un terminal écoute; un programme d'IA tient un terminal; la saisie n'est pas envoyée; Me laisser partager mes terminaux avec des programmes d'IA
+
+## Mettre en pause, prendre la main et arrêter {#ai-step-in}
+
+Vous pouvez intervenir à tout moment :
+
+- **Mettre en pause** : un programme, partout. Il ne modifie plus rien jusqu'à ce que vous appuyiez sur **Reprendre**. Il peut toujours consulter.
+- **Reprendre** : laisse un programme en pause continuer. Sa prochaine modification est jugée comme n'importe quelle autre. Voir [Limites et mise en pause](#ai-limits).
+- **Prendre la main** : un terminal. Il vous écoute de nouveau aussitôt. Les appels du programme concernant ce terminal sont annulés, avec toute question à leur sujet. Le programme ne retrouve le terminal que si vous le partagez de nouveau.
+- **Arrêter** : un programme sur un hôte. Ses appels sur cet hôte sont annulés, les terminaux qu'il y tient redeviennent les vôtres, et le programme est mis en pause.
+- **Tout arrêter maintenant** : tous les programmes. Voir [Tout arrêter](#ai-kill).
+
+#### Ce que cela ne fait pas
+
+- Aucune de ces actions ne termine ni n'annule ce qu'un serveur exécute déjà. Shellglow ferme sa propre connexion à une commande qu'il annule ; que la commande se termine ensuite dépend du serveur.
+- **Prendre la main** ne tape rien et laisse tel quel ce qui s'exécute dans le terminal. Pour terminer un programme qui s'y exécute, terminez-le vous-même, par exemple avec **Ctrl+C**.
+- Aucune ne change vos règles ni ne déconnecte le programme.
+
+#### Ce qui rend aussi les terminaux
+
+- **L'accès IA est désactivé** : chaque terminal tenu par un programme redevient le vôtre. Les profils relevés et les oui de la session prennent fin.
+- **Me laisser partager mes terminaux avec des programmes d'IA** est désactivé : les terminaux partagés redeviennent les vôtres. Un terminal ouvert par un programme reste le sien.
+- **Un programme est déconnecté, ou reconnecté avec une nouvelle clé** : ses appels s'arrêtent et ses terminaux redeviennent les vôtres aussitôt.
+- **Shellglow quitte** : à sa réouverture, tous les terminaux sont les vôtres. Une pause est conservée, de même qu'une réponse conservée sur l'endroit où les commandes sont affichées. Les profils relevés ne le sont pas.
+
+Verrouiller Shellglow refuse tous les appels d'IA, arrête ceux qui sont en cours et met fin aux profils relevés. Un terminal tenu par un programme le reste : rien n'y est tapé tant que Shellglow est verrouillé, et le programme le retrouve après le déverrouillage, sauf si vous prenez la main.
+
+@index: Mettre en pause; Reprendre; Prendre la main; Arrêter; intervenir; reprendre un terminal; arrêter un programme d'IA
 
 ## Le journal {#ai-record}
 
@@ -128,7 +299,13 @@ Décocher ne change que ce qu'affiche la page : tout reste écrit dans le journa
 
 Le journal est le fichier **audit.jsonl** dans le dossier de données de Shellglow. Chaque ligne porte une empreinte de la précédente : une ligne modifiée ou supprimée au milieu est donc détectée. Shellglow vérifie le journal à l'ouverture de la page **Accès IA** ; s'il a été altéré ou déplacé, Shellglow affiche un avertissement et refuse les appels d'IA.
 
-Pour que les secrets ne soient pas écrits sur le disque, le journal ne contient jamais le texte qu'un programme d'IA a tapé dans une session, seulement sa longueur.
+Pour que les secrets ne soient pas écrits sur le disque, le journal ne contient jamais le texte qu'un programme d'IA a tapé dans une session, seulement sa longueur. Ce qu'affiche un terminal ou une vue n'y est jamais écrit.
+
+#### Ce que vous faites est consigné aussi
+
+Ce que vous faites à propos d'un programme d'IA figure dans le même journal, parmi les entrées **Accès IA activé, désactivé ou arrêté** : mettre un programme en pause et le laisser reprendre, l'arrêter, reprendre un terminal, en partager un, relever un profil et la fin de ce relèvement, et modifier le profil, les limites, l'endroit où travaillent les programmes ou la possibilité de partager des terminaux. Un programme mis en pause par une limite y est consigné aussi, avec la raison.
+
+Les entrées de ce qui a été effectué disent quel profil comptait, et si la commande a été affichée dans l'onglet du programme ou si la session a été ouverte dans un terminal que vous avez partagé.
 
 @index: journal; audit; Journal d'audit IA; filtre du journal d'audit; audit.jsonl; historique des appels d'IA
 
@@ -136,7 +313,9 @@ Pour que les secrets ne soient pas écrits sur le disque, le journal ne contient
 
 Pour arrêter immédiatement l'accès IA, appuyez sur **Tout arrêter maintenant** en haut de la page **Accès IA**, ou choisissez **Arrêter l'accès IA** dans le menu de la zone de notification (sous macOS, le menu de l'icône de Shellglow dans la barre des menus).
 
-Cela arrête tous les appels en cours, refuse tous les nouveaux et désactive l'accès IA. Vos règles et vos programmes connectés sont conservés. L'accès IA reste désactivé jusqu'à ce que vous appuyiez de nouveau sur **Activer**.
+Cela arrête tous les appels en cours, refuse tous les nouveaux et désactive l'accès IA. Cela met aussi fin à tous les profils relevés et vous rend tous les terminaux tenus par un programme d'IA. Vos règles et vos programmes connectés sont conservés. L'accès IA reste désactivé jusqu'à ce que vous appuyiez de nouveau sur **Activer**.
+
+Cela fonctionne pendant que Shellglow est verrouillé. Cela ne termine pas ce qu'un serveur exécute déjà : voir [Mettre en pause, prendre la main et arrêter](#ai-step-in).
 
 Si Shellglow ne peut pas enregistrer que l'utilisation de l'IA est désactivée, par exemple parce que le disque est plein, elle est tout de même désactivée et un avertissement reste affiché. Shellglow continue d'essayer de l'enregistrer. Si vous fermez Shellglow avant, l'utilisation de l'IA sera peut-être de nouveau activée au prochain démarrage.
 
