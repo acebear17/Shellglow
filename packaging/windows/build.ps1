@@ -8,7 +8,7 @@
 # Run after: cargo build --release; dotnet tool restore
 param(
     [ValidateSet('x64', 'arm64')] [string] $Arch = 'x64',
-    # The folder with the programs, when not target\release: the installer's own checks use programs built before.
+    # The folder with the programs, when not target\release (a debug build, for example).
     [string] $Bin,
     # Another version than Cargo.toml's, only to try an upgrade from one build to the next.
     [string] $Version,

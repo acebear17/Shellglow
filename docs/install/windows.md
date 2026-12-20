@@ -31,8 +31,9 @@ Open the installer. After the welcome page it asks who should use Shellglow:
 
 If Shellglow is already installed, the installer keeps it that way and shows which.
 
-The installer won't make a second copy beside one it finds for your account or for everyone. To switch, uninstall Shellglow in
-**Settings > Apps > Installed apps**, then install it the other way. Your hosts, settings and vault are kept.
+The installer won't make a second copy beside one it finds for your account or for everyone. To switch, uninstall
+Shellglow in **Settings > Apps > Installed apps**, then install it the other way. Your hosts, settings and vault are
+kept.
 
 ## Silent installs and deployment
 
@@ -60,16 +61,17 @@ Add `/l*v install.log` to keep a log, or use `/passive` instead of `/qn` to show
 - **An ordinary account** can install for itself, but not for everyone. Windows Server, unlike Windows 10 and 11,
   lets it install only what an administrator assigned it.
 - **Intune:** as a Windows app (Win32), use the commands above, with install behaviour *System* and `ALLUSERS=1`, or
-  *User* without it. To detect it, look for the value `App` = `1` under `HKEY_LOCAL_MACHINE\SOFTWARE\Shellglow\Installed`
-  (everyone) or `HKEY_CURRENT_USER\Software\Shellglow\Installed` (one account). The product code changes with each
-  version, so don't detect by product code.
+  *User* without it. To detect it, look for the value `App` = `1` under
+  `HKEY_LOCAL_MACHINE\SOFTWARE\Shellglow\Installed` (everyone) or `HKEY_CURRENT_USER\Software\Shellglow\Installed`
+  (one account). The product code changes with each version, so don't detect by product code.
 - **Group Policy software installation** takes no command line. Give it a transform (`.mst`) that sets `ALLUSERS` to
   `1`, made with any MSI table editor (Orca, for example).
 - **winget:** `winget install Shellglow.Shellglow --scope user` or `--scope machine`. The manifests come with each
   release (`winget-manifests.zip`). Whether they are in winget's own catalog is up to the project's maintainer.
 
-The release checks run these commands, as an administrator, as SYSTEM and as an ordinary account, on throwaway
-machines (`packaging/windows/check.ps1`). Intune, Group Policy and winget themselves aren't part of those checks.
+The release checks run these commands on throwaway machines (`packaging/windows/check.ps1`): as an administrator, as
+SYSTEM, and the install for one account as an ordinary account. Intune, Group Policy and winget themselves aren't part
+of those checks.
 
 ## Coming from 0.3.1 or earlier
 

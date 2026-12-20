@@ -15,9 +15,9 @@
 
 Release 0.3.1 published 53 files, besides the two source archives GitHub adds. 36 of them were software bills of
 materials, one CycloneDX file per crate on each of four platforms. The Mac builds added since bring two disk images
-and 18 more of those files, so the next release would have had 73. Four were Windows installers: one for everyone and one for one person, on
-x64 and on ARM64. People had to choose the scope from a file name before they had read anything. The bills of
-materials buried the files people actually download.
+and 18 more of those files, so the next release would have had 73. Four were Windows installers: one for everyone and
+one for one person, on x64 and on ARM64. People had to choose the scope from a file name before they had read
+anything. The bills of materials buried the files people actually download.
 
 Windows Installer can make one package that installs either way (a dual-purpose package: `ALLUSERS=2` with
 `MSIINSTALLPERUSER`). Since Windows 7 it installs for one person without asking for an administrator, and asks only
@@ -102,19 +102,20 @@ Copies already installed must keep their way forward:
 10. **winget** lists each architecture's installer twice, once per scope, with the properties that choose it, and
     both UpgradeCodes, so winget recognises a copy installed by either old package.
 11. **Checks.** `windows.yml` builds the installer and `check.ps1` runs it on throwaway machines, x64 and ARM64. The
-    workflow runs for every release, every week, and on any pull request that changes the installer. It covers:
-    silent installs in each scope, with and without the properties; repair and removal; the refusals; upgrades and
-    downgrades; both migrations from 0.3.1's published installers, checked against its `SHA256SUMS` (and its signature where the
-    release key is available), including 0.3.1's own update
-    file name; SYSTEM; an ordinary account; every page in both scopes, locked and open; repair and removal from the
-    pages; installing over an open Shellglow; and the portable zip. The updater's tests check the choice of file
-    against the files a release publishes, both as this version chooses and as 0.3.1 chooses.
+    workflow runs for every release, every week, and on any pull request that changes the installer. It covers: silent
+    installs in each scope, with and without the properties; repair and removal; the refusals; upgrades and
+    downgrades; both migrations from 0.3.1's published installers, checked against its `SHA256SUMS` (and its signature
+    where the release key is available), including 0.3.1's own update file name; SYSTEM; an ordinary account; every
+    page in both scopes, locked and open; repair and removal from the pages; installing over an open Shellglow; and
+    the portable zip. The updater's tests check the choice of file against the files a release publishes, both as this
+    version chooses and as 0.3.1 chooses.
 
 ## Why
 
-One download per architecture, and the scope is chosen on a page that explains it instead of in a file name. It
-stays an MSI, which Group Policy, Intune, winget and every deployment tool already handle. A release goes from 73
-files to 18, and nothing is lost: the bills of materials are all there, checked, and covered by the same signature.
+One download per architecture, and the scope is chosen on a page that explains it instead of in a file name. It stays
+an MSI, which Group Policy, Intune, winget and every deployment tool already handle. A release goes from 73 files to
+20, and to 18 once the copies for 0.3.1 stop, and nothing is lost: the bills of materials are all there, checked, and
+covered by the same signature.
 
 ## Costs and risks
 
