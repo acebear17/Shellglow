@@ -364,13 +364,21 @@ impl Core {
             note_problems(&gate, problems);
             fresh.kill_switch = now.kill_switch;
             fresh.enabled_at = now.enabled_at.or(fresh.enabled_at);
+            let off = key == ENABLED && !self.settings.bool(ENABLED);
             gate.update(|p| {
                 // Yeses for this session stay; the new rules still decide whether they count. So do profiles
-                // raised for a while, as far as the new rules still allow them.
-                fresh.once = std::mem::take(&mut p.once);
-                fresh.keep_raised(std::mem::take(&mut p.elevations));
+                // raised for a while, as far as the new rules still allow them. Turned off, both end, as with
+                // the switch itself.
+                if !off {
+                    fresh.once = std::mem::take(&mut p.once);
+                    fresh.keep_raised(std::mem::take(&mut p.elevations));
+                }
                 *p = fresh;
             });
+            if off {
+                // Off, whichever way it was turned off: no program types anywhere any more.
+                self.ai_let_go(None, None);
+            }
             if !self.settings.bool("ai_access.share_terminals") {
                 // Sharing was turned off: what was shared goes back to the person.
                 self.ai_let_go_shared();
@@ -594,6 +602,17 @@ impl Core {
             .filter(|s| s.take_back().is_some())
             .count()
     }
+    /// Called now and then ([`Core::tick`]): what the gate does by the clock, and terminals back to the
+    /// person once AI access has been on for as long as it may.
+    pub(super) fn ai_tick(&self) {
+        let Some(gate) = self.gate.get() else { return };
+        if gate.tick() {
+            let terminals = self.ai_let_go(None, None);
+            if terminals > 0 {
+                gate.took_back(terminals, "AI access has been on for as long as it may");
+            }
+        }
+    }
     fn ai_let_go_shared(&self) -> usize {
         self.sessions()
             .into_iter()
@@ -689,7 +708,7 @@ impl Core {
             kind: HeldAs::Shared,
         };
         s.hand_to(to, true).map_err(not_handed)?;
-        self.gate()?.shared(program, self.host_name(s.host.as_deref()).as_deref());
+        self.gate()?.shared(session, program, self.host_name(s.host.as_deref()).as_deref());
         Ok(())
     }
 
@@ -769,9 +788,8 @@ impl Core {
     }
     /// Ask again next time, for this program on this host.
     pub fn ai_forget_place(&self, program: Option<&str>, host: &str) -> Result<()> {
-        let gate = self.gate()?;
-        gate.update(|p| p.places.retain(|r| !(r.program.as_deref() == program && r.host == host)));
-        self.store.set_setting(PLACES, &gate.permissions().places)
+        self.gate()?.forget_place(program, host, self.host_name(Some(host)).as_deref());
+        Ok(())
     }
 }
 
@@ -1154,7 +1172,10 @@ impl Workspace for AiWorkspace {
             match s.send_as(program, text.as_bytes().to_vec()) {
                 Some(true) => Ok(()),
                 Some(false) if s.setting_up() => {
-                    Err(Error::Connect("that terminal is still being set up; try again in a moment".into()))
+                    Err(Error::Busy("that terminal is still being set up; try again in a moment".into()))
+                }
+                Some(false) if !s.is_closed() && matches!(s.state(), State::Connecting(_)) => {
+                    Err(Error::Busy("that terminal is still connecting; try again in a moment".into()))
                 }
                 Some(false) => Err(Error::Connect("the session is not connected".into())),
                 None => Err(Error::Denied("that terminal doesn't listen to this program any more".into())),

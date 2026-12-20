@@ -43,6 +43,8 @@ struct Fake {
     saved: Mutex<Vec<(Option<String>, Pause)>>,
     /// The remembered places last handed over to be saved.
     kept: Mutex<Vec<Remembered>>,
+    /// Terminals aren't ready to be typed into yet.
+    not_yet: AtomicBool,
 }
 
 struct OnDrop(Arc<AtomicBool>);
@@ -160,6 +162,11 @@ impl Workspace for Fake {
         })
     }
     fn send_input<'a>(&'a self, session: &'a str, text: &'a str) -> BoxFuture<'a, Result<()>> {
+        if self.not_yet.load(Ordering::SeqCst) {
+            return Box::pin(async {
+                Err(Error::Busy("that terminal is still being set up; try again in a moment".into()))
+            });
+        }
         self.note(format!("send {session} {text:?}"));
         ready(())
     }

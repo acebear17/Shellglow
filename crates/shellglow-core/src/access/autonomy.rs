@@ -62,6 +62,8 @@ pub struct Elevation {
     pub made_at: i64,
     /// Seconds since 1970. From this moment it counts for nothing.
     pub until: i64,
+    /// What the host was called when it was raised, for the record.
+    pub named: Option<String>,
 }
 
 impl Elevation {
@@ -160,6 +162,7 @@ mod tests {
             level: Autonomy::Full,
             made_at: 100,
             until: 200,
+            named: None,
         };
         assert!(e.fits(Some("claude"), "web", 100) && e.fits(Some("claude"), "web", 199));
         assert!(!e.fits(Some("claude"), "web", 200), "it ends at the moment it says");

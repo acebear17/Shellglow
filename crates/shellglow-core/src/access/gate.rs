@@ -250,7 +250,7 @@ struct Active {
 }
 
 /// What was typed into a session since the last Enter.
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Line {
     text: String,
     /// What came before was too long to keep, so the shell may be anywhere: inside a quote, or waiting for
@@ -287,6 +287,8 @@ pub struct Gate {
     active: Mutex<BTreeMap<u64, Active>>,
     pending: Mutex<BTreeMap<u64, ApprovalRequest>>,
     typed: Mutex<HashMap<Id, Typed>>,
+    /// Held while the paused programs or the kept answers are read and saved, so the newest is saved last.
+    saving: Mutex<()>,
     guesses: AtomicU32,
     programs: Mutex<Vec<Program>>,
     /// The programs that came in with their key since Shellglow started: id, and the fingerprint of the key it
@@ -609,6 +611,7 @@ impl Gate {
             active: Mutex::default(),
             pending: Mutex::default(),
             typed: Mutex::default(),
+            saving: Mutex::default(),
             guesses: AtomicU32::new(0),
             programs: Mutex::default(),
             seen: Mutex::default(),
@@ -743,8 +746,7 @@ impl Gate {
             ended
         };
         for e in &ended {
-            let what = "the raised profile ended: the program was disconnected";
-            self.person_did(e.program.as_deref(), Some(&e.host), what);
+            self.raise_ended("person", e, "the raised profile ended: the program was disconnected");
         }
         self.stop_refused();
         self.changes.send_modify(|n| *n = n.wrapping_add(1));
@@ -843,6 +845,52 @@ impl Gate {
         Ok(standing)
     }
 
+    /// Save which programs are paused. Read and saved in one step, so of two changes the later is what stays.
+    fn save_pauses(&self) {
+        let _one = lock(&self.saving);
+        self.workspace.pauses_changed(&self.guard.pauses());
+    }
+
+    /// Save the answers a person kept about where programs work, like [`Self::save_pauses`].
+    fn save_places(&self) {
+        let _one = lock(&self.saving);
+        let places = lock(&self.permissions).places.clone();
+        self.workspace.places_changed(&places);
+    }
+
+    /// The person wants to be asked again where this program works on this host. False: nothing was kept.
+    pub fn forget_place(&self, program: Option<&str>, host: &str, named: Option<&str>) -> bool {
+        let was = {
+            let mut p = lock(&self.permissions);
+            let before = p.places.len();
+            p.places.retain(|r| !(r.program.as_deref() == program && r.host == host));
+            p.places.len() != before
+        };
+        if was {
+            self.save_places();
+            self.person_did(program, named, "wants to be asked again where the program works");
+        }
+        was
+    }
+
+    /// Call now and then. Puts on record the raised profiles whose time is over. True while AI access is on
+    /// but has been on for as long as it may: what programs still hold then goes back to the person.
+    pub fn tick(&self) -> bool {
+        self.tidy();
+        let now = self.now();
+        lock(&self.permissions).time_is_over(now)
+    }
+
+    /// On record: Shellglow took terminals back from programs by itself, and why.
+    pub fn took_back(&self, terminals: usize, why: &str) {
+        self.note_control("shellglow", None, None, &format!("{why}: {terminals} terminals taken back"));
+    }
+
+    /// On record: a raised profile ended, under the name its host had when it was raised.
+    fn raise_ended(&self, who: &str, e: &Elevation, what: &str) {
+        self.note_control(who, e.program.as_deref(), Some(e.named.as_deref().unwrap_or(&e.host)), what);
+    }
+
     /// On record: something a person did about a program, or about all of them.
     fn person_did(&self, program: Option<&str>, host: Option<&str>, what: &str) {
         self.note_control("person", program, host, what);
@@ -913,7 +961,7 @@ impl Gate {
         let did = self.guard.pause(program, self.clock.unix());
         if did {
             self.person_did(program, None, "paused the program");
-            self.workspace.pauses_changed(&self.guard.pauses());
+            self.save_pauses();
         }
         did
     }
@@ -927,7 +975,7 @@ impl Gate {
         let was = self.guard.resume(program);
         if was.is_some() {
             self.person_did(program, None, "let the program go on");
-            self.workspace.pauses_changed(&self.guard.pauses());
+            self.save_pauses();
         }
         Ok(was.is_some())
     }
@@ -946,7 +994,7 @@ impl Gate {
             format!("stopped the program {place}: {calls} calls cancelled, {terminals} terminals taken back");
         self.person_did(program, named, &what);
         if paused {
-            self.workspace.pauses_changed(&self.guard.pauses());
+            self.save_pauses();
         }
         calls
     }
@@ -961,7 +1009,14 @@ impl Gate {
 
     /// A person shared a terminal of theirs with a program, from the terminal itself. A program that isn't
     /// connected right now has until [`GateOptions::handback_after`] to come in for it.
-    pub fn shared(self: &Arc<Self>, to: Option<&str>, named: Option<&str>) {
+    pub fn shared(self: &Arc<Self>, session: &str, to: Option<&str>, named: Option<&str>) {
+        // Shared only with nothing unsent on its line: what a program typed there before counts no more.
+        let line = lock(&self.typed).get(session).cloned();
+        if let Some(line) = line
+            && let Ok(mut line) = line.try_lock()
+        {
+            *line = Line::default();
+        }
         self.person_did(to, named, "shared a terminal with the program");
         let key = to.map(str::to_string);
         let away = {
@@ -1143,6 +1198,7 @@ impl Gate {
             level,
             made_at: now,
             until: now.saturating_add(i64::from(minutes).saturating_mul(60)),
+            named: named.map(str::to_string),
         };
         lock(&self.permissions).raise(e.clone())?;
         self.person_did(
@@ -1157,7 +1213,7 @@ impl Gate {
     /// Take back a raised profile before its time. Calls that only it allowed are stopped.
     pub fn lower(&self, id: &str) -> bool {
         let Some(e) = lock(&self.permissions).lower(id) else { return false };
-        self.person_did(e.program.as_deref(), Some(&e.host), "took back the raised profile");
+        self.raise_ended("person", &e, "took back the raised profile");
         self.recheck();
         true
     }
@@ -1166,7 +1222,7 @@ impl Gate {
     pub fn end_elevations(&self, why: &str) -> usize {
         let ended = std::mem::take(&mut lock(&self.permissions).elevations);
         for e in &ended {
-            self.person_did(e.program.as_deref(), Some(&e.host), &format!("the raised profile ended: {why}"));
+            self.raise_ended("shellglow", e, &format!("the raised profile ended: {why}"));
         }
         if !ended.is_empty() {
             self.recheck();
@@ -1191,11 +1247,7 @@ impl Gate {
             p.ended_elevations(now)
         };
         for e in over {
-            self.person_did(
-                e.program.as_deref(),
-                Some(&e.host),
-                "the raised profile ended: its time is over",
-            );
+            self.raise_ended("shellglow", &e, "the raised profile ended: its time is over");
         }
     }
 
@@ -1492,6 +1544,7 @@ impl Gate {
             Error::Invalid(m) => Error::Invalid(self.clean(m)),
             Error::NotFound(m) => Error::NotFound(self.clean(m)),
             Error::Unsupported(m) => Error::Unsupported(self.clean(m)),
+            Error::Busy(m) => Error::Busy(self.clean(m)),
             Error::Cancelled => Error::Cancelled,
             other => Error::Protocol(self.clean(&other.words())),
         };
@@ -1741,12 +1794,14 @@ impl Gate {
                                 && q.can_remember
                                 && let (Some(kept), Some(host)) = (c.place.lasting(), plan.host_id.as_deref())
                             {
-                                let places = {
-                                    let mut p = lock(&self.permissions);
-                                    p.remember_place(program, host, kept).then(|| p.places.clone())
-                                };
-                                if let Some(places) = places {
-                                    self.workspace.places_changed(&places);
+                                let fresh = lock(&self.permissions).remember_place(program, host, kept);
+                                if fresh {
+                                    self.save_places();
+                                    let what = format!(
+                                        "the person keeps this answer for the program on this host: {}",
+                                        kept.id()
+                                    );
+                                    call.record(Event::Control, Some(what), None)?;
                                 }
                             }
                             place = Some(c.place);
@@ -1807,7 +1862,12 @@ impl Gate {
         let result = self.act(tool, program, plan.act, place).await.map(|v| self.clean_value(v));
         if let Some(ticket) = ticket {
             // A call that couldn't be carried out went wrong. A command that ran and said so itself did not.
-            let outcome = if result.is_ok() { Outcome::Finished } else { Outcome::Failed };
+            let outcome = match &result {
+                Ok(_) => Outcome::Finished,
+                // Nothing was tried and it was told to come again: that is not a change that went wrong.
+                Err(Error::Busy(_)) => Outcome::Untried,
+                Err(_) => Outcome::Failed,
+            };
             if let Some(pause) = ticket.done(outcome, &limits, self.clock.unix()) {
                 self.paused_itself(program, call.client, pause);
             }
@@ -1836,7 +1896,7 @@ impl Gate {
         if let Err(e) = self.audit.record(entry) {
             log::warn!("a program was paused, but that couldn't be put on record: {e}");
         }
-        self.workspace.pauses_changed(&self.guard.pauses());
+        self.save_pauses();
         self.stirred();
     }
 
@@ -1852,11 +1912,13 @@ impl Gate {
             |h: Handling| if h == Handling::Dedicated { Place::Dedicated } else { Place::Background };
         match &plan.act {
             Act::Run { host, .. } => {
-                if let Some(h) = p.remembered(program, host) {
-                    return Ok(Where::At(lasting(h)));
-                }
                 match p.handling().ok_or(NO_PLACE)? {
                     Handling::Ask => {
+                        // An answer the person kept stands in for the question and for nothing else: it
+                        // counts for nothing once they chose one way for everything.
+                        if let Some(h) = p.remembered(program, host) {
+                            return Ok(Where::At(lasting(h)));
+                        }
                         let choices: Vec<Handling> = [Handling::Dedicated, Handling::Background]
                             .into_iter()
                             .filter(|h| p.place_allowed(*h))
@@ -2043,10 +2105,15 @@ impl Gate {
                     return Err(Error::Invalid("there is nothing to type".into()));
                 }
                 let host = self.session(tool, &a.session, program).await?;
-                let typed = self.typed(&a.session).lock_owned().await;
+                let mut typed = self.typed(&a.session).lock_owned().await;
                 // Looked at once it is this call's turn at the terminal: who it listens to may have changed
                 // while another call about it was under way.
                 let share = self.typing_into(&a.session, program)?;
+                if share {
+                    // A terminal of the person's that can be shared has nothing unsent on its line. Whatever a
+                    // program typed there before the person had it back is not what the line holds now.
+                    *typed = Line::default();
+                }
                 let mut request = self.session_request(tool, &host, program);
                 // Together with what is already on the line, so a command can't be typed in halves.
                 let line = format!("{}{}", typed.text, a.text);
@@ -2328,10 +2395,15 @@ impl Gate {
                 }
             }
             Act::Send { session, text, shell, mut typed } => {
-                // Even if sending fails halfway, assume it arrived.
+                // Followed before it is sent: a call that is stopped while sending is taken to have arrived.
+                let before = typed.clone();
                 follow(&mut typed, &text, shell);
                 w.used_by(&session, &named());
-                w.send_input_as(&session, &text, program).await?;
+                if let Err(e) = w.send_input_as(&session, &text, program).await {
+                    // Refused: nothing was typed, so the line is what it was.
+                    *typed = before;
+                    return Err(e);
+                }
                 Ok(json!({ "sent": true }))
             }
             Act::ListFiles { host, path } => {
@@ -2446,10 +2518,11 @@ impl Chosen {
             said.push(format!("terminals a person opened {may} be shared with programs"));
         }
         for e in &self.raised {
+            let on = e.named.as_deref().unwrap_or(&e.host);
             match now.raised.iter().find(|n| n.id == e.id) {
-                None => said.push(format!("the raised profile on {} ended early", e.host)),
+                None => said.push(format!("the raised profile on {on} ended early")),
                 Some(n) if n.until < e.until => {
-                    said.push(format!("the raised profile on {} now ends sooner", e.host));
+                    said.push(format!("the raised profile on {on} now ends sooner"));
                 }
                 Some(_) => {}
             }

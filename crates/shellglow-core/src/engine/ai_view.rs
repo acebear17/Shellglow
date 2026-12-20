@@ -7,7 +7,7 @@
 
 use super::Core;
 use crate::access::Holder;
-use crate::live::{Held, HeldAs, Live, State};
+use crate::live::{Held, HeldAs, Live};
 use crate::words::{fill, say};
 use crate::{Error, Result};
 use std::sync::atomic::Ordering;
@@ -236,15 +236,23 @@ impl Core {
         let (me, view) = (self.me.clone(), view.clone());
         self.runtime.spawn(async move {
             loop {
-                let begun = view.view_runs.0.load(Ordering::Acquire);
-                tokio::time::sleep(IDLE).await;
+                // What ends a command is written into the view, so its last output is when it last ended. While
+                // one runs, the whole time is waited again.
+                let running =
+                    |v: &Live| v.view_runs.0.load(Ordering::Acquire) != v.view_runs.1.load(Ordering::Acquire);
+                let wait = if running(&view) {
+                    IDLE
+                } else {
+                    IDLE.saturating_sub(view.quiet_for()).max(Duration::from_secs(1))
+                };
+                tokio::time::sleep(wait).await;
                 let Some(core) = me.upgrade() else { return };
-                let resting = view.view_runs.0.load(Ordering::Acquire) == begun
-                    && view.view_runs.1.load(Ordering::Acquire) == begun;
                 if view.is_closed() || core.settings.bool(KEEP) {
                     break;
                 }
-                if resting {
+                // Looked at under the same lock a command takes to begin in a view, so none begins meanwhile.
+                let _opening = core.ai_opening.lock().unwrap_or_else(PoisonError::into_inner);
+                if !running(&view) && view.quiet_for() >= IDLE {
                     core.close_session(&view.id);
                     core.tell(super::Event::Closed(view.id.clone()));
                     break;
@@ -275,7 +283,7 @@ impl Core {
                 v.view_runs.0.load(Ordering::Acquire) == v.view_runs.1.load(Ordering::Acquire)
             };
             let Some(oldest) = views.iter().filter(resting).max_by_key(|v| v.quiet_for()) else {
-                return Err(Error::Denied(
+                return Err(Error::Busy(
                     "this program shows commands on as many hosts at once as it may; try again when one has ended"
                         .into(),
                 ));
@@ -289,7 +297,7 @@ impl Core {
         let view = self.new_live(&title, Some(&h), h.protocol, SIZE);
         view.read_only.store(true, Ordering::Relaxed);
         view.show_for(Held { program: by.id.clone(), name: by.name.clone(), kind: HeldAs::View });
-        view.set_state(State::Ready);
+        view.set_shown();
         view.view_runs.0.fetch_add(1, Ordering::AcqRel);
         self.tell(super::Event::Opened(view.id.clone()));
         Ok(view)

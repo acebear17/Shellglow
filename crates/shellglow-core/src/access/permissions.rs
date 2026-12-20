@@ -870,15 +870,22 @@ impl PermissionSet {
         if self.ceiling.off {
             return Some("AI access is turned off by your organisation");
         }
-        if let Some(minutes) = self.ceiling.minutes {
-            let open = self
-                .enabled_at
-                .is_some_and(|at| now >= at && now - at < i64::from(minutes).saturating_mul(60));
-            if !open {
-                return Some("AI access has been on for as long as your organisation allows");
-            }
+        if !self.within_time(now) {
+            return Some("AI access has been on for as long as your organisation allows");
         }
         None
+    }
+
+    /// Whether AI access, turned on when it was, may still be on: always, where the organisation sets no time.
+    fn within_time(&self, now: i64) -> bool {
+        self.ceiling.minutes.is_none_or(|minutes| {
+            self.enabled_at.is_some_and(|at| now >= at && now - at < i64::from(minutes).saturating_mul(60))
+        })
+    }
+
+    /// Whether AI access is on but has been on for as long as the organisation allows.
+    pub fn time_is_over(&self, now: i64) -> bool {
+        self.enabled && !self.kill_switch && !self.ceiling.off && !self.within_time(now)
     }
 
     /// Why nothing at all is allowed for this program right now, if so.

@@ -289,7 +289,7 @@ async fn a_profile_raised_for_a_while_ends_by_itself_and_can_be_taken_back() {
         controls.iter().filter(|c| c.contains("raised")).collect::<Vec<_>>(),
         [
             "person: raised the profile to full for 15 minutes",
-            "person: the raised profile ended: its time is over"
+            "shellglow: the raised profile ended: its time is over"
         ],
     );
 
@@ -318,7 +318,7 @@ async fn a_profile_raised_for_a_while_ends_by_itself_and_can_be_taken_back() {
     // Locking and the kill switch end what is raised.
     w.gate.raise(Some("claude"), "web", None, Autonomy::Semi, 5).unwrap();
     assert_eq!(w.gate.end_elevations("Shellglow was locked"), 1);
-    assert!(w.has(Event::Control, "person: the raised profile ended: Shellglow was locked"));
+    assert!(w.has(Event::Control, "shellglow: the raised profile ended: Shellglow was locked"));
     w.gate.raise(Some("claude"), "web", None, Autonomy::Semi, 5).unwrap();
     w.gate.kill();
     assert!(w.gate.elevations().is_empty());
@@ -998,7 +998,7 @@ async fn a_shared_terminal_is_typed_into_by_the_rules_until_it_is_taken_back() {
     assert_eq!(w.fake.count("send s-web"), 4);
     // Shared anew from the tab: on record as the person's doing, and it types again.
     w.fake.set_control("s-web", held_by("claude"));
-    w.gate.shared(Some("claude"), Some("web-label"));
+    w.gate.shared("s-web", Some("claude"), Some("web-label"));
     assert!(w.has(Event::Control, "person: shared a terminal with the program"));
     let (_, r) = w.asked_and_yes("send_input", typing("s-web")).await;
     assert!(r.is_ok());
@@ -1301,17 +1301,17 @@ async fn a_terminal_shared_with_a_program_that_never_comes_in_goes_back() {
     let (claude, _key) = Program::connect("claude", "Claude", NOW).unwrap();
     // Shared from the tab with a program that isn't connected right now, and doesn't come.
     w.fake.set_control("s-web", held_by("claude"));
-    w.gate.shared(Some("claude"), Some("web-label"));
+    w.gate.shared("s-web", Some("claude"), Some("web-label"));
     w.until(|w| w.fake.control("s-web") == taken_back()).await;
     w.until(|w| w.has(Event::Control, GONE_FOR_GOOD)).await;
     // One that comes in for it in time keeps it, for as long as it stays.
     w.fake.set_control("s-web", held_by("claude"));
-    w.gate.shared(Some("claude"), Some("web-label"));
+    w.gate.shared("s-web", Some("claude"), Some("web-label"));
     let here = w.gate.connected(Some(&claude));
     tokio::time::sleep(Duration::from_millis(200)).await;
     assert_eq!(w.fake.control("s-web"), held_by("claude"));
     // Shared with one that is here, nothing waits to take it back.
-    w.gate.shared(Some("claude"), Some("web-label"));
+    w.gate.shared("s-web", Some("claude"), Some("web-label"));
     tokio::time::sleep(Duration::from_millis(200)).await;
     assert_eq!(w.fake.control("s-web"), held_by("claude"));
     assert_eq!(w.fake.count("let go"), 1);
@@ -1324,7 +1324,7 @@ async fn a_terminal_shared_with_a_program_that_never_comes_in_goes_back() {
     assert_eq!(w.said(Event::Control).len(), before);
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn a_terminal_shared_while_its_program_is_away_has_the_whole_time_to_be_come_in_for() {
     let options = GateOptions { handback_after: Duration::from_millis(1200), ..options() };
     let w = world_with(vec![grant(Scope::All, Mode::Allow)], options);
@@ -1335,7 +1335,7 @@ async fn a_terminal_shared_while_its_program_is_away_has_the_whole_time_to_be_co
     tokio::time::sleep(Duration::from_millis(900)).await;
     // The person shares another with it now: that one has the whole time, not what was left of the first.
     w.fake.set_control("s-web", held_by("claude"));
-    w.gate.shared(Some("claude"), Some("web-label"));
+    w.gate.shared("s-web", Some("claude"), Some("web-label"));
     tokio::time::sleep(Duration::from_millis(600)).await;
     assert_eq!(w.fake.control("s-web"), held_by("claude"));
     w.until(|w| w.fake.control("s-web") == taken_back()).await;
@@ -1447,7 +1447,7 @@ async fn a_connection_from_before_a_new_key_does_not_keep_the_program_here() {
     w.until(|w| w.fake.control("s-db") == taken_back()).await;
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn coming_and_going_adds_nothing_to_the_time_a_program_may_be_away() {
     let wait = Duration::from_millis(1200);
     let w =
@@ -1460,8 +1460,154 @@ async fn coming_and_going_adds_nothing_to_the_time_a_program_may_be_away() {
     tokio::time::sleep(Duration::from_millis(300)).await;
     drop(back);
     // Counted from when it last left: not a whole time more after the first wait saw that it had been back.
-    let left = std::time::Instant::now();
+    // On a clock that only moves when everything waits, so a busy machine changes nothing about it.
+    let left = tokio::time::Instant::now();
     w.until(|w| w.fake.control("s-web") == taken_back()).await;
     let took = left.elapsed();
-    assert!(took >= Duration::from_millis(1100) && took < Duration::from_millis(1650), "{took:?}");
+    assert!(took >= wait && took < wait + Duration::from_millis(100), "{took:?}");
+}
+
+#[tokio::test]
+async fn what_a_program_typed_before_the_person_had_the_terminal_back_is_no_part_of_its_next_line() {
+    let w = under(Some(Autonomy::Assisted), Mode::Allow);
+    w.gate.update(|p| p.sharing = true);
+    w.fake.set_control("s-web", held_by("claude"));
+    let half = json!({"session": "s-web", "text": "echo "});
+    // It leaves a line unfinished, and the next piece is judged together with it.
+    let (_, r) = w.asked_and_yes("send_input", half.clone()).await;
+    assert!(r.is_ok());
+    let call = w.by("claude", "send_input", typing("s-web"));
+    let q = w.question().await;
+    assert!(q.what.contains("the line is: echo uptime"), "{}", q.what);
+    assert!(w.queue.answer(q.id, false));
+    assert!(call.await.unwrap().is_err());
+    // The person takes it back and shares it again from its tab. That is only possible with nothing unsent
+    // on the line, so the line starts anew: what is typed next is judged for what it is.
+    w.fake.set_control("s-web", taken_back());
+    w.gate.taken_over("s-web", Some("claude"), None);
+    w.fake.set_control("s-web", held_by("claude"));
+    w.gate.shared("s-web", Some("claude"), Some("web-label"));
+    let call = w.by("claude", "send_input", typing("s-web"));
+    let q = w.question().await;
+    assert!(!q.what.contains("already typed") && !q.what.contains("echo"), "{}", q.what);
+    assert!(w.queue.answer(q.id, true));
+    assert!(call.await.unwrap().is_ok());
+    // Asked for by the program instead: the question that shares it starts the line anew as well.
+    let (_, r) = w.asked_and_yes("send_input", half).await;
+    assert!(r.is_ok());
+    w.fake.set_control("s-web", person());
+    let call = w.by("claude", "send_input", typing("s-web"));
+    let q = w.question().await;
+    assert_eq!(q.share.as_deref(), Some("s-web"));
+    assert!(!q.what.contains("already typed") && !q.what.contains("echo"), "{}", q.what);
+    assert!(w.queue.answer(q.id, false));
+    assert!(call.await.unwrap().is_err());
+}
+
+#[tokio::test]
+async fn a_program_told_to_come_again_typed_nothing_and_did_nothing_wrong() {
+    let w = limited(Limits { per_window: Some(5), failures: Some(2), ..Limits::NONE });
+    w.fake.set_control("s-web", held_by("claude"));
+    // Its terminal isn't ready for it yet. As often as it tries, nothing is used up and nothing went wrong.
+    w.fake.not_yet.store(true, Ordering::SeqCst);
+    for _ in 0..4 {
+        let r = w.claude("send_input", typing("s-web")).await;
+        assert!(matches!(&r, Err(Error::Busy(why)) if why.contains("try again")), "{r:?}");
+    }
+    let r = w.gate.reading(Some("claude"));
+    assert_eq!((r.used, r.failures, r.paused), (0, 0, None));
+    assert_eq!(w.fake.count("send "), 0);
+    // A change that really goes wrong still counts.
+    w.fake.not_yet.store(false, Ordering::SeqCst);
+    assert!(w.claude("send_input", typing("s-web")).await.is_ok());
+    assert_eq!(w.gate.reading(Some("claude")).used, 1);
+
+    // Nothing of a piece that was refused is on the line: it is not judged with the next one.
+    let w = under(Some(Autonomy::Assisted), Mode::Allow);
+    w.fake.set_control("s-web", held_by("claude"));
+    w.fake.not_yet.store(true, Ordering::SeqCst);
+    let (_, r) = w.asked_and_yes("send_input", json!({"session": "s-web", "text": "echo "})).await;
+    assert!(matches!(r, Err(Error::Busy(_))), "{r:?}");
+    w.fake.not_yet.store(false, Ordering::SeqCst);
+    let call = w.by("claude", "send_input", typing("s-web"));
+    let q = w.question().await;
+    assert!(!q.what.contains("already typed") && !q.what.contains("echo"), "{}", q.what);
+    assert!(w.queue.answer(q.id, true));
+    assert!(call.await.unwrap().is_ok());
+}
+
+#[tokio::test]
+async fn an_answer_a_person_kept_counts_only_while_they_want_to_be_asked() {
+    let w = under(Some(Autonomy::Full), Mode::Allow);
+    w.gate.update(|p| p.handling = Handling::Ask);
+    let call = w.by("claude", "run_command", uptime());
+    let q = w.question().await;
+    assert!(w.queue.answer_at(q.id, Placed { place: Place::Background, remember: true }));
+    assert!(call.await.unwrap().is_ok());
+    // Keeping it is on record.
+    let kept = "tester: the person keeps this answer for the program on this host: background";
+    assert!(w.has(Event::Control, kept), "{:?}", w.said(Event::Control));
+    assert_eq!(w.fake.kept.lock().unwrap().len(), 1);
+    // Kept: not asked again, and out of sight.
+    assert!(w.claude("run_command", uptime()).await.is_ok());
+    assert_eq!((w.fake.count("show web"), w.runs()), (0, 2));
+    // One way for everything is chosen: that is what counts, whatever was kept before.
+    w.gate.update(|p| p.handling = Handling::Dedicated);
+    assert!(w.claude("run_command", uptime()).await.is_ok());
+    assert_eq!((w.fake.count("show web"), w.runs()), (1, 3));
+    // Asked again, the kept answer counts again, until the person wants the question back.
+    w.gate.update(|p| p.handling = Handling::Ask);
+    assert!(w.claude("run_command", uptime()).await.is_ok());
+    assert_eq!((w.fake.count("show web"), w.runs()), (1, 4));
+    assert!(w.gate.forget_place(Some("claude"), "web", Some("web-label")));
+    assert!(!w.gate.forget_place(Some("claude"), "web", Some("web-label")), "nothing is kept twice");
+    assert!(w.has(Event::Control, "person: wants to be asked again where the program works"));
+    assert!(w.fake.kept.lock().unwrap().is_empty());
+    let call = w.by("claude", "run_command", uptime());
+    let q = w.question().await;
+    assert!(q.place.is_some());
+    assert!(w.queue.answer(q.id, false));
+    assert!(call.await.unwrap().is_err());
+    assert_eq!(w.runs(), 4);
+}
+
+#[tokio::test]
+async fn how_a_raised_profile_ended_is_on_record_under_its_hosts_name_and_by_who_ended_it() {
+    let w = under(Some(Autonomy::Assisted), Mode::Allow);
+    let e = w.gate.raise(Some("claude"), "web", Some("web-label"), Autonomy::Full, 5).unwrap();
+    assert!(w.gate.lower(&e.id));
+    w.gate.raise(Some("claude"), "web", Some("web-label"), Autonomy::Full, 5).unwrap();
+    w.clock.advance(300);
+    // Noticed by the clock, without waiting for the program's next call.
+    assert!(!w.gate.tick());
+    let all = w.gate.audit().query(&AuditFilter::default()).unwrap();
+    let raised: Vec<_> = all
+        .iter()
+        .filter(|e| e.reason.as_deref().is_some_and(|r| r.contains("rais")))
+        .map(|e| (e.client.as_str(), e.host.as_deref(), e.reason.as_deref().unwrap_or_default()))
+        .collect();
+    assert_eq!(
+        raised,
+        [
+            ("person", Some("web-label"), "raised the profile to full for 5 minutes"),
+            ("person", Some("web-label"), "took back the raised profile"),
+            ("person", Some("web-label"), "raised the profile to full for 5 minutes"),
+            ("shellglow", Some("web-label"), "the raised profile ended: its time is over"),
+        ]
+    );
+    // AI access that has been on for as long as it may: the gate says so, for terminals to go back.
+    let now = NOW + 300;
+    w.gate.update(|p| {
+        p.tighten(&AccessPolicy { max_session_minutes: Some(1), ..AccessPolicy::default() });
+        p.enabled_at = Some(now);
+    });
+    assert!(!w.gate.tick());
+    w.clock.advance(60);
+    assert!(w.gate.tick());
+    w.gate.took_back(2, "AI access has been on for as long as it may");
+    let said = "shellglow: AI access has been on for as long as it may: 2 terminals taken back";
+    assert!(w.has(Event::Control, said));
+    // Off, there is nothing to take back for.
+    w.gate.update(PermissionSet::disable);
+    assert!(!w.gate.tick());
 }

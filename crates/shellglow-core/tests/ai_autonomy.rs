@@ -1134,3 +1134,39 @@ async fn a_ninth_host_gets_a_view_by_closing_the_one_that_was_quiet_longest() {
     assert!(w.views().iter().any(|v| v.host.as_deref() == Some(hosts[8].as_str())));
     assert!(w.core.gate().unwrap().paused(Some("claude")).is_none());
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn turning_ai_access_off_in_settings_gives_every_terminal_back_too() {
+    let w = world().await;
+    w.share_all(Mode::Allow);
+    w.word(AUTONOMY, "full");
+    let claude = w.program("claude", "Claude");
+    let own = session_of(&w.call(&claude, "open_session", json!({"host": w.host})).await.unwrap());
+    let s = w.core.session(&own).unwrap();
+    assert!(s.held().is_some());
+    // Not the switch on the AI access page: the setting itself, as giving up one's own choice does.
+    w.core.reset_setting("ai_access.enabled").unwrap();
+    assert!(!w.core.settings.bool("ai_access.enabled"));
+    assert!(s.held().is_none(), "the terminal is the person's again");
+    assert!(w.call(&claude, "list_hosts", json!({})).await.is_err());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn closing_a_view_ends_no_yes_given_for_the_session() {
+    let w = world().await;
+    w.share_all(Mode::AskOnce);
+    w.word(AUTONOMY, "semi");
+    let claude = w.program("claude", "Claude");
+    let job = w.start_run(&claude, "uptime");
+    let q = w.question().await;
+    assert!(w.core.approvals.answer(q.id, true));
+    job.await.unwrap().unwrap();
+    // Closing the view that showed it changes nothing about that yes: a view is no session of the host's.
+    let view = w.views().remove(0);
+    w.core.close_session(&view.id);
+    let job = w.start_run(&claude, "uptime");
+    until("it ran, or a question waits", || job.is_finished() || !w.core.approvals.pending().is_empty())
+        .await;
+    assert!(w.core.approvals.pending().is_empty(), "asked again");
+    job.await.unwrap().unwrap();
+}

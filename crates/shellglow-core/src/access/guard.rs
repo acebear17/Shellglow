@@ -131,6 +131,8 @@ pub enum Outcome {
     Failed,
     /// Stopped before it ended: counts neither way.
     Cancelled,
+    /// Nothing was tried, and whoever asked was told to come again: given back, as if it had never started.
+    Untried,
 }
 
 /// What a program's meter shows.
@@ -181,6 +183,8 @@ pub struct Ticket<'a> {
     host: Option<String>,
     /// Whether no person was asked for it.
     alone: bool,
+    /// When it started, on the clock that never goes back.
+    at: Duration,
     open: bool,
 }
 
@@ -188,6 +192,9 @@ impl Ticket<'_> {
     /// The change ended. Says so when that paused the program.
     pub fn done(mut self, outcome: Outcome, limits: &Limits, wall: i64) -> Option<Pause> {
         self.open = false;
+        if outcome == Outcome::Untried && self.alone {
+            self.guard.give_back(&self.who, self.at);
+        }
         self.guard.end(&self.who, self.host.as_deref(), self.alone, outcome, limits, wall)
     }
 }
@@ -278,7 +285,18 @@ impl Guard {
         if let Some(h) = host {
             *m.busy.entry(h.to_string()).or_default() += 1;
         }
-        Ok(Ticket { guard: self, who, host: host.map(str::to_string), alone, open: true })
+        Ok(Ticket { guard: self, who, host: host.map(str::to_string), alone, at: steady, open: true })
+    }
+
+    /// A change that was counted when it started was never tried: its place in the window and in the minute is
+    /// free again.
+    fn give_back(&self, who: &Who, at: Duration) {
+        let mut meters = self.lock();
+        let Some(m) = meters.get_mut(who) else { return };
+        m.used = m.used.saturating_sub(1);
+        if let Some(i) = m.recent.iter().rposition(|t| *t == at) {
+            m.recent.remove(i);
+        }
     }
 
     fn end(
@@ -310,7 +328,7 @@ impl Guard {
                     return Some(pause);
                 }
             }
-            Outcome::Failed | Outcome::Cancelled => {}
+            Outcome::Failed | Outcome::Cancelled | Outcome::Untried => {}
         }
         None
     }
@@ -459,6 +477,31 @@ mod tests {
         }
         let r = g.reading(P, &l, at(10));
         assert_eq!((r.open, r.used, r.failures, r.paused), (false, 0, 0, None));
+    }
+
+    #[test]
+    fn a_change_that_was_never_tried_is_given_back_and_is_not_one_that_went_wrong() {
+        let g = Guard::new();
+        let l = Limits { per_minute: Some(2), per_window: Some(3), failures: Some(2), ..limits() };
+        // Told to come again, as often as it likes: nothing is used up and nothing went wrong.
+        for n in 0..10 {
+            let t = g.start(P, Some("web"), true, &l, at(n), NOW).unwrap();
+            assert_eq!(t.done(Outcome::Untried, &l, NOW), None);
+        }
+        let r = g.reading(P, &l, at(10));
+        assert_eq!((r.used, r.failures, r.paused), (0, 0, None));
+        // Among others, only its own place is given back.
+        let kept = g.start(P, Some("web"), true, &l, at(11), NOW).unwrap();
+        let untried = g.start(P, Some("web"), true, &l, at(12), NOW).unwrap();
+        assert_eq!(untried.done(Outcome::Untried, &l, NOW), None);
+        assert_eq!(kept.done(Outcome::Finished, &l, NOW), None);
+        assert_eq!(g.reading(P, &l, at(13)).used, 1);
+        assert_eq!(one(&g, &l, 13), Ok(()));
+        assert_eq!(one(&g, &l, 14), Err(Stop::Rate(2)));
+        // One that a person was asked about was never counted, so there is nothing to give back.
+        let asked = g.start(P, Some("web"), false, &l, at(15), NOW).unwrap();
+        assert_eq!(asked.done(Outcome::Untried, &l, NOW), None);
+        assert_eq!(g.reading(P, &l, at(16)).used, 2);
     }
 
     #[test]

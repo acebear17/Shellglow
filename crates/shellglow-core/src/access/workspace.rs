@@ -155,7 +155,8 @@ pub trait Workspace: Send + Sync {
     fn hand_over(&self, _session: &str, _to: &Holder) -> Result<()> {
         Ok(())
     }
-    /// [`send_input`](Self::send_input) for a program: only into a terminal that listens to it.
+    /// [`send_input`](Self::send_input) for a program: only into a terminal that listens to it. An error means
+    /// that nothing was typed.
     fn send_input_as<'a>(
         &'a self,
         session: &'a str,

@@ -1447,9 +1447,11 @@ impl Core {
     }
     pub fn close_session(&self, id: &str) {
         if let Some(s) = self.session(id) {
+            // A view of what a program runs is not a session of the host's.
+            let view = s.is_view();
             s.close();
             // "Ask once per session" yeses for its host end with it (ADR 0021 R2).
-            if let (Some(host), Some(gate)) = (s.host.as_deref(), self.gate.get()) {
+            if !view && let (Some(host), Some(gate)) = (s.host.as_deref(), self.gate.get()) {
                 gate.session_closed(host);
             }
         }
@@ -2003,6 +2005,7 @@ impl Core {
             self.make_room_for_logs();
         }
         self.updates_due();
+        self.ai_tick();
         self.fit_scrollback();
         let refresh = lock(&self.managed_due).is_some_and(|at| Instant::now() >= at);
         if refresh {

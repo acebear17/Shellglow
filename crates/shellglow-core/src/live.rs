@@ -346,6 +346,11 @@ impl Live {
         *lock(&self.state) = s.clone();
         (self.tell)(&self.id, Notice::State(s));
     }
+    /// Ready, for one that has no connection of its own (a view). Nobody is told: it says nothing about
+    /// whether its host answers.
+    pub(crate) fn set_shown(&self) {
+        *lock(&self.state) = State::Ready;
+    }
     /// The folder it is in, if that is known. Nobody checked that it exists.
     pub fn folder(&self) -> Option<String> {
         let told = lock(&self.folder).clone();

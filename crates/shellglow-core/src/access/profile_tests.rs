@@ -77,6 +77,7 @@ fn raised(program: Option<&str>, host: &str, level: Autonomy, minutes: i64) -> E
         level,
         made_at: NOW,
         until: NOW + minutes * 60,
+        named: None,
     }
 }
 
