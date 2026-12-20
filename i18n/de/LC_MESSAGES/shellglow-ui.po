@@ -11536,3 +11536,27 @@ msgstr "Der Anmelde-Schlüsselbund ist gesperrt oder hat Shellglow nicht zugelas
 msgctxt "Words"
 msgid "The vault can't be checked yet: the login keychain may be locked, or didn't let Shellglow in. Unlock it, or quit Shellglow, open it again and choose Always Allow when macOS asks."
 msgstr "Der Tresor kann noch nicht geprüft werden: Der Anmelde-Schlüsselbund ist vielleicht gesperrt oder hat Shellglow nicht zugelassen. Entsperren Sie ihn, oder beenden Sie Shellglow, öffnen Sie es erneut und wählen Sie Immer erlauben, wenn macOS fragt."
+
+msgctxt "Words"
+msgid "Keep Shellglow running in the menu bar?"
+msgstr "Shellglow in der Menüleiste weiterlaufen lassen?"
+
+msgctxt "Words"
+msgid "Closing the window can leave Shellglow running in the menu bar, so connections, forwarding and servers stay on. You can change this later in Settings."
+msgstr "Beim Schließen des Fensters kann Shellglow in der Menüleiste weiterlaufen, sodass Verbindungen, Weiterleitungen und Server aktiv bleiben. Sie können das später in den Einstellungen ändern."
+
+msgctxt "Words"
+msgid "Keep in menu bar"
+msgstr "In der Menüleiste lassen"
+
+msgctxt "Words"
+msgid "Keep running in the menu bar"
+msgstr "In der Menüleiste weiterlaufen"
+
+msgctxt "Words"
+msgid "Shellglow can keep running in the menu bar, so connections, forwarding and servers stay on."
+msgstr "Shellglow kann in der Menüleiste weiterlaufen, sodass Verbindungen, Weiterleitungen und Server aktiv bleiben."
+
+msgctxt "Words"
+msgid "Set up, not connected yet. Fully quit {}, also from the menu bar, and open it again."
+msgstr "Eingerichtet, noch nicht verbunden. Beenden Sie {} vollständig, auch in der Menüleiste, und öffnen Sie es erneut."

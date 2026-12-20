@@ -780,9 +780,13 @@ impl Ui {
     pub fn has_tray(&self) -> bool {
         self.tray.borrow().as_ref().is_some_and(crate::tray::Tray::is_there)
     }
-    /// The desktop's tray came or went (Linux). Gone for good, nothing would bring a window left in it back, so it
-    /// is shown again; a panel that only starts over is given the time to.
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code, reason = "elsewhere the tray doesn't come and go"))]
+    /// The desktop's tray came or went (Linux), or the menu bar took the item (macOS). Gone for good, nothing
+    /// would bring a window left in it back, so it is shown again; a panel that only starts over is given the
+    /// time to.
+    #[cfg_attr(
+        not(any(target_os = "linux", target_os = "macos")),
+        allow(dead_code, reason = "elsewhere the tray is there from the start")
+    )]
     pub fn tray_changed(self: &Rc<Self>) {
         self.reword_tray();
         if self.api().get_page() == "settings" {
@@ -1028,8 +1032,9 @@ impl Ui {
         self.win.set(before);
         r
     }
-    /// Words in the person's language.
+    /// Words in the person's language, and in this system's terms (a Mac's tray is the menu bar).
     pub fn say(&self, id: &str, a: &str, b: &str) -> String {
+        let id = crate::tray::word(id);
         self.app.global::<Words>().invoke_say(id.into(), a.into(), b.into()).into()
     }
     /// An engine error, in the person's language where the kind is known.

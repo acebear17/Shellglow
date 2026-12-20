@@ -175,7 +175,7 @@ Sans coffre, Shellglow fonctionne toujours, mais les mots de passe que vous sais
 
 ## Un seul Shellglow à la fois {#trouble-one}
 
-Chaque compte exécute un seul Shellglow. Si vous le démarrez à nouveau, la fenêtre ouverte passe au premier plan, même depuis la zone de notification. Ce que vous avez demandé, comme un hôte, un script ou un dossier, s'ouvre dans cette fenêtre ; tant qu'elle est verrouillée, la demande attend que vous la déverrouilliez.
+Chaque compte exécute un seul Shellglow. Si vous le démarrez à nouveau, la fenêtre ouverte passe au premier plan, même depuis la zone de notification. Ce que vous avez demandé, comme un hôte, un script ou un dossier, s'ouvre dans cette fenêtre ; tant qu'elle est verrouillée, la demande attend que vous la déverrouilliez. Sous macOS, rouvrir Shellglow ne fait pas encore revenir une fenêtre laissée dans la barre des menus : choisissez **Afficher Shellglow** dans le menu de l'icône de Shellglow, dans la barre des menus.
 
 Parfois ce n'est pas possible, et Shellglow dit pourquoi :
 

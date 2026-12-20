@@ -15,7 +15,7 @@ Os grupos e as suas páginas, por ordem:
 
 Os nomes dos grupos são só títulos: a tecla **Tab** passa de página em página e salta-os. Cada página tem a sua página nesta ajuda. Os excertos e as chaves SSH não têm uma página de definições própria: os excertos seguem as definições do **Terminal**, e as chaves são guardadas no cofre (consulte [Chaves e credenciais](#keys)).
 
-Algumas linhas só aparecem quando fazem sentido: **Ao fechar a janela** só existe no Windows, e **Quando o espaço estiver cheio** só aparece enquanto **Espaço para todos os registos (MB)** não for 0.
+Algumas linhas só aparecem quando fazem sentido: **Ao fechar a janela** só existe com área de notificação, e **Quando o espaço estiver cheio** só aparece enquanto **Espaço para todos os registos (MB)** não for 0.
 
 #### Como as alterações se aplicam
 
@@ -49,7 +49,7 @@ O aspeto da janela.
 - **Cor de destaque**: a cor dos botões, das seleções e de outros destaques. Escolha uma das cores ou escreva uma no formato **#RRGGBB**. A primeira, **A do tema**, é a predefinida, tal como um campo vazio. Uma cor difícil de ler é clareada ou escurecida. Não pode ser alterada quando a sua organização escolheu uma.
 - **Reduzir movimento**: desliga as animações da interface. Desligado por predefinição. Se o seu sistema pedir menos movimento, o Shellglow obedece na mesma, e a definição di-lo: no Windows quando **Efeitos de animação** está desligado, no Linux quando o ambiente de trabalho pede movimento reduzido ou tem as animações desligadas (GNOME, KDE Plasma e outros que o digam aos programas). Uma alteração no sistema é notada quando volta ao Shellglow.
 - **Reduzir transparência**: substitui superfícies translúcidas por opacas. Desligado por predefinição. No Windows também se aplica enquanto **Efeitos de transparência** estiver desligado. Os ambientes de trabalho Linux não têm uma definição destas que o Shellglow possa seguir.
-- **Ao fechar a janela** (só no Windows): o que faz o botão de fechar. Da primeira vez que a fecha, o Shellglow pergunta e lembra-se da resposta. **Perguntar** pergunta sempre; **Continuar na área de notificação** mantém o Shellglow na área de notificação, para que as ligações, os reencaminhamentos e os servidores continuem ativos; **Sair** fecha o Shellglow.
+- **Ao fechar a janela** (com área de notificação): o que faz o botão de fechar. Da primeira vez que a fecha, o Shellglow pergunta e lembra-se da resposta. **Perguntar** pergunta sempre; **Continuar na área de notificação** mantém o Shellglow na área de notificação, para que as ligações, os reencaminhamentos e os servidores continuem ativos; **Sair** fecha o Shellglow. No macOS, a área de notificação é a barra de menus, e a opção chama-se aí **Continuar na barra de menus**.
 - **Tamanho do texto**: o tamanho do texto da interface. **Pequeno** (100%), **Médio** (110%, o predefinido), **Grande** (125%) ou **Muito grande** (150%). Se a sua organização definir outro tamanho, este aparece como percentagem.
 
 O tamanho do texto nos terminais define-se antes na página [Terminal](#settings-terminal).

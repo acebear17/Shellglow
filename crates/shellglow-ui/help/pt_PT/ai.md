@@ -33,7 +33,7 @@ Ligue o acesso de IA com **Ligar** no topo da página e depois [ligue um program
 
 O que cada programa precisa antes de carregar o Shellglow:
 
-- O **Claude Desktop** e o **LM Studio** precisam de ser reiniciados: feche-os completamente e abra-os de novo. Fechar a janela não chega nos programas que ficam na área de notificação, como o Claude Desktop: feche-o também a partir daí.
+- O **Claude Desktop** e o **LM Studio** precisam de ser reiniciados: feche-os completamente e abra-os de novo. Fechar a janela não chega nos programas que ficam na área de notificação, como o Claude Desktop: feche-o também a partir daí. No macOS, é a barra de menus.
 - O **Cursor**, o **Windsurf** e o **VS Code** precisam de recarregar a janela (no VS Code, o comando **Developer: Reload Window**), ou de a fechar e abrir de novo.
 - O **Claude Code**, o **Codex** e o **Gemini CLI** precisam de uma sessão nova: uma que já esteja a correr não vê o Shellglow.
 
@@ -134,7 +134,7 @@ Para manter os segredos fora do disco, o registo nunca guarda o texto que um pro
 
 ## Parar tudo {#ai-kill}
 
-Para parar o acesso de IA de imediato, prima **Parar tudo já** no topo da página **Acesso de IA**, ou escolha **Parar o acesso de IA** no menu da área de notificação no Windows e no Linux.
+Para parar o acesso de IA de imediato, prima **Parar tudo já** no topo da página **Acesso de IA**, ou escolha **Parar o acesso de IA** no menu da área de notificação (no macOS, o menu do ícone do Shellglow na barra de menus).
 
 Isto para todos os pedidos em curso, recusa todos os novos e desliga o acesso de IA. As suas regras e os programas ligados mantêm-se. O acesso de IA fica desligado até premir **Ligar** de novo.
 

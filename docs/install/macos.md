@@ -86,8 +86,10 @@ ask again after an update.
 - **Control (⌃)** is the terminal's: ⌃C stops a program, ⌃D ends a shell.
 - **In a remote desktop**, ⌃ is sent as Ctrl and ⌘ as the Windows key.
 - **Option (⌥)** types the character macOS gives it, as in Terminal. Option as Meta isn't available yet.
-- **⌘Q** asks before closing anything that would be lost, as closing the window does. While Shellglow is locked
-  and something is running, it asks for a second ⌘Q instead, which ends what is running. The Dock's **Quit** and
+- **⌘Q** asks before closing anything that would be lost, as **Quit Shellglow** in the menu of Shellglow's icon
+  in the menu bar does. Whether running terminals and remote desktops count follows **Confirm before closing a
+  running session** and **Ask before closing a connected desktop** in **Settings**. While Shellglow is locked and
+  something is running, it asks for a second ⌘Q instead, which ends what is running. The Dock's **Quit** and
   logging out close Shellglow straight away, so quit with ⌘Q when something is running.
 
 ## Update
@@ -127,7 +129,10 @@ To be able to get them back, first copy **vault.sgv** somewhere safe, and keep i
 
 - **Scripts from others.** Your own Lua scripts run. Imported scripts don't: macOS has no way yet to shut them in
   as Windows and Linux do.
-- **The tray.** Closing the main window quits Shellglow, after asking about anything that would be lost.
+- **The Dock bringing the window back.** On a Mac, Shellglow's tray is the menu bar. A window you left there
+  comes back from **Show Shellglow** in the menu of Shellglow's icon, not from a click on Shellglow in the Dock or
+  from opening it again. If the icon is out of sight, for example hidden behind the camera housing, switch to
+  Shellglow with ⌘Tab and choose **Settings…** in its app menu.
 - **Opening files or links from Finder** with Shellglow.
 - **A local shell's folder following the terminal**, for new tabs and the file browser.
 - **Tools that read system details**: hardware, the ports in use and the network scan. Serial connections work.

@@ -1,17 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! An icon in the system tray, with a menu of what is done most (ADR 0014). Windows has one always. On Linux the
-//! desktop shows it through StatusNotifierItem: some desktops have none, and it can come and go while Shellglow
-//! runs, so a window is only ever left in a tray that is there ([`Tray::is_there`]).
+//! An icon in the system tray, with a menu of what is done most (ADR 0014). Windows has one always, and so
+//! has macOS, in the menu bar. On Linux the desktop shows it through StatusNotifierItem: some desktops have
+//! none, and it can come and go while Shellglow runs, so a window is only ever left in a tray that is there
+//! ([`Tray::is_there`]).
 
 use crate::ui::Ui;
-#[cfg(any(windows, target_os = "linux"))]
+#[cfg(any(windows, target_os = "linux", target_os = "macos"))]
 use crate::ui::with_ui;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU8, Ordering};
 
 /// The words of the menu, and what each does.
-#[cfg(any(windows, target_os = "linux", test))]
+#[cfg(any(windows, target_os = "linux", target_os = "macos", test))]
 pub const ITEMS: [(&str, &str); 6] = [
     ("tray-show", "show"),
     ("tray-new", "new"),
@@ -21,8 +22,39 @@ pub const ITEMS: [(&str, &str); 6] = [
     ("tray-quit", "quit"),
 ];
 
+/// The words that speak of the tray, each with the Mac's, whose tray is the menu bar.
+pub const MAC_WORDS: [(&str, &str); 4] = [
+    ("tray-title", "tray-title-mac"),
+    ("tray-note", "tray-note-mac"),
+    ("tray-keep", "tray-keep-mac"),
+    ("ai-set-up", "ai-set-up-mac"),
+];
+/// The same for the settings' words, which come from the schema as they are written there.
+pub const MAC_SETTING_WORDS: [(&str, &str); 2] = [
+    ("Keep running in the tray", "tray-setting-mac"),
+    (
+        "Shellglow can keep running in the system tray, so connections, forwarding and servers stay on.",
+        "tray-setting-note-mac",
+    ),
+];
+
+/// The word to say for `id` on this system.
+pub fn word(id: &str) -> &str {
+    word_on(crate::keys::MAC, id)
+}
+fn word_on(mac: bool, id: &str) -> &str {
+    MAC_WORDS.iter().find(|(plain, _)| mac && *plain == id).map_or(id, |(_, on_mac)| on_mac)
+}
+/// The word a setting's text is said with instead on this system, if it has one.
+pub fn setting_word(text: &str) -> Option<&'static str> {
+    setting_word_on(crate::keys::MAC, text)
+}
+fn setting_word_on(mac: bool, text: &str) -> Option<&'static str> {
+    MAC_SETTING_WORDS.iter().find(|(plain, _)| mac && *plain == text).map(|(_, on_mac)| *on_mac)
+}
+
 /// Whether a line of the menu starts a new group.
-#[cfg(any(windows, target_os = "linux"))]
+#[cfg(any(windows, target_os = "linux", target_os = "macos"))]
 fn starts_group(id: &str) -> bool {
     matches!(id, "lock" | "quit")
 }
@@ -51,7 +83,7 @@ impl Shown {
 /// Kept while the program runs; dropping it takes the icon away.
 pub struct Tray {
     shown: Arc<Shown>,
-    #[cfg(any(windows, target_os = "linux"))]
+    #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
     icon: Option<system::Icon>,
 }
 
@@ -62,11 +94,11 @@ impl Tray {
     }
     /// Say the menu again in the language now chosen.
     pub fn reword(&self, say: impl Fn(&str) -> String) {
-        #[cfg(any(windows, target_os = "linux"))]
+        #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
         if let Some(icon) = &self.icon {
             icon.reword(say);
         }
-        #[cfg(not(any(windows, target_os = "linux")))]
+        #[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
         let _ = say;
     }
     /// A tray without an icon, which a test makes come and go.
@@ -76,7 +108,7 @@ impl Tray {
         shown.set(there);
         Self {
             shown,
-            #[cfg(any(windows, target_os = "linux"))]
+            #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
             icon: None,
         }
     }
@@ -92,7 +124,25 @@ pub fn start(ui: &Rc<Ui>) -> Option<Tray> {
     let icon = system::Icon::new(ui, &shown)?;
     Some(Tray { shown, icon: Some(icon) })
 }
-#[cfg(not(any(windows, target_os = "linux")))]
+/// AppKit takes the item only once the event loop runs (tray-icon's rule: made before, it misbehaves beside
+/// apps in full screen), so it is made from there. Until then, or if it can't be made, there is no tray to
+/// leave a window in.
+#[cfg(target_os = "macos")]
+pub fn start(_: &Rc<Ui>) -> Option<Tray> {
+    let shown = Arc::new(Shown::default());
+    let made = shown.clone();
+    let _ = slint::invoke_from_event_loop(move || {
+        with_ui(|ui| {
+            let icon = system::Icon::new(ui, &made);
+            if let Some(tray) = ui.tray.borrow_mut().as_mut() {
+                tray.icon = icon;
+            }
+            ui.tray_changed();
+        });
+    });
+    Some(Tray { shown, icon: None })
+}
+#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
 pub fn start(_: &Rc<Ui>) -> Option<Tray> {
     None
 }
@@ -102,12 +152,19 @@ pub fn start(_: &Rc<Ui>) -> Option<Tray> {
 fn logo() -> Option<slint::SharedPixelBuffer<slint::Rgba8Pixel>> {
     slint::Image::load_from_svg_data(include_bytes!("../ui/icons/logo.svg")).ok()?.to_rgba8()
 }
+/// The logo drawn in one colour, as the menu bar wants it: only how opaque each pixel is counts.
+#[cfg(target_os = "macos")]
+fn logo() -> Option<slint::SharedPixelBuffer<slint::Rgba8Pixel>> {
+    slint::Image::load_from_svg_data(include_bytes!("../ui/icons/logo-menu-bar.svg")).ok()?.to_rgba8()
+}
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 mod system {
     use super::*;
     use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};
-    use tray_icon::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+    #[cfg(windows)]
+    use tray_icon::{MouseButton, MouseButtonState};
+    use tray_icon::{TrayIconBuilder, TrayIconEvent};
 
     pub struct Icon {
         _icon: tray_icon::TrayIcon,
@@ -128,20 +185,24 @@ mod system {
                 lines.push((line, word));
             }
             let picture = logo()?;
-            let icon =
-                tray_icon::Icon::from_rgba(picture.as_bytes().to_vec(), picture.width(), picture.height())
-                    .ok()?;
-            let tray = TrayIconBuilder::new()
-                .with_menu(Box::new(menu))
-                .with_icon(icon)
-                .with_tooltip("Shellglow")
-                .with_menu_on_left_click(false)
-                .build()
-                .ok()?;
+            let (rgba, width, height) = (picture.as_bytes().to_vec(), picture.width(), picture.height());
+            // Drawn at twice the pixels, so the menu bar shows it 18 points tall and sharp on a Retina screen.
+            #[cfg(target_os = "macos")]
+            let icon = tray_icon::Icon::from_rgba_with_scale(rgba, width, height, 2.0).ok()?;
+            #[cfg(windows)]
+            let icon = tray_icon::Icon::from_rgba(rgba, width, height).ok()?;
+            let builder = TrayIconBuilder::new().with_menu(Box::new(menu)).with_tooltip("Shellglow");
+            // The menu bar draws its items in its own colour, light or dark, and opens the menu on any click.
+            #[cfg(target_os = "macos")]
+            let builder = builder.with_icon_templated(icon).with_menu_on_left_click(true);
+            #[cfg(windows)]
+            let builder = builder.with_icon(icon).with_menu_on_left_click(false);
+            let tray = builder.build().ok()?;
             MenuEvent::set_event_handler(Some(Arc::new(|e: MenuEvent| {
                 let id = e.id.0.clone();
                 let _ = slint::invoke_from_event_loop(move || with_ui(|ui| ui.tray_do(&id)));
             })));
+            #[cfg(windows)]
             TrayIconEvent::set_event_handler(Some(|e: TrayIconEvent| {
                 // A left click brings the window back; the right one opens the menu.
                 if let TrayIconEvent::Click {
@@ -153,6 +214,10 @@ mod system {
                     let _ = slint::invoke_from_event_loop(|| with_ui(|ui| ui.tray_do("show")));
                 }
             }));
+            // The menu does it all. Without a handler, each move of the pointer over the item would be kept
+            // for good in a queue nobody reads.
+            #[cfg(target_os = "macos")]
+            TrayIconEvent::set_event_handler(Some(|_: TrayIconEvent| {}));
             shown.taken();
             Some(Self { _icon: tray, lines })
         }
@@ -276,5 +341,20 @@ mod system {
                 }
             });
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_mac_speaks_of_the_menu_bar() {
+        assert_eq!(word_on(true, "tray-title"), "tray-title-mac");
+        assert_eq!(word_on(false, "tray-title"), "tray-title");
+        assert_eq!(word_on(true, "tray-quit"), "tray-quit", "Quit Shellglow says no tray");
+        assert_eq!(setting_word_on(true, "Keep running in the tray"), Some("tray-setting-mac"));
+        assert_eq!(setting_word_on(false, "Keep running in the tray"), None);
+        assert_eq!(setting_word_on(true, "Quit"), None);
     }
 }

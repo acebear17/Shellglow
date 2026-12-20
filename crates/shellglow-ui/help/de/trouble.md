@@ -175,7 +175,7 @@ Ohne Tresor funktioniert Shellglow weiterhin, aber eingegebene Passwörter werde
 
 ## Nur ein Shellglow gleichzeitig {#trouble-one}
 
-Für jedes Konto läuft ein Shellglow. Wenn Sie es noch einmal starten, kommt das offene Fenster nach vorn, auch aus dem Infobereich. Was Sie öffnen wollten, etwa ein Host, ein Skript oder ein Ordner, öffnet sich in diesem Fenster; solange es gesperrt ist, wartet es, bis Sie entsperren.
+Für jedes Konto läuft ein Shellglow. Wenn Sie es noch einmal starten, kommt das offene Fenster nach vorn, auch aus dem Infobereich. Was Sie öffnen wollten, etwa ein Host, ein Skript oder ein Ordner, öffnet sich in diesem Fenster; solange es gesperrt ist, wartet es, bis Sie entsperren. Unter macOS holt erneutes Öffnen ein Fenster, das Sie in der Menüleiste gelassen haben, noch nicht zurück: Wählen Sie dort **Shellglow anzeigen** im Menü des Shellglow-Symbols.
 
 Manchmal geht das nicht, und Shellglow sagt, warum:
 

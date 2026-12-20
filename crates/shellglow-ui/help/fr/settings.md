@@ -15,7 +15,7 @@ Les groupes et leurs pages, dans l'ordre :
 
 Les noms des groupes ne sont que des titres : **Tab** passe de page en page et les saute. Chaque page a sa propre page dans cette aide. Les extraits et les clés SSH n'ont pas de page de paramètres à eux : les extraits suivent les paramètres **Terminal**, et les clés sont conservées dans le coffre (voir [Clés](#keys)).
 
-Certaines lignes n'apparaissent que lorsqu'elles ont un sens : **Quand la fenêtre est fermée** n'existe que sous Windows, et **Quand l'espace est plein** ne s'affiche que tant que **Espace pour tous les journaux (Mo)** n'est pas à 0.
+Certaines lignes n'apparaissent que lorsqu'elles ont un sens : **Quand la fenêtre est fermée** n'existe qu'avec une zone de notification, et **Quand l'espace est plein** ne s'affiche que tant que **Espace pour tous les journaux (Mo)** n'est pas à 0.
 
 #### Comment les modifications s'appliquent
 
@@ -49,7 +49,7 @@ L'apparence de la fenêtre.
 - **Couleur d'accentuation** : la couleur des boutons, des sélections et des autres éléments mis en valeur. Choisissez l'une des couleurs, ou saisissez-en une au format **#RRGGBB**. La première, **Celle du thème**, est utilisée par défaut, de même qu'un champ vide. Une couleur difficile à lire est éclaircie ou assombrie. Elle ne peut pas être modifiée quand votre organisation en a choisi une.
 - **Réduire les animations** : désactive les animations de l'interface. Désactivé par défaut. Si votre système demande moins de mouvement, Shellglow le fait de toute façon, et le paramètre l'indique : sous Windows quand **Effets d'animation** est désactivé, sous Linux quand votre bureau demande moins de mouvement ou a ses animations désactivées (GNOME, KDE Plasma et d'autres qui le disent aux programmes). Un changement dans votre système est remarqué quand vous revenez à Shellglow.
 - **Réduire la transparence** : remplace les surfaces translucides par des surfaces opaques. Désactivé par défaut. Sous Windows, cela s'applique aussi tant que **Effets de transparence** est désactivé. Les bureaux Linux n'ont pas de réglage de ce genre que Shellglow puisse suivre.
-- **Quand la fenêtre est fermée** (Windows uniquement) : ce que fait le bouton de fermeture. La première fois que vous la fermez, Shellglow pose la question et retient votre réponse. **Demander** pose la question à chaque fois ; **Continuer dans la zone de notification** garde Shellglow dans la zone de notification, de sorte que les connexions, les redirections et les serveurs restent actifs ; **Quitter** ferme Shellglow.
+- **Quand la fenêtre est fermée** (avec une zone de notification) : ce que fait le bouton de fermeture. La première fois que vous la fermez, Shellglow pose la question et retient votre réponse. **Demander** pose la question à chaque fois ; **Continuer dans la zone de notification** garde Shellglow dans la zone de notification, de sorte que les connexions, les redirections et les serveurs restent actifs ; **Quitter** ferme Shellglow. Sous macOS, la zone de notification est la barre des menus, et le choix s'y appelle **Continuer dans la barre des menus**.
 - **Taille du texte** : la taille du texte de l'interface. **Petite** (100 %), **Moyenne** (110 %, par défaut), **Grande** (125 %) ou **Très grande** (150 %). Si votre organisation définit une autre taille, elle est affichée en pourcentage.
 
 La taille du texte des terminaux se règle plutôt sur la page [Terminal](#settings-terminal).

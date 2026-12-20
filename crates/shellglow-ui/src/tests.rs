@@ -4603,8 +4603,26 @@ fn settings_only_show_what_this_system_has() {
         keys.extend(a.get_settings().iter().map(|s| s.key.to_string()));
     }
     assert!(keys.contains(&"terminal.confirm_close_running".to_string()), "{keys:?}");
-    // Windows always has a tray; no Linux desktop does until it shows the icon.
+    // Windows always has a tray; Linux's desktop and macOS's menu bar have none until they show the icon.
     assert_eq!(keys.contains(&"ui.close_to_tray".to_string()), cfg!(windows), "{keys:?}");
+}
+
+#[test]
+fn a_mac_speaks_of_the_menu_bar_where_the_others_have_a_tray() {
+    let w = world();
+    let ui = &w.ui;
+    let schema = shellglow_policy::Schema::embedded();
+    let setting = schema.settings().iter().find(|s| s.key == "ui.close_to_tray").unwrap();
+    for (plain, mac) in crate::tray::MAC_WORDS {
+        assert_ne!(ui.say(mac, "", ""), mac, "{mac} has no words");
+        assert_eq!(ui.say(plain, "", "") == ui.say(mac, "", ""), crate::keys::MAC, "{plain}");
+    }
+    for (text, mac) in crate::tray::MAC_SETTING_WORDS {
+        let written = setting.labels.iter().any(|l| l == text) || setting.description == text;
+        assert!(written, "the schema no longer says {text:?}");
+        assert_ne!(ui.say(mac, "", ""), mac, "{mac} has no words");
+        assert_eq!(ui.setting_word(text) == ui.say(mac, "", ""), crate::keys::MAC, "{text}");
+    }
 }
 
 #[test]
