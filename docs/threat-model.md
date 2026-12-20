@@ -101,6 +101,30 @@ What is left open:
 - **Lines removed from the end of the audit file while Shellglow is closed** aren't noticed. Whoever can change that file can change any note about it too (ADR 0013).
 - **What a person approves is theirs to judge.** The questions say what will be done; they can't say whether it is wise.
 
+#### Programs working on their own, and shared terminals
+
+A person can choose to be asked less often (a profile), let an AI program's commands show in a tab, and share a terminal with a program. None of that widens what the rules allow (ADR 0021 R12 to R15).
+
+| Threat | Defence |
+|---|---|
+| Being asked less turning into being allowed more | A profile only limits how far a rule's mode goes. It adds no host, tool, tier, folder, command or path, and every refusal and every policy limit holds under all three profiles. Raising one is for one program on one saved host, for minutes, never past the organisation's highest profile, and ends when Shellglow is locked or quits (ADR 0021 R12) |
+| A program changing its own profile, limits or terminals | No tool sets any of them. They change only in Shellglow's window, and each change is on record |
+| A program left to work alone doing a great deal | Changes nobody was asked about are counted for each program: for how long, how many, how fast, how many failures in a row and on how many hosts at once. Checking and counting are one step, so calls sent together can't pass a limit together. Reaching a limit pauses the program until a person lets it go on, and a pause outlasts a restart (ADR 0021 R13) |
+| A program and a person typing into one shell | A terminal listens to one side at a time. That is kept where typed text is handed to the connection, so it also holds for pasting, snippets, macros, scripts and typing into several panes. What a person types into a terminal a program holds is not sent, and not kept for later (ADR 0021 R15) |
+| A program taking a terminal the person works in | Sharing is the person's act each time, behind a confirmation. No rule, profile or kept answer shares a terminal. A terminal that asks for a password, has a full-screen program open or holds a line typed and not sent can't be shared. Once taken back, it isn't asked for again |
+| One program using another's terminal | A program can type into and close only a terminal it holds |
+| A tab that looks like a shell but isn't, or a command drawing over what Shellglow says | A command's output is shown in a read-only view. Only text and colours pass; moving the cursor, setting the title, the clipboard and the bell don't. Shellglow's own lines are set apart, never shaped like a prompt. The tab names the host and the program |
+| A command hidden by choosing where it is shown | Where a command is shown is settled after whether it may run, and never changes that. A command that should be shown and can't be isn't run |
+
+What is left open:
+
+- **What already runs on a server goes on.** Pause, Take over, Stop and the kill switch end what Shellglow does. They don't end or undo a command the server is already running.
+- **The limits bound how much, not what.** Under Fully autonomous, a rule set to Allow lets a program make changes without a question until a limit pauses it. What it may change is for the rules to say.
+- **Counts start anew with Shellglow.** A pause is kept; the number of changes and the time already used are not.
+- **Counts and pauses go by a program's key.** Programs set up without a key share one count and one pause, and keys separate well-behaved programs, not hostile ones (ADR 0016).
+- **A view shows the person what the server sent.** The program's answer has secrets replaced; the view on the person's own screen does not.
+- **A held terminal stays held while Shellglow is locked.** Nothing is typed into it then, and the program has it again after unlocking unless the person takes it over.
+
 ### AI Assist
 
 Assist only suggests: it never sends keys, runs commands or touches files. A suggestion reaches the terminal only when the person accepts it, and accepting never presses Enter. The AI programs it uses run with their tools off (ADR 0032 §1).
@@ -144,7 +168,7 @@ Lua scripts reach hosts only through core, with the permissions they ask for (AD
 
 ### Organisations
 
-Managed policy outranks the person's settings, and invalid policy values are ignored and logged (ADR 0004, 0063). Policy can turn off AI access, web assistants, AI Assist, saved passwords for remote desktops, the system's remote desktop programs, unencrypted VNC, recovery codes, OS unlock, session logs, the built-in servers, scripts, snippets and macros. It can also restrict which AI programs may connect and which providers Assist may use, and allow only signed scripts. The full list is in [policy-reference.md](policy-reference.md).
+Managed policy outranks the person's settings, and invalid policy values are ignored and logged (ADR 0004, 0063). Policy can turn off AI access, web assistants, AI Assist, saved passwords for remote desktops, the system's remote desktop programs, unencrypted VNC, recovery codes, OS unlock, session logs, the built-in servers, scripts, snippets and macros. It can also restrict which AI programs may connect and which providers Assist may use, and allow only signed scripts. For AI programs it can set the highest profile, forbid raising one, lower each limit, forbid sharing terminals and require every command to be shown. The full list is in [policy-reference.md](policy-reference.md).
 
 ## What the code relies on
 

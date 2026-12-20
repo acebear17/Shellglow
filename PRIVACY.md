@@ -11,7 +11,7 @@ The complete, code-based list of outbound flows is in [docs/privacy/data-flows.m
 - Hosts, settings, the encrypted vault, logs, audit records and crash reports are stored in your user profile.
 - A crash report is written to the `crashes` folder in the profile. Shellglow redacts it and never sends it anywhere. You can attach it to an issue yourself if you choose.
 - Passwords and keys that you save in Shellglow are kept in the encrypted vault. The vault is bound to your operating-system user, unless an organisation has turned that requirement off for a computer that cannot do it. Hosts store references, not secret values.
-- Terminal logging is off by default. If you turn it on, logs hold what the terminal shows, unencrypted and unredacted, including any secret a remote program prints.
+- Terminal logging is off by default. If you turn it on, logs hold what the terminal shows, unencrypted and unredacted, including any secret a remote program prints. A terminal an AI program opens is logged like any other.
 
 ### What is kept, for how long, and how to remove it
 
@@ -26,7 +26,8 @@ Everything here is in your profile folder unless the table says otherwise. None 
 | Session and terminal logs (`logs`, or the folder you chose) | 90 days and 2 GB at first; both can be changed. Logs you marked to keep, and each host's newest, stay. | **Remove** beside the log |
 | Transfer queue and finished transfers: places, paths, sizes and results (`transfers`) | Finished ones 30 days at first (`transfer.history_days`) | Finished ones: **Transfer history** on the Files page, then **Clear history**. Unfinished ones: stop them in the transfer list |
 | Transfer record (`transfer-audit.jsonl`). Off by default. | No limit | Close Shellglow and delete the file |
-| What AI programs did (`audit.jsonl`): program, tool, host, commands and paths. Text typed into a session is kept as its length only. | No limit: it is there to be checked later | Close Shellglow and delete the file |
+| What AI programs did (`audit.jsonl`): program, tool, host, commands and paths, and what you did about a program, such as pausing it, taking a terminal back or changing its profile. Text typed into a session is kept as its length only. What a terminal or a tab of an AI program shows is not kept. | No limit: it is there to be checked later | Close Shellglow and delete the file |
+| Which AI programs are paused, and where you said a program's commands should be shown on a host (`shellglow.db`) | Until you resume the program or remove the answer | Resume the program; remove the kept answer |
 | Your Lua scripts, their 50 earlier versions each, and which you imported (`scripts/library`, `scripts/versions`, `scripts/index.json`) | Until you delete them | **Remove** beside the script |
 | Scripts you allowed for good: the script's fingerprint, what it may do, and the hosts and folders it covers (`scripts/approvals.json`) | Until you remove the script | Remove the script, or delete the file while Shellglow is closed |
 | Finished script runs (`scripts/history.json`): script, time, how it ended, the hosts and what it was allowed. Never output, results or the values you gave. | 30 days at first (`scripts.history_days`); 0 keeps none | Delete the file while Shellglow is closed |

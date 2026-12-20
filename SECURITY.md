@@ -39,7 +39,7 @@ Shellglow has no bug bounty and pays no rewards. You're credited in the advisory
 Anything that lets someone get around what Shellglow promises, for example:
 
 - reading the vault or a saved password without the master password, PIN or recovery code;
-- an AI program doing something its rules don't allow, or without the question it should have asked;
+- an AI program doing something its rules don't allow, or without the question it should have asked, or typing into a terminal it wasn't given;
 - an update that isn't signed with the release key being installed;
 - a changed host key being accepted without warning;
 - a remote desktop's changed certificate being accepted without warning, or an unencrypted remote desktop shown as encrypted;
