@@ -4,7 +4,7 @@
 checked before it is listed in SHA256SUMS and signed.
 
     python3 scripts/release/assets.py sbom --version 0.4.0 --input sbom --output dist/Shellglow-0.4.0-SBOM.zip
-    python3 scripts/release/assets.py check --version 0.4.0 --dir dist --transitional --unsigned
+    python3 scripts/release/assets.py check --version 0.4.0 --dir dist --transitional --stage unsigned
 
 `sbom` takes the CycloneDX documents the package jobs made, one for each crate of the workspace on each platform
 (`<platform>-<arch>-<crate>.cdx.json`), and puts each, unchanged, at `SBOM/<platform>/<arch>/<crate>.cdx.json` in a
@@ -13,7 +13,8 @@ PLATFORMS is there exactly once, as a CycloneDX document of that crate at that v
 give the same zip: its entries are sorted and carry no time of their own.
 
 `check` refuses a release directory unless it holds exactly the files `release` names, the copies under 0.3.1's
-names are the installers themselves, and the SBOM archive checks out.
+names are the installers themselves, SHA256SUMS lists every other file with its SHA-256, and the SBOM archive
+checks out.
 """
 
 import argparse
@@ -224,11 +225,35 @@ def release(version: str, transitional: bool) -> list[tuple[str, str]]:
     return files
 
 
-def check(folder: Path, version: str, transitional: bool, signed: bool = True, root: Path | None = None) -> list[str]:
-    """The release directory holds exactly the files of a release, the copies under 0.3.1's names are the
-    installers themselves, and the SBOM archive checks out. `signed`: SHA256SUMS and its signature are made
-    already. Gives the files, sorted."""
+SUMS = "SHA256SUMS"
+# How far the release directory has come: SHA256SUMS isn't made yet, it is made (a trial run with no key stops
+# there), or it is signed too.
+STAGES = {"unsigned": (), "listed": (SUMS,), "signed": (SUMS, f"{SUMS}.sig")}
+
+
+def check_sums(folder: Path, names: list[str]) -> None:
+    """SHA256SUMS lists every other file of the release, once, with its SHA-256, as `sha256sum` writes it."""
+    listed = {}
+    for line in (folder / SUMS).read_text(encoding="utf-8").splitlines():
+        found = re.fullmatch(r"([0-9a-f]{64})  ([^/\\]+)", line)
+        if not found or found[2] in listed:
+            raise Refused(f"{SUMS} has a line that isn't one file's SHA-256: {line!r}")
+        listed[found[2]] = found[1]
+    others = [n for n in names if n not in STAGES["signed"]]
+    if sorted(listed) != others:
+        wrong = sorted(set(listed) ^ set(others))
+        raise Refused(f"{SUMS} doesn't list exactly the release's files: {', '.join(wrong)}")
+    for name in others:
+        if hashlib.sha256((folder / name).read_bytes()).hexdigest() != listed[name]:
+            raise Refused(f"{name} isn't the file {SUMS} lists")
+
+
+def check(folder: Path, version: str, transitional: bool, stage: str = "signed", root: Path | None = None) -> list[str]:
+    """The release directory holds exactly the files of a release at this stage, the copies under 0.3.1's names are
+    the installers themselves, SHA256SUMS lists the others, and the SBOM archive checks out. Gives the files,
+    sorted."""
     version = release_version(version)
+    made = STAGES[stage]
     paths = list(folder.iterdir())
     folders = sorted(p.name for p in paths if not p.is_file())
     if folders:
@@ -236,7 +261,8 @@ def check(folder: Path, version: str, transitional: bool, signed: bool = True, r
     names = sorted(p.name for p in paths)
     left = set(names)
     for what, pattern in release(version, transitional):
-        if not signed and pattern.startswith("SHA256SUMS"):
+        plain = pattern.replace("\\", "")
+        if plain in STAGES["signed"] and plain not in made:
             continue
         matched = [n for n in names if re.fullmatch(pattern, n)]
         if len(matched) != 1:
@@ -256,6 +282,8 @@ def check(folder: Path, version: str, transitional: bool, signed: bool = True, r
             if copy.read_bytes() != unified.read_bytes():
                 raise Refused(f"{copy.name} isn't {unified.name}")
     verify(folder / f"Shellglow-{version}-SBOM.zip", version, root)
+    if SUMS in made:
+        check_sums(folder, names)
     return names
 
 
@@ -270,14 +298,15 @@ def main(argv: list[str]) -> int:
     whole.add_argument("--version", required=True)
     whole.add_argument("--dir", required=True, type=Path)
     whole.add_argument("--transitional", action="store_true", help="the installers are there under 0.3.1's names too")
-    whole.add_argument("--unsigned", action="store_true", help="SHA256SUMS and its signature aren't made yet")
+    whole.add_argument("--stage", choices=STAGES, default="signed",
+                       help="unsigned: before SHA256SUMS; listed: SHA256SUMS but no signature; signed: both")
     args = parser.parse_args(argv)
     try:
         if args.command == "sbom":
             index = build(args.input, args.version, args.output)
             print(f"{args.output}: {len(index['files'])} bills of materials, {len(PLATFORMS)} platforms")
         else:
-            names = check(args.dir, args.version, args.transitional, signed=not args.unsigned)
+            names = check(args.dir, args.version, args.transitional, args.stage)
             print(f"{args.dir}: the {len(names)} files of release {args.version}")
     except Refused as e:
         print(f"refused: {e}", file=sys.stderr)

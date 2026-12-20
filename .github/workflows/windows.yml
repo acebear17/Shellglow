@@ -142,16 +142,19 @@ jobs:
         if: failure()
         run: |
           Get-Process msiexec, shellglow -ErrorAction SilentlyContinue | Format-Table Name, Id, StartTime, MainWindowTitle
+          # Where Windows lists what is installed: the Uninstall keys, and Windows Installer's own products.
+          $places = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*',
+            'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Installer\UserData\*\Products\*\InstallProperties'
+          Get-ItemProperty $places -ErrorAction SilentlyContinue | Where-Object DisplayName -like 'Shellglow*' | Format-List PSPath, DisplayName, DisplayVersion
           Get-ChildItem "$env:RUNNER_TEMP\*.log" | Sort-Object LastWriteTime | ForEach-Object { "== $($_.Name)"; Get-Content -Tail 60 -LiteralPath $_.FullName }
-      # What a release lists of what is inside, as for the other systems: one file per crate, gathered into one
-      # archive with the others' by packages.yml.
+      # What is inside, as for the other systems: one file per crate, which release.yml gathers into one archive
+      # with theirs.
       - name: Software bill of materials
         if: github.event_name != 'pull_request' && env.PAYLOAD != 'release'
         run: |
           cargo install --locked cargo-cyclonedx@0.5.10
           cargo cyclonedx --format json
-          New-Item -ItemType Directory -Force sbom | Out-Null
-          Get-ChildItem crates/*/*.cdx.json | ForEach-Object { Copy-Item $_ "sbom/windows-$env:ARCH-$($_.Name)" }
+          Get-ChildItem crates/*/*.cdx.json | ForEach-Object { Copy-Item $_ "dist/windows-$env:ARCH-$($_.Name)" }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: "windows-${{ matrix.arch }}"
@@ -159,8 +162,6 @@ jobs:
           path: |
             dist/*.msi
             dist/*.zip
+            dist/*.cdx.json
             dist/shellglow.admx
             dist/en-US/*.adml
-      - if: github.event_name != 'pull_request' && env.PAYLOAD != 'release'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: { name: "sbom-windows-${{ matrix.arch }}", path: sbom/*.cdx.json, if-no-files-found: error }

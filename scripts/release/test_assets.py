@@ -166,17 +166,27 @@ class Release(unittest.TestCase):
             with self.subTest(version=version):
                 self.refused("not a release version", assets.build, self.sbom, version, self.dist / "x.zip", self.root)
 
-    def fill(self, transitional=True, signed=True):
-        """Puts a release in the release directory: the archive, and a stand-in for every other file."""
+    def fill(self, transitional=True, stage="signed"):
+        """Puts a release in the release directory: the archive, a stand-in for every other file, and as far as
+        `stage` goes, SHA256SUMS of them as sha256sum writes it and a stand-in signature."""
         self.build()
         names = []
         for _, pattern in assets.release(VERSION, transitional):
             name = unpattern(pattern)
             names.append(name)
-            if name.endswith("SBOM.zip") or (name.startswith("SHA256SUMS") and not signed):
+            if name.endswith("SBOM.zip") or name in assets.STAGES["signed"]:
                 continue
             (self.dist / name).write_bytes(b"installer" if name.endswith(".msi") else name.encode())
-        return names
+        self.list_sums(stage)
+        return [n for n in names if n not in assets.STAGES["signed"] or n in assets.STAGES[stage]]
+
+    def list_sums(self, stage="signed"):
+        if "SHA256SUMS" in assets.STAGES[stage]:
+            files = sorted(p for p in self.dist.iterdir() if p.name not in assets.STAGES["signed"])
+            sums = "".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n" for p in files)
+            (self.dist / "SHA256SUMS").write_text(sums, newline="\n")
+        if "SHA256SUMS.sig" in assets.STAGES[stage]:
+            (self.dist / "SHA256SUMS.sig").write_text("signature")
 
     def test_a_whole_release_passes(self):
         names = self.fill()
@@ -192,10 +202,38 @@ class Release(unittest.TestCase):
         self.assertEqual(len(assets.release(VERSION, False)), 18)
         self.assertEqual(len(assets.release(VERSION, True)), 20)
 
-    def test_before_signing_the_checksums_are_not_expected(self):
-        self.fill(signed=False)
-        self.assertNotIn("SHA256SUMS", assets.check(self.dist, VERSION, True, signed=False, root=self.root))
+    def test_each_stage_expects_its_own_files(self):
+        self.fill(stage="unsigned")
+        self.assertNotIn("SHA256SUMS", assets.check(self.dist, VERSION, True, "unsigned", root=self.root))
         self.refused("the checksums: 0 files", assets.check, self.dist, VERSION, True, root=self.root)
+        self.list_sums("listed")
+        self.refused("not a file of this release: SHA256SUMS", assets.check, self.dist, VERSION, True, "unsigned",
+                     root=self.root)
+        self.assertIn("SHA256SUMS", assets.check(self.dist, VERSION, True, "listed", root=self.root))
+        self.refused("their signature: 0 files", assets.check, self.dist, VERSION, True, root=self.root)
+        self.list_sums("signed")
+        self.assertIn("SHA256SUMS.sig", assets.check(self.dist, VERSION, True, root=self.root))
+
+    def test_the_checksums_list_every_other_file_and_its_digest(self):
+        self.fill()
+        sums = self.dist / "SHA256SUMS"
+        good = sums.read_text()
+        lines = good.splitlines(keepends=True)
+        policy = next(i for i, line in enumerate(lines) if line.endswith("  policy-templates.zip\n"))
+        for text, reason in [
+            ("".join(lines[:policy] + lines[policy + 1:]), "doesn't list exactly the release's files: policy-templates"),
+            (good + good.splitlines(keepends=True)[0], "has a line that isn't one file's SHA-256"),
+            (good + f"{'0' * 64}  SHA256SUMS.sig\n", "doesn't list exactly"),
+            (good.replace("  ", " *", 1), "has a line that isn't one file's SHA-256"),
+            (good + f"{'0' * 64}  ../x\n", "has a line that isn't one file's SHA-256"),
+        ]:
+            with self.subTest(reason=reason):
+                sums.write_text(text, newline="\n")
+                self.refused(reason, assets.check, self.dist, VERSION, True, root=self.root)
+        sums.write_text(good, newline="\n")
+        (self.dist / "PKGBUILD").write_text("changed after it was listed")
+        self.refused("PKGBUILD isn't the file SHA256SUMS lists", assets.check, self.dist, VERSION, True,
+                     root=self.root)
 
     def test_loose_bills_of_materials_are_refused(self):
         self.fill()
@@ -224,6 +262,12 @@ class Release(unittest.TestCase):
         (self.dist / "Shellglow-0.4.0-arm64-user.msi").write_bytes(b"something else")
         self.refused("Shellglow-0.4.0-arm64-user.msi isn't Shellglow-0.4.0-arm64.msi", assets.check, self.dist,
                      VERSION, True, root=self.root)
+
+    def test_the_updaters_tests_see_the_files_of_a_release(self):
+        # crates/shellglow-core/src/update/tests.rs chooses among these, as 0.3.1 and this version would.
+        fixture = assets.ROOT / "tests" / "fixtures" / "release" / "files-0.4.0.txt"
+        names = sorted(unpattern(p) for _, p in assets.release("0.4.0", True))
+        self.assertEqual(fixture.read_text(encoding="utf-8").splitlines(), names)
 
     def test_a_pre_release_names_its_packages_with_a_tilde(self):
         patterns = dict(assets.release("0.4.0-rc.1", False))
