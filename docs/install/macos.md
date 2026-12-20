@@ -87,7 +87,8 @@ ask again after an update.
 - **In a remote desktop**, ⌃ is sent as Ctrl and ⌘ as the Windows key.
 - **Option (⌥)** types the character macOS gives it, as in Terminal. Option as Meta isn't available yet.
 - **⌘Q** asks before closing anything that would be lost, as **Quit Shellglow** in the menu of Shellglow's icon
-  in the menu bar does. While Shellglow is locked and something is running, it asks for a second ⌘Q instead, which
+  in the menu bar does. Whether running terminals and remote desktops count follows **Confirm before closing a
+  running session** and **Ask before closing a connected desktop** in **Settings**. While Shellglow is locked and something is running, it asks for a second ⌘Q instead, which
   ends what is running. The Dock's **Quit** and logging out close Shellglow straight away, so quit with ⌘Q when
   something is running.
 
