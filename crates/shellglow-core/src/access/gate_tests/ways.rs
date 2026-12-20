@@ -1215,3 +1215,78 @@ async fn the_record_of_all_this_holds_together_and_keeps_nothing_it_should_not()
     assert!(persons.len() >= 8, "{persons:?}");
     assert!(persons.iter().all(|e| e.event == Event::Control && e.tool == "ai_access"));
 }
+
+/// A gate that waits only a moment before a program that went away loses its terminals.
+fn impatient() -> World {
+    let options = GateOptions { handback_after: Duration::from_millis(60), ..options() };
+    let w = world_with(vec![grant(Scope::All, Mode::Allow)], options);
+    w.gate.update(|p| {
+        p.autonomy = Some(Autonomy::Full);
+        p.sharing = true;
+    });
+    w
+}
+const GONE_FOR_GOOD: &str = "shellglow: the program is not connected any more: 1 terminals taken back";
+
+#[tokio::test]
+async fn a_program_that_went_away_keeps_no_terminal_once_it_has_been_gone_a_while() {
+    let w = impatient();
+    let (claude, _key) = Program::connect("claude", "Claude", NOW).unwrap();
+    w.fake.set_control("s-web", held_by("claude"));
+    w.fake.set_control("s-db", held_by("codex"));
+    // Two connections: it is here until the last one closes.
+    let (first, second) = (w.gate.connected(Some(&claude)), w.gate.connected(Some(&claude)));
+    assert!(w.gate.is_here(Some("claude")) && !w.gate.is_here(Some("codex")) && !w.gate.is_here(None));
+    drop(first);
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert_eq!(w.fake.control("s-web"), held_by("claude"));
+    // Gone, and back before the time is up (a program that only started its connection again): it keeps it.
+    drop(second);
+    assert!(!w.gate.is_here(Some("claude")));
+    let back = w.gate.connected(Some(&claude));
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert_eq!(w.fake.control("s-web"), held_by("claude"));
+    assert_eq!(w.fake.count("let go"), 0);
+    assert!(!w.has(Event::Control, GONE_FOR_GOOD));
+    // Gone for good: what it held is the person's again, nothing of another program's is touched, and it is
+    // on record as something Shellglow did, not the person.
+    drop(back);
+    w.until(|w| w.fake.control("s-web") == taken_back()).await;
+    assert_eq!(w.fake.control("s-db"), held_by("codex"));
+    w.until(|w| w.has(Event::Control, GONE_FOR_GOOD)).await;
+    assert_eq!(w.fake.count("let go"), 1);
+    // Coming in again doesn't give it back: only the person shares it anew.
+    let _again = w.gate.connected(Some(&claude));
+    let r = w.claude("send_input", typing("s-web")).await;
+    assert!(why(&r).contains("took"), "{r:?}");
+    assert_eq!(w.fake.count("send "), 0);
+}
+
+#[tokio::test]
+async fn a_terminal_shared_with_a_program_that_never_comes_in_goes_back() {
+    let w = impatient();
+    let (claude, _key) = Program::connect("claude", "Claude", NOW).unwrap();
+    // Shared from the tab with a program that isn't connected right now, and doesn't come.
+    w.fake.set_control("s-web", held_by("claude"));
+    w.gate.shared(Some("claude"), Some("web-label"));
+    w.until(|w| w.fake.control("s-web") == taken_back()).await;
+    w.until(|w| w.has(Event::Control, GONE_FOR_GOOD)).await;
+    // One that comes in for it in time keeps it, for as long as it stays.
+    w.fake.set_control("s-web", held_by("claude"));
+    w.gate.shared(Some("claude"), Some("web-label"));
+    let here = w.gate.connected(Some(&claude));
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert_eq!(w.fake.control("s-web"), held_by("claude"));
+    // Shared with one that is here, nothing waits to take it back.
+    w.gate.shared(Some("claude"), Some("web-label"));
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert_eq!(w.fake.control("s-web"), held_by("claude"));
+    assert_eq!(w.fake.count("let go"), 1);
+    drop(here);
+    w.until(|w| w.fake.control("s-web") == taken_back()).await;
+    // A program that held nothing leaves nothing on record by going.
+    let before = w.said(Event::Control).len();
+    drop(w.gate.connected(None));
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert_eq!(w.said(Event::Control).len(), before);
+}

@@ -21,7 +21,8 @@ pub use autonomy::{Autonomy, Effective, Elevation, Outlook, Source};
 pub use clock::{Clock, ManualClock, SystemClock};
 pub use command::Shell;
 pub use gate::{
-    ActiveCall, ApprovalQueue, ApprovalRequest, Approver, Gate, GateOptions, GateParts, client_name,
+    ActiveCall, ApprovalQueue, ApprovalRequest, Approver, Connection, Gate, GateOptions, GateParts,
+    client_name,
 };
 pub use guard::{Guard, Limits, Outcome, Pause, Reading, Stop, Why};
 pub use permissions::{

@@ -158,6 +158,9 @@ pub struct GateOptions {
     /// How often a running call is looked at again, so it stops once time runs out for it: its grant expires,
     /// or AI access has been on for as long as policy allows.
     pub recheck_every: Duration,
+    /// How long after a program's last connection closed the terminals it holds go back to the person (ADR
+    /// 0021 R15). Long enough for a program that only starts its connection again.
+    pub handback_after: Duration,
 }
 
 impl Default for GateOptions {
@@ -175,8 +178,30 @@ impl Default for GateOptions {
             max_questions_per_program: 3,
             max_arguments: 2 << 20,
             recheck_every: Duration::from_secs(5),
+            handback_after: Duration::from_secs(60),
         }
     }
+}
+
+/// One open connection of an AI program ([`Gate::connected`]). When a program's last one has been closed for
+/// [`GateOptions::handback_after`], the terminals it holds go back to the person: a program that is gone
+/// doesn't keep a terminal.
+pub struct Connection {
+    gate: Arc<Gate>,
+    program: Option<String>,
+}
+
+impl Drop for Connection {
+    fn drop(&mut self) {
+        self.gate.left(self.program.take());
+    }
+}
+
+/// The connections a program has open, and a number that moves whenever one comes or goes.
+#[derive(Clone, Copy, Default)]
+struct Here {
+    open: usize,
+    turn: u64,
 }
 
 /// What a gate is made of.
@@ -254,6 +279,8 @@ pub struct Gate {
     since: Mutex<(i64, Duration)>,
     /// What each program did on its own, against its limits (ADR 0021 R13).
     guard: Guard,
+    /// The connections each program has open right now (None: programs without a key). Memory only.
+    here: Mutex<HashMap<Option<String>, Here>>,
 }
 
 /// Read beyond what was asked for, to recognise secrets at the end.
@@ -525,6 +552,7 @@ impl Gate {
             since: Mutex::new((parts.clock.unix(), parts.clock.monotonic())),
             clock: parts.clock,
             guard: Guard::new(),
+            here: Mutex::default(),
         })
     }
 
@@ -732,11 +760,17 @@ impl Gate {
 
     /// On record: something a person did about a program, or about all of them.
     fn person_did(&self, program: Option<&str>, host: Option<&str>, what: &str) {
+        self.note_control("person", program, host, what);
+    }
+
+    /// Put on record something that was done about a program without a call of its own: by the person, or by
+    /// Shellglow itself.
+    fn note_control(&self, who: &str, program: Option<&str>, host: Option<&str>, what: &str) {
         let entry = NewEntry {
             program: program.map(str::to_string),
             host: host.map(str::to_string),
             reason: Some(what.to_string()),
-            ..NewEntry::new(0, Event::Control, "person", "ai_access")
+            ..NewEntry::new(0, Event::Control, who, "ai_access")
         };
         if let Err(e) = self.audit.record(entry) {
             log::warn!("{what}, but that couldn't be put on record: {e}");
@@ -838,9 +872,82 @@ impl Gate {
         calls
     }
 
-    /// A person shared a terminal of theirs with a program, from the terminal itself.
-    pub fn shared(&self, to: Option<&str>, named: Option<&str>) {
+    /// A person shared a terminal of theirs with a program, from the terminal itself. A program that isn't
+    /// connected right now has until [`GateOptions::handback_after`] to come in for it.
+    pub fn shared(self: &Arc<Self>, to: Option<&str>, named: Option<&str>) {
         self.person_did(to, named, "shared a terminal with the program");
+        let key = to.map(str::to_string);
+        let waiting = {
+            let mut here = lock(&self.here);
+            let h = here.entry(key.clone()).or_default();
+            (h.open == 0).then_some(h.turn)
+        };
+        if let Some(turn) = waiting {
+            self.hand_back_later(key, turn);
+        }
+    }
+
+    /// A program opened a connection (None: one without a key). Keep what this gives for as long as the
+    /// connection is open, and drop it when it closes.
+    pub fn connected(self: &Arc<Self>, program: Option<&Program>) -> Connection {
+        let program = program.map(|p| p.id.clone());
+        {
+            let mut here = lock(&self.here);
+            let h = here.entry(program.clone()).or_default();
+            h.open += 1;
+            h.turn += 1;
+        }
+        Connection { gate: self.clone(), program }
+    }
+
+    /// Whether this program has a connection open right now.
+    pub fn is_here(&self, program: Option<&str>) -> bool {
+        lock(&self.here).get(&program.map(str::to_string)).is_some_and(|h| h.open > 0)
+    }
+
+    /// One connection of a program closed.
+    fn left(self: &Arc<Self>, program: Option<String>) {
+        let last = {
+            let mut here = lock(&self.here);
+            let h = here.entry(program.clone()).or_default();
+            h.open = h.open.saturating_sub(1);
+            h.turn += 1;
+            (h.open == 0).then_some(h.turn)
+        };
+        if let Some(turn) = last {
+            self.hand_back_later(program, turn);
+        }
+    }
+
+    /// Once [`GateOptions::handback_after`] has passed without this program coming or going, the terminals it
+    /// holds go back to the person. Whatever runs in them is left alone.
+    fn hand_back_later(self: &Arc<Self>, program: Option<String>, turn: u64) {
+        // Waiting keeps nothing alive: a gate that is gone by then has no terminals to give back.
+        let gate = Arc::downgrade(self);
+        let hand_back = move || {
+            let Some(gate) = gate.upgrade() else { return };
+            {
+                let mut here = lock(&gate.here);
+                if here.get(&program).is_none_or(|h| h.open > 0 || h.turn != turn) {
+                    return;
+                }
+                here.remove(&program);
+            }
+            let terminals = gate.workspace.let_go(Some(program.as_deref()), None);
+            if terminals > 0 {
+                let what = format!("the program is not connected any more: {terminals} terminals taken back");
+                gate.note_control("shellglow", program.as_deref(), None, &what);
+            }
+        };
+        let wait = self.options.handback_after;
+        match tokio::runtime::Handle::try_current() {
+            Ok(runtime) => drop(runtime.spawn(async move {
+                tokio::time::sleep(wait).await;
+                hand_back();
+            })),
+            // Nothing to wait on: at once, rather than never.
+            Err(_) => hand_back(),
+        }
     }
 
     /// Whether a call of this program about this host, or about this terminal when one is named, is under way,
@@ -2103,7 +2210,7 @@ impl Gate {
                     // The person picked one of theirs for it instead.
                     Some(Place::Shared(session)) => {
                         w.hand_over(&session, &by)?;
-                        self.shared(program, None);
+                        self.person_did(program, None, "shared a terminal with the program");
                         session
                     }
                     _ => w.open_session_for(&host, &by).await?,
