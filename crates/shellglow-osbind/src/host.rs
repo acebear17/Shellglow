@@ -820,7 +820,12 @@ mod tests {
         let pid: u32 = line.trim().parse().unwrap();
         assert!(ran.wait().unwrap().success());
         // Ended, whether or not anything has collected it yet: in a container nothing may (a zombie, state Z).
-        let stat = || std::fs::read_to_string(format!("/proc/{pid}/stat")).ok();
+        // Only a missing entry means it is gone: any other failure to read it fails the test.
+        let stat = || match std::fs::read_to_string(format!("/proc/{pid}/stat")) {
+            Ok(s) => Some(s),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+            Err(e) => panic!("{pid}: {e}"),
+        };
         let ended =
             |stat: &str| stat.rsplit_once(')').is_some_and(|(_, rest)| rest.trim_start().starts_with('Z'));
         let gone = (0..50).any(|_| {
