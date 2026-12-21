@@ -48,7 +48,11 @@ A tab's mark has a shape as well as a colour: a full dot when connected, a ring 
 
 Double-click a tab, or choose **Rename** in its menu, to give it another name. **Tab colour** in the host editor colours a host's tabs.
 
-@index: tabs; new tab; close tab; Ctrl+T; Ctrl+Tab; drag tab; own window; rename tab
+#### Tabs of AI programs
+
+When an AI program works in a tab, the tab says which program it is. What you type into a terminal a program holds isn't sent, and isn't kept to be sent later; take the terminal over to type there. To let an AI program type into a terminal you opened, choose **Share with AI agent…** in the tab's menu. See [Who a terminal listens to](#ai-share).
+
+@index: tabs; new tab; close tab; Ctrl+T; Ctrl+Tab; drag tab; own window; rename tab; AI terminal; Share with AI agent
 
 ## Split panes {#terminal-split}
 

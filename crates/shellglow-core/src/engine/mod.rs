@@ -2,6 +2,7 @@
 //! The engine: one object the window and the AI server both talk to.
 
 mod ai;
+mod ai_view;
 mod assist;
 pub mod batch;
 mod desktop;
@@ -18,6 +19,7 @@ mod update;
 mod vault;
 mod work;
 
+pub use ai::AiTerminal;
 pub use assist::LOCAL as ASSIST_LOCAL;
 pub use keys::ShortcutChange;
 pub use online::{CHECK as CHECK_HOSTS, HIDE_OFFLINE};
@@ -286,6 +288,16 @@ pub struct Core {
     passbolt: Arc<Passbolt>,
     /// One password manager is connected at a time: their programs keep settings of their own.
     connecting: Mutex<()>,
+    /// A terminal or a view for an AI program is counted and opened in one step (ADR 0021 R14).
+    pub(crate) ai_opening: Mutex<()>,
+    /// Whether this profile used AI access before there were profiles, as found when this run started: kept
+    /// here for as long as it couldn't be written down.
+    pub(crate) ai_start: Mutex<Option<bool>>,
+    /// Who is paused, or an answer kept about where programs work, couldn't be saved: tried again at the next
+    /// [`Core::tick`].
+    pub(crate) ai_unsaved: AtomicBool,
+    /// How long after its last command a view closes where views aren't kept, in milliseconds.
+    pub(crate) ai_view_idle: std::sync::atomic::AtomicU64,
     bitwarden: Arc<Bitwarden>,
     keepassxc: Arc<KeePassXc>,
     pub transfers: TransferQueue,
@@ -466,6 +478,10 @@ impl Core {
                 kept,
                 passbolt,
                 connecting: Mutex::default(),
+                ai_opening: Mutex::default(),
+                ai_start: Mutex::default(),
+                ai_unsaved: AtomicBool::new(false),
+                ai_view_idle: std::sync::atomic::AtomicU64::new(ai_view::IDLE_MS),
                 bitwarden,
                 keepassxc,
                 transfers,
@@ -531,6 +547,12 @@ impl Core {
         });
         let me = Arc::downgrade(&core);
         core.runtime.spawn(core.scrollback.clone().watch(move || me.upgrade().map(|c| c.sessions())));
+        // Whether this profile used AI access before there were profiles to choose from is decided now: before
+        // anything in this run can save a rule and so look like an earlier version did (ADR 0021 R12).
+        // Where that can't be written down the profile counts as a new one, which is the careful way round.
+        if let Err(e) = core.settle_ai_start() {
+            log::warn!("whether AI access was used before couldn't be saved: {e}");
+        }
         // In a Flatpak the computer's shells are asked for now, so they are known when the window first wants them.
         if shellglow_osbind::host::sandboxed() {
             core.ask_for_shells();
@@ -1387,7 +1409,8 @@ impl Core {
 
     /// The reopenable part of a terminal. Arbitrary programs and transient connections have none.
     pub fn saved_terminal(&self, id: &str) -> Option<crate::workspace::SavedPane> {
-        let live = self.session(id)?;
+        // A view of an AI program's commands is no terminal: there is nothing of it to open again.
+        let live = self.session(id).filter(|l| !l.is_view())?;
         let host = live.host.as_deref().filter(|h| self.workspace_host(h).is_some()).map(str::to_owned);
         let shell = live.shell_choice.get().cloned();
         (host.is_some() || shell.is_some()).then(|| crate::workspace::SavedPane {
@@ -1516,9 +1539,11 @@ impl Core {
     }
     pub fn close_session(&self, id: &str) {
         if let Some(s) = self.session(id) {
+            // A view of what a program runs is not a session of the host's.
+            let view = s.is_view();
             s.close();
             // "Ask once per session" yeses for its host end with it (ADR 0021 R2).
-            if let (Some(host), Some(gate)) = (s.host.as_deref(), self.gate.get()) {
+            if !view && let (Some(host), Some(gate)) = (s.host.as_deref(), self.gate.get()) {
                 gate.session_closed(host);
             }
         }
@@ -1530,8 +1555,8 @@ impl Core {
     /// Connect again, in the same tab.
     pub fn reconnect(&self, id: &str) -> Result<()> {
         let s = self.session(id).ok_or_else(|| Error::NotFound("that session".into()))?;
-        // Asked twice in a row: one is enough.
-        if !matches!(s.state(), State::Ended(_) | State::Retrying(_)) {
+        // Asked twice in a row: one is enough. A view of an AI program's commands never connects.
+        if !matches!(s.state(), State::Ended(_) | State::Retrying(_)) || s.is_view() {
             return Ok(());
         }
         let host =
@@ -1736,7 +1761,7 @@ impl Core {
             match name {
                 None => tell(NotRun::MacroGone),
                 Some(name) if !self.settings.bool("macros.enabled") => tell(NotRun::MacrosOff(name)),
-                Some(name) => match self.play_macro(id, &live.id).await {
+                Some(name) => match self.play_macro_as(id, &live.id, true).await {
                     Ok(_) | Err(Error::Cancelled) => {}
                     Err(e) => tell(NotRun::Refused { name, why: crate::words::plain(&e) }),
                 },
@@ -1755,7 +1780,7 @@ impl Core {
         if !variables.is_empty() {
             return Err(NotRun::Asks { snippet: name(), variables });
         }
-        match self.type_snippet(session, &s.script, &BTreeMap::new()) {
+        match self.type_snippet_as(session, &s.script, &BTreeMap::new(), true) {
             // Closed already: nothing to say about it.
             Ok(()) | Err(Error::NotFound(_)) => Ok(()),
             Err(e) => Err(NotRun::Refused { name: name(), why: crate::words::plain(&e) }),
@@ -1768,6 +1793,8 @@ impl Core {
         self.remember(live, &h);
         let o = hosts::effective(&h, &self.groups());
         let Ok(core) = self.arc() else { return };
+        // Said before the terminal is ready: an AI program that holds it types only once this is done.
+        let setting_up = (o.startup_snippet.is_some() || o.startup_macro.is_some()).then(|| live.set_up());
         let l = live.clone();
         let link = live.links.fetch_add(1, std::sync::atomic::Ordering::AcqRel) + 1;
         self.runtime.spawn(async move {
@@ -1777,6 +1804,7 @@ impl Core {
             if l.links.load(std::sync::atomic::Ordering::Acquire) == link {
                 core.run_at_start(&l, &o, link == 1).await;
             }
+            drop(setting_up);
             let conn = lock(&l.ssh).clone();
             // The system's name, for the host's icon.
             if h.os.is_empty()
@@ -2069,6 +2097,7 @@ impl Core {
             self.make_room_for_logs();
         }
         self.updates_due();
+        self.ai_tick();
         self.fit_scrollback();
         let refresh = lock(&self.managed_due).is_some_and(|at| Instant::now() >= at);
         if refresh {

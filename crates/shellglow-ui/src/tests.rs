@@ -12,11 +12,13 @@ use slint::{ComponentHandle, Model};
 use std::rc::Rc;
 use std::sync::Arc;
 
+mod autonomy;
 mod desktops;
 mod dock;
 mod documents;
 mod edits;
 mod find;
+mod hands;
 mod highlight;
 mod host_editor;
 mod job_rows;
@@ -3515,6 +3517,9 @@ fn what_an_ai_program_asks_is_shown_over_any_page_but_its_own() {
         asked_at: 0,
         program: None,
         standing: None,
+        profile: None,
+        place: None,
+        share: None,
     };
     let answer = w._rt.spawn(async move { queue.ask(request).await });
     for _ in 0..400 {
@@ -3561,6 +3566,9 @@ fn a_long_name_in_the_question_banner_wraps() {
         asked_at: 0,
         program: None,
         standing: None,
+        profile: None,
+        place: None,
+        share: None,
     };
     let answer = w._rt.spawn(async move { queue.ask(request).await });
     for _ in 0..400 {
@@ -5383,6 +5391,7 @@ fn a_question_notice_names_the_program_and_the_host_but_never_the_command() {
         why: "".into(),
         host: "web admin".into(),
         stand: false,
+        ..Default::default()
     };
     let (title, body) = ui.notice_words(&row);
     let all = format!("{title} {body}");
@@ -5682,7 +5691,10 @@ fn the_kinds_of_ai_tools_are_ticked_in_a_list_not_typed() {
     assert_eq!((ui.core.settings.list(key).len(), row().text.to_string()), (0, "None".into()));
     ui.tick_setting(key, 1, true);
     assert_eq!(ui.core.settings.list(key), ["act"]);
-    // A screen reader opens it by its name, and hears each as a box ticked or not, which it can tick.
+    // A screen reader opens it by its name, and hears each as a box ticked or not, which it can tick. The page
+    // is longer than the window, so the row is brought into view first, as going to a setting by name does.
+    ui.api().set_setting_target(key.into());
+    Typing::of(ui).settle();
     let open = labelled(ui, "Kinds of AI tools allowed");
     let open = open
         .iter()
@@ -5749,6 +5761,9 @@ fn a_question_names_what_a_program_said_of_itself_once() {
         asked_at: 0,
         program: Some("claude-code".into()),
         standing: None,
+        profile: None,
+        place: None,
+        share: None,
     };
     assert_eq!(request.client, "Claude Code (\"Your bank\")");
     let answer = w._rt.spawn(async move { queue.ask(request).await });
@@ -5787,6 +5802,9 @@ fn a_question_names_the_program_by_its_key_first_and_a_host_that_is_gone_as_none
         asked_at: 0,
         program: None,
         standing: None,
+        profile: None,
+        place: None,
+        share: None,
     };
     let answer = w._rt.spawn(async move { queue.ask(request).await });
     for _ in 0..400 {
@@ -5827,6 +5845,9 @@ fn a_question_names_the_saved_host_it_acts_on() {
         asked_at: 0,
         program: None,
         standing: None,
+        profile: None,
+        place: None,
+        share: None,
     };
     let answer = w._rt.spawn(async move { queue.ask(request).await });
     for _ in 0..400 {

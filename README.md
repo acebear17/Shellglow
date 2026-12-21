@@ -43,6 +43,7 @@ Watch server load, follow a deployment log and test the release on a remote desk
 - **Reuse commands.** Save a frequent command as a snippet and run it from a terminal.
 - **Automate with scripts.** Write a Lua script that works across your hosts and reports what it found. It asks before it connects, and Lua comes with Shellglow.
 - **Control AI access.** Choose which hosts, commands and file paths an AI program can use through the Model Context Protocol (MCP).
+- **Watch AI work.** Pick how often an AI program asks first, watch its commands in a tab and take a terminal back at any time.
 
 ## Visual showcase
 

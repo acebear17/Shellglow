@@ -70,7 +70,7 @@ fn every_setting_is_described_and_has_a_valid_default() {
 fn every_ai_key_can_only_be_tightened() {
     let ai: Vec<_> =
         Schema::embedded().settings().iter().filter(|s| s.key.starts_with("ai_access.")).collect();
-    assert_eq!(ai.len(), 10);
+    assert_eq!(ai.len(), 20);
     assert!(ai.iter().all(|setting| setting.tighten != Tighten::None));
 }
 
@@ -379,6 +379,31 @@ fn session_minutes_take_the_lower() {
     assert_eq!(policy.resolve(key, Some(&Value::Int(45))).as_int(), 20);
     assert_eq!(policy.resolve(key, Some(&Value::Int(45))).origin, Origin::UserManaged);
     assert_eq!(policy.resolve(key, Some(&Value::Int(5))).as_int(), 5);
+}
+
+#[test]
+fn the_most_managed_policy_leaves_open_is_known_apart_from_what_a_person_chose() {
+    let key = "ai_access.max_hosts";
+    // Nothing managed, or only a recommendation: no ceiling.
+    assert_eq!(Policy::default().ceiling(key), None);
+    let advised = Policy::load(&Fake::default().with(Layer::MachineRecommended, key, RawValue::Dword(1)));
+    assert_eq!(advised.ceiling(key), None);
+    // Set at what the default is anyway: still the organisation's word, though it changes nothing by itself.
+    let same = Policy::load(&Fake::default().with(Layer::MachineManaged, key, RawValue::Dword(1)));
+    assert_eq!(same.resolve(key, None).origin, Origin::Default);
+    assert_eq!(same.ceiling(key), Some(Value::Int(1)));
+    // The stricter of two managed layers.
+    let both = Policy::load(&Fake::default().with(Layer::MachineManaged, key, RawValue::Dword(8)).with(
+        Layer::UserManaged,
+        key,
+        RawValue::Dword(4),
+    ));
+    assert_eq!(both.ceiling(key), Some(Value::Int(4)));
+    // A setting that doesn't tighten has no ceiling, and an unknown one neither.
+    let plain = Schema::embedded().settings().iter().find(|s| s.tighten == Tighten::None && s.enforced);
+    let plain = plain.expect("a setting that is simply set").key.clone();
+    assert_eq!(Policy::default().ceiling(&plain), None);
+    assert_eq!(Policy::default().ceiling("no.such.key"), None);
 }
 
 #[test]

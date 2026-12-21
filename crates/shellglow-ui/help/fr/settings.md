@@ -356,6 +356,19 @@ Voir aussi [Passbolt](#managers-passbolt), [Bitwarden](#managers-bitwarden), [1P
 Ce que les programmes d'IA peuvent faire avec Shellglow. Voir aussi [Accès IA](#ai). Une stratégie ne peut que rendre ces paramètres plus stricts, certains choix peuvent donc être limités.
 
 - **Autoriser l'accès IA** : permet aux outils d'IA d'utiliser Shellglow via MCP. Désactivé par défaut.
+- **Ce que les programmes d'IA font seuls** : le profil, qui dit à quelle fréquence la question vous est posée dans le cadre de vos règles : **Assisté** (par défaut), **Semi-autonome** ou **Entièrement autonome**. Il n'autorise jamais plus que les règles. Voir [Profils](#ai-profile).
+- **Gestion des sessions d'IA** (**Où les agents IA doivent-ils travailler ?**) : ce que vous voyez quand un programme d'IA exécute une commande : **En arrière-plan** (aucun onglet), **Terminal dédié** (un onglet que vous pouvez suivre ; par défaut) ou **Me demander**. Voir [Où travaillent les programmes d'IA](#ai-where).
+- **Passer à un nouveau terminal d'IA quand il s'ouvre** : désactivé par défaut ; un nouvel onglet pour un programme d'IA s'ouvre donc à côté des vôtres et vous restez où vous êtes.
+- **Réutiliser le même terminal d'IA** : un programme d'IA garde un onglet par hôte au lieu d'en ouvrir un nouveau à chaque fois. Activé par défaut.
+- **Garder les vues d'IA ouvertes ensuite** : activé par défaut. Quand il est désactivé, une vue des commandes d'un programme d'IA se ferme cinq minutes après la fin de la dernière. Shellglow ne ferme jamais un terminal de lui-même.
+- **Montrer quand un programme d'IA travaille** : une marque sur l'onglet pendant qu'un programme y fait quelque chose. Activé par défaut. Le programme qu'un terminal écoute est toujours indiqué.
+- **Me laisser partager mes terminaux avec des programmes d'IA** : vous partagez un terminal depuis le menu de son onglet et confirmez à chaque fois. Activé par défaut. Quand il est désactivé, les programmes d'IA ne tapent que dans les terminaux qu'ils ont ouverts. Voir [Qui un terminal écoute](#ai-share).
+- **Durée pendant laquelle un programme d'IA peut travailler seul (minutes)** : comptée à partir de sa première modification pour laquelle la question ne vous a pas été posée ; ensuite il est en pause jusqu'à ce que vous le laissiez reprendre. La valeur par défaut est 15. Voir [Limites et mise en pause](#ai-limits).
+- **Modifications qu'un programme d'IA peut faire pendant cette durée** : seules comptent les modifications pour lesquelles la question ne vous a pas été posée. À la limite, le programme est mis en pause. La valeur par défaut est 50.
+- **Modifications qu'un programme d'IA peut faire en une minute** : les suivantes sont refusées jusqu'à ce que la minute ait de nouveau de la place. La valeur par défaut est 20.
+- **Modifications échouées de suite avant la mise en pause d'un programme d'IA** : une modification qui n'a pas pu être effectuée compte ; une commande qui s'est exécutée et a signalé une erreur ne compte pas. La valeur par défaut est 3.
+- **Hôtes qu'un programme d'IA peut modifier en même temps** : tant qu'il modifie quelque chose sur ce nombre d'hôtes, les modifications sur un autre sont refusées. La valeur par défaut est 1.
+- **Relever un profil pendant au plus (minutes)** : la durée la plus longue pendant laquelle un programme d'IA peut recevoir un profil plus élevé sur un hôte, de 5 à 60. La valeur par défaut est 15.
 - **Permission IA maximale** : le maximum qui puisse jamais être accordé à un outil d'IA : **Désactivé**, **Consulter seulement**, **Demander à chaque fois** (par défaut), **Demander une fois par session** ou **Autoriser**. Voir [Approbations](#ai-approvals).
 - **Outils d'IA autorisés** : les outils que l'IA peut utiliser. Un astérisque (par défaut) signifie tous ; vide signifie aucun.
 - **Programmes d'IA autorisés** : les programmes d'IA qui peuvent utiliser Shellglow. Les **Autres programmes** sont ceux configurés à la main avec la commande. Tous par défaut ; les assistants sur le web ont leur propre réglage plus bas.
@@ -368,7 +381,7 @@ Ce que les programmes d'IA peuvent faire avec Shellglow. Voir aussi [Accès IA](
 - **Autoriser les assistants sur le web** : permet aux assistants sur le web de se connecter par un tunnel que vous ouvrez. Désactivé par défaut.
 - **Port pour les assistants sur le web** : le port sur lequel Shellglow écoute sur cet ordinateur pour votre tunnel. La valeur par défaut est 47821.
 
-@index: accès IA; MCP; permission IA; outils d'IA; hôtes autorisés; commandes interdites; assistants sur le web
+@index: accès IA; MCP; permission IA; outils d'IA; hôtes autorisés; commandes interdites; assistants sur le web; profil d'IA; limites d'IA; terminaux d'IA; partager des terminaux avec l'IA
 
 ## Assistant IA {#settings-assist}
 

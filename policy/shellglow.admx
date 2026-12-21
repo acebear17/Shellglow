@@ -1359,6 +1359,113 @@
       <enabledValue><decimal value="1" /></enabledValue>
       <disabledValue><decimal value="0" /></disabledValue>
     </policy>
+    <policy name="ai_access_autonomy" class="Both" displayName="$(string.ai_access_autonomy)" explainText="$(string.ai_access_autonomy_help)" presentation="$(presentation.ai_access_autonomy)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_AI_access" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <enum id="ai_access_autonomy_value" valueName="ai_access.autonomy" required="true">
+          <item displayName="$(string.ai_access_autonomy_item0)"><value><string>assisted</string></value></item>
+          <item displayName="$(string.ai_access_autonomy_item1)"><value><string>semi</string></value></item>
+          <item displayName="$(string.ai_access_autonomy_item2)"><value><string>full</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="ai_terminals_handling" class="Both" displayName="$(string.ai_terminals_handling)" explainText="$(string.ai_terminals_handling_help)" presentation="$(presentation.ai_terminals_handling)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_AI_access" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <enum id="ai_terminals_handling_value" valueName="ai_terminals.handling" required="true">
+          <item displayName="$(string.ai_terminals_handling_item0)"><value><string>background</string></value></item>
+          <item displayName="$(string.ai_terminals_handling_item1)"><value><string>dedicated</string></value></item>
+          <item displayName="$(string.ai_terminals_handling_item2)"><value><string>ask</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="ai_access_session_handling_allowed" class="Both" displayName="$(string.ai_access_session_handling_allowed)" explainText="$(string.ai_access_session_handling_allowed_help)" presentation="$(presentation.ai_access_session_handling_allowed)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_AI_access" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <multiText id="ai_access_session_handling_allowed_value" valueName="ai_access.session_handling_allowed" />
+      </elements>
+    </policy>
+    <policy name="ai_terminals_focus_new" class="Both" displayName="$(string.ai_terminals_focus_new)" explainText="$(string.ai_terminals_focus_new_help)" presentation="$(presentation.ai_terminals_focus_new)" key="SOFTWARE\Policies\Shellglow" valueName="ai_terminals.focus_new">
+      <parentCategory ref="Cat_AI_access" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ai_terminals_reuse" class="Both" displayName="$(string.ai_terminals_reuse)" explainText="$(string.ai_terminals_reuse_help)" presentation="$(presentation.ai_terminals_reuse)" key="SOFTWARE\Policies\Shellglow" valueName="ai_terminals.reuse">
+      <parentCategory ref="Cat_AI_access" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ai_terminals_keep_open" class="Both" displayName="$(string.ai_terminals_keep_open)" explainText="$(string.ai_terminals_keep_open_help)" presentation="$(presentation.ai_terminals_keep_open)" key="SOFTWARE\Policies\Shellglow" valueName="ai_terminals.keep_open">
+      <parentCategory ref="Cat_AI_access" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ai_terminals_activity_marks" class="Both" displayName="$(string.ai_terminals_activity_marks)" explainText="$(string.ai_terminals_activity_marks_help)" presentation="$(presentation.ai_terminals_activity_marks)" key="SOFTWARE\Policies\Shellglow" valueName="ai_terminals.activity_marks">
+      <parentCategory ref="Cat_AI_access" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ai_access_share_terminals" class="Both" displayName="$(string.ai_access_share_terminals)" explainText="$(string.ai_access_share_terminals_help)" presentation="$(presentation.ai_access_share_terminals)" key="SOFTWARE\Policies\Shellglow" valueName="ai_access.share_terminals">
+      <parentCategory ref="Cat_AI_access" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ai_access_window_minutes" class="Both" displayName="$(string.ai_access_window_minutes)" explainText="$(string.ai_access_window_minutes_help)" presentation="$(presentation.ai_access_window_minutes)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_AI_access" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="ai_access_window_minutes_value" valueName="ai_access.window_minutes" required="true" minValue="1" maxValue="1440" />
+      </elements>
+    </policy>
+    <policy name="ai_access_max_changes_per_window" class="Both" displayName="$(string.ai_access_max_changes_per_window)" explainText="$(string.ai_access_max_changes_per_window_help)" presentation="$(presentation.ai_access_max_changes_per_window)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_AI_access" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="ai_access_max_changes_per_window_value" valueName="ai_access.max_changes_per_window" required="true" minValue="1" maxValue="100000" />
+      </elements>
+    </policy>
+    <policy name="ai_access_max_changes_per_minute" class="Both" displayName="$(string.ai_access_max_changes_per_minute)" explainText="$(string.ai_access_max_changes_per_minute_help)" presentation="$(presentation.ai_access_max_changes_per_minute)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_AI_access" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="ai_access_max_changes_per_minute_value" valueName="ai_access.max_changes_per_minute" required="true" minValue="1" maxValue="600" />
+      </elements>
+    </policy>
+    <policy name="ai_access_max_failures" class="Both" displayName="$(string.ai_access_max_failures)" explainText="$(string.ai_access_max_failures_help)" presentation="$(presentation.ai_access_max_failures)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_AI_access" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="ai_access_max_failures_value" valueName="ai_access.max_failures" required="true" minValue="1" maxValue="100" />
+      </elements>
+    </policy>
+    <policy name="ai_access_max_hosts" class="Both" displayName="$(string.ai_access_max_hosts)" explainText="$(string.ai_access_max_hosts_help)" presentation="$(presentation.ai_access_max_hosts)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_AI_access" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="ai_access_max_hosts_value" valueName="ai_access.max_hosts" required="true" minValue="1" maxValue="64" />
+      </elements>
+    </policy>
+    <policy name="ai_access_elevation_allowed" class="Both" displayName="$(string.ai_access_elevation_allowed)" explainText="$(string.ai_access_elevation_allowed_help)" presentation="$(presentation.ai_access_elevation_allowed)" key="SOFTWARE\Policies\Shellglow" valueName="ai_access.elevation_allowed">
+      <parentCategory ref="Cat_AI_access" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ai_access_elevation_minutes" class="Both" displayName="$(string.ai_access_elevation_minutes)" explainText="$(string.ai_access_elevation_minutes_help)" presentation="$(presentation.ai_access_elevation_minutes)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_AI_access" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="ai_access_elevation_minutes_value" valueName="ai_access.elevation_minutes" required="true" minValue="5" maxValue="60" />
+      </elements>
+    </policy>
     <policy name="ai_access_max_mode" class="Both" displayName="$(string.ai_access_max_mode)" explainText="$(string.ai_access_max_mode_help)" presentation="$(presentation.ai_access_max_mode)" key="SOFTWARE\Policies\Shellglow">
       <parentCategory ref="Cat_AI_access" />
       <supportedOn ref="SUPPORTED_Shellglow" />
@@ -2893,6 +3000,89 @@
       <supportedOn ref="SUPPORTED_Shellglow" />
       <enabledValue><decimal value="1" /></enabledValue>
       <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ai_terminals_handling_recommended" class="Both" displayName="$(string.ai_terminals_handling_recommended)" explainText="$(string.ai_terminals_handling_recommended_help)" presentation="$(presentation.ai_terminals_handling_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_AI_access_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <enum id="ai_terminals_handling_recommended_value" valueName="ai_terminals.handling" required="true">
+          <item displayName="$(string.ai_terminals_handling_item0)"><value><string>background</string></value></item>
+          <item displayName="$(string.ai_terminals_handling_item1)"><value><string>dedicated</string></value></item>
+          <item displayName="$(string.ai_terminals_handling_item2)"><value><string>ask</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="ai_terminals_focus_new_recommended" class="Both" displayName="$(string.ai_terminals_focus_new_recommended)" explainText="$(string.ai_terminals_focus_new_recommended_help)" presentation="$(presentation.ai_terminals_focus_new_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="ai_terminals.focus_new">
+      <parentCategory ref="Cat_AI_access_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ai_terminals_reuse_recommended" class="Both" displayName="$(string.ai_terminals_reuse_recommended)" explainText="$(string.ai_terminals_reuse_recommended_help)" presentation="$(presentation.ai_terminals_reuse_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="ai_terminals.reuse">
+      <parentCategory ref="Cat_AI_access_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ai_terminals_keep_open_recommended" class="Both" displayName="$(string.ai_terminals_keep_open_recommended)" explainText="$(string.ai_terminals_keep_open_recommended_help)" presentation="$(presentation.ai_terminals_keep_open_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="ai_terminals.keep_open">
+      <parentCategory ref="Cat_AI_access_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ai_terminals_activity_marks_recommended" class="Both" displayName="$(string.ai_terminals_activity_marks_recommended)" explainText="$(string.ai_terminals_activity_marks_recommended_help)" presentation="$(presentation.ai_terminals_activity_marks_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="ai_terminals.activity_marks">
+      <parentCategory ref="Cat_AI_access_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ai_access_share_terminals_recommended" class="Both" displayName="$(string.ai_access_share_terminals_recommended)" explainText="$(string.ai_access_share_terminals_recommended_help)" presentation="$(presentation.ai_access_share_terminals_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="ai_access.share_terminals">
+      <parentCategory ref="Cat_AI_access_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ai_access_window_minutes_recommended" class="Both" displayName="$(string.ai_access_window_minutes_recommended)" explainText="$(string.ai_access_window_minutes_recommended_help)" presentation="$(presentation.ai_access_window_minutes_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_AI_access_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="ai_access_window_minutes_recommended_value" valueName="ai_access.window_minutes" required="true" minValue="1" maxValue="1440" />
+      </elements>
+    </policy>
+    <policy name="ai_access_max_changes_per_window_recommended" class="Both" displayName="$(string.ai_access_max_changes_per_window_recommended)" explainText="$(string.ai_access_max_changes_per_window_recommended_help)" presentation="$(presentation.ai_access_max_changes_per_window_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_AI_access_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="ai_access_max_changes_per_window_recommended_value" valueName="ai_access.max_changes_per_window" required="true" minValue="1" maxValue="100000" />
+      </elements>
+    </policy>
+    <policy name="ai_access_max_changes_per_minute_recommended" class="Both" displayName="$(string.ai_access_max_changes_per_minute_recommended)" explainText="$(string.ai_access_max_changes_per_minute_recommended_help)" presentation="$(presentation.ai_access_max_changes_per_minute_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_AI_access_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="ai_access_max_changes_per_minute_recommended_value" valueName="ai_access.max_changes_per_minute" required="true" minValue="1" maxValue="600" />
+      </elements>
+    </policy>
+    <policy name="ai_access_max_failures_recommended" class="Both" displayName="$(string.ai_access_max_failures_recommended)" explainText="$(string.ai_access_max_failures_recommended_help)" presentation="$(presentation.ai_access_max_failures_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_AI_access_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="ai_access_max_failures_recommended_value" valueName="ai_access.max_failures" required="true" minValue="1" maxValue="100" />
+      </elements>
+    </policy>
+    <policy name="ai_access_max_hosts_recommended" class="Both" displayName="$(string.ai_access_max_hosts_recommended)" explainText="$(string.ai_access_max_hosts_recommended_help)" presentation="$(presentation.ai_access_max_hosts_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_AI_access_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="ai_access_max_hosts_recommended_value" valueName="ai_access.max_hosts" required="true" minValue="1" maxValue="64" />
+      </elements>
+    </policy>
+    <policy name="ai_access_elevation_minutes_recommended" class="Both" displayName="$(string.ai_access_elevation_minutes_recommended)" explainText="$(string.ai_access_elevation_minutes_recommended_help)" presentation="$(presentation.ai_access_elevation_minutes_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_AI_access_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="ai_access_elevation_minutes_recommended_value" valueName="ai_access.elevation_minutes" required="true" minValue="5" maxValue="60" />
+      </elements>
     </policy>
     <policy name="ai_access_max_mode_recommended" class="Both" displayName="$(string.ai_access_max_mode_recommended)" explainText="$(string.ai_access_max_mode_recommended_help)" presentation="$(presentation.ai_access_max_mode_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
       <parentCategory ref="Cat_AI_access_recommended" />

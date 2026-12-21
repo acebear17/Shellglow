@@ -44,6 +44,9 @@ const TRAY_BACK: std::time::Duration = std::time::Duration::from_secs(10);
 
 /// What a prompt's second way forward answers with.
 pub const OTHER: &str = "\u{0}other";
+/// Between the parts of a palette command about a terminal an AI program holds: the terminal, whose it was
+/// when the command was offered, and what to do.
+pub(crate) const AI_PART: char = '\u{1f}';
 /// "Hide grouped" on the Hosts page, remembered.
 pub const HIDE_GROUPED: &str = "hosts.hide_grouped";
 
@@ -247,6 +250,16 @@ pub struct State {
     /// What each choice of the AI rule editor stands for: hosts and groups, then programs (None: every one).
     pub ai_scopes: Vec<shellglow_core::access::Scope>,
     pub ai_programs: Vec<Option<String>>,
+    /// The programs the question about sharing a terminal offers, per window: each one's id and name.
+    pub sharing: HashMap<u32, Vec<(String, String)>>,
+    /// The parts of Settings › AI access that are open, by the key of their line.
+    pub ai_more: std::collections::BTreeSet<&'static str>,
+    /// The profile the question before choosing one is about, while it is open.
+    pub ai_asking: Option<shellglow_core::access::Autonomy>,
+    /// The remembered answers Settings › AI access shows, as it shows them: each one's program and host.
+    pub ai_forgettable: Vec<(Option<String>, Id)>,
+    /// What the question about raising a profile offers, per window, while it is open.
+    pub raising: HashMap<u32, crate::autonomy::Raising>,
     /// The kinds of entry the AI audit log leaves out, by their place in `pages::AUDIT_KINDS`; none at first.
     pub audit_hidden: std::collections::BTreeSet<usize>,
     /// Questions a notification was shown for.
@@ -292,6 +305,13 @@ pub struct Ui {
     pub beats: Cell<u32>,
     /// AI programs can reach us: the door is opened once, the gate behind it decides.
     pub ai_door: Cell<bool>,
+    /// The gate is being built beside the window's thread, for a page that shows AI access.
+    pub ai_warming: Cell<bool>,
+    /// What the strip of each terminal a program holds says, for as long as nothing it says changed: worked
+    /// out when who holds it, how that program is doing or a setting changes, not for every frame drawn.
+    pub ai_bars: RefCell<
+        std::collections::HashMap<shellglow_core::model::Id, (shellglow_core::live::Held, crate::AiBarData)>,
+    >,
     /// Where AI programs connect. Dropped at the end, so nothing is left that points to it.
     pub ai_endpoint: RefCell<Option<shellglow_mcp::Endpoint>>,
     pub web: RefCell<Option<Web>>,
@@ -345,6 +365,14 @@ pub struct Ui {
     pub typed_at: Cell<Option<std::time::Instant>>,
     /// When the AI requests on screen last changed.
     pub approvals_at: Cell<Option<std::time::Instant>>,
+    /// When the way to let each paused program go on came on screen, by when that program was paused. A press
+    /// on it counts once it has been there for a moment: sooner, it may have been meant for what was there
+    /// before (pausing, or stopping).
+    pub resume_shown: RefCell<std::collections::HashMap<Option<String>, (i64, std::time::Instant)>>,
+    /// When the lines of what AI programs are doing right now last changed places.
+    pub now_shape_at: Cell<Option<std::time::Instant>>,
+    /// The ends of raised profiles that are waited for, so what is shown is read anew the moment one is over.
+    pub raise_ends: RefCell<std::collections::BTreeSet<i64>>,
     /// The newest run of each kind of work: what an older one brings is left out.
     runs: RefCell<BTreeMap<&'static str, u32>>,
     /// How much larger everything is than usual, from the command line.
@@ -501,6 +529,8 @@ impl Ui {
             blink: Cell::new(true),
             beats: Cell::new(0),
             ai_door: Cell::new(false),
+            ai_warming: Cell::new(false),
+            ai_bars: RefCell::default(),
             ai_endpoint: RefCell::new(None),
             web: RefCell::new(None),
             focused_win: Cell::new(Some(0)),
@@ -528,6 +558,9 @@ impl Ui {
             asked_at: Cell::new(None),
             typed_at: Cell::new(None),
             approvals_at: Cell::new(None),
+            resume_shown: RefCell::default(),
+            now_shape_at: Cell::new(None),
+            raise_ends: RefCell::default(),
             runs: RefCell::default(),
             dpi: Cell::new(1.0),
             system_looks: Cell::default(),
@@ -692,11 +725,16 @@ impl Ui {
                 // Nothing half done is left for whoever comes next.
                 a.set_palette_open(false);
                 a.set_menu_open(false);
+                a.set_share_open(false);
+                a.set_raise_open(false);
+                a.set_ai_full_open(false);
                 // Asked again once the person is back: it must not take what is typed as the PIN.
                 a.set_asking(false);
             }
         });
         if on {
+            // The question before a profile went with the lock, and so did what it asked about.
+            self.state.borrow_mut().ai_asking = None;
             // A host's password half typed isn't kept behind the cover; the rest of the form stays.
             let a = self.app.global::<Api>();
             let mut f = a.get_form();
@@ -1266,6 +1304,12 @@ impl Ui {
         }
         if let Some(id) = what.as_deref().and_then(|w| w.strip_prefix("grant:")) {
             return self.grant_back(id);
+        }
+        if let Some(program) = what.as_deref().and_then(|w| w.strip_prefix(crate::hands::RESUME)) {
+            return self.ai_resume(Some(program).filter(|p| !p.is_empty()));
+        }
+        if let Some(raised) = what.as_deref().and_then(|w| w.strip_prefix(crate::autonomy::LOWER)) {
+            return self.ai_end_raised(raised);
         }
         if what.as_deref() == Some("vault:make") {
             return self.setup_vault(crate::vault::After::Nothing);
@@ -2289,7 +2333,7 @@ impl Ui {
             // Sessions an AI program opened or closed (ADR 0021 R3).
             Event::Opened(id) => {
                 if let Some(s) = self.core.session(&id) {
-                    self.show_session(&s);
+                    self.session_opened(&s);
                 }
             }
             Event::Closed(id) => self.close_pane(&id),
@@ -2431,6 +2475,9 @@ impl Ui {
         [
             a.get_asking(),
             a.get_prompt_open(),
+            a.get_share_open(),
+            a.get_raise_open(),
+            a.get_ai_full_open(),
             a.get_paste_open(),
             a.get_menu_open(),
             a.get_passbolt_open(),
@@ -2447,9 +2494,14 @@ impl Ui {
         .into_iter()
         .any(|b| b)
             || self.wins.borrow().values().any(|w| {
-                // A dragged-out window's prompt, paste preview or menu.
+                // A dragged-out window's prompt, share/raise/profile dialog, paste preview or menu.
                 let a = w.global::<Api>();
-                a.get_prompt_open() || a.get_paste_open() || a.get_menu_open()
+                a.get_prompt_open()
+                    || a.get_share_open()
+                    || a.get_raise_open()
+                    || a.get_ai_full_open()
+                    || a.get_paste_open()
+                    || a.get_menu_open()
             })
     }
 
@@ -2496,7 +2548,15 @@ impl Ui {
         // host's password), where its fields would take what is typed. What is drawn over the question (a
         // prompt, the paste preview, the update, a menu) holds back even one replacing the question shown; what
         // is drawn under it holds back one that would open. It comes once that closes.
-        let over = [a.get_prompt_open(), a.get_paste_open(), a.get_update_open(), a.get_menu_open()];
+        let over = [
+            a.get_prompt_open(),
+            a.get_share_open(),
+            a.get_raise_open(),
+            a.get_ai_full_open(),
+            a.get_paste_open(),
+            a.get_update_open(),
+            a.get_menu_open(),
+        ];
         let under = [
             a.get_passbolt_open(),
             a.get_bitwarden_open(),
@@ -2777,6 +2837,16 @@ impl Ui {
         ] {
             items.push((format!("do:{id}"), title, detail, icon, None));
         }
+        // The terminal in front: what its strip offers while an AI program holds it, or sharing it. Each names
+        // that terminal and whose it is, so one picked after another terminal came to the front, or after this
+        // one changed hands, does nothing to anyone it didn't name.
+        if let Some(front) = self.active() {
+            let whose = self.ai_whose(&front);
+            for (id, title) in self.ai_commands() {
+                let id = format!("ai:{front}{AI_PART}{whose}{AI_PART}{id}");
+                items.push((id, title, word("page-ai"), "ai", None));
+            }
+        }
         for t in self.app.global::<crate::Tools>().get_list().iter() {
             let off = !self.tool_on(&t.id);
             let detail = if off { held("tool", true) } else { word("page-tools") };
@@ -2878,6 +2948,8 @@ impl Ui {
             "settings" => self.open_settings(rest),
             "setting" => {
                 if let Some(s) = self.visible_settings(None).find(|s| s.key == rest) {
+                    // One behind a line that opens: opened, so there is something to show.
+                    self.ai_reveal(rest);
                     self.open_settings(&s.category);
                     self.api().set_setting_target(rest.into());
                 }
@@ -2890,6 +2962,15 @@ impl Ui {
             "scripts" => self.script_do(rest, ""),
             "space" => self.workspace_open(rest),
             "do" => self.action(rest),
+            "ai" => {
+                let mut parts = rest.split(AI_PART);
+                if let (Some(session), Some(whose), Some(what)) = (parts.next(), parts.next(), parts.next())
+                    && self.ai_whose(session) == whose
+                {
+                    self.open_page("terminal");
+                    self.ai_do(session, what);
+                }
+            }
             "tool" => self.open_tool(rest),
             "content" => {
                 if let Some((pane, what)) = rest.split_once(':')
@@ -2952,8 +3033,13 @@ impl Ui {
                 if id == "record" {
                     return self.toggle_record();
                 }
+                let was = self.api().get_broadcast();
                 self.toggle_broadcast();
                 let on = self.api().get_broadcast();
+                // Not switched on from a terminal an AI program holds: the terminal itself says why.
+                if on == was {
+                    return;
+                }
                 self.toast(
                     &self.say(if on { "broadcast-on" } else { "broadcast-off" }, "", ""),
                     i32::from(on),
@@ -3047,6 +3133,8 @@ impl Ui {
                 _ => {}
             },
             "term" => self.term_action(id),
+            // The controls of a terminal an AI program holds, from its strip's menu.
+            "ai" => self.ai_do(rest, id),
             "highlight" => self.highlight_session(rest, id),
             "content" => {
                 if let Some(c) = self.content(rest) {
@@ -3065,18 +3153,43 @@ impl Ui {
                 }
                 self.within(0, || self.refresh_hosts());
             }
-            "tab" => match id {
-                "back" => self.dock(rest, 0, i32::MAX),
-                "own-window" => self.detach_tab(rest, None),
-                "keep-session" | "keep-name" => self.keep_tab(rest),
-                "rename" => {
-                    if let Some(i) = self.tab_index(rest) {
-                        self.pick_tab(i);
-                        self.ask_rename_tab();
+            "tab" => {
+                let (tab_id, offered) = rest.split_once('\x1f').unwrap_or((rest, ""));
+                match id {
+                    "back" => self.dock(tab_id, 0, i32::MAX),
+                    "own-window" => self.detach_tab(tab_id, None),
+                    "keep-session" | "keep-name" => self.keep_tab(tab_id),
+                    // The terminal in front of that tab when the menu opened: shared with an AI program,
+                    // or taken back from one. Refuses silently if the active pane or its ownership changed.
+                    "share-ai" | "take-over" => {
+                        let active = self
+                            .state
+                            .borrow()
+                            .tabs
+                            .iter()
+                            .find(|t| t.id == tab_id)
+                            .map(|t| t.active.clone());
+                        if let Some(session) = active.filter(|s| offered.is_empty() || s == offered) {
+                            let held = self.core.session(&session).map(|s| s.held());
+                            let ok = match (id, held) {
+                                ("take-over", Some(Some(h))) => h.kind != shellglow_core::live::HeldAs::View,
+                                ("share-ai", Some(None)) => true,
+                                _ => false,
+                            };
+                            if ok {
+                                self.ai_do(&session, if id == "share-ai" { "share" } else { "take-over" });
+                            }
+                        }
                     }
+                    "rename" => {
+                        if let Some(i) = self.tab_index(tab_id) {
+                            self.pick_tab(i);
+                            self.ask_rename_tab();
+                        }
+                    }
+                    _ => self.close_tab(tab_id),
                 }
-                _ => self.close_tab(rest),
-            },
+            }
             _ => {}
         }
     }

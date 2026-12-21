@@ -48,7 +48,11 @@ A marca de um separador distingue-se pela forma além da cor: um ponto cheio qua
 
 Faça duplo clique num separador, ou escolha **Mudar o nome** no seu menu, para lhe dar outro nome. **Cor do separador**, no editor do servidor, dá cor aos separadores de um servidor.
 
-@index: separadores; novo separador; fechar separador; Ctrl+T; Ctrl+Tab; arrastar separador; janela própria; mudar o nome do separador
+#### Separadores de programas de IA
+
+Quando um programa de IA trabalha num separador, o separador diz que programa é. O que escreve num terminal que um programa tem não é enviado, nem guardado para ser enviado depois; assuma o controlo do terminal para escrever nele. Para deixar um programa de IA escrever num terminal aberto por si, escolha **Partilhar com agente de IA…** no menu do separador. Consulte [A quem um terminal obedece](#ai-share).
+
+@index: separadores; novo separador; fechar separador; Ctrl+T; Ctrl+Tab; arrastar separador; janela própria; mudar o nome do separador; terminal de IA; Partilhar com agente de IA
 
 ## Painéis divididos {#terminal-split}
 

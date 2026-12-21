@@ -367,7 +367,51 @@ fn pages(ui: &Rc<Ui>, page: &str) {
             ui.grow_pane(1.0);
         }
         "transfers" | "transfers-history" | "transfers-drop" => transfers(ui, page),
+        "ai-settings" | "ai-settings-open" | "ai-full" | "ai-now" | "ai-raise" => autonomy(ui, page),
         p => ui.go(p),
+    }
+}
+
+/// How much AI programs do on their own: Settings › AI access closed and with its parts open, the question
+/// before Fully autonomous, and the AI access page with something going on and with the question about
+/// raising a profile. A made-up program on the made-up hosts.
+fn autonomy(ui: &Rc<Ui>, page: &str) {
+    use shellglow_core::access::{Autonomy, Grant, Mode, Scope, Tool};
+    let core = &ui.core;
+    let _ = core.set_ai(true);
+    let _ = core.connect_program("claude", "Claude");
+    let _ = core.set_grants(vec![Grant {
+        scope: Scope::All,
+        tools: Tool::ALL.into_iter().collect(),
+        mode: Mode::AskOnce,
+        ..Grant::default()
+    }]);
+    let _ = core
+        .change_setting("ai_access.autonomy", shellglow_policy::Value::Str(Autonomy::Assisted.id().into()));
+    ui.dress();
+    let host = core.hosts().into_iter().next().map(|h| h.id);
+    match page {
+        "ai-settings" | "ai-settings-open" | "ai-full" => {
+            if page == "ai-settings-open" {
+                ui.ai_reveal("ai_access.max_hosts");
+                ui.ai_reveal("ai_access.share_terminals");
+            }
+            ui.open_settings(crate::autonomy::PAGE);
+            if page == "ai-full" {
+                ui.ai_pick_profile(Autonomy::Full.id());
+            }
+        }
+        "ai-raise" => {
+            ui.go("ai");
+            ui.raise_ask(None);
+        }
+        _ => {
+            if let Some(host) = &host {
+                let _ = core.ai_raise(Some("claude"), host, Autonomy::Semi, 15);
+            }
+            let _ = core.ai_pause(Some("claude"));
+            ui.go("ai");
+        }
     }
 }
 

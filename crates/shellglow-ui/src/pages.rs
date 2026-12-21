@@ -10,7 +10,7 @@ use crate::{
     SettingRow, SnippetForm, SnippetRow,
 };
 use shellglow_core::access::programs::WEB;
-use shellglow_core::access::{AuditFilter, Event as Audit, Grant, Mode, Scope, Tool};
+use shellglow_core::access::{AuditFilter, Autonomy, Event as Audit, Grant, Mode, Scope, Tool};
 use shellglow_core::assistants::Restart;
 use shellglow_core::engine::Opened;
 use shellglow_core::import::Column;
@@ -152,7 +152,8 @@ pub(crate) fn row(id: &str, title: &str, detail: &str, on: bool) -> PlainRow {
 }
 
 /// How long a list of AI requests stays as it is before one of them can be allowed.
-const APPROVAL_SETTLE: std::time::Duration = std::time::Duration::from_millis(1200);
+pub(crate) const APPROVAL_SETTLE: std::time::Duration = std::time::Duration::from_millis(1200);
+use shellglow_core::access::SHARES_AND;
 
 /// Timers whose 0 shows as "Never". The PIN's hours have their own "Never expire" switch (ADR 0027).
 const NEVER_TIMERS: [&str; 1] = ["vault.auto_lock_minutes"];
@@ -428,7 +429,13 @@ impl Ui {
     /// Put a snippet into the terminal in front of the person.
     pub fn snippet_here(self: &Rc<Self>, id: &str) {
         let Ok(Some(s)) = self.core.store.get::<Snippet>(id) else { return };
+        // Not into a terminal an AI program holds: said before anything is asked, and again should a program get
+        // the terminal while the blanks are filled in.
+        if let Some(held) = self.active().filter(|id| self.is_held(id)) {
+            return self.kept_from(&held);
+        }
         self.fill_blanks(s.script, BTreeMap::new(), |ui, script, values| match ui.active() {
+            Some(id) if ui.is_held(&id) => ui.kept_from(&id),
             Some(id) => match ui.core.type_snippet(&id, &script, &values) {
                 Ok(()) => ui.api().set_page("terminal".into()),
                 Err(e) => ui.toast_error(&e),
@@ -439,8 +446,17 @@ impl Ui {
     pub fn macro_play(self: &Rc<Self>, id: &str) {
         let Some(session) = self.active() else { return self.toast(&self.say("nothing-chosen", "", ""), 1) };
         self.api().set_page("terminal".into());
-        let (core, id) = (self.core.clone(), id.to_string());
-        self.attempt(async move { core.play_macro(&id, &session).await }, |_, _| {});
+        // A macro types: never into a terminal an AI program holds.
+        if self.is_held(&session) {
+            return self.show_kept(&session);
+        }
+        let (core, id, into) = (self.core.clone(), id.to_string(), session.clone());
+        self.spawn(async move { core.play_macro(&id, &session).await }, move |ui, played| match played {
+            Ok(_) | Err(Error::Cancelled) => {}
+            // A program got the terminal while the macro played: it ended there, said as any typing is.
+            Err(_) if ui.is_held(&into) => ui.show_kept(&into),
+            Err(e) => ui.toast_error(&e),
+        });
     }
     pub fn macro_remove(&self, id: &str) {
         let name = self.core.store.get::<Macro>(id).ok().flatten().map(|m| m.label).unwrap_or_default();
@@ -864,6 +880,11 @@ impl Ui {
             .iter()
             .map(|g| {
                 let mode = self.say(mode_word(g.mode), "", "");
+                // How far a program goes on its own under this rule, when the rule holds that lower.
+                let mode = match g.autonomy {
+                    Some(most) => self.say("rule-cap", &mode, &self.profile_words(Some(most)).1),
+                    None => mode,
+                };
                 let detail = match g.programs.as_slice() {
                     [] => mode,
                     some => {
@@ -887,6 +908,7 @@ impl Ui {
         a.set_ai_address(shellglow_core::assistants::bridge_line(&ai_program()).into());
         self.refresh_assistants();
         self.refresh_approvals();
+        self.refresh_now();
     }
     /// What assistants did, of the kinds chosen, and whether the record of it is whole. Read and narrowed off the
     /// window's thread: it may be long. Only the newest answer is shown, so ticking fast never shows an older choice.
@@ -918,17 +940,45 @@ impl Ui {
     }
     /// The AI audit log's lines, newest first, each saying what kind of entry it is.
     pub fn audit_rows(&self, list: &[shellglow_core::access::AuditEntry]) -> Vec<PlainRow> {
+        // Read once for the whole list, not for each of its lines.
+        let programs = self.core.programs();
         list.iter()
             .map(|e| {
                 let good = !matches!(e.event, Audit::Denied | Audit::Refused | Audit::Failed);
-                let more = e.detail.clone().or(e.reason.clone()).unwrap_or_default();
                 let kind = audit_kind(e.event).map(|(word, _)| self.say(word, "", "")).unwrap_or_default();
-                PlainRow {
-                    title: format!("{} {}", e.tool, e.host.clone().unwrap_or_default()).into(),
-                    detail: format!("{}  {}  {kind}  {more}", date(e.time), e.client).into(),
-                    on: good,
-                    ..PlainRow::default()
-                }
+                // What a person did about a program reads as a sentence; the rest as the tool and its host,
+                // with why it went the way it did.
+                let control = if e.event == Audit::Control { self.control_words(e, &programs) } else { None };
+                let (title, detail) = match control {
+                    // A sentence says what kind of entry it is by itself: when, who, and anything more.
+                    Some((said, more)) => {
+                        // What the person did is theirs, also where the line was written with a program's call.
+                        let you = e.client == "person"
+                            || e.reason.as_deref().is_some_and(|r| r.starts_with("the person "));
+                        // What nobody chose is Shellglow's own doing, under its name.
+                        let who = match e.client.as_str() {
+                            _ if you => self.say("audit-you", "", ""),
+                            "shellglow" => "Shellglow".to_string(),
+                            _ => e.client.clone(),
+                        };
+                        let parts = [date(e.time), who, more];
+                        (said, parts.into_iter().filter(|p| !p.is_empty()).collect::<Vec<_>>().join("  "))
+                    }
+                    None => {
+                        // The command or path, and why it went the way it did: the profile it was judged
+                        // under and where it was shown, or why it was refused.
+                        let why = e.reason.as_deref().map(|r| self.audit_reason(r));
+                        let more = match (e.detail.clone(), why) {
+                            (Some(what), Some(why)) => format!("{what}  {why}"),
+                            (what, why) => what.or(why).unwrap_or_default(),
+                        };
+                        (
+                            format!("{} {}", e.tool, e.host.clone().unwrap_or_default()),
+                            format!("{}  {}  {kind}  {more}", date(e.time), e.client),
+                        )
+                    }
+                };
+                PlainRow { title: title.into(), detail: detail.into(), on: good, ..PlainRow::default() }
             })
             .collect()
     }
@@ -1017,11 +1067,18 @@ impl Ui {
     /// Something the AI access page shows changed in the core (a program came in, the kill switch, a call on
     /// record): its rows and its record are shown again, without reading the programs' settings again.
     pub fn ai_live(&self) {
+        // Terminals a program holds say how it is doing, whatever page is open.
+        self.refresh_held();
+        if self.api().get_page() == "settings" {
+            // An answer about where a program works was kept with a yes, or went with its host.
+            self.ai_places_follow();
+        }
         if self.api().get_page() != "ai" {
             return;
         }
         self.mark_assistants();
         self.refresh_audit();
+        self.refresh_now();
     }
     /// Show at once what is being worked on, without asking the programs again.
     fn mark_assistants(&self) {
@@ -1153,8 +1210,22 @@ impl Ui {
             .into_iter()
             .filter_map(|p| Some((crate::ui::small(p.id)?, p)))
             .map(|(id, p)| ApprovalRow {
+                // With a yes that shares a terminal, the line under the call says so in the person's language:
+                // the call itself is shown without the core's own words for it.
+                what: match &p.share {
+                    Some(_) => p.what.strip_prefix(SHARES_AND).unwrap_or(&p.what).into(),
+                    None => p.what.as_str().into(),
+                },
                 id,
-                stand: p.standing.is_some(),
+                // A yes that says where is the only yes such a question takes: "always allow" isn't one.
+                stand: p.standing.is_some() && p.place.is_none(),
+                profile: self.profile_words(p.profile).1.into(),
+                share: p.share.as_deref().map(|s| self.shared_title(s)).unwrap_or_default().into(),
+                placed: p.place.is_some(),
+                // A terminal of the person's own is among the places: choosing it shares it, and that is said.
+                shares_own: p.place.as_ref().is_some_and(|q| !q.terminals.is_empty()),
+                can_remember: p.place.as_ref().is_some_and(|q| q.can_remember),
+                places: model(p.place.as_ref().map(|q| self.place_rows(q, p.tool)).unwrap_or_default()),
                 // Only what it said of itself: the program's own name is beside it.
                 who: p.told.into(),
                 program: p
@@ -1162,8 +1233,7 @@ impl Ui {
                     .and_then(|id| programs.iter().find(|k| k.id == id).map(|k| k.name.clone()))
                     .unwrap_or_default()
                     .into(),
-                what: p.what.into(),
-                why: p.why.into(),
+                why: self.audit_reason(&p.why).into(),
                 // A host that can't be found (gone meanwhile) shows as none, never as its inner id.
                 host: p.host.and_then(|h| self.core.host(&h)).map(|h| h.label).unwrap_or_default().into(),
             })
@@ -1175,6 +1245,88 @@ impl Ui {
             a.set_approvals(rows.clone());
             a.set_approvals_calm(false);
         });
+        // A terminal a program holds says that it waits for an answer, or doesn't any more.
+        self.refresh_held();
+    }
+    /// The answers to "where should this work": one for each place the question offers, then the person's own
+    /// terminals it can use. (id "background", "dedicated", or "shared:" and the terminal's id)
+    fn place_rows(&self, q: &shellglow_core::access::PlaceQuestion, tool: Tool) -> Vec<PlainRow> {
+        use shellglow_core::access::Handling;
+        let row = |id: String, title: String, icon: &str| PlainRow {
+            id: id.into(),
+            title: title.into(),
+            detail: "".into(),
+            on: false,
+            icon: icon.into(),
+        };
+        let own = if tool == Tool::OpenSession { "place-dedicated-terminal" } else { "place-dedicated-view" };
+        let places = q.choices.iter().filter_map(|h| match h {
+            Handling::Dedicated => Some(row("dedicated".into(), self.say(own, "", ""), "terminal")),
+            Handling::Background => Some(row("background".into(), self.say("place-background", "", ""), "")),
+            // Asking is what is being done: it is no answer.
+            Handling::Ask => None,
+        });
+        let terminals = q.terminals.iter().map(|t| {
+            let title = Some(self.terminal_told_apart(&t.session)).filter(|n| !n.is_empty());
+            let title = title.unwrap_or_else(|| t.title.clone());
+            row(format!("shared:{}", t.session), self.say("place-shared", &title, ""), "terminal")
+        });
+        places.chain(terminals).collect()
+    }
+    /// The terminal a yes would hand over, by the name the person sees for it. One whose tab this window
+    /// doesn't know goes by its own name, so the line that says a yes shares it is never left out.
+    fn shared_title(&self, session: &str) -> String {
+        self.terminal_told_apart(session)
+    }
+    /// [`Self::terminal_words`], told apart from every other terminal that is open: where another goes by the
+    /// same name (two tabs on one host), this one also says which tab it is in, counted along the row of
+    /// tabs, and which terminal of that tab where the tab shows several. So a yes never shares one of two
+    /// that read alike.
+    pub(crate) fn terminal_told_apart(&self, session: &str) -> String {
+        let words = self.terminal_words(session);
+        let (others, place) = {
+            let st = self.state.borrow();
+            let others: Vec<String> =
+                st.tabs.iter().flat_map(|t| t.layout.panes()).filter(|p| p != session).collect();
+            let place = st.tabs.iter().find(|t| t.layout.panes().iter().any(|p| p == session)).map(|tab| {
+                // Globally unique tab ordinal across all windows so alike tabs in two windows stay distinct.
+                let nth = st.tabs.iter().take_while(|t| t.id != tab.id).count() + 1;
+                let panes = tab.layout.panes();
+                let pane = panes.iter().take_while(|p| *p != session).count() + 1;
+                (nth, pane, panes.len())
+            });
+            (others, place)
+        };
+        let Some((tab, pane, panes)) = place else { return words };
+        if !others.iter().any(|o| self.terminal_words(o) == words) {
+            return words;
+        }
+        let at = if panes > 1 {
+            self.say("ai-tab-pane", &tab.to_string(), &pane.to_string())
+        } else {
+            self.say("ai-tab-nth", &tab.to_string(), "")
+        };
+        format!("{words} \u{b7} {at}")
+    }
+    /// A terminal by the name the person sees for it: its tab's, or its own where the tab shows several
+    /// terminals side by side, so it is this one that is named and not the lot.
+    pub(crate) fn terminal_words(&self, session: &str) -> String {
+        let (title, alone) = {
+            let st = self.state.borrow();
+            let tab = st.tabs.iter().find(|t| t.layout.panes().iter().any(|p| p == session));
+            tab.map(|t| (t.title.clone(), t.layout.panes().len() < 2)).unwrap_or_default()
+        };
+        if alone && !title.is_empty() {
+            return title;
+        }
+        let own = self.core.session(session).map(|s| self.name_of(&s)).unwrap_or_default();
+        if own.is_empty() { title } else { own }
+    }
+    /// The name on the tab a terminal is in; empty when it is in none.
+    pub(crate) fn tab_title_of(&self, session: &str) -> String {
+        let st = self.state.borrow();
+        let tab = st.tabs.iter().find(|t| t.layout.panes().iter().any(|p| p == session));
+        tab.map(|t| t.title.clone()).unwrap_or_default()
     }
     pub fn approve(&self, id: i32, yes: bool) {
         self.refresh_approvals();
@@ -1183,6 +1335,28 @@ impl Ui {
         }
         if let Some(id) = crate::ui::big(id) {
             self.core.approvals.answer(id, yes);
+        }
+        self.refresh_approvals();
+    }
+    /// Yes to a question that also asks where the call should work: the place chosen is the yes. `remember`
+    /// keeps it for that program on that host, which the core does only where the question allows it and
+    /// never for a terminal of the person's own.
+    pub fn approve_at(&self, id: i32, place: &str, remember: bool) {
+        use shellglow_core::access::Place;
+        self.refresh_approvals();
+        // As any yes: not for a moment after the list changed, when another question may be under the pointer.
+        if !self.api().get_approvals_calm() {
+            return;
+        }
+        let Some(id) = crate::ui::big(id) else { return };
+        let place = match (place, place.strip_prefix("shared:")) {
+            ("background", _) => Place::Background,
+            ("dedicated", _) => Place::Dedicated,
+            (_, Some(session)) if !session.is_empty() => Place::Shared(session.into()),
+            _ => return,
+        };
+        if let Err(e) = self.core.ai_answer_at(id, place, remember) {
+            self.toast_error(&e);
         }
         self.refresh_approvals();
     }
@@ -1202,6 +1376,11 @@ impl Ui {
         self.refresh_ai();
     }
     pub fn grant_add(&self, scope: i32, mode: i32, program: i32) {
+        self.grant_add_capped(scope, mode, program, 0);
+    }
+    /// A rule from the editor's choices. `cap` holds a program lower than the profile where the rule applies:
+    /// 0 not at all, 1 at Assisted, 2 at Semi-autonomous.
+    pub fn grant_add_capped(&self, scope: i32, mode: i32, program: i32, cap: i32) {
         let (scope, program) = {
             let st = self.state.borrow();
             let scope = st.ai_scopes.get(scope.max(0) as usize).cloned().unwrap_or_default();
@@ -1217,6 +1396,11 @@ impl Ui {
                 2 => Mode::AskOnce,
                 3 => Mode::Allow,
                 _ => Mode::Ask,
+            },
+            autonomy: match cap {
+                1 => Some(Autonomy::Assisted),
+                2 => Some(Autonomy::Semi),
+                _ => None,
             },
             ..Grant::default()
         };
@@ -1804,7 +1988,7 @@ impl Ui {
                 Ok(()) => self.toast(&self.say("history-cleared", "", ""), 0),
                 Err(e) => self.toast_error(&e),
             }
-        } else {
+        } else if !self.ai_setting_action(key) {
             self.assist_action(key);
         }
     }
@@ -2166,7 +2350,12 @@ impl Ui {
             "Assist" => self.assist_rows(),
             _ => Vec::new(),
         };
-        rows.extend(self.visible_settings(Some(&cat)).map(|s| self.setting_row(s)));
+        if cat == crate::autonomy::PAGE {
+            // Part by part, with the profiles and the ways of working as cards.
+            rows.extend(self.ai_setting_rows());
+        } else {
+            rows.extend(self.visible_settings(Some(&cat)).map(|s| self.setting_row(s)));
+        }
         if cat == "Assist" {
             rows.extend(self.assist_host_row());
         }
@@ -2402,18 +2591,38 @@ impl Ui {
         self.put_settings(rows);
     }
     /// The settings page's rows: changed in place when they are the same rows, so the keyboard and the scroll
-    /// stay where they were while a password manager's state comes in.
+    /// stay where they were while a password manager's state comes in. On a page with a part that opens and
+    /// closes, the rows that came or went with it are put in or taken out where they are, and the rest stay,
+    /// so the keyboard stays on the line that was pressed.
     fn put_settings(&self, rows: Vec<SettingRow>) {
         use slint::Model;
         let a = self.api();
         let now = a.get_settings();
-        let same = now.row_count() == rows.len() && rows.iter().zip(now.iter()).all(|(r, n)| r.key == n.key);
-        if !same {
-            return a.set_settings(model(rows));
+        let old: Vec<slint::SharedString> = now.iter().map(|r| r.key).collect();
+        let head = old.iter().zip(&rows).take_while(|(o, r)| **o == r.key).count();
+        if head == old.len() && head == rows.len() {
+            for (i, row) in rows.into_iter().enumerate() {
+                if now.row_data(i).as_ref() != Some(&row) {
+                    now.set_row_data(i, row);
+                }
+            }
+            return;
         }
+        let most = old.len().min(rows.len()).saturating_sub(head);
+        let tail =
+            old.iter().rev().zip(rows.iter().rev()).take(most).take_while(|(o, r)| **o == r.key).count();
+        let opens = head + tail > 0 && rows.iter().any(|r| r.kind == 10);
+        let list = now.as_any().downcast_ref::<slint::VecModel<SettingRow>>().filter(|_| opens);
+        let Some(list) = list else { return a.set_settings(model(rows)) };
+        for _ in head..old.len().saturating_sub(tail) {
+            list.remove(head);
+        }
+        let fresh = rows.len().saturating_sub(tail);
         for (i, row) in rows.into_iter().enumerate() {
-            if now.row_data(i).as_ref() != Some(&row) {
-                now.set_row_data(i, row);
+            if (head..fresh).contains(&i) {
+                list.insert(i, row);
+            } else if list.row_data(i).as_ref() != Some(&row) {
+                list.set_row_data(i, row);
             }
         }
     }
@@ -2574,6 +2783,7 @@ impl Ui {
             from: self.say(if updates_managed { "updates-managed" } else { "managed" }, "", "").into(),
             action: "".into(),
             free_action: false,
+            inset: false,
         }
     }
     /// What the organisation recommends for a setting it leaves to the person, in words, and whether the person
@@ -2697,6 +2907,10 @@ impl Ui {
             self.ai_toggle(text == "true");
             return self.refresh_settings();
         }
+        // A profile is chosen as its cards choose it, whatever line asks: the highest one only after its question.
+        if key == crate::autonomy::AUTONOMY {
+            return self.ai_pick_profile(text);
+        }
         if self.assist_setting(key, text) {
             return;
         }
@@ -2704,6 +2918,10 @@ impl Ui {
         if key == crate::assist::QUICK && text == "true" && !self.core.settings.bool(key) {
             return self.assist_offer_quick();
         }
+        self.store_setting(key, text);
+    }
+    /// Write a setting from the text a line of the page gave for it.
+    pub(crate) fn store_setting(&self, key: &str, text: &str) {
         let Some(s) = Schema::embedded().setting(key) else { return };
         let text = text.trim();
         let never = NEVER_TIMERS.contains(&key)
@@ -2787,6 +3005,10 @@ impl Ui {
         }
         if key.starts_with("editor.") {
             self.documents_follow_settings();
+        }
+        // The strip of a terminal a program holds says the profile and the limits that count now.
+        if key.starts_with("ai_access.") || key.starts_with("ai_terminals.") || key == "ui.language" {
+            self.refresh_held();
         }
         self.refresh_settings();
     }

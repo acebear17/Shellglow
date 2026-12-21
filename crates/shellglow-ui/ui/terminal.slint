@@ -24,6 +24,9 @@ component Pane inherits Rectangle {
         if (self.under) { Api.drop-pane = root.data.id; } else if (Api.drop-pane == root.data.id) { Api.drop-pane = ""; }
     }
     property <length> pad: 8px;
+    // A terminal an AI program holds has a strip at its foot; a view's strip has a line more, saying what a view
+    // is. A terminal of the person's own has none, and keeps all its height.
+    property <length> foot: !data.ai.on ? 0px : (data.ai.view ? 50px : 30px) * Theme.scale;
 
     if !alone : Rectangle {
         y: 0;
@@ -59,7 +62,7 @@ component Pane inherits Rectangle {
         x: root.pad;
         y: root.head + 6px;
         width: root.width - 2 * root.pad - 8px;
-        height: root.height - self.y - 6px;
+        height: root.height - self.y - 6px - root.foot;
         changed width => { Api.pane-resized(root.data.id, self.width, self.height); }
         changed height => { Api.pane-resized(root.data.id, self.width, self.height); }
         init => { Api.pane-resized(root.data.id, self.width, self.height); }
@@ -109,7 +112,10 @@ component Pane inherits Rectangle {
         height: view.height;
         accessible-role: text-input;
         accessible-label: @tr("Terminal {}", root.data.title);
-        accessible-description: root.data.assist-text;
+        // Whose it is, for who can't see the strip: an AI program types here, or it shows what one runs.
+        accessible-description: !root.data.ai.on ? root.data.assist-text
+            : (root.data.ai.view ? Words.say("ai-view-tab-plain", root.data.ai.program, "") : Words.say("ai-held-tab-plain", root.data.ai.program, ""))
+                + (root.data.assist-text != "" ? " " + root.data.assist-text : "");
         key-pressed(e) => {
             if (Api.key(root.data.id, e.text, e.modifiers.control, e.modifiers.alt, e.modifiers.shift, e.modifiers.meta)) { return accept; }
             reject
@@ -132,7 +138,7 @@ component Pane inherits Rectangle {
     }
     // The pane in front takes the keyboard when it comes forward, or when what covered it is gone. Never while
     // something else is open, and never from a field the person is typing in.
-    property <bool> wanted: root.data.active && Api.page == "terminal" && !Api.locked && !Api.palette-open && !Api.find-open && !Api.prompt-open && !Api.paste-open && !Api.picker-open && Api.import-step == 0 && !Api.update-open && !Api.passbolt-open && !Api.bitwarden-open && !Api.reservations-open && !Api.ai-add-open && !Api.asking && !Api.menu-open && !Api.sheet-open && Api.suggestions.length == 0;
+    property <bool> wanted: root.data.active && Api.page == "terminal" && !Api.locked && !Api.palette-open && !Api.find-open && !Api.prompt-open && !Api.paste-open && !Api.picker-open && Api.import-step == 0 && !Api.update-open && !Api.passbolt-open && !Api.bitwarden-open && !Api.reservations-open && !Api.ai-add-open && !Api.asking && !Api.menu-open && !Api.sheet-open && !Api.share-open && !Api.raise-open && !Api.ai-full-open && Api.suggestions.length == 0;
     property <bool> due: true;
     changed wanted => { self.due = true; }
     Timer { interval: 60ms; running: root.due && root.wanted; triggered => { root.due = false; screen.focus(); } }
@@ -161,7 +167,7 @@ component Pane inherits Rectangle {
     // bottom, over lines that scrolling down shows: those at the top could not be reached under it.
     if data.cut : Rectangle {
         x: (root.width - self.width) / 2;
-        y: root.height - self.height - (root.data.state == 1 ? 22px : 84px * Theme.scale);
+        y: root.height - root.foot - self.height - (root.data.state == 1 ? 22px : 84px * Theme.scale);
         width: min(root.width - 40px, gone.preferred-width);
         height: gone.preferred-height;
         border-radius: Theme.r2;
@@ -185,7 +191,7 @@ component Pane inherits Rectangle {
     // What the connection is doing, when it isn't simply working.
     if data.state != 1 : Rectangle {
         x: (root.width - self.width) / 2;
-        y: root.height - self.height - 22px;
+        y: root.height - root.foot - self.height - 22px;
         width: min(root.width - 40px, max(340px, note.preferred-width));
         height: max(46px * Theme.scale, words.preferred-height + 18px);
         border-radius: Theme.r2;
@@ -200,6 +206,144 @@ component Pane inherits Rectangle {
             words := Label { text: root.data.state-text; max-width: 520px; wrap: word-wrap; overflow: clip; }
             if root.data.can-retry : VerticalLayout { alignment: center; Button { text: @tr("Connect again"); primary: true; clicked => { Api.reconnect(root.data.id); } } }
             VerticalLayout { alignment: center; Button { quiet: true; text: @tr("Close"); clicked => { Api.close-pane(root.data.id); } } }
+        }
+    }
+    // Someone typed here while an AI program has the terminal, or into a view: said for a moment, with the way
+    // to get the terminal back. What was typed went nowhere. There for as long as the terminal is held, shown or
+    // not, so a screen reader says it the moment someone types.
+    if data.ai.on : Rectangle {
+        visible: root.data.ai.kept;
+        x: (root.width - self.width) / 2;
+        y: root.height - root.foot - self.height - 10px;
+        width: min(root.width - 24px, kept.preferred-width);
+        height: kept.preferred-height;
+        border-radius: Theme.r2;
+        background: Theme.raised;
+        border-width: Theme.edge;
+        border-color: Theme.line;
+        TouchArea { }
+        kept := HorizontalLayout {
+            padding: Theme.s-snug;
+            padding-left: Theme.s3;
+            spacing: Theme.s3;
+            VerticalLayout { alignment: center; Icon { source: root.data.ai.view ? Icons.eye : Icons.ai; tone: Theme.accent; size: 15px * Theme.scale; accessible-role: none; } }
+            Label { text: root.data.ai.kept ? root.data.ai.kept-text : ""; accessible-live-region: polite; }
+            if !root.data.ai.view : VerticalLayout { alignment: center; Button { height: 26px * Theme.scale; text: Words.say("take-over", "", ""); name: Words.say("ai-take-over-this", "", ""); clicked => { Api.ai-do(root.data.id, "take-over"); } } }
+        }
+    }
+    // The strip of a terminal an AI program holds, or of a view of what one runs: whose it is, under which
+    // profile, how the program is doing, and the ways to hold it back. At the foot, where a question shown over the
+    // top of the page never covers it.
+    if data.ai.on : strip := Rectangle {
+        // What the strip needs is measured in the words of the language shown, not guessed. Too narrow for
+        // the program, how it is doing and the buttons side by side: the buttons go into one menu. Room for
+        // those but not for the profile's name and the time left: these two give way. The profile's bars
+        // stay, and say its name to a screen reader.
+        m-program := Text { visible: false; accessible-role: none; text: root.data.ai.program; font-size: Theme.t-small; font-weight: 600; }
+        m-state := Text { visible: false; accessible-role: none; text: root.data.ai.state-text; font-size: Theme.t-small; }
+        m-profile := Text { visible: false; accessible-role: none; text: root.data.ai.profile-text; font-size: Theme.t-small; }
+        m-detail := Text { visible: false; accessible-role: none; text: root.data.ai.detail; font-size: Theme.t-small; }
+        m-pause := Text { visible: false; accessible-role: none; text: root.data.ai.paused ? Words.say("ai-resume", "", "") : Words.say("ai-pause", "", ""); font-size: Theme.t-body; }
+        m-take := Text { visible: false; accessible-role: none; text: Words.say("take-over", "", ""); font-size: Theme.t-body; }
+        m-stop := Text { visible: false; accessible-role: none; text: @tr("Stop"); font-size: Theme.t-body; }
+        property <length> words: Theme.s3 + 15px * Theme.scale + Theme.s2 + m-program.preferred-width + Theme.s2
+            + (root.data.ai.profile > 0 ? 16px * Theme.scale + Theme.s2 : 0px)
+            + 13px * Theme.scale + Theme.s2 + m-state.preferred-width + Theme.s2;
+        property <length> buttons: m-pause.preferred-width + 2 * Theme.s3 + 15px * Theme.scale + Theme.s2 + Theme.s2
+            + (root.data.ai.view ? 0px : m-take.preferred-width + 2 * Theme.s3 + Theme.s2)
+            + m-stop.preferred-width + 2 * Theme.s3 + 15px * Theme.scale + Theme.s2
+            + (root.data.ai.more ? Theme.s2 + 24px * Theme.scale : 0px) + Theme.s2;
+        property <length> extras: (root.data.ai.profile > 0 ? m-profile.preferred-width + Theme.s2 : 0px)
+            + (root.data.ai.detail != "" ? m-detail.preferred-width + Theme.s2 : 0px);
+        property <bool> narrow: root.width < self.words + self.buttons + Theme.s2;
+        property <bool> tight: root.width < self.words + self.buttons + self.extras + Theme.s2;
+        x: 0;
+        y: root.height - root.foot;
+        width: root.width;
+        height: root.foot;
+        background: Theme.panel;
+        accessible-role: groupbox;
+        accessible-label: root.data.ai.view ? Words.say("ai-view-tab-plain", root.data.ai.program, "") : Words.say("ai-held-tab-plain", root.data.ai.program, "");
+        // Nothing behind takes a press meant for the strip.
+        TouchArea { }
+        Rectangle { y: 0; height: 1px; background: Theme.line; }
+        HorizontalLayout {
+            y: 1px;
+            height: 29px * Theme.scale;
+            padding-left: Theme.s3;
+            padding-right: Theme.s2;
+            spacing: Theme.s2;
+            VerticalLayout { alignment: center; Icon { source: root.data.ai.view ? Icons.eye : Icons.ai; tone: Theme.accent; size: 15px * Theme.scale; accessible-role: none; } }
+            Label { text: root.data.ai.program; font-size: Theme.t-small; font-weight: 600; }
+            // The profile, by how many of three bars are filled as well as in words.
+            if root.data.ai.profile > 0 : Rectangle {
+                width: 16px * Theme.scale;
+                accessible-role: image;
+                accessible-label: root.data.ai.profile-text;
+                for i in 3 : Rectangle {
+                    x: i * 6px * Theme.scale;
+                    y: (parent.height + 12px * Theme.scale) / 2 - self.height;
+                    width: 4px * Theme.scale;
+                    height: (6px + i * 3px) * Theme.scale;
+                    border-radius: 1px;
+                    border-width: 1px;
+                    border-color: Theme.accent;
+                    background: i < root.data.ai.profile ? Theme.accent : transparent;
+                }
+            }
+            if root.data.ai.profile > 0 && !strip.tight : Label { text: root.data.ai.profile-text; font-size: Theme.t-small; color: Theme.soft; }
+            // How the program is doing, by a shape as well as in words.
+            VerticalLayout {
+                alignment: center;
+                Icon {
+                    source: root.data.ai.state == 1 ? Icons.play : root.data.ai.state == 2 ? Icons.help : root.data.ai.state == 3 ? Icons.pause : Icons.check;
+                    tone: root.data.ai.state == 2 ? Theme.warn : Theme.soft;
+                    size: 13px * Theme.scale;
+                    accessible-role: none;
+                }
+            }
+            Label { text: root.data.ai.state-text; font-size: Theme.t-small; }
+            if root.data.ai.detail != "" && !strip.tight : Label { text: root.data.ai.detail; font-size: Theme.t-small; color: Theme.soft; }
+            Rectangle { horizontal-stretch: 1; }
+            if !strip.narrow : VerticalLayout {
+                alignment: center;
+                Button {
+                    height: 24px * Theme.scale;
+                    quiet: true;
+                    icon: root.data.ai.paused ? Icons.play : Icons.pause;
+                    text: root.data.ai.paused ? Words.say("ai-resume", "", "") : Words.say("ai-pause", "", "");
+                    name: root.data.ai.paused ? Words.say("ai-resume-named", root.data.ai.program, "") : Words.say("ai-pause-named", root.data.ai.program, "");
+                    clicked => { Api.ai-do(root.data.id, root.data.ai.paused ? "resume-press" : "pause"); }
+                }
+            }
+            if !strip.narrow && !root.data.ai.view : VerticalLayout {
+                alignment: center;
+                Button { height: 24px * Theme.scale; quiet: true; text: Words.say("take-over", "", ""); name: Words.say("ai-take-over-this", "", ""); clicked => { Api.ai-do(root.data.id, "take-over"); } }
+            }
+            if !strip.narrow : VerticalLayout {
+                alignment: center;
+                Button { height: 24px * Theme.scale; quiet: true; danger: true; icon: Icons.stop; text: @tr("Stop"); name: root.data.ai.stop-name; clicked => { Api.ai-do(root.data.id, "stop"); } }
+            }
+            // Everything the strip does, in a menu: when its buttons don't fit, and when there is more than they say.
+            if strip.narrow || root.data.ai.more : VerticalLayout {
+                alignment: center;
+                IconButton {
+                    size: 24px * Theme.scale;
+                    icon: Icons.more;
+                    tip: @tr("AI program controls");
+                    covered: Api.menu-open;
+                    clicked => { Api.point(self.absolute-position.x, self.absolute-position.y); Api.ai-do(root.data.id, "menu"); }
+                }
+            }
+        }
+        if root.data.ai.view : Label {
+            x: Theme.s3;
+            y: 30px * Theme.scale;
+            width: parent.width - 2 * Theme.s3;
+            height: 20px * Theme.scale;
+            text: @tr("A view, not a shell: it shows what the program runs. Nothing can be typed here.");
+            font-size: Theme.t-small;
+            color: Theme.soft;
         }
     }
     if root.under : Rectangle {

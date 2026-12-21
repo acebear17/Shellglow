@@ -356,6 +356,19 @@ Siehe auch [Passbolt](#managers-passbolt), [Bitwarden](#managers-bitwarden), [1P
 Was KI-Programme mit Shellglow tun dürfen. Siehe auch [KI-Zugriff](#ai). Eine Richtlinie kann diese Einstellungen nur strenger machen, daher sind manche Auswahlmöglichkeiten unter Umständen eingeschränkt.
 
 - **KI-Zugriff erlauben**: lässt KI-Werkzeuge Shellglow über MCP verwenden. Standardmäßig aus.
+- **Wie viel KI-Programme selbstständig tun**: das Profil, das festlegt, wie oft Sie innerhalb Ihrer Regeln gefragt werden: **Assistiert** (der Standard), **Teilautonom** oder **Vollautonom**. Es erlaubt nie mehr als die Regeln. Siehe [Profile](#ai-profile).
+- **Umgang mit KI-Sitzungen** (**Wo sollen KI-Agenten arbeiten?**): was Sie sehen, wenn ein KI-Programm einen Befehl ausführt: **Im Hintergrund** (kein Tab), **Eigenes Terminal** (ein Tab, in dem Sie zusehen können; der Standard) oder **Mich fragen**. Siehe [Wo KI-Programme arbeiten](#ai-where).
+- **Zu einem neuen KI-Terminal wechseln, wenn es sich öffnet**: standardmäßig aus, sodass sich ein neuer Tab für ein KI-Programm neben Ihren öffnet und Sie bleiben, wo Sie sind.
+- **Dasselbe KI-Terminal wiederverwenden**: Ein KI-Programm behält einen Tab je Host, statt jedes Mal einen neuen zu öffnen. Standardmäßig an.
+- **KI-Ansichten danach geöffnet lassen**: standardmäßig an. Ist es aus, schließt sich eine Ansicht der Befehle eines KI-Programms fünf Minuten nach dem Ende des letzten. Ein Terminal schließt Shellglow nie von sich aus.
+- **Anzeigen, wenn ein KI-Programm arbeitet**: ein Zeichen auf dem Tab, während ein Programm dort etwas tut. Standardmäßig an. Auf welches Programm ein Terminal hört, wird immer angezeigt.
+- **Meine Terminals mit KI-Programmen teilen lassen**: Sie teilen ein Terminal über das Menü seines Tabs und bestätigen es jedes Mal. Standardmäßig an. Ist es aus, tippen KI-Programme nur in Terminals, die sie selbst geöffnet haben. Siehe [Auf wen ein Terminal hört](#ai-share).
+- **Zeit, die ein KI-Programm selbstständig arbeiten darf (Minuten)**: gezählt ab seiner ersten Änderung, zu der Sie nicht gefragt wurden; danach ist es pausiert, bis Sie es fortsetzen. Der Standard ist 15. Siehe [Grenzen und Pausieren](#ai-limits).
+- **Änderungen, die ein KI-Programm in dieser Zeit vornehmen darf**: Es zählen nur Änderungen, zu denen Sie nicht gefragt wurden. An der Grenze wird das Programm pausiert. Der Standard ist 50.
+- **Änderungen, die ein KI-Programm in einer Minute vornehmen darf**: Weitere werden abgelehnt, bis in der Minute wieder Platz ist. Der Standard ist 20.
+- **Fehlgeschlagene Änderungen in Folge, bevor ein KI-Programm pausiert wird**: Eine Änderung, die sich nicht ausführen ließ, zählt; ein Befehl, der lief und einen Fehler meldete, zählt nicht. Der Standard ist 3.
+- **Hosts, die ein KI-Programm gleichzeitig ändern darf**: Solange es auf so vielen Hosts etwas ändert, werden Änderungen auf einem weiteren abgelehnt. Der Standard ist 1.
+- **Profil höchstens anheben für (Minuten)**: die längste Zeit, für die ein KI-Programm auf einem Host ein höheres Profil erhalten kann, von 5 bis 60. Der Standard ist 15.
 - **Höchste KI-Berechtigung**: das Höchste, was einem KI-Werkzeug je gewährt werden darf: **Aus**, **Nur ansehen**, **Jedes Mal fragen** (der Standard), **Einmal pro Sitzung fragen** oder **Erlauben**. Siehe [Freigaben](#ai-approvals).
 - **Erlaubte KI-Werkzeuge**: welche Werkzeuge die KI verwenden darf. Ein Sternchen (der Standard) bedeutet alle; leer bedeutet keine.
 - **Erlaubte KI-Programme**: welche KI-Programme Shellglow verwenden dürfen. **Andere Programme** sind solche, die von Hand mit dem Befehl eingerichtet wurden. Standardmäßig alle; Assistenten im Web haben unten eine eigene Einstellung.
@@ -368,7 +381,7 @@ Was KI-Programme mit Shellglow tun dürfen. Siehe auch [KI-Zugriff](#ai). Eine R
 - **Assistenten im Web erlauben**: lässt Assistenten im Web über einen Tunnel, den Sie öffnen, eine Verbindung herstellen. Standardmäßig aus.
 - **Port für Assistenten im Web**: wo Shellglow auf diesem Computer auf Ihren Tunnel lauscht. Der Standard ist 47821.
 
-@index: KI-Zugriff; KI; MCP; KI-Berechtigung; KI-Werkzeuge; erlaubte Hosts; verbotene Befehle; Assistenten im Web
+@index: KI-Zugriff; KI; MCP; KI-Berechtigung; KI-Werkzeuge; erlaubte Hosts; verbotene Befehle; Assistenten im Web; KI-Profil; KI-Grenzen; KI-Terminals; Terminals mit KI teilen
 
 ## KI-Assistent {#settings-assist}
 

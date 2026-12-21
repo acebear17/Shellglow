@@ -1298,6 +1298,19 @@ impl Ssh {
         limit: usize,
         timeout: Duration,
     ) -> Result<Output> {
+        self.exec_watched(command, stdin, limit, timeout, &|_, _| {}).await
+    }
+
+    /// [`Ssh::exec`], and `watch` is given every piece the command prints as it arrives (true: on its error
+    /// output), also what is past `limit` and so not collected. The command runs once, the same way.
+    pub async fn exec_watched(
+        &self,
+        command: &str,
+        stdin: Option<&[u8]>,
+        limit: usize,
+        timeout: Duration,
+        watch: &(dyn Fn(bool, &[u8]) + Send + Sync),
+    ) -> Result<Output> {
         let work = async {
             let (mut r, w) = self.session_channel().await?.split();
             // However this ends, the command is told to end too.
@@ -1310,8 +1323,12 @@ impl Ssh {
             let mut out = Output::default();
             while let Some(m) = r.wait().await {
                 match m {
-                    ChannelMsg::Data { data } => keep(&mut out.stdout, &data, limit, &mut out.truncated),
+                    ChannelMsg::Data { data } => {
+                        watch(false, &data);
+                        keep(&mut out.stdout, &data, limit, &mut out.truncated);
+                    }
                     ChannelMsg::ExtendedData { data, .. } => {
+                        watch(true, &data);
                         keep(&mut out.stderr, &data, limit, &mut out.truncated);
                     }
                     ChannelMsg::ExitStatus { exit_status } => out.code = Some(exit_status),

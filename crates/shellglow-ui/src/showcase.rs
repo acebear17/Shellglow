@@ -412,6 +412,9 @@ fn ask_ai(ui: &Rc<Ui>, host: Option<&Id>) {
             command: command.into(),
             made_at: ui.core.now(),
         }),
+        profile: None,
+        place: None,
+        share: None,
     };
     // Waits for an answer the picture never gives.
     ui.core.runtime.spawn(async move { queue.ask(request).await });

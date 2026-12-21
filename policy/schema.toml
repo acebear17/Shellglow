@@ -2141,6 +2141,204 @@ title = "Allow AI access"
 description = "Lets AI tools use Shellglow through MCP."
 platforms = ["windows", "linux"]
 
+# How much AI programs do on their own, where they work and how far they go alone (ADR 0021 R12 to R15).
+[[setting]]
+key = "ai_access.autonomy"
+note = "A profile never gives an AI program more than the rules do: it only decides how often a person is asked. As a policy this is the highest profile people can use, also when they raise one for a while. It can't be recommended: everyone starts with Assisted and chooses more themselves."
+type = "enum"
+default = "assisted"
+values = ["assisted", "semi", "full"]
+labels = ["Assisted", "Semi-autonomous", "Fully autonomous"]
+tighten = "lower"
+enforced = true
+recommended = false
+category = "AI access"
+title = "How much AI programs do on their own"
+description = "Assisted: you review and approve actions before the AI makes changes. Semi-autonomous: the AI can perform approved routine actions independently and asks before anything outside those permissions. Fully autonomous: the AI can act independently within your permissions and configured safety limits."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ai_terminals.handling"
+type = "enum"
+default = "dedicated"
+values = ["background", "dedicated", "ask"]
+labels = ["Background", "Dedicated terminal", "Ask me"]
+enforced = true
+recommended = true
+category = "AI access"
+title = "Where AI programs work"
+description = "Background: run authorized operations without opening additional terminal tabs. Dedicated terminal: open a separate terminal so you can watch the AI work and take over at any time. Ask me: choose whether the AI should open a new terminal, use a selected session or work in the background."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ai_access.session_handling_allowed"
+note = "Leave out background to require that every command an AI program runs is shown. Leave only dedicated to require a tab of its own for each program. When the way a person chose isn't listed, the most visible listed way is used. List background or dedicated with ask: ask alone leaves nothing to choose, and AI programs can then run no commands or snippets."
+type = "string_list"
+default = ["background", "dedicated", "ask"]
+values = ["background", "dedicated", "ask"]
+labels = ["Background", "Dedicated terminal", "Ask me"]
+show = false
+tighten = "lower"
+enforced = true
+recommended = false
+category = "AI access"
+title = "Ways AI programs may work"
+description = "The ways of working people can choose from under 'Where AI programs work'."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ai_terminals.focus_new"
+type = "bool"
+default = false
+enforced = true
+recommended = true
+category = "AI access"
+title = "Switch to a new AI terminal when it opens"
+description = "Off: it opens in a tab beside yours and you stay where you are."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ai_terminals.reuse"
+type = "bool"
+default = true
+enforced = true
+recommended = true
+category = "AI access"
+title = "Use the same AI terminal again"
+description = "An AI program keeps one tab for each host instead of opening a new one every time."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ai_terminals.keep_open"
+type = "bool"
+default = true
+enforced = true
+recommended = true
+category = "AI access"
+title = "Keep AI views open afterwards"
+description = "Off: a view of an AI program's commands closes a few minutes after the last one ended. Terminals are never closed for you."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ai_terminals.activity_marks"
+type = "bool"
+default = true
+enforced = true
+recommended = true
+category = "AI access"
+title = "Show when an AI program is working"
+description = "A mark on the tab while it does something. Who a terminal listens to is always shown."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ai_access.share_terminals"
+type = "bool"
+default = true
+tighten = "only_false"
+enforced = true
+recommended = true
+category = "AI access"
+title = "Let me share my terminals with AI programs"
+description = "You share a terminal from its tab menu and confirm it each time. Off: AI programs type only into terminals they opened."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ai_access.window_minutes"
+type = "int"
+default = 15
+min = 1
+max = 1440
+tighten = "lower"
+enforced = true
+recommended = true
+category = "AI access"
+title = "Time an AI program may work on its own (minutes)"
+description = "Counted from its first change you weren't asked about. Then it is paused until you let it go on."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ai_access.max_changes_per_window"
+type = "int"
+default = 50
+min = 1
+max = 100000
+tighten = "lower"
+enforced = true
+recommended = true
+category = "AI access"
+title = "Changes an AI program may make in that time"
+description = "Only changes you weren't asked about count; looking never does. At the limit it is paused until you let it go on."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ai_access.max_changes_per_minute"
+type = "int"
+default = 20
+min = 1
+max = 600
+tighten = "lower"
+enforced = true
+recommended = true
+category = "AI access"
+title = "Changes an AI program may make in a minute"
+description = "More than this are refused until the minute has room again."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ai_access.max_failures"
+type = "int"
+default = 3
+min = 1
+max = 100
+tighten = "lower"
+enforced = true
+recommended = true
+category = "AI access"
+title = "Failed changes in a row before an AI program is paused"
+description = "A change that couldn't be carried out counts. A command that ran and reported an error doesn't."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ai_access.max_hosts"
+type = "int"
+default = 1
+min = 1
+max = 64
+tighten = "lower"
+enforced = true
+recommended = true
+category = "AI access"
+title = "Hosts an AI program may change at once"
+description = "While it changes something on this many hosts, changes on another are refused."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ai_access.elevation_allowed"
+type = "bool"
+default = true
+show = false
+tighten = "only_false"
+enforced = true
+recommended = false
+category = "AI access"
+title = "Allow raising a profile for a while"
+description = "Lets people give one AI program a higher profile on one host for some minutes. It never goes past 'How much AI programs do on their own'."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ai_access.elevation_minutes"
+type = "int"
+default = 15
+min = 5
+max = 60
+tighten = "lower"
+enforced = true
+recommended = true
+category = "AI access"
+title = "Raise a profile for at most (minutes)"
+description = "The longest one AI program can be given a higher profile on one host. It ends by itself."
+platforms = ["windows", "linux"]
+
 [[setting]]
 key = "ai_access.max_mode"
 type = "enum"

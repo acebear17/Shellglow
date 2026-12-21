@@ -79,6 +79,7 @@ pub fn error(e: &Error) -> String {
     let (kind, why) = match e {
         Error::Io(e) => return e.to_string(),
         Error::Cancelled => return say("cancelled"),
+        Error::Busy(m) => return say(m),
         Error::Vault(v) => return error(&v.plain()),
         Error::Connect(m) => ("could not connect: {}", m),
         Error::Auth(m) if let Some(said) = refused::translated(m) => return said,
@@ -102,7 +103,11 @@ pub fn plain(e: &Error) -> String {
         Error::Io(e) => return sentence(&system(e)),
         Error::Vault(v) => return plain(&v.plain()),
         Error::Denied(m) if path(m) => ("no access to {}", m),
-        Error::Denied(m) | Error::Invalid(m) | Error::Unsupported(m) | Error::Protocol(m) => {
+        Error::Denied(m)
+        | Error::Invalid(m)
+        | Error::Unsupported(m)
+        | Error::Protocol(m)
+        | Error::Busy(m) => {
             return sentence(&say(m));
         }
         Error::Connect(m) if m.ends_with(" took too long") => {

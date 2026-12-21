@@ -24,6 +24,9 @@ pub enum Error {
     Protocol(String),
     #[error("not supported: {0}")]
     Unsupported(String),
+    /// Nothing is wrong and nothing was done: the same thing may work in a moment.
+    #[error("{0}")]
+    Busy(String),
     #[error("cancelled")]
     Cancelled,
     /// A refusal of the vault that the window words for itself.
@@ -159,7 +162,8 @@ impl Error {
             | Error::Invalid(m)
             | Error::Store(m)
             | Error::Protocol(m)
-            | Error::Unsupported(m) => m.zeroize(),
+            | Error::Unsupported(m)
+            | Error::Busy(m) => m.zeroize(),
             // What the system said can't be wiped where it is (its type is the standard library's own): it is let
             // go of, keeping only what kind of failure it was.
             Error::Io(e) => *e = std::io::Error::from(e.kind()),

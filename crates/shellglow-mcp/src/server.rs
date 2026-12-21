@@ -9,7 +9,7 @@ use rmcp::model::{
 use rmcp::service::{NotificationContext, RequestContext, RoleServer, SubscriptionContext};
 use rmcp::{ErrorData, ServerHandler, ServiceExt};
 use serde_json::Value;
-use shellglow_core::access::{Gate, Program, Tool};
+use shellglow_core::access::{Connection, Gate, Program, Tool};
 use std::io;
 use std::pin::Pin;
 use std::sync::Arc;
@@ -39,6 +39,8 @@ pub struct ShellglowServer {
     program: Option<Program>,
     /// Its place among the conversations a door allows, given back when it ends.
     seat: Option<Arc<OwnedSemaphorePermit>>,
+    /// That it is connected, for as long as it is: a program that is gone doesn't keep a terminal.
+    _here: Arc<Connection>,
 }
 
 /// Waits until the list of tools is different.
@@ -66,7 +68,8 @@ impl Changes {
 
 impl ShellglowServer {
     pub fn new(gate: Arc<Gate>, program: Option<Program>) -> Self {
-        Self { gate, program, seat: None }
+        let here = Arc::new(gate.connected(program.as_ref()));
+        Self { gate, program, seat: None, _here: here }
     }
     /// Hold a place until the conversation ends.
     pub fn holding(mut self, seat: OwnedSemaphorePermit) -> Self {

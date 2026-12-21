@@ -391,6 +391,10 @@ impl Terminals for CoreProviders {
             .ok_or_else(|| ScriptError::new(code::NOT_FOUND, "that terminal isn't open"))?;
         match s.send_unless_secret(text.as_bytes()) {
             Some(true) => Ok(()),
+            // Kept back like anything else typed there while an AI program holds the terminal.
+            Some(false) if s.held().is_some() => {
+                Err(ScriptError::new(code::PERMISSION_DENIED, "an AI program is using that terminal"))
+            }
             Some(false) => Err(ScriptError::new(code::CONNECTION_FAILED, "the terminal isn't connected")),
             None => Err(secret_asked()),
         }

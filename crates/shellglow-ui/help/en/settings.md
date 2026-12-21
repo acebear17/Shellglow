@@ -356,6 +356,19 @@ See also [Passbolt](#managers-passbolt), [Bitwarden](#managers-bitwarden), [1Pas
 What AI programs may do with Shellglow. See also [AI access](#ai). A policy can only make these stricter, so some choices may be limited.
 
 - **Allow AI access**: lets AI tools use Shellglow through MCP. Off by default.
+- **How much AI programs do on their own**: the profile, which says how often you are asked within your rules: **Assisted** (the default), **Semi-autonomous** or **Fully autonomous**. It never allows more than the rules do. See [Profiles](#ai-profile).
+- **AI session handling** (**Where should AI agents work?**): what you see when an AI program runs a command: **Background** (no tab), **Dedicated terminal** (a tab you can watch; the default) or **Ask me**. See [Where AI programs work](#ai-where).
+- **Switch to a new AI terminal when it opens**: off by default, so a new tab for an AI program opens beside yours and you stay where you are.
+- **Use the same AI terminal again**: an AI program keeps one tab for each host instead of opening a new one every time. On by default.
+- **Keep AI views open afterwards**: on by default. When it is off, a view of an AI program's commands closes five minutes after the last one ended. Terminals are never closed for you.
+- **Show when an AI program is working**: a mark on the tab while a program does something there. On by default. Which program a terminal listens to is always shown.
+- **Let me share my terminals with AI programs**: you share a terminal from its tab's menu and confirm each time. On by default. When it is off, AI programs type only into terminals they opened. See [Who a terminal listens to](#ai-share).
+- **Time an AI program may work on its own (minutes)**: counted from its first change you weren't asked about; after that it is paused until you let it go on. The default is 15. See [Limits and pausing](#ai-limits).
+- **Changes an AI program may make in that time**: only changes you weren't asked about count. At the limit the program is paused. The default is 50.
+- **Changes an AI program may make in a minute**: more than this are refused until the minute has room again. The default is 20.
+- **Failed changes in a row before an AI program is paused**: a change that couldn't be carried out counts; a command that ran and reported an error doesn't. The default is 3.
+- **Hosts an AI program may change at once**: while it changes something on this many hosts, changes on another are refused. The default is 1.
+- **Raise a profile for at most (minutes)**: the longest one AI program can be given a higher profile on one host, from 5 to 60. The default is 15.
 - **Highest AI permission**: the most an AI tool may ever be given: **Off**, **Look only**, **Ask each time** (the default), **Ask once per session** or **Allow**. See [Approvals](#ai-approvals).
 - **AI tools allowed**: which tools AI may use. An asterisk (the default) means all of them; empty means none.
 - **AI programs allowed**: which AI programs may use Shellglow. **Other programs** are those set up by hand with the command. All of them by default; assistants on the web have their own setting below.
@@ -368,7 +381,7 @@ What AI programs may do with Shellglow. See also [AI access](#ai). A policy can 
 - **Allow assistants on the web**: lets assistants on the web connect through a tunnel you open. Off by default.
 - **Port for assistants on the web**: where Shellglow listens on this computer for your tunnel. The default is 47821.
 
-@index: AI access; MCP; AI permission; AI tools; allowed hosts; denied commands; web assistants
+@index: AI access; MCP; AI permission; AI tools; allowed hosts; denied commands; web assistants; AI profile; AI limits; AI terminals; share terminals with AI
 
 ## AI Assist {#settings-assist}
 

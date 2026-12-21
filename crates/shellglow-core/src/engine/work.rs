@@ -726,6 +726,16 @@ impl Core {
         }))
     }
     pub async fn play_macro(&self, macro_id: &str, session: &str) -> Result<crate::macros::Ending> {
+        self.play_macro_as(macro_id, session, false).await
+    }
+    /// `at_start`: it is what the host plays by itself when it connects, which is typed whoever the terminal
+    /// listens to ([`Live::send_setup`]). Played by hand, it is the person's typing.
+    pub(super) async fn play_macro_as(
+        &self,
+        macro_id: &str,
+        session: &str,
+        at_start: bool,
+    ) -> Result<crate::macros::Ending> {
         self.macros_allowed()?;
         let all = self.store.all::<Macro>()?;
         let m = all.iter().find(|m| m.id == macro_id).cloned();
@@ -742,7 +752,7 @@ impl Core {
         let cancel = crate::tools::Cancel::new();
         // Closing the tab ends it.
         let live = s.clone();
-        let mut sink = Typing(s);
+        let mut sink = Typing(s, at_start);
         tokio::select! {
             r = crate::macros::play(&m, &library, &vars, &mut sink, &mut watcher, &cancel) => r,
             () = live.until_closed() => Err(Error::Cancelled),
@@ -782,10 +792,26 @@ impl Core {
         script: &str,
         values: &std::collections::BTreeMap<String, String>,
     ) -> Result<()> {
+        self.type_snippet_as(session, script, values, false)
+    }
+    /// `at_start`: it is what the host types by itself when it connects ([`Live::send_setup`]). Run by hand, it
+    /// is the person's typing, and kept back like it while an AI program holds the terminal.
+    pub(super) fn type_snippet_as(
+        &self,
+        session: &str,
+        script: &str,
+        values: &std::collections::BTreeMap<String, String>,
+        at_start: bool,
+    ) -> Result<()> {
         let text = self.snippet_here(session, script, values)?;
         let s = self.session(session).ok_or_else(|| Error::NotFound("that session".into()))?;
         let lines = text.trim_end().replace("\r\n", "\r").replace('\n', "\r");
-        s.send(format!("{lines}\r").into_bytes());
+        let bytes = format!("{lines}\r").into_bytes();
+        if at_start {
+            s.send_setup(bytes);
+        } else {
+            s.send(bytes);
+        }
         Ok(())
     }
 
@@ -888,12 +914,20 @@ impl Core {
     }
 }
 
-struct Typing(Arc<Live>);
+/// Where a macro types. The second: it is what the host plays by itself when it connects.
+struct Typing(Arc<Live>, bool);
 impl crate::macros::Sink for Typing {
     fn send<'a>(&'a mut self, text: &'a str) -> BoxFuture<'a, Result<()>> {
-        let sent = self.0.send(text.as_bytes().to_vec());
+        let bytes = text.as_bytes().to_vec();
+        let sent = if self.1 { self.0.send_setup(bytes) } else { self.0.send(bytes) };
+        // Played by hand into a terminal an AI program holds: kept back, and said for what it is.
+        let kept = !sent && !self.1 && self.0.held().is_some();
         Box::pin(async move {
-            if sent { Ok(()) } else { Err(Error::Connect("the session is not connected".into())) }
+            match (sent, kept) {
+                (true, _) => Ok(()),
+                (false, true) => Err(Error::Denied("an AI program is using this terminal".into())),
+                (false, false) => Err(Error::Connect("the session is not connected".into())),
+            }
         })
     }
 }

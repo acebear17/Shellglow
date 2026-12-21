@@ -21,6 +21,8 @@ mod end_to_end {
     struct Fake {
         did: Mutex<Vec<String>>,
         hang: AtomicBool,
+        /// Whose terminals were taken back.
+        let_go: Mutex<Vec<String>>,
     }
 
     fn ready<'a, T: Send + 'a>(v: T) -> BoxFuture<'a, Result<T>> {
@@ -41,6 +43,10 @@ mod end_to_end {
 
     impl Workspace for Fake {
         fn stopped(&self) {}
+        fn let_go(&self, program: Option<Option<&str>>, host: Option<&str>) -> usize {
+            self.let_go.lock().unwrap().push(format!("{program:?} {host:?}"));
+            1
+        }
         fn locked(&self) -> bool {
             false
         }
@@ -175,6 +181,10 @@ mod end_to_end {
     }
 
     fn world(mode: Mode, tools: &[Tool]) -> World {
+        world_with(mode, tools, GateOptions::default())
+    }
+
+    fn world_with(mode: Mode, tools: &[Tool], options: GateOptions) -> World {
         let (fake, sink, queue) =
             (Arc::new(Fake::default()), Arc::new(MemorySink::new()), Arc::new(ApprovalQueue::new()));
         let clock = Arc::new(ManualClock::new(1_800_000_000));
@@ -190,7 +200,7 @@ mod end_to_end {
             approver: queue.clone(),
             clock,
             scrub: Arc::new(VaultValues),
-            options: GateOptions { approval_timeout: Duration::from_secs(5), ..GateOptions::default() },
+            options: GateOptions { approval_timeout: Duration::from_secs(5), ..options },
         });
         World { gate, fake, sink, queue }
     }
@@ -791,6 +801,84 @@ mod end_to_end {
         let mut head = [0u8; 12];
         tokio::time::timeout(Duration::from_secs(30), s.read_exact(&mut head)).await.unwrap().unwrap();
         assert_eq!(&head[9..12], b"404");
+    }
+
+    /// How much a program does on its own changes what its calls come to, never which tools there are or what
+    /// they take (ADR 0021 R12, R13): an assistant needs nothing new to work with it.
+    #[tokio::test]
+    async fn profiles_pauses_and_limits_reach_an_assistant_as_plain_answers_to_the_same_tools() {
+        let w = world(Mode::Allow, &Tool::ALL);
+        let c = connected(&w).await;
+        let tools = names(&c).await;
+        assert_eq!(tools.len(), 18);
+        let uptime = || json!({"host": "web", "command": "uptime"});
+        // Assisted: a rule that allows is still asked about, and the answer comes once the person said yes.
+        w.gate.update(|p| p.autonomy = Some(Autonomy::Assisted));
+        let asked = {
+            let c = c.peer().clone();
+            tokio::spawn(async move {
+                let Value::Object(args) = json!({"host": "web", "command": "uptime"}) else { unreachable!() };
+                c.call_tool(CallToolRequestParams::new("run_command").with_arguments(args)).await.unwrap()
+            })
+        };
+        until(|| !w.queue.pending().is_empty()).await;
+        let q = w.queue.pending().remove(0);
+        assert_eq!(q.profile, Some(Autonomy::Assisted));
+        assert!(w.queue.answer(q.id, true));
+        assert!(!failed(&asked.await.unwrap()));
+        // Full, with a limit: it goes on alone as far as the limit, then is told it is paused.
+        w.gate.update(|p| {
+            p.autonomy = Some(Autonomy::Full);
+            p.limits = Limits { per_window: Some(2), ..Limits::NONE };
+        });
+        for _ in 0..2 {
+            assert!(!failed(&call(&c, "run_command", uptime()).await));
+        }
+        let over = call(&c, "run_command", uptime()).await;
+        assert!(failed(&over) && text(&over).contains("as many changes as it may"), "{}", text(&over));
+        assert!(w.queue.pending().is_empty());
+        // Paused, it still reads what it may read, and only a person lets it go on.
+        assert!(!failed(&call(&c, "list_hosts", json!({})).await));
+        assert!(failed(
+            &call(&c, "write_file", json!({"host": "web", "path": "/srv/x", "content": "x"})).await
+        ));
+        assert!(w.gate.resume(None).unwrap());
+        assert!(!failed(&call(&c, "run_command", uptime()).await));
+        // The same tools all along, taking the same things.
+        assert_eq!(names(&c).await, tools);
+        let runs = w.fake.did().iter().filter(|d| d.starts_with("run web uptime")).count();
+        assert_eq!(runs, 4, "each one that was let through ran once");
+    }
+
+    #[tokio::test]
+    async fn an_assistant_that_went_away_keeps_no_terminal() {
+        // Long enough that coming back in time doesn't depend on how busy the machine is.
+        let away = Duration::from_millis(2500);
+        let options = GateOptions { handback_after: away, ..GateOptions::default() };
+        let w = world_with(Mode::Allow, &Tool::ALL, options);
+        let (codex, _key) = Program::connect("codex", "Codex", 0).unwrap();
+        w.gate.set_programs(vec![codex.clone()]);
+        let let_go = |w: &World| w.fake.let_go.lock().unwrap().len();
+        // Two conversations of the same program: it is here while one of them lasts.
+        let first = connected_as(&w, Some(codex.clone())).await;
+        let second = connected_as(&w, Some(codex.clone())).await;
+        assert!(w.gate.is_here(Some("codex")) && !w.gate.is_here(None));
+        first.cancel().await.unwrap();
+        tokio::time::sleep(away + Duration::from_millis(300)).await;
+        assert!(w.gate.is_here(Some("codex")));
+        assert_eq!(let_go(&w), 0);
+        // The last one ends, and it comes back in time: nothing is taken from it.
+        second.cancel().await.unwrap();
+        until(|| !w.gate.is_here(Some("codex"))).await;
+        let back = connected_as(&w, Some(codex.clone())).await;
+        tokio::time::sleep(away + Duration::from_millis(300)).await;
+        assert_eq!(let_go(&w), 0);
+        // Gone for good: what it held goes back to the person, and that is on record.
+        back.cancel().await.unwrap();
+        until(|| let_go(&w) == 1).await;
+        assert_eq!(*w.fake.let_go.lock().unwrap(), ["Some(Some(\"codex\")) None"]);
+        until(|| w.sink.lines().unwrap().join("\n").contains("the program is not connected any more")).await;
+        assert!(w.gate.audit().verify().is_ok());
     }
 
     #[test]
