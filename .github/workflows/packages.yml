@@ -177,7 +177,8 @@ jobs:
           run.wait()
           sys.stdout.write(out.decode(errors="replace"))
           EOF
-          tpgid=$(timeout 60s python3 "$RUNNER_TEMP/tty.py" "$RUNNER_TEMP/tty.sh" | tr -d '[:space:]')
+          # Flatpak may print a notice on the same terminal first: the number is the last line.
+          tpgid=$(timeout 60s python3 "$RUNNER_TEMP/tty.py" "$RUNNER_TEMP/tty.sh" | tr -d '\r' | awk 'NF { last = $0 } END { print last }' | tr -d '[:space:]')
           case "$tpgid" in ''|*[!0-9]*|0) echo "::error::the shell started on the computer has no terminal of its own ($tpgid)"; exit 1 ;; esac
           # Untrusted X11 forwarding uses the sandbox's own xauth (item 7); without one it is refused.
           flatpak run --command=sh io.github.acebear17.Shellglow -c 'command -v xauth' || echo "::warning::the runtime has no xauth: untrusted X11 forwarding is refused in the Flatpak"
