@@ -5,7 +5,7 @@ use super::Core;
 use crate::fs::FileSystem;
 use crate::model::{Host, Protocol};
 use crate::secret::Secret;
-use crate::session::{Answer, Question};
+use crate::session::{Answer, Question, cd};
 use crate::transfer::{azure, ftp, gcs, local::LocalFs, net as tnet, s3, sftp::Sftp, webdav};
 use crate::{Error, Result, hosts};
 use std::sync::{Arc, OnceLock};
@@ -176,6 +176,67 @@ impl Core {
         let text = String::from_utf8_lossy(&out.stdout);
         let f = text.lines().next_back()?.trim().to_string();
         f.starts_with('/').then_some(f)
+    }
+    /// Change Directory Here (ADR 0068): takes the shell of a terminal to a folder of the files shown beside it, by
+    /// typing `cd` into that terminal alone, as the person would. `Run` sends it with Enter, only at an empty prompt
+    /// that the shell or the system shows is one; `Type` leaves it on the line for the person to look at and send.
+    /// Otherwise nothing is typed, and the outcome says why, with the line for the person to use themselves.
+    pub async fn change_folder(
+        &self,
+        session: &str,
+        files: Arc<dyn FileSystem>,
+        folder: &str,
+        how: cd::How,
+    ) -> Result<cd::Outcome> {
+        use cd::{Outcome, Shell, Wait};
+        let live = self.session(session).ok_or_else(|| Error::NotFound("that terminal".into()))?;
+        let here = live.is_here();
+        // Only a terminal whose own files these are: its server's over SSH, or this computer's beside its shell.
+        if (!here && live.protocol != Protocol::Ssh) || files.is_this_computer() != here {
+            return Ok(Outcome::Refused(cd::Refused::Unsupported));
+        }
+        let nothing = |why| Ok(Outcome::Waits { why, line: None });
+        if live.is_closed() || live.state() != crate::live::State::Ready {
+            return nothing(Wait::NotConnected);
+        }
+        // Which shell, and whether it has its terminal: from the system here, from the server over SSH, never by
+        // typing anything.
+        let (shell, foreground) = if here {
+            let shell = crate::live::lock(&live.place).as_ref().map_or(Shell::Unknown, |p| p.shell);
+            let ask = crate::live::lock(&live.foreground).clone();
+            (shell, ask.and_then(|ask| ask()))
+        } else {
+            let c = crate::live::lock(&live.ssh).clone();
+            let probe = match c {
+                Some(c) => match c.exec(cd::PROBE, None, 8192, std::time::Duration::from_secs(5)).await {
+                    Ok(out) => cd::probe(&String::from_utf8_lossy(&out.stdout)),
+                    Err(_) => cd::Probe::default(),
+                },
+                None => cd::Probe::default(),
+            };
+            (probe.shell.map_or(Shell::Unknown, |n| Shell::named(&n, false)), probe.foreground)
+        };
+        let line = match cd::line(shell, folder) {
+            Ok(l) => l,
+            Err(why) => return Ok(Outcome::Refused(cd::Refused::Unwritable(why))),
+        };
+        // Looked at only once the path is known to be one to look at: a network path never is.
+        let entry = files.stat(folder).await?;
+        if entry.kind != crate::fs::EntryKind::Folder {
+            return Ok(Outcome::Refused(cd::Refused::NotFolder));
+        }
+        let bracketed = self.settings.bool("terminal.bracketed_paste");
+        let typed = live.type_for_person(foreground, |t, seen| {
+            match how {
+                cd::How::Run => cd::ready(seen)?,
+                cd::How::Type => cd::may_type(seen)?,
+            }
+            Ok(cd::bytes(&line, bracketed && t.bracketed_paste(), how == cd::How::Run))
+        });
+        Ok(match typed {
+            Ok(()) => Outcome::Done,
+            Err(why) => Outcome::Waits { why, line: Some(line) },
+        })
     }
     async fn need_password(&self, have: Option<Secret>, user: &str, host: &str) -> Result<Secret> {
         if let Some(p) = have {

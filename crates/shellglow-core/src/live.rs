@@ -7,6 +7,7 @@ use crate::macros;
 use crate::model::{Id, Protocol};
 use crate::monitor::Sample;
 use crate::scrollback::Scrollback;
+use crate::session::cd;
 use crate::session::folder::Place;
 use crate::session::ssh::Ssh;
 use crate::session::{FromRemote, Link, ToRemote};
@@ -122,6 +123,10 @@ const UNSENT: &str = "something typed on its line hasn't been sent; press Enter 
 /// Tells the owner of a session (by id) what happened.
 pub type Tell = Arc<dyn Fn(&str, Notice) + Send + Sync>;
 
+/// Whether a shell has its terminal to itself, no program it started running in front; None when the system
+/// can't say.
+pub type Foreground = Arc<dyn Fn() -> Option<bool> + Send + Sync>;
+
 pub struct Live {
     pub id: Id,
     pub host: Option<Id>,
@@ -180,6 +185,10 @@ pub struct Live {
     unsent: AtomicBool,
     /// When the person was last told that their typing was kept back.
     kept_at: Mutex<Option<Instant>>,
+    /// The shell itself said it shows a prompt, and nothing was sent since (ADR 0068).
+    prompted: AtomicBool,
+    /// Asks the system whether the shell of this computer has its terminal to itself, where that can be asked.
+    pub(crate) foreground: Mutex<Option<Foreground>>,
     /// For a view of an AI program's commands: how many it began to show, and how many of those ended.
     pub(crate) view_runs: (std::sync::atomic::AtomicU64, std::sync::atomic::AtomicU64),
     /// Whether something waits to close this view once it rests.
@@ -263,6 +272,8 @@ impl Live {
             hands: Mutex::default(),
             unsent: AtomicBool::new(false),
             kept_at: Mutex::new(None),
+            prompted: AtomicBool::new(false),
+            foreground: Mutex::new(None),
             view_runs: Default::default(),
             view_watched: AtomicBool::new(false),
             closed: watch::channel(false).0,
@@ -386,6 +397,10 @@ impl Live {
         let believed = lock(&self.place).as_ref().map_or(code.is_none(), |p| p.believes(code));
         if believed {
             *lock(&self.folder) = Some(folder.clone());
+            // Said with its code, only at a prompt (ADR 0065): the shell waits for a command.
+            if code.is_some() {
+                self.prompted.store(true, Ordering::Relaxed);
+            }
         }
         if believed || self.is_here() {
             (self.tell)(&self.id, Notice::Term(TermEvent::Folder(folder)));
@@ -697,7 +712,53 @@ impl Live {
     fn follow_line(&self, bytes: &[u8]) {
         if let Some(last) = bytes.last() {
             self.unsent.store(!matches!(last, b'\r' | b'\n' | 0x03), Ordering::Relaxed);
+            // Whatever was sent, the prompt the shell said it showed may be gone: the next one says so again.
+            self.prompted.store(false, Ordering::Relaxed);
         }
+    }
+
+    /// Type a line for the person, as if they had typed it (ADR 0068): only while no AI program holds the
+    /// terminal, and only the bytes `judge` gives for what it shows at that moment. Looked at and sent in one step,
+    /// so nothing typed or shown in between is missed. Why nothing was typed, otherwise.
+    pub(crate) fn type_for_person(
+        &self,
+        foreground: Option<bool>,
+        judge: impl FnOnce(&Terminal, &cd::Seen) -> std::result::Result<Vec<u8>, cd::Wait>,
+    ) -> std::result::Result<(), cd::Wait> {
+        if self.read_only.load(Ordering::Relaxed) || self.is_view() {
+            return Err(cd::Wait::ReadOnly);
+        }
+        if self.is_closed() || self.state() != State::Ready {
+            return Err(cd::Wait::NotConnected);
+        }
+        let quiet = self.quiet_for() >= cd::QUIET;
+        // The screen first, then the hands, as everything else that sends takes them.
+        self.with(|t| {
+            let area = t.input_area();
+            let seen = cd::Seen {
+                area: area.as_ref(),
+                mark: t.shell_mark(),
+                secret: secret_question(&t.question_text()),
+                quiet,
+                typed: self.unsent.load(Ordering::Relaxed),
+                prompted: self.prompted.load(Ordering::Relaxed),
+                foreground,
+                setting_up: self.setting_up(),
+            };
+            let h = lock(&self.hands);
+            if h.held.is_some() {
+                return Err(cd::Wait::Held);
+            }
+            let bytes = judge(t, &seen)?;
+            let last = bytes.last().copied();
+            if !self.reply(bytes) {
+                return Err(cd::Wait::NotConnected);
+            }
+            if let Some(last) = last {
+                self.follow_line(&[last]);
+            }
+            Ok(())
+        })
     }
 
     /// Send typed bytes. False when nothing is connected, the session only shows, or an AI program holds it
@@ -800,7 +861,12 @@ impl Live {
     pub fn feed(&self, bytes: &[u8]) {
         let events = {
             let mut t = lock(&self.term);
+            let inputs = t.input_marks();
             t.feed(bytes);
+            // The shell said typing starts (OSC 133;B): a new prompt.
+            if t.input_marks() != inputs {
+                self.prompted.store(true, Ordering::Relaxed);
+            }
             self.weigh(&t);
             crate::terminal::collapse(t.take_events())
         };
@@ -1459,6 +1525,117 @@ mod tests {
         let (v, _) = live();
         v.show_for(program("claude", HeldAs::Own));
         assert!(!v.close_as(Some("claude")) && !v.is_closed());
+    }
+
+    // Change Directory Here (ADR 0068).
+
+    /// Types `cd '/x'` and runs it, as [`cd::ready`] allows.
+    fn change(l: &Live, foreground: Option<bool>) -> std::result::Result<(), cd::Wait> {
+        l.type_for_person(foreground, |_, seen| {
+            cd::ready(seen)?;
+            Ok(cd::bytes("cd '/x'", false, true))
+        })
+    }
+    /// The same, typed without its Enter, as [`cd::may_type`] allows.
+    fn offer(l: &Live) -> std::result::Result<(), cd::Wait> {
+        l.type_for_person(None, |_, seen| {
+            cd::may_type(seen)?;
+            Ok(cd::bytes("cd '/x'", false, false))
+        })
+    }
+
+    #[tokio::test]
+    async fn a_folder_change_runs_at_a_prompt_the_shell_marks_and_only_there() {
+        let (l, _, mut end, job) = connected().await;
+        // Nothing shows a prompt yet.
+        l.feed(b"Welcome\r\n");
+        assert_eq!(change(&l, None), Err(cd::Wait::Unsure { looks: false }));
+        // The shell marks one (OSC 133;B).
+        l.feed(b"\x1b]133;A\x07ana@web:~$ \x1b]133;B\x07");
+        assert_eq!(change(&l, None), Ok(()));
+        assert_eq!(arrived(&mut end), "cd '/x'\r");
+        // It runs: until the next prompt nothing more is typed.
+        assert_eq!(change(&l, None), Err(cd::Wait::Unsure { looks: false }));
+        l.feed(b"\r\n\x1b]133;C\x07");
+        assert_eq!(change(&l, None), Err(cd::Wait::Busy));
+        l.feed(b"\x1b]133;D;0\x07\x1b]133;A\x07ana@web:/x$ \x1b]133;B\x07");
+        // The person typed part of a command: it stays theirs, nothing is added to it.
+        assert!(l.send(b"git st".to_vec()));
+        l.feed(b"git st");
+        assert_eq!(arrived(&mut end), "git st");
+        assert_eq!(change(&l, None), Err(cd::Wait::Typed));
+        assert_eq!(offer(&l), Err(cd::Wait::Typed));
+        assert_eq!(arrived(&mut end), "");
+        // Cleared with Ctrl+C, at a new prompt.
+        assert!(l.send(vec![3]));
+        l.feed(b"^C\r\n\x1b]133;A\x07ana@web:/x$ \x1b]133;B\x07");
+        let _ = arrived(&mut end);
+        assert_eq!(change(&l, Some(false)), Err(cd::Wait::Busy), "the system says a program runs in front");
+        assert_eq!(change(&l, Some(true)), Ok(()));
+        assert_eq!(arrived(&mut end), "cd '/x'\r");
+        l.close();
+        let _ = job.await;
+    }
+
+    #[tokio::test]
+    async fn a_folder_change_never_goes_into_a_program_a_password_or_another_s_hands() {
+        let (l, _, mut end, job) = connected().await;
+        l.feed(b"\x1b]133;A\x07$ \x1b]133;B\x07");
+        // A full-screen program.
+        l.feed(b"\x1b[?1049h");
+        assert_eq!(change(&l, Some(true)), Err(cd::Wait::FullScreen));
+        l.feed(b"\x1b[?1049l\x1b]133;A\x07$ \x1b]133;B\x07");
+        // A question for a password, though marked as a prompt.
+        l.feed(b"\r\n[sudo] password for ana: ");
+        assert_eq!(change(&l, Some(true)), Err(cd::Wait::Secret));
+        assert_eq!(offer(&l), Err(cd::Wait::Secret));
+        l.feed(b"\r\n\x1b]133;A\x07$ \x1b]133;B\x07");
+        // An AI program holds it: neither runs nor is typed.
+        assert_eq!(l.hand_to(program("claude", HeldAs::Shared), false), Ok(1));
+        assert_eq!(change(&l, Some(true)), Err(cd::Wait::Held));
+        assert_eq!(offer(&l), Err(cd::Wait::Held));
+        assert!(l.take_back().is_some());
+        // Only shows.
+        l.read_only.store(true, Ordering::Relaxed);
+        assert_eq!(change(&l, Some(true)), Err(cd::Wait::ReadOnly));
+        l.read_only.store(false, Ordering::Relaxed);
+        // The host still types what it types when it connects.
+        let setting_up = l.set_up();
+        assert_eq!(change(&l, Some(true)), Err(cd::Wait::Busy));
+        drop(setting_up);
+        assert_eq!(arrived(&mut end), "");
+        // Gone.
+        l.close();
+        let _ = job.await;
+        assert_eq!(change(&l, Some(true)), Err(cd::Wait::NotConnected));
+    }
+
+    #[tokio::test]
+    async fn a_shell_that_says_its_folder_with_its_code_is_at_a_prompt() {
+        let (l, _, mut end, job) = connected().await;
+        let mut place = Place::starting_in("C:/".into());
+        let shell = crate::session::local::Program {
+            path: "pwsh".into(),
+            args: vec!["-NoLogo".into()],
+            ..Default::default()
+        };
+        place.runs(&shell, None, Some("c0de".into()));
+        *lock(&l.place) = Some(place);
+        // Anything in the terminal may say a folder; without the code it shows no prompt.
+        l.feed(b"\x1b]7;file://h/tmp\x07PS /tmp> ");
+        assert_eq!(change(&l, None), Err(cd::Wait::Unsure { looks: false }));
+        l.feed(b"\r\n\x1b]1337;ShellglowFolder=bad;/tmp\x07PS /tmp> ");
+        assert_eq!(change(&l, None), Err(cd::Wait::Unsure { looks: false }));
+        l.feed(b"\r\n\x1b]1337;ShellglowFolder=c0de;/tmp\x07PS /tmp> ");
+        assert_eq!(change(&l, None), Ok(()));
+        assert_eq!(arrived(&mut end), "cd '/x'\r");
+        // A line looks like a prompt, but nothing shows it is: typed for the person, not run.
+        tokio::time::sleep(cd::QUIET * 2).await;
+        assert_eq!(change(&l, None), Err(cd::Wait::Unsure { looks: true }));
+        assert_eq!(offer(&l), Ok(()));
+        assert_eq!(arrived(&mut end), "cd '/x'");
+        l.close();
+        let _ = job.await;
     }
 
     #[tokio::test]

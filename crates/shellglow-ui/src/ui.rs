@@ -190,6 +190,8 @@ pub struct State {
     pub toasts: Vec<(i32, String, i32, String, String)>,
     /// The folder each message that stays opens, kept as the system names it (it need not be text).
     pub kept_folders: HashMap<i32, std::path::PathBuf>,
+    /// What each message about Change Directory Here offers to do instead, by the message's number.
+    pub cd_offers: HashMap<i32, crate::sides::CdOffer>,
     pub next: i32,
     pub ask: Vec<Secret>,
     /// What each window's question and menu are about.
@@ -1285,11 +1287,17 @@ impl Ui {
             let mut s = self.state.borrow_mut();
             s.toasts.retain(|t| t.0 != id);
             s.kept_folders.remove(&id);
+            s.cd_offers.remove(&id);
         }
         self.show_toasts();
     }
     pub fn toast_action(self: &Rc<Self>, id: i32) {
         let what = self.state.borrow().toasts.iter().find(|t| t.0 == id).map(|t| t.4.clone());
+        let offer = self.state.borrow_mut().cd_offers.remove(&id);
+        if let Some(offer) = offer {
+            self.close_toast(id);
+            return self.cd_offer_taken(offer);
+        }
         let folder = self.state.borrow().kept_folders.get(&id).cloned();
         if let Some(folder) = folder {
             // It stays, place and all, until the person closes it: the folder may not open.

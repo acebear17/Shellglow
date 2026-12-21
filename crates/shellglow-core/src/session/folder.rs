@@ -114,14 +114,17 @@ pub(crate) struct Place {
     /// Where it was last found, at first where it starts.
     pub last: String,
     source: Source,
+    /// How it is told to change folder (ADR 0068).
+    pub(crate) shell: super::cd::Shell,
 }
 
 impl Place {
     pub(crate) fn starting_in(folder: String) -> Self {
-        Self { last: folder, source: Source::Nobody }
+        Self { last: folder, source: Source::Nobody, shell: super::cd::Shell::Unknown }
     }
     /// The program runs as this process now, with this code if it was asked to say its folder.
     pub(crate) fn runs(&mut self, program: &Program, process: Option<u32>, code: Option<String>) {
+        self.shell = super::cd::Shell::named(&program.name(), cfg!(windows));
         // In a Flatpak the process is `flatpak-spawn`, in the sandbox: where the shell is, on the computer, only the
         // shell can say.
         let moving = cfg!(target_os = "linux")

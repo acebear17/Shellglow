@@ -327,11 +327,16 @@ fn outside(p: &Program) -> std::io::Result<CommandBuilder> {
 
 /// Start a program in a new terminal.
 pub fn open(p: &Program, cols: u16, rows: u16) -> Result<Link> {
-    start(p, cols, rows).map(|(link, _)| link)
+    start(p, cols, rows).map(|(link, _, _)| link)
 }
 
-/// [`open`], and the number of its process while it runs.
-pub(crate) fn start(p: &Program, cols: u16, rows: u16) -> Result<(Link, Option<u32>)> {
+/// [`open`], the number of its process while it runs, and whether it has its terminal to itself, where the system
+/// can say (not on Windows, nor in a Flatpak, whose program runs outside it).
+pub(crate) fn start(
+    p: &Program,
+    cols: u16,
+    rows: u16,
+) -> Result<(Link, Option<u32>, Option<crate::live::Foreground>)> {
     let fail = |e: String| Error::Connect(format!("{} didn't start: {e}", p.label));
     let size = PtySize { rows, cols, pixel_width: 0, pixel_height: 0 };
     let pair = native_pty_system().openpty(size).map_err(|e| fail(e.to_string()))?;
@@ -377,7 +382,8 @@ pub(crate) fn start(p: &Program, cols: u16, rows: u16) -> Result<(Link, Option<u
     let mut reader = pair.master.try_clone_reader().map_err(|e| fail(e.to_string()))?;
     let mut writer = pair.master.take_writer().map_err(|e| fail(e.to_string()))?;
     let mut killer = child.clone_killer();
-    let master = pair.master;
+    let master = std::sync::Arc::new(std::sync::Mutex::new(pair.master));
+    let foreground = in_front(&master, process);
     let (l, mut end) = link();
     let tx = end.tx.clone();
     // Says the last output has been passed on.
@@ -400,7 +406,8 @@ pub(crate) fn start(p: &Program, cols: u16, rows: u16) -> Result<(Link, Option<u
                     }
                 }
                 ToRemote::Resize { cols, rows } => {
-                    let _ = master.resize(PtySize { rows, cols, pixel_width: 0, pixel_height: 0 });
+                    let size = PtySize { rows, cols, pixel_width: 0, pixel_height: 0 };
+                    let _ = crate::live::lock(&master).resize(size);
                 }
                 ToRemote::Close => break,
             }
@@ -415,7 +422,28 @@ pub(crate) fn start(p: &Program, cols: u16, rows: u16) -> Result<(Link, Option<u
         let _ = all_read.recv_timeout(std::time::Duration::from_millis(150));
         let _ = tx.blocking_send(FromRemote::Closed { code, reason: "the program ended".into() });
     });
-    Ok((l, process))
+    Ok((l, process, foreground))
+}
+
+type Master = std::sync::Arc<std::sync::Mutex<Box<dyn portable_pty::MasterPty + Send>>>;
+
+/// Whether the program started is the one in front on its terminal: the system's process group in front is the
+/// program's own, which it leads, so nothing it started runs there now.
+#[cfg(unix)]
+fn in_front(master: &Master, process: Option<u32>) -> Option<crate::live::Foreground> {
+    // In a Flatpak the process here is `flatpak-spawn`; the shell is on the computer, out of sight.
+    if shellglow_osbind::host::sandboxed() {
+        return None;
+    }
+    let (master, process) = (master.clone(), i64::from(process?));
+    Some(std::sync::Arc::new(move || {
+        let front = crate::live::lock(&master).process_group_leader()?;
+        (front > 0).then(|| i64::from(front) == process)
+    }))
+}
+#[cfg(not(unix))]
+fn in_front(_: &Master, _: Option<u32>) -> Option<crate::live::Foreground> {
+    None
 }
 
 #[cfg(test)]

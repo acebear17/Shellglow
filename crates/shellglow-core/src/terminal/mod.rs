@@ -524,6 +524,8 @@ pub struct Terminal {
     pub unseen: bool,
     /// Where the shell last said it is (OSC 133).
     mark: ShellMark,
+    /// How many times the shell said that typing starts (133;B).
+    inputs: u64,
     /// The oldest lines, kept compactly, in front of the grid's history (ADR 0059).
     archive: Archive,
     /// How far the view is scrolled back beyond the grid's history.
@@ -582,6 +584,7 @@ impl Terminal {
             theme: theme::default_theme(),
             unseen: false,
             mark: ShellMark::None,
+            inputs: 0,
             archive: Archive::new(size.cols),
             back: 0,
             pick: None,
@@ -645,6 +648,9 @@ impl Terminal {
             if matches!(m, b'J' | b'c') {
                 self.wiped(m);
                 continue;
+            }
+            if m == b'B' {
+                self.inputs += 1;
             }
             self.mark = match m {
                 b'A' => ShellMark::Prompt,
@@ -816,6 +822,10 @@ impl Terminal {
     /// Where the shell last said it is, by its OSC 133 marks.
     pub fn shell_mark(&self) -> &ShellMark {
         &self.mark
+    }
+    /// How many times the shell said that typing starts (OSC 133;B): a new one is a new prompt.
+    pub fn input_marks(&self) -> u64 {
+        self.inputs
     }
 
     /// The text of the cursor's line, wrapped rows joined, from its start up to the cursor (blanks kept).

@@ -1209,6 +1209,62 @@ msgid "Open"
 msgstr "Öffnen"
 
 msgctxt "Words"
+msgid "Change Directory Here"
+msgstr "Terminal in diesen Ordner wechseln"
+
+msgctxt "Words"
+msgid "The terminal isn't connected."
+msgstr "Das Terminal ist nicht verbunden."
+
+msgctxt "Words"
+msgid "{} isn't a folder."
+msgstr "{} ist kein Ordner."
+
+msgctxt "Words"
+msgid "Shellglow can't change folders in the shells of Windows servers."
+msgstr "Shellglow kann in den Shells von Windows-Servern nicht den Ordner wechseln."
+
+msgctxt "Words"
+msgid "The name {} can't be typed safely into this shell. Change to it there yourself."
+msgstr "Der Name {} lässt sich nicht sicher in diese Shell tippen. Wechseln Sie dort selbst dorthin."
+
+msgctxt "Words"
+msgid "This terminal can't change to {}."
+msgstr "Dieses Terminal kann nicht zu {} wechseln."
+
+msgctxt "Words"
+msgid "Something is typed on the terminal's line. Send it or clear it, then try again."
+msgstr "In der Zeile des Terminals steht schon etwas. Senden oder löschen Sie es und versuchen Sie es erneut."
+
+msgctxt "Words"
+msgid "A command is still running in the terminal."
+msgstr "Im Terminal läuft noch ein Befehl."
+
+msgctxt "Words"
+msgid "A full-screen program is open in the terminal."
+msgstr "Im Terminal ist ein Vollbildprogramm geöffnet."
+
+msgctxt "Words"
+msgid "The terminal is asking for a password."
+msgstr "Das Terminal fragt nach einem Passwort."
+
+msgctxt "Words"
+msgid "Shellglow can't tell whether the terminal is waiting for a command."
+msgstr "Shellglow kann nicht erkennen, ob das Terminal auf einen Befehl wartet."
+
+msgctxt "Words"
+msgid "This terminal only shows. Nothing can be typed there."
+msgstr "Dieses Terminal zeigt nur an. Dort kann nichts eingegeben werden."
+
+msgctxt "Words"
+msgid "Type it"
+msgstr "Eintippen"
+
+msgctxt "Words"
+msgid "Copy command"
+msgstr "Befehl kopieren"
+
+msgctxt "Words"
 msgid "OK"
 msgstr "OK"
 

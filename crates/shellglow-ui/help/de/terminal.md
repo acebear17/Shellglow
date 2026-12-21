@@ -194,9 +194,15 @@ Im Dateibereich können Sie:
 
 Neben einer lokalen Shell gibt es nichts herunterzuladen, und der Name einer abgelegten Datei wird in das Terminal geschrieben.
 
+Um das Terminal in einen Ordner zu bringen, klicken Sie im Dateibereich mit der rechten Maustaste auf den Ordner und wählen **Terminal in diesen Ordner wechseln**. Shellglow tippt den Befehl zum Ordnerwechsel in dieses Terminal, und nur in dieses, auch wenn Sie gerade in mehrere Bereiche zugleich tippen; die Shell behält alles andere, etwa ihren Verlauf und ihre Variablen. Danach geht die Tastatur zurück an das Terminal. Angeboten wird es für einen einzelnen Ordner, solange das Terminal verbunden ist.
+
+Shellglow führt den Befehl nur aus, wenn zu sehen ist, dass die Shell ohne Eingabe auf einen Befehl wartet: eine Shell dieses Computers, die es Shellglow sagt (PowerShell, Eingabeaufforderung und Git Bash unter Windows, solange **Dem Terminalordner folgen** eingeschaltet ist, oder, außerhalb des Flatpak, eine Shell unter Linux oder macOS, deren Eingabeaufforderung auf `$`, `#`, `%` oder `>` und ein Leerzeichen endet), eine Shell, die ihre Eingabeaufforderungen markiert, oder eine Shell auf einem Linux-Server, die laut Server nichts ausführt und eine solche Eingabeaufforderung zeigt. Sonst wird nichts getippt, und eine Meldung sagt, warum: Dann können Sie den Befehl ohne Ausführen eintippen lassen (**Eintippen**), um ihn zu prüfen und selbst Enter zu drücken, oder ihn kopieren (**Befehl kopieren**). Nichts wird getippt, während ein Befehl läuft, ein Vollbildprogramm geöffnet ist, das Terminal nach einem Passwort fragt, über etwas, das Sie zu tippen begonnen haben, oder während ein KI-Programm das Terminal benutzt.
+
+Ein Ordner, dessen Namen die Shell als etwas anderes lesen würde, wird nie getippt: Wechseln Sie dann selbst. Auf einem Server, dessen Shell Shellglow nicht immer kennt, werden deshalb einige Zeichen (etwa ein Backslash oder `!`) abgelehnt. Shells von Windows-Servern werden nicht unterstützt.
+
 Übertragungen erscheinen unten im Bereich. Gibt es keine Dateien anzuzeigen, sagt der Bereich, warum: **Keine Dateien anzuzeigen**, wenn der Tab weder eine SSH-Verbindung noch eine Shell auf diesem Computer ist (WSL hat eigene Dateien), mit **Host auswählen** und **Dateien dieses Computers**; **Verbinde…**, während das Terminal sich verbindet; und **Nicht verbunden**, sobald seine Verbindung beendet ist, mit **Erneut verbinden** für einen gespeicherten Host. Die Dateien erscheinen von selbst, sobald das Terminal verbunden ist, auch nach einer erneuten Verbindung, und der Bereich zeigt nie Dateien einer beendeten Verbindung.
 
-@index: Dateibereich; Dateien neben dem Terminal; Dem Terminalordner folgen; herunterladen; hochladen; Drag and Drop; ziehen und ablegen
+@index: Dateibereich; Dateien neben dem Terminal; Dem Terminalordner folgen; Terminal in diesen Ordner wechseln; cd; herunterladen; hochladen; Drag and Drop; ziehen und ablegen
 
 ## Erneut verbinden {#terminal-reconnect}
 

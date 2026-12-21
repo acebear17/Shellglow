@@ -13,6 +13,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 mod autonomy;
+mod cd_here;
 mod desktops;
 mod dock;
 mod documents;

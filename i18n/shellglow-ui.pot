@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Shellglow VERSION\n"
-"POT-Creation-Date: 2026-12-21 08:53+0000\n"
+"POT-Creation-Date: 2026-12-21 20:13+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1549,7 +1549,7 @@ msgctxt "Words"
 msgid "{} has {} now. It will be left with none."
 msgstr ""
 
-#: ui\api.slint:1137 ui\api.slint:1601
+#: ui\api.slint:1137 ui\api.slint:1616
 msgctxt "Words"
 msgid "Replace"
 msgstr ""
@@ -3037,7 +3037,7 @@ msgctxt "Words"
 msgid "there is no way to it from this network"
 msgstr ""
 
-#: ui\api.slint:1414 ui\api.slint:1833
+#: ui\api.slint:1414 ui\api.slint:1848
 msgctxt "Words"
 msgid "Connecting…"
 msgstr ""
@@ -3461,7 +3461,7 @@ msgid ""
 "it again."
 msgstr ""
 
-#: ui\api.slint:1498 ui\api.slint:1618 ui\api.slint:1765
+#: ui\api.slint:1498 ui\api.slint:1633 ui\api.slint:1780
 msgctxt "Words"
 msgid "None"
 msgstr ""
@@ -3851,47 +3851,121 @@ msgctxt "Words"
 msgid "Open"
 msgstr ""
 
-#: ui\api.slint:1573
-msgctxt "Words"
-msgid "OK"
-msgstr ""
-
 #: ui\api.slint:1574
 msgctxt "Words"
-msgid "Close this tab?"
+msgid "Change Directory Here"
 msgstr ""
 
 #: ui\api.slint:1575
 msgctxt "Words"
-msgid "Something is still connected in it."
+msgid "The terminal isn't connected."
 msgstr ""
 
 #: ui\api.slint:1576
 msgctxt "Words"
-msgid "Close"
+msgid "{} isn't a folder."
+msgstr ""
+
+#: ui\api.slint:1577
+msgctxt "Words"
+msgid "Shellglow can't change folders in the shells of Windows servers."
 msgstr ""
 
 #: ui\api.slint:1578
 msgctxt "Words"
-msgid "Untitled"
+msgid ""
+"The name {} can't be typed safely into this shell. Change to it there "
+"yourself."
 msgstr ""
 
 #: ui\api.slint:1579
 msgctxt "Words"
-msgid "New document"
+msgid "This terminal can't change to {}."
 msgstr ""
 
 #: ui\api.slint:1580
 msgctxt "Words"
-msgid "Open a file to edit"
+msgid ""
+"Something is typed on the terminal's line. Send it or clear it, then try "
+"again."
 msgstr ""
 
 #: ui\api.slint:1581
 msgctxt "Words"
-msgid "{} is still being read or saved. Try again in a moment."
+msgid "A command is still running in the terminal."
 msgstr ""
 
 #: ui\api.slint:1582
+msgctxt "Words"
+msgid "A full-screen program is open in the terminal."
+msgstr ""
+
+#: ui\api.slint:1583
+msgctxt "Words"
+msgid "The terminal is asking for a password."
+msgstr ""
+
+#: ui\api.slint:1584
+msgctxt "Words"
+msgid "Shellglow can't tell whether the terminal is waiting for a command."
+msgstr ""
+
+#: ui\api.slint:1585
+msgctxt "Words"
+msgid "This terminal only shows. Nothing can be typed there."
+msgstr ""
+
+#: ui\api.slint:1586
+msgctxt "Words"
+msgid "Type it"
+msgstr ""
+
+#: ui\api.slint:1587
+msgctxt "Words"
+msgid "Copy command"
+msgstr ""
+
+#: ui\api.slint:1588
+msgctxt "Words"
+msgid "OK"
+msgstr ""
+
+#: ui\api.slint:1589
+msgctxt "Words"
+msgid "Close this tab?"
+msgstr ""
+
+#: ui\api.slint:1590
+msgctxt "Words"
+msgid "Something is still connected in it."
+msgstr ""
+
+#: ui\api.slint:1591
+msgctxt "Words"
+msgid "Close"
+msgstr ""
+
+#: ui\api.slint:1593
+msgctxt "Words"
+msgid "Untitled"
+msgstr ""
+
+#: ui\api.slint:1594
+msgctxt "Words"
+msgid "New document"
+msgstr ""
+
+#: ui\api.slint:1595
+msgctxt "Words"
+msgid "Open a file to edit"
+msgstr ""
+
+#: ui\api.slint:1596
+msgctxt "Words"
+msgid "{} is still being read or saved. Try again in a moment."
+msgstr ""
+
+#: ui\api.slint:1597
 msgctxt "Words"
 msgid ""
 "{n} document has changes that aren't saved. Unlock to save them, or select "
@@ -3902,589 +3976,589 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: ui\api.slint:1583
+#: ui\api.slint:1598
 msgctxt "Words"
 msgid "{} couldn't be opened."
 msgstr ""
 
-#: ui\api.slint:1584
+#: ui\api.slint:1599
 msgctxt "Words"
 msgid ""
 "{} is open in another tab. Save under another name, or close that tab first."
 msgstr ""
 
-#: ui\api.slint:1585
+#: ui\api.slint:1600
 msgctxt "Words"
 msgid "{} as saved"
 msgstr ""
 
-#: ui\api.slint:1586
+#: ui\api.slint:1601
 msgctxt "Words"
 msgid "{} with your changes"
 msgstr ""
 
-#: ui\api.slint:1587
+#: ui\api.slint:1602
 msgctxt "Words"
 msgid "{} isn't text, so it can't be compared here."
 msgstr ""
 
-#: ui\api.slint:1588
+#: ui\api.slint:1603
 msgctxt "Words"
 msgid "{} is too large to compare here."
 msgstr ""
 
-#: ui\api.slint:1589
+#: ui\api.slint:1604
 msgctxt "Words"
 msgid "{} couldn't be read. {}"
 msgstr ""
 
-#: ui\api.slint:1590
+#: ui\api.slint:1605
 msgctxt "Words"
 msgid "Choose two different files to compare."
 msgstr ""
 
-#: ui\api.slint:1591
+#: ui\api.slint:1606
 msgctxt "Words"
 msgid "{} is chosen. Now choose Compare with on the other file."
 msgstr ""
 
-#: ui\api.slint:1592
+#: ui\api.slint:1607
 msgctxt "Words"
 msgid "Save the changes to {}?"
 msgstr ""
 
-#: ui\api.slint:1593
+#: ui\api.slint:1608
 msgctxt "Words"
 msgid "Save the changes to {n} document?"
 msgid_plural "Save the changes to {n} documents?"
 msgstr[0] ""
 msgstr[1] ""
 
-#: ui\api.slint:1594
+#: ui\api.slint:1609
 msgctxt "Words"
 msgid "Changes you don't save are lost."
 msgstr ""
 
-#: ui\api.slint:1595
+#: ui\api.slint:1610
 msgctxt "Words"
 msgid "Don't save"
 msgstr ""
 
-#: ui\api.slint:1596
+#: ui\api.slint:1611
 msgctxt "Words"
 msgid "Save all"
 msgstr ""
 
-#: ui\api.slint:1597
+#: ui\api.slint:1612
 msgctxt "Words"
 msgid "Save"
 msgstr ""
 
-#: ui\api.slint:1598
+#: ui\api.slint:1613
 msgctxt "Words"
 msgid "Save as"
 msgstr ""
 
-#: ui\api.slint:1599
+#: ui\api.slint:1614
 msgctxt "Words"
 msgid "Read again"
 msgstr ""
 
-#: ui\api.slint:1600 ui\api.slint:1684
+#: ui\api.slint:1615 ui\api.slint:1699
 msgctxt "Words"
 msgid "Find"
 msgstr ""
 
-#: ui\api.slint:1602
+#: ui\api.slint:1617
 msgctxt "Words"
 msgid "Go to line"
 msgstr ""
 
-#: ui\api.slint:1603
+#: ui\api.slint:1618
 msgctxt "Words"
 msgid "Compare with what is saved"
 msgstr ""
 
-#: ui\api.slint:1604 ui\api.slint:1605
+#: ui\api.slint:1619 ui\api.slint:1620
 msgctxt "Words"
 msgid "View as bytes"
 msgstr ""
 
-#: ui\api.slint:1606
+#: ui\api.slint:1621
 msgctxt "Words"
 msgid "View as text"
 msgstr ""
 
-#: ui\api.slint:1607 ui\api.slint:1611
+#: ui\api.slint:1622 ui\api.slint:1626
 msgctxt "Words"
 msgid "Open in another program"
 msgstr ""
 
-#: ui\api.slint:1608
+#: ui\api.slint:1623
 msgctxt "Words"
 msgid "Compare side by side"
 msgstr ""
 
-#: ui\api.slint:1609
+#: ui\api.slint:1624
 msgctxt "Words"
 msgid "Choose for comparing"
 msgstr ""
 
-#: ui\api.slint:1610
+#: ui\api.slint:1625
 msgctxt "Words"
 msgid "Compare with"
 msgstr ""
 
-#: ui\api.slint:1612
+#: ui\api.slint:1627
 msgctxt "Words"
 msgid "Next change"
 msgstr ""
 
-#: ui\api.slint:1613
+#: ui\api.slint:1628
 msgctxt "Words"
 msgid "Previous change"
 msgstr ""
 
-#: ui\api.slint:1614
+#: ui\api.slint:1629
 msgctxt "Words"
 msgid "Swap sides"
 msgstr ""
 
-#: ui\api.slint:1615
+#: ui\api.slint:1630
 msgctxt "Words"
 msgid "Read both files again"
 msgstr ""
 
-#: ui\api.slint:1616
+#: ui\api.slint:1631
 msgctxt "Words"
 msgid "This computer"
 msgstr ""
 
-#: ui\api.slint:1617
+#: ui\api.slint:1632
 msgctxt "Words"
 msgid ""
 "Hosts managed by {} can't be changed. Duplicate one to make your own copy."
 msgstr ""
 
-#: ui\api.slint:1617
+#: ui\api.slint:1632
 msgctxt "Words"
 msgid ""
 "Hosts managed by your organisation can't be changed. Duplicate one to make "
 "your own copy."
 msgstr ""
 
-#: ui\api.slint:1619
+#: ui\api.slint:1634
 msgctxt "Words"
 msgid "{}: {}"
 msgstr ""
 
-#: ui\api.slint:1620
+#: ui\api.slint:1635
 msgctxt "Words"
 msgid "Keep the host's name"
 msgstr ""
 
-#: ui\api.slint:1621
+#: ui\api.slint:1636
 msgctxt "Words"
 msgid "The server may change it"
 msgstr ""
 
-#: ui\api.slint:1622
+#: ui\api.slint:1637
 msgctxt "Words"
 msgid "Your home folder"
 msgstr ""
 
-#: ui\api.slint:1623
+#: ui\api.slint:1638
 msgctxt "Words"
 msgid "Use a number from {} to {}"
 msgstr ""
 
-#: ui\api.slint:1624
+#: ui\api.slint:1639
 msgctxt "Words"
 msgid "Write the whole path, starting with /"
 msgstr ""
 
-#: ui\api.slint:1625
+#: ui\api.slint:1640
 msgctxt "Words"
 msgid "Default"
 msgstr ""
 
-#: ui\api.slint:1628
+#: ui\api.slint:1643
 msgctxt "Words"
 msgid "Recommended by {}"
 msgstr ""
 
-#: ui\api.slint:1628
+#: ui\api.slint:1643
 msgctxt "Words"
 msgid "Recommended by your organisation"
 msgstr ""
 
-#: ui\api.slint:1629
+#: ui\api.slint:1644
 msgctxt "Words"
 msgid "{} recommends: {}"
 msgstr ""
 
-#: ui\api.slint:1629
+#: ui\api.slint:1644
 msgctxt "Words"
 msgid "Your organisation recommends: {}"
 msgstr ""
 
-#: ui\api.slint:1630
+#: ui\api.slint:1645
 msgctxt "Words"
 msgid "On now: your system's settings ask for it."
 msgstr ""
 
-#: ui\api.slint:1631
+#: ui\api.slint:1646
 msgctxt "Words"
 msgid "On"
 msgstr ""
 
-#: ui\api.slint:1632
+#: ui\api.slint:1647
 msgctxt "Words"
 msgid "Off"
 msgstr ""
 
-#: ui\api.slint:1633
+#: ui\api.slint:1648
 msgctxt "Words"
 msgid "A notice from your organisation"
 msgstr ""
 
-#: ui\api.slint:1634
+#: ui\api.slint:1649
 msgctxt "Words"
 msgid "Accept"
 msgstr ""
 
-#: ui\api.slint:1636
+#: ui\api.slint:1651
 msgctxt "Words"
 msgid "Managed for this computer"
 msgstr ""
 
-#: ui\api.slint:1637
+#: ui\api.slint:1652
 msgctxt "Words"
 msgid "Managed for you"
 msgstr ""
 
-#: ui\api.slint:1638
+#: ui\api.slint:1653
 msgctxt "Words"
 msgid "Recommended for this computer"
 msgstr ""
 
-#: ui\api.slint:1639
+#: ui\api.slint:1654
 msgctxt "Words"
 msgid "Recommended for you"
 msgstr ""
 
-#: ui\api.slint:1640
+#: ui\api.slint:1655
 msgctxt "Words"
 msgid "In effect"
 msgstr ""
 
-#: ui\api.slint:1641
+#: ui\api.slint:1656
 msgctxt "Words"
 msgid "Not in effect: a stronger policy ({}) decides it"
 msgstr ""
 
-#: ui\api.slint:1642
+#: ui\api.slint:1657
 msgctxt "Words"
 msgid "Not in effect: you chose another value"
 msgstr ""
 
-#: ui\api.slint:1643
+#: ui\api.slint:1658
 msgctxt "Words"
 msgid "Ignored: {}"
 msgstr ""
 
-#: ui\api.slint:1644
+#: ui\api.slint:1659
 msgctxt "Words"
 msgid "This is needed"
 msgstr ""
 
-#: ui\api.slint:1645
+#: ui\api.slint:1660
 msgctxt "Words"
 msgid "That isn't an address"
 msgstr ""
 
-#: ui\api.slint:1646
+#: ui\api.slint:1661
 msgctxt "Words"
 msgid "Use a number from 1 to 65535"
 msgstr ""
 
-#: ui\api.slint:1647
+#: ui\api.slint:1662
 msgctxt "Words"
 msgid "It can't have spaces"
 msgstr ""
 
-#: ui\api.slint:1648
+#: ui\api.slint:1663
 msgctxt "Words"
 msgid "Loading…"
 msgstr ""
 
-#: ui\api.slint:1649
+#: ui\api.slint:1664
 msgctxt "Words"
 msgid "Looking for hosts: {} of {} addresses"
 msgstr ""
 
-#: ui\api.slint:1650
+#: ui\api.slint:1665
 msgctxt "Words"
 msgid "Trying TCP ports: {} of {}"
 msgstr ""
 
-#: ui\api.slint:1651
+#: ui\api.slint:1666
 msgctxt "Words"
 msgid "Asking UDP ports: {} of {}"
 msgstr ""
 
-#: ui\api.slint:1652
+#: ui\api.slint:1667
 msgctxt "Words"
 msgid "Reading what open ports say: {} of {}"
 msgstr ""
 
-#: ui\api.slint:1653
+#: ui\api.slint:1668
 msgctxt "Words"
 msgid "CPU {}%"
 msgstr ""
 
-#: ui\api.slint:1654
+#: ui\api.slint:1669
 msgctxt "Words"
 msgid "RAM {} of {}"
 msgstr ""
 
-#: ui\api.slint:1655
+#: ui\api.slint:1670
 msgctxt "Words"
 msgid "In {}/s, out {}/s"
 msgstr ""
 
-#: ui\api.slint:1656
+#: ui\api.slint:1671
 msgctxt "Words"
 msgid "{} {}%"
 msgstr ""
 
-#: ui\api.slint:1657
+#: ui\api.slint:1672
 msgctxt "Words"
 msgid "Up {}"
 msgstr ""
 
-#: ui\api.slint:1658
+#: ui\api.slint:1673
 msgctxt "Words"
 msgid "{} signed in"
 msgstr ""
 
-#: ui\api.slint:1659
+#: ui\api.slint:1674
 msgctxt "Words"
 msgid "Give it a name."
 msgstr ""
 
-#: ui\api.slint:1660
+#: ui\api.slint:1675
 msgctxt "Words"
 msgid "Another macro has this name."
 msgstr ""
 
-#: ui\api.slint:1661
+#: ui\api.slint:1676
 msgctxt "Words"
 msgid "Write what to type, or remove this step."
 msgstr ""
 
-#: ui\api.slint:1662
+#: ui\api.slint:1677
 msgctxt "Words"
 msgid "Write the text to wait for, or remove this step."
 msgstr ""
 
-#: ui\api.slint:1663
+#: ui\api.slint:1678
 msgctxt "Words"
 msgid "Write a number of seconds, such as 2 or 0.5."
 msgstr ""
 
-#: ui\api.slint:1664
+#: ui\api.slint:1679
 msgctxt "Words"
 msgid "Choose a macro."
 msgstr ""
 
-#: ui\api.slint:1665
+#: ui\api.slint:1680
 msgctxt "Words"
 msgid ""
 "This would play the macro again from inside itself. Choose another macro."
 msgstr ""
 
-#: ui\api.slint:1666
+#: ui\api.slint:1681
 msgctxt "Words"
 msgid "Add at least one step."
 msgstr ""
 
-#: ui\api.slint:1667
+#: ui\api.slint:1682
 msgctxt "Words"
 msgid "Step {}: {}"
 msgstr ""
 
-#: ui\api.slint:1668
+#: ui\api.slint:1683
 msgctxt "Words"
 msgid "A macro that was removed"
 msgstr ""
 
-#: ui\api.slint:1669
+#: ui\api.slint:1684
 msgctxt "Words"
 msgid "Macro saved as {}"
 msgstr ""
 
-#: ui\api.slint:1670
+#: ui\api.slint:1685
 msgctxt "Words"
 msgid "Recording this session"
 msgstr ""
 
-#: ui\api.slint:1671
+#: ui\api.slint:1686
 msgctxt "Words"
 msgid "Recording stopped"
 msgstr ""
 
-#: ui\api.slint:1672
+#: ui\api.slint:1687
 msgctxt "Words"
 msgid "Listening on port {}"
 msgstr ""
 
-#: ui\api.slint:1673
+#: ui\api.slint:1688
 msgctxt "Words"
 msgid "Key added to {}"
 msgstr ""
 
-#: ui\api.slint:1674
+#: ui\api.slint:1689
 msgctxt "Words"
 msgid "Nothing"
 msgstr ""
 
-#: ui\api.slint:1675
+#: ui\api.slint:1690
 msgctxt "Words"
 msgid "Look only"
 msgstr ""
 
-#: ui\api.slint:1676
+#: ui\api.slint:1691
 msgctxt "Words"
 msgid "Ask me each time"
 msgstr ""
 
-#: ui\api.slint:1677
+#: ui\api.slint:1692
 msgctxt "Words"
 msgid "Ask once per session"
 msgstr ""
 
-#: ui\api.slint:1678
+#: ui\api.slint:1693
 msgctxt "Words"
 msgid "Allow"
 msgstr ""
 
-#: ui\api.slint:1679
+#: ui\api.slint:1694
 msgctxt "Words"
 msgid "AI programs can connect. You stay in control."
 msgstr ""
 
-#: ui\api.slint:1680
+#: ui\api.slint:1695
 msgctxt "Words"
 msgid "Off. No AI program can see or do anything."
 msgstr ""
 
-#: ui\api.slint:1681
+#: ui\api.slint:1696
 msgctxt "Words"
 msgid "That isn't the PIN."
 msgstr ""
 
-#: ui\api.slint:1682
+#: ui\api.slint:1697
 msgctxt "Words"
 msgid "Copy"
 msgstr ""
 
-#: ui\api.slint:1683
+#: ui\api.slint:1698
 msgctxt "Words"
 msgid "Select all"
 msgstr ""
 
-#: ui\api.slint:1685
+#: ui\api.slint:1700
 msgctxt "Words"
 msgid "Clear scrollback"
 msgstr ""
 
-#: ui\api.slint:1686
+#: ui\api.slint:1701
 msgctxt "Words"
 msgid "Save text to a file"
 msgstr ""
 
-#: ui\api.slint:1687
+#: ui\api.slint:1702
 msgctxt "Words"
 msgid "Read only"
 msgstr ""
 
-#: ui\api.slint:1688
+#: ui\api.slint:1703
 msgctxt "Words"
 msgid "Highlighting…"
 msgstr ""
 
-#: ui\api.slint:1689
+#: ui\api.slint:1704
 msgctxt "Words"
 msgid "Split right"
 msgstr ""
 
-#: ui\api.slint:1690
+#: ui\api.slint:1705
 msgctxt "Words"
 msgid "Split down"
 msgstr ""
 
-#: ui\api.slint:1691
+#: ui\api.slint:1706
 msgctxt "Words"
 msgid "Files on this host"
 msgstr ""
 
-#: ui\api.slint:1692
+#: ui\api.slint:1707
 msgctxt "Words"
 msgid "Reset terminal"
 msgstr ""
 
-#: ui\api.slint:1693
+#: ui\api.slint:1708
 msgctxt "Words"
 msgid "Connect"
 msgstr ""
 
-#: ui\api.slint:1694
+#: ui\api.slint:1709
 msgctxt "Words"
 msgid "Edit"
 msgstr ""
 
-#: ui\api.slint:1695
+#: ui\api.slint:1710
 msgctxt "Words"
 msgid "Duplicate"
 msgstr ""
 
-#: ui\api.slint:1696
+#: ui\api.slint:1711
 msgctxt "Words"
 msgid "Favourite"
 msgstr ""
 
-#: ui\api.slint:1697
+#: ui\api.slint:1712
 msgctxt "Words"
 msgid "Copy link"
 msgstr ""
 
-#: ui\api.slint:1698
+#: ui\api.slint:1713
 msgctxt "Words"
 msgid "New host"
 msgstr ""
 
-#: ui\api.slint:1699
+#: ui\api.slint:1714
 msgctxt "Words"
 msgid "New tab"
 msgstr ""
 
-#: ui\api.slint:1700
+#: ui\api.slint:1715
 msgctxt "Words"
 msgid "Open in its own window"
 msgstr ""
 
-#: ui\api.slint:1701
+#: ui\api.slint:1716
 msgctxt "Words"
 msgid "Choose when it starts"
 msgstr ""
 
-#: ui\api.slint:1702
+#: ui\api.slint:1717
 msgctxt "Words"
 msgid "No serial port was found. Plug the device in and try again."
 msgstr ""
 
-#: ui\api.slint:1703
+#: ui\api.slint:1718
 msgctxt "Words"
 msgid ""
 "That file doesn't hold a private key. Choose passbolt-recovery-kit.asc "
@@ -4492,102 +4566,102 @@ msgid ""
 "from your profile's keys), not the account kit."
 msgstr ""
 
-#: ui\api.slint:1704
+#: ui\api.slint:1719
 msgctxt "Words"
 msgid ""
 "Give an address starting with https://, your private key file (passbolt-"
 "recovery-kit.asc or passbolt_private.asc) and the passphrase of that key."
 msgstr ""
 
-#: ui\api.slint:1705
+#: ui\api.slint:1720
 msgctxt "Words"
 msgid ""
 "Give both parts of your API key and your master password. A server of your "
 "own needs an address starting with https://."
 msgstr ""
 
-#: ui\api.slint:1706
+#: ui\api.slint:1721
 msgctxt "Words"
 msgid "Password managers"
 msgstr ""
 
-#: ui\api.slint:1707
+#: ui\api.slint:1722
 msgctxt "Words"
 msgid "Every AI program"
 msgstr ""
 
-#: ui\api.slint:1708
+#: ui\api.slint:1723
 msgctxt "Words"
 msgid "a program connected before keys"
 msgstr ""
 
-#: ui\api.slint:1709
+#: ui\api.slint:1724
 msgctxt "Words"
 msgid "{} · only {}"
 msgstr ""
 
-#: ui\api.slint:1710
+#: ui\api.slint:1725
 msgctxt "Words"
 msgid "On {} · {}"
 msgstr ""
 
-#: ui\api.slint:1711
+#: ui\api.slint:1726
 msgctxt "Words"
 msgid "Allowed for good. You can take it back on the AI access page."
 msgstr ""
 
-#: ui\api.slint:1712
+#: ui\api.slint:1727
 msgctxt "Words"
 msgid "Assistants on the web"
 msgstr ""
 
-#: ui\api.slint:1713
+#: ui\api.slint:1728
 msgctxt "Words"
 msgid ""
 "Listening on this computer only. Open a tunnel so assistants in a web "
 "browser can reach it. Programs on this computer don't need this."
 msgstr ""
 
-#: ui\api.slint:1714
+#: ui\api.slint:1729
 msgctxt "Words"
 msgid ""
 "Listening on this computer at port {}. Point your own tunnel at it, then use "
 "your tunnel's address with the path Copy address gives (from /mcp/ on)."
 msgstr ""
 
-#: ui\api.slint:1715
+#: ui\api.slint:1730
 msgctxt "Words"
 msgid ""
 "Reachable at {}. Add it as a connector in your web assistant. It changes "
 "each time this is turned on."
 msgstr ""
 
-#: ui\api.slint:1716
+#: ui\api.slint:1731
 msgctxt "Words"
 msgid "Opening a tunnel…"
 msgstr ""
 
-#: ui\api.slint:1717
+#: ui\api.slint:1732
 msgctxt "Words"
 msgid "Your organisation doesn't allow assistants on the web."
 msgstr ""
 
-#: ui\api.slint:1718
+#: ui\api.slint:1733
 msgctxt "Words"
 msgid "cloudflared couldn't open a tunnel: {}"
 msgstr ""
 
-#: ui\api.slint:1719
+#: ui\api.slint:1734
 msgctxt "Words"
 msgid "Port {} is in use. Choose another in Settings, AI access."
 msgstr ""
 
-#: ui\api.slint:1720
+#: ui\api.slint:1735
 msgctxt "Words"
 msgid "{} asks for your permission"
 msgstr ""
 
-#: ui\api.slint:1721
+#: ui\api.slint:1736
 msgctxt "Words"
 msgid ""
 "Choose a PIN of at least {} characters to unlock Shellglow instead of the "
@@ -4596,32 +4670,32 @@ msgid ""
 "there, the first time Shellglow opens."
 msgstr ""
 
-#: ui\api.slint:1722
+#: ui\api.slint:1737
 msgctxt "Words"
 msgid "Copied. It leaves the clipboard in a minute."
 msgstr ""
 
-#: ui\api.slint:1723
+#: ui\api.slint:1738
 msgctxt "Words"
 msgid "An AI program"
 msgstr ""
 
-#: ui\api.slint:1724
+#: ui\api.slint:1739
 msgctxt "Words"
 msgid "{} is asking permission to do something. Open Shellglow to answer."
 msgstr ""
 
-#: ui\api.slint:1725
+#: ui\api.slint:1740
 msgctxt "Words"
 msgid "{} is asking permission to do something on {}. Open Shellglow to answer."
 msgstr ""
 
-#: ui\api.slint:1726
+#: ui\api.slint:1741
 msgctxt "Words"
 msgid "Open Shellglow"
 msgstr ""
 
-#: ui\api.slint:1727
+#: ui\api.slint:1742
 msgctxt "Words"
 msgid ""
 "While a server runs, the firewall lets other computers reach its port, and "
@@ -4629,111 +4703,111 @@ msgid ""
 "an administrator's yes each time."
 msgstr ""
 
-#: ui\api.slint:1728
+#: ui\api.slint:1743
 msgctxt "Words"
 msgid ""
 "No firewall is on here, so other computers can reach running servers without "
 "any change."
 msgstr ""
 
-#: ui\api.slint:1729
+#: ui\api.slint:1744
 msgctxt "Words"
 msgid ""
 "A firewall here may keep other computers out, and Shellglow can't change it "
 "safely. Let each server's port in while you need it."
 msgstr ""
 
-#: ui\api.slint:1730
+#: ui\api.slint:1745
 msgctxt "Words"
 msgid ""
 "This network is set as Public, where Windows keeps other computers out. If "
 "you trust it, make it Private in Windows Settings, Network."
 msgstr ""
 
-#: ui\api.slint:1731
+#: ui\api.slint:1746
 msgctxt "Words"
 msgid ""
 "Your organisation's firewall settings may keep other computers out of these "
 "servers."
 msgstr ""
 
-#: ui\api.slint:1732
+#: ui\api.slint:1747
 msgctxt "Words"
 msgid "Checking the firewall…"
 msgstr ""
 
-#: ui\api.slint:1733
+#: ui\api.slint:1748
 msgctxt "Words"
 msgid ""
 "Opening {} in the firewall: your computer asks for an administrator's yes."
 msgstr ""
 
-#: ui\api.slint:1734
+#: ui\api.slint:1749
 msgctxt "Words"
 msgid ""
 "The firewall wasn't changed (the administrator's question was answered No), "
 "so {} didn't start."
 msgstr ""
 
-#: ui\api.slint:1735
+#: ui\api.slint:1750
 msgctxt "Words"
 msgid ""
 "This computer doesn't let Shellglow change its firewall (no one could be "
 "asked, or it isn't allowed), so {} didn't start."
 msgstr ""
 
-#: ui\api.slint:1736
+#: ui\api.slint:1751
 msgctxt "Words"
 msgid "The firewall couldn't be changed, so {} didn't start."
 msgstr ""
 
-#: ui\api.slint:1737
+#: ui\api.slint:1752
 msgctxt "Words"
 msgid ""
 "A server's port is still open in the firewall: closing it was refused or "
 "failed. Shellglow tries again when it next starts."
 msgstr ""
 
-#: ui\api.slint:1738
+#: ui\api.slint:1753
 msgctxt "Words"
 msgid "Closing the server ports Shellglow left open in the firewall last time…"
 msgstr ""
 
-#: ui\api.slint:1739
+#: ui\api.slint:1754
 msgctxt "Words"
 msgid "The older rule is gone. Only running servers' ports are let in now."
 msgstr ""
 
-#: ui\api.slint:1740
+#: ui\api.slint:1755
 msgctxt "Words"
 msgid "Windows Firewall wasn't changed."
 msgstr ""
 
-#: ui\api.slint:1741
+#: ui\api.slint:1756
 msgctxt "Words"
 msgid ""
 "Other computers can reach it ({}). Its port is open in the firewall only "
 "while it runs."
 msgstr ""
 
-#: ui\api.slint:1742
+#: ui\api.slint:1757
 msgctxt "Words"
 msgid "Other computers can reach it: no firewall is on."
 msgstr ""
 
-#: ui\api.slint:1743
+#: ui\api.slint:1758
 msgctxt "Words"
 msgid ""
 "A firewall here may keep other computers out. Let {} in while this server "
 "runs."
 msgstr ""
 
-#: ui\api.slint:1744
+#: ui\api.slint:1759
 msgctxt "Words"
 msgid "Other computers can't reach it: its port isn't open in the firewall."
 msgstr ""
 
-#: ui\api.slint:1745
+#: ui\api.slint:1760
 msgctxt "Words"
 msgid ""
 "Blocked by a firewall rule you already have for {}. Some or all other "
@@ -4741,34 +4815,34 @@ msgid ""
 "your firewall if they should reach this server."
 msgstr ""
 
-#: ui\api.slint:1746
+#: ui\api.slint:1761
 msgctxt "Words"
 msgid "Only this computer can reach it."
 msgstr ""
 
-#: ui\api.slint:1747
+#: ui\api.slint:1762
 msgctxt "Words"
 msgid ""
 "Only this computer can reach it: it started before other computers could "
 "connect. Stop it and start it again."
 msgstr ""
 
-#: ui\api.slint:1748
+#: ui\api.slint:1763
 msgctxt "Words"
 msgid "Ready"
 msgstr ""
 
-#: ui\api.slint:1749
+#: ui\api.slint:1764
 msgctxt "Words"
 msgid "Ready. Its logins are offered when you connect to a host they are for."
 msgstr ""
 
-#: ui\api.slint:1750
+#: ui\api.slint:1765
 msgctxt "Words"
 msgid "Ready. It can't list its logins: give a host its reference (pass://…)."
 msgstr ""
 
-#: ui\api.slint:1751
+#: ui\api.slint:1766
 msgctxt "Words"
 msgid ""
 "Shellglow can sign in to your hosts with logins kept in your password "
@@ -4776,393 +4850,393 @@ msgid ""
 "linked to one. Passwords are read only when needed and never shown."
 msgstr ""
 
-#: ui\api.slint:1752
+#: ui\api.slint:1767
 msgctxt "Words"
 msgid ""
 "AI Assist was turned off: your organisation no longer allows the AI app or "
 "model chosen."
 msgstr ""
 
-#: ui\api.slint:1753
+#: ui\api.slint:1768
 msgctxt "Words"
 msgid "AI Assist is turned off by your organisation"
 msgstr ""
 
-#: ui\api.slint:1754
+#: ui\api.slint:1769
 msgctxt "Words"
 msgid ""
 "Your organisation doesn't allow the AI app or model chosen. Choose another "
 "in Settings › AI Assist"
 msgstr ""
 
-#: ui\api.slint:1755
+#: ui\api.slint:1770
 msgctxt "Words"
 msgid "AI use was stopped. Turn AI access on again to use AI Assist"
 msgstr ""
 
-#: ui\api.slint:1756
+#: ui\api.slint:1771
 msgctxt "Words"
 msgid "AI Assist can't start"
 msgstr ""
 
-#: ui\api.slint:1757
+#: ui\api.slint:1772
 msgctxt "Words"
 msgid "Choose an AI app"
 msgstr ""
 
-#: ui\api.slint:1758
+#: ui\api.slint:1773
 msgctxt "Words"
 msgid "Pick one in Settings › AI Assist."
 msgstr ""
 
-#: ui\api.slint:1759
+#: ui\api.slint:1774
 msgctxt "Words"
 msgid "Start Ollama on this computer, then try again."
 msgstr ""
 
-#: ui\api.slint:1760
+#: ui\api.slint:1775
 msgctxt "Words"
 msgid ""
 "Install {} on this computer, or pick another app in Settings › AI Assist."
 msgstr ""
 
-#: ui\api.slint:1761
+#: ui\api.slint:1776
 msgctxt "Words"
 msgid "Sign in to {0}: run {1} in a terminal."
 msgstr ""
 
-#: ui\api.slint:1762
+#: ui\api.slint:1777
 msgctxt "Words"
 msgid "In Settings › AI Assist, choose a model for {}."
 msgstr ""
 
-#: ui\api.slint:1763
+#: ui\api.slint:1778
 msgctxt "Words"
 msgid "Open AI Assist settings"
 msgstr ""
 
-#: ui\api.slint:1764
+#: ui\api.slint:1779
 msgctxt "Words"
 msgid "AI app"
 msgstr ""
 
-#: ui\api.slint:1766
+#: ui\api.slint:1781
 msgctxt "Words"
 msgid "Claude Code"
 msgstr ""
 
-#: ui\api.slint:1767
+#: ui\api.slint:1782
 msgctxt "Words"
 msgid "Codex"
 msgstr ""
 
-#: ui\api.slint:1768
+#: ui\api.slint:1783
 msgctxt "Words"
 msgid "Gemini CLI"
 msgstr ""
 
-#: ui\api.slint:1769
+#: ui\api.slint:1784
 msgctxt "Words"
 msgid "Ollama on this computer"
 msgstr ""
 
-#: ui\api.slint:1770
+#: ui\api.slint:1785
 msgctxt "Words"
 msgid "Ollama cloud models"
 msgstr ""
 
-#: ui\api.slint:1771
+#: ui\api.slint:1786
 msgctxt "Words"
 msgid ""
 "The AI app that AI Assist asks. It runs as you, signed in with your own "
 "account. Shellglow never installs or signs in to it for you."
 msgstr ""
 
-#: ui\api.slint:1772
+#: ui\api.slint:1787
 msgctxt "Words"
 msgid "Ollama isn't running on this computer. Start it, then press Check again."
 msgstr ""
 
-#: ui\api.slint:1773
+#: ui\api.slint:1788
 msgctxt "Words"
 msgid ""
 "{} wasn't found on this computer. Install it and sign in, then press Check "
 "again."
 msgstr ""
 
-#: ui\api.slint:1774
+#: ui\api.slint:1789
 msgctxt "Words"
 msgid "Found, but not signed in: run {} in a terminal, then press Check again."
 msgstr ""
 
-#: ui\api.slint:1775
+#: ui\api.slint:1790
 msgctxt "Words"
 msgid "{} is ready. {}"
 msgstr ""
 
-#: ui\api.slint:1776
+#: ui\api.slint:1791
 msgctxt "Words"
 msgid "Last request: {}"
 msgstr ""
 
-#: ui\api.slint:1777
+#: ui\api.slint:1792
 msgctxt "Words"
 msgid "Look at the AI app again"
 msgstr ""
 
-#: ui\api.slint:1778
+#: ui\api.slint:1793
 msgctxt "Words"
 msgid ""
 "Asks it again whether it is installed and signed in, and which models it has."
 msgstr ""
 
-#: ui\api.slint:1779
+#: ui\api.slint:1794
 msgctxt "Words"
 msgid "Check again"
 msgstr ""
 
-#: ui\api.slint:1780
+#: ui\api.slint:1795
 msgctxt "Words"
 msgid "The app's own choice"
 msgstr ""
 
-#: ui\api.slint:1781
+#: ui\api.slint:1796
 msgctxt "Words"
 msgid "Model"
 msgstr ""
 
-#: ui\api.slint:1782
+#: ui\api.slint:1797
 msgctxt "Words"
 msgid "The model the AI app uses."
 msgstr ""
 
-#: ui\api.slint:1783
+#: ui\api.slint:1798
 msgctxt "Words"
 msgid ""
 "Type a model name, or leave it empty for the app's own choice. Names it "
 "knows: {}"
 msgstr ""
 
-#: ui\api.slint:1784
+#: ui\api.slint:1799
 msgctxt "Words"
 msgid "Reasoning effort"
 msgstr ""
 
-#: ui\api.slint:1785
+#: ui\api.slint:1800
 msgctxt "Words"
 msgid "How hard the model thinks. Lower answers sooner."
 msgstr ""
 
-#: ui\api.slint:1786
+#: ui\api.slint:1801
 msgctxt "Words"
 msgid "Force the model to answer quickly"
 msgstr ""
 
-#: ui\api.slint:1787
+#: ui\api.slint:1802
 msgctxt "Words"
 msgid ""
 "Tells the model to answer without thinking first. Not recommended: its "
 "answers can get much worse."
 msgstr ""
 
-#: ui\api.slint:1788
+#: ui\api.slint:1803
 msgctxt "Words"
 msgid "Force the model to answer quickly?"
 msgstr ""
 
-#: ui\api.slint:1789
+#: ui\api.slint:1804
 msgctxt "Words"
 msgid ""
 "Not recommended: without thinking first, AI Assist can get much worse and "
 "may miss risky commands or suggest wrong ones."
 msgstr ""
 
-#: ui\api.slint:1790
+#: ui\api.slint:1805
 msgctxt "Words"
 msgid "Try a lower reasoning effort first, if your model has that setting."
 msgstr ""
 
-#: ui\api.slint:1791
+#: ui\api.slint:1806
 msgctxt "Words"
 msgid "I understand, turn it on"
 msgstr ""
 
-#: ui\api.slint:1792
+#: ui\api.slint:1807
 msgctxt "Words"
 msgid "Try the model"
 msgstr ""
 
-#: ui\api.slint:1793
+#: ui\api.slint:1808
 msgctxt "Words"
 msgid ""
 "Sends one short made-up line, never your terminal's text, to see that the "
 "model answers."
 msgstr ""
 
-#: ui\api.slint:1794
+#: ui\api.slint:1809
 msgctxt "Words"
 msgid "Test"
 msgstr ""
 
-#: ui\api.slint:1795
+#: ui\api.slint:1810
 msgctxt "Words"
 msgid "The model answered."
 msgstr ""
 
-#: ui\api.slint:1796
+#: ui\api.slint:1811
 msgctxt "Words"
 msgid "It didn't answer: {}"
 msgstr ""
 
-#: ui\api.slint:1797
+#: ui\api.slint:1812
 msgctxt "Words"
 msgid "Hosts AI Assist is on for"
 msgstr ""
 
-#: ui\api.slint:1798
+#: ui\api.slint:1813
 msgctxt "Words"
 msgid "Nothing typed on other hosts is ever sent."
 msgstr ""
 
-#: ui\api.slint:1799
+#: ui\api.slint:1814
 msgctxt "Words"
 msgid "Local terminal"
 msgstr ""
 
-#: ui\api.slint:1800
+#: ui\api.slint:1815
 msgctxt "Words"
 msgid "From {}: {}"
 msgstr ""
 
-#: ui\api.slint:1801
+#: ui\api.slint:1816
 msgctxt "Words"
 msgid "Type the user name first: this login doesn't say it."
 msgstr ""
 
-#: ui\api.slint:1802
+#: ui\api.slint:1817
 msgctxt "Words"
 msgid "This host now signs in with {}."
 msgstr ""
 
-#: ui\api.slint:1803
+#: ui\api.slint:1818
 msgctxt "Words"
 msgid "Signs in with {} once saved."
 msgstr ""
 
-#: ui\api.slint:1804
+#: ui\api.slint:1819
 msgctxt "Words"
 msgid "Looking in your password managers…"
 msgstr ""
 
-#: ui\api.slint:1805
+#: ui\api.slint:1820
 msgctxt "Words"
 msgid ""
 "No password manager that can list its logins is connected. Connect one in "
 "Settings."
 msgstr ""
 
-#: ui\api.slint:1806
+#: ui\api.slint:1821
 msgctxt "Words"
 msgid "No login is kept for this address. Search them all by name."
 msgstr ""
 
-#: ui\api.slint:1807
+#: ui\api.slint:1822
 msgctxt "Words"
 msgid "Logins kept for this address:"
 msgstr ""
 
-#: ui\api.slint:1808
+#: ui\api.slint:1823
 msgctxt "Words"
 msgid "No login has that name."
 msgstr ""
 
-#: ui\api.slint:1809
+#: ui\api.slint:1824
 msgctxt "Words"
 msgid "Checking…"
 msgstr ""
 
-#: ui\api.slint:1810
+#: ui\api.slint:1825
 msgctxt "Words"
 msgid "Waiting for a connection on its way to finish…"
 msgstr ""
 
-#: ui\api.slint:1811
+#: ui\api.slint:1826
 msgctxt "Words"
 msgid ""
 "Not installed: its command-line program ({}) wasn't found on this computer"
 msgstr ""
 
-#: ui\api.slint:1812
+#: ui\api.slint:1827
 msgctxt "Words"
 msgid "Installed, but not signed in. Run {} in a terminal, then come back"
 msgstr ""
 
-#: ui\api.slint:1813
+#: ui\api.slint:1828
 msgctxt "Words"
 msgid ""
 "Installed, but not signed in. Turn on “Integrate with 1Password CLI” in "
 "the 1Password app (Settings, Developer), or run op signin in a terminal"
 msgstr ""
 
-#: ui\api.slint:1814
+#: ui\api.slint:1829
 msgctxt "Words"
 msgid "Needs its command-line program ({})"
 msgstr ""
 
-#: ui\api.slint:1815
+#: ui\api.slint:1830
 msgctxt "Words"
 msgid "Not connected yet. Press Connect and give it your account"
 msgstr ""
 
-#: ui\api.slint:1816
+#: ui\api.slint:1831
 msgctxt "Words"
 msgid ""
 "This {} account asks for a second step (MFA) when signing in. Shellglow "
 "doesn't support that yet"
 msgstr ""
 
-#: ui\api.slint:1817
+#: ui\api.slint:1832
 msgctxt "Words"
 msgid "It didn't accept what you gave to sign in. Check it and try again"
 msgstr ""
 
-#: ui\api.slint:1818
+#: ui\api.slint:1833
 msgctxt "Words"
 msgid "Its server couldn't be reached. Check the address and your connection"
 msgstr ""
 
-#: ui\api.slint:1819
+#: ui\api.slint:1834
 msgctxt "Words"
 msgid ""
 "This computer doesn't trust its server's certificate. If the server uses its "
 "own, add it to the system's trusted certificates"
 msgstr ""
 
-#: ui\api.slint:1820
+#: ui\api.slint:1835
 msgctxt "Words"
 msgid ""
 "It didn't answer as expected. Check the address and what you gave, then try "
 "again"
 msgstr ""
 
-#: ui\api.slint:1821
+#: ui\api.slint:1836
 msgctxt "Words"
 msgid "{} is connected"
 msgstr ""
 
-#: ui\api.slint:1822
+#: ui\api.slint:1837
 msgctxt "Words"
 msgid "Change account"
 msgstr ""
 
-#: ui\api.slint:1823
+#: ui\api.slint:1838
 msgctxt "Words"
 msgid ""
 "Ready. Its entries whose URL is a host's address, such as ssh://10.0.0.5 or "
 "ssh://10.0.0.5:2222, are offered when you connect to that host."
 msgstr ""
 
-#: ui\api.slint:1824
+#: ui\api.slint:1839
 msgctxt "Words"
 msgid ""
 "KeePassXC isn't open, or its browser integration is off. Open KeePassXC, "
@@ -5170,286 +5244,286 @@ msgid ""
 "then press Connect"
 msgstr ""
 
-#: ui\api.slint:1825
+#: ui\api.slint:1840
 msgctxt "Words"
 msgid ""
 "Your KeePassXC database is locked. Unlock it in KeePassXC, then press Connect"
 msgstr ""
 
-#: ui\api.slint:1826
+#: ui\api.slint:1841
 msgctxt "Words"
 msgid ""
 "Not connected yet. Press Connect, then allow Shellglow in the window "
 "KeePassXC opens"
 msgstr ""
 
-#: ui\api.slint:1827
+#: ui\api.slint:1842
 msgctxt "Words"
 msgid "KeePassXC didn't allow Shellglow. Press Connect to ask again"
 msgstr ""
 
-#: ui\api.slint:1828
+#: ui\api.slint:1843
 msgctxt "Words"
 msgid "KeePassXC didn't answer as expected. Press Connect"
 msgstr ""
 
-#: ui\api.slint:1829
+#: ui\api.slint:1844
 msgctxt "Words"
 msgid ""
 "Needs the KeePassXC app, open, with Tools > Settings > Browser Integration > "
 "Enable browser integration turned on"
 msgstr ""
 
-#: ui\api.slint:1830
+#: ui\api.slint:1845
 msgctxt "Words"
 msgid "KeePassXC is locked: unlock it to see its logins"
 msgstr ""
 
-#: ui\api.slint:1831
+#: ui\api.slint:1846
 msgctxt "Words"
 msgid ""
 "Needs the 1Password app and its command-line program (op), with “Integrate "
 "with 1Password CLI” turned on in the app's settings (Developer)"
 msgstr ""
 
-#: ui\api.slint:1832
+#: ui\api.slint:1847
 msgctxt "Words"
 msgid ""
 "LastPass and Keeper can't be connected yet. Help, Password managers, says "
 "why, and what to use meanwhile."
 msgstr ""
 
-#: ui\api.slint:1834
+#: ui\api.slint:1849
 msgctxt "Words"
 msgid "Disconnecting…"
 msgstr ""
 
-#: ui\api.slint:1835
+#: ui\api.slint:1850
 msgctxt "Words"
 msgid "Taking that back…"
 msgstr ""
 
-#: ui\api.slint:1836
+#: ui\api.slint:1851
 msgctxt "Words"
 msgid "Cancelled. Nothing was changed."
 msgstr ""
 
-#: ui\api.slint:1837
+#: ui\api.slint:1852
 msgctxt "Words"
 msgid "Kept as it was"
 msgstr ""
 
-#: ui\api.slint:1838
+#: ui\api.slint:1853
 msgctxt "Words"
 msgid "Still connected, with a new key"
 msgstr ""
 
-#: ui\api.slint:1839
+#: ui\api.slint:1854
 msgctxt "Words"
 msgid "The server's identity isn't trusted: {}"
 msgstr ""
 
-#: ui\api.slint:1840
+#: ui\api.slint:1855
 msgctxt "Words"
 msgid "Settings"
 msgstr ""
 
-#: ui\api.slint:1841
+#: ui\api.slint:1856
 msgctxt "Words"
 msgid "Skipped workspace panes: {}"
 msgstr ""
 
-#: ui\api.slint:1842
+#: ui\api.slint:1857
 msgctxt "Words"
 msgid "No shell was recorded"
 msgstr ""
 
-#: ui\api.slint:1843
+#: ui\api.slint:1858
 msgctxt "Words"
 msgid "Save workspace"
 msgstr ""
 
-#: ui\api.slint:1844
+#: ui\api.slint:1859
 msgctxt "Words"
 msgid "Rename tab"
 msgstr ""
 
-#: ui\api.slint:1845
+#: ui\api.slint:1860
 msgctxt "Words"
 msgid "Tab menu"
 msgstr ""
 
-#: ui\api.slint:1846
+#: ui\api.slint:1861
 msgctxt "Words"
 msgid "Workspace name"
 msgstr ""
 
-#: ui\api.slint:1847
+#: ui\api.slint:1862
 msgctxt "Words"
 msgid "{} already has a file called {}"
 msgstr ""
 
-#: ui\api.slint:1848
+#: ui\api.slint:1863
 msgctxt "Words"
 msgid "{} already has a file called {}. This one is a folder."
 msgstr ""
 
-#: ui\api.slint:1849
+#: ui\api.slint:1864
 msgctxt "Words"
 msgid "{} already has a folder called {}. This one is a file."
 msgstr ""
 
-#: ui\api.slint:1850
+#: ui\api.slint:1865
 msgctxt "Words"
 msgid "{} changed since this copy began, so it has to start over"
 msgstr ""
 
-#: ui\api.slint:1851
+#: ui\api.slint:1866
 msgctxt "Words"
 msgid "The part of {} copied so far doesn't match, so it has to start over"
 msgstr ""
 
-#: ui\api.slint:1852
+#: ui\api.slint:1867
 msgctxt "Words"
 msgid "{} can't be continued there, so it has to start over"
 msgstr ""
 
-#: ui\api.slint:1853 ui\api.slint:1867
+#: ui\api.slint:1868 ui\api.slint:1882
 msgctxt "Words"
 msgid "Skipped"
 msgstr ""
 
-#: ui\api.slint:1854
+#: ui\api.slint:1869
 msgctxt "Words"
 msgid "{}. Trying again soon."
 msgstr ""
 
-#: ui\api.slint:1855
+#: ui\api.slint:1870
 msgctxt "Words"
 msgid "{}. Trying again in {}."
 msgstr ""
 
-#: ui\api.slint:1856
+#: ui\api.slint:1871
 msgctxt "Words"
 msgid "Waiting its turn"
 msgstr ""
 
-#: ui\api.slint:1857
+#: ui\api.slint:1872
 msgctxt "Words"
 msgid "Looking at what to copy"
 msgstr ""
 
-#: ui\api.slint:1858
+#: ui\api.slint:1873
 msgctxt "Words"
 msgid "Copying"
 msgstr ""
 
-#: ui\api.slint:1859
+#: ui\api.slint:1874
 msgctxt "Words"
 msgid "Checking the copy"
 msgstr ""
 
-#: ui\api.slint:1860
+#: ui\api.slint:1875
 msgctxt "Words"
 msgid "Putting the files in place"
 msgstr ""
 
-#: ui\api.slint:1861
+#: ui\api.slint:1876
 msgctxt "Words"
 msgid "Paused"
 msgstr ""
 
-#: ui\api.slint:1862
+#: ui\api.slint:1877
 msgctxt "Words"
 msgid "Interrupted"
 msgstr ""
 
-#: ui\api.slint:1863
+#: ui\api.slint:1878
 msgctxt "Words"
 msgid "Waiting for you to sign in"
 msgstr ""
 
-#: ui\api.slint:1864
+#: ui\api.slint:1879
 msgctxt "Words"
 msgid "Held by your organisation's policy"
 msgstr ""
 
-#: ui\api.slint:1865
+#: ui\api.slint:1880
 msgctxt "Words"
 msgid "Needs your answer"
 msgstr ""
 
-#: ui\api.slint:1866
+#: ui\api.slint:1881
 msgctxt "Words"
 msgid "Finished"
 msgstr ""
 
-#: ui\api.slint:1868 ui\api.slint:1923
+#: ui\api.slint:1883 ui\api.slint:1938
 msgctxt "Words"
 msgid "Failed"
 msgstr ""
 
-#: ui\api.slint:1869
+#: ui\api.slint:1884
 msgctxt "Words"
 msgid "Stopped before the end"
 msgstr ""
 
-#: ui\api.slint:1870
+#: ui\api.slint:1885
 msgctxt "Words"
 msgid "{} left"
 msgstr ""
 
-#: ui\api.slint:1871
+#: ui\api.slint:1886
 msgctxt "Words"
 msgid "{} of {} files"
 msgstr ""
 
-#: ui\api.slint:1872
+#: ui\api.slint:1887
 msgctxt "Words"
 msgid "Press Go on to continue from where it stopped."
 msgstr ""
 
-#: ui\api.slint:1873
+#: ui\api.slint:1888
 msgctxt "Words"
 msgid "Checked: the copy is the same (SHA-256)"
 msgstr ""
 
-#: ui\api.slint:1874
+#: ui\api.slint:1889
 msgctxt "Words"
 msgid "Size checked"
 msgstr ""
 
-#: ui\api.slint:1875
+#: ui\api.slint:1890
 msgctxt "Words"
 msgid "{} didn't match when checked"
 msgstr ""
 
-#: ui\api.slint:1876
+#: ui\api.slint:1891
 msgctxt "Words"
 msgid "{} couldn't be checked"
 msgstr ""
 
-#: ui\api.slint:1877
+#: ui\api.slint:1892
 msgctxt "Words"
 msgid "Go on anyway only if you know why the server changed."
 msgstr ""
 
-#: ui\api.slint:1878
+#: ui\api.slint:1893
 msgctxt "Words"
 msgid "This one: {}. Already there: {}."
 msgstr ""
 
-#: ui\api.slint:1879
+#: ui\api.slint:1894
 msgctxt "Words"
 msgid "a folder"
 msgstr ""
 
-#: ui\api.slint:1880
+#: ui\api.slint:1895
 msgctxt "Words"
 msgid "Copying {} failed: {}"
 msgstr ""
 
-#: ui\api.slint:1881
+#: ui\api.slint:1896
 msgctxt "Words"
 msgid ""
 "{n} transfer didn't finish before Shellglow closed. It waits on the Files "
@@ -5460,355 +5534,355 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: ui\api.slint:1882
+#: ui\api.slint:1897
 msgctxt "Words"
 msgid "Show"
 msgstr ""
 
-#: ui\api.slint:1883
+#: ui\api.slint:1898
 msgctxt "Words"
 msgid "Stop every transfer?"
 msgstr ""
 
-#: ui\api.slint:1884
+#: ui\api.slint:1899
 msgctxt "Words"
 msgid ""
 "Files that are only partly copied are removed. Files already copied stay."
 msgstr ""
 
-#: ui\api.slint:1885
+#: ui\api.slint:1900
 msgctxt "Words"
 msgid "Stop all"
 msgstr ""
 
-#: ui\api.slint:1886
+#: ui\api.slint:1901
 msgctxt "Words"
 msgid "Go on with this transfer anyway?"
 msgstr ""
 
-#: ui\api.slint:1887
+#: ui\api.slint:1902
 msgctxt "Words"
 msgid "{}. Going on copies to or from it as it is now."
 msgstr ""
 
-#: ui\api.slint:1888
+#: ui\api.slint:1903
 msgctxt "Words"
 msgid "Go on anyway"
 msgstr ""
 
-#: ui\api.slint:1889
+#: ui\api.slint:1904
 msgctxt "Words"
 msgid "Stop without removing the unfinished file?"
 msgstr ""
 
-#: ui\api.slint:1890
+#: ui\api.slint:1905
 msgctxt "Words"
 msgid ""
 "What this transfer left unfinished couldn't be removed: {}. Stopping it "
 "leaves that file where it is."
 msgstr ""
 
-#: ui\api.slint:1891
+#: ui\api.slint:1906
 msgctxt "Words"
 msgid "Stop anyway"
 msgstr ""
 
-#: ui\api.slint:1892
+#: ui\api.slint:1907
 msgctxt "Words"
 msgid "Stopped. Unfinished files removed: {}"
 msgstr ""
 
-#: ui\api.slint:1893
+#: ui\api.slint:1908
 msgctxt "Words"
 msgid "Clear the transfer history?"
 msgstr ""
 
-#: ui\api.slint:1894
+#: ui\api.slint:1909
 msgctxt "Words"
 msgid ""
 "Shellglow forgets the finished transfers it keeps: their places, paths and "
 "sizes. The files stay, and nothing going on or waiting is stopped."
 msgstr ""
 
-#: ui\api.slint:1895
+#: ui\api.slint:1910
 msgctxt "Words"
 msgid "Transfer history cleared"
 msgstr ""
 
-#: ui\api.slint:1896
+#: ui\api.slint:1911
 msgctxt "Words"
 msgid "No finished transfers are kept yet."
 msgstr ""
 
-#: ui\api.slint:1897
+#: ui\api.slint:1912
 msgctxt "Words"
 msgid ""
 "Finished transfers aren't kept: Settings > File transfer says to keep them "
 "for 0 days."
 msgstr ""
 
-#: ui\api.slint:1898
+#: ui\api.slint:1913
 msgctxt "Words"
 msgid "Transfers aren't kept on this computer, so there is no history."
 msgstr ""
 
-#: ui\api.slint:1899
+#: ui\api.slint:1914
 msgctxt "Words"
 msgid "No finished transfer matches."
 msgstr ""
 
-#: ui\api.slint:1900
+#: ui\api.slint:1915
 msgctxt "Words"
 msgid "Left: {}"
 msgstr ""
 
-#: ui\api.slint:1901
+#: ui\api.slint:1916
 msgctxt "Words"
 msgid "Right: {}"
 msgstr ""
 
-#: ui\api.slint:1902
+#: ui\api.slint:1917
 msgctxt "Words"
 msgid "Open a folder on that side first, then drop files on it."
 msgstr ""
 
-#: ui\api.slint:1903
+#: ui\api.slint:1918
 msgctxt "Words"
 msgid "{} is still opening its folder. Drop the files again once it shows."
 msgstr ""
 
-#: ui\api.slint:1904
+#: ui\api.slint:1919
 msgctxt "Words"
 msgid ""
 "That side shows another folder now, so nothing was copied. Drop the files "
 "again."
 msgstr ""
 
-#: ui\api.slint:1905
+#: ui\api.slint:1920
 msgctxt "Words"
 msgid "{n} transfer that can't go on after a restart"
 msgid_plural "{n} transfers that can't go on after a restart"
 msgstr[0] ""
 msgstr[1] ""
 
-#: ui\api.slint:1906
+#: ui\api.slint:1921
 msgctxt "Words"
 msgid "Permissions of {} items"
 msgstr ""
 
-#: ui\api.slint:1907
+#: ui\api.slint:1922
 msgctxt "Words"
 msgid "Permissions are three or four digits from 0 to 7, such as 644 or 0755"
 msgstr ""
 
-#: ui\api.slint:1908
+#: ui\api.slint:1923
 msgctxt "Words"
 msgid "Files on a host"
 msgstr ""
 
-#: ui\api.slint:1909
+#: ui\api.slint:1924
 msgctxt "Words"
 msgid "Record output"
 msgstr ""
 
-#: ui\api.slint:1910
+#: ui\api.slint:1925
 msgctxt "Words"
 msgid "Type into all panes"
 msgstr ""
 
-#: ui\api.slint:1911
+#: ui\api.slint:1926
 msgctxt "Words"
 msgid "What you type now goes to every pane"
 msgstr ""
 
-#: ui\api.slint:1912
+#: ui\api.slint:1927
 msgctxt "Words"
 msgid "What you type goes to one pane again"
 msgstr ""
 
-#: ui\api.slint:1913
+#: ui\api.slint:1928
 msgctxt "Words"
 msgid "Open a terminal first"
 msgstr ""
 
-#: ui\api.slint:1914
+#: ui\api.slint:1929
 msgctxt "Words"
 msgid ""
 "Passwords are kept in the vault, and there isn't one yet. Choose a master "
 "password, then try again."
 msgstr ""
 
-#: ui\api.slint:1915
+#: ui\api.slint:1930
 msgctxt "Words"
 msgid "Choose something first"
 msgstr ""
 
-#: ui\api.slint:1916
+#: ui\api.slint:1931
 msgctxt "Words"
 msgid "Choose the hosts to run on first"
 msgstr ""
 
-#: ui\api.slint:1917
+#: ui\api.slint:1932
 msgctxt "Words"
 msgid "A run is still going. Stop it or wait for it to end."
 msgstr ""
 
-#: ui\api.slint:1918
+#: ui\api.slint:1933
 msgctxt "Words"
 msgid "Waiting"
 msgstr ""
 
-#: ui\api.slint:1919
+#: ui\api.slint:1934
 msgctxt "Words"
 msgid "Connecting"
 msgstr ""
 
-#: ui\api.slint:1920
+#: ui\api.slint:1935
 msgctxt "Words"
 msgid "Running"
 msgstr ""
 
-#: ui\api.slint:1921
+#: ui\api.slint:1936
 msgctxt "Words"
 msgid "Stopping"
 msgstr ""
 
-#: ui\api.slint:1922
+#: ui\api.slint:1937
 msgctxt "Words"
 msgid "Succeeded"
 msgstr ""
 
-#: ui\api.slint:1924
+#: ui\api.slint:1939
 msgctxt "Words"
 msgid "Failed, exit code {}"
 msgstr ""
 
-#: ui\api.slint:1925
+#: ui\api.slint:1940
 msgctxt "Words"
 msgid "Timed out"
 msgstr ""
 
-#: ui\api.slint:1926
+#: ui\api.slint:1941
 msgctxt "Words"
 msgid "Result unknown"
 msgstr ""
 
-#: ui\api.slint:1927
+#: ui\api.slint:1942
 msgctxt "Words"
 msgid "Stopped before it ran"
 msgstr ""
 
-#: ui\api.slint:1928
+#: ui\api.slint:1943
 msgctxt "Words"
 msgid "Stopped"
 msgstr ""
 
-#: ui\api.slint:1929
+#: ui\api.slint:1944
 msgctxt "Words"
 msgid "Stopped here, may still run there"
 msgstr ""
 
-#: ui\api.slint:1930
+#: ui\api.slint:1945
 msgctxt "Words"
 msgid "Left out: removed"
 msgstr ""
 
-#: ui\api.slint:1931
+#: ui\api.slint:1946
 msgctxt "Words"
 msgid "Left out: changed"
 msgstr ""
 
-#: ui\api.slint:1932
+#: ui\api.slint:1947
 msgctxt "Words"
 msgid "Offline"
 msgstr ""
 
-#: ui\api.slint:1933
+#: ui\api.slint:1948
 msgctxt "Words"
 msgid "It printed nothing."
 msgstr ""
 
-#: ui\api.slint:1934
+#: ui\api.slint:1949
 msgctxt "Words"
 msgid "Only part of the output is here."
 msgstr ""
 
-#: ui\api.slint:1935
+#: ui\api.slint:1950
 msgctxt "Words"
 msgid ""
 "The server didn't say that the script ended. Check on the server before you "
 "run it again."
 msgstr ""
 
-#: ui\api.slint:1936
+#: ui\api.slint:1951
 msgctxt "Words"
 msgid ""
 "The connection ended before the server said how the script did. Check on the "
 "server before you run it again."
 msgstr ""
 
-#: ui\api.slint:1937
+#: ui\api.slint:1952
 msgctxt "Words"
 msgid ""
 "Its address, user or way of signing in changed after you looked the run over."
 msgstr ""
 
-#: ui\api.slint:1938
+#: ui\api.slint:1953
 msgctxt "Words"
 msgid "“{}” has finished. Open Snippets to see how it went."
 msgstr ""
 
-#: ui\api.slint:1939
+#: ui\api.slint:1954
 msgctxt "Words"
 msgid "“{}” has finished. Hosts that failed: {}. Open Snippets to see them."
 msgstr ""
 
-#: ui\api.slint:1940
+#: ui\api.slint:1955
 msgctxt "Words"
 msgid "and {} more"
 msgstr ""
 
-#: ui\api.slint:1941
+#: ui\api.slint:1956
 msgctxt "Words"
 msgid "No group"
 msgstr ""
 
-#: ui\api.slint:1942
+#: ui\api.slint:1957
 msgctxt "Words"
 msgid "Panes can be resized when all of them are shown."
 msgstr ""
 
-#: ui\api.slint:1943
+#: ui\api.slint:1958
 msgctxt "Words"
 msgid "Sent your changes to {}"
 msgstr ""
 
-#: ui\api.slint:1944
+#: ui\api.slint:1959
 msgctxt "Words"
 msgid "All hosts"
 msgstr ""
 
-#: ui\api.slint:1945
+#: ui\api.slint:1960
 msgctxt "Words"
 msgid "Opened {} outside Shellglow"
 msgstr ""
 
-#: ui\api.slint:1947
+#: ui\api.slint:1962
 msgctxt "Words"
 msgid "Links of that kind aren't opened"
 msgstr ""
 
-#: ui\api.slint:1948
+#: ui\api.slint:1963
 msgctxt "Words"
 msgid "{} isn't installed"
 msgstr ""
 
-#: ui\api.slint:1949
+#: ui\api.slint:1964
 msgctxt "Words"
 msgid "No text editor was found"
 msgstr ""
 
-#: ui\api.slint:1950
+#: ui\api.slint:1965
 msgctxt "Words"
 msgid ""
 "{} stands for the saved address, which has characters that can't be typed "
@@ -5816,7 +5890,7 @@ msgid ""
 "host's saved address, or type the value into the macro instead."
 msgstr ""
 
-#: ui\api.slint:1951
+#: ui\api.slint:1966
 msgctxt "Words"
 msgid ""
 "{} stands for the user, which has characters that can't be typed safely into "
@@ -5824,100 +5898,100 @@ msgid ""
 "user name, or type the value into the macro instead."
 msgstr ""
 
-#: ui\api.slint:1952
+#: ui\api.slint:1967
 msgctxt "Words"
 msgid "Sign-in failed. {}"
 msgstr ""
 
-#: ui\api.slint:1953
+#: ui\api.slint:1968
 msgctxt "Words"
 msgid "Couldn't connect. {}"
 msgstr ""
 
-#: ui\api.slint:1954
+#: ui\api.slint:1969
 msgctxt "Words"
 msgid "{} isn't answering: too many requests are still waiting for an answer"
 msgstr ""
 
-#: ui\api.slint:1955
+#: ui\api.slint:1970
 msgctxt "Words"
 msgid ""
 "Something else took the name of a download an AI program cancelled, and "
 "couldn't be moved back to it. It was kept, and is at {}"
 msgstr ""
 
-#: ui\api.slint:1956
+#: ui\api.slint:1971
 msgctxt "Words"
 msgid ""
 "A download an AI program started didn't finish, and what it had fetched "
 "couldn't be removed. It is at {}"
 msgstr ""
 
-#: ui\api.slint:1957
+#: ui\api.slint:1972
 msgctxt "Words"
 msgid ""
 "AI use is stopped, but that couldn't be saved. Shellglow keeps trying. If "
 "you close it before then, AI use may be on again the next time it starts."
 msgstr ""
 
-#: ui\api.slint:1958
+#: ui\api.slint:1973
 msgctxt "Words"
 msgid ""
 "AI use was stopped, but that couldn't be saved. It may be on again the next "
 "time Shellglow starts."
 msgstr ""
 
-#: ui\api.slint:1959
+#: ui\api.slint:1974
 msgctxt "Words"
 msgid ""
 "Changes to the transfer list can't be saved. Shellglow keeps trying. If you "
 "close it before then, the list may be out of date the next time it starts."
 msgstr ""
 
-#: ui\api.slint:1960
+#: ui\api.slint:1975
 msgctxt "Words"
 msgid ""
 "The last changes to the transfer list couldn't be saved. The list may be out "
 "of date the next time Shellglow starts."
 msgstr ""
 
-#: ui\api.slint:1961
+#: ui\api.slint:1976
 msgctxt "Words"
 msgid "This was removed meanwhile, so it can't be changed any more."
 msgstr ""
 
-#: ui\api.slint:1962
+#: ui\api.slint:1977
 msgctxt "Words"
 msgid "Not allowed. {}"
 msgstr ""
 
-#: ui\api.slint:1963
+#: ui\api.slint:1978
 msgctxt "Words"
 msgid "That didn't work. {}"
 msgstr ""
 
-#: ui\api.slint:1964
+#: ui\api.slint:1979
 msgctxt "Words"
 msgid ""
 "Shellglow was updated. Restart Windows to finish replacing the files that "
 "were in use."
 msgstr ""
 
-#: ui\api.slint:1965
+#: ui\api.slint:1980
 msgctxt "Words"
 msgid ""
 "The update didn't install: another installation was running. Try again once "
 "it has finished."
 msgstr ""
 
-#: ui\api.slint:1966
+#: ui\api.slint:1981
 msgctxt "Words"
 msgid ""
 "The update didn't install (the Windows installer stopped with code {}). You "
 "still have the version you had."
 msgstr ""
 
-#: ui\api.slint:1967
+#: ui\api.slint:1982
 msgctxt "Words"
 msgid ""
 "Shellglow {} is installed. It opens as the new version the next time you "

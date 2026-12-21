@@ -194,9 +194,15 @@ Dans le volet des fichiers, vous pouvez :
 
 À côté d'un shell local, il n'y a rien à télécharger, et le nom d'un fichier déposé est écrit dans le terminal.
 
+Pour amener le terminal dans un dossier, faites un clic droit sur le dossier dans le volet des fichiers et choisissez **Placer le terminal dans ce dossier**. Shellglow tape la commande qui change de dossier dans ce terminal, et seulement celui-là, même pendant que vous tapez dans plusieurs volets à la fois ; le shell garde tout le reste, comme son historique et ses variables. Le clavier revient ensuite au terminal. C'est proposé pour un seul dossier à la fois, tant que le terminal est connecté.
+
+Shellglow n'exécute la commande que s'il voit que le shell attend une commande sans rien de tapé : un shell de cet ordinateur qui le dit à Shellglow (PowerShell, l'Invite de commandes et Git Bash sous Windows tant que **Suivre le dossier du terminal** est activé, ou, hors du Flatpak, un shell sous Linux ou macOS dont l'invite se termine par `$`, `#`, `%` ou `>` suivi d'une espace), un shell qui marque ses invites, ou un shell sur un serveur Linux dont le serveur montre qu'il n'exécute rien, avec une telle invite. Sinon, rien n'est tapé et un message dit pourquoi : vous pouvez alors faire taper la commande sans l'exécuter (**La taper**), pour la vérifier et appuyer vous-même sur Entrée, ou la copier (**Copier la commande**). Rien n'est tapé pendant qu'une commande s'exécute, qu'un programme plein écran est ouvert, que le terminal demande un mot de passe, par-dessus ce que vous avez commencé à taper, ni pendant qu'un programme d'IA utilise le terminal.
+
+Un dossier dont le shell lirait le nom comme autre chose n'est jamais tapé : faites-le alors vous-même. Sur un serveur, où Shellglow ne connaît pas toujours le shell, quelques caractères (comme une barre oblique inverse ou `!`) sont refusés pour cette raison. Les shells des serveurs Windows ne sont pas pris en charge.
+
 Les transferts apparaissent en bas du volet. Quand il n'y a aucun fichier à afficher, le volet dit pourquoi : **Aucun fichier à afficher** quand l'onglet n'est ni une connexion SSH ni un shell de cet ordinateur (WSL a ses propres fichiers), avec **Choisir un hôte** et **Fichiers de cet ordinateur** ; **Connexion…** pendant que le terminal se connecte ; et **Non connecté** une fois sa connexion terminée, avec **Se reconnecter** pour un hôte enregistré. Les fichiers apparaissent d'eux-mêmes dès que le terminal est connecté, y compris après une reconnexion, et le volet n'affiche jamais les fichiers d'une connexion terminée.
 
-@index: volet des fichiers; fichiers à côté du terminal; Suivre le dossier du terminal; télécharger; envoyer; glisser-déposer
+@index: volet des fichiers; fichiers à côté du terminal; Suivre le dossier du terminal; Placer le terminal dans ce dossier; cd; télécharger; envoyer; glisser-déposer
 
 ## Reconnexion {#terminal-reconnect}
 

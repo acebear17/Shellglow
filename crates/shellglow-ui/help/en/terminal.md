@@ -194,9 +194,15 @@ In the file pane you can:
 
 Beside a local shell there is nothing to download, and a file you drop has its name typed in the terminal.
 
+To take the terminal to a folder, right-click the folder in the file pane and choose **Change Directory Here**. Shellglow types the command that changes folder into that terminal, and only that one, even while you type into several panes at once; the shell keeps everything else, such as its history and variables. The keyboard then goes back to the terminal. It is offered for one folder at a time, while the terminal is connected.
+
+Shellglow runs the command only when it can see that the shell waits for a command with nothing typed: a shell on this computer that tells Shellglow so (PowerShell, Command Prompt and Git Bash on Windows while **Follow terminal folder** is on, or, outside the Flatpak, a shell on Linux or macOS whose prompt ends in `$`, `#`, `%` or `>` and a space), a shell that marks its prompts, or a shell on a Linux server that the server shows is not running anything, with such a prompt. Otherwise nothing is typed, and a message says why: you can then have the command typed without running it (**Type it**), to check and press Enter yourself, or copy it (**Copy command**). Nothing is typed while a command runs, while a full-screen program is open, while the terminal asks for a password, over something you have started typing, or while an AI program uses the terminal.
+
+A folder whose name the shell would read as something else is never typed: then do it yourself. On a server, where Shellglow can't always tell the shell, a few characters (such as a backslash or `!`) are refused for this reason. Shells of Windows servers aren't supported.
+
 Transfers appear at the bottom of the pane. When there are no files to show, the pane says why: **No files to show** when the tab is neither an SSH connection nor a shell on this computer (WSL has files of its own), with **Choose a host** and **This computer's files**; **Connecting…** while the terminal connects; and **Not connected** once its connection has ended, with **Connect again** for a saved host. The files appear by themselves as soon as the terminal is connected, also after it reconnects, and the pane never shows files from a connection that has ended.
 
-@index: file pane; files beside terminal; Follow terminal folder; download; upload; drag and drop
+@index: file pane; files beside terminal; Follow terminal folder; Change Directory Here; cd; download; upload; drag and drop
 
 ## Reconnecting {#terminal-reconnect}
 

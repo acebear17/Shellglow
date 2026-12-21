@@ -1570,6 +1570,21 @@ export global Words {
         if (id == "delete") { return @tr("Delete"); }
         if (id == "paste") { return @tr("Paste"); }
         if (id == "open") { return @tr("Open"); }
+        // Change Directory Here: a folder beside a terminal, typed into that terminal (sides.rs, ADR 0068).
+        if (id == "cd-here") { return @tr("Change Directory Here"); }
+        if (id == "cd-not-connected") { return @tr("The terminal isn't connected."); }
+        if (id == "cd-not-folder") { return @tr("{} isn't a folder.", a); }
+        if (id == "cd-windows-server") { return @tr("Shellglow can't change folders in the shells of Windows servers."); }
+        if (id == "cd-unwritable") { return @tr("The name {} can't be typed safely into this shell. Change to it there yourself.", a); }
+        if (id == "cd-unsupported") { return @tr("This terminal can't change to {}.", a); }
+        if (id == "cd-typed") { return @tr("Something is typed on the terminal's line. Send it or clear it, then try again."); }
+        if (id == "cd-busy") { return @tr("A command is still running in the terminal."); }
+        if (id == "cd-full-screen") { return @tr("A full-screen program is open in the terminal."); }
+        if (id == "cd-secret") { return @tr("The terminal is asking for a password."); }
+        if (id == "cd-unsure") { return @tr("Shellglow can't tell whether the terminal is waiting for a command."); }
+        if (id == "cd-read-only") { return @tr("This terminal only shows. Nothing can be typed there."); }
+        if (id == "cd-type") { return @tr("Type it"); }
+        if (id == "cd-copy") { return @tr("Copy command"); }
         if (id == "ok") { return @tr("OK"); }
         if (id == "stop-title") { return @tr("Close this tab?"); }
         if (id == "stop-text") { return @tr("Something is still connected in it."); }

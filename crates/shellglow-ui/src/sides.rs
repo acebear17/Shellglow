@@ -1193,6 +1193,10 @@ impl Ui {
         if two_files {
             items.insert(1, ("compare-two", "splitv", "", false));
         }
+        // One folder, beside the terminal it can take there (ADR 0068).
+        if self.cd_folder(which).is_some() && self.cd_terminal(which).is_some() {
+            items.insert(1, ("cd-here", "terminal", "", false));
+        }
         if self.beside_here(which) {
             items.retain(|i| i.0 != "download");
         }
@@ -1210,6 +1214,7 @@ impl Ui {
                     self.file_open(which, i as i32);
                 }
             }
+            "cd-here" => self.change_dir_here(which),
             "edit" => self.file_show(which, Open::Edit),
             "show-text" => self.file_show(which, Open::Read),
             "show-bytes" => self.file_show(which, Open::Bytes),
@@ -1257,6 +1262,131 @@ impl Ui {
             _ => {}
         }
     }
+
+    // ---- Change Directory Here (ADR 0068) ----
+
+    /// The one folder chosen on a side, or link (which is looked at once chosen): its full path. None for a file or
+    /// for more than one.
+    fn cd_folder(&self, which: i32) -> Option<String> {
+        self.side(which, |s| {
+            let mut chosen = s.chosen.iter();
+            let (Some(i), None) = (chosen.next(), chosen.next()) else { return None };
+            let f = s.files.get(*i).filter(|f| f.kind != EntryKind::File)?;
+            Some(join(&s.path, &f.name))
+        })
+        .flatten()
+    }
+    /// The terminal a side is beside, when a folder change can be typed into it: over SSH or a shell of this
+    /// computer, connected, and not one that only shows. Only the pane beside a terminal has one: the Files page's
+    /// lists are nobody's terminal's.
+    pub(crate) fn cd_terminal(&self, which: i32) -> Option<Id> {
+        if which <= 3 {
+            return None;
+        }
+        let id = self.side(which, |s| s.session.clone()).flatten()?;
+        let s = self.core.session(&id)?;
+        let fits = (s.is_here() || s.protocol == Protocol::Ssh)
+            && s.state() == shellglow_core::live::State::Ready
+            && !s.read_only.load(std::sync::atomic::Ordering::Relaxed)
+            && !s.is_view();
+        fits.then_some(id)
+    }
+    /// Change Directory Here, from the menu of the folder chosen beside a terminal.
+    pub fn change_dir_here(self: &Rc<Self>, which: i32) {
+        if self.cd_folder(which).is_none() {
+            return;
+        }
+        match self.cd_offer(which) {
+            Some(offer) => self.cd_send(offer),
+            None => self.toast(&self.say("cd-not-connected", "", ""), 1),
+        }
+    }
+    /// What changing to the folder chosen on a side would do: for which terminal, in which files, to which folder.
+    pub(crate) fn cd_offer(&self, which: i32) -> Option<CdOffer> {
+        let folder = self.cd_folder(which)?;
+        let fs = self.side(which, |s| s.fs.clone()).flatten()?;
+        let session = self.cd_terminal(which)?;
+        Some(CdOffer { session, fs, folder, line: String::new(), type_only: false })
+    }
+    /// Types the line for a folder into the terminal it is for, and no other: never to the panes typed into
+    /// together, whatever is chosen there.
+    fn cd_send(self: &Rc<Self>, offer: CdOffer) {
+        use shellglow_core::session::cd::How;
+        if self.is_locked() {
+            return;
+        }
+        let how = if offer.type_only { How::Type } else { How::Run };
+        let (core, session, fs, folder) =
+            (self.core.clone(), offer.session.clone(), offer.fs.clone(), offer.folder.clone());
+        self.attempt(
+            async move { core.change_folder(&session, fs, &folder, how).await },
+            move |ui, outcome| {
+                ui.cd_done(offer, outcome);
+            },
+        );
+    }
+    /// What became of it: the keyboard back to the terminal, or why nothing was typed and what to do instead.
+    pub(crate) fn cd_done(&self, offer: CdOffer, outcome: shellglow_core::session::cd::Outcome) {
+        use shellglow_core::session::cd::{Outcome, Refused, Unwritable, Wait};
+        let why = match outcome {
+            Outcome::Done => {
+                // The keyboard goes to that terminal, if it is still the one in front of its window.
+                return self.within(self.win_of(&offer.session), || {
+                    if self.active().as_deref() == Some(offer.session.as_str()) {
+                        let a = self.api();
+                        a.set_back_to_pane(a.get_back_to_pane().wrapping_add(1));
+                    }
+                });
+            }
+            Outcome::Refused(r) => {
+                let words = match r {
+                    Refused::NotFolder => "cd-not-folder",
+                    Refused::Unwritable(Unwritable::WindowsServer) => "cd-windows-server",
+                    Refused::Unwritable(_) => "cd-unwritable",
+                    Refused::Unsupported => "cd-unsupported",
+                };
+                let name =
+                    offer.folder.trim_end_matches('/').rsplit('/').next().unwrap_or_default().to_string();
+                return self.toast(&self.say(words, &name, ""), 1);
+            }
+            Outcome::Waits { why, line } => (why, line),
+        };
+        let (why, line) = why;
+        if why == Wait::Held {
+            return self.show_kept(&offer.session);
+        }
+        let words = self.say(
+            match why {
+                Wait::Typed => "cd-typed",
+                Wait::Busy => "cd-busy",
+                Wait::FullScreen => "cd-full-screen",
+                Wait::Secret => "cd-secret",
+                Wait::Unsure { .. } => "cd-unsure",
+                Wait::ReadOnly => "cd-read-only",
+                Wait::Held | Wait::NotConnected => "cd-not-connected",
+            },
+            "",
+            "",
+        );
+        // What the person can do instead: have it typed, for them to look at and send, where the line looks like
+        // an empty prompt; else copy it, for wherever they choose.
+        let Some(line) = line.filter(|_| !matches!(why, Wait::ReadOnly | Wait::NotConnected)) else {
+            return self.toast(&words, 1);
+        };
+        let type_only = matches!(why, Wait::Unsure { looks: true }) && !offer.type_only;
+        let action = self.say(if type_only { "cd-type" } else { "cd-copy" }, "", "");
+        let n = self.toast_with(&words, 1, &action, "cd:");
+        self.state.borrow_mut().cd_offers.insert(n, CdOffer { line, type_only, ..offer });
+    }
+    /// The person took what a message offered instead.
+    pub(crate) fn cd_offer_taken(self: &Rc<Self>, offer: CdOffer) {
+        if offer.type_only {
+            self.cd_send(offer);
+        } else {
+            self.copy(&offer.line);
+        }
+    }
+
     /// Asks for the permissions of the chosen files and folders, starting from what they have now. Only where the
     /// place has permissions, and policy lets them be changed; nothing changes until the person says OK.
     pub fn ask_mode(&self, which: i32) {
@@ -2011,6 +2141,16 @@ pub struct DropTarget {
 pub struct DropOffer {
     paths: Vec<std::path::PathBuf>,
     targets: Vec<DropTarget>,
+}
+
+/// A folder change for one terminal, by its id: the files the folder was chosen in, the folder, and, once nothing
+/// was typed, the line the person can use instead and whether that is to be typed for them or copied.
+pub struct CdOffer {
+    session: Id,
+    fs: Arc<dyn FileSystem>,
+    folder: String,
+    line: String,
+    type_only: bool,
 }
 
 /// Whether a place has Unix permissions that can be changed, as far as is known: one that only trying tells is
