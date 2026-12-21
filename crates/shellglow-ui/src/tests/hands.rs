@@ -510,6 +510,8 @@ fn choosing_a_place_answers_the_question_and_keeps_the_answer_when_asked_to() {
     press(ui, "Remember for this program on this host");
     press(ui, "Run in the background");
     assert!(ui.core.approvals.pending().is_empty(), "answered");
+    // The answer is kept once nothing else can refuse the call, a moment after it is given.
+    wait_for("the answer to be kept", &|| !ui.core.ai_places().is_empty());
     let kept = ui.core.ai_places();
     assert_eq!(kept.len(), 1);
     assert_eq!((kept[0].program.as_deref(), kept[0].host.as_str()), (Some("claude"), host.as_str()));

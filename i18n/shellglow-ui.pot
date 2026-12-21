@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Shellglow VERSION\n"
-"POT-Creation-Date: 2026-12-20 23:04+0000\n"
+"POT-Creation-Date: 2026-12-21 00:09+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -210,12 +210,14 @@ msgstr ""
 
 #: ui\ai-words.slint:45
 msgctxt "AiWords"
-msgid "No limits apply yet. Each one counts once you set it."
+msgid ""
+"No limits apply yet. Each one counts once you set it, and all of them once "
+"you choose a profile."
 msgstr ""
 
 #: ui\ai-words.slint:46
 msgctxt "AiWords"
-msgid "Doesn't count yet. It does once you set it."
+msgid "Doesn't count yet. It does once you set it or choose a profile."
 msgstr ""
 
 #: ui\ai-words.slint:47
@@ -509,105 +511,145 @@ msgstr ""
 
 #: ui\ai-words.slint:104
 msgctxt "AiWords"
-msgid "The profile is now {}"
+msgid "The raised profile on {} now ends sooner"
 msgstr ""
 
 #: ui\ai-words.slint:105
 msgctxt "AiWords"
-msgid "No profile is chosen any more"
+msgid "The raised profile of {} ended: the program was disconnected"
 msgstr ""
 
 #: ui\ai-words.slint:106
 msgctxt "AiWords"
-msgid "AI programs now work: {}"
+msgid "Forgot where {} works"
 msgstr ""
 
 #: ui\ai-words.slint:107
 msgctxt "AiWords"
-msgid "The limits on working alone changed"
+msgid "{} is not connected any more"
 msgstr ""
 
 #: ui\ai-words.slint:108
 msgctxt "AiWords"
-msgid "Your terminals may be shared with AI programs"
+msgid "AI access has been on for as long as it may"
 msgstr ""
 
 #: ui\ai-words.slint:109
 msgctxt "AiWords"
-msgid "Your terminals may no longer be shared with AI programs"
+msgid "Terminals taken back: {}."
 msgstr ""
 
 #: ui\ai-words.slint:110
 msgctxt "AiWords"
-msgid "AI access turned on"
+msgid "you keep this answer: runs in the background"
 msgstr ""
 
 #: ui\ai-words.slint:111
 msgctxt "AiWords"
-msgid "AI access turned off"
+msgid "you keep this answer: works in a tab of its own"
 msgstr ""
 
 #: ui\ai-words.slint:112
 msgctxt "AiWords"
-msgid "Everything stopped"
+msgid "The profile is now {}"
 msgstr ""
 
 #: ui\ai-words.slint:113
 msgctxt "AiWords"
-msgid "{} was paused: its time on its own was over"
+msgid "No profile is chosen any more"
 msgstr ""
 
 #: ui\ai-words.slint:114
 msgctxt "AiWords"
-msgid "{} was paused: it made all the changes it may"
+msgid "AI programs now work: {}"
 msgstr ""
 
 #: ui\ai-words.slint:115
 msgctxt "AiWords"
-msgid "{} was paused: too many of its changes went wrong"
+msgid "The limits on working alone changed"
 msgstr ""
 
 #: ui\ai-words.slint:116
 msgctxt "AiWords"
-msgid "under {}"
+msgid "Your terminals may be shared with AI programs"
 msgstr ""
 
 #: ui\ai-words.slint:117
 msgctxt "AiWords"
-msgid "shown in the program's own tab"
+msgid "Your terminals may no longer be shared with AI programs"
 msgstr ""
 
 #: ui\ai-words.slint:118
 msgctxt "AiWords"
-msgid "in a terminal you shared"
+msgid "AI access turned on"
 msgstr ""
 
 #: ui\ai-words.slint:119
 msgctxt "AiWords"
-msgid "you shared this terminal with the program"
+msgid "AI access turned off"
 msgstr ""
 
 #: ui\ai-words.slint:120
 msgctxt "AiWords"
-msgid "under Assisted, every change is asked about"
+msgid "Everything stopped"
 msgstr ""
 
 #: ui\ai-words.slint:121
 msgctxt "AiWords"
-msgid "under Semi-autonomous, a change is asked about once in each session"
+msgid "{} was paused: its time on its own was over"
 msgstr ""
 
 #: ui\ai-words.slint:122
 msgctxt "AiWords"
-msgid "every change is asked about"
+msgid "{} was paused: it made all the changes it may"
 msgstr ""
 
 #: ui\ai-words.slint:123
 msgctxt "AiWords"
-msgid "a change is asked about once in each session"
+msgid "{} was paused: too many of its changes went wrong"
 msgstr ""
 
 #: ui\ai-words.slint:124
+msgctxt "AiWords"
+msgid "under {}"
+msgstr ""
+
+#: ui\ai-words.slint:125
+msgctxt "AiWords"
+msgid "shown in the program's own tab"
+msgstr ""
+
+#: ui\ai-words.slint:126
+msgctxt "AiWords"
+msgid "in a terminal you shared"
+msgstr ""
+
+#: ui\ai-words.slint:127
+msgctxt "AiWords"
+msgid "you shared this terminal with the program"
+msgstr ""
+
+#: ui\ai-words.slint:128
+msgctxt "AiWords"
+msgid "under Assisted, every change is asked about"
+msgstr ""
+
+#: ui\ai-words.slint:129
+msgctxt "AiWords"
+msgid "under Semi-autonomous, a change is asked about once in each session"
+msgstr ""
+
+#: ui\ai-words.slint:130
+msgctxt "AiWords"
+msgid "every change is asked about"
+msgstr ""
+
+#: ui\ai-words.slint:131
+msgctxt "AiWords"
+msgid "a change is asked about once in each session"
+msgstr ""
+
+#: ui\ai-words.slint:132
 msgctxt "AiWords"
 msgid "always allowed"
 msgstr ""
@@ -12933,6 +12975,28 @@ msgstr ""
 #: ui\plain-words.slint:347
 msgctxt "PlainWords"
 msgid "your organisation doesn't allow that profile"
+msgstr ""
+
+#: ui\plain-words.slint:348
+msgctxt "PlainWords"
+msgid "choose a profile first; there is nothing to raise yet"
+msgstr ""
+
+#: ui\plain-words.slint:349
+msgctxt "PlainWords"
+msgid "that terminal is still being set up; try again in a moment"
+msgstr ""
+
+#: ui\plain-words.slint:350
+msgctxt "PlainWords"
+msgid "that terminal is still connecting; try again in a moment"
+msgstr ""
+
+#: ui\plain-words.slint:351
+msgctxt "PlainWords"
+msgid ""
+"this program shows commands on as many hosts at once as it may; try again "
+"when one has ended"
 msgstr ""
 
 #: ui\run.slint:89

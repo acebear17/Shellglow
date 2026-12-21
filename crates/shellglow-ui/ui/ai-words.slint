@@ -42,8 +42,8 @@ export global AiWords {
         if (id == "ai-forgotten") { return @tr("Forgotten. You are asked again next time."); }
         if (id == "ai-host-gone") { return @tr("a host that isn't saved any more"); }
         if (id == "ai-limits-title") { return @tr("Limits on working alone"); }
-        if (id == "ai-limits-none") { return @tr("No limits apply yet. Each one counts once you set it."); }
-        if (id == "ai-limit-idle") { return @tr("Doesn't count yet. It does once you set it."); }
+        if (id == "ai-limits-none") { return @tr("No limits apply yet. Each one counts once you set it, and all of them once you choose a profile."); }
+        if (id == "ai-limit-idle") { return @tr("Doesn't count yet. It does once you set it or choose a profile."); }
         if (id == "ai-limit-in") { return @tr("{} in {}", a, b); }
         if (id == "ai-limit-changes") { return @tr("{n} change" | "{n} changes" % a.to-float()); }
         if (id == "ai-minutes") { return @tr("{n} minute" | "{n} minutes" % a.to-float()); }
@@ -101,6 +101,14 @@ export global AiWords {
         if (id == "audit-raise-locked") { return @tr("The raised profile of {} ended: Shellglow was locked", a); }
         if (id == "audit-raise-over") { return @tr("The raised profile of {} ended: its time was over", a); }
         if (id == "audit-raise-early") { return @tr("The raised profile on {} ended early", a); }
+        if (id == "audit-raise-sooner") { return @tr("The raised profile on {} now ends sooner", a); }
+        if (id == "audit-raise-gone") { return @tr("The raised profile of {} ended: the program was disconnected", a); }
+        if (id == "audit-asks-where") { return @tr("Forgot where {} works", a); }
+        if (id == "audit-gone") { return @tr("{} is not connected any more", a); }
+        if (id == "audit-time-over") { return @tr("AI access has been on for as long as it may"); }
+        if (id == "audit-taken-more") { return @tr("Terminals taken back: {}.", a); }
+        if (id == "audit-kept-background") { return @tr("you keep this answer: runs in the background"); }
+        if (id == "audit-kept-tab") { return @tr("you keep this answer: works in a tab of its own"); }
         if (id == "audit-profile") { return @tr("The profile is now {}", a); }
         if (id == "audit-profile-none") { return @tr("No profile is chosen any more"); }
         if (id == "audit-handling") { return @tr("AI programs now work: {}", a); }

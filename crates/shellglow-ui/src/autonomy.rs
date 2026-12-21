@@ -997,22 +997,27 @@ impl Ui {
     /// there is to it. None when the record's words for it aren't known; they are then shown as they are.
     pub(crate) fn control_words(&self, e: &AuditEntry) -> Option<(String, String)> {
         let reason = e.reason.as_deref()?;
-        // A program without a key of its own is on record by the name it gave.
-        let named = e.program.is_none() && !matches!(e.client.as_str(), "person" | "policy");
+        // A program without a key of its own is on record by the name it gave. No program has one of these.
+        let named = e.program.is_none() && !matches!(e.client.as_str(), "person" | "policy" | "shellglow");
         let who = if named { e.client.clone() } else { self.held_program_name(e.program.as_deref()) };
         // The record names the host, or keeps its id: either way it is shown by its name.
-        let host = e.host.as_deref().map(|h| match self.core.host(h) {
+        let host_of = |h: &str| match self.core.host(h) {
             Some(_) => self.host_words(h),
             None if h.len() == 16 && h.bytes().all(|b| b.is_ascii_hexdigit()) => self.host_words(h),
             None => h.to_string(),
-        });
+        };
+        let host = e.host.as_deref().map(host_of);
         let there = || match &host {
             Some(host) => self.say("ai-on-host", &who, host),
             None => who.clone(),
         };
         let plain = |id: &str| Some((self.say(id, "", ""), String::new()));
         let about = |id: &str| Some((self.say(id, &there(), ""), String::new()));
-        if let Some(rest) = reason.strip_prefix("stopped the program here: ") {
+        // Stopped on one host, or wherever it was: a terminal without a host has no "here".
+        let stopped = reason
+            .strip_prefix("stopped the program here: ")
+            .or_else(|| reason.strip_prefix("stopped the program everywhere: "));
+        if let Some(rest) = stopped {
             let counts: Vec<&str> =
                 rest.split(|c: char| !c.is_ascii_digit()).filter(|n| !n.is_empty()).collect();
             let more = match counts.as_slice() {
@@ -1031,6 +1036,7 @@ impl Ui {
             let id = match why {
                 "Shellglow was locked" => "audit-raise-locked",
                 "its time is over" => "audit-raise-over",
+                "the program was disconnected" => "audit-raise-gone",
                 _ => return None,
             };
             return about(id);
@@ -1046,8 +1052,24 @@ impl Ui {
             return Some((self.say("audit-handling", &place, ""), String::new()));
         }
         if let Some(rest) = reason.strip_prefix("the raised profile on ") {
-            let host = self.host_words(rest.strip_suffix(" ended early")?);
-            return Some((self.say("audit-raise-early", &host, ""), String::new()));
+            let (on, id) = match rest.strip_suffix(" ended early") {
+                Some(on) => (on, "audit-raise-early"),
+                None => (rest.strip_suffix(" now ends sooner")?, "audit-raise-sooner"),
+            };
+            return Some((self.say(id, &host_of(on), ""), String::new()));
+        }
+        // What Shellglow took back by itself: why, and how many terminals.
+        if let Some((why, rest)) = reason.split_once(": ")
+            && let Some(terminals) = rest.strip_suffix(" terminals taken back")
+            && !terminals.is_empty()
+            && terminals.bytes().all(|b| b.is_ascii_digit())
+        {
+            let said = match why {
+                "the program is not connected any more" => self.say("audit-gone", &who, ""),
+                "AI access has been on for as long as it may" => self.say("audit-time-over", "", ""),
+                _ => return None,
+            };
+            return Some((said, self.say("audit-taken-more", terminals, "")));
         }
         if let Some(why) = reason.strip_prefix("paused: ") {
             let why = [Why::Person, Why::Window, Why::Requests, Why::Failures]
@@ -1067,6 +1089,7 @@ impl Ui {
             "took the terminal back from the program" => about("audit-taken"),
             "shared a terminal with the program" => about("audit-shared"),
             "took back the raised profile" => about("audit-lowered"),
+            "wants to be asked again where the program works" => about("audit-asks-where"),
             "the limits on what programs do on their own changed" => plain("audit-limits"),
             "terminals a person opened may be shared with programs" => plain("audit-sharing-on"),
             "terminals a person opened may no longer be shared with programs" => plain("audit-sharing-off"),
@@ -1087,6 +1110,10 @@ impl Ui {
                 "shown in the program's own tab" => "audit-own-tab",
                 "in a terminal the person shared" => "audit-shared-terminal",
                 "the person shared this terminal with the program" => "audit-you-shared",
+                "the person keeps this answer for the program on this host: background" => {
+                    "audit-kept-background"
+                }
+                "the person keeps this answer for the program on this host: dedicated" => "audit-kept-tab",
                 "under Assisted, every change is asked about" => "audit-asks-assisted",
                 "under Semi-autonomous, a change is asked about once in each session" => "audit-asks-semi",
                 "every change is asked about" => "audit-asks-each",

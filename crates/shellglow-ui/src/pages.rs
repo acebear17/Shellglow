@@ -930,7 +930,12 @@ impl Ui {
                     // A sentence says what kind of entry it is by itself: when, who, and anything more.
                     Some((said, more)) => {
                         let you = e.client == "person";
-                        let who = if you { self.say("audit-you", "", "") } else { e.client.clone() };
+                        // What nobody chose is Shellglow's own doing, under its name.
+                        let who = match e.client.as_str() {
+                            _ if you => self.say("audit-you", "", ""),
+                            "shellglow" => "Shellglow".to_string(),
+                            _ => e.client.clone(),
+                        };
                         let parts = [date(e.time), who, more];
                         (said, parts.into_iter().filter(|p| !p.is_empty()).collect::<Vec<_>>().join("  "))
                     }

@@ -102,6 +102,7 @@ fn what_the_transfer_queue_and_the_ai_bridge_say_is_translated() {
             "Error::Invalid(",
             "Error::Protocol(",
             "Error::Unsupported(",
+            "Error::Busy(",
         ];
         for call in places {
             for (at, _) in source.match_indices(call) {

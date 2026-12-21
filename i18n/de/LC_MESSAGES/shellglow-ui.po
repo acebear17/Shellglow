@@ -11704,12 +11704,12 @@ msgid "Limits on working alone"
 msgstr "Grenzen für selbstständiges Arbeiten"
 
 msgctxt "AiWords"
-msgid "No limits apply yet. Each one counts once you set it."
-msgstr "Noch gelten keine Grenzen. Jede gilt, sobald Sie sie festlegen."
+msgid "No limits apply yet. Each one counts once you set it, and all of them once you choose a profile."
+msgstr "Noch gelten keine Grenzen. Jede gilt, sobald Sie sie festlegen, und alle, sobald Sie ein Profil wählen."
 
 msgctxt "AiWords"
-msgid "Doesn't count yet. It does once you set it."
-msgstr "Gilt noch nicht. Sie gilt, sobald Sie sie festlegen."
+msgid "Doesn't count yet. It does once you set it or choose a profile."
+msgstr "Gilt noch nicht. Sie gilt, sobald Sie sie festlegen oder ein Profil wählen."
 
 msgctxt "AiWords"
 msgid "{} in {}"
@@ -11940,6 +11940,38 @@ msgstr "Das angehobene Profil von {} endete: Die Zeit war um"
 msgctxt "AiWords"
 msgid "The raised profile on {} ended early"
 msgstr "Das angehobene Profil auf {} endete vorzeitig"
+
+msgctxt "AiWords"
+msgid "The raised profile on {} now ends sooner"
+msgstr "Das angehobene Profil auf {} endet jetzt früher"
+
+msgctxt "AiWords"
+msgid "The raised profile of {} ended: the program was disconnected"
+msgstr "Das angehobene Profil von {} endete: Das Programm wurde getrennt"
+
+msgctxt "AiWords"
+msgid "Forgot where {} works"
+msgstr "Vergessen, wo {} arbeitet"
+
+msgctxt "AiWords"
+msgid "{} is not connected any more"
+msgstr "{} ist nicht mehr verbunden"
+
+msgctxt "AiWords"
+msgid "AI access has been on for as long as it may"
+msgstr "Der KI-Zugriff war so lange eingeschaltet, wie er darf"
+
+msgctxt "AiWords"
+msgid "Terminals taken back: {}."
+msgstr "Zurückgenommene Terminals: {}."
+
+msgctxt "AiWords"
+msgid "you keep this answer: runs in the background"
+msgstr "Sie behalten diese Antwort bei: läuft im Hintergrund"
+
+msgctxt "AiWords"
+msgid "you keep this answer: works in a tab of its own"
+msgstr "Sie behalten diese Antwort bei: arbeitet in einem eigenen Tab"
 
 msgctxt "AiWords"
 msgid "The profile is now {}"
@@ -12520,6 +12552,22 @@ msgstr "ein Profil wird auf einem einzelnen gespeicherten Host vorübergehend an
 msgctxt "PlainWords"
 msgid "your organisation doesn't allow that profile"
 msgstr "Ihre Organisation erlaubt dieses Profil nicht"
+
+msgctxt "PlainWords"
+msgid "choose a profile first; there is nothing to raise yet"
+msgstr "wählen Sie zuerst ein Profil; noch gibt es nichts anzuheben"
+
+msgctxt "PlainWords"
+msgid "that terminal is still being set up; try again in a moment"
+msgstr "dieses Terminal wird noch eingerichtet; versuchen Sie es gleich noch einmal"
+
+msgctxt "PlainWords"
+msgid "that terminal is still connecting; try again in a moment"
+msgstr "dieses Terminal verbindet sich noch; versuchen Sie es gleich noch einmal"
+
+msgctxt "PlainWords"
+msgid "this program shows commands on as many hosts at once as it may; try again when one has ended"
+msgstr "dieses Programm zeigt Befehle auf so vielen Hosts gleichzeitig, wie es darf; versuchen Sie es erneut, wenn einer beendet ist"
 
 msgctxt "SettingWords"
 msgid "How much AI programs do on their own"

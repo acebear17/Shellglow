@@ -303,7 +303,10 @@ fn before_a_profile_was_ever_chosen_no_card_is_current() {
             .all(|name| card(ui, name).accessible_checked() == Some(false))
     );
     // No limit counts either, and the line says so.
-    assert_eq!(row(ui, MORE_LIMITS).note, "No limits apply yet. Each one counts once you set it.");
+    assert_eq!(
+        row(ui, MORE_LIMITS).note,
+        "No limits apply yet. Each one counts once you set it, and all of them once you choose a profile."
+    );
     // Nothing is there to raise either, and the question says so, not that the highest profile counts.
     ui.core.connect_program("claude", "Claude").unwrap();
     save_host(ui, "web", "127.0.0.1:9");
@@ -313,19 +316,23 @@ fn before_a_profile_was_ever_chosen_no_card_is_current() {
     assert!(d.problem.starts_with("No profile is chosen, so there is nothing to raise."), "{}", d.problem);
     assert_eq!(d.now, "", "no profile is named where none counts");
     ui.raise_done(false);
-    // Choosing one is all it takes.
-    card(ui, "Assisted").invoke_accessible_default_action();
-    assert_eq!(chosen(ui, AUTONOMY), "assisted");
-    assert!(!ui.core.ai_profile_unchosen());
-    assert_eq!(current(&profiles(ui)), ["assisted"]);
-    assert_eq!(row(ui, AUTONOMY).note, "");
-    // A limit counts from when it is set, each on its own.
+    // Until a profile is chosen, a limit counts from when it is set, each on its own.
     press(ui, "Limits on working alone");
     let failures = row(ui, "ai_access.max_failures");
     assert!(failures.advice.starts_with("Doesn't count yet."), "{}", failures.advice);
     ui.api().invoke_set_setting("ai_access.max_failures".into(), "4".into());
     assert_eq!(row(ui, MORE_LIMITS).note, "pause after 4 failures");
     assert!(!row(ui, "ai_access.max_failures").advice.contains("Doesn't count yet."));
+    assert!(row(ui, "ai_access.max_hosts").advice.starts_with("Doesn't count yet."));
+    // Choosing one is all it takes: from then on every limit counts, at its value in Settings.
+    card(ui, "Assisted").invoke_accessible_default_action();
+    assert_eq!(chosen(ui, AUTONOMY), "assisted");
+    assert!(!ui.core.ai_profile_unchosen());
+    assert_eq!(current(&profiles(ui)), ["assisted"]);
+    assert_eq!(row(ui, AUTONOMY).note, "");
+    assert!(!row(ui, "ai_access.max_hosts").advice.contains("Doesn't count yet."));
+    let limits = row(ui, MORE_LIMITS).note.to_string();
+    assert!(limits.contains("pause after 4 failures") && limits.contains("1 host at a time"), "{limits}");
 }
 
 #[test]
@@ -909,6 +916,53 @@ fn what_a_person_did_about_ai_programs_reads_as_plain_sentences_in_the_record() 
         control("the raised profile ended: its time is over").0,
         "The raised profile of Claude on web ended: its time was over"
     );
+    assert_eq!(
+        control("the raised profile ended: the program was disconnected").0,
+        "The raised profile of Claude on web ended: the program was disconnected"
+    );
+    assert_eq!(
+        control("the raised profile on web now ends sooner").0,
+        "The raised profile on web now ends sooner"
+    );
+    assert_eq!(control("the raised profile on web ended early").0, "The raised profile on web ended early");
+    assert_eq!(
+        control("wants to be asked again where the program works").0,
+        "Forgot where Claude on web works"
+    );
+    // Stopped where it had no host to be stopped on.
+    let everywhere = AuditEntry {
+        host: None,
+        ..entry(
+            Event::Control,
+            "person",
+            "ai_access",
+            "stopped the program everywhere: 0 calls cancelled, 3 terminals taken back",
+        )
+    };
+    let everywhere = one(everywhere);
+    assert_eq!(everywhere.0, "Stopped Claude");
+    assert!(everywhere.1.ends_with("Calls cancelled: 0. Terminals taken back: 3."), "{}", everywhere.1);
+    // What Shellglow did by itself is on record under its own name, never as the person's doing.
+    let itself = |reason: &str| {
+        one(AuditEntry { host: None, ..entry(Event::Control, "shellglow", "ai_access", reason) })
+    };
+    let gone = itself("the program is not connected any more: 2 terminals taken back");
+    assert_eq!(gone.0, "Claude is not connected any more");
+    assert!(gone.1.contains("  Shellglow  ") && gone.1.ends_with("Terminals taken back: 2."), "{}", gone.1);
+    let over = one(AuditEntry {
+        host: None,
+        program: None,
+        ..entry(
+            Event::Control,
+            "shellglow",
+            "ai_access",
+            "AI access has been on for as long as it may: 1 terminals taken back",
+        )
+    });
+    assert_eq!(over.0, "AI access has been on for as long as it may");
+    assert!(over.1.contains("  Shellglow  ") && over.1.ends_with("Terminals taken back: 1."), "{}", over.1);
+    assert_eq!(itself("stopped with the kill switch").0, "Everything stopped");
+    assert!(itself("stopped with the kill switch").1.ends_with("  Shellglow"));
     assert_eq!(control("stopped with the kill switch").0, "Everything stopped");
     assert_eq!(control("turned off").0, "AI access turned off");
     assert_eq!(control("turned on").0, "AI access turned on");
@@ -944,6 +998,14 @@ fn what_a_person_did_about_ai_programs_reads_as_plain_sentences_in_the_record() 
         "under Assisted; in a terminal you shared"
     );
     assert_eq!(ui.audit_reason("the person said no"), "the person said no");
+    assert_eq!(
+        ui.audit_reason("the person keeps this answer for the program on this host: dedicated"),
+        "you keep this answer: works in a tab of its own"
+    );
+    assert_eq!(
+        ui.audit_reason("the person keeps this answer for the program on this host: background"),
+        "you keep this answer: runs in the background"
+    );
 }
 
 #[test]
