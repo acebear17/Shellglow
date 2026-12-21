@@ -393,6 +393,15 @@ impl Core {
         if key == crate::scrollback::SETTING {
             self.fit_scrollback();
         }
+        if key == "ai_terminals.keep_open" && !self.settings.bool(key) {
+            // Views that are open and resting close after their while too, not only those a command ends in
+            // from now on.
+            for view in self.sessions() {
+                if view.held().is_some_and(|h| h.kind == HeldAs::View) {
+                    self.ai_view_rests(&view);
+                }
+            }
+        }
         if key.starts_with("ai_access.") || key == HANDLING {
             // A profile was chosen: from here on this profile is like any other, also when the choice is taken
             // back later. Written down last: the rules follow the choice also when that can't be.
@@ -737,7 +746,9 @@ impl Core {
         if s.host.is_some() && scope.is_none() {
             return Some("its host isn't saved any more".into());
         }
-        if !p.shares(Tool::SendInput, scope.as_ref(), program, self.now()) {
+        // As the rules stand for typing: a rule that only lets the program look doesn't let it type.
+        if p.outlook(Tool::SendInput, scope.as_ref(), program, self.now()) == crate::access::Outlook::Refused
+        {
             return Some("your rules don't let this program type on this host".into());
         }
         self.ai_unfit(&s).map(str::to_string)
@@ -875,7 +886,7 @@ fn not_handed(why: NotHanded) -> Error {
     Error::Denied(match why {
         NotHanded::Busy(name) if name.is_empty() => "another AI program has that terminal".into(),
         NotHanded::Busy(name) => format!("{name} has that terminal"),
-        NotHanded::Taken => "the person took that terminal back and hasn't shared it again".into(),
+        NotHanded::Taken => "that terminal is the person's again and hasn't been shared since".into(),
         NotHanded::Unfit(why) => format!("that terminal can't be shared right now: {why}"),
     })
 }

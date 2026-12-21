@@ -318,7 +318,7 @@ async fn an_ai_program_works_the_way_the_person_set_it_up_and_gives_way_to_them(
     assert!(own.send(b"typed-after\r".to_vec()));
     until("what the person typed came back", || on_screen(&own).contains("typed-after")).await;
     let late = call(&c, "send_input", json!({"session": id, "text": "echo late\n"})).await;
-    assert!(failed(&late) && said(&late).contains("took that terminal back"), "{}", said(&late));
+    assert!(failed(&late) && said(&late).contains("that terminal is the person's again"), "{}", said(&late));
     tokio::time::sleep(Duration::from_millis(200)).await;
     let screen = on_screen(&own);
     assert!(!screen.contains("late") && !screen.contains("from-the-person"), "{screen}");

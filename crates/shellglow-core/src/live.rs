@@ -444,6 +444,10 @@ impl Live {
     pub fn uptime(&self) -> Duration {
         self.started.elapsed()
     }
+    /// Whether this view of a program's commands closes by itself once nothing has run in it for a while.
+    pub fn closes_when_resting(&self) -> bool {
+        self.view_watched.load(Ordering::Acquire)
+    }
     /// How long no output has arrived.
     pub fn quiet_for(&self) -> Duration {
         let last = Duration::from_millis(self.last_output.load(Ordering::Relaxed));

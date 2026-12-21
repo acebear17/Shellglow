@@ -573,7 +573,7 @@ async fn a_program_gets_a_terminal_of_its_own_and_the_person_can_take_it_over() 
     assert!(own.send(b"typed-after\r".to_vec()));
     until("what the person typed came back", || text(&own).contains("typed-after")).await;
     let late = w.call(&claude, "send_input", json!({"session": id, "text": "echo late\n"})).await;
-    assert!(refused(&late).contains("took that terminal back"));
+    assert!(refused(&late).contains("that terminal is the person's again"));
     tokio::time::sleep(Duration::from_millis(200)).await;
     assert!(!text(&own).contains("late"), "nothing arrives after the person took it");
     assert!(!text(&own).contains("from-the-person"), "and what was kept from them is never sent later");
@@ -669,6 +669,39 @@ async fn a_terminal_of_the_persons_is_shared_only_by_them_and_only_when_it_is_fi
     assert!(!p.may_share() && !p.sharing_forbidden());
     let typed = w.call(&claude, "send_input", json!({"session": mine.id, "text": "id\n"})).await;
     assert!(typed.is_err() && w.core.approvals.pending().is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_terminal_is_not_shared_with_a_program_the_rules_only_let_look() {
+    let w = world().await;
+    // The rule names typing among its tools, but only lets the program look.
+    w.share_all(Mode::Read);
+    w.word(AUTONOMY, "full");
+    w.program("claude", "Claude");
+    let mine = w.terminal().await;
+    let why = w.core.ai_share_problem(&mine.id, Some("claude")).unwrap();
+    assert_eq!(why, "your rules don't let this program type on this host");
+    assert!(w.core.ai_share(&mine.id, Some("claude")).is_err());
+    assert!(mine.held().is_none());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_view_that_is_open_already_closes_by_itself_once_views_are_no_longer_kept() {
+    let w = world().await;
+    w.share_all(Mode::Allow);
+    w.word(AUTONOMY, "full");
+    w.word(HANDLING, "dedicated");
+    let claude = w.program("claude", "Claude");
+    w.run(&claude, "uptime").await.unwrap();
+    let view = w.views().remove(0);
+    assert!(!view.closes_when_resting(), "kept, as the person has it");
+    // Not only the views a command ends in from now on: this one rests already.
+    w.set("ai_terminals.keep_open", Value::Bool(false));
+    assert!(view.closes_when_resting());
+    assert!(!view.is_closed(), "after its while, not at once");
+    // A terminal is never closed for anyone.
+    let mine = w.terminal().await;
+    assert!(!mine.closes_when_resting());
 }
 
 #[tokio::test(flavor = "multi_thread")]

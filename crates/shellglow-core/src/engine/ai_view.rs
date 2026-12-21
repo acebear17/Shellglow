@@ -228,7 +228,7 @@ impl Drop for Run {
 impl Core {
     /// A command shown in a view ended. Where the person doesn't want views kept, it closes once nothing has
     /// run in it for a while. One watch for each view, however many commands it shows.
-    fn ai_view_rests(&self, view: &Arc<Live>) {
+    pub(super) fn ai_view_rests(&self, view: &Arc<Live>) {
         const KEEP: &str = "ai_terminals.keep_open";
         if self.settings.bool(KEEP) || view.view_watched.swap(true, Ordering::AcqRel) {
             return;

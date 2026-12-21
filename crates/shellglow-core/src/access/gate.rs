@@ -2,7 +2,7 @@
 //! The one door an assistant's calls go through: check, record, ask the person, do it, hide secrets, record.
 
 use super::audit::{Audit, Event, NewEntry};
-use super::autonomy::{Autonomy, Effective, Elevation};
+use super::autonomy::{Autonomy, Effective, Elevation, Outlook};
 use super::clock::Clock;
 use super::command::{self, Shell};
 use super::guard::{Guard, Limits, Outcome, Pause, Reading, Stop};
@@ -319,7 +319,7 @@ const GONE: &str =
 const UNRECORDED: &str = "the call couldn't be recorded, so it wasn't allowed";
 const OTHERS: &str = "another AI program is using that terminal";
 const TAKEN_BACK: &str =
-    "the person took that terminal back; only they can share it again, from its tab in Shellglow";
+    "that terminal is the person's again; only they can share it again, from its tab in Shellglow";
 const NO_SHARING: &str =
     "terminals a person opened aren't shared with AI programs here; open one of your own with open_session";
 const NO_PLACE: &str = "your organisation allows no way for this to be run";
@@ -669,8 +669,8 @@ impl Gate {
             (was, (p.enabled, p.kill_switch), p.enabled && (!was.0 || p.enabled_at != at), said)
         };
         // What a person changed about how much programs do alone, and where: each on record.
-        for what in said {
-            self.note_control(who, None, None, &what);
+        for (program, what) in said {
+            self.note_control(who, program.as_deref(), None, &what);
         }
         if turned_on {
             // Renewal resets only session duration, never the history of expired grants.
@@ -738,7 +738,12 @@ impl Gate {
         };
         // What a program held doesn't stay with one that is no longer connected, or is another now.
         for id in &gone {
-            self.workspace.let_go(Some(Some(id)), None);
+            let terminals = self.workspace.let_go(Some(Some(id)), None);
+            if terminals > 0 {
+                // The person's doing: they disconnected it, or set it up again with a new key.
+                let what = format!("the program was disconnected: {terminals} terminals taken back");
+                self.person_did(Some(id), None, &what);
+            }
         }
         // Its open connections are no longer this program's: whoever comes in under that name is counted anew.
         {
@@ -1033,6 +1038,9 @@ impl Gate {
     /// A person shared a terminal of theirs with a program, from the terminal itself. A program that isn't
     /// connected right now has until [`GateOptions::handback_after`] to come in for it.
     pub fn shared(self: &Arc<Self>, session: &str, to: Option<&str>, named: Option<&str>) {
+        // What the program still asked about this terminal is over, with any question about it: the person
+        // answered by sharing it themselves, and nothing that waited is typed after that.
+        self.cancel_where(to, None, Some(session));
         // Shared only with nothing unsent on its line: what a program typed there before counts no more. The
         // line is started anew, not emptied: a call that is at the old one right now keeps that one to itself.
         lock(&self.typed).remove(session);
@@ -1870,12 +1878,16 @@ impl Gate {
             None
         };
         if let Some((host, kept)) = keep
-            && lock(&self.permissions).remember_place(program, &host, kept)
+            && kept != Handling::Ask
+            && !host.is_empty()
         {
-            // Only now that nothing else can refuse the call: an answer is kept for a call that runs.
-            self.save_places();
+            // Only now that nothing else can refuse the call: an answer is kept for a call that runs. On record
+            // first: an answer that can't be put there isn't kept.
             let what = format!("the person keeps this answer for the program on this host: {}", kept.id());
             call.record(Event::Control, Some(what), None)?;
+            if lock(&self.permissions).remember_place(program, &host, kept) {
+                self.save_places();
+            }
         }
         if plan.share
             && let Some(session) = &plan.session
@@ -1886,11 +1898,12 @@ impl Gate {
             if let Err(e) = self.workspace.hand_over(session, &self.holder(program)) {
                 return Err(call.refuse(Event::Denied, &e.to_string()));
             }
-            call.record(
-                Event::Control,
-                Some("the person shared this terminal with the program".into()),
-                None,
-            )?;
+            let shared = "the person shared this terminal with the program";
+            if let Err(e) = call.record(Event::Control, Some(shared.into()), None) {
+                // Not on record, so not shared: what the program holds there goes back to the person.
+                self.workspace.let_go(Some(program), plan.host_id.as_deref());
+                return Err(e);
+            }
         }
         let result = self.act(tool, program, plan.act, place).await.map(|v| self.clean_value(v));
         if let Some(ticket) = ticket {
@@ -1974,7 +1987,7 @@ impl Gate {
                 let ask = p.handling() == Some(Handling::Ask) && p.remembered(program, host).is_none();
                 // One of theirs is offered only where the rules let this program type on this host at all.
                 let scope = plan.requests.first().and_then(|r| r.host.as_ref());
-                let types = p.shares(Tool::SendInput, scope, program, self.now());
+                let types = p.outlook(Tool::SendInput, scope, program, self.now()) != Outlook::Refused;
                 let terminals =
                     if ask && types && p.may_share() { self.workspace.shareable(host) } else { Vec::new() };
                 if terminals.is_empty() {
@@ -2534,28 +2547,29 @@ impl Chosen {
         }
     }
 
-    /// What is different now, in words for the record.
-    fn changes(&self, now: &Self) -> Vec<String> {
+    /// What is different now, in words for the record: each with the program it is about, where it is about one.
+    fn changes(&self, now: &Self) -> Vec<(Option<String>, String)> {
         let mut said = Vec::new();
         if self.autonomy != now.autonomy {
-            said.push(format!("the profile is now {}", now.autonomy.map_or("not chosen", Autonomy::id)));
+            let level = now.autonomy.map_or("not chosen", Autonomy::id);
+            said.push((None, format!("the profile is now {level}")));
         }
         if self.handling != now.handling {
-            said.push(format!("programs now work: {}", now.handling.id()));
+            said.push((None, format!("programs now work: {}", now.handling.id())));
         }
         if self.limits != now.limits {
-            said.push("the limits on what programs do on their own changed".into());
+            said.push((None, "the limits on what programs do on their own changed".into()));
         }
         if self.sharing != now.sharing {
             let may = if now.sharing { "may" } else { "may no longer" };
-            said.push(format!("terminals a person opened {may} be shared with programs"));
+            said.push((None, format!("terminals a person opened {may} be shared with programs")));
         }
         for e in &self.raised {
             let on = e.named.as_deref().unwrap_or(&e.host);
             match now.raised.iter().find(|n| n.id == e.id) {
-                None => said.push(format!("the raised profile on {on} ended early")),
+                None => said.push((e.program.clone(), format!("the raised profile on {on} ended early"))),
                 Some(n) if n.until < e.until => {
-                    said.push(format!("the raised profile on {on} now ends sooner"));
+                    said.push((e.program.clone(), format!("the raised profile on {on} now ends sooner")));
                 }
                 Some(_) => {}
             }
@@ -2605,8 +2619,9 @@ pub fn client_name(known: Option<&str>, told: &str) -> String {
     name
 }
 
-/// Who the record names for what no program did: the person, Shellglow itself, and the organisation's rules.
-const KEPT_NAMES: [&str; 3] = ["person", "shellglow", "policy"];
+/// Who the record names for what no program did: the person, Shellglow itself, the organisation's rules, and
+/// what Shellglow's own assistant and its downloads leave there.
+const KEPT_NAMES: [&str; 5] = ["person", "shellglow", "policy", "assist", "download"];
 
 /// A name as a person reads it, for telling whether it passes for a kept one: its letters and digits only, in
 /// lower case, with the letters of other alphabets that look like Latin ones, and the wide forms, read as those.

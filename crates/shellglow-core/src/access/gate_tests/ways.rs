@@ -692,7 +692,7 @@ async fn the_kill_switch_ends_everything_a_program_was_given() {
     w.queue.answer(q.id, false);
     assert!(denied(&call.await.unwrap()));
     let r = w.claude("send_input", typing("s-web")).await;
-    assert!(why(&r).contains("took"), "{r:?}");
+    assert!(why(&r).contains("is the person's again"), "{r:?}");
     assert!(w.gate.pending().is_empty());
 }
 
@@ -993,7 +993,7 @@ async fn a_shared_terminal_is_typed_into_by_the_rules_until_it_is_taken_back() {
     assert!(w.has(Event::Control, "person: took the terminal back from the program"));
     // It doesn't get it again by asking: only the person can share it anew.
     let r = w.claude("send_input", typing("s-web")).await;
-    assert!(why(&r).contains("took"), "{r:?}");
+    assert!(why(&r).contains("is the person's again"), "{r:?}");
     assert!(w.gate.pending().is_empty());
     assert_eq!(w.fake.count("send s-web"), 4);
     // Shared anew from the tab: on record as the person's doing, and it types again.
@@ -1200,6 +1200,14 @@ async fn a_program_that_is_no_longer_connected_keeps_no_terminal() {
     assert_eq!(w.fake.control("s-web"), taken_back());
     assert_eq!(w.fake.control(opened["session"].as_str().unwrap()), taken_back());
     assert_eq!(w.fake.control("s-db"), held_by("codex"));
+    // On record as the person's doing, with the program it was about.
+    let all = w.gate.audit().query(&AuditFilter::default()).unwrap();
+    let cut: Vec<_> = all
+        .iter()
+        .filter(|e| e.reason.as_deref() == Some("the program was disconnected: 2 terminals taken back"))
+        .map(|e| (e.client.as_str(), e.program.as_deref()))
+        .collect();
+    assert_eq!(cut, [("person", Some("claude"))]);
 }
 
 #[tokio::test]
@@ -1223,7 +1231,8 @@ async fn the_record_of_all_this_holds_together_and_keeps_nothing_it_should_not()
     w.gate.stop_on(Some("claude"), Some("web"), Some("web-label"));
     w.gate.taken_over("s-web", Some("claude"), Some("web-label"));
     w.gate.kill();
-    // The chain is whole, and every step a person took is in it under their name.
+    // The chain is whole, and every step a person took is in it: under their name, or, where it answered a
+    // call, in that call's own lines.
     let n = w.gate.audit().verify().unwrap();
     assert!(n >= 20, "{n}");
     let controls = w.said(Event::Control);
@@ -1291,7 +1300,7 @@ async fn a_program_that_went_away_keeps_no_terminal_once_it_has_been_gone_a_whil
     // Coming in again doesn't give it back: only the person shares it anew.
     let _again = w.gate.connected(Some(&claude));
     let r = w.claude("send_input", typing("s-web")).await;
-    assert!(why(&r).contains("took"), "{r:?}");
+    assert!(why(&r).contains("is the person's again"), "{r:?}");
     assert_eq!(w.fake.count("send "), 0);
 }
 
@@ -1722,4 +1731,39 @@ async fn what_shellglow_stops_by_itself_is_on_record_under_its_own_name() {
     w.gate.kill();
     assert!(w.has(Event::Control, "person: the raised profile on web-label ended early"));
     assert!(w.has(Event::Control, "person: stopped with the kill switch"));
+    // Each raise that ended this way is on record with the program it was for.
+    let all = w.gate.audit().query(&AuditFilter::default()).unwrap();
+    let early: Vec<_> =
+        all.iter().filter(|e| e.reason.as_deref().is_some_and(|r| r.ends_with("ended early"))).collect();
+    assert!(early.len() == 2 && early.iter().all(|e| e.program.as_deref() == Some("claude")), "{early:?}");
+}
+
+#[tokio::test]
+async fn sharing_a_terminal_from_its_tab_ends_what_the_program_still_asked_about_it() {
+    let w = under(Some(Autonomy::Full), Mode::Allow);
+    w.fake.track();
+    w.gate.update(|p| p.sharing = true);
+    w.fake.set_control("s-web", person());
+    // The program wants to type into a terminal of the person's: they are asked whether to share it.
+    let waiting = w.by("claude", "send_input", typing("s-web"));
+    let q = w.question().await;
+    assert_eq!(q.share.as_deref(), Some("s-web"));
+    // They share it from its tab instead. The question is gone with the call that asked it, and what waited
+    // there is not typed afterwards: the program asks again, now that the terminal is its to type into.
+    w.fake.set_control("s-web", held_by("claude"));
+    w.gate.shared("s-web", Some("claude"), Some("web-label"));
+    assert!(waiting.await.unwrap().is_err());
+    assert!(w.gate.pending().is_empty());
+    assert!(!w.queue.answer(q.id, true), "there is nothing left to say yes to");
+    assert_eq!(w.fake.count("send "), 0);
+    // Another program's question about the same terminal is its own, and stays.
+    w.fake.set_control("s-db", person());
+    let other = w.by("codex", "send_input", typing("s-db"));
+    let q = w.question().await;
+    w.fake.set_control("s-web", held_by("claude"));
+    w.gate.shared("s-web", Some("claude"), Some("web-label"));
+    assert_eq!(w.gate.pending().len(), 1);
+    assert!(w.queue.answer(q.id, false));
+    assert!(other.await.unwrap().is_err());
+    assert_eq!(w.fake.count("send "), 0);
 }
