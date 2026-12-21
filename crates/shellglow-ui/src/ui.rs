@@ -44,6 +44,9 @@ const TRAY_BACK: std::time::Duration = std::time::Duration::from_secs(10);
 
 /// What a prompt's second way forward answers with.
 pub const OTHER: &str = "\u{0}other";
+/// Between the parts of a palette command about a terminal an AI program holds: the terminal, whose it was
+/// when the command was offered, and what to do.
+pub(crate) const AI_PART: char = '\u{1f}';
 /// "Hide grouped" on the Hosts page, remembered.
 pub const HIDE_GROUPED: &str = "hosts.hide_grouped";
 
@@ -368,6 +371,8 @@ pub struct Ui {
     pub resume_shown: RefCell<std::collections::HashMap<Option<String>, (i64, std::time::Instant)>>,
     /// When the lines of what AI programs are doing right now last changed places.
     pub now_shape_at: Cell<Option<std::time::Instant>>,
+    /// The ends of raised profiles that are waited for, so what is shown is read anew the moment one is over.
+    pub raise_ends: RefCell<std::collections::BTreeSet<i64>>,
     /// The newest run of each kind of work: what an older one brings is left out.
     runs: RefCell<BTreeMap<&'static str, u32>>,
     /// How much larger everything is than usual, from the command line.
@@ -555,6 +560,7 @@ impl Ui {
             approvals_at: Cell::new(None),
             resume_shown: RefCell::default(),
             now_shape_at: Cell::new(None),
+            raise_ends: RefCell::default(),
             runs: RefCell::default(),
             dpi: Cell::new(1.0),
             system_looks: Cell::default(),
@@ -2794,9 +2800,15 @@ impl Ui {
         ] {
             items.push((format!("do:{id}"), title, detail, icon, None));
         }
-        // The terminal in front: what its strip offers while an AI program holds it, or sharing it.
-        for (id, title) in self.ai_commands() {
-            items.push((format!("ai:{id}"), title, word("page-ai"), "ai", None));
+        // The terminal in front: what its strip offers while an AI program holds it, or sharing it. Each names
+        // that terminal and whose it is, so one picked after another terminal came to the front, or after this
+        // one changed hands, does nothing to anyone it didn't name.
+        if let Some(front) = self.active() {
+            let whose = self.ai_whose(&front);
+            for (id, title) in self.ai_commands() {
+                let id = format!("ai:{front}{AI_PART}{whose}{AI_PART}{id}");
+                items.push((id, title, word("page-ai"), "ai", None));
+            }
         }
         for t in self.app.global::<crate::Tools>().get_list().iter() {
             let off = !self.tool_on(&t.id);
@@ -2914,9 +2926,12 @@ impl Ui {
             "space" => self.workspace_open(rest),
             "do" => self.action(rest),
             "ai" => {
-                if let Some(front) = self.active() {
+                let mut parts = rest.split(AI_PART);
+                if let (Some(session), Some(whose), Some(what)) = (parts.next(), parts.next(), parts.next())
+                    && self.ai_whose(session) == whose
+                {
                     self.open_page("terminal");
-                    self.ai_do(&front, rest);
+                    self.ai_do(session, what);
                 }
             }
             "tool" => self.open_tool(rest),

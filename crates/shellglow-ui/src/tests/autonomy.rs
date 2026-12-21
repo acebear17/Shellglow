@@ -1349,6 +1349,8 @@ fn what_a_button_does_to_a_program_without_a_key_is_never_said_by_what_it_calls_
     let job = w._rt.spawn(async move { g.call_from("Your bank", None, "run_command", call).await });
     wait_for("the question", &|| !ui.core.approvals.pending().is_empty());
     let line = now(ui).into_iter().find(|r| r.kind == 0).unwrap();
+    // What it calls itself is said as that, beside the name every other line about it has.
+    assert_eq!(line.title, "An AI program (calls itself “Your bank”): run_command");
     assert_eq!(line.name, "Stop An AI program on web");
     press(ui, "Stop An AI program on web");
     wait_for("the call to end", &|| gate.active().is_empty());

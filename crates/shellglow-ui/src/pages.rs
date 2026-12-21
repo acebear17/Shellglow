@@ -1242,7 +1242,7 @@ impl Ui {
             Handling::Ask => None,
         });
         let terminals = q.terminals.iter().map(|t| {
-            let title = Some(self.terminal_words(&t.session)).filter(|n| !n.is_empty());
+            let title = Some(self.terminal_told_apart(&t.session)).filter(|n| !n.is_empty());
             let title = title.unwrap_or_else(|| t.title.clone());
             row(format!("shared:{}", t.session), self.say("place-shared", &title, ""), "terminal")
         });
@@ -1251,7 +1251,37 @@ impl Ui {
     /// The terminal a yes would hand over, by the name the person sees for it. One whose tab this window
     /// doesn't know goes by its own name, so the line that says a yes shares it is never left out.
     fn shared_title(&self, session: &str) -> String {
-        self.terminal_words(session)
+        self.terminal_told_apart(session)
+    }
+    /// [`Self::terminal_words`], told apart from every other terminal that is open: where another goes by the
+    /// same name (two tabs on one host), this one also says which tab it is in, counted along the row of
+    /// tabs, and which terminal of that tab where the tab shows several. So a yes never shares one of two
+    /// that read alike.
+    pub(crate) fn terminal_told_apart(&self, session: &str) -> String {
+        let words = self.terminal_words(session);
+        let (others, place) = {
+            let st = self.state.borrow();
+            let others: Vec<String> =
+                st.tabs.iter().flat_map(|t| t.layout.panes()).filter(|p| p != session).collect();
+            let place = st.tabs.iter().find(|t| t.layout.panes().iter().any(|p| p == session)).map(|tab| {
+                let row = st.tabs.iter().filter(|t| t.win == tab.win);
+                let nth = row.take_while(|t| t.id != tab.id).count() + 1;
+                let panes = tab.layout.panes();
+                let pane = panes.iter().take_while(|p| *p != session).count() + 1;
+                (nth, pane, panes.len())
+            });
+            (others, place)
+        };
+        let Some((tab, pane, panes)) = place else { return words };
+        if !others.iter().any(|o| self.terminal_words(o) == words) {
+            return words;
+        }
+        let at = if panes > 1 {
+            self.say("ai-tab-pane", &tab.to_string(), &pane.to_string())
+        } else {
+            self.say("ai-tab-nth", &tab.to_string(), "")
+        };
+        format!("{words} \u{b7} {at}")
     }
     /// A terminal by the name the person sees for it: its tab's, or its own where the tab shows several
     /// terminals side by side, so it is this one that is named and not the lot.

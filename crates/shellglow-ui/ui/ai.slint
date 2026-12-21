@@ -238,7 +238,9 @@ export component NowList inherits VerticalLayout {
     alignment: start;
     if Api.ai-now.length == 0 : HorizontalLayout { padding-left: Theme.s2; Label { height: Theme.h3; text: @tr("Nothing is running."); color: Theme.soft; } }
     for n in Api.ai-now : row := Line {
-        property <length> side: n.act != "" ? 130px * Theme.scale : 0px;
+        // As wide as its button's words need in the language shown, and never narrower than it was.
+        property <length> side: n.act != "" ? max(130px * Theme.scale, wide.preferred-width + 2 * Theme.s3 + 14px * Theme.scale + Theme.s1) : 0px;
+        wide := Text { visible: false; accessible-role: none; text: n.action; font-size: Theme.t-body; }
         plain: n.show == "";
         icon: Marks.of(n.icon);
         icon-tone: n.kind == 1 ? Theme.warn : Theme.accent;
@@ -265,7 +267,7 @@ export component NowList inherits VerticalLayout {
         if n.act != "" : Button {
             x: parent.width - self.width - Theme.s2;
             y: (parent.height - self.height) / 2;
-            width: 116px * Theme.scale;
+            width: row.side - 14px * Theme.scale;
             text: n.action;
             name: n.name;
             clicked => { Api.ai-now-do(n.act, n.id); }

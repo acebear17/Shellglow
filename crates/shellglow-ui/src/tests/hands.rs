@@ -232,15 +232,7 @@ fn a_narrow_strip_has_its_controls_in_one_menu_and_a_view_can_not_be_taken_over(
     assert!(!controls(ui, "Pause Claude").is_empty());
     // The profile is named twice: by its bars, for a screen reader, and in words beside them.
     assert_eq!(labelled(ui, "Assisted").len(), 2);
-    let size = ui.app.window().size();
-    // Less room: the words give way before any is cut off; the bars and the buttons stay.
-    ui.app.window().set_size(slint::PhysicalSize::new(1100, 820));
-    assert!(!controls(ui, "Pause Claude").is_empty(), "the buttons stay");
-    assert_eq!(labelled(ui, "Assisted").len(), 1, "the bars still say it");
-    ui.app.window().set_size(slint::PhysicalSize::new(700, 820));
-    assert!(controls(ui, "Pause Claude").is_empty() && controls(ui, "Take over this terminal").is_empty());
-    assert!(!controls(ui, "AI program controls").is_empty());
-    ui.app.window().set_size(size);
+    assert!(controls(ui, "AI program controls").is_empty(), "nothing more to offer than the buttons");
     ui.show_session(&v);
     let menu = || ui.api().get_menu().iter().map(|r| r.id.to_string()).collect::<Vec<_>>();
     ui.ai_do(&s.id, "menu");
@@ -277,10 +269,89 @@ fn a_narrow_strip_has_its_controls_in_one_menu_and_a_view_can_not_be_taken_over(
     // Found by its name and run from there, the terminal is the person's again.
     ui.palette_search("");
     ui.palette_search("take over this terminal");
-    let at = ui.api().get_palette().iter().position(|r| r.id == "ai:take-over").unwrap();
-    assert_eq!(at, 0, "the command is the first thing found under its own name");
+    let found = |what: &str| {
+        let end = format!("{}{what}", crate::ui::AI_PART);
+        ui.api().get_palette().iter().position(|r| r.id.starts_with("ai:") && r.id.ends_with(end.as_str()))
+    };
+    assert_eq!(found("take-over"), Some(0), "the command is the first thing found under its own name");
     ui.palette_run(0);
     assert!(s.held().is_none());
+    // A command is about the terminal it was found for. Run with another in front by then, it still does what
+    // it said to the program it named, and nothing to the one in front.
+    ui.show_session(&v);
+    ui.palette_search("");
+    ui.palette_search("pause claude");
+    let at = found("pause").unwrap();
+    ui.pick_tab(0);
+    assert_eq!(ui.active().as_deref(), Some(s.id.as_str()));
+    ui.palette_run(i32::try_from(at).unwrap());
+    assert!(gate.paused(Some("claude")).is_some());
+    // And one about a terminal that changed hands since it was found does nothing at all.
+    ui.palette_search("");
+    ui.palette_search("share with ai agent");
+    let at = found("share").unwrap();
+    hand(&w, &s, HeldAs::Shared);
+    ui.palette_run(i32::try_from(at).unwrap());
+    assert!(!ui.api().get_share_open());
+    assert!(s.held().is_some());
+}
+
+#[test]
+fn two_terminals_that_read_alike_are_told_apart_by_where_they_are() {
+    let w = world();
+    let ui = &w.ui;
+    ai_on(&w);
+    let (a, _one) = linked(&w, "web");
+    let (b, _two) = linked(&w, "web");
+    let (c, _three) = linked(&w, "db");
+    ui.app.show().unwrap();
+    // Two tabs with one name: a yes to sharing "web" would say neither which. Each says its tab as well.
+    let web = ui.terminal_words(&a.id);
+    assert_eq!(ui.terminal_words(&b.id), web);
+    assert_eq!(ui.terminal_told_apart(&a.id), format!("{web} \u{b7} tab 1"));
+    assert_eq!(ui.terminal_told_apart(&b.id), format!("{web} \u{b7} tab 2"));
+    // One that reads like no other is named as ever.
+    assert_eq!(ui.terminal_told_apart(&c.id), ui.terminal_words(&c.id));
+    // Side by side in one tab, and still alike: the place in the tab is said too.
+    ui.pick_tab(0);
+    let other = ui.api().get_tabs().iter().find(|t| !t.active).unwrap().id.to_string();
+    ui.tab_into(&other);
+    assert_eq!(ui.tab_title_of(&a.id), ui.tab_title_of(&b.id), "one tab holds both");
+    if ui.terminal_words(&a.id) == ui.terminal_words(&b.id) {
+        let both = [ui.terminal_told_apart(&a.id), ui.terminal_told_apart(&b.id)];
+        assert!(both.iter().all(|n| n.contains("tab 1, terminal ")), "{both:?}");
+    }
+    assert_ne!(ui.terminal_told_apart(&a.id), ui.terminal_told_apart(&b.id));
+}
+
+#[test]
+fn a_strip_makes_room_by_what_its_words_need_and_never_cuts_a_button() {
+    let w = world();
+    let ui = &w.ui;
+    ai_on(&w);
+    let (s, _end) = linked(&w, "t");
+    // A program with a long name: what fits is measured in the words shown, not guessed from the width.
+    let long = "Claude for the infrastructure team on the second floor, east";
+    let to = Held { program: Some("claude".into()), name: long.into(), kind: HeldAs::Own };
+    s.hand_to(to, true).unwrap();
+    ui.session_event(&s.id, Notice::Hands);
+    ui.app.show().unwrap();
+    let pause = format!("Pause {long}");
+    // Less and less room: the profile's name gives way first, and the buttons only after it. The bars say the
+    // profile all along, and once the buttons are gone the menu has them. Nothing that gave way comes back.
+    let mut seen = Vec::new();
+    for wide in (720..=2400u32).rev().step_by(20) {
+        ui.app.window().set_size(slint::PhysicalSize::new(wide, 820));
+        let named = labelled(ui, "Assisted").len();
+        assert!((1..=2).contains(&named), "the bars say the profile at {wide}");
+        let buttons = !controls(ui, &pause).is_empty();
+        assert_eq!(buttons, !controls(ui, "Take over this terminal").is_empty(), "at {wide}");
+        assert_eq!(buttons, controls(ui, "AI program controls").is_empty(), "buttons or the menu at {wide}");
+        if seen.last() != Some(&(named == 2, buttons)) {
+            seen.push((named == 2, buttons));
+        }
+    }
+    assert_eq!(seen, [(true, true), (false, true), (false, false)]);
 }
 
 #[test]
@@ -482,7 +553,9 @@ fn a_question_says_its_profile_the_terminal_it_shares_and_offers_each_place() {
     ];
     assert_eq!(places, want);
     // Choosing that one hands the terminal over, and the question says what that means.
-    assert!(!labelled(ui, "In a terminal of yours, only it types until you take over.").is_empty());
+    let means =
+        "In a terminal of yours, it reads what the terminal shows, and only it types until you take over.";
+    assert!(!labelled(ui, means).is_empty());
     assert!(!labelled(ui, "Profile: Semi-autonomous").is_empty());
     assert!(!controls(ui, "Remember for this program on this host").is_empty());
     // A place is the yes: there is no other, and none of them can be pressed before the question was read.

@@ -1050,7 +1050,13 @@ impl Ui {
         let mut rows = Vec::new();
         for call in gate.active() {
             let known = call.program.as_deref().and_then(|id| programs.iter().find(|p| p.id == id));
-            let who = known.map_or_else(|| call.client.clone(), |p| p.name.clone());
+            // One Shellglow knows goes by the name it has here. One without a key is "an AI program", with
+            // what it calls itself said as that: its own word, which the other lines about it don't use.
+            let who = match known {
+                Some(p) => p.name.clone(),
+                None if call.client.trim().is_empty() => name(None),
+                None => self.say("ai-self-named", &name(None), &call.client),
+            };
             let host = call.host_id.as_deref().or(call.host.as_deref()).and_then(|h| self.core.host(h));
             let state = if call.waiting_for_person { "ai-waiting" } else { "ai-working" };
             let mut said: Vec<String> = host.map(|h| self.host_words(&h.id)).into_iter().collect();
@@ -1157,7 +1163,8 @@ impl Ui {
                 level,
             });
         }
-        for raised in self.core.ai_raised() {
+        for raised in self.core.ai_raised().into_iter().filter(|r| r.until > now) {
+            self.watch_raise_end(raised.until);
             let who = name(raised.program.as_deref());
             let host = self.host_words(&raised.host);
             let left = Self::minutes_left(raised.until.saturating_sub(now));

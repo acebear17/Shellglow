@@ -812,10 +812,10 @@ component AskExtras inherits VerticalLayout {
     if root.ask.share != "" : HorizontalLayout {
         spacing: Theme.s2;
         VerticalLayout { alignment: start; Icon { source: Icons.terminal; tone: Theme.accent; size: 14px * Theme.scale; accessible-role: none; } }
-        Label { horizontal-stretch: 1; text: @tr("A yes shares your terminal “{}” with it: only it types there until you take over.", root.ask.share); font-size: Theme.t-small; wrap: word-wrap; }
+        Label { horizontal-stretch: 1; text: @tr("A yes shares your terminal “{}” with it: it reads what the terminal shows, and only it types there until you take over.", root.ask.share); font-size: Theme.t-small; wrap: word-wrap; }
     }
     if root.ask.placed : Label { text: @tr("Where should it work? Choosing a place allows it."); font-size: Theme.t-small; color: Theme.soft; wrap: word-wrap; }
-    if root.ask.shares-own : Label { text: @tr("In a terminal of yours, only it types until you take over."); font-size: Theme.t-small; color: Theme.soft; wrap: word-wrap; }
+    if root.ask.shares-own : Label { text: @tr("In a terminal of yours, it reads what the terminal shows, and only it types until you take over."); font-size: Theme.t-small; color: Theme.soft; wrap: word-wrap; }
     for p in root.ask.places : Button {
         leading: true;
         text: p.title;
@@ -882,7 +882,7 @@ export component AskBanner inherits Rectangle {
             Rectangle { width: Theme.s2; }
             Button { text: @tr("No"); clicked => { Api.approve(root.ask.id, false); } }
             // A question that asks where is answered by choosing a place above.
-            if !root.ask.placed : Button { primary: true; text: @tr("Allow once"); enabled: Api.approvals-calm; clicked => { Api.approve(root.ask.id, true); } }
+            if !root.ask.placed : Button { primary: true; text: root.ask.share != "" ? @tr("Share and type") : @tr("Allow once"); enabled: Api.approvals-calm; clicked => { Api.approve(root.ask.id, true); } }
         }
     }
 }
@@ -994,7 +994,7 @@ export component AiPage inherits Rectangle {
                                     Rectangle { horizontal-stretch: 1; }
                                     Button { text: @tr("No"); clicked => { Api.approve(p.id, false); } }
                                     // A question that asks where is answered by choosing a place above.
-                                    if !p.placed : Button { primary: true; text: @tr("Allow once"); enabled: Api.approvals-calm; clicked => { Api.approve(p.id, true); } }
+                                    if !p.placed : Button { primary: true; text: p.share != "" ? @tr("Share and type") : @tr("Allow once"); enabled: Api.approvals-calm; clicked => { Api.approve(p.id, true); } }
                                 }
                             }
                         }

@@ -5080,6 +5080,10 @@ msgctxt "AskBanner"
 msgid "Allow once"
 msgstr "Einmal erlauben"
 
+msgctxt "AskBanner"
+msgid "Share and type"
+msgstr "Teilen und tippen"
+
 msgctxt "AuditPanel"
 msgid "AI Audit Log"
 msgstr "KI-Prüfprotokoll"
@@ -5139,6 +5143,10 @@ msgstr "Nein"
 msgctxt "AiPage"
 msgid "Allow once"
 msgstr "Einmal erlauben"
+
+msgctxt "AiPage"
+msgid "Share and type"
+msgstr "Teilen und tippen"
 
 msgctxt "AiPage"
 msgid "AI programs"
@@ -11768,8 +11776,20 @@ msgid "What every AI program may do on every host"
 msgstr "Was jedes KI-Programm auf jedem Host tun darf"
 
 msgctxt "AiWords"
+msgid "tab {}"
+msgstr "Tab {}"
+
+msgctxt "AiWords"
+msgid "tab {}, terminal {}"
+msgstr "Tab {}, Terminal {}"
+
+msgctxt "AiWords"
+msgid "{} (calls itself “{}”)"
+msgstr "{} (nennt sich „{}“)"
+
+msgctxt "AiWords"
 msgid "{}. This is what counts once it is on."
-msgstr "{}. Das gilt, sobald er wieder eingeschaltet ist."
+msgstr "{}. Das gilt, sobald er eingeschaltet ist."
 
 msgctxt "AiWords"
 msgid "{}."
@@ -12125,7 +12145,7 @@ msgstr "Sie haben dieses Terminal mit dem Programm geteilt"
 
 msgctxt "AiWords"
 msgid "under Assisted, every change is asked about"
-msgstr "unter Assistiert wird jede Änderung erfragt"
+msgstr "mit dem Profil Assistiert wird jede Änderung erfragt"
 
 msgctxt "AiWords"
 msgid "under Semi-autonomous, a change is asked about once in each session"
@@ -12480,16 +12500,16 @@ msgid "Profile: {}"
 msgstr "Profil: {}"
 
 msgctxt "AskExtras"
-msgid "A yes shares your terminal “{}” with it: only it types there until you take over."
-msgstr "Ein Ja teilt Ihr Terminal „{}“ mit dem Programm: Dort tippt nur das Programm, bis Sie übernehmen."
+msgid "A yes shares your terminal “{}” with it: it reads what the terminal shows, and only it types there until you take over."
+msgstr "Ein Ja teilt Ihr Terminal „{}“ mit dem Programm: Es liest, was das Terminal zeigt, und dort tippt nur das Programm, bis Sie übernehmen."
 
 msgctxt "AskExtras"
 msgid "Where should it work? Choosing a place allows it."
 msgstr "Wo soll es arbeiten? Mit der Wahl eines Orts erlauben Sie es."
 
 msgctxt "AskExtras"
-msgid "In a terminal of yours, only it types until you take over."
-msgstr "In einem Terminal von Ihnen tippt nur das Programm, bis Sie übernehmen."
+msgid "In a terminal of yours, it reads what the terminal shows, and only it types until you take over."
+msgstr "In einem Ihrer Terminals liest das Programm, was das Terminal zeigt, und dort tippt nur das Programm, bis Sie übernehmen."
 
 msgctxt "AskExtras"
 msgid "Remember for this program on this host"
@@ -12762,6 +12782,14 @@ msgstr "die Person hat Nein gesagt"
 msgctxt "PlainWords"
 msgid "nobody answered in time"
 msgstr "niemand hat rechtzeitig geantwortet"
+
+msgctxt "PlainWords"
+msgid "that terminal can't be shared any more; call open_session again"
+msgstr "dieses Terminal kann nicht mehr geteilt werden; rufen Sie open_session erneut auf"
+
+msgctxt "PlainWords"
+msgid "that terminal can't take more right now; try again in a moment"
+msgstr "dieses Terminal nimmt gerade nichts mehr an; versuchen Sie es gleich noch einmal"
 
 msgctxt "SettingWords"
 msgid "How much AI programs do on their own"

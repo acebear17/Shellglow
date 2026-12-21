@@ -27,11 +27,6 @@ component Pane inherits Rectangle {
     // A terminal an AI program holds has a strip at its foot; a view's strip has a line more, saying what a view
     // is. A terminal of the person's own has none, and keeps all its height.
     property <length> foot: !data.ai.on ? 0px : (data.ai.view ? 50px : 30px) * Theme.scale;
-    // Too narrow for the strip's buttons side by side: they go into one menu. Wider, but not wide enough for
-    // everything in the longest of the languages: the profile's name and the time left give way, so no word
-    // is cut off. The profile's bars stay, and say its name to a screen reader.
-    property <bool> narrow: root.width < 640px * Theme.scale;
-    property <bool> tight: root.width < 900px * Theme.scale;
 
     if !alone : Rectangle {
         y: 0;
@@ -239,7 +234,29 @@ component Pane inherits Rectangle {
     // The strip of a terminal an AI program holds, or of a view of what one runs: whose it is, under which
     // profile, how the program is doing, and the ways to hold it back. At the foot, where a question shown over the
     // top of the page never covers it.
-    if data.ai.on : Rectangle {
+    if data.ai.on : strip := Rectangle {
+        // What the strip needs is measured in the words of the language shown, not guessed. Too narrow for
+        // the program, how it is doing and the buttons side by side: the buttons go into one menu. Room for
+        // those but not for the profile's name and the time left: these two give way. The profile's bars
+        // stay, and say its name to a screen reader.
+        m-program := Text { visible: false; accessible-role: none; text: root.data.ai.program; font-size: Theme.t-small; font-weight: 600; }
+        m-state := Text { visible: false; accessible-role: none; text: root.data.ai.state-text; font-size: Theme.t-small; }
+        m-profile := Text { visible: false; accessible-role: none; text: root.data.ai.profile-text; font-size: Theme.t-small; }
+        m-detail := Text { visible: false; accessible-role: none; text: root.data.ai.detail; font-size: Theme.t-small; }
+        m-pause := Text { visible: false; accessible-role: none; text: root.data.ai.paused ? Words.say("ai-resume", "", "") : Words.say("ai-pause", "", ""); font-size: Theme.t-body; }
+        m-take := Text { visible: false; accessible-role: none; text: Words.say("take-over", "", ""); font-size: Theme.t-body; }
+        m-stop := Text { visible: false; accessible-role: none; text: @tr("Stop"); font-size: Theme.t-body; }
+        property <length> words: Theme.s3 + 15px * Theme.scale + Theme.s2 + m-program.preferred-width + Theme.s2
+            + (root.data.ai.profile > 0 ? 16px * Theme.scale + Theme.s2 : 0px)
+            + 13px * Theme.scale + Theme.s2 + m-state.preferred-width + Theme.s2;
+        property <length> buttons: m-pause.preferred-width + 2 * Theme.s3 + 15px * Theme.scale + Theme.s2 + Theme.s2
+            + (root.data.ai.view ? 0px : m-take.preferred-width + 2 * Theme.s3 + Theme.s2)
+            + m-stop.preferred-width + 2 * Theme.s3 + 15px * Theme.scale + Theme.s2
+            + (root.data.ai.more ? Theme.s2 + 24px * Theme.scale : 0px) + Theme.s2;
+        property <length> extras: (root.data.ai.profile > 0 ? m-profile.preferred-width + Theme.s2 : 0px)
+            + (root.data.ai.detail != "" ? m-detail.preferred-width + Theme.s2 : 0px);
+        property <bool> narrow: root.width < self.words + self.buttons + Theme.s2;
+        property <bool> tight: root.width < self.words + self.buttons + self.extras + Theme.s2;
         x: 0;
         y: root.height - root.foot;
         width: root.width;
@@ -274,7 +291,7 @@ component Pane inherits Rectangle {
                     background: i < root.data.ai.profile ? Theme.accent : transparent;
                 }
             }
-            if root.data.ai.profile > 0 && !root.tight : Label { text: root.data.ai.profile-text; font-size: Theme.t-small; color: Theme.soft; }
+            if root.data.ai.profile > 0 && !strip.tight : Label { text: root.data.ai.profile-text; font-size: Theme.t-small; color: Theme.soft; }
             // How the program is doing, by a shape as well as in words.
             VerticalLayout {
                 alignment: center;
@@ -286,9 +303,9 @@ component Pane inherits Rectangle {
                 }
             }
             Label { text: root.data.ai.state-text; font-size: Theme.t-small; }
-            if root.data.ai.detail != "" && !root.tight : Label { text: root.data.ai.detail; font-size: Theme.t-small; color: Theme.soft; }
+            if root.data.ai.detail != "" && !strip.tight : Label { text: root.data.ai.detail; font-size: Theme.t-small; color: Theme.soft; }
             Rectangle { horizontal-stretch: 1; }
-            if !root.narrow : VerticalLayout {
+            if !strip.narrow : VerticalLayout {
                 alignment: center;
                 Button {
                     height: 24px * Theme.scale;
@@ -299,16 +316,16 @@ component Pane inherits Rectangle {
                     clicked => { Api.ai-do(root.data.id, root.data.ai.paused ? "resume-press" : "pause"); }
                 }
             }
-            if !root.narrow && !root.data.ai.view : VerticalLayout {
+            if !strip.narrow && !root.data.ai.view : VerticalLayout {
                 alignment: center;
                 Button { height: 24px * Theme.scale; quiet: true; text: Words.say("take-over", "", ""); name: Words.say("ai-take-over-this", "", ""); clicked => { Api.ai-do(root.data.id, "take-over"); } }
             }
-            if !root.narrow : VerticalLayout {
+            if !strip.narrow : VerticalLayout {
                 alignment: center;
                 Button { height: 24px * Theme.scale; quiet: true; danger: true; icon: Icons.stop; text: @tr("Stop"); name: root.data.ai.stop-name; clicked => { Api.ai-do(root.data.id, "stop"); } }
             }
             // Everything the strip does, in a menu: when its buttons don't fit, and when there is more than they say.
-            if root.narrow || root.data.ai.more : VerticalLayout {
+            if strip.narrow || root.data.ai.more : VerticalLayout {
                 alignment: center;
                 IconButton {
                     size: 24px * Theme.scale;

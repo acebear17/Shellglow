@@ -5080,6 +5080,10 @@ msgctxt "AskBanner"
 msgid "Allow once"
 msgstr "Autoriser une fois"
 
+msgctxt "AskBanner"
+msgid "Share and type"
+msgstr "Partager et taper"
+
 msgctxt "AuditPanel"
 msgid "AI Audit Log"
 msgstr "Journal d'audit IA"
@@ -5139,6 +5143,10 @@ msgstr "Non"
 msgctxt "AiPage"
 msgid "Allow once"
 msgstr "Autoriser une fois"
+
+msgctxt "AiPage"
+msgid "Share and type"
+msgstr "Partager et taper"
 
 msgctxt "AiPage"
 msgid "AI programs"
@@ -11768,6 +11776,18 @@ msgid "What every AI program may do on every host"
 msgstr "Ce que tout programme d'IA peut faire sur tout hôte"
 
 msgctxt "AiWords"
+msgid "tab {}"
+msgstr "onglet {}"
+
+msgctxt "AiWords"
+msgid "tab {}, terminal {}"
+msgstr "onglet {}, terminal {}"
+
+msgctxt "AiWords"
+msgid "{} (calls itself “{}”)"
+msgstr "{} (se nomme « {} »)"
+
+msgctxt "AiWords"
 msgid "{}. This is what counts once it is on."
 msgstr "{}. C'est ce qui comptera une fois l'accès activé."
 
@@ -12480,16 +12500,16 @@ msgid "Profile: {}"
 msgstr "Profil : {}"
 
 msgctxt "AskExtras"
-msgid "A yes shares your terminal “{}” with it: only it types there until you take over."
-msgstr "Un oui partage votre terminal « {} » avec lui : lui seul y tape jusqu'à ce que vous preniez la main."
+msgid "A yes shares your terminal “{}” with it: it reads what the terminal shows, and only it types there until you take over."
+msgstr "Un oui partage votre terminal « {} » avec lui : il lit ce que le terminal affiche, et lui seul y tape jusqu'à ce que vous preniez la main."
 
 msgctxt "AskExtras"
 msgid "Where should it work? Choosing a place allows it."
 msgstr "Où doit-il travailler ? Choisir un endroit l'autorise."
 
 msgctxt "AskExtras"
-msgid "In a terminal of yours, only it types until you take over."
-msgstr "Dans un terminal à vous, lui seul tape jusqu'à ce que vous preniez la main."
+msgid "In a terminal of yours, it reads what the terminal shows, and only it types until you take over."
+msgstr "Dans un terminal à vous, il lit ce que le terminal affiche, et lui seul y tape jusqu'à ce que vous preniez la main."
 
 msgctxt "AskExtras"
 msgid "Remember for this program on this host"
@@ -12762,6 +12782,14 @@ msgstr "la personne a dit non"
 msgctxt "PlainWords"
 msgid "nobody answered in time"
 msgstr "personne n'a répondu à temps"
+
+msgctxt "PlainWords"
+msgid "that terminal can't be shared any more; call open_session again"
+msgstr "ce terminal ne peut plus être partagé ; appelez de nouveau open_session"
+
+msgctxt "PlainWords"
+msgid "that terminal can't take more right now; try again in a moment"
+msgstr "ce terminal n'accepte rien de plus pour le moment ; réessayez dans un instant"
 
 msgctxt "SettingWords"
 msgid "How much AI programs do on their own"

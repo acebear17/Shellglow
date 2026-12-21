@@ -3160,6 +3160,10 @@ msgctxt "AskBanner"
 msgid "Allow once"
 msgstr "Permitir uma vez"
 
+msgctxt "AskBanner"
+msgid "Share and type"
+msgstr "Partilhar e escrever"
+
 msgctxt "AuditPanel"
 msgid "AI Audit Log"
 msgstr "Registo de auditoria da IA"
@@ -3215,6 +3219,10 @@ msgstr "Não"
 msgctxt "AiPage"
 msgid "Allow once"
 msgstr "Permitir uma vez"
+
+msgctxt "AiPage"
+msgid "Share and type"
+msgstr "Partilhar e escrever"
 
 msgctxt "AiPage"
 msgid "AI programs"
@@ -12199,8 +12207,20 @@ msgid "What every AI program may do on every host"
 msgstr "O que qualquer programa de IA pode fazer em qualquer servidor"
 
 msgctxt "AiWords"
+msgid "tab {}"
+msgstr "separador {}"
+
+msgctxt "AiWords"
+msgid "tab {}, terminal {}"
+msgstr "separador {}, terminal {}"
+
+msgctxt "AiWords"
+msgid "{} (calls itself “{}”)"
+msgstr "{} (diz chamar-se “{}”)"
+
+msgctxt "AiWords"
 msgid "{}. This is what counts once it is on."
-msgstr "{}. Isto é o que conta quando voltar a estar ligado."
+msgstr "{}. Isto é o que conta quando estiver ligado."
 
 msgctxt "AiWords"
 msgid "{}."
@@ -12484,7 +12504,7 @@ msgstr "Todos os programas de IA estão em pausa: não foi possível ler quais e
 
 msgctxt "AiWords"
 msgid "you choose where it works"
-msgstr "escolhe onde trabalha"
+msgstr "a escolha de onde o programa trabalha é sua"
 
 msgctxt "AiWords"
 msgid "it is a terminal you opened"
@@ -12684,7 +12704,7 @@ msgstr "Inativo"
 
 msgctxt "Words"
 msgid "Paused by you"
-msgstr "Posto em pausa por si"
+msgstr "Em pausa a seu pedido"
 
 msgctxt "Words"
 msgid "Paused: its time on its own is over"
@@ -12911,16 +12931,16 @@ msgid "Profile: {}"
 msgstr "Perfil: {}"
 
 msgctxt "AskExtras"
-msgid "A yes shares your terminal “{}” with it: only it types there until you take over."
-msgstr "Um sim partilha o seu terminal “{}” com ele: só ele escreve lá até o recuperar com Assumir o controlo."
+msgid "A yes shares your terminal “{}” with it: it reads what the terminal shows, and only it types there until you take over."
+msgstr "Um sim partilha o seu terminal “{}” com o programa: ele lê o que o terminal mostra, e só ele escreve lá. Para voltar a escrever, use Assumir o controlo."
 
 msgctxt "AskExtras"
 msgid "Where should it work? Choosing a place allows it."
 msgstr "Onde deve trabalhar? Escolher um local permite-o."
 
 msgctxt "AskExtras"
-msgid "In a terminal of yours, only it types until you take over."
-msgstr "Num terminal seu, só ele escreve até assumir o controlo."
+msgid "In a terminal of yours, it reads what the terminal shows, and only it types until you take over."
+msgstr "Num terminal seu, o programa lê o que o terminal mostra, e só ele escreve lá. Para voltar a escrever, use Assumir o controlo."
 
 msgctxt "AskExtras"
 msgid "Remember for this program on this host"
@@ -13193,6 +13213,14 @@ msgstr "a pessoa disse que não"
 msgctxt "PlainWords"
 msgid "nobody answered in time"
 msgstr "ninguém respondeu a tempo"
+
+msgctxt "PlainWords"
+msgid "that terminal can't be shared any more; call open_session again"
+msgstr "esse terminal já não pode ser partilhado; chame open_session de novo"
+
+msgctxt "PlainWords"
+msgid "that terminal can't take more right now; try again in a moment"
+msgstr "esse terminal não aceita mais neste momento; tente de novo daqui a pouco"
 
 msgctxt "SettingWords"
 msgid "How much AI programs do on their own"

@@ -52,6 +52,9 @@ export global AiWords {
         if (id == "ai-limit-failures") { return @tr("pause after {n} failure" | "pause after {n} failures" % a.to-float()); }
         if (id == "ai-limit-hosts") { return @tr("{n} host at a time" | "{n} hosts at a time" % a.to-float()); }
         if (id == "ai-summary-title") { return @tr("What every AI program may do on every host"); }
+        if (id == "ai-tab-nth") { return @tr("tab {}", a); }
+        if (id == "ai-tab-pane") { return @tr("tab {}, terminal {}", a, b); }
+        if (id == "ai-self-named") { return @tr("{} (calls itself “{}”)", a, b); }
         if (id == "ai-when-on") { return @tr("{}. This is what counts once it is on.", a); }
         if (id == "ai-closed") { return @tr("{}.", a); }
         if (id == "ai-only-hosts") { return @tr("Only on the hosts that “{}” allows.", a); }

@@ -33,6 +33,32 @@ impl Ui {
     pub(crate) fn holder_name(&self, held: &Held) -> String {
         if held.name.is_empty() { self.say("ask-notice-someone", "", "") } else { held.name.clone() }
     }
+    /// Who a terminal listens to, as one word: to tell whether it changed hands since something about it was
+    /// offered.
+    pub(crate) fn ai_whose(&self, session: &str) -> String {
+        match self.core.session(session).and_then(|s| s.held()) {
+            None => "person".into(),
+            Some(held) => format!("held:{}", held.program.unwrap_or_default()),
+        }
+    }
+    /// A raised profile is shown as lasting until `until`: what shows it is read anew the moment it is over,
+    /// not only with the next slow tick. One wait for each end, however often it is shown.
+    pub(crate) fn watch_raise_end(&self, until: i64) {
+        if !self.raise_ends.borrow_mut().insert(until) {
+            return;
+        }
+        let left = u64::try_from(until.saturating_sub(self.core.now())).unwrap_or(0);
+        let wait = Duration::from_secs(left.saturating_add(1));
+        slint::Timer::single_shot(wait, move || with_ui(|ui| ui.raise_ended(until)));
+    }
+    fn raise_ended(&self, until: i64) {
+        self.raise_ends.borrow_mut().remove(&until);
+        self.core.tick();
+        self.refresh_held();
+        if self.api().get_page() == "ai" {
+            self.refresh_now();
+        }
+    }
     /// The name people see for a program, by its id.
     pub(crate) fn held_program_name(&self, program: Option<&str>) -> String {
         self.program_name_among(&self.core.programs(), program)
@@ -96,7 +122,8 @@ impl Ui {
     }
     /// A tab's name with the program that holds its terminal, unless the name says so already.
     pub fn held_title(title: &str, holder: &str) -> String {
-        if title.contains(holder) { title.to_string() } else { format!("{title} \u{b7} {holder}") }
+        let says = title == holder || title.ends_with(&format!(" \u{b7} {holder}"));
+        if says { title.to_string() } else { format!("{title} \u{b7} {holder}") }
     }
     /// What the strip of a terminal says. Nothing is asked about a terminal of the person's own. This is
     /// asked for every frame drawn, so what the core and the saved hosts say is read only when something the
@@ -159,6 +186,7 @@ impl Ui {
         if matches!(t.effective.source, Source::Raised(_))
             && let Some(until) = t.effective.until
         {
+            self.watch_raise_end(until);
             parts.push(self.say("ai-raised-left", &minutes(until.saturating_sub(self.core.now())), ""));
         }
         if t.reading.open {
