@@ -14,6 +14,7 @@ use crate::live::{Held, HeldAs, Live, NotHanded, Sent, State};
 use crate::model::{Forward, Snippet};
 use crate::{Error, Result, hosts, tunnel};
 use std::collections::BTreeSet;
+use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::Duration;
 
@@ -105,6 +106,11 @@ impl Core {
         }
         self.tell(super::Event::Toast(super::Toast::LeftBehind { partial, at: place.clone() }));
     }
+    /// The gate, if it is built already. For what only shows something: building it reads the whole record,
+    /// which a window never waits for on its own thread.
+    pub fn gate_ready(&self) -> Option<Arc<Gate>> {
+        self.gate.get().cloned()
+    }
     /// The one door for AI programs. Built on first use.
     pub fn gate(&self) -> Result<Arc<Gate>> {
         if let Some(g) = self.gate.get() {
@@ -137,6 +143,7 @@ impl Core {
                 // Who was paused isn't known, so everyone is: a person lets go on whoever should.
                 log::warn!("which AI programs were paused couldn't be read, so all of them are paused: {e}");
                 let pause = Pause { why: Why::Person, at: self.now() };
+                g.paused_everyone();
                 let known = self.programs().into_iter().map(|p| Some(p.id));
                 known.chain([None]).map(|who| (who, pause)).collect()
             }
@@ -387,11 +394,9 @@ impl Core {
             self.fit_scrollback();
         }
         if key.starts_with("ai_access.") || key == HANDLING {
-            if key == AUTONOMY && self.settings.own(AUTONOMY).is_some() && self.ai_as_before() {
-                // A profile was chosen: from here on this profile is like any other, also when the choice is
-                // taken back later.
-                self.store.set_setting(AS_BEFORE, &false)?;
-            }
+            // A profile was chosen: from here on this profile is like any other, also when the choice is taken
+            // back later. Written down last: the rules follow the choice also when that can't be.
+            let chosen = key == AUTONOMY && self.settings.own(AUTONOMY).is_some() && self.ai_as_before();
             let gate = self.gate()?;
             let now = gate.permissions();
             let (mut fresh, problems) = self.permissions(now.grants.clone());
@@ -416,6 +421,9 @@ impl Core {
             if !self.settings.bool("ai_access.share_terminals") {
                 // Sharing was turned off: what was shared goes back to the person.
                 self.ai_let_go_shared();
+            }
+            if chosen {
+                self.store.set_setting(AS_BEFORE, &false)?;
             }
             if key == "ai_access.web_allowed" && !self.settings.bool(key) {
                 // Its key goes too, so nothing is left that could open it when it is allowed again.
@@ -625,7 +633,7 @@ impl Core {
     }
     /// Why a terminal can't be handed to a program right now, if so.
     fn ai_unfit(&self, s: &Live) -> Option<&'static str> {
-        if self.assist.broadcasting.load(std::sync::atomic::Ordering::Acquire) {
+        if self.assist.broadcasting.load(Ordering::Acquire) {
             return Some("typing goes to several terminals at once right now");
         }
         s.unfit_for_ai()
@@ -643,6 +651,9 @@ impl Core {
     /// person once AI access has been on for as long as it may.
     pub(super) fn ai_tick(&self) {
         let Some(gate) = self.gate.get() else { return };
+        if self.ai_unsaved.swap(false, Ordering::SeqCst) {
+            gate.save_again();
+        }
         if gate.tick() {
             let terminals = self.ai_let_go(None, None);
             if terminals > 0 {
@@ -1345,7 +1356,9 @@ impl Workspace for AiWorkspace {
         if let Some(c) = self.0.upgrade()
             && let Err(e) = c.store.set_setting(PAUSED, &all)
         {
+            // Tried again with the next tick, until it is written.
             log::warn!("which programs are paused couldn't be saved: {e}");
+            c.ai_unsaved.store(true, Ordering::SeqCst);
         }
     }
     fn places_changed(&self, all: &[Remembered]) {
@@ -1353,6 +1366,7 @@ impl Workspace for AiWorkspace {
             && let Err(e) = c.store.set_setting(PLACES, &all)
         {
             log::warn!("where a program should work couldn't be saved: {e}");
+            c.ai_unsaved.store(true, Ordering::SeqCst);
         }
     }
 }

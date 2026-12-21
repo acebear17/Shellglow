@@ -853,7 +853,7 @@ mod end_to_end {
     #[tokio::test]
     async fn an_assistant_that_went_away_keeps_no_terminal() {
         // Long enough that coming back in time doesn't depend on how busy the machine is.
-        let away = Duration::from_millis(1500);
+        let away = Duration::from_millis(2500);
         let options = GateOptions { handback_after: away, ..GateOptions::default() };
         let w = world_with(Mode::Allow, &Tool::ALL, options);
         let (codex, _key) = Program::connect("codex", "Codex", 0).unwrap();

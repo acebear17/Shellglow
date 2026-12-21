@@ -1324,6 +1324,21 @@ fn no_program_is_on_record_under_a_name_the_record_keeps_for_someone_else() {
     }
     assert_eq!(client_name(Some("Claude Code"), "person"), "Claude Code (\"person\")");
     assert_eq!(client_name(None, "personal"), "personal");
+    // Nor under one that only looks like it: letters of other alphabets, wide ones, signs that show as nothing.
+    for like in [
+        "\u{440}\u{435}rson",
+        "person\u{fe0f}",
+        "per\u{34f}son",
+        "\u{3164}person",
+        "p e r s o n",
+        "Shellgl\u{43e}w",
+        "SheIIglow",
+        "\u{ff50}\u{ff4f}\u{ff4c}\u{ff49}\u{ff43}\u{ff59}",
+        "po1icy",
+    ] {
+        let named = client_name(None, like);
+        assert!(named.starts_with('"') && named.ends_with('"'), "{like:?} is on record as {named:?}");
+    }
 }
 
 #[tokio::test]

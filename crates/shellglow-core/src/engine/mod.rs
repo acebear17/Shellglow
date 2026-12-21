@@ -293,6 +293,9 @@ pub struct Core {
     /// Whether this profile used AI access before there were profiles, as found when this run started: kept
     /// here for as long as it couldn't be written down.
     pub(crate) ai_start: Mutex<Option<bool>>,
+    /// Who is paused, or an answer kept about where programs work, couldn't be saved: tried again at the next
+    /// [`Core::tick`].
+    pub(crate) ai_unsaved: AtomicBool,
     bitwarden: Arc<Bitwarden>,
     keepassxc: Arc<KeePassXc>,
     pub transfers: TransferQueue,
@@ -470,6 +473,7 @@ impl Core {
                 connecting: Mutex::default(),
                 ai_opening: Mutex::default(),
                 ai_start: Mutex::default(),
+                ai_unsaved: AtomicBool::new(false),
                 bitwarden,
                 keepassxc,
                 transfers,

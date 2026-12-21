@@ -688,7 +688,7 @@ impl Gate {
             // The change itself stands either way: a person's own switch can't wait for the record.
             if let Err(e) = self.audit.record(NewEntry {
                 reason: Some(said.into()),
-                ..NewEntry::new(0, Event::Control, "person", "ai_access")
+                ..NewEntry::new(0, Event::Control, who, "ai_access")
             }) {
                 log::warn!("AI access was {said}, but that couldn't be put on record: {e}");
             }
@@ -966,6 +966,18 @@ impl Gate {
         self.guard.restore(all);
     }
 
+    /// Who was paused couldn't be read when Shellglow started, so every program is: on record, as Shellglow's
+    /// own doing.
+    pub fn paused_everyone(&self) {
+        self.note_control("shellglow", None, None, "paused every program: who was paused couldn't be read");
+    }
+
+    /// Save again what couldn't be saved before: who is paused, and the answers kept about where programs work.
+    pub fn save_again(&self) {
+        self.save_pauses();
+        self.save_places();
+    }
+
     /// A person pauses a program: nothing of it changes anything until they let it go on. What it already
     /// started on a server goes on there; it can still look. False when it was paused already.
     pub fn pause(&self, program: Option<&str>) -> bool {
@@ -1021,13 +1033,9 @@ impl Gate {
     /// A person shared a terminal of theirs with a program, from the terminal itself. A program that isn't
     /// connected right now has until [`GateOptions::handback_after`] to come in for it.
     pub fn shared(self: &Arc<Self>, session: &str, to: Option<&str>, named: Option<&str>) {
-        // Shared only with nothing unsent on its line: what a program typed there before counts no more.
-        let line = lock(&self.typed).get(session).cloned();
-        if let Some(line) = line
-            && let Ok(mut line) = line.try_lock()
-        {
-            *line = Line::default();
-        }
+        // Shared only with nothing unsent on its line: what a program typed there before counts no more. The
+        // line is started anew, not emptied: a call that is at the old one right now keeps that one to itself.
+        lock(&self.typed).remove(session);
         self.person_did(to, named, "shared a terminal with the program");
         let key = to.map(str::to_string);
         let away = {
@@ -2590,7 +2598,8 @@ pub fn client_name(known: Option<&str>, told: &str) -> String {
         Some(name) => format!("{name} (\"{}\")", told.replace('"', "'")),
         None => told,
     };
-    if KEPT_NAMES.iter().any(|kept| name.trim().eq_ignore_ascii_case(kept)) {
+    let read = read_as(&name);
+    if KEPT_NAMES.iter().any(|kept| read == read_as(kept)) {
         return format!("\"{}\"", name.trim());
     }
     name
@@ -2598,6 +2607,39 @@ pub fn client_name(known: Option<&str>, told: &str) -> String {
 
 /// Who the record names for what no program did: the person, Shellglow itself, and the organisation's rules.
 const KEPT_NAMES: [&str; 3] = ["person", "shellglow", "policy"];
+
+/// A name as a person reads it, for telling whether it passes for a kept one: its letters and digits only, in
+/// lower case, with the letters of other alphabets that look like Latin ones, and the wide forms, read as those.
+/// What can be mistaken for an `l` is one. This is a best effort: not every look-alike there is.
+fn read_as(name: &str) -> String {
+    name.chars()
+        // Fillers count as letters, and show as nothing.
+        .filter(|c| c.is_alphanumeric() && !matches!(c, '\u{115f}' | '\u{1160}' | '\u{3164}' | '\u{ffa0}'))
+        .flat_map(char::to_lowercase)
+        // The wide forms of a to z and of the digits, before what looks alike is read as one letter.
+        .map(|c| match c {
+            '\u{ff41}'..='\u{ff5a}' => char::from_u32(u32::from(c) - 0xff41 + u32::from('a')).unwrap_or(c),
+            '\u{ff10}'..='\u{ff19}' => char::from_u32(u32::from(c) - 0xff10 + u32::from('0')).unwrap_or(c),
+            c => c,
+        })
+        .map(|c| match c {
+            'а' | 'α' => 'a',
+            'с' | 'ϲ' => 'c',
+            'е' | 'ё' | 'ҽ' => 'e',
+            'ɡ' | 'ց' => 'g',
+            'һ' | 'հ' => 'h',
+            'і' | 'ι' | 'ı' | 'ӏ' | 'i' | '1' | 'ǀ' => 'l',
+            'ո' | 'п' => 'n',
+            'о' | 'ο' | 'օ' | '0' => 'o',
+            'р' | 'ρ' => 'p',
+            'г' | 'ꭇ' => 'r',
+            'ѕ' | 'ꜱ' => 's',
+            'ԝ' | 'ѡ' | 'ω' => 'w',
+            'у' | 'ү' | 'γ' => 'y',
+            c => c,
+        })
+        .collect()
+}
 
 fn file_plan(requests: Vec<Request>, act: Act, host: &HostInfo, path: &str, verb: &str) -> Plan {
     let text = format!("{verb} {path}");

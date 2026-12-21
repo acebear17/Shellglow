@@ -1505,6 +1505,31 @@ async fn what_a_program_typed_before_the_person_had_the_terminal_back_is_no_part
 }
 
 #[tokio::test]
+async fn a_terminal_shared_again_starts_its_line_anew_while_a_stopped_call_is_still_at_the_old_one() {
+    let w = under(Some(Autonomy::Assisted), Mode::Allow);
+    w.gate.update(|p| p.sharing = true);
+    w.fake.set_control("s-web", held_by("claude"));
+    let (_, r) = w.asked_and_yes("send_input", json!({"session": "s-web", "text": "echo "})).await;
+    assert!(r.is_ok());
+    // A call of the program's is at that line, waiting for an answer.
+    let waiting = w.by("claude", "send_input", typing("s-web"));
+    let q = w.question().await;
+    assert!(q.what.contains("the line is: echo uptime"), "{}", q.what);
+    // The person takes the terminal back and shares it again at once, before the stopped call has let go.
+    w.fake.set_control("s-web", taken_back());
+    w.gate.taken_over("s-web", Some("claude"), None);
+    w.fake.set_control("s-web", held_by("claude"));
+    w.gate.shared("s-web", Some("claude"), Some("web-label"));
+    assert!(waiting.await.unwrap().is_err());
+    // What is typed next is judged for what it is, with nothing of the old line before it.
+    let call = w.by("claude", "send_input", typing("s-web"));
+    let q = w.question().await;
+    assert!(!q.what.contains("already typed") && !q.what.contains("echo"), "{}", q.what);
+    assert!(w.queue.answer(q.id, false));
+    assert!(call.await.unwrap().is_err());
+}
+
+#[tokio::test]
 async fn a_program_told_to_come_again_typed_nothing_and_did_nothing_wrong() {
     let w = limited(Limits { per_window: Some(5), failures: Some(2), ..Limits::NONE });
     w.fake.set_control("s-web", held_by("claude"));
@@ -1689,9 +1714,12 @@ async fn what_shellglow_stops_by_itself_is_on_record_under_its_own_name() {
     assert!(r.is_err());
     assert!(w.gate.permissions().kill_switch);
     assert!(w.has(Event::Control, "shellglow: the raised profile on web-label ended early"));
+    assert!(w.has(Event::Control, "shellglow: stopped with the kill switch"));
+    assert!(!w.has(Event::Control, "person: stopped with the kill switch"));
     // The person's own stop is the person's.
     w.gate.release();
     w.gate.raise(Some("claude"), "web", Some("web-label"), Autonomy::Full, 5).unwrap();
     w.gate.kill();
     assert!(w.has(Event::Control, "person: the raised profile on web-label ended early"));
+    assert!(w.has(Event::Control, "person: stopped with the kill switch"));
 }
