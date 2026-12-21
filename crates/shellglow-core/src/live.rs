@@ -185,7 +185,7 @@ pub struct Live {
     unsent: AtomicBool,
     /// When the person was last told that their typing was kept back.
     kept_at: Mutex<Option<Instant>>,
-    /// The shell itself said it shows a prompt, and nothing was sent since (ADR 0068).
+    /// The shell itself said it shows a prompt, and nothing was sent since.
     prompted: AtomicBool,
     /// Asks the system whether the shell of this computer has its terminal to itself, where that can be asked.
     pub(crate) foreground: Mutex<Option<Foreground>>,
@@ -717,7 +717,7 @@ impl Live {
         }
     }
 
-    /// Type a line for the person, as if they had typed it (ADR 0068): only while no AI program holds the
+    /// Type a line for the person, as if they had typed it: only while no AI program holds the
     /// terminal, and only the bytes `judge` gives for what it shows at that moment. Looked at and sent in one step,
     /// so nothing typed or shown in between is missed. Why nothing was typed, otherwise.
     pub(crate) fn type_for_person(
@@ -1527,7 +1527,7 @@ mod tests {
         assert!(!v.close_as(Some("claude")) && !v.is_closed());
     }
 
-    // Change Directory Here (ADR 0068).
+    // Change Directory Here.
 
     /// Types `cd '/x'` and runs it, as [`cd::ready`] allows.
     fn change(l: &Live, foreground: Option<bool>) -> std::result::Result<(), cd::Wait> {

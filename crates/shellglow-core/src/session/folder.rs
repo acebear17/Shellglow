@@ -114,7 +114,7 @@ pub(crate) struct Place {
     /// Where it was last found, at first where it starts.
     pub last: String,
     source: Source,
-    /// How it is told to change folder (ADR 0068).
+    /// How it is told to change folder ([`super::cd`]).
     pub(crate) shell: super::cd::Shell,
 }
 

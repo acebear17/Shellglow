@@ -1193,7 +1193,7 @@ impl Ui {
         if two_files {
             items.insert(1, ("compare-two", "splitv", "", false));
         }
-        // One folder, beside the terminal it can take there (ADR 0068).
+        // One folder, beside the terminal it can take there.
         if self.cd_folder(which).is_some() && self.cd_terminal(which).is_some() {
             items.insert(1, ("cd-here", "terminal", "", false));
         }
@@ -1263,7 +1263,7 @@ impl Ui {
         }
     }
 
-    // ---- Change Directory Here (ADR 0068) ----
+    // ---- Change Directory Here ----
 
     /// The one folder chosen on a side, or link (which is looked at once chosen): its full path. None for a file or
     /// for more than one.

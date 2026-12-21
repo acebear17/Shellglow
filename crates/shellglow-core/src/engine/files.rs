@@ -177,7 +177,7 @@ impl Core {
         let f = text.lines().next_back()?.trim().to_string();
         f.starts_with('/').then_some(f)
     }
-    /// Change Directory Here (ADR 0068): takes the shell of a terminal to a folder of the files shown beside it, by
+    /// Change Directory Here: takes the shell of a terminal to a folder of the files shown beside it, by
     /// typing `cd` into that terminal alone, as the person would. `Run` sends it with Enter, only at an empty prompt
     /// that the shell or the system shows is one; `Type` leaves it on the line for the person to look at and send.
     /// Otherwise nothing is typed, and the outcome says why, with the line for the person to use themselves.

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Moving a shell that already runs to another folder, for the person, by typing `cd` into it (ADR 0068): the line
+//! Moving a shell that already runs to another folder, for the person, by typing `cd` into it: the line
 //! each kind of shell is given, and whether the shell can be seen to wait for a command. Pure functions.
 //!
 //! A folder's name is somebody else's text, and a shell reads what is typed as a command. So the name only ever goes

@@ -423,7 +423,7 @@ async fn the_shells_of_this_computer_are_followed() {
     }
 }
 
-/// Change Directory Here (ADR 0068): each shell this computer has goes to a folder with a name a shell would read
+/// Change Directory Here: each shell this computer has goes to a folder with a name a shell would read
 /// as code, in the shell that runs, and runs what comes next there. Never while a command runs.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_shells_of_this_computer_change_folder_for_the_person() {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Change Directory Here (ADR 0068): a folder beside a terminal, typed into that terminal and no other.
+//! Change Directory Here: a folder beside a terminal, typed into that terminal and no other.
 
 use super::{World, world};
 use shellglow_core::fs::{BoxFuture, Capabilities, Entry, EntryKind, FileSystem, VersionToken};
