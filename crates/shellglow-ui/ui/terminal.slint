@@ -297,7 +297,7 @@ component Pane inherits Rectangle {
             }
             if !root.narrow : VerticalLayout {
                 alignment: center;
-                Button { height: 24px * Theme.scale; quiet: true; danger: true; icon: Icons.stop; text: @tr("Stop"); name: Words.say("ai-stop-named", root.data.ai.program, ""); clicked => { Api.ai-do(root.data.id, "stop"); } }
+                Button { height: 24px * Theme.scale; quiet: true; danger: true; icon: Icons.stop; text: @tr("Stop"); name: root.data.ai.stop-name; clicked => { Api.ai-do(root.data.id, "stop"); } }
             }
             // Everything the strip does, in a menu: when its buttons don't fit, and when there is more than they say.
             if root.narrow || root.data.ai.more : VerticalLayout {

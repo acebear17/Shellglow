@@ -1383,7 +1383,7 @@ When set, users cannot change it.</string>
       <string id="ai_terminals_handling">Where AI programs work</string>
       <string id="ai_access_session_handling_allowed_help">The ways of working people can choose from under &apos;Where AI programs work&apos;.
 
-Leave out background to require that every command an AI program runs is shown. Leave only dedicated to require a tab of its own for each program. When the way a person chose isn&apos;t listed, the most visible listed way is used.
+Leave out background to require that every command an AI program runs is shown. Leave only dedicated to require a tab of its own for each program. When the way a person chose isn&apos;t listed, the most visible listed way is used. List background or dedicated with ask: ask alone leaves nothing to choose, and AI programs can then run no commands or snippets.
 
 Default: background, dedicated, ask
 Allowed, each written exactly as shown before the = sign:
@@ -1449,7 +1449,7 @@ Example: 50
 
 It can only make the user&apos;s own choice stricter.</string>
       <string id="ai_access_max_changes_per_window">Changes an AI program may make in that time</string>
-      <string id="ai_access_max_changes_per_minute_help">More than this are refused until the minute is over.
+      <string id="ai_access_max_changes_per_minute_help">More than this are refused until the minute has room again.
 
 Default: 20
 Allowed: 1 to 600
@@ -3225,23 +3225,6 @@ Example: ask (Ask me)
 
 It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ai_terminals_handling_recommended">Where AI programs work</string>
-      <string id="ai_access_session_handling_allowed_recommended_help">The ways of working people can choose from under &apos;Where AI programs work&apos;.
-
-Leave out background to require that every command an AI program runs is shown. Leave only dedicated to require a tab of its own for each program. When the way a person chose isn&apos;t listed, the most visible listed way is used.
-
-Default: background, dedicated, ask
-Allowed, each written exactly as shown before the = sign:
-background = Background
-dedicated = Dedicated terminal
-ask = Ask me
-Enter each entry on its own line. Example:
-background
-dedicated
-
-If any entry is misspelt, in the wrong case or not one of the allowed values, Shellglow ignores this whole policy, not only that entry. The policy then has no effect: what it was meant to limit is not limited by it. Other policies and the user&apos;s own choice still apply, and Shellglow still starts. To check, open Settings, About, Policies in Shellglow: the policy is listed there as Ignored, with the reason.
-
-It only makes the starting value stricter: the user&apos;s own choice and managed policy outrank it.</string>
-      <string id="ai_access_session_handling_allowed_recommended">Ways AI programs may work</string>
       <string id="ai_terminals_focus_new_recommended_help">Off: it opens in a tab beside yours and you stay where you are.
 
 Default: off
@@ -3293,7 +3276,7 @@ Example: 50
 
 It only makes the starting value stricter: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ai_access_max_changes_per_window_recommended">Changes an AI program may make in that time</string>
-      <string id="ai_access_max_changes_per_minute_recommended_help">More than this are refused until the minute is over.
+      <string id="ai_access_max_changes_per_minute_recommended_help">More than this are refused until the minute has room again.
 
 Default: 20
 Allowed: 1 to 600
@@ -3317,13 +3300,6 @@ Example: 1
 
 It only makes the starting value stricter: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ai_access_max_hosts_recommended">Hosts an AI program may change at once</string>
-      <string id="ai_access_elevation_allowed_recommended_help">Lets people give one AI program a higher profile on one host for some minutes. It never goes past &apos;How much AI programs do on their own&apos;.
-
-Default: on
-Example: Enabled (1) turns it on; Disabled (0) turns it off.
-
-It only makes the starting value stricter: the user&apos;s own choice and managed policy outrank it.</string>
-      <string id="ai_access_elevation_allowed_recommended">Allow raising a profile for a while</string>
       <string id="ai_access_elevation_minutes_recommended_help">The longest one AI program can be given a higher profile on one host. It ends by itself.
 
 Default: 15
@@ -4758,10 +4734,6 @@ It only chooses the starting value: the user&apos;s own choice and managed polic
       <presentation id="ai_terminals_handling_recommended">
         <dropdownList refId="ai_terminals_handling_recommended_value" noSort="true" defaultItem="1">Where AI programs work:</dropdownList>
       </presentation>
-      <presentation id="ai_access_session_handling_allowed_recommended">
-        <text>Ways AI programs may work, one on each line:</text>
-        <multiTextBox refId="ai_access_session_handling_allowed_recommended_value" defaultHeight="8" />
-      </presentation>
       <presentation id="ai_terminals_focus_new_recommended" />
       <presentation id="ai_terminals_reuse_recommended" />
       <presentation id="ai_terminals_keep_open_recommended" />
@@ -4782,7 +4754,6 @@ It only chooses the starting value: the user&apos;s own choice and managed polic
       <presentation id="ai_access_max_hosts_recommended">
         <decimalTextBox refId="ai_access_max_hosts_recommended_value" defaultValue="1">Hosts an AI program may change at once:</decimalTextBox>
       </presentation>
-      <presentation id="ai_access_elevation_allowed_recommended" />
       <presentation id="ai_access_elevation_minutes_recommended">
         <decimalTextBox refId="ai_access_elevation_minutes_recommended_value" defaultValue="15">Raise a profile for at most (minutes):</decimalTextBox>
       </presentation>

@@ -192,11 +192,11 @@ fn the_strip_of_a_held_terminal_says_how_it_stands_and_each_control_does_its_thi
     assert_eq!(toasts(&w).last().unwrap().text, ui.say("ai-taken-over", "", ""));
     // Stop: the program lets go of what it holds there and is paused; the toast lets it go on.
     hand(&w, &s, HeldAs::Own);
-    press(ui, "Stop Claude on this host");
+    press(ui, "Stop Claude everywhere");
     assert!(s.held().is_none());
     assert_eq!(gate.paused(Some("claude")).map(|p| p.why), Some(Why::Person));
     let said = toasts(&w).pop().unwrap();
-    assert_eq!(said.text, ui.say("ai-stopped-done", "Claude", "0"));
+    assert_eq!(said.text, ui.say("ai-stopped-everywhere", "Claude", "0"));
     assert_eq!(said.action, "Resume");
     ui.toast_action(said.id);
     assert!(gate.paused(Some("claude")).is_none());
@@ -217,7 +217,7 @@ fn a_narrow_strip_has_its_controls_in_one_menu_and_a_view_can_not_be_taken_over(
     assert!(ui.api().get_menu_open());
     assert_eq!(menu(), ["pause", "take-over", "stop"]);
     let titles: Vec<String> = ui.api().get_menu().iter().map(|r| r.title.to_string()).collect();
-    assert_eq!(titles, ["Pause Claude", "Take over this terminal", "Stop Claude on this host"]);
+    assert_eq!(titles, ["Pause Claude", "Take over this terminal", "Stop Claude everywhere"]);
     // What only takes from the program is never dropped; what gives it something is.
     assert!(ui.menu_takes_from_ai("pause") && ui.menu_takes_from_ai("stop"));
     assert!(ui.menu_takes_from_ai("take-over") && !ui.menu_takes_from_ai("resume"));
@@ -486,6 +486,9 @@ fn choosing_a_place_answers_the_question_and_keeps_the_answer_when_asked_to() {
     ui.show_session(&own);
     hand(&w, &own, HeldAs::View);
     assert_eq!(pane(&w, &own.id).ai.state, 4);
+    // On a host, Stop is about that host; the strip's button says so.
+    assert_eq!(ui.stop_words(&own.id, "Claude"), "Stop Claude on this host");
+    assert_eq!(pane(&w, &own.id).ai.stop_name, "Stop Claude on this host");
     ui.go("hosts");
     ui.app.show().unwrap();
     let (g, h) = (gate.clone(), host.clone());
@@ -674,7 +677,7 @@ fn a_question_over_the_page_leaves_the_strip_free_and_its_controls_working() {
     let banner = labelled(ui, "Waiting for you");
     let banner = banner.first().expect("the question is shown over the terminal");
     let below = banner.absolute_position().y + banner.size().height;
-    for name in ["Pause Claude", "Take over this terminal", "Stop Claude on this host"] {
+    for name in ["Pause Claude", "Take over this terminal", "Stop Claude everywhere"] {
         let control = controls(ui, name);
         let control = control.first().unwrap_or_else(|| panic!("{name} is on the strip"));
         assert!(control.absolute_position().y >= below, "{name} is under the question");

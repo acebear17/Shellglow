@@ -25,7 +25,7 @@ export global AiWords {
         if (id == "ai-place-dedicated") { return @tr("Open a separate terminal so you can watch the AI work and take over at any time."); }
         if (id == "ai-place-ask") { return @tr("Choose whether the AI should open a new terminal, use a selected session or work in the background."); }
         if (id == "ai-recommended") { return @tr("Recommended"); }
-        if (id == "ai-place-none") { return @tr("{}: none of these is allowed, so nothing that needs a place runs.", a); }
+        if (id == "ai-place-none") { return @tr("{}: none of these is allowed, so AI programs can't run commands or snippets.", a); }
         if (id == "ai-place-instead") { return @tr("{} isn't allowed by your organisation, so {} is used.", a, b); }
         if (id == "ai-more-terminals") { return @tr("AI terminal options"); }
         if (id == "ai-more-terminals-note") { return @tr("How AI terminals open and stay, sharing your own terminals, and remembered answers."); }
@@ -107,8 +107,12 @@ export global AiWords {
         if (id == "audit-gone") { return @tr("{} is not connected any more", a); }
         if (id == "audit-time-over") { return @tr("AI access has been on for as long as it may"); }
         if (id == "audit-taken-more") { return @tr("Terminals taken back: {}.", a); }
-        if (id == "audit-kept-background") { return @tr("you keep this answer: runs in the background"); }
-        if (id == "audit-kept-tab") { return @tr("you keep this answer: works in a tab of its own"); }
+        if (id == "audit-kept-background") { return @tr("Kept for {}: runs in the background", a); }
+        if (id == "audit-kept-tab") { return @tr("Kept for {}: works in a tab of its own", a); }
+        if (id == "audit-always-on") { return @tr("Always allowed on {}", a); }
+        if (id == "audit-paused-all") { return @tr("Every AI program is paused: who was paused couldn't be read"); }
+        if (id == "audit-you-choose") { return @tr("you choose where it works"); }
+        if (id == "audit-your-terminal") { return @tr("it is a terminal you opened"); }
         if (id == "audit-profile") { return @tr("The profile is now {}", a); }
         if (id == "audit-profile-none") { return @tr("No profile is chosen any more"); }
         if (id == "audit-handling") { return @tr("AI programs now work: {}", a); }

@@ -929,7 +929,9 @@ impl Ui {
                 let (title, detail) = match control {
                     // A sentence says what kind of entry it is by itself: when, who, and anything more.
                     Some((said, more)) => {
-                        let you = e.client == "person";
+                        // What the person did is theirs, also where the line was written with a program's call.
+                        let you = e.client == "person"
+                            || e.reason.as_deref().is_some_and(|r| r.starts_with("the person "));
                         // What nobody chose is Shellglow's own doing, under its name.
                         let who = match e.client.as_str() {
                             _ if you => self.say("audit-you", "", ""),
@@ -940,8 +942,13 @@ impl Ui {
                         (said, parts.into_iter().filter(|p| !p.is_empty()).collect::<Vec<_>>().join("  "))
                     }
                     None => {
-                        let why = || e.reason.as_deref().map(|r| self.audit_reason(r));
-                        let more = e.detail.clone().or_else(why).unwrap_or_default();
+                        // The command or path, and why it went the way it did: the profile it was judged
+                        // under and where it was shown, or why it was refused.
+                        let why = e.reason.as_deref().map(|r| self.audit_reason(r));
+                        let more = match (e.detail.clone(), why) {
+                            (Some(what), Some(why)) => format!("{what}  {why}"),
+                            (what, why) => what.or(why).unwrap_or_default(),
+                        };
                         (
                             format!("{} {}", e.tool, e.host.clone().unwrap_or_default()),
                             format!("{}  {}  {kind}  {more}", date(e.time), e.client),
@@ -1188,7 +1195,7 @@ impl Ui {
                     .unwrap_or_default()
                     .into(),
                 what: p.what.into(),
-                why: p.why.into(),
+                why: self.audit_reason(&p.why).into(),
                 // A host that can't be found (gone meanwhile) shows as none, never as its inner id.
                 host: p.host.and_then(|h| self.core.host(&h)).map(|h| h.label).unwrap_or_default().into(),
             })

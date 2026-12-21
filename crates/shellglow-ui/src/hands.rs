@@ -114,6 +114,7 @@ impl Ui {
             paused: t.as_ref().is_some_and(|t| t.paused.is_some()),
             kept,
             kept_text: kept_text.into(),
+            stop_name: self.stop_words(&s.id, &program).into(),
             program: program.into(),
             more: self.raise_offer(&s.id) != RaiseOffer::Nothing,
         }
@@ -255,7 +256,10 @@ impl Ui {
             }
             ("stop", Some(_)) => match self.core.ai_stop(session) {
                 Ok(calls) => {
-                    let text = self.say("ai-stopped-done", &name, &calls.to_string());
+                    // A terminal on this computer has no host to stop it on: it is stopped wherever it is.
+                    let hosted = self.core.session(session).is_some_and(|s| s.host.is_some());
+                    let id = if hosted { "ai-stopped-done" } else { "ai-stopped-everywhere" };
+                    let text = self.say(id, &name, &calls.to_string());
                     let resume = format!("{RESUME}{}", program.unwrap_or_default());
                     self.toast_with(&text, 1, &self.say("ai-resume", "", ""), &resume);
                 }
@@ -305,7 +309,7 @@ impl Ui {
             }
             RaiseOffer::Nothing => {}
         }
-        rows.push(row("stop", self.say("ai-stop-named", &name, ""), "stop", true));
+        rows.push(row("stop", self.stop_words(session, &name), "stop", true));
         self.menu_rows(&format!("ai:{session}"), rows);
     }
     /// The commands the palette offers for the terminal in front: for one a program holds, what its strip offers;
@@ -331,8 +335,13 @@ impl Ui {
             RaiseOffer::End(_) => all.push(("end-raise".into(), self.say("ai-end-raised-named", &name, ""))),
             RaiseOffer::Nothing => {}
         }
-        all.push(("stop".into(), self.say("ai-stop-named", &name, "")));
+        all.push(("stop".into(), self.stop_words(&s.id, &name)));
         all
+    }
+    /// What Stop does for this terminal's program: on its host, or everywhere for a terminal without one.
+    pub(crate) fn stop_words(&self, session: &str, name: &str) -> String {
+        let hosted = self.core.session(session).is_some_and(|s| s.host.is_some());
+        self.say(if hosted { "ai-stop-named" } else { "ai-stop-everywhere" }, name, "")
     }
 
     // ---- sharing ----
@@ -363,11 +372,10 @@ impl Ui {
         let mut d = ShareData {
             session: session.into(),
             terminal: terminal.or_else(|| s.as_ref().map(|s| self.name_of(s))).unwrap_or_default().into(),
+            // A host by its name or address; one that isn't saved any more is said to be so.
             host: host
                 .as_deref()
-                .and_then(|h| self.core.host(h))
-                .map(|h| h.label)
-                .unwrap_or_else(|| self.say("share-shell", "", ""))
+                .map_or_else(|| self.say("share-shell", "", ""), |h| self.host_words(h))
                 .into(),
             programs: crate::ui::strings(offered.iter().map(|(_, name)| name.clone()).collect::<Vec<_>>()),
             index: i32::try_from(at).unwrap_or(0),
@@ -405,7 +413,9 @@ impl Ui {
     /// Why a terminal can't be shared, in the person's language where the core's words for it are known.
     fn share_problem(&self, why: &str) -> String {
         if let Some(name) = why.strip_suffix(" has it already") {
-            return self.say("share-no-held", name, "");
+            // A program without a key of its own has no name to go by.
+            let someone = self.say("ask-notice-someone", "", "");
+            return self.say("share-no-held", if name.trim().is_empty() { &someone } else { name }, "");
         }
         let id = match why {
             "that session is gone" => "share-no-gone",
@@ -429,11 +439,14 @@ impl Ui {
     pub fn share_done(&self, yes: bool) {
         let a = self.api();
         let asked = a.get_share();
+        let open = a.get_share_open();
         a.set_share_open(false);
-        if !yes || self.is_locked() {
+        // Only a question that was open, and had nothing against it, is answered: once.
+        let offered = std::mem::take(&mut self.state.borrow_mut().sharing);
+        if !yes || !open || !asked.problem.is_empty() || self.is_locked() {
             return;
         }
-        let chosen = self.state.borrow().sharing.get(usize::try_from(asked.index).unwrap_or(0)).cloned();
+        let chosen = offered.get(usize::try_from(asked.index).unwrap_or(0)).cloned();
         let Some((id, name)) = chosen else { return };
         match self.core.ai_share(&asked.session, Some(&id)) {
             Ok(()) => self.toast(&self.say("share-done", &name, ""), 0),

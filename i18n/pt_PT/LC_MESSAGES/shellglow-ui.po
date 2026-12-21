@@ -12067,8 +12067,8 @@ msgid "Recommended"
 msgstr "Recomendado"
 
 msgctxt "AiWords"
-msgid "{}: none of these is allowed, so nothing that needs a place runs."
-msgstr "{}: nenhuma destas formas é permitida, por isso nada do que precisa de um local é executado."
+msgid "{}: none of these is allowed, so AI programs can't run commands or snippets."
+msgstr "{}: nenhuma destas formas é permitida, por isso os programas de IA não podem executar comandos nem excertos."
 
 msgctxt "AiWords"
 msgid "{} isn't allowed by your organisation, so {} is used."
@@ -12397,12 +12397,28 @@ msgid "Terminals taken back: {}."
 msgstr "Terminais recuperados: {}."
 
 msgctxt "AiWords"
-msgid "you keep this answer: runs in the background"
-msgstr "mantém esta resposta: corre em segundo plano"
+msgid "Kept for {}: runs in the background"
+msgstr "Mantido para {}: corre em segundo plano"
 
 msgctxt "AiWords"
-msgid "you keep this answer: works in a tab of its own"
-msgstr "mantém esta resposta: trabalha num separador próprio"
+msgid "Kept for {}: works in a tab of its own"
+msgstr "Mantido para {}: trabalha num separador próprio"
+
+msgctxt "AiWords"
+msgid "Always allowed on {}"
+msgstr "Sempre permitido em {}"
+
+msgctxt "AiWords"
+msgid "Every AI program is paused: who was paused couldn't be read"
+msgstr "Todos os programas de IA estão em pausa: não foi possível ler quais estavam em pausa"
+
+msgctxt "AiWords"
+msgid "you choose where it works"
+msgstr "escolhe onde trabalha"
+
+msgctxt "AiWords"
+msgid "it is a terminal you opened"
+msgstr "é um terminal que abriu"
 
 msgctxt "AiWords"
 msgid "The profile is now {}"
@@ -12641,6 +12657,10 @@ msgid "Stop {} on this host"
 msgstr "Parar {} neste servidor"
 
 msgctxt "Words"
+msgid "Stop {} everywhere"
+msgstr "Parar {} em todo o lado"
+
+msgctxt "Words"
 msgid "Take over"
 msgstr "Assumir o controlo"
 
@@ -12671,6 +12691,10 @@ msgstr "{} continua."
 msgctxt "Words"
 msgid "{} is stopped on this host and paused. Calls cancelled: {}. What already runs on the server may go on there."
 msgstr "{} foi parado neste servidor e está em pausa. Pedidos cancelados: {}. O que já corre no servidor pode continuar lá."
+
+msgctxt "Words"
+msgid "{} is stopped everywhere and paused. Calls cancelled: {}. What already runs on a server may go on there."
+msgstr "{} foi parado em todo o lado e está em pausa. Pedidos cancelados: {}. O que já corre num servidor pode continuar lá."
 
 msgctxt "Words"
 msgid "Share this terminal with an AI program?"
@@ -12873,8 +12897,8 @@ msgid "Stopped here. What it already started on the server may still be running"
 msgstr "Parado aqui. O que já iniciou no servidor pode continuar a correr"
 
 msgctxt "PlainWords"
-msgid "this program has as many views open as it may; close one first"
-msgstr "este programa tem abertas todas as vistas que pode ter; feche primeiro uma"
+msgid "that is longer than a profile may be raised for"
+msgstr "é mais tempo do que um perfil pode ficar elevado"
 
 msgctxt "PlainWords"
 msgid "this program has as many terminals open as it may; close one first"
@@ -13101,8 +13125,8 @@ msgid "Changes an AI program may make in a minute"
 msgstr "Alterações que um programa de IA pode fazer num minuto"
 
 msgctxt "SettingWords"
-msgid "More than this are refused until the minute is over."
-msgstr "As que passarem disso são recusadas até o minuto acabar."
+msgid "More than this are refused until the minute has room again."
+msgstr "As que passarem disso são recusadas até o minuto voltar a ter espaço."
 
 msgctxt "SettingWords"
 msgid "Failed changes in a row before an AI program is paused"

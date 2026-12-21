@@ -300,6 +300,8 @@ pub struct Ui {
     pub beats: Cell<u32>,
     /// AI programs can reach us: the door is opened once, the gate behind it decides.
     pub ai_door: Cell<bool>,
+    /// The gate is being built beside the window's thread, for a page that shows AI access.
+    pub ai_warming: Cell<bool>,
     /// Where AI programs connect. Dropped at the end, so nothing is left that points to it.
     pub ai_endpoint: RefCell<Option<shellglow_mcp::Endpoint>>,
     pub web: RefCell<Option<Web>>,
@@ -509,6 +511,7 @@ impl Ui {
             blink: Cell::new(true),
             beats: Cell::new(0),
             ai_door: Cell::new(false),
+            ai_warming: Cell::new(false),
             ai_endpoint: RefCell::new(None),
             web: RefCell::new(None),
             focused_win: Cell::new(Some(0)),

@@ -2172,7 +2172,7 @@ platforms = ["windows", "linux"]
 
 [[setting]]
 key = "ai_access.session_handling_allowed"
-note = "Leave out background to require that every command an AI program runs is shown. Leave only dedicated to require a tab of its own for each program. When the way a person chose isn't listed, the most visible listed way is used."
+note = "Leave out background to require that every command an AI program runs is shown. Leave only dedicated to require a tab of its own for each program. When the way a person chose isn't listed, the most visible listed way is used. List background or dedicated with ask: ask alone leaves nothing to choose, and AI programs can then run no commands or snippets."
 type = "string_list"
 default = ["background", "dedicated", "ask"]
 values = ["background", "dedicated", "ask"]
@@ -2180,7 +2180,7 @@ labels = ["Background", "Dedicated terminal", "Ask me"]
 show = false
 tighten = "lower"
 enforced = true
-recommended = true
+recommended = false
 category = "AI access"
 title = "Ways AI programs may work"
 description = "The ways of working people can choose from under 'Where AI programs work'."
@@ -2281,7 +2281,7 @@ enforced = true
 recommended = true
 category = "AI access"
 title = "Changes an AI program may make in a minute"
-description = "More than this are refused until the minute is over."
+description = "More than this are refused until the minute has room again."
 platforms = ["windows", "linux"]
 
 [[setting]]
@@ -2319,7 +2319,7 @@ default = true
 show = false
 tighten = "only_false"
 enforced = true
-recommended = true
+recommended = false
 category = "AI access"
 title = "Allow raising a profile for a while"
 description = "Lets people give one AI program a higher profile on one host for some minutes. It never goes past 'How much AI programs do on their own'."

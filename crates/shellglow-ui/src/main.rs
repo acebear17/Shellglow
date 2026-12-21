@@ -413,6 +413,8 @@ fn run(cli: &Cli, started: Instant, only: Option<&Only>) -> Result<(), Fail> {
     ui.clean_firewall();
     // Assist's AI apps: only on a real run, never for pictures or tests. Nothing is started until it is used.
     core.use_system_assist_apps();
+    // What shows AI access reads the gate: built now, beside the window, whether AI access is on or not.
+    ui.warm_gate();
     start_ai(&ui);
     ui.brand_start();
     // Core forgets the last run's key for assistants on the web itself, the first time its gate is made.

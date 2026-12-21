@@ -115,7 +115,7 @@ fn line(title: String, detail: String, icon: &str) -> PlainRow {
 impl Ui {
     /// A saved host by the name people see. One that isn't saved any more is said to be so, never shown by the
     /// id it had.
-    fn host_words(&self, id: &str) -> String {
+    pub(crate) fn host_words(&self, id: &str) -> String {
         match self.core.host(id) {
             Some(h) if !h.label.is_empty() => h.label,
             Some(h) => h.address,
@@ -139,6 +139,10 @@ impl Ui {
     /// it isn't shown.
     pub(crate) fn ai_setting_rows(&self) -> Vec<SettingRow> {
         let all: Vec<&'static shellglow_policy::Setting> = self.visible_settings(Some(PAGE)).collect();
+        if self.gate_ready().is_none() {
+            // The settings as they are, for the moment it takes: the page is drawn again with the gate.
+            return all.iter().map(|s| self.setting_row(s)).collect();
+        }
         let of = |p: Part| -> Vec<SettingRow> {
             all.iter().filter(|s| part(&s.key) == p).map(|s| self.setting_row(s)).collect()
         };
@@ -663,10 +667,9 @@ impl Ui {
         if hosts.is_empty() {
             return self.toast(&self.say("ai-raise-no-host", "", ""), 1);
         }
-        let mut minutes: Vec<u32> = LENGTHS.into_iter().filter(|m| *m <= most).collect();
-        if minutes.is_empty() {
-            minutes.push(most);
-        }
+        // The longest one allowed is always offered, also when it is none of the usual lengths.
+        let mut minutes: Vec<u32> = LENGTHS.into_iter().filter(|m| *m < most).collect();
+        minutes.push(most);
         // A quarter of an hour unless told otherwise, or the longest shorter one.
         let minute = minutes.iter().rposition(|m| *m <= 15).unwrap_or(0);
         self.state.borrow_mut().raising =
@@ -826,6 +829,41 @@ impl Ui {
         self.refresh_now();
     }
 
+    // ---- the gate, for what only shows something ----
+
+    /// The gate, once it is built. Building it reads the whole record, and a page is never kept waiting for
+    /// that on the window's thread: it is built beside it, and what shows AI access is drawn again then.
+    pub(crate) fn gate_ready(&self) -> Option<std::sync::Arc<shellglow_core::access::Gate>> {
+        let ready = self.core.gate_ready();
+        if ready.is_none() {
+            self.warm_gate();
+        }
+        ready
+    }
+    /// Build the gate beside the window's thread, once, and draw again what shows AI access when it is there.
+    pub fn warm_gate(&self) {
+        if self.core.gate_ready().is_some() || self.ai_warming.replace(true) {
+            return;
+        }
+        let core = self.core.clone();
+        self.spawn(async move { core.gate().map(|_| ()) }, |ui, built| {
+            ui.ai_warming.set(false);
+            match built {
+                Ok(()) => {
+                    if ui.api().get_page() == "settings" {
+                        ui.refresh_settings();
+                    }
+                    ui.refresh_now();
+                }
+                // Said where the person is looking at AI access; whatever they do there next says it again.
+                Err(e) if matches!(ui.api().get_page().as_str(), "settings" | "ai") => ui.toast_error(&e),
+                Err(e) => {
+                    shellglow_core::crash::note(&format!("the gate for AI programs couldn't be built: {e}"));
+                }
+            }
+        });
+    }
+
     // ---- the AI access page: what is going on right now ----
 
     /// What AI programs are doing right now: the calls under way, the programs that are paused, how far each
@@ -833,7 +871,7 @@ impl Ui {
     /// as it is at this moment; nothing is kept here.
     pub fn refresh_now(&self) {
         let a = self.api();
-        let Ok(gate) = self.core.gate() else { return };
+        let Some(gate) = self.gate_ready() else { return };
         let (state, why) = self.raise_state(&gate);
         a.set_ai_raise_state(state);
         a.set_ai_raise_why(why.into());
@@ -1083,7 +1121,24 @@ impl Ui {
             };
             return Some((self.say(id, &who, ""), String::new()));
         }
+        if let Some(place) =
+            reason.strip_prefix("the person keeps this answer for the program on this host: ")
+        {
+            let id = match Handling::from_id(place)? {
+                Handling::Background => "audit-kept-background",
+                Handling::Dedicated => "audit-kept-tab",
+                Handling::Ask => return None,
+            };
+            return about(id);
+        }
         match reason {
+            "the person shared this terminal with the program" => about("audit-shared"),
+            // For good, on this host: the command is what the line is about.
+            "always allowed" => Some((
+                self.say("audit-always-on", host.as_deref().unwrap_or_default(), ""),
+                e.detail.clone().unwrap_or_default(),
+            )),
+            "paused every program: who was paused couldn't be read" => plain("audit-paused-all"),
             "paused the program" => Some((self.say("audit-paused", &who, ""), String::new())),
             "let the program go on" => Some((self.say("audit-resumed", &who, ""), String::new())),
             "took the terminal back from the program" => about("audit-taken"),
@@ -1110,10 +1165,8 @@ impl Ui {
                 "shown in the program's own tab" => "audit-own-tab",
                 "in a terminal the person shared" => "audit-shared-terminal",
                 "the person shared this terminal with the program" => "audit-you-shared",
-                "the person keeps this answer for the program on this host: background" => {
-                    "audit-kept-background"
-                }
-                "the person keeps this answer for the program on this host: dedicated" => "audit-kept-tab",
+                "the person chooses where it works" => "audit-you-choose",
+                "it is a terminal the person opened" => "audit-your-terminal",
                 "under Assisted, every change is asked about" => "audit-asks-assisted",
                 "under Semi-autonomous, a change is asked about once in each session" => "audit-asks-semi",
                 "every change is asked about" => "audit-asks-each",

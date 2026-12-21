@@ -19,7 +19,7 @@ export struct TabRow { id: string, title: string, icon: string, state: int, acti
 // time and the changes it has left. paused: the program is paused, so it can be let go on. kept: someone just typed
 // here, and nothing of it went anywhere; kept-text says who has the terminal. more: its menu has something the
 // strip's own buttons don't (raising the program's profile for a while, or ending a raised one).
-export struct AiBarData { on: bool, program: string, view: bool, profile: int, profile-text: string, state: int, state-text: string, detail: string, paused: bool, kept: bool, kept-text: string, more: bool }
+export struct AiBarData { on: bool, program: string, stop-name: string, view: bool, profile: int, profile-text: string, state: int, state-text: string, detail: string, paused: bool, kept: bool, kept-text: string, more: bool }
 // A choice shown as a card (ADR 0021 R12, R14): one of the three profiles, or one of the ways AI programs work.
 // tone: 0 none, 1 assisted, 2 semi-autonomous, 3 fully autonomous. current: the one that counts now. off: it
 // can't be chosen, and why says so in a line. tag: a word beside its name, such as that it is recommended.
@@ -1976,6 +1976,7 @@ export global Words {
         if (id == "ai-pause-named") { return @tr("Pause {}", a); }
         if (id == "ai-resume-named") { return @tr("Resume {}", a); }
         if (id == "ai-stop-named") { return @tr("Stop {} on this host", a); }
+        if (id == "ai-stop-everywhere") { return @tr("Stop {} everywhere", a); }
         if (id == "take-over") { return @tr("Take over"); }
         if (id == "ai-take-over-this") { return @tr("Take over this terminal"); }
         if (id == "share-ai") { return @tr("Share with AI agent…"); }
@@ -1984,6 +1985,7 @@ export global Words {
         if (id == "ai-paused-done") { return @tr("{} is paused. What it already started on a server goes on there.", a); }
         if (id == "ai-resumed-done") { return @tr("{} goes on.", a); }
         if (id == "ai-stopped-done") { return @tr("{} is stopped on this host and paused. Calls cancelled: {}. What already runs on the server may go on there.", a, b); }
+        if (id == "ai-stopped-everywhere") { return @tr("{} is stopped everywhere and paused. Calls cancelled: {}. What already runs on a server may go on there.", a, b); }
         if (id == "share-title") { return @tr("Share this terminal with an AI program?"); }
         if (id == "share-none") { return @tr("No AI program is connected. Connect one on the AI access page first."); }
         if (id == "share-shell") { return @tr("This computer"); }

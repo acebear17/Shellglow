@@ -562,6 +562,17 @@ fn a_profile_is_raised_for_a_while_after_a_question_and_ended_from_where_it_show
     assert_eq!(gate.permissions().elevation_minutes(), Some(15));
     assert_eq!(list(d.minutes.clone()), ["5 minutes", "15 minutes"]);
     assert_eq!((d.level, d.minute), (0, 1));
+    // The longest one allowed is offered also when it is none of the usual lengths.
+    ui.raise_done(false);
+    ui.core.change_setting("ai_access.elevation_minutes", Value::Int(45)).unwrap();
+    press(ui, "Raise for a while…");
+    let longer = ui.api().get_raise();
+    assert_eq!(list(longer.minutes.clone()), ["5 minutes", "15 minutes", "30 minutes", "45 minutes"]);
+    assert_eq!(longer.minute, 1, "a quarter of an hour unless told otherwise");
+    ui.raise_done(false);
+    ui.core.change_setting("ai_access.elevation_minutes", Value::Int(15)).unwrap();
+    press(ui, "Raise for a while…");
+    let d = ui.api().get_raise();
     assert_eq!(d.problem, "");
     assert!(d.lines.row_count() > 0, "what it changes is said before it is done");
     assert!(d.ends.contains("15 minutes"), "{}", d.ends);
@@ -989,23 +1000,71 @@ fn what_a_person_did_about_ai_programs_reads_as_plain_sentences_in_the_record() 
     assert!(unknown.1.ends_with("something new the core says"));
 
     // Why a call went ahead: the profile it was judged under, and where it was shown.
-    let allowed = one(entry(Event::Allowed, "Claude", "run_command", "semi; shown in the program's own tab"));
+    // As the core writes such a line: with the command, which doesn't stand in the way of why.
+    let allowed = one(AuditEntry {
+        detail: Some("uptime".into()),
+        ..entry(Event::Allowed, "Claude", "run_command", "semi; shown in the program's own tab")
+    });
     assert_eq!(allowed.0, "run_command web");
-    assert!(allowed.1.ends_with("under Semi-autonomous; shown in the program's own tab"), "{}", allowed.1);
+    assert!(
+        allowed.1.ends_with("uptime  under Semi-autonomous; shown in the program's own tab"),
+        "the command and why it went ahead: {}",
+        allowed.1
+    );
+    let bare = one(entry(Event::Allowed, "Claude", "list_hosts", "full"));
+    assert!(bare.1.ends_with("under Fully autonomous"), "{}", bare.1);
     assert_eq!(ui.audit_reason("full"), "under Fully autonomous");
     assert_eq!(
         ui.audit_reason("assisted; in a terminal the person shared"),
         "under Assisted; in a terminal you shared"
     );
     assert_eq!(ui.audit_reason("the person said no"), "the person said no");
+    // Why a question is asked, on the question itself.
+    assert_eq!(ui.audit_reason("the person chooses where it works"), "you choose where it works");
+    assert_eq!(ui.audit_reason("it is a terminal the person opened"), "it is a terminal you opened");
+    // What the person did while answering a call is on record with that call, and reads as theirs.
+    let with_call = |reason: &str| {
+        one(AuditEntry {
+            call: 7,
+            detail: Some("uptime".into()),
+            ..entry(Event::Control, "Claude", "run_command", reason)
+        })
+    };
+    let kept = with_call("the person keeps this answer for the program on this host: dedicated");
+    assert_eq!(kept.0, "Kept for Claude on web: works in a tab of its own");
+    assert!(kept.1.ends_with("  You"), "{}", kept.1);
     assert_eq!(
-        ui.audit_reason("the person keeps this answer for the program on this host: dedicated"),
-        "you keep this answer: works in a tab of its own"
+        with_call("the person keeps this answer for the program on this host: background").0,
+        "Kept for Claude on web: runs in the background"
     );
+    let shared = with_call("the person shared this terminal with the program");
+    assert_eq!(shared.0, "Shared a terminal with Claude on web");
+    assert!(shared.1.ends_with("  You"), "{}", shared.1);
+    let always = one(AuditEntry {
+        program: None,
+        detail: Some("uptime".into()),
+        ..entry(Event::Control, "person", "run_command", "always allowed")
+    });
+    assert_eq!(always.0, "Always allowed on web");
+    assert!(always.1.contains("  You  ") && always.1.ends_with("uptime"), "{}", always.1);
     assert_eq!(
-        ui.audit_reason("the person keeps this answer for the program on this host: background"),
-        "you keep this answer: runs in the background"
+        itself("paused every program: who was paused couldn't be read").0,
+        "Every AI program is paused: who was paused couldn't be read"
     );
+}
+
+#[test]
+fn a_page_about_ai_access_never_waits_for_the_record_on_the_windows_thread() {
+    let w = world();
+    let ui = &w.ui;
+    assert!(ui.core.gate_ready().is_none(), "nothing has built the gate yet");
+    // Shown before the gate is there: the settings as they are, while the gate is built beside the window.
+    let plain = ui.ai_setting_rows();
+    assert!(ui.ai_warming.get(), "it is being built, and not here");
+    assert!(!plain.is_empty() && plain.iter().all(|r| r.kind != 9), "the settings, without the cards yet");
+    ui.refresh_now();
+    wait_for("the gate", &|| ui.core.gate_ready().is_some());
+    assert!(ui.ai_setting_rows().iter().any(|r| r.kind == 9), "with the profiles as cards once it is there");
 }
 
 #[test]

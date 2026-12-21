@@ -11636,8 +11636,8 @@ msgid "Recommended"
 msgstr "Empfohlen"
 
 msgctxt "AiWords"
-msgid "{}: none of these is allowed, so nothing that needs a place runs."
-msgstr "{}: Keine dieser Arten ist erlaubt, daher läuft nichts, was einen Ort braucht."
+msgid "{}: none of these is allowed, so AI programs can't run commands or snippets."
+msgstr "{}: Keine dieser Arten ist erlaubt, daher können KI-Programme keine Befehle oder Snippets ausführen."
 
 msgctxt "AiWords"
 msgid "{} isn't allowed by your organisation, so {} is used."
@@ -11966,12 +11966,28 @@ msgid "Terminals taken back: {}."
 msgstr "Zurückgenommene Terminals: {}."
 
 msgctxt "AiWords"
-msgid "you keep this answer: runs in the background"
-msgstr "Sie behalten diese Antwort bei: läuft im Hintergrund"
+msgid "Kept for {}: runs in the background"
+msgstr "Für {} beibehalten: läuft im Hintergrund"
 
 msgctxt "AiWords"
-msgid "you keep this answer: works in a tab of its own"
-msgstr "Sie behalten diese Antwort bei: arbeitet in einem eigenen Tab"
+msgid "Kept for {}: works in a tab of its own"
+msgstr "Für {} beibehalten: arbeitet in einem eigenen Tab"
+
+msgctxt "AiWords"
+msgid "Always allowed on {}"
+msgstr "Immer erlaubt auf {}"
+
+msgctxt "AiWords"
+msgid "Every AI program is paused: who was paused couldn't be read"
+msgstr "Alle KI-Programme sind pausiert: Es konnte nicht gelesen werden, welche pausiert waren"
+
+msgctxt "AiWords"
+msgid "you choose where it works"
+msgstr "Sie wählen, wo es arbeitet"
+
+msgctxt "AiWords"
+msgid "it is a terminal you opened"
+msgstr "es ist ein Terminal, das Sie geöffnet haben"
 
 msgctxt "AiWords"
 msgid "The profile is now {}"
@@ -12210,6 +12226,10 @@ msgid "Stop {} on this host"
 msgstr "{} auf diesem Host stoppen"
 
 msgctxt "Words"
+msgid "Stop {} everywhere"
+msgstr "{} überall stoppen"
+
+msgctxt "Words"
 msgid "Take over"
 msgstr "Übernehmen"
 
@@ -12240,6 +12260,10 @@ msgstr "{} macht weiter."
 msgctxt "Words"
 msgid "{} is stopped on this host and paused. Calls cancelled: {}. What already runs on the server may go on there."
 msgstr "{} ist auf diesem Host gestoppt und pausiert. Abgebrochene Aufrufe: {}. Was auf dem Server bereits läuft, läuft dort vielleicht weiter."
+
+msgctxt "Words"
+msgid "{} is stopped everywhere and paused. Calls cancelled: {}. What already runs on a server may go on there."
+msgstr "{} ist überall gestoppt und pausiert. Abgebrochene Aufrufe: {}. Was auf einem Server bereits läuft, läuft dort vielleicht weiter."
 
 msgctxt "Words"
 msgid "Share this terminal with an AI program?"
@@ -12442,8 +12466,8 @@ msgid "Stopped here. What it already started on the server may still be running"
 msgstr "Hier gestoppt. Was es auf dem Server bereits gestartet hat, läuft vielleicht noch"
 
 msgctxt "PlainWords"
-msgid "this program has as many views open as it may; close one first"
-msgstr "dieses Programm hat so viele Ansichten geöffnet, wie es darf; schließen Sie zuerst eine"
+msgid "that is longer than a profile may be raised for"
+msgstr "das ist länger, als ein Profil angehoben werden darf"
 
 msgctxt "PlainWords"
 msgid "this program has as many terminals open as it may; close one first"
@@ -12670,8 +12694,8 @@ msgid "Changes an AI program may make in a minute"
 msgstr "Änderungen, die ein KI-Programm in einer Minute vornehmen darf"
 
 msgctxt "SettingWords"
-msgid "More than this are refused until the minute is over."
-msgstr "Weitere werden abgelehnt, bis die Minute um ist."
+msgid "More than this are refused until the minute has room again."
+msgstr "Weitere werden abgelehnt, bis in der Minute wieder Platz ist."
 
 msgctxt "SettingWords"
 msgid "Failed changes in a row before an AI program is paused"

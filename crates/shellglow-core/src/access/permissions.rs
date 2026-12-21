@@ -743,7 +743,7 @@ impl PermissionSet {
             return Err(Error::Invalid("a profile is raised on one saved host, for a while".into()));
         }
         if e.until - e.made_at > i64::from(most).saturating_mul(60) {
-            return Err(Error::Invalid(format!("a profile can be raised for {most} minutes at most")));
+            return Err(Error::Invalid("that is longer than a profile may be raised for".into()));
         }
         if self.ceiling.autonomy.is_some_and(|m| e.level > m) {
             return Err(Error::Denied("your organisation doesn't allow that profile".into()));

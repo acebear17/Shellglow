@@ -182,7 +182,7 @@
     },
     "ai_access.max_changes_per_minute": {
       "default": 20,
-      "description": "More than this are refused until the minute is over.",
+      "description": "More than this are refused until the minute has room again.",
       "examples": [
         20
       ],

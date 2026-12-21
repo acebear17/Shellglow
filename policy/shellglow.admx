@@ -3012,13 +3012,6 @@
         </enum>
       </elements>
     </policy>
-    <policy name="ai_access_session_handling_allowed_recommended" class="Both" displayName="$(string.ai_access_session_handling_allowed_recommended)" explainText="$(string.ai_access_session_handling_allowed_recommended_help)" presentation="$(presentation.ai_access_session_handling_allowed_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
-      <parentCategory ref="Cat_AI_access_recommended" />
-      <supportedOn ref="SUPPORTED_Shellglow" />
-      <elements>
-        <multiText id="ai_access_session_handling_allowed_recommended_value" valueName="ai_access.session_handling_allowed" />
-      </elements>
-    </policy>
     <policy name="ai_terminals_focus_new_recommended" class="Both" displayName="$(string.ai_terminals_focus_new_recommended)" explainText="$(string.ai_terminals_focus_new_recommended_help)" presentation="$(presentation.ai_terminals_focus_new_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="ai_terminals.focus_new">
       <parentCategory ref="Cat_AI_access_recommended" />
       <supportedOn ref="SUPPORTED_Shellglow" />
@@ -3083,12 +3076,6 @@
       <elements>
         <decimal id="ai_access_max_hosts_recommended_value" valueName="ai_access.max_hosts" required="true" minValue="1" maxValue="64" />
       </elements>
-    </policy>
-    <policy name="ai_access_elevation_allowed_recommended" class="Both" displayName="$(string.ai_access_elevation_allowed_recommended)" explainText="$(string.ai_access_elevation_allowed_recommended_help)" presentation="$(presentation.ai_access_elevation_allowed_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="ai_access.elevation_allowed">
-      <parentCategory ref="Cat_AI_access_recommended" />
-      <supportedOn ref="SUPPORTED_Shellglow" />
-      <enabledValue><decimal value="1" /></enabledValue>
-      <disabledValue><decimal value="0" /></disabledValue>
     </policy>
     <policy name="ai_access_elevation_minutes_recommended" class="Both" displayName="$(string.ai_access_elevation_minutes_recommended)" explainText="$(string.ai_access_elevation_minutes_recommended_help)" presentation="$(presentation.ai_access_elevation_minutes_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
       <parentCategory ref="Cat_AI_access_recommended" />
