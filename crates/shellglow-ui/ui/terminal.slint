@@ -27,8 +27,11 @@ component Pane inherits Rectangle {
     // A terminal an AI program holds has a strip at its foot; a view's strip has a line more, saying what a view
     // is. A terminal of the person's own has none, and keeps all its height.
     property <length> foot: !data.ai.on ? 0px : (data.ai.view ? 50px : 30px) * Theme.scale;
-    // Too narrow for the strip's buttons side by side: they go into one menu.
-    property <bool> narrow: root.width < 560px * Theme.scale;
+    // Too narrow for the strip's buttons side by side: they go into one menu. Wider, but not wide enough for
+    // everything in the longest of the languages: the profile's name and the time left give way, so no word
+    // is cut off. The profile's bars stay, and say its name to a screen reader.
+    property <bool> narrow: root.width < 640px * Theme.scale;
+    property <bool> tight: root.width < 900px * Theme.scale;
 
     if !alone : Rectangle {
         y: 0;
@@ -271,7 +274,7 @@ component Pane inherits Rectangle {
                     background: i < root.data.ai.profile ? Theme.accent : transparent;
                 }
             }
-            if root.data.ai.profile > 0 && !root.narrow : Label { text: root.data.ai.profile-text; font-size: Theme.t-small; color: Theme.soft; }
+            if root.data.ai.profile > 0 && !root.tight : Label { text: root.data.ai.profile-text; font-size: Theme.t-small; color: Theme.soft; }
             // How the program is doing, by a shape as well as in words.
             VerticalLayout {
                 alignment: center;
@@ -283,7 +286,7 @@ component Pane inherits Rectangle {
                 }
             }
             Label { text: root.data.ai.state-text; font-size: Theme.t-small; }
-            if root.data.ai.detail != "" && !root.narrow : Label { text: root.data.ai.detail; font-size: Theme.t-small; color: Theme.soft; }
+            if root.data.ai.detail != "" && !root.tight : Label { text: root.data.ai.detail; font-size: Theme.t-small; color: Theme.soft; }
             Rectangle { horizontal-stretch: 1; }
             if !root.narrow : VerticalLayout {
                 alignment: center;
@@ -293,7 +296,7 @@ component Pane inherits Rectangle {
                     icon: root.data.ai.paused ? Icons.play : Icons.pause;
                     text: root.data.ai.paused ? Words.say("ai-resume", "", "") : Words.say("ai-pause", "", "");
                     name: root.data.ai.paused ? Words.say("ai-resume-named", root.data.ai.program, "") : Words.say("ai-pause-named", root.data.ai.program, "");
-                    clicked => { Api.ai-do(root.data.id, root.data.ai.paused ? "resume" : "pause"); }
+                    clicked => { Api.ai-do(root.data.id, root.data.ai.paused ? "resume-press" : "pause"); }
                 }
             }
             if !root.narrow && !root.data.ai.view : VerticalLayout {

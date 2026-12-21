@@ -182,9 +182,24 @@ fn the_strip_of_a_held_terminal_says_how_it_stands_and_each_control_does_its_thi
     assert!(bar.paused);
     assert_eq!((bar.state, bar.state_text.as_str()), (3, "Paused by you"));
     assert!(controls(ui, "Pause Claude").is_empty());
+    // The button that paused it lets it go on now. A press that comes at once may have been meant to pause:
+    // it lets nothing go on, and says so.
+    press(ui, "Resume Claude");
+    assert!(gate.paused(Some("claude")).is_some());
+    assert_eq!(toasts(&w).last().unwrap().text, ui.say("ai-resume-again", "Claude", ""));
+    // Once the button has been there for a moment, it does what it says.
+    ui.resume_calm();
     press(ui, "Resume Claude");
     assert!(gate.paused(Some("claude")).is_none());
     assert_eq!(pane(&w, &s.id).ai.state, 4);
+    // Paused anew, the button is new again: the moment counts from this pause, not from the one before.
+    press(ui, "Pause Claude");
+    assert!(pane(&w, &s.id).ai.paused);
+    press(ui, "Resume Claude");
+    assert!(gate.paused(Some("claude")).is_some());
+    // From the menu or the palette it is chosen by its name, and counts at once.
+    ui.ai_do(&s.id, "resume");
+    assert!(gate.paused(Some("claude")).is_none());
     // Take over: this terminal goes back to the person, and no program gets it again by itself.
     press(ui, "Take over this terminal");
     assert!(s.held().is_none() && s.hands().taken);
@@ -212,6 +227,21 @@ fn a_narrow_strip_has_its_controls_in_one_menu_and_a_view_can_not_be_taken_over(
     hand(&w, &s, HeldAs::Own);
     hand(&w, &v, HeldAs::View);
     ui.app.show().unwrap();
+    // With room, the strip has its buttons side by side. Made narrow, they are gone and the menu's is there.
+    ui.show_session(&s);
+    assert!(!controls(ui, "Pause Claude").is_empty());
+    // The profile is named twice: by its bars, for a screen reader, and in words beside them.
+    assert_eq!(labelled(ui, "Assisted").len(), 2);
+    let size = ui.app.window().size();
+    // Less room: the words give way before any is cut off; the bars and the buttons stay.
+    ui.app.window().set_size(slint::PhysicalSize::new(1100, 820));
+    assert!(!controls(ui, "Pause Claude").is_empty(), "the buttons stay");
+    assert_eq!(labelled(ui, "Assisted").len(), 1, "the bars still say it");
+    ui.app.window().set_size(slint::PhysicalSize::new(700, 820));
+    assert!(controls(ui, "Pause Claude").is_empty() && controls(ui, "Take over this terminal").is_empty());
+    assert!(!controls(ui, "AI program controls").is_empty());
+    ui.app.window().set_size(size);
+    ui.show_session(&v);
     let menu = || ui.api().get_menu().iter().map(|r| r.id.to_string()).collect::<Vec<_>>();
     ui.ai_do(&s.id, "menu");
     assert!(ui.api().get_menu_open());
@@ -431,7 +461,8 @@ fn a_question_says_its_profile_the_terminal_it_shares_and_offers_each_place() {
             terminals: vec![Candidate { session: s.id.clone(), title: "db".into() }],
             can_remember: true,
         }),
-        share: Some(s.id.clone()),
+        // A call that asks where to work shares nothing by a plain yes: a terminal is shared by choosing it.
+        share: None,
     };
     let asked = request.clone();
     let answer = w._rt.spawn(async move { queue.ask(request).await });
@@ -439,16 +470,19 @@ fn a_question_says_its_profile_the_terminal_it_shares_and_offers_each_place() {
     ui.refresh_approvals();
     let row = ui.api().get_approvals().row_data(0).unwrap();
     assert_eq!(row.profile, "Semi-autonomous");
-    assert_eq!(row.share, "db");
+    assert_eq!(row.share, "");
     assert!(row.placed && row.can_remember && !row.stand);
+    assert!(row.shares_own, "a terminal of the person's own is among the places");
     let places: Vec<(String, String)> =
         row.places.iter().map(|p| (p.id.to_string(), p.title.to_string())).collect();
     let want = [
         ("dedicated".to_string(), "Open a terminal for it".to_string()),
         ("background".to_string(), "Run in the background".to_string()),
-        (format!("shared:{}", s.id), "Use \u{201c}db\u{201d}".to_string()),
+        (format!("shared:{}", s.id), "Share my terminal \u{201c}db\u{201d} with it".to_string()),
     ];
     assert_eq!(places, want);
+    // Choosing that one hands the terminal over, and the question says what that means.
+    assert!(!labelled(ui, "In a terminal of yours, only it types until you take over.").is_empty());
     assert!(!labelled(ui, "Profile: Semi-autonomous").is_empty());
     assert!(!controls(ui, "Remember for this program on this host").is_empty());
     // A place is the yes: there is no other, and none of them can be pressed before the question was read.
@@ -483,9 +517,34 @@ fn a_question_says_its_profile_the_terminal_it_shares_and_offers_each_place() {
     ui.refresh_approvals();
     let row = ui.api().get_approvals().row_data(0).unwrap();
     assert!(!row.share.is_empty(), "the terminal a yes hands over is named");
+    assert!(!row.shares_own && !row.placed);
     assert_eq!(row.what, "type: uptime");
     ui.core.approvals.answer(22, false);
     assert!(!w._rt.block_on(answer).unwrap());
+}
+
+#[test]
+fn a_terminal_that_shares_its_tab_with_others_is_asked_about_by_its_own_name() {
+    let w = world();
+    let ui = &w.ui;
+    ai_on(&w);
+    ui.core.connect_program("claude", "Claude").unwrap();
+    let (a, _one) = linked(&w, "alpha");
+    let (b, _two) = linked(&w, "beta");
+    ui.app.show().unwrap();
+    // Alone in its tab, a terminal goes by the name on the tab.
+    assert_eq!(ui.terminal_words(&b.id), ui.tab_title_of(&b.id));
+    // Side by side in one tab, each goes by its own name: the tab's name would say neither which.
+    ui.pick_tab(0);
+    let other = ui.api().get_tabs().iter().find(|t| !t.active).unwrap().id.to_string();
+    ui.tab_into(&other);
+    assert_eq!(ui.tab_title_of(&a.id), ui.tab_title_of(&b.id), "one tab holds both");
+    assert_ne!(ui.terminal_words(&a.id), ui.terminal_words(&b.id));
+    for s in [&a, &b] {
+        ui.share_ask(&s.id);
+        assert_eq!(ui.api().get_share().terminal, ui.name_of(s).as_str());
+        ui.api().set_share_open(false);
+    }
 }
 
 #[test]
@@ -514,8 +573,13 @@ fn choosing_a_place_answers_the_question_and_keeps_the_answer_when_asked_to() {
     // On a host, Stop is about that host; the strip's button says so.
     assert_eq!(ui.stop_words(&own.id, "Claude"), "Stop Claude on this host");
     assert_eq!(pane(&w, &own.id).ai.stop_name, "Stop Claude on this host");
-    ui.go("hosts");
+    // Settings is open on its list of kept answers all the while: the question shows over any page.
+    let listed = || ui.api().get_settings().iter().filter(|r| r.key.starts_with("ai:forget:")).count();
+    ui.open_settings("AI access");
+    ui.state.borrow_mut().ai_more.insert(crate::autonomy::MORE_TERMINALS);
+    ui.refresh_settings();
     ui.app.show().unwrap();
+    assert_eq!(listed(), 0);
     let (g, h) = (gate.clone(), host.clone());
     let call = serde_json::json!({ "host": h, "command": "uptime" });
     let _job = w._rt.spawn(async move { g.call_from("Claude", Some("claude"), "run_command", call).await });
@@ -544,6 +608,14 @@ fn choosing_a_place_answers_the_question_and_keeps_the_answer_when_asked_to() {
     assert_eq!(kept.len(), 1);
     assert_eq!((kept[0].program.as_deref(), kept[0].host.as_str()), (Some("claude"), host.as_str()));
     assert_eq!(kept[0].place, Handling::Background);
+    // Settings follows what is kept while its list is open: the answer shows once the window hears that
+    // something changed, and goes the same way, without the page being opened again.
+    assert_eq!(listed(), 0, "nothing told the window yet");
+    ui.ai_live();
+    assert_eq!(listed(), 1);
+    ui.core.ai_forget_place(Some("claude"), &host).unwrap();
+    ui.ai_live();
+    assert_eq!(listed(), 0);
 }
 
 #[test]

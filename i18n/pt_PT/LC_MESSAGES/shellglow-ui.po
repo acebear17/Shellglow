@@ -12199,6 +12199,22 @@ msgid "What every AI program may do on every host"
 msgstr "O que qualquer programa de IA pode fazer em qualquer servidor"
 
 msgctxt "AiWords"
+msgid "{}. This is what counts once it is on."
+msgstr "{}. Isto é o que conta quando voltar a estar ligado."
+
+msgctxt "AiWords"
+msgid "{}."
+msgstr "{}."
+
+msgctxt "AiWords"
+msgid "Only on the hosts that “{}” allows."
+msgstr "Apenas nos servidores que “{}” permite."
+
+msgctxt "AiWords"
+msgid "Only for the programs that “{}” allows."
+msgstr "Apenas para os programas que “{}” permite."
+
+msgctxt "AiWords"
 msgid "Rules for single hosts, groups or programs are on the AI access page."
 msgstr "As regras para servidores, grupos ou programas específicos estão na página Acesso de IA."
 
@@ -12413,6 +12429,18 @@ msgstr "O perfil elevado em {} termina agora mais cedo"
 msgctxt "AiWords"
 msgid "The raised profile of {} ended: the program was disconnected"
 msgstr "O perfil elevado de {} terminou: o programa foi desligado"
+
+msgctxt "AiWords"
+msgid "The button had just changed, so {} is still paused. Press Resume again."
+msgstr "O botão tinha acabado de mudar, por isso {} continua em pausa. Prima “Retomar” outra vez."
+
+msgctxt "AiWords"
+msgid "this program may make {} changes a minute on its own; try again shortly"
+msgstr "este programa pode fazer {} alterações por minuto por si só; tente de novo daqui a pouco"
+
+msgctxt "AiWords"
+msgid "this program is busy on {} hosts, and may work on no more at a time"
+msgstr "este programa está ocupado em {} servidores e não pode trabalhar em mais ao mesmo tempo"
 
 msgctxt "AiWords"
 msgid "The raised profile of {} ended: your rules give it nothing to change there any more"
@@ -12851,8 +12879,8 @@ msgid "Open a terminal for it"
 msgstr "Abrir um terminal para ele"
 
 msgctxt "Words"
-msgid "Use “{}”"
-msgstr "Usar “{}”"
+msgid "Share my terminal “{}” with it"
+msgstr "Partilhar o meu terminal “{}” com ele"
 
 msgctxt "Overlays"
 msgid "AI program"
@@ -12889,6 +12917,10 @@ msgstr "Um sim partilha o seu terminal “{}” com ele: só ele escreve lá at�
 msgctxt "AskExtras"
 msgid "Where should it work? Choosing a place allows it."
 msgstr "Onde deve trabalhar? Escolher um local permite-o."
+
+msgctxt "AskExtras"
+msgid "In a terminal of yours, only it types until you take over."
+msgstr "Num terminal seu, só ele escreve até assumir o controlo."
 
 msgctxt "AskExtras"
 msgid "Remember for this program on this host"
@@ -13097,6 +13129,70 @@ msgstr "não foi possível registar isso, por isso o terminal não foi partilhad
 msgctxt "PlainWords"
 msgid "your rules give this program nothing to change on this host, so there is nothing to raise"
 msgstr "as suas regras não dão a este programa nada para alterar neste servidor, por isso não há nada para elevar"
+
+msgctxt "PlainWords"
+msgid "that couldn't be put on record, so the profile wasn't raised"
+msgstr "não foi possível registar isso, por isso o perfil não foi elevado"
+
+msgctxt "PlainWords"
+msgid "that terminal changed hands while this waited; send it again if it is still wanted"
+msgstr "esse terminal mudou de mãos enquanto isto esperava; envie de novo se ainda for pretendido"
+
+msgctxt "PlainWords"
+msgid "a person paused this program in Shellglow"
+msgstr "uma pessoa pôs este programa em pausa no Shellglow"
+
+msgctxt "PlainWords"
+msgid "the time this program may work on its own is over"
+msgstr "o tempo em que este programa pode trabalhar por si só terminou"
+
+msgctxt "PlainWords"
+msgid "this program made as many changes as it may on its own"
+msgstr "este programa fez tantas alterações quantas pode por si só"
+
+msgctxt "PlainWords"
+msgid "too many of this program's changes went wrong in a row"
+msgstr "demasiadas alterações deste programa falharam seguidas"
+
+msgctxt "PlainWords"
+msgid "a person can let it go on in Shellglow"
+msgstr "uma pessoa pode deixá-lo continuar no Shellglow"
+
+msgctxt "PlainWords"
+msgid "this program is busy on another host, and may work on one at a time"
+msgstr "este programa está ocupado noutro servidor e só pode trabalhar num de cada vez"
+
+msgctxt "PlainWords"
+msgid "another AI program is using that terminal"
+msgstr "outro programa de IA está a usar esse terminal"
+
+msgctxt "PlainWords"
+msgid "that terminal is the person's again; only they can share it again, from its tab in Shellglow"
+msgstr "esse terminal voltou a ser da pessoa; só ela o pode partilhar de novo, a partir do separador dele no Shellglow"
+
+msgctxt "PlainWords"
+msgid "terminals a person opened aren't shared with AI programs here; open one of your own with open_session"
+msgstr "os terminais abertos por uma pessoa não são partilhados com programas de IA aqui; abra um seu com open_session"
+
+msgctxt "PlainWords"
+msgid "your organisation allows no way for this to be run"
+msgstr "a sua organização não permite nenhuma forma de executar isto"
+
+msgctxt "PlainWords"
+msgid "the person didn't say where it should work"
+msgstr "a pessoa não disse onde deve trabalhar"
+
+msgctxt "PlainWords"
+msgid "too many questions from this program are waiting for the person"
+msgstr "demasiadas perguntas deste programa aguardam a pessoa"
+
+msgctxt "PlainWords"
+msgid "the person said no"
+msgstr "a pessoa disse que não"
+
+msgctxt "PlainWords"
+msgid "nobody answered in time"
+msgstr "ninguém respondeu a tempo"
 
 msgctxt "SettingWords"
 msgid "How much AI programs do on their own"

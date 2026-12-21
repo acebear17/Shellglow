@@ -52,6 +52,10 @@ export global AiWords {
         if (id == "ai-limit-failures") { return @tr("pause after {n} failure" | "pause after {n} failures" % a.to-float()); }
         if (id == "ai-limit-hosts") { return @tr("{n} host at a time" | "{n} hosts at a time" % a.to-float()); }
         if (id == "ai-summary-title") { return @tr("What every AI program may do on every host"); }
+        if (id == "ai-when-on") { return @tr("{}. This is what counts once it is on.", a); }
+        if (id == "ai-closed") { return @tr("{}.", a); }
+        if (id == "ai-only-hosts") { return @tr("Only on the hosts that “{}” allows.", a); }
+        if (id == "ai-only-programs") { return @tr("Only for the programs that “{}” allows.", a); }
         if (id == "ai-summary-more") { return @tr("Rules for single hosts, groups or programs are on the AI access page."); }
         if (id == "ai-line") { return @tr("{}: {}", a, b); }
         if (id == "ai-may-alone") { return @tr("Without asking"); }
@@ -111,6 +115,9 @@ export global AiWords {
         if (id == "audit-raise-early") { return @tr("The raised profile on {} ended early", a); }
         if (id == "audit-raise-sooner") { return @tr("The raised profile on {} now ends sooner", a); }
         if (id == "audit-raise-gone") { return @tr("The raised profile of {} ended: the program was disconnected", a); }
+        if (id == "ai-resume-again") { return @tr("The button had just changed, so {} is still paused. Press Resume again.", a); }
+        if (id == "audit-rate") { return @tr("this program may make {} changes a minute on its own; try again shortly", a); }
+        if (id == "audit-hosts") { return @tr("this program is busy on {} hosts, and may work on no more at a time", a); }
         if (id == "audit-raise-unbacked") { return @tr("The raised profile of {} ended: your rules give it nothing to change there any more", a); }
         if (id == "audit-asks-where") { return @tr("Forgot where {} works", a); }
         if (id == "audit-gone") { return @tr("{} is not connected any more", a); }

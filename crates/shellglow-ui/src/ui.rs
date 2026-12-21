@@ -362,6 +362,12 @@ pub struct Ui {
     pub typed_at: Cell<Option<std::time::Instant>>,
     /// When the AI requests on screen last changed.
     pub approvals_at: Cell<Option<std::time::Instant>>,
+    /// When the way to let each paused program go on came on screen, by when that program was paused. A press
+    /// on it counts once it has been there for a moment: sooner, it may have been meant for what was there
+    /// before (pausing, or stopping).
+    pub resume_shown: RefCell<std::collections::HashMap<Option<String>, (i64, std::time::Instant)>>,
+    /// When the lines of what AI programs are doing right now last changed places.
+    pub now_shape_at: Cell<Option<std::time::Instant>>,
     /// The newest run of each kind of work: what an older one brings is left out.
     runs: RefCell<BTreeMap<&'static str, u32>>,
     /// How much larger everything is than usual, from the command line.
@@ -547,6 +553,8 @@ impl Ui {
             asked_at: Cell::new(None),
             typed_at: Cell::new(None),
             approvals_at: Cell::new(None),
+            resume_shown: RefCell::default(),
+            now_shape_at: Cell::new(None),
             runs: RefCell::default(),
             dpi: Cell::new(1.0),
             system_looks: Cell::default(),

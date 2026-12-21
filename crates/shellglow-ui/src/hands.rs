@@ -129,7 +129,12 @@ impl Ui {
             state,
             state_text: state_text.into(),
             detail: t.as_ref().map(|t| self.ai_left(t)).unwrap_or_default().into(),
-            paused: t.as_ref().is_some_and(|t| t.paused.is_some()),
+            paused: {
+                let paused = t.as_ref().and_then(|t| t.paused);
+                // From here on its button lets the program go on, where it paused it a moment ago.
+                self.resume_on_screen(held.program.as_deref(), paused.map(|p| p.at));
+                paused.is_some()
+            },
             kept: false,
             kept_text: kept_text.into(),
             stop_name: self.stop_words(&s.id, &program).into(),
@@ -267,6 +272,8 @@ impl Ui {
                 Err(e) => self.toast_error(&e),
             },
             ("resume", Some(_)) => return self.ai_resume(program.as_deref()),
+            // The strip's own button, which paused the program until a moment ago.
+            ("resume-press", Some(_)) => return self.ai_resume_pressed(program.as_deref(), &name, true),
             ("raise", Some(_)) => {
                 let Some(host) = s.host.clone() else { return };
                 return self.raise_ask(Some((program, host)));
@@ -302,6 +309,49 @@ impl Ui {
             Err(e) => self.toast_error(&e),
         }
         self.refresh_held();
+    }
+    /// A paused program's way to go on is on screen, for the pause of this time; or, with none, it isn't
+    /// paused any more. Kept from the first time it is seen for that pause.
+    pub(crate) fn resume_on_screen(&self, program: Option<&str>, paused_at: Option<i64>) {
+        let key = program.map(str::to_string);
+        let mut shown = self.resume_shown.borrow_mut();
+        match paused_at {
+            Some(at) if shown.get(&key).is_none_or(|(was, _)| *was != at) => {
+                shown.insert(key, (at, std::time::Instant::now()));
+            }
+            Some(_) => {}
+            None => {
+                shown.remove(&key);
+            }
+        }
+    }
+    /// A button that lets a paused program go on was pressed. Where it only just came on screen (the program
+    /// was paused a moment ago, or the list it is in just changed places), the press may have been meant for
+    /// what was there before, to pause or stop: letting a program go on is never done by such a press. Said,
+    /// so a press that was meant is made again.
+    pub fn ai_resume_pressed(&self, program: Option<&str>, name: &str, calm: bool) {
+        if self.is_locked() {
+            return;
+        }
+        let key = program.map(str::to_string);
+        let settled = self
+            .resume_shown
+            .borrow()
+            .get(&key)
+            .is_none_or(|(_, at)| at.elapsed() > crate::pages::APPROVAL_SETTLE);
+        if calm && settled {
+            return self.ai_resume(program);
+        }
+        self.toast(&self.say("ai-resume-again", name, ""), 0);
+    }
+    /// For tests: as if every way to let a program go on had been on screen for a while.
+    #[cfg(test)]
+    pub(crate) fn resume_calm(&self) {
+        let long_ago = std::time::Instant::now().checked_sub(crate::pages::APPROVAL_SETTLE * 2);
+        for (_, at) in self.resume_shown.borrow_mut().values_mut() {
+            *at = long_ago.unwrap_or(*at);
+        }
+        self.now_shape_at.set(None);
     }
     /// The strip's controls in one menu, for a pane too narrow to show them side by side, with what the strip
     /// has no button for: raising the program's profile for a while, or ending a raised one.
@@ -386,13 +436,10 @@ impl Ui {
         let at = if at < offered.len() { at } else { 0 };
         let s = self.core.session(session);
         let host = s.as_ref().and_then(|s| s.host.clone());
-        let terminal = {
-            let st = self.state.borrow();
-            st.tabs.iter().find(|t| t.layout.panes().iter().any(|p| p == session)).map(|t| t.title.clone())
-        };
         let mut d = ShareData {
             session: session.into(),
-            terminal: terminal.or_else(|| s.as_ref().map(|s| self.name_of(s))).unwrap_or_default().into(),
+            // This terminal, not the tab it shares with others.
+            terminal: self.terminal_words(session).into(),
             // A host by its name or address; one that isn't saved any more is said to be so.
             host: host
                 .as_deref()

@@ -126,7 +126,7 @@ export struct AskData { id: int, kind: int, title: string, text: string, detail:
 // to the program. placed: the question also asks where the call should work, and a yes says where: places are
 // the answers (id "background", "dedicated" or "shared:" and a terminal's id); can-remember: the answer may be
 // kept for this program on this host.
-export struct ApprovalRow { id: int, who: string, program: string, what: string, why: string, host: string, stand: bool, profile: string, share: string, placed: bool, places: [PlainRow], can-remember: bool }
+export struct ApprovalRow { id: int, who: string, program: string, what: string, why: string, host: string, stand: bool, profile: string, share: string, placed: bool, shares-own: bool, places: [PlainRow], can-remember: bool }
 export struct HostForm {
     id: string, label: string, address: string, port: string, username: string, protocol: int, group: int, identity: int, key: int, jump: int,
     tags: string, notes: string, tone: int, has-password: bool, password: string, secret-ref: string, proxy-kind: int, proxy-host: string, proxy-port: string,
@@ -2020,7 +2020,7 @@ export global Words {
         if (id == "place-background") { return @tr("Run in the background"); }
         if (id == "place-dedicated-view") { return @tr("Show it in a tab"); }
         if (id == "place-dedicated-terminal") { return @tr("Open a terminal for it"); }
-        if (id == "place-shared") { return @tr("Use “{}”", a); }
+        if (id == "place-shared") { return @tr("Share my terminal “{}” with it", a); }
         if (id == "update-installed") { return @tr("Shellglow {} is installed. It opens as the new version the next time you start it.", a); }
         // What is said about how much AI programs do on their own has a file of its own.
         return AiWords.say(id, a, b);

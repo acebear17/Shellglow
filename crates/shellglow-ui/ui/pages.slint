@@ -815,6 +815,7 @@ component AskExtras inherits VerticalLayout {
         Label { horizontal-stretch: 1; text: @tr("A yes shares your terminal “{}” with it: only it types there until you take over.", root.ask.share); font-size: Theme.t-small; wrap: word-wrap; }
     }
     if root.ask.placed : Label { text: @tr("Where should it work? Choosing a place allows it."); font-size: Theme.t-small; color: Theme.soft; wrap: word-wrap; }
+    if root.ask.shares-own : Label { text: @tr("In a terminal of yours, only it types until you take over."); font-size: Theme.t-small; color: Theme.soft; wrap: word-wrap; }
     for p in root.ask.places : Button {
         leading: true;
         text: p.title;

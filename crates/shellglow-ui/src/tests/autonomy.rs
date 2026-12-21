@@ -183,7 +183,7 @@ fn fully_autonomous_is_only_chosen_after_saying_what_it_lets_through() {
     assert!(ui.api().get_ai_full_open(), "it is asked about first");
     assert_eq!(chosen(ui, AUTONOMY), "assisted", "and nothing is written until it is answered");
     // What the core says Fully autonomous comes to, in words: nothing worked out here.
-    let p = ui.core.ai_preview_under(Autonomy::Full, None, None).unwrap();
+    let p = ui.core.ai_outline(Some(Autonomy::Full)).unwrap().preview;
     assert!(!p.alone.is_empty(), "under this rule something would go ahead without asking");
     let lines: Vec<(String, String)> =
         ui.api().get_ai_full_lines().iter().map(|l| (l.title.to_string(), l.detail.to_string())).collect();
@@ -864,7 +864,11 @@ fn the_ai_page_says_what_is_going_on_now_and_its_buttons_ask_the_core() {
     {
         assert!(!controls(ui, name).is_empty(), "a button called {name}");
     }
-    // Resume lets the program go on.
+    // Resume lets the program go on, once the lines have been where they are for a moment: a press right
+    // after they changed places may have been meant for another line's button.
+    press(ui, paused[0].name.as_str());
+    assert!(gate.paused(Some("claude")).is_some(), "too soon after the list changed");
+    ui.resume_calm();
     press(ui, paused[0].name.as_str());
     assert!(gate.paused(Some("claude")).is_none());
     assert!(now(ui).iter().all(|r| r.kind != 1));
@@ -1211,6 +1215,8 @@ fn the_question_before_a_profile_says_what_it_comes_to_where_narrower_rules_coun
     let w = world();
     let ui = &w.ui;
     ai_on(&w);
+    // Rules may let a program go ahead, so that what differs from place to place is the rules' own doing.
+    ui.core.change_setting("ai_access.max_mode", shellglow_policy::Value::Str("allow".into())).unwrap();
     ui.core.connect_program("claude", "Claude").unwrap();
     ui.core.connect_program("codex", "Codex").unwrap();
     let host = save_host(ui, "web", "127.0.0.1:9");
@@ -1250,8 +1256,12 @@ fn the_question_before_a_profile_says_what_it_comes_to_where_narrower_rules_coun
     let on_web = find("Every AI program on web").unwrap_or_else(|| panic!("not said: {lines:?}"));
     assert!(on_web.starts_with("Without asking: "), "{on_web}");
     let claude = find("Claude").unwrap_or_else(|| panic!("not said: {lines:?}"));
-    assert!(claude.contains("Asked every time: "), "{claude}");
-    assert!(!claude.contains("Without asking: run"), "its rule asks: {claude}");
+    // Its rule asks: only looking goes ahead, and every change is under "asked", by the kind of tool.
+    let (look, act, transfer) =
+        (ui.say("ai-tier-read", "", ""), ui.say("ai-tier-act", "", ""), ui.say("ai-tier-transfer", "", ""));
+    assert_eq!(claude, format!("Without asking: {look}\nAsked every time: {act}; {transfer}"));
+    // On the one host everything goes ahead, for whoever has no rule of its own there.
+    assert_eq!(on_web, format!("Without asking: {look}; {act}; {transfer}"));
     // A rule that shares nothing allows no more, and a program that is gone can't use its rule.
     assert_eq!(
         lines.iter().filter(|l| l.0.contains("Codex") || l.0.contains("left")).count(),
@@ -1275,6 +1285,75 @@ fn the_question_before_a_profile_says_what_it_comes_to_where_narrower_rules_coun
     rule(ui, Mode::Allow);
     let lines = asked();
     assert!(lines.iter().all(|l| l.0 != head && !l.0.contains(" on ")), "{lines:?}");
+}
+
+#[test]
+fn what_the_rules_give_is_said_while_ai_access_is_off_and_where_hosts_or_programs_are_named() {
+    use shellglow_policy::Value;
+    let w = world();
+    let ui = &w.ui;
+    ai_on(&w);
+    rule(ui, Mode::Ask);
+    open(ui);
+    let on = row(ui, "ai:summary").note.to_string();
+    assert!(on.lines().any(|l| l.starts_with("Asked every time: ")), "{on}");
+    assert!(!on.contains("AI access is off"));
+    // Turned off, a call gets nothing. The summary still says what the rules give, under a line that says
+    // it is off.
+    {
+        let _in = w._rt.enter();
+        ui.core.set_ai(false).unwrap();
+    }
+    assert!(ui.core.ai_preview(None, None).unwrap().asks.is_empty());
+    ui.refresh_settings();
+    let off = "AI access is off. This is what counts once it is on.";
+    assert_eq!(row(ui, "ai:summary").note.to_string(), format!("{off}\n{on}"));
+    // The question before a profile starts with the same line, then says what the profile comes to.
+    ui.ai_pick_profile("full");
+    let lines: Vec<String> = ui.api().get_ai_full_lines().iter().map(|l| l.title.to_string()).collect();
+    assert_eq!(lines.first().map(String::as_str), Some(off));
+    assert!(lines.iter().any(|l| l == "Without asking"), "{lines:?}");
+    ui.ai_full_done(false);
+    // On again, with the hosts and the programs named in Settings: the rules' own lines, and which setting
+    // says where they count. Not a refusal for want of one host or one program to ask about.
+    {
+        let _in = w._rt.enter();
+        ui.core.set_ai(true).unwrap();
+    }
+    ui.core.change_setting("ai_access.allowed_programs", Value::List(vec!["claude".into()])).unwrap();
+    ui.core.change_setting("ai_access.allowed_hosts", Value::List(vec!["10.*".into()])).unwrap();
+    assert!(
+        ui.core.ai_preview(None, None).unwrap().asks.is_empty(),
+        "no single host or program to ask about"
+    );
+    ui.refresh_settings();
+    let note = row(ui, "ai:summary").note.to_string();
+    let said: Vec<&str> = note.lines().collect();
+    assert_eq!(said.first(), Some(&"Only on the hosts that \u{201c}Hosts AI may reach\u{201d} allows."));
+    assert_eq!(said.get(1), Some(&"Only for the programs that \u{201c}AI programs allowed\u{201d} allows."));
+    assert!(said.iter().any(|l| l.starts_with("Asked every time: ")), "{note}");
+}
+
+#[test]
+fn what_a_button_does_to_a_program_without_a_key_is_never_said_by_what_it_calls_itself() {
+    let w = world();
+    let ui = &w.ui;
+    let gate = ai_on(&w);
+    rule(ui, Mode::Ask);
+    let host = save_host(ui, "web", "127.0.0.1:9");
+    ui.dress();
+    ui.go("ai");
+    ui.app.show().unwrap();
+    let (g, h) = (gate.clone(), host.clone());
+    let call = serde_json::json!({ "host": h, "command": "uptime" });
+    let job = w._rt.spawn(async move { g.call_from("Your bank", None, "run_command", call).await });
+    wait_for("the question", &|| !ui.core.approvals.pending().is_empty());
+    let line = now(ui).into_iter().find(|r| r.kind == 0).unwrap();
+    assert_eq!(line.name, "Stop An AI program on web");
+    press(ui, "Stop An AI program on web");
+    wait_for("the call to end", &|| gate.active().is_empty());
+    assert!(w._rt.block_on(job).unwrap().is_err());
+    assert!(gate.paused(None).is_some());
 }
 
 #[test]

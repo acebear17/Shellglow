@@ -132,7 +132,7 @@ pub(crate) fn row(id: &str, title: &str, detail: &str, on: bool) -> PlainRow {
 }
 
 /// How long a list of AI requests stays as it is before one of them can be allowed.
-const APPROVAL_SETTLE: std::time::Duration = std::time::Duration::from_millis(1200);
+pub(crate) const APPROVAL_SETTLE: std::time::Duration = std::time::Duration::from_millis(1200);
 use shellglow_core::access::SHARES_AND;
 
 /// Timers whose 0 shows as "Never". The PIN's hours have their own "Never expire" switch (ADR 0027).
@@ -1049,6 +1049,10 @@ impl Ui {
     pub fn ai_live(&self) {
         // Terminals a program holds say how it is doing, whatever page is open.
         self.refresh_held();
+        if self.api().get_page() == "settings" {
+            // An answer about where a program works was kept with a yes, or went with its host.
+            self.ai_places_follow();
+        }
         if self.api().get_page() != "ai" {
             return;
         }
@@ -1193,6 +1197,8 @@ impl Ui {
                 profile: self.profile_words(p.profile).1.into(),
                 share: p.share.as_deref().map(|s| self.shared_title(s)).unwrap_or_default().into(),
                 placed: p.place.is_some(),
+                // A terminal of the person's own is among the places: choosing it shares it, and that is said.
+                shares_own: p.place.as_ref().is_some_and(|q| !q.terminals.is_empty()),
                 can_remember: p.place.as_ref().is_some_and(|q| q.can_remember),
                 places: model(p.place.as_ref().map(|q| self.place_rows(q, p.tool)).unwrap_or_default()),
                 // Only what it said of itself: the program's own name is beside it.
@@ -1236,20 +1242,30 @@ impl Ui {
             Handling::Ask => None,
         });
         let terminals = q.terminals.iter().map(|t| {
-            let title = Some(self.tab_title_of(&t.session)).filter(|n| !n.is_empty());
+            let title = Some(self.terminal_words(&t.session)).filter(|n| !n.is_empty());
             let title = title.unwrap_or_else(|| t.title.clone());
             row(format!("shared:{}", t.session), self.say("place-shared", &title, ""), "terminal")
         });
         places.chain(terminals).collect()
     }
-    /// The terminal a yes would hand over, by the name the person sees on its tab. One whose tab this window
+    /// The terminal a yes would hand over, by the name the person sees for it. One whose tab this window
     /// doesn't know goes by its own name, so the line that says a yes shares it is never left out.
     fn shared_title(&self, session: &str) -> String {
-        let title = self.tab_title_of(session);
-        if !title.is_empty() {
+        self.terminal_words(session)
+    }
+    /// A terminal by the name the person sees for it: its tab's, or its own where the tab shows several
+    /// terminals side by side, so it is this one that is named and not the lot.
+    pub(crate) fn terminal_words(&self, session: &str) -> String {
+        let (title, alone) = {
+            let st = self.state.borrow();
+            let tab = st.tabs.iter().find(|t| t.layout.panes().iter().any(|p| p == session));
+            tab.map(|t| (t.title.clone(), t.layout.panes().len() < 2)).unwrap_or_default()
+        };
+        if alone && !title.is_empty() {
             return title;
         }
-        self.core.session(session).map(|s| self.name_of(&s)).unwrap_or_default()
+        let own = self.core.session(session).map(|s| self.name_of(&s)).unwrap_or_default();
+        if own.is_empty() { title } else { own }
     }
     /// The name on the tab a terminal is in; empty when it is in none.
     pub(crate) fn tab_title_of(&self, session: &str) -> String {
