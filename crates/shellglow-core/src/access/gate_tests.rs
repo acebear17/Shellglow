@@ -1314,6 +1314,18 @@ async fn a_question_carries_the_name_a_program_gave_itself_apart_from_the_record
     assert_eq!(client_name(None, "cursor"), "cursor");
 }
 
+#[test]
+fn no_program_is_on_record_under_a_name_the_record_keeps_for_someone_else() {
+    for kept in ["person", "shellglow", "policy", "Person", " SHELLGLOW "] {
+        let named = client_name(None, kept);
+        assert_eq!(named, format!("\"{}\"", kept.trim()), "{kept}");
+        // A program the person named so themselves is told apart the same way.
+        assert_eq!(client_name(Some(kept), kept), named);
+    }
+    assert_eq!(client_name(Some("Claude Code"), "person"), "Claude Code (\"person\")");
+    assert_eq!(client_name(None, "personal"), "personal");
+}
+
 #[tokio::test]
 async fn a_told_name_cannot_rub_out_the_known_one() {
     // Backspaces in what a program says of itself would otherwise erase the name the person knows it by.

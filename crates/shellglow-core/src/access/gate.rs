@@ -2576,7 +2576,8 @@ const TOLD_MAX: usize = 64;
 /// what it says of itself after it, quoted, when that differs (`Claude Code ("Your bank")`); unknown, by what it
 /// says. Both parts are made plain before they are put together, so neither can act on the other; what it says is
 /// cut to [`TOLD_MAX`] characters (ending in `…`), and its own `"` become `'`, so it can't close the quotes and
-/// pass for more of the name.
+/// pass for more of the name. A name the record keeps for someone else ([`KEPT_NAMES`]) is put in quotes, so no
+/// program is on record as the person, as Shellglow or as the organisation.
 pub fn client_name(known: Option<&str>, told: &str) -> String {
     let told = plain_name(told);
     let told = if told.chars().count() > TOLD_MAX {
@@ -2584,12 +2585,19 @@ pub fn client_name(known: Option<&str>, told: &str) -> String {
     } else {
         told
     };
-    match known.map(plain_name) {
+    let name = match known.map(plain_name) {
         Some(name) if name.eq_ignore_ascii_case(&told) => name,
         Some(name) => format!("{name} (\"{}\")", told.replace('"', "'")),
         None => told,
+    };
+    if KEPT_NAMES.iter().any(|kept| name.trim().eq_ignore_ascii_case(kept)) {
+        return format!("\"{}\"", name.trim());
     }
+    name
 }
+
+/// Who the record names for what no program did: the person, Shellglow itself, and the organisation's rules.
+const KEPT_NAMES: [&str; 3] = ["person", "shellglow", "policy"];
 
 fn file_plan(requests: Vec<Request>, act: Act, host: &HostInfo, path: &str, verb: &str) -> Plan {
     let text = format!("{verb} {path}");
