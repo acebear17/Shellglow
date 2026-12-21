@@ -181,6 +181,8 @@ pub trait Workspace: Send + Sync {
     ) -> BoxFuture<'a, Result<CommandOutput>> {
         Box::pin(async { Err(crate::Error::Unsupported("commands can't be shown here".into())) })
     }
+    /// Undo a hand-over: this terminal is the person's again, and stays theirs until they share it anew.
+    fn take_back(&self, _session: &str) {}
     /// Take back the terminals programs hold: every program's (`None`), or one's (`Some`, where `Some(None)` is
     /// those without a key); on one host, or everywhere. How many were taken back.
     fn let_go(&self, _program: Option<Option<&str>>, _host: Option<&str>) -> usize {

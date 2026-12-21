@@ -259,6 +259,13 @@ impl Core {
                 }
             }
             view.view_watched.store(false, Ordering::Release);
+            // Kept and then not kept again while this one was on its way out: the view is watched anew.
+            if let Some(core) = me.upgrade()
+                && !view.is_closed()
+                && !core.settings.bool(KEEP)
+            {
+                core.ai_view_rests(&view);
+            }
         });
     }
 

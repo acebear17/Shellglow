@@ -7,7 +7,7 @@ use crate::access::{
     AccessPolicy, Audit, Autonomy, Candidate, CommandOutput, Control, Effective, Elevation, Event, FileInfo,
     FileSink, ForwardInfo, Gate, GateOptions, GateParts, Grant, Handling, Holder, HostInfo, HostScope,
     Limits, Mode, NewEntry, Pause, PermissionSet, Place, Placed, Preview, Program, Reading, Remembered,
-    SessionInfo, SnippetInfo, Standing, Tool, Why, Workspace,
+    Scope, SessionInfo, SnippetInfo, Standing, Tool, Why, Workspace,
 };
 use crate::fs::BoxFuture;
 use crate::live::{Held, HeldAs, Live, NotHanded, Sent, State};
@@ -39,6 +39,9 @@ const AUTONOMY: &str = "ai_access.autonomy";
 const HANDLING: &str = "ai_terminals.handling";
 /// The most terminals of its own one program has open at once.
 const MOST_OWN: usize = 8;
+/// Why a profile isn't raised where the rules share nothing a program could change.
+const UNBACKED: &str =
+    "your rules give this program nothing to change on this host, so there is nothing to raise";
 
 /// A terminal an AI program holds, or a view of its commands, as the window shows it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -137,7 +140,8 @@ impl Core {
         });
         note_problems(&g, problems);
         // A program that was paused stays paused until a person lets it go on, also after a restart.
-        let paused = match self.store.setting(PAUSED) {
+        // Read so that a list that is there and can't be made sense of is an error too, never "nobody".
+        let paused = match self.store.checked_setting(PAUSED) {
             Ok(all) => all.unwrap_or_default(),
             Err(e) => {
                 // Who was paused isn't known, so everyone is: a person lets go on whoever should.
@@ -196,7 +200,14 @@ impl Core {
             hosts: limit("ai_access.max_hosts"),
         };
         p.handling = Handling::from_id(&s.text(HANDLING)).unwrap_or_default();
-        p.places = match self.store.setting(PLACES) {
+        // Read once, when the rules are first built. From then on the gate has them, also one that couldn't be
+        // saved yet: what was kept or forgotten meanwhile is never undone by reading an older list.
+        p.places = match self
+            .gate
+            .get()
+            .map(|g| Ok(Some(g.permissions().places)))
+            .unwrap_or_else(|| self.store.setting(PLACES))
+        {
             Ok(all) => all.unwrap_or_default(),
             Err(e) => {
                 // Without them the person is asked again, which is the careful way round.
@@ -614,7 +625,36 @@ impl Core {
         self.ai_settled()?;
         self.store.set_setting("ai.grants", &grants)?;
         self.gate()?.update(|p| p.grants = grants);
+        self.ai_end_unbacked();
         Ok(())
+    }
+    /// End the raised profiles the rules no longer back: a raise gives nothing by itself, and one whose rule was
+    /// removed, ran out or was narrowed away doesn't wait for a rule to come back. Looked at when the rules
+    /// change, and now and then for what changes by itself (a rule's time, a host that is deleted).
+    fn ai_end_unbacked(&self) {
+        let Some(gate) = self.gate.get() else { return };
+        let raised = gate.elevations();
+        if raised.is_empty() {
+            return;
+        }
+        let rules = gate.permissions();
+        let backed = |e: &&Elevation| self.ai_backs(&rules, e.program.as_deref(), &e.host);
+        let gone: Vec<crate::model::Id> =
+            raised.iter().filter(|e| !backed(e)).map(|e| e.id.clone()).collect();
+        if !gone.is_empty() {
+            gate.end_unbacked(&gone);
+        }
+    }
+
+    /// Whether these rules give a program anything to change on a host: what a raised profile there needs,
+    /// since it raises how much is asked about and shares nothing by itself.
+    fn ai_backs(&self, rules: &PermissionSet, program: Option<&str>, host: &str) -> bool {
+        let Some(scope) = self.ai_scope(host) else { return false };
+        let now = self.now();
+        Tool::ALL
+            .into_iter()
+            .filter(|t| t.tier() != crate::access::Tier::Read)
+            .any(|t| rules.outlook(t, Some(&scope), program, now) != crate::access::Outlook::Refused)
     }
 
     // Who a terminal listens to, where programs work, and how a person steps in (ADR 0021 R12 to R15).
@@ -663,6 +703,7 @@ impl Core {
         if self.ai_unsaved.swap(false, Ordering::SeqCst) {
             gate.save_again();
         }
+        self.ai_end_unbacked();
         if gate.tick() {
             let terminals = self.ai_let_go(None, None);
             if terminals > 0 {
@@ -766,12 +807,17 @@ impl Core {
             name: self.program_name(program),
             kind: HeldAs::Shared,
         };
+        let gate = self.gate()?;
         s.hand_to(to, true).map_err(not_handed)?;
         // A program that isn't connected right now has its time to come in for the terminal. That wait runs on
         // the core's own threads: the window, which this is called from, has none for it.
         let _on = self.runtime.enter();
-        self.gate()?.shared(session, program, self.host_name(s.host.as_deref()).as_deref());
-        Ok(())
+        let shared = gate.shared(session, program, self.host_name(s.host.as_deref()).as_deref());
+        if shared.is_err() {
+            // Not on record, so not shared.
+            s.take_back();
+        }
+        shared
     }
 
     /// Pause a program: nothing of it changes anything until [`Core::ai_resume`].
@@ -790,6 +836,12 @@ impl Core {
         let Some(held) = s.held() else { return Ok(0) };
         let named = self.host_name(s.host.as_deref());
         Ok(self.gate()?.stop_on(held.program.as_deref(), s.host.as_deref(), named.as_deref()))
+    }
+    /// The same for a program by its id (None: those without a key of their own), on one host or, with none,
+    /// everywhere: for stopping one that has no tab to stop it from.
+    pub fn ai_stop_program(&self, program: Option<&str>, host: Option<&str>) -> Result<usize> {
+        let named = self.host_name(host);
+        Ok(self.gate()?.stop_on(program, host, named.as_deref()))
     }
 
     /// What a program may do on a host as the rules stand, for showing.
@@ -810,6 +862,36 @@ impl Core {
         rules.autonomy = Some(profile);
         Ok(rules.preview(scope.as_ref(), program, self.now()))
     }
+    /// The same where one rule reaches: every host, one host, or a host that is in one group and has no rule
+    /// of its own. None when that host or group isn't saved any more. A group has no address, so where the
+    /// organisation names the hosts programs may reach, nothing is said to be allowed in it: never more than
+    /// a call there would get.
+    pub fn ai_preview_at(
+        &self,
+        profile: Autonomy,
+        scope: &Scope,
+        program: Option<&str>,
+    ) -> Result<Option<Preview>> {
+        let at = match scope {
+            Scope::All => None,
+            Scope::Host(id) => match self.ai_scope(id) {
+                Some(host) => Some(host),
+                None => return Ok(None),
+            },
+            Scope::Group(id) => {
+                let groups = self.groups();
+                let above: Vec<crate::model::Id> =
+                    hosts::ancestors(Some(id), &groups).iter().map(|g| g.id.clone()).collect();
+                if above.is_empty() {
+                    return Ok(None);
+                }
+                Some(HostScope { id: String::new(), address: String::new(), groups: above })
+            }
+        };
+        let mut rules = self.gate()?.permissions();
+        rules.autonomy = Some(profile);
+        Ok(Some(rules.preview(at.as_ref(), program, self.now())))
+    }
     /// The same, as it would be with the profile raised for this program on this host: for showing before the
     /// person raises it. A copy of the rules is asked, with only that raised profile added, and it is refused
     /// there exactly as [`Core::ai_raise`] would refuse it. Nothing is kept and nothing is put on record.
@@ -824,7 +906,11 @@ impl Core {
             return Err(Error::NotFound("that host".into()));
         }
         let scope = self.ai_scope(host);
-        let mut rules = self.gate()?.permissions();
+        let gate = self.gate()?;
+        let mut rules = gate.permissions();
+        if gate.closed_for(program).is_none() && !self.ai_backs(&rules, program, host) {
+            return Err(Error::Denied(UNBACKED.into()));
+        }
         let now = self.now();
         rules.raise(Elevation {
             id: crate::model::new_id(),
@@ -838,7 +924,8 @@ impl Core {
         Ok(rules.preview(scope.as_ref(), program, now))
     }
 
-    /// Raise the profile for one program on one host for some minutes.
+    /// Raise the profile for one program on one host for some minutes. Not where the rules give that program
+    /// nothing to change: there is nothing to raise, and a rule added later finds no raise waiting for it.
     pub fn ai_raise(
         &self,
         program: Option<&str>,
@@ -849,7 +936,12 @@ impl Core {
         if self.host(host).is_none() {
             return Err(Error::NotFound("that host".into()));
         }
-        self.gate()?.raise(program, host, self.host_name(Some(host)).as_deref(), level, minutes)
+        let gate = self.gate()?;
+        // Why AI use is closed comes first, said by the gate itself.
+        if gate.closed_for(program).is_none() && !self.ai_backs(&gate.permissions(), program, host) {
+            return Err(Error::Denied(UNBACKED.into()));
+        }
+        gate.raise(program, host, self.host_name(Some(host)).as_deref(), level, minutes)
     }
     /// Take a raised profile back before its time.
     pub fn ai_lower(&self, id: &str) -> Result<bool> {
@@ -1359,6 +1451,11 @@ impl Workspace for AiWorkspace {
                 cut: o.truncated,
             })
         })
+    }
+    fn take_back(&self, session: &str) {
+        if let Some(s) = self.0.upgrade().and_then(|c| c.session(session)) {
+            s.take_back();
+        }
     }
     fn let_go(&self, program: Option<Option<&str>>, host: Option<&str>) -> usize {
         self.0.upgrade().map_or(0, |c| c.ai_let_go(program, host))

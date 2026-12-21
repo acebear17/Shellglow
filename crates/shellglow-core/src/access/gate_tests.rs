@@ -45,6 +45,8 @@ struct Fake {
     kept: Mutex<Vec<Remembered>>,
     /// Terminals aren't ready to be typed into yet.
     not_yet: AtomicBool,
+    /// The record that fills up the moment a terminal is handed over, when a test wants that.
+    full_after_hand: Mutex<Option<Arc<MemorySink>>>,
 }
 
 struct OnDrop(Arc<AtomicBool>);
@@ -303,6 +305,9 @@ impl Workspace for Fake {
                 all.insert(session.into(), Control::Program { id: to.id.clone(), own: false });
                 drop(hands);
                 self.note(format!("hand {session} to {:?} ({})", to.id, to.name));
+                if let Some(sink) = &*self.full_after_hand.lock().unwrap() {
+                    sink.fail(true);
+                }
                 Ok(())
             }
         }
@@ -355,6 +360,12 @@ impl Workspace for Fake {
         }
         self.note(format!("show {host} {command} for {:?}", by.id));
         self.run_command(host, command, timeout)
+    }
+    fn take_back(&self, session: &str) {
+        self.note(format!("take back {session}"));
+        if let Some(all) = self.hands.lock().unwrap().as_mut() {
+            all.insert(session.into(), Control::Person { barred: true, blocker: None });
+        }
     }
     fn let_go(&self, program: Option<Option<&str>>, host: Option<&str>) -> usize {
         self.note(format!("let go {program:?} {host:?}"));

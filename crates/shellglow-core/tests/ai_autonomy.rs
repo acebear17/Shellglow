@@ -12,7 +12,7 @@ use shellglow_core::access::{
 };
 use shellglow_core::engine::{Core, Event, Parts};
 use shellglow_core::live::{HeldAs, Live, Notice, State};
-use shellglow_core::model::{Host, Options, Snippet};
+use shellglow_core::model::{Group, Host, Options, Snippet};
 use shellglow_core::secret::Secret;
 use shellglow_core::secrets::{MemoryKeychain, NoRunner, VaultPlace};
 use shellglow_core::servers::{
@@ -705,6 +705,60 @@ async fn a_view_that_is_open_already_closes_by_itself_once_views_are_no_longer_k
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_raised_profile_ends_when_the_rules_give_its_program_nothing_to_change_there_any_more() {
+    let w = world().await;
+    w.share_all(Mode::Allow);
+    w.word(AUTONOMY, "assisted");
+    w.program("claude", "Claude");
+    let gate = w.core.gate().unwrap();
+    let rule =
+        |mode| Grant { scope: Scope::All, tools: Tool::ALL.into_iter().collect(), mode, ..Grant::default() };
+    w.core.ai_raise(Some("claude"), &w.host, Autonomy::Full, 15).unwrap();
+    assert_eq!(w.level(Some("claude")), Some(Autonomy::Full));
+    // A rule that still lets it change things there keeps the raise.
+    w.core.set_grants(vec![rule(Mode::Ask)]).unwrap();
+    assert_eq!(gate.elevations().len(), 1);
+    // Only looking is left: there is nothing to raise, and the raise is over.
+    w.core.set_grants(vec![rule(Mode::Read)]).unwrap();
+    assert!(gate.elevations().is_empty());
+    let ended = "the raised profile ended: nothing is shared there any more";
+    let record = w.record();
+    assert!(
+        record.iter().any(|e| e.client == "shellglow"
+            && e.program.as_deref() == Some("claude")
+            && e.reason.as_deref() == Some(ended)),
+        "{record:?}"
+    );
+    // The rule comes back: no raise waited for it.
+    w.core.set_grants(vec![rule(Mode::Allow)]).unwrap();
+    assert_eq!(w.level(Some("claude")), Some(Autonomy::Assisted));
+    // A raise on a host that is deleted ends with the next look at the clock.
+    w.core.ai_raise(Some("claude"), &w.host, Autonomy::Full, 15).unwrap();
+    w.core.remove_hosts(std::slice::from_ref(&w.host)).unwrap();
+    w.core.tick();
+    assert!(gate.elevations().is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn when_who_was_paused_can_not_be_read_every_program_is_paused() {
+    let (claude, _) = Program::connect("claude", "Claude", 0).unwrap();
+    let w = world_with(Policy::default(), |store| {
+        store.set_setting("ai.programs", &vec![claude]).unwrap();
+        store.set_setting("ai.paused", &"not a list of pauses").unwrap();
+    })
+    .await;
+    w.share_all(Mode::Allow);
+    let gate = w.core.gate().unwrap();
+    assert!(gate.paused(Some("claude")).is_some(), "the program that was known");
+    assert!(gate.paused(None).is_some(), "and those without a key");
+    let said = "paused every program: who was paused couldn't be read";
+    assert!(w.record().iter().any(|e| e.client == "shellglow" && e.reason.as_deref() == Some(said)));
+    // A person lets go on whoever should.
+    w.core.ai_resume(Some("claude")).unwrap();
+    assert!(gate.paused(Some("claude")).is_none());
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_terminal_shared_from_the_windows_own_thread_waits_for_the_program_to_come_in() {
     let w = world().await;
     w.share_all(Mode::Allow);
@@ -773,6 +827,106 @@ async fn stop_ends_what_a_program_does_on_a_host_and_the_kill_switch_ends_everyt
     assert!(w.core.ai_raised().is_empty() && theirs.held().is_none());
     assert_eq!(w.level(Some("codex")), Some(Autonomy::Assisted));
     assert!(gate.audit().verify().unwrap() > 0);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_program_that_works_without_a_tab_is_stopped_by_who_it_is_and_where() {
+    let w = world().await;
+    w.share_all(Mode::Allow);
+    w.word(AUTONOMY, "full");
+    w.word(HANDLING, "background");
+    let claude = w.program("claude", "Claude");
+    let codex = w.program("codex", "Codex");
+    let job = w.start_run(&claude, "hang");
+    let gate = w.core.gate().unwrap();
+    until("the command runs", || !gate.active().is_empty()).await;
+    let active = gate.active();
+    assert_eq!(w.core.ai_tab_of(&active[0]), None, "nothing shows it");
+    assert!(w.views().is_empty());
+    // Another program's stop leaves it alone.
+    assert_eq!(w.core.ai_stop_program(Some("codex"), Some(&w.host)).unwrap(), 0);
+    assert!(!job.is_finished());
+    assert_eq!(w.core.ai_stop_program(Some("claude"), Some(&w.host)).unwrap(), 1);
+    assert!(matches!(job.await.unwrap(), Err(Error::Cancelled)));
+    assert_eq!(gate.paused(Some("claude")).map(|p| p.why), Some(Why::Person));
+    assert!(refused(&w.run(&claude, "uptime").await).contains("paused"));
+    let said: Vec<String> = w.record().into_iter().filter_map(|e| e.reason).collect();
+    assert!(
+        said.iter().any(|r| r == "stopped the program here: 1 calls cancelled, 0 terminals taken back"),
+        "{said:?}"
+    );
+    // Without a host it is stopped wherever it is.
+    assert!(w.core.ai_resume(Some("codex")).unwrap());
+    let job = w.start_run(&codex, "hang");
+    until("the other one's command runs", || !gate.active().is_empty()).await;
+    assert_eq!(w.core.ai_stop_program(Some("codex"), None).unwrap(), 1);
+    assert!(job.await.unwrap().is_err());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_a_profile_would_come_to_is_said_for_where_each_rule_reaches() {
+    let w = world().await;
+    w.share_all(Mode::Ask);
+    w.program("claude", "Claude");
+    let group = w.core.save_group(Group { name: "Staging".into(), ..Group::default() }).unwrap();
+    let all = || Tool::ALL.into_iter().collect();
+    w.core
+        .set_grants(vec![
+            Grant { scope: Scope::All, tools: all(), mode: Mode::Ask, ..Grant::default() },
+            Grant {
+                scope: Scope::Host(w.host.clone()),
+                tools: all(),
+                mode: Mode::Allow,
+                programs: vec!["claude".into()],
+                ..Grant::default()
+            },
+            Grant {
+                scope: Scope::Group(group.clone()),
+                tools: all(),
+                mode: Mode::AskOnce,
+                ..Grant::default()
+            },
+        ])
+        .unwrap();
+    let at = |profile, scope: &Scope, program| w.core.ai_preview_at(profile, scope, program).unwrap();
+    let run = Tool::RunCommand;
+    // Everywhere it would ask; on the one host this one program would go ahead; in the group once a session.
+    let everywhere = at(Autonomy::Full, &Scope::All, None).unwrap();
+    assert!(everywhere.asks.contains(&run) && !everywhere.alone.contains(&run));
+    let there = at(Autonomy::Full, &Scope::Host(w.host.clone()), Some("claude")).unwrap();
+    assert!(there.alone.contains(&run));
+    assert_eq!(there.effective.level, Some(Autonomy::Full));
+    let others = at(Autonomy::Full, &Scope::Host(w.host.clone()), Some("codex")).unwrap();
+    assert!(others.asks.contains(&run), "the rule is that one program's");
+    let grouped = at(Autonomy::Full, &Scope::Group(group.clone()), None).unwrap();
+    assert!(grouped.asks_once.contains(&run));
+    // A raise needs something to raise: where the rules share nothing, there is none, also not to look at.
+    let bare = w.core.save_host(Host { address: "127.0.0.1:9".into(), ..Host::default() }).unwrap();
+    w.core
+        .set_grants(vec![Grant {
+            scope: Scope::Host(w.host.clone()),
+            tools: all(),
+            mode: Mode::Ask,
+            ..Grant::default()
+        }])
+        .unwrap();
+    w.word(AUTONOMY, "assisted");
+    let no = w.core.ai_raise(Some("claude"), &bare, Autonomy::Semi, 5);
+    assert!(refused(&no.map(|_| Json::Null)).contains("nothing to change on this host"));
+    assert!(w.core.ai_preview_raised(Autonomy::Semi, &bare, Some("claude"), 5).is_err());
+    assert!(w.core.ai_raised().is_empty());
+    // Where they share something it is raised, and ended as ever.
+    let up = w.core.ai_raise(Some("claude"), &w.host, Autonomy::Semi, 5).unwrap();
+    assert!(w.core.ai_lower(&up.id).unwrap());
+    // The same call under a careful profile: the answer is the rules' own, with only the profile changed.
+    let careful = at(Autonomy::Assisted, &Scope::Host(w.host.clone()), Some("claude")).unwrap();
+    assert!(!careful.alone.contains(&run));
+    assert_eq!(careful.effective.level, Some(Autonomy::Assisted));
+    // Nothing of it is kept: asking chose no profile.
+    assert_eq!(w.core.gate().unwrap().permissions().autonomy, Some(Autonomy::Assisted));
+    // A host or group that isn't saved any more has nothing to say.
+    assert!(at(Autonomy::Full, &Scope::Host("0000000000000000".into()), None).is_none());
+    assert!(at(Autonomy::Full, &Scope::Group("0000000000000000".into()), None).is_none());
 }
 
 #[tokio::test(flavor = "multi_thread")]

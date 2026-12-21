@@ -998,7 +998,7 @@ async fn a_shared_terminal_is_typed_into_by_the_rules_until_it_is_taken_back() {
     assert_eq!(w.fake.count("send s-web"), 4);
     // Shared anew from the tab: on record as the person's doing, and it types again.
     w.fake.set_control("s-web", held_by("claude"));
-    w.gate.shared("s-web", Some("claude"), Some("web-label"));
+    w.gate.shared("s-web", Some("claude"), Some("web-label")).unwrap();
     assert!(w.has(Event::Control, "person: shared a terminal with the program"));
     let (_, r) = w.asked_and_yes("send_input", typing("s-web")).await;
     assert!(r.is_ok());
@@ -1310,17 +1310,17 @@ async fn a_terminal_shared_with_a_program_that_never_comes_in_goes_back() {
     let (claude, _key) = Program::connect("claude", "Claude", NOW).unwrap();
     // Shared from the tab with a program that isn't connected right now, and doesn't come.
     w.fake.set_control("s-web", held_by("claude"));
-    w.gate.shared("s-web", Some("claude"), Some("web-label"));
+    w.gate.shared("s-web", Some("claude"), Some("web-label")).unwrap();
     w.until(|w| w.fake.control("s-web") == taken_back()).await;
     w.until(|w| w.has(Event::Control, GONE_FOR_GOOD)).await;
     // One that comes in for it in time keeps it, for as long as it stays.
     w.fake.set_control("s-web", held_by("claude"));
-    w.gate.shared("s-web", Some("claude"), Some("web-label"));
+    w.gate.shared("s-web", Some("claude"), Some("web-label")).unwrap();
     let here = w.gate.connected(Some(&claude));
     tokio::time::sleep(Duration::from_millis(200)).await;
     assert_eq!(w.fake.control("s-web"), held_by("claude"));
     // Shared with one that is here, nothing waits to take it back.
-    w.gate.shared("s-web", Some("claude"), Some("web-label"));
+    w.gate.shared("s-web", Some("claude"), Some("web-label")).unwrap();
     tokio::time::sleep(Duration::from_millis(200)).await;
     assert_eq!(w.fake.control("s-web"), held_by("claude"));
     assert_eq!(w.fake.count("let go"), 1);
@@ -1344,7 +1344,7 @@ async fn a_terminal_shared_while_its_program_is_away_has_the_whole_time_to_be_co
     tokio::time::sleep(Duration::from_millis(900)).await;
     // The person shares another with it now: that one has the whole time, not what was left of the first.
     w.fake.set_control("s-web", held_by("claude"));
-    w.gate.shared("s-web", Some("claude"), Some("web-label"));
+    w.gate.shared("s-web", Some("claude"), Some("web-label")).unwrap();
     tokio::time::sleep(Duration::from_millis(600)).await;
     assert_eq!(w.fake.control("s-web"), held_by("claude"));
     w.until(|w| w.fake.control("s-web") == taken_back()).await;
@@ -1495,7 +1495,7 @@ async fn what_a_program_typed_before_the_person_had_the_terminal_back_is_no_part
     w.fake.set_control("s-web", taken_back());
     w.gate.taken_over("s-web", Some("claude"), None);
     w.fake.set_control("s-web", held_by("claude"));
-    w.gate.shared("s-web", Some("claude"), Some("web-label"));
+    w.gate.shared("s-web", Some("claude"), Some("web-label")).unwrap();
     let call = w.by("claude", "send_input", typing("s-web"));
     let q = w.question().await;
     assert!(!q.what.contains("already typed") && !q.what.contains("echo"), "{}", q.what);
@@ -1528,7 +1528,7 @@ async fn a_terminal_shared_again_starts_its_line_anew_while_a_stopped_call_is_st
     w.fake.set_control("s-web", taken_back());
     w.gate.taken_over("s-web", Some("claude"), None);
     w.fake.set_control("s-web", held_by("claude"));
-    w.gate.shared("s-web", Some("claude"), Some("web-label"));
+    w.gate.shared("s-web", Some("claude"), Some("web-label")).unwrap();
     assert!(waiting.await.unwrap().is_err());
     // What is typed next is judged for what it is, with nothing of the old line before it.
     let call = w.by("claude", "send_input", typing("s-web"));
@@ -1751,7 +1751,7 @@ async fn sharing_a_terminal_from_its_tab_ends_what_the_program_still_asked_about
     // They share it from its tab instead. The question is gone with the call that asked it, and what waited
     // there is not typed afterwards: the program asks again, now that the terminal is its to type into.
     w.fake.set_control("s-web", held_by("claude"));
-    w.gate.shared("s-web", Some("claude"), Some("web-label"));
+    w.gate.shared("s-web", Some("claude"), Some("web-label")).unwrap();
     assert!(waiting.await.unwrap().is_err());
     assert!(w.gate.pending().is_empty());
     assert!(!w.queue.answer(q.id, true), "there is nothing left to say yes to");
@@ -1761,9 +1761,45 @@ async fn sharing_a_terminal_from_its_tab_ends_what_the_program_still_asked_about
     let other = w.by("codex", "send_input", typing("s-db"));
     let q = w.question().await;
     w.fake.set_control("s-web", held_by("claude"));
-    w.gate.shared("s-web", Some("claude"), Some("web-label"));
+    w.gate.shared("s-web", Some("claude"), Some("web-label")).unwrap();
     assert_eq!(w.gate.pending().len(), 1);
     assert!(w.queue.answer(q.id, false));
     assert!(other.await.unwrap().is_err());
     assert_eq!(w.fake.count("send "), 0);
+}
+
+#[tokio::test]
+async fn a_terminal_handed_over_without_a_line_on_record_goes_straight_back() {
+    let w = under(Some(Autonomy::Full), Mode::Allow);
+    w.fake.track();
+    w.gate.update(|p| {
+        p.sharing = true;
+        p.handling = Handling::Ask;
+    });
+    // The record fills up between the yes and the line that says the terminal was shared.
+    *w.fake.full_after_hand.lock().unwrap() = Some(w.sink.clone());
+    // By a yes to the question that typing into it turns into.
+    w.fake.set_control("s-web", person());
+    let call = w.by("claude", "send_input", typing("s-web"));
+    let q = w.question().await;
+    assert!(w.queue.answer(q.id, true));
+    assert!(call.await.unwrap().is_err());
+    assert_eq!(w.fake.control("s-web"), taken_back());
+    assert_eq!(w.fake.count("send "), 0, "and nothing was typed");
+    // By picking it when asked where the program should work.
+    w.sink.fail(false);
+    w.fake.set_control("s-web", person());
+    let theirs = Candidate { session: "s-web".into(), title: "web".into() };
+    w.fake.offered.lock().unwrap().push(("web".into(), theirs));
+    let call = w.by("claude", "open_session", json!({"host": "web"}));
+    let q = w.question().await;
+    assert!(w.queue.answer_at(q.id, Placed { place: Place::Shared("s-web".into()), remember: false }));
+    assert!(denied(&call.await.unwrap()));
+    assert_eq!(w.fake.control("s-web"), taken_back());
+    // From its tab: the gate says so, and whoever handed the terminal over takes it back.
+    assert!(w.gate.shared("s-web", Some("claude"), Some("web-label")).is_err());
+    w.sink.fail(false);
+    let said = w.said(Event::Control);
+    let shared = |c: &String| c.contains("shared a terminal") || c.contains("shared this terminal");
+    assert!(!said.iter().any(shared), "nothing says a terminal was shared: {said:?}");
 }

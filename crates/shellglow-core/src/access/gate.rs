@@ -320,6 +320,9 @@ const UNRECORDED: &str = "the call couldn't be recorded, so it wasn't allowed";
 const OTHERS: &str = "another AI program is using that terminal";
 const TAKEN_BACK: &str =
     "that terminal is the person's again; only they can share it again, from its tab in Shellglow";
+const UNSHARED_RECORD: &str = "that couldn't be put on record, so the terminal wasn't shared";
+/// How a question starts when a yes to it also hands the person's own terminal over: what is asked follows.
+pub const SHARES_AND: &str = "share this terminal with the program, and ";
 const NO_SHARING: &str =
     "terminals a person opened aren't shared with AI programs here; open one of your own with open_session";
 const NO_PLACE: &str = "your organisation allows no way for this to be run";
@@ -913,18 +916,25 @@ impl Gate {
     }
 
     /// Put on record something that was done about a program without a call of its own: by the person, or by
-    /// Shellglow itself.
+    /// Shellglow itself. What takes something from a program stands also when it can't be written down.
     fn note_control(&self, who: &str, program: Option<&str>, host: Option<&str>, what: &str) {
+        if let Err(e) = self.record_control(who, program, host, what) {
+            log::warn!("{what}, but that couldn't be put on record: {e}");
+        }
+    }
+
+    /// The same, with the error when it can't be written down: for what hands a program something, which is
+    /// then undone.
+    fn record_control(&self, who: &str, program: Option<&str>, host: Option<&str>, what: &str) -> Result<()> {
         let entry = NewEntry {
             program: program.map(str::to_string),
             host: host.map(str::to_string),
             reason: Some(what.to_string()),
             ..NewEntry::new(0, Event::Control, who, "ai_access")
         };
-        if let Err(e) = self.audit.record(entry) {
-            log::warn!("{what}, but that couldn't be put on record: {e}");
-        }
+        let written = self.audit.record(entry).map(|_| ());
         self.stirred();
+        written
     }
 
     /// The program as a terminal knows who holds it.
@@ -1036,15 +1046,18 @@ impl Gate {
     }
 
     /// A person shared a terminal of theirs with a program, from the terminal itself. A program that isn't
-    /// connected right now has until [`GateOptions::handback_after`] to come in for it.
-    pub fn shared(self: &Arc<Self>, session: &str, to: Option<&str>, named: Option<&str>) {
+    /// connected right now has until [`GateOptions::handback_after`] to come in for it. An error: it couldn't be
+    /// put on record, and the caller takes the terminal back.
+    pub fn shared(self: &Arc<Self>, session: &str, to: Option<&str>, named: Option<&str>) -> Result<()> {
         // What the program still asked about this terminal is over, with any question about it: the person
         // answered by sharing it themselves, and nothing that waited is typed after that.
         self.cancel_where(to, None, Some(session));
         // Shared only with nothing unsent on its line: what a program typed there before counts no more. The
         // line is started anew, not emptied: a call that is at the old one right now keeps that one to itself.
         lock(&self.typed).remove(session);
-        self.person_did(to, named, "shared a terminal with the program");
+        if self.record_control("person", to, named, "shared a terminal with the program").is_err() {
+            return Err(Error::Denied(UNSHARED_RECORD.into()));
+        }
         let key = to.map(str::to_string);
         let away = {
             let mut here = lock(&self.here);
@@ -1059,6 +1072,7 @@ impl Gate {
         if away {
             self.hand_back_later(key);
         }
+        Ok(())
     }
 
     /// What is known of a program's connections, started when there is nothing yet. Each start has a number
@@ -1243,6 +1257,23 @@ impl Gate {
         self.raise_ended("person", &e, "took back the raised profile");
         self.recheck();
         true
+    }
+
+    /// End the raised profiles that have nothing left to raise: the rules give their program nothing to change
+    /// on their host any more, or the host isn't saved any more. A rule that comes back later finds no raise
+    /// waiting for it.
+    pub fn end_unbacked(&self, ids: &[Id]) -> usize {
+        let ended: Vec<Elevation> = {
+            let mut p = lock(&self.permissions);
+            ids.iter().filter_map(|id| p.lower(id)).collect()
+        };
+        for e in &ended {
+            self.raise_ended("shellglow", e, "the raised profile ended: nothing is shared there any more");
+        }
+        if !ended.is_empty() {
+            self.recheck();
+        }
+        ended.len()
     }
 
     /// End every raised profile: when Shellglow is locked, for one.
@@ -1900,8 +1931,8 @@ impl Gate {
             }
             let shared = "the person shared this terminal with the program";
             if let Err(e) = call.record(Event::Control, Some(shared.into()), None) {
-                // Not on record, so not shared: what the program holds there goes back to the person.
-                self.workspace.let_go(Some(program), plan.host_id.as_deref());
+                // Not on record, so not shared: the terminal goes back to the person.
+                self.workspace.take_back(session);
                 return Err(e);
             }
         }
@@ -2186,7 +2217,7 @@ impl Gate {
                     // Theirs to give, whatever the rules allow, and asked about each time it would be given.
                     plan.share = true;
                     plan.must_ask = Some(THEIR_TERMINAL);
-                    plan.what = format!("share this terminal with the program, and {}", plan.what);
+                    plan.what = format!("{SHARES_AND}{}", plan.what);
                 }
                 Ok(plan)
             }
@@ -2493,7 +2524,12 @@ impl Gate {
                     // The person picked one of theirs for it instead.
                     Some(Place::Shared(session)) => {
                         w.hand_over(&session, &by)?;
-                        self.person_did(program, None, "shared a terminal with the program");
+                        let said = "shared a terminal with the program";
+                        if self.record_control("person", program, None, said).is_err() {
+                            // Not on record, so not shared.
+                            w.take_back(&session);
+                            return Err(Error::Denied(UNSHARED_RECORD.into()));
+                        }
                         session
                     }
                     _ => w.open_session_for(&host, &by).await?,
