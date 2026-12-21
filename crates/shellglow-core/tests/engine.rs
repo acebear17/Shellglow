@@ -862,9 +862,16 @@ async fn a_program_whose_settings_could_not_be_written_keeps_the_key_it_had() {
         .unwrap();
     let before = hash("codex");
     assert!(before.is_some() && !given.is_empty());
+    // It is connected with that key right now.
+    let gate = w.core.gate().unwrap();
+    let _open = gate.connected(gate.program("codex").as_ref());
+    assert!(gate.is_here(Some("codex")));
     let failed = || Err(shellglow_core::Error::Invalid("the settings could not be written".into()));
     assert!(w.core.connect_program_with("codex", "Codex", |_| failed()).is_err());
     assert_eq!(hash("codex"), before, "the key it has still opens");
+    // Nothing was saved, so nothing about it changed: the connection it has is still its own.
+    assert_eq!(gate.program("codex").map(|p| p.key_hash), before);
+    assert!(gate.is_here(Some("codex")));
     assert!(w.core.connect_program_with("cursor", "Cursor", |_| failed()).is_err());
     assert_eq!(hash("cursor"), None, "a key it never got opens nothing");
 }

@@ -296,6 +296,8 @@ pub struct Core {
     /// Who is paused, or an answer kept about where programs work, couldn't be saved: tried again at the next
     /// [`Core::tick`].
     pub(crate) ai_unsaved: AtomicBool,
+    /// How long after its last command a view closes where views aren't kept, in milliseconds.
+    pub(crate) ai_view_idle: std::sync::atomic::AtomicU64,
     bitwarden: Arc<Bitwarden>,
     keepassxc: Arc<KeePassXc>,
     pub transfers: TransferQueue,
@@ -474,6 +476,7 @@ impl Core {
                 ai_opening: Mutex::default(),
                 ai_start: Mutex::default(),
                 ai_unsaved: AtomicBool::new(false),
+                ai_view_idle: std::sync::atomic::AtomicU64::new(ai_view::IDLE_MS),
                 bitwarden,
                 keepassxc,
                 transfers,

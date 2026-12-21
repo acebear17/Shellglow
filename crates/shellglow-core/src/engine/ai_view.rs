@@ -18,8 +18,8 @@ use std::time::Duration;
 const MOST_VIEWS: usize = 8;
 /// The size a view starts with, until the window gives it its own.
 const SIZE: (usize, usize) = (100, 30);
-/// How long after its last command a view closes, where the person doesn't want them kept.
-const IDLE: Duration = Duration::from_secs(5 * 60);
+/// How long after its last command a view closes, where the person doesn't want them kept: five minutes.
+pub(super) const IDLE_MS: u64 = 5 * 60 * 1000;
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
 enum At {
@@ -226,6 +226,12 @@ impl Drop for Run {
 }
 
 impl Core {
+    /// How long a view rests before it closes by itself, where views aren't kept. Five minutes; a test that
+    /// can't wait that long makes it shorter. Counts for the views watched from then on.
+    pub fn ai_views_rest_for(&self, time: Duration) {
+        let ms = u64::try_from(time.as_millis()).unwrap_or(u64::MAX);
+        self.ai_view_idle.store(ms, Ordering::Relaxed);
+    }
     /// A command shown in a view ended. Where the person doesn't want views kept, it closes once nothing has
     /// run in it for a while. One watch for each view, however many commands it shows.
     pub(super) fn ai_view_rests(&self, view: &Arc<Live>) {
@@ -234,6 +240,7 @@ impl Core {
             return;
         }
         let (me, view) = (self.me.clone(), view.clone());
+        let idle = Duration::from_millis(self.ai_view_idle.load(Ordering::Relaxed));
         self.runtime.spawn(async move {
             loop {
                 // What ends a command is written into the view, so its last output is when it last ended. While
@@ -241,9 +248,9 @@ impl Core {
                 let running =
                     |v: &Live| v.view_runs.0.load(Ordering::Acquire) != v.view_runs.1.load(Ordering::Acquire);
                 let wait = if running(&view) {
-                    IDLE
+                    idle
                 } else {
-                    IDLE.saturating_sub(view.quiet_for()).max(Duration::from_secs(1))
+                    idle.saturating_sub(view.quiet_for()).max(idle.min(Duration::from_secs(1)))
                 };
                 tokio::time::sleep(wait).await;
                 let Some(core) = me.upgrade() else { return };
@@ -252,7 +259,7 @@ impl Core {
                 }
                 // Looked at under the same lock a command takes to begin in a view, so none begins meanwhile.
                 let _opening = core.ai_opening.lock().unwrap_or_else(PoisonError::into_inner);
-                if !running(&view) && view.quiet_for() >= IDLE {
+                if !running(&view) && view.quiet_for() >= idle {
                     core.close_session(&view.id);
                     core.tell(super::Event::Closed(view.id.clone()));
                     break;

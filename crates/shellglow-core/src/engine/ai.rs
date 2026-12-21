@@ -6,8 +6,8 @@ use crate::access::programs::WEB;
 use crate::access::{
     AccessPolicy, Audit, Autonomy, Candidate, CommandOutput, Control, Effective, Elevation, Event, FileInfo,
     FileSink, ForwardInfo, Gate, GateOptions, GateParts, Grant, Handling, Holder, HostInfo, HostScope,
-    Limits, Mode, NewEntry, Pause, PermissionSet, Place, Placed, Preview, Program, Reading, Remembered,
-    Scope, SessionInfo, SnippetInfo, Standing, Tool, Why, Workspace,
+    Limits, Mode, NewEntry, Outline, Pause, PermissionSet, Place, Placed, Preview, Program, Reading,
+    Remembered, Scope, SessionInfo, SnippetInfo, Standing, Tool, Why, Workspace,
 };
 use crate::fs::BoxFuture;
 use crate::live::{Held, HeldAs, Live, NotHanded, Sent, State};
@@ -373,6 +373,17 @@ impl Core {
     /// Change a setting, and let what depends on it know at once.
     pub fn change_setting(&self, key: &str, value: shellglow_policy::Value) -> Result<()> {
         self.log_days_fit(key, &value)?;
+        if key == ENABLED {
+            // The switch, by its setting: whether AI access was used before is written down first, as for
+            // [`Core::set_ai`], so this can't pass for earlier use the next time Shellglow starts. Turning it
+            // off is never held up by that.
+            let settled = self.ai_settled();
+            if value == shellglow_policy::Value::Bool(true) {
+                settled?;
+            } else if let Err(e) = settled {
+                log::warn!("whether AI access was used before couldn't be written down: {e}");
+            }
+        }
         self.settings.set(key, value)?;
         self.setting_changed(key)
     }
@@ -495,6 +506,12 @@ impl Core {
     /// Turns an AI setting off so that it stays off. It is off at once, even when the file can't be written; then
     /// the person is told, and it is tried again until it is written or turned on again.
     pub(super) fn stay_off(&self, key: &'static str) -> Result<()> {
+        if key == ENABLED
+            && let Err(e) = self.ai_settled()
+        {
+            // Off all the same: it is only so that this switch can't pass for earlier use the next time.
+            log::warn!("whether AI access was used before couldn't be written down: {e}");
+        }
         match self.settings.turn_off(key) {
             Ok(()) => return Ok(()),
             Err(e @ (Error::Denied(_) | Error::Invalid(_) | Error::NotFound(_))) => return Err(e),
@@ -570,6 +587,13 @@ impl Core {
     }
     /// A program gets a new key, which replaces any it had. Give the key to that program and nobody else.
     pub fn connect_program(&self, id: &str, name: &str) -> Result<zeroize::Zeroizing<String>> {
+        let (program, key) = self.new_program(id, name)?;
+        self.save_program(program)?;
+        Ok(key)
+    }
+    /// A key for a program that may be connected, with nothing saved yet.
+    fn new_program(&self, id: &str, name: &str) -> Result<(Program, zeroize::Zeroizing<String>)> {
+        self.ai_settled()?;
         // The gate first, so the old programs are read the way it reads them.
         self.gate()?;
         if id == WEB && !self.settings.bool("ai_access.web_allowed") {
@@ -580,38 +604,36 @@ impl Core {
                 "your organisation doesn't allow this program to use AI access".into(),
             ));
         }
-        let (program, key) = Program::connect(id, name, self.now())?;
-        let mut all = self.programs();
-        all.retain(|p| p.id != id);
-        all.push(program);
-        self.save_programs(all)?;
-        Ok(key)
+        Program::connect(id, name, self.now())
     }
-    /// A program gets a new key, handed to `write` (which puts it in that program's settings). If that fails,
-    /// the program is put back as it was: the key it had still opens, and one it never got opens nothing.
+    fn save_program(&self, program: Program) -> Result<()> {
+        let mut all = self.programs();
+        all.retain(|p| p.id != program.id);
+        all.push(program);
+        self.save_programs(all)
+    }
+    /// A program gets a new key, handed to `write` (which puts it in that program's settings) before anything
+    /// is saved here. If that fails, nothing changed: the key the program had still opens, what it holds and
+    /// its connections stay as they are, and the key it never got opens nothing.
     pub fn connect_program_with(
         &self,
         id: &str,
         name: &str,
         write: impl FnOnce(&str) -> Result<()>,
     ) -> Result<()> {
-        self.ai_settled()?;
-        let before = self.programs().into_iter().find(|p| p.id == id);
-        let key = self.connect_program(id, name)?;
-        let Err(e) = write(&key) else { return Ok(()) };
-        let mut all = self.programs();
-        all.retain(|p| p.id != id);
-        all.extend(before);
-        // What went wrong first is what is said; putting back can only fail where saving would have.
-        let _ = self.save_programs(all);
-        Err(e)
+        let (program, key) = self.new_program(id, name)?;
+        write(&key)?;
+        self.save_program(program)
     }
-    /// Its key stops opening anything.
+    /// Its key stops opening anything, and what was kept about where it works is asked again should a program
+    /// be connected under that name later.
     pub fn forget_program(&self, id: &str) -> Result<()> {
-        self.gate()?;
+        let gate = self.gate()?;
         let mut all = self.programs();
         all.retain(|p| p.id != id);
-        self.save_programs(all)
+        self.save_programs(all)?;
+        gate.keep_places(|r| r.program.as_deref() != Some(id));
+        Ok(())
     }
     fn save_programs(&self, all: Vec<Program>) -> Result<()> {
         self.store.set_setting(PROGRAMS, &all)?;
@@ -704,6 +726,11 @@ impl Core {
             gate.save_again();
         }
         self.ai_end_unbacked();
+        if !gate.permissions().places.is_empty() {
+            let saved: std::collections::HashSet<crate::model::Id> =
+                self.hosts().into_iter().map(|h| h.id).collect();
+            gate.keep_places(|r| saved.contains(&r.host));
+        }
         if gate.tick() {
             let terminals = self.ai_let_go(None, None);
             if terminals > 0 {
@@ -808,6 +835,7 @@ impl Core {
             kind: HeldAs::Shared,
         };
         let gate = self.gate()?;
+        gate.sharing(session, program);
         s.hand_to(to, true).map_err(not_handed)?;
         // A program that isn't connected right now has its time to come in for the terminal. That wait runs on
         // the core's own threads: the window, which this is called from, has none for it.
@@ -849,23 +877,30 @@ impl Core {
         let scope = host.and_then(|h| self.ai_scope(h));
         Ok(self.gate()?.preview(scope.as_ref(), program))
     }
-    /// The same, as it would be under another profile: for showing before the person chooses it. The rules
-    /// themselves are asked, with only the profile changed.
-    pub fn ai_preview_under(
-        &self,
-        profile: Autonomy,
-        host: Option<&str>,
-        program: Option<&str>,
-    ) -> Result<Preview> {
-        let scope = host.and_then(|h| self.ai_scope(h));
+    /// Whether AI access is the person's to turn on: not where their organisation keeps it off.
+    fn ai_can_turn_on(&self) -> bool {
+        self.settings.bool(ENABLED) || !self.settings.get(ENABLED).locked
+    }
+    /// What the rules come to for every program on every host, under the profile chosen or under another one:
+    /// for Settings, and for showing before the person chooses a profile. The rules themselves are asked, with
+    /// only the profile changed, and as they would answer once AI access is on: what stands between that and
+    /// a call right now is said beside it ([`Outline`]).
+    pub fn ai_outline(&self, profile: Option<Autonomy>) -> Result<Outline> {
         let mut rules = self.gate()?.permissions();
-        rules.autonomy = Some(profile);
-        Ok(rules.preview(scope.as_ref(), program, self.now()))
+        if profile.is_some() {
+            rules.autonomy = profile;
+        }
+        let mut outline = rules.outline(None, None, self.now(), self.ai_can_turn_on());
+        // The list of programs is always there: it is only worth saying where it leaves one out.
+        let known = shellglow_policy::Schema::embedded().setting("ai_access.allowed_programs");
+        let allowed = self.settings.list("ai_access.allowed_programs");
+        outline.programs_named &= known.is_some_and(|s| s.values.iter().any(|v| !allowed.contains(v)));
+        Ok(outline)
     }
     /// The same where one rule reaches: every host, one host, or a host that is in one group and has no rule
-    /// of its own. None when that host or group isn't saved any more. A group has no address, so where the
-    /// organisation names the hosts programs may reach, nothing is said to be allowed in it: never more than
-    /// a call there would get.
+    /// of its own, for one program or for every one. None when that host or group isn't saved any more. A
+    /// group has no address: where the organisation names the hosts programs may reach, the lines are for the
+    /// hosts of the group that it allows, as [`Outline::hosts_named`] says for every host.
     pub fn ai_preview_at(
         &self,
         profile: Autonomy,
@@ -890,7 +925,7 @@ impl Core {
         };
         let mut rules = self.gate()?.permissions();
         rules.autonomy = Some(profile);
-        Ok(Some(rules.preview(at.as_ref(), program, self.now())))
+        Ok(Some(rules.outline(at.as_ref(), program, self.now(), self.ai_can_turn_on()).preview))
     }
     /// The same, as it would be with the profile raised for this program on this host: for showing before the
     /// person raises it. A copy of the rules is asked, with only that raised profile added, and it is refused

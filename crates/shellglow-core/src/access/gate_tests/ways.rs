@@ -1494,6 +1494,7 @@ async fn what_a_program_typed_before_the_person_had_the_terminal_back_is_no_part
     // on the line, so the line starts anew: what is typed next is judged for what it is.
     w.fake.set_control("s-web", taken_back());
     w.gate.taken_over("s-web", Some("claude"), None);
+    w.gate.sharing("s-web", Some("claude"));
     w.fake.set_control("s-web", held_by("claude"));
     w.gate.shared("s-web", Some("claude"), Some("web-label")).unwrap();
     let call = w.by("claude", "send_input", typing("s-web"));
@@ -1527,6 +1528,7 @@ async fn a_terminal_shared_again_starts_its_line_anew_while_a_stopped_call_is_st
     // The person takes the terminal back and shares it again at once, before the stopped call has let go.
     w.fake.set_control("s-web", taken_back());
     w.gate.taken_over("s-web", Some("claude"), None);
+    w.gate.sharing("s-web", Some("claude"));
     w.fake.set_control("s-web", held_by("claude"));
     w.gate.shared("s-web", Some("claude"), Some("web-label")).unwrap();
     assert!(waiting.await.unwrap().is_err());
@@ -1766,6 +1768,91 @@ async fn sharing_a_terminal_from_its_tab_ends_what_the_program_still_asked_about
     assert!(w.queue.answer(q.id, false));
     assert!(other.await.unwrap().is_err());
     assert_eq!(w.fake.count("send "), 0);
+}
+
+#[tokio::test]
+async fn what_waited_its_turn_at_a_terminal_is_not_typed_once_the_person_shared_it_themselves() {
+    let w = under(Some(Autonomy::Full), Mode::Allow);
+    w.fake.track();
+    w.gate.update(|p| p.sharing = true);
+    w.fake.set_control("s-web", person());
+    // The first thing to type asks whether to share the terminal. The second waits its turn behind it.
+    let first = w.by("claude", "send_input", typing("s-web"));
+    let q = w.question().await;
+    let second = w.by("claude", "send_input", json!({"session": "s-web", "text": "reboot\n"}));
+    w.until(|w| w.gate.active().len() == 2).await;
+    // The person shares it from its tab: the gate hears of it before it is handed over, and after.
+    w.gate.sharing("s-web", Some("claude"));
+    w.fake.set_control("s-web", held_by("claude"));
+    w.gate.shared("s-web", Some("claude"), Some("web-label")).unwrap();
+    assert!(first.await.unwrap().is_err());
+    match second.await.unwrap() {
+        Err(Error::Busy(why)) => assert!(why.contains("changed hands"), "{why}"),
+        other => panic!("not told to come again: {other:?}"),
+    }
+    assert!(!w.queue.answer(q.id, true));
+    assert_eq!(w.fake.count("send "), 0, "nothing that waited was typed");
+    // Sent again, it is typed.
+    assert!(w.claude("send_input", typing("s-web")).await.is_ok());
+    assert_eq!(w.fake.count("send s-web"), 1);
+}
+
+#[tokio::test]
+async fn what_a_program_types_while_a_terminal_is_handed_to_it_stays_on_its_line() {
+    let w = under(Some(Autonomy::Assisted), Mode::Allow);
+    w.gate.update(|p| p.sharing = true);
+    w.fake.set_control("s-web", person());
+    // Shared from its tab. Between the hand-over and the line on record, the program leaves a line unfinished.
+    w.gate.sharing("s-web", Some("claude"));
+    w.fake.set_control("s-web", held_by("claude"));
+    let half = w.by("claude", "send_input", json!({"session": "s-web", "text": "echo "}));
+    let q = w.question().await;
+    assert!(w.queue.answer(q.id, true));
+    assert!(half.await.unwrap().is_ok());
+    w.gate.shared("s-web", Some("claude"), Some("web-label")).unwrap();
+    // The next piece is judged together with it: the line was not started anew a second time.
+    let call = w.by("claude", "send_input", typing("s-web"));
+    let q = w.question().await;
+    assert!(q.what.contains("the line is: echo uptime"), "{}", q.what);
+    assert!(w.queue.answer(q.id, false));
+    assert!(call.await.unwrap().is_err());
+}
+
+#[tokio::test]
+async fn a_shell_on_this_computer_takes_no_place_among_the_hosts_a_program_is_busy_on() {
+    let w = limited(Limits { hosts: Some(1), ..Limits::NONE });
+    w.fake.set_control("s-local", held_by("claude"));
+    w.fake.hang.store(true, Ordering::SeqCst);
+    let busy = w.by("claude", "run_command", uptime());
+    w.until(|w| w.runs() == 1).await;
+    // Typing into a shell on this computer is not work on a second host, and takes no host's place either.
+    assert!(w.claude("send_input", typing("s-local")).await.is_ok());
+    assert_eq!(w.fake.count("send s-local"), 1);
+    assert_eq!(w.gate.paused(Some("claude")), None);
+    // A second host is still one too many.
+    assert!(why(&w.claude("run_command", run_on("db", "uptime")).await).contains("busy on another host"));
+    w.gate.kill();
+    assert!(busy.await.unwrap().is_err());
+}
+
+#[tokio::test]
+async fn a_profile_is_raised_only_on_record() {
+    let w = under(Some(Autonomy::Assisted), Mode::Allow);
+    w.sink.fail(true);
+    let r = w.gate.raise(Some("claude"), "web", None, Autonomy::Full, 5);
+    assert!(matches!(&r, Err(Error::Denied(why)) if why.contains("wasn't raised")), "{r:?}");
+    assert!(w.gate.elevations().is_empty());
+    w.sink.fail(false);
+    // Nothing goes ahead on the strength of it, and the record doesn't say it was raised.
+    let call = w.by("claude", "run_command", uptime());
+    let q = w.question().await;
+    assert_eq!(q.profile, Some(Autonomy::Assisted));
+    w.queue.answer(q.id, false);
+    assert!(denied(&call.await.unwrap()));
+    assert!(!w.record().contains("raised the profile"));
+    // Once the record takes lines again, it can be raised as usual.
+    assert!(w.gate.raise(Some("claude"), "web", None, Autonomy::Full, 5).is_ok());
+    assert_eq!(w.gate.elevations().len(), 1);
 }
 
 #[tokio::test]

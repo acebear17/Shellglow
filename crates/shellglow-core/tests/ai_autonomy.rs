@@ -1391,4 +1391,155 @@ async fn what_is_saved_in_a_run_never_passes_for_use_before_there_were_profiles(
     w.share_all(Mode::Allow);
     assert_eq!(row().as_deref(), Some("false"));
     assert!(!w.core.ai_as_before() && !w.core.ai_profile_unchosen());
+
+    // So does every other way of saving such a thing: the switch by its setting, a program, turning it off.
+    type Way = (&'static str, fn(&World));
+    let ways: [Way; 3] = [
+        ("turned on in the settings", |w| w.set("ai_access.enabled", Value::Bool(true))),
+        ("a program connected", |w| drop(w.core.connect_program("codex", "Codex").unwrap())),
+        ("turned off", |w| w.core.set_ai(false).unwrap()),
+    ];
+    for (what, save) in ways {
+        let w = world().await;
+        let db = rusqlite::Connection::open(w.root.join("profile.db")).unwrap();
+        let row = || {
+            db.query_row("SELECT json FROM setting WHERE key = 'ai.as_before'", [], |r| r.get::<_, String>(0))
+                .ok()
+        };
+        assert_eq!(db.execute("DELETE FROM setting WHERE key = 'ai.as_before'", []).unwrap(), 1, "{what}");
+        save(&w);
+        assert_eq!(row().as_deref(), Some("false"), "{what}");
+        assert!(!w.core.ai_as_before() && !w.core.ai_profile_unchosen(), "{what}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_the_rules_come_to_is_said_while_ai_access_is_off_and_where_the_organisation_names_hosts_or_programs()
+ {
+    let run = Tool::RunCommand;
+    let w = world().await;
+    w.share_all(Mode::Allow);
+    w.word(AUTONOMY, "full");
+    // On, with nothing named by an organisation: exactly what a call gets.
+    let on = w.core.ai_outline(None).unwrap();
+    assert_eq!((on.closed, on.hosts_named, on.programs_named), (None, false, false));
+    assert_eq!(on.preview, w.core.ai_preview(None, None).unwrap());
+    assert!(on.preview.alone.contains(&run));
+    // Under another profile, only the profile differs. Nothing is chosen by asking.
+    let careful = w.core.ai_outline(Some(Autonomy::Assisted)).unwrap();
+    assert!(careful.preview.asks.contains(&run));
+    assert_eq!(w.core.gate().unwrap().permissions().autonomy, Some(Autonomy::Full));
+    // Off, a call gets nothing. The outline still says what the rules give, and that it is off.
+    w.core.set_ai(false).unwrap();
+    assert!(w.core.ai_preview(None, None).unwrap().refused.contains(&run));
+    let off = w.core.ai_outline(None).unwrap();
+    assert_eq!((off.closed, off.lifts), (Some("AI access is off"), true));
+    assert_eq!(off.preview, on.preview);
+    // Stopped with the kill switch: the same, in its own words.
+    w.core.set_ai(true).unwrap();
+    w.core.stop_ai().unwrap();
+    let stopped = w.core.ai_outline(None).unwrap();
+    assert_eq!((stopped.closed, stopped.lifts), (Some("AI access was stopped with the kill switch"), true));
+    assert_eq!(stopped.preview, on.preview);
+
+    // The organisation names the programs and the hosts. For every program on every host, the lines are the
+    // rules' own, and it is said that they count for those programs and hosts only.
+    let named = Policy::load(&Org(
+        Layer::MachineManaged,
+        vec![
+            ("ai_access.allowed_programs", RawValue::List(vec!["claude".into()])),
+            ("ai_access.allowed_hosts", RawValue::List(vec!["10.*".into()])),
+        ],
+    ));
+    let w = world_with(named, |_| {}).await;
+    // The same lists, when the person's own choice: said the same way.
+    w.share_all(Mode::Allow);
+    w.word(AUTONOMY, "full");
+    w.program("claude", "Claude");
+    let all = w.core.ai_outline(None).unwrap();
+    assert_eq!((all.closed, all.hosts_named, all.programs_named), (None, true, true));
+    assert!(all.preview.alone.contains(&run));
+    assert!(
+        w.core.ai_preview(None, None).unwrap().refused.contains(&run),
+        "a program without a key isn't named"
+    );
+    // Where one host or one program is meant, the organisation's list is asked: this host isn't on it.
+    let here = w.core.ai_preview_at(Autonomy::Full, &Scope::Host(w.host.clone()), Some("claude")).unwrap();
+    assert!(here.unwrap().refused.contains(&run));
+    let codex = w.core.ai_preview_at(Autonomy::Full, &Scope::All, Some("codex")).unwrap();
+    assert!(codex.unwrap().refused.contains(&run), "a program the organisation doesn't name");
+    let claude = w.core.ai_preview_at(Autonomy::Full, &Scope::All, Some("claude")).unwrap();
+    assert!(claude.unwrap().alone.contains(&run));
+
+    // Turned off by the organisation: turning it on changes nothing, and nothing is said to be allowed.
+    let off = Policy::load(&Org(Layer::MachineManaged, vec![("ai_access.enabled", RawValue::Dword(0))]));
+    let w = world_with(off, |_| {}).await;
+    w.core
+        .set_grants(vec![Grant {
+            scope: Scope::All,
+            tools: Tool::ALL.into_iter().collect(),
+            mode: Mode::Allow,
+            ..Grant::default()
+        }])
+        .unwrap();
+    let never = w.core.ai_outline(None).unwrap();
+    assert_eq!((never.closed, never.lifts), (Some("AI access is turned off by your organisation"), false));
+    assert_eq!(never.preview.refused.len(), Tool::ALL.len());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_kept_answer_goes_with_the_program_or_the_host_it_was_about() {
+    let w = world().await;
+    w.share_all(Mode::Allow);
+    w.word(AUTONOMY, "full");
+    w.word(HANDLING, "ask");
+    let w = &w;
+    let keep = |claude: Program| async move {
+        let job = w.start_run(&claude, "uptime");
+        let q = w.question().await;
+        assert!(q.place.is_some());
+        assert!(w.core.ai_answer_at(q.id, Place::Background, true).unwrap());
+        job.await.unwrap().unwrap();
+        assert_eq!(w.core.ai_places().len(), 1);
+    };
+    keep(w.program("claude", "Claude")).await;
+    // The program is disconnected. One connected under that name later is asked again.
+    w.core.forget_program("claude").unwrap();
+    assert!(w.core.ai_places().is_empty());
+    keep(w.program("claude", "Claude")).await;
+    // The host is deleted: nothing is kept about a host that isn't there.
+    w.core.remove_hosts(std::slice::from_ref(&w.host)).unwrap();
+    w.core.tick();
+    assert!(w.core.ai_places().is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_view_stays_under_a_command_and_closes_once_nothing_has_run_in_it_for_its_while() {
+    let w = world().await;
+    w.share_all(Mode::Allow);
+    w.word(AUTONOMY, "full");
+    w.word(HANDLING, "dedicated");
+    w.set("ai_terminals.keep_open", Value::Bool(false));
+    let rest = Duration::from_millis(300);
+    w.core.ai_views_rest_for(rest);
+    let claude = w.program("claude", "Claude");
+    w.run(&claude, "uptime").await.unwrap();
+    let view = w.views().remove(0);
+    assert!(view.closes_when_resting());
+    // A command that doesn't end, in the same view: the view stays for as long as it runs.
+    let job = w.start_run(&claude, "hang");
+    until("the command runs", || w.runs.load(Ordering::SeqCst) == 2).await;
+    tokio::time::sleep(rest * 4).await;
+    assert!(!view.is_closed(), "a command runs in it");
+    assert_eq!(w.views().len(), 1);
+    // Stopped: nothing runs in it any more, and after its while it closes by itself.
+    let gate = w.core.gate().unwrap();
+    for id in gate.active().iter().map(|a| a.id) {
+        gate.cancel(id);
+    }
+    assert!(job.await.unwrap().is_err());
+    until("the view closed by itself", || view.is_closed()).await;
+    assert!(w.views().is_empty());
+    let events = w.events.lock().unwrap();
+    assert!(events.iter().any(|e| matches!(e, Event::Closed(id) if *id == view.id)));
 }

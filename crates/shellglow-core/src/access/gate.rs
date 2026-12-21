@@ -321,6 +321,9 @@ const OTHERS: &str = "another AI program is using that terminal";
 const TAKEN_BACK: &str =
     "that terminal is the person's again; only they can share it again, from its tab in Shellglow";
 const UNSHARED_RECORD: &str = "that couldn't be put on record, so the terminal wasn't shared";
+const UNRAISED_RECORD: &str = "that couldn't be put on record, so the profile wasn't raised";
+/// A call's turn at a terminal came after the terminal changed hands: what waited is not typed after that.
+const LINE_ANEW: &str = "that terminal changed hands while this waited; send it again if it is still wanted";
 /// How a question starts when a yes to it also hands the person's own terminal over: what is asked follows.
 pub const SHARES_AND: &str = "share this terminal with the program, and ";
 const NO_SHARING: &str =
@@ -892,6 +895,21 @@ impl Gate {
         was
     }
 
+    /// Drop the kept answers this says no to: those of a program the person disconnected, or about a host that
+    /// isn't saved any more. They are asked again; nothing is given by it. How many.
+    pub fn keep_places(&self, keep: impl Fn(&super::Remembered) -> bool) -> usize {
+        let gone = {
+            let mut p = lock(&self.permissions);
+            let before = p.places.len();
+            p.places.retain(|r| keep(r));
+            before - p.places.len()
+        };
+        if gone > 0 {
+            self.save_places();
+        }
+        gone
+    }
+
     /// Call now and then. Puts on record the raised profiles whose time is over. True while AI access is on
     /// but has been on for as long as it may: what programs still hold then goes back to the person.
     pub fn tick(&self) -> bool {
@@ -1045,17 +1063,17 @@ impl Gate {
         calls
     }
 
-    /// A person shared a terminal of theirs with a program, from the terminal itself. A program that isn't
-    /// connected right now has until [`GateOptions::handback_after`] to come in for it. An error: it couldn't be
-    /// put on record, and the caller takes the terminal back.
+    /// A person shared a terminal of theirs with a program, from the terminal itself: called once it is handed
+    /// over, after [`Self::sharing`]. A program that isn't connected right now has until
+    /// [`GateOptions::handback_after`] to come in for it. An error: it couldn't be put on record, and the caller
+    /// takes the terminal back.
     pub fn shared(self: &Arc<Self>, session: &str, to: Option<&str>, named: Option<&str>) -> Result<()> {
-        // What the program still asked about this terminal is over, with any question about it: the person
-        // answered by sharing it themselves, and nothing that waited is typed after that.
+        // A question about this terminal that came in while it was handed over is answered by that too. The
+        // line is not started anew a second time: what the program typed since it has the terminal is on it,
+        // and the next piece is judged together with that.
         self.cancel_where(to, None, Some(session));
-        // Shared only with nothing unsent on its line: what a program typed there before counts no more. The
-        // line is started anew, not emptied: a call that is at the old one right now keeps that one to itself.
-        lock(&self.typed).remove(session);
-        if self.record_control("person", to, named, "shared a terminal with the program").is_err() {
+        if let Err(e) = self.record_control("person", to, named, "shared a terminal with the program") {
+            log::warn!("a terminal was shared, but that couldn't be put on record, so it is taken back: {e}");
             return Err(Error::Denied(UNSHARED_RECORD.into()));
         }
         let key = to.map(str::to_string);
@@ -1073,6 +1091,18 @@ impl Gate {
             self.hand_back_later(key);
         }
         Ok(())
+    }
+
+    /// A person is about to share a terminal of theirs with a program, from the terminal itself: called before
+    /// it is handed over, so nothing the program sends in between is judged against what it typed there once.
+    pub fn sharing(&self, session: &str, to: Option<&str>) {
+        // What the program still asked about this terminal is over, with any question about it: the person
+        // answered by sharing it themselves, and nothing that waited is typed after that.
+        self.cancel_where(to, None, Some(session));
+        // Shared only with nothing unsent on its line: what a program typed there before counts no more. The
+        // line is started anew, not emptied: a call that is at the old one right now keeps that one to itself,
+        // and one that waited for it is told to come again.
+        lock(&self.typed).remove(session);
     }
 
     /// What is known of a program's connections, started when there is nothing yet. Each start has a number
@@ -1242,11 +1272,15 @@ impl Gate {
             named: named.map(str::to_string),
         };
         lock(&self.permissions).raise(e.clone())?;
-        self.person_did(
-            program,
-            named,
-            &format!("raised the profile to {} for {minutes} minutes", level.id()),
-        );
+        let said = format!("raised the profile to {} for {minutes} minutes", level.id());
+        if let Err(err) = self.record_control("person", program, named, &said) {
+            // It hands the program something, so it stands only on record.
+            log::warn!(
+                "a profile was raised, but that couldn't be put on record, so it is taken back: {err}"
+            );
+            lock(&self.permissions).lower(&e.id);
+            return Err(Error::Denied(UNRAISED_RECORD.into()));
+        }
         self.changes.send_modify(|n| *n = n.wrapping_add(1));
         Ok(e)
     }
@@ -1755,7 +1789,9 @@ impl Gate {
             return Err(call.refuse(Event::Denied, why));
         }
         // A program that is paused, or busy on as many hosts as it may be, is told so before a person is asked.
-        if changes && let Err(stop) = self.guard.check(program, plan.host_id.as_deref(), &limits) {
+        // A shell on this computer is on no host: it takes no place among the hosts a program is busy on.
+        let on_host = plan.host_id.clone().filter(|h| !h.is_empty());
+        if changes && let Err(stop) = self.guard.check(program, on_host.as_deref(), &limits) {
             return Err(call.refuse(Event::Denied, &stop.words()));
         }
         // Where it works is settled after whether it may, and never changes that (ADR 0021 R14).
@@ -1895,8 +1931,7 @@ impl Gate {
         // Counted and started in one step, so calls that come together can't pass a limit together.
         let ticket = if changes {
             let (steady, wall) = (self.clock.monotonic(), self.clock.unix());
-            match self.guard.start(program, plan.host_id.as_deref(), !person_said_yes, &limits, steady, wall)
-            {
+            match self.guard.start(program, on_host.as_deref(), !person_said_yes, &limits, steady, wall) {
                 Ok(ticket) => Some(ticket),
                 Err(stop) => {
                     if let Stop::Paused { pause, fresh: true } = stop {
@@ -2182,7 +2217,14 @@ impl Gate {
                     return Err(Error::Invalid("there is nothing to type".into()));
                 }
                 let host = self.session(tool, &a.session, program).await?;
-                let mut typed = self.typed(&a.session).lock_owned().await;
+                let line = self.typed(&a.session);
+                let mut typed = line.clone().lock_owned().await;
+                // The line was started anew while this waited for its turn: the person shared the terminal
+                // themselves, or it was handed over another way. What waited is not typed after that, and
+                // nothing is judged against a line no later call would see.
+                if !Arc::ptr_eq(&line, &self.typed(&a.session)) {
+                    return Err(Error::Busy(LINE_ANEW.into()));
+                }
                 // Looked at once it is this call's turn at the terminal: who it listens to may have changed
                 // while another call about it was under way.
                 let share = self.typing_into(&a.session, program)?;
@@ -2523,10 +2565,14 @@ impl Gate {
                 let session = match place {
                     // The person picked one of theirs for it instead.
                     Some(Place::Shared(session)) => {
+                        // Whatever a program typed there once is not what its line holds now.
+                        lock(&self.typed).remove(&session);
                         w.hand_over(&session, &by)?;
                         let said = "shared a terminal with the program";
-                        if self.record_control("person", program, None, said).is_err() {
+                        let on = Some(host.as_str()).filter(|h| !h.is_empty());
+                        if let Err(e) = self.record_control("person", program, on, said) {
                             // Not on record, so not shared.
+                            log::warn!("a terminal was shared, but that couldn't be put on record: {e}");
                             w.take_back(&session);
                             return Err(Error::Denied(UNSHARED_RECORD.into()));
                         }

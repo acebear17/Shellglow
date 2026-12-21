@@ -26,8 +26,8 @@ pub use gate::{
 };
 pub use guard::{Guard, Limits, Outcome, Pause, Reading, Stop, Why};
 pub use permissions::{
-    AccessPolicy, Decision, Grant, HostScope, Mode, Once, PermissionSet, Preview, Request, Scope, Standing,
-    Tier, Tool,
+    AccessPolicy, Decision, Grant, HostScope, Mode, Once, Outline, PermissionSet, Preview, Request, Scope,
+    Standing, Tier, Tool,
 };
 pub use place::{Candidate, Control, Handling, Holder, Place, PlaceQuestion, Placed, Remembered};
 pub use programs::Program;

@@ -503,7 +503,27 @@ pub struct Preview {
     pub elevation_minutes: Option<u32>,
 }
 
+/// What the rules come to where no single call is meant: for every program, on every host or in a group, and
+/// also while AI access is off. The lines of [`Preview`] are then what the rules give once it is on, on hosts
+/// and for programs the organisation allows, and the rest says what stands between that and a call right now.
+/// Shown as it is: nothing here decides a call.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Outline {
+    pub preview: Preview,
+    /// Why nothing at all is allowed right now, if so.
+    pub closed: Option<&'static str>,
+    /// Whether that ends when a person turns AI access on. Not where the organisation turned it off.
+    pub lifts: bool,
+    /// The hosts programs may reach are named (by the person or their organisation), and no single host was
+    /// meant: the lines count on those hosts only.
+    pub hosts_named: bool,
+    /// There is a list of the programs that may use AI access, and no single program was meant: the lines
+    /// count for the programs on it only. Whoever knows every program there is says whether it leaves any out.
+    pub programs_named: bool,
+}
+
 const OFF: &str = "AI access is off";
+const ORG_OFF: &str = "AI access is turned off by your organisation";
 const STOPPED: &str = "AI access was stopped with the kill switch";
 const NOT_SHARED: &str = "this isn't shared with AI access";
 const SENSITIVE: &str = "it touches a place that holds passwords or keys";
@@ -849,6 +869,44 @@ impl PermissionSet {
         v
     }
 
+    /// What these rules come to where no single call is meant (see [`Outline`]). `host`: none for every host, one
+    /// without an id for a group. `program`: none for every program, not for one without a key. `can_turn_on`:
+    /// whether AI access is the person's to turn on. Then a copy is asked on which it is on and not stopped;
+    /// where the organisation keeps it off, nothing is supposed and nothing is said to be allowed. Where no
+    /// single host or program is meant, the list of them is left out of the lines and said beside them.
+    /// Everything else that is set counts as it does for a call.
+    pub fn outline(
+        &self,
+        host: Option<&HostScope>,
+        program: Option<&str>,
+        now: i64,
+        can_turn_on: bool,
+    ) -> Outline {
+        let any_host = host.is_none_or(|h| h.id.is_empty());
+        let any_program = program.is_none();
+        let mut on = self.clone();
+        if can_turn_on {
+            on.kill_switch = false;
+            on.enabled = true;
+            on.enabled_at = Some(now);
+            // The switch being off is part of what the rules were tightened by: on, it isn't.
+            on.ceiling.off = false;
+        }
+        if any_host {
+            on.ceiling.hosts.clear();
+        }
+        if any_program {
+            on.ceiling.programs = None;
+        }
+        Outline {
+            preview: on.preview(host, program, now),
+            closed: self.closed(now).map(|why| if can_turn_on { why } else { ORG_OFF }),
+            lifts: on.closed(now).is_none(),
+            hosts_named: any_host && !self.ceiling.hosts.is_empty(),
+            programs_named: any_program && self.ceiling.programs.is_some(),
+        }
+    }
+
     /// Whether a terminal the person opened may be shared with a program at all.
     pub fn may_share(&self) -> bool {
         self.sharing && !self.ceiling.no_sharing
@@ -868,7 +926,7 @@ impl PermissionSet {
             return Some(OFF);
         }
         if self.ceiling.off {
-            return Some("AI access is turned off by your organisation");
+            return Some(ORG_OFF);
         }
         if !self.within_time(now) {
             return Some("AI access has been on for as long as your organisation allows");
