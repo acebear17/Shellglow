@@ -251,6 +251,8 @@ pub struct State {
     pub sharing: Vec<(String, String)>,
     /// The parts of Settings › AI access that are open, by the key of their line.
     pub ai_more: std::collections::BTreeSet<&'static str>,
+    /// The profile the question before choosing one is about, while it is open.
+    pub ai_asking: Option<shellglow_core::access::Autonomy>,
     /// The remembered answers Settings › AI access shows, as it shows them: each one's program and host.
     pub ai_forgettable: Vec<(Option<String>, Id)>,
     /// What the question about raising a profile offers, while it is open.
@@ -717,6 +719,8 @@ impl Ui {
             }
         });
         if on {
+            // The question before a profile went with the lock, and so did what it asked about.
+            self.state.borrow_mut().ai_asking = None;
             // A host's password half typed isn't kept behind the cover; the rest of the form stays.
             let a = self.app.global::<Api>();
             let mut f = a.get_form();

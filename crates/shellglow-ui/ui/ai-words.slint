@@ -60,7 +60,8 @@ export global AiWords {
         if (id == "ai-may-refused") { return @tr("Not shared, or refused"); }
         if (id == "ai-may-limits") { return @tr("Limits"); }
         if (id == "ai-may-narrow") { return @tr("On single hosts, in single groups or for single programs"); }
-        if (id == "ai-may-narrow-count") { return @tr("{n} rule of yours counts there instead, and can allow more." | "{n} rules of yours count there instead, and can allow more." % a.to-float()); }
+        if (id == "ai-may-narrow-count") { return @tr("{n} more place has rules of its own." | "{n} more places have rules of their own." % a.to-float()); }
+        if (id == "ai-in-group") { return @tr("{} in the group {}", a, b); }
         if (id == "ai-tier-read") { return @tr("looking at hosts, terminals and files"); }
         if (id == "ai-tier-act") { return @tr("commands, typing, sessions and forwards"); }
         if (id == "ai-tier-transfer") { return @tr("writing, sending, fetching and deleting files"); }
@@ -70,6 +71,7 @@ export global AiWords {
         if (id == "ai-end-raised-named") { return @tr("End the raised profile of {} now", a); }
         if (id == "ai-raise-not-allowed") { return @tr("Your organisation doesn't allow raising a profile."); }
         if (id == "ai-raise-no-profile") { return @tr("Choose a profile first. Until then there is none to raise."); }
+        if (id == "ai-raise-no-program") { return @tr("No AI program is connected."); }
         if (id == "ai-raise-no-host") { return @tr("A profile is raised on a saved host. Save one on the Hosts page first."); }
         if (id == "ai-raise-unchosen") { return @tr("No profile is chosen, so there is nothing to raise. Settings › AI access has the profiles."); }
         if (id == "ai-raise-top") { return @tr("{} already works under {} here. Nothing higher is allowed.", a, b); }
@@ -85,6 +87,9 @@ export global AiWords {
         // The AI access page: what is going on right now.
         if (id == "ai-since") { return @tr("since {}", a); }
         if (id == "ai-show-named") { return @tr("Show what {} is doing", a); }
+        if (id == "ai-stop") { return @tr("Stop"); }
+        if (id == "ai-stop-on") { return @tr("Stop {} on {}", a, b); }
+        if (id == "ai-stopped-there") { return @tr("{} is stopped and paused. Calls cancelled: {}. What already runs on a server may go on there.", a, b); }
         if (id == "ai-changes-plain") { return @tr("{n} change on its own" | "{n} changes on its own" % a.to-float()); }
         if (id == "ai-failed-row") { return @tr("{} failed in a row", a); }
         if (id == "ai-busy-hosts") { return @tr("busy on {n} host" | "busy on {n} hosts" % a.to-float()); }
@@ -106,6 +111,7 @@ export global AiWords {
         if (id == "audit-raise-early") { return @tr("The raised profile on {} ended early", a); }
         if (id == "audit-raise-sooner") { return @tr("The raised profile on {} now ends sooner", a); }
         if (id == "audit-raise-gone") { return @tr("The raised profile of {} ended: the program was disconnected", a); }
+        if (id == "audit-raise-unbacked") { return @tr("The raised profile of {} ended: your rules give it nothing to change there any more", a); }
         if (id == "audit-asks-where") { return @tr("Forgot where {} works", a); }
         if (id == "audit-gone") { return @tr("{} is not connected any more", a); }
         if (id == "audit-disconnected") { return @tr("Disconnected {}", a); }

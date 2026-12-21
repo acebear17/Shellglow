@@ -324,8 +324,22 @@ fn before_a_profile_was_ever_chosen_no_card_is_current() {
     assert_eq!(row(ui, MORE_LIMITS).note, "pause after 4 failures");
     assert!(!row(ui, "ai_access.max_failures").advice.contains("Doesn't count yet."));
     assert!(row(ui, "ai_access.max_hosts").advice.starts_with("Doesn't count yet."));
-    // Choosing one is all it takes: from then on every limit counts, at its value in Settings.
+    // The first one chosen is asked about, whichever it is: there is no way back to none.
     card(ui, "Assisted").invoke_accessible_default_action();
+    assert!(ui.api().get_ai_full_open() && ui.api().get_ai_full_first());
+    assert!(!ui.api().get_ai_full_top(), "not as if it were the highest one");
+    assert!(ui.core.ai_profile_unchosen(), "nothing is chosen until it is answered");
+    assert!(!labelled(ui, "Choose Assisted?").is_empty());
+    let heads: Vec<String> = ui.api().get_ai_full_lines().iter().map(|l| l.title.to_string()).collect();
+    assert_eq!(heads.last().map(String::as_str), Some("Limits"), "{heads:?}");
+    press(ui, "Cancel");
+    assert!(!ui.api().get_ai_full_open());
+    assert!(ui.core.ai_profile_unchosen(), "a no leaves it as it was");
+    assert!(current(&profiles(ui)).is_empty());
+    // A yes that was asked about another profile chooses that one, and nothing else.
+    card(ui, "Assisted").invoke_accessible_default_action();
+    press(ui, "Choose Assisted");
+    // From then on every limit counts, at its value in Settings.
     assert_eq!(chosen(ui, AUTONOMY), "assisted");
     assert!(!ui.core.ai_profile_unchosen());
     assert_eq!(current(&profiles(ui)), ["assisted"]);
@@ -333,6 +347,10 @@ fn before_a_profile_was_ever_chosen_no_card_is_current() {
     assert!(!row(ui, "ai_access.max_hosts").advice.contains("Doesn't count yet."));
     let limits = row(ui, MORE_LIMITS).note.to_string();
     assert!(limits.contains("pause after 4 failures") && limits.contains("1 host at a time"), "{limits}");
+    // With a profile there, another that isn't the highest is one press, as it says on the page what it means.
+    card(ui, "Semi-autonomous").invoke_accessible_default_action();
+    assert!(!ui.api().get_ai_full_open());
+    assert_eq!(chosen(ui, AUTONOMY), "semi");
 }
 
 #[test]
@@ -634,10 +652,29 @@ fn a_profile_is_raised_for_a_while_after_a_question_and_ended_from_where_it_show
 }
 
 #[test]
+fn a_profile_is_not_raised_where_the_rules_share_nothing_to_change() {
+    let w = world();
+    let ui = &w.ui;
+    ai_on(&w);
+    ui.core.connect_program("claude", "Claude").unwrap();
+    save_host(ui, "web", "127.0.0.1:9");
+    ui.go("ai");
+    ui.app.show().unwrap();
+    ui.raise_ask(None);
+    assert!(ui.api().get_raise_open());
+    let d = ui.api().get_raise();
+    assert!(d.problem.contains("nothing to change on this host"), "{}", d.problem);
+    assert!(controls(ui, "Raise").is_empty(), "there is no button to raise it with");
+    ui.raise_done(true);
+    assert!(ui.core.ai_raised().is_empty());
+}
+
+#[test]
 fn the_strip_of_a_held_terminal_offers_raising_and_ending() {
     let w = world();
     let ui = &w.ui;
     ai_on(&w);
+    rule(ui, Mode::Ask);
     ui.core.connect_program("claude", "Claude").unwrap();
     let host = save_host(ui, "web", "127.0.0.1:9");
     let s = on_host(&w, &host);
@@ -859,6 +896,7 @@ fn what_a_person_did_about_ai_programs_reads_as_plain_sentences_in_the_record() 
     let host = save_host(ui, "web", "127.0.0.1:9");
     assert!(ui.core.ai_pause(Some("claude")).unwrap());
     assert!(ui.core.ai_resume(Some("claude")).unwrap());
+    rule(ui, Mode::Ask);
     let raised = ui.core.ai_raise(Some("claude"), &host, Autonomy::Semi, 5).unwrap();
     assert!(ui.core.ai_lower(&raised.id).unwrap());
     ui.core.change_setting(AUTONOMY, Value::Str("semi".into())).unwrap();
@@ -926,6 +964,10 @@ fn what_a_person_did_about_ai_programs_reads_as_plain_sentences_in_the_record() 
     assert_eq!(
         control("the raised profile ended: its time is over").0,
         "The raised profile of Claude on web ended: its time was over"
+    );
+    assert_eq!(
+        control("the raised profile ended: nothing is shared there any more").0,
+        "The raised profile of Claude on web ended: your rules give it nothing to change there any more"
     );
     assert_eq!(
         control("the raised profile ended: the program was disconnected").0,
@@ -1165,23 +1207,28 @@ fn no_other_line_of_the_page_chooses_fully_autonomous_without_its_question() {
 }
 
 #[test]
-fn the_question_before_fully_autonomous_says_when_narrower_rules_count_in_its_place() {
+fn the_question_before_a_profile_says_what_it_comes_to_where_narrower_rules_count() {
     let w = world();
     let ui = &w.ui;
     ai_on(&w);
+    ui.core.connect_program("claude", "Claude").unwrap();
+    ui.core.connect_program("codex", "Codex").unwrap();
     let host = save_host(ui, "web", "127.0.0.1:9");
-    let all = || Tool::ALL.into_iter().collect();
-    // Nothing for every host; one rule that allows everything on a single one, and one that shares nothing.
+    let all = || -> std::collections::BTreeSet<Tool> { Tool::ALL.into_iter().collect() };
+    // Nothing for every host; one rule that allows everything on a single one, one for a single program
+    // everywhere, one that shares nothing, and one for a program that isn't connected any more.
     let narrow =
         Grant { scope: Scope::Host(host.clone()), tools: all(), mode: Mode::Allow, ..Grant::default() };
+    let own = Grant { tools: all(), mode: Mode::Ask, programs: vec!["claude".into()], ..Grant::default() };
     let nothing = Grant {
-        scope: Scope::Host(host),
+        scope: Scope::Host(host.clone()),
         tools: all(),
         mode: Mode::Off,
         programs: vec!["codex".into()],
         ..Grant::default()
     };
-    ui.core.set_grants(vec![narrow, nothing]).unwrap();
+    let gone = Grant { tools: all(), mode: Mode::Allow, programs: vec!["left".into()], ..Grant::default() };
+    ui.core.set_grants(vec![narrow.clone(), own, nothing, gone]).unwrap();
     open(ui);
     let asked = || -> Vec<(String, String)> {
         ui.ai_pick_profile("full");
@@ -1195,14 +1242,130 @@ fn the_question_before_fully_autonomous_says_when_narrower_rules_count_in_its_pl
         ui.ai_full_done(false);
         lines
     };
-    let head = "On single hosts, in single groups or for single programs";
     let lines = asked();
-    let said = lines.iter().find(|l| l.0 == head).unwrap_or_else(|| panic!("not said: {lines:?}"));
-    assert_eq!(said.1, "1 rule of yours counts there instead, and can allow more.");
+    let find = |title: &str| lines.iter().find(|l| l.0 == title).map(|l| l.1.clone());
+    // Each place by its name, with what the core says the profile comes to there.
+    let there = ui.core.ai_preview_at(Autonomy::Full, &Scope::Host(host.clone()), None).unwrap().unwrap();
+    assert!(!there.alone.is_empty());
+    let on_web = find("Every AI program on web").unwrap_or_else(|| panic!("not said: {lines:?}"));
+    assert!(on_web.starts_with("Without asking: "), "{on_web}");
+    let claude = find("Claude").unwrap_or_else(|| panic!("not said: {lines:?}"));
+    assert!(claude.contains("Asked every time: "), "{claude}");
+    assert!(!claude.contains("Without asking: run"), "its rule asks: {claude}");
+    // A rule that shares nothing allows no more, and a program that is gone can't use its rule.
+    assert_eq!(
+        lines.iter().filter(|l| l.0.contains("Codex") || l.0.contains("left")).count(),
+        0,
+        "{lines:?}"
+    );
     assert_eq!(lines.last().unwrap().0, "Limits", "the limits stay last");
+    // More places than are said one by one are counted after them.
+    let mut many = vec![narrow];
+    for n in 0..7 {
+        let host = save_host(ui, &format!("h{n}"), "127.0.0.1:9");
+        many.push(Grant { scope: Scope::Host(host), tools: all(), mode: Mode::Allow, ..Grant::default() });
+    }
+    ui.core.set_grants(many).unwrap();
+    let lines = asked();
+    let head = "On single hosts, in single groups or for single programs";
+    let more = lines.iter().find(|l| l.0 == head).unwrap_or_else(|| panic!("not said: {lines:?}"));
+    assert_eq!(more.1, "2 more places have rules of their own.");
+    assert_eq!(lines.iter().filter(|l| l.0.starts_with("Every AI program on ")).count(), 6);
     // With rules for every host and every program only, there is nothing to add.
     rule(ui, Mode::Allow);
-    assert!(asked().iter().all(|l| l.0 != head));
+    let lines = asked();
+    assert!(lines.iter().all(|l| l.0 != head && !l.0.contains(" on ")), "{lines:?}");
+}
+
+#[test]
+fn a_program_no_tab_shows_is_held_back_from_the_ai_page_also_while_locked() {
+    use shellglow_core::access::Why;
+    use shellglow_core::secret::Secret;
+    let w = world();
+    let ui = &w.ui;
+    let gate = ai_on(&w);
+    rule(ui, Mode::Ask);
+    ui.core.connect_program("claude", "Claude").unwrap();
+    let host = save_host(ui, "web", "127.0.0.1:9");
+    ui.dress();
+    ui.go("ai");
+    ui.app.show().unwrap();
+    // A call that waits for the person, and no tab that shows it.
+    let (g, h) = (gate.clone(), host.clone());
+    let call = serde_json::json!({ "host": h, "command": "uptime" });
+    let job = w._rt.spawn(async move { g.call_from("Claude", Some("claude"), "run_command", call).await });
+    wait_for("the question", &|| !ui.core.approvals.pending().is_empty());
+    let rows = now(ui);
+    let line = rows.iter().find(|r| r.kind == 0).cloned().unwrap();
+    assert_eq!((line.act.as_str(), line.action.as_str(), line.show.as_str()), ("stop", "Stop", ""));
+    assert_eq!(line.name, "Stop Claude on web");
+    press(ui, "Stop Claude on web");
+    wait_for("the call to end", &|| gate.active().is_empty());
+    assert!(w._rt.block_on(job).unwrap().is_err());
+    assert_eq!(gate.paused(Some("claude")).map(|p| p.why), Some(Why::Person));
+    assert!(ui.core.approvals.pending().is_empty(), "its question went with it");
+    let toast = ui.api().get_toasts().iter().last().unwrap();
+    assert!(
+        toast.text.starts_with("Claude on web is stopped and paused. Calls cancelled: 1."),
+        "{}",
+        toast.text
+    );
+    assert!(now(ui).iter().all(|r| r.kind != 0), "its line is gone");
+    assert!(ui.core.ai_resume(Some("claude")).unwrap());
+    // Locked: what only takes from the program still works, through the window's own wiring.
+    ui.core.create_vault(&Secret::new(super::MASTER)).unwrap();
+    ui.core.set_pin(&Secret::new("246813")).unwrap();
+    ui.action("lock");
+    assert!(ui.is_locked());
+    ui.api().invoke_ai_now_do("stop".into(), line.id.clone());
+    assert_eq!(gate.paused(Some("claude")).map(|p| p.why), Some(Why::Person));
+    // Letting it go on waits for the person to be back; pausing another never does.
+    ui.api().invoke_ai_now_do("resume".into(), "claude".into());
+    assert!(gate.paused(Some("claude")).is_some());
+    ui.core.connect_program("codex", "Codex").unwrap();
+    ui.api().invoke_ai_now_do("pause".into(), "codex".into());
+    assert_eq!(gate.paused(Some("codex")).map(|p| p.why), Some(Why::Person));
+    // So does the kill switch.
+    ui.api().invoke_ai_kill();
+    assert!(!ui.core.settings.bool("ai_access.enabled"));
+}
+
+#[test]
+fn a_program_that_changed_something_on_its_own_is_paused_from_its_line() {
+    let w = world();
+    let ui = &w.ui;
+    let gate = ai_on(&w);
+    rule(ui, Mode::Allow);
+    ui.core.change_setting("ai_access.max_mode", Value::Str("allow".into())).unwrap();
+    ui.core.change_setting(AUTONOMY, Value::Str("full".into())).unwrap();
+    ui.core.connect_program("claude", "Claude").unwrap();
+    let (l, _end) = shellglow_core::session::link();
+    let own = {
+        let _in = w._rt.enter();
+        ui.core.open_link("box", l, (80, 24))
+    };
+    ui.show_session(&own);
+    hand(&w, &own, HeldAs::Own);
+    ui.go("ai");
+    ui.app.show().unwrap();
+    let (g, id) = (gate.clone(), own.id.clone());
+    let typed = w._rt.block_on(async move {
+        let call = serde_json::json!({ "session": id, "text": "ls\n" });
+        g.call_from("Claude", Some("claude"), "send_input", call).await
+    });
+    typed.unwrap();
+    let meter = |ui: &Ui| now(ui).into_iter().find(|r| r.kind == 2).unwrap();
+    let line = meter(ui);
+    assert_eq!((line.title.as_str(), line.id.as_str()), ("Claude", "claude"));
+    assert_eq!(
+        (line.act.as_str(), line.action.as_str(), line.name.as_str()),
+        ("pause", "Pause", "Pause Claude")
+    );
+    press(ui, "Pause Claude");
+    assert!(gate.paused(Some("claude")).is_some());
+    // Paused, it has its own line with the way back; this one offers nothing twice.
+    assert_eq!(meter(ui).act, "");
+    assert!(now(ui).iter().any(|r| r.kind == 1 && r.act == "resume"));
 }
 
 #[test]

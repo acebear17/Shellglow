@@ -29,6 +29,10 @@ pub const MORE_LIMITS: &str = "ai:more-limits";
 const FORGET: &str = "ai:forget:";
 /// How the action of a toast starts that ends a raised profile; the raised profile's id follows.
 pub const LOWER: &str = "ai-lower:";
+/// How many places with rules of their own the question before a profile says one by one.
+const NARROW_SHOWN: usize = 6;
+/// Between the program and the host in the id of a line that stops a program without a tab.
+const STOP_AT: char = '\u{1f}';
 /// How long a profile can be raised for, in minutes, as far as the organisation allows each.
 const LENGTHS: [u32; 4] = [5, 15, 30, 60];
 
@@ -213,7 +217,7 @@ impl Ui {
             .map(|level| {
                 let (tone, name) = self.profile_words(Some(level));
                 let above = cap.is_some_and(|most| level > most);
-                let held = fixed && chosen != Some(level);
+                let held = fixed && counts != Some(level);
                 let why = match (above, held) {
                     (true, _) => self.say("ai-capped", &managed, &self.level_words(cap)),
                     (false, true) => managed.clone(),
@@ -513,7 +517,9 @@ impl Ui {
         parts.join("; ")
     }
 
-    /// A profile's card was pressed. Fully autonomous is asked about first, with what it would let through.
+    /// A profile's card was pressed. Fully autonomous is asked about first, with what it would let through. So
+    /// is the first profile ever chosen: from then on a profile and its limits count, and there is no way back
+    /// to having none.
     pub fn ai_pick_profile(&self, id: &str) {
         let Some(level) = Autonomy::from_id(id) else { return };
         // Chosen with the rules there to say what it means: until they are, the page has no cards to press.
@@ -524,10 +530,11 @@ impl Ui {
         if card.is_none_or(|c| c.off) || rules.autonomy == Some(level) {
             return;
         }
-        if level != Autonomy::Full {
+        let first = rules.autonomy.is_none();
+        if level != Autonomy::Full && !first {
             return self.store_setting(AUTONOMY, id);
         }
-        match self.core.ai_preview_under(Autonomy::Full, None, None) {
+        match self.core.ai_preview_under(level, None, None) {
             Ok(p) => {
                 let mut lines: Vec<PlainRow> = self
                     .preview_lines(&p)
@@ -535,41 +542,101 @@ impl Ui {
                     .map(|(head, what, icon)| line(head, what, icon))
                     .collect();
                 // The lines above are for every program on every host. A rule for one host, group or program
-                // counts in their place where it applies, and can allow more there: said, with how many.
-                let now = self.core.now();
-                let narrow = |g: &&shellglow_core::access::Grant| {
-                    (g.scope != Scope::All || !g.programs.is_empty())
-                        && g.mode != Mode::Off
-                        && g.expires_at.is_none_or(|t| t > now)
-                };
-                let narrower = rules.grants.iter().filter(narrow).count();
-                if narrower > 0 {
-                    let count = self.say("ai-may-narrow-count", &narrower.to_string(), "");
-                    lines.push(line(self.say("ai-may-narrow", "", ""), count, "server"));
-                }
+                // counts in their place where it applies, and can allow more there: each is said.
+                lines.extend(self.narrow_lines(level, &rules));
                 let limits = self.limits_words(&p.limits);
                 let limits = if limits.is_empty() { self.say("ai-limits-none", "", "") } else { limits };
                 lines.push(line(self.say("ai-may-limits", "", ""), limits, "pause"));
+                let note = match level {
+                    Autonomy::Assisted => "ai-profile-assisted",
+                    Autonomy::Semi => "ai-profile-semi",
+                    Autonomy::Full => "ai-profile-full",
+                };
+                self.state.borrow_mut().ai_asking = Some(level);
                 let a = self.api();
                 a.set_ai_full_lines(model(lines));
+                a.set_ai_full_name(self.level_words(Some(level)).into());
+                a.set_ai_full_note(self.say(note, "", "").into());
+                a.set_ai_full_top(level == Autonomy::Full);
+                a.set_ai_full_first(first);
                 a.set_ai_full_open(true);
             }
             Err(e) => self.toast_error(&e),
         }
     }
-    /// The question before Fully autonomous was answered. Only a yes writes the setting, and only while the
-    /// organisation still allows it.
+    /// Where a rule of the person's own for one host, one group or one program counts in place of the lines
+    /// for every program on every host: what the core says the profile comes to there, a line for each such
+    /// place. Rules that share nothing are left out, they allow no more. At most [`NARROW_SHOWN`] lines; how
+    /// many more places there are is said after them.
+    fn narrow_lines(&self, level: Autonomy, rules: &PermissionSet) -> Vec<PlainRow> {
+        let now = self.core.now();
+        let mut places: Vec<(Scope, Option<String>)> = Vec::new();
+        for g in &rules.grants {
+            let narrow = g.scope != Scope::All || !g.programs.is_empty();
+            if !narrow || g.mode == Mode::Off || g.expires_at.is_some_and(|t| t <= now) {
+                continue;
+            }
+            let whose: Vec<Option<String>> = match g.programs.as_slice() {
+                [] => vec![None],
+                some => some.iter().cloned().map(Some).collect(),
+            };
+            for who in whose {
+                let place = (g.scope.clone(), who);
+                if !places.contains(&place) {
+                    places.push(place);
+                }
+            }
+        }
+        let programs = self.core.programs();
+        let groups = self.core.groups();
+        let mut lines = Vec::new();
+        let mut more = 0usize;
+        for (scope, who) in places {
+            // A rule for a program that isn't connected any more, or for a host or group that is gone, reaches
+            // nothing.
+            if who.as_deref().is_some_and(|id| !programs.iter().any(|p| p.id == id)) {
+                continue;
+            }
+            let Ok(Some(p)) = self.core.ai_preview_at(level, &scope, who.as_deref()) else { continue };
+            if lines.len() >= NARROW_SHOWN {
+                more += 1;
+                continue;
+            }
+            let name = match who.as_deref() {
+                Some(id) => self.held_program_name(Some(id)),
+                None => self.say("every-program", "", ""),
+            };
+            let title = match &scope {
+                Scope::All => name,
+                Scope::Host(host) => self.say("ai-on-host", &name, &self.host_words(host)),
+                Scope::Group(group) => {
+                    self.say("ai-in-group", &name, &shellglow_core::hosts::path(Some(group), &groups))
+                }
+            };
+            let said: Vec<String> = self
+                .preview_lines(&p)
+                .iter()
+                .map(|(head, what, _)| self.say("ai-line", head, what))
+                .collect();
+            lines.push(line(title, said.join("\n"), "server"));
+        }
+        if more > 0 {
+            let count = self.say("ai-may-narrow-count", &more.to_string(), "");
+            lines.push(line(self.say("ai-may-narrow", "", ""), count, "server"));
+        }
+        lines
+    }
+    /// The question before a profile is chosen was answered. Only a yes writes the setting, only the profile
+    /// that was asked about, and only while the organisation still allows it.
     pub fn ai_full_done(&self, yes: bool) {
         let a = self.api();
         let asked = a.get_ai_full_open();
         a.set_ai_full_open(false);
-        if !yes || !asked || self.is_locked() {
-            return;
-        }
+        let level = self.state.borrow_mut().ai_asking.take();
+        let Some(level) = level.filter(|_| yes && asked && !self.is_locked()) else { return };
         let rules = self.core.gate().ok().map(|g| g.permissions());
-        let full = Autonomy::Full.id();
-        if self.profile_cards(rules.as_ref()).iter().any(|c| c.id == full && !c.off) {
-            self.store_setting(AUTONOMY, full);
+        if self.profile_cards(rules.as_ref()).iter().any(|c| c.id == level.id() && !c.off) {
+            self.store_setting(AUTONOMY, level.id());
         }
     }
     /// A card of where AI programs work was pressed.
@@ -658,7 +725,7 @@ impl Ui {
             return (2, self.explain(&Error::Denied(why.into())));
         }
         if self.core.programs().is_empty() {
-            return (2, self.say("share-none", "", ""));
+            return (2, self.say("ai-raise-no-program", "", ""));
         }
         if self.core.hosts().is_empty() {
             return (2, self.say("ai-raise-no-host", "", ""));
@@ -918,7 +985,7 @@ impl Ui {
     fn now_rows(&self, gate: &Gate) -> Vec<AiNowRow> {
         let now = self.core.now();
         let programs = self.core.programs();
-        let name = |program: Option<&str>| self.held_program_name(program);
+        let name = |program: Option<&str>| self.program_name_among(&programs, program);
         let mut rows = Vec::new();
         for call in gate.active() {
             let known = call.program.as_deref().and_then(|id| programs.iter().find(|p| p.id == id));
@@ -929,15 +996,29 @@ impl Ui {
             said.push(self.say("ai-since", &date(call.started_at), ""));
             said.push(self.say(state, "", ""));
             let tab = self.core.ai_tab_of(&call).unwrap_or_default();
+            // With a tab, the line brings it forward and the tab's own strip stops the program. Without one
+            // nothing else could: the line stops it on that host, or everywhere when the call names none.
+            let (act, action, name, id) = if tab.is_empty() {
+                let host = call.host_id.clone().filter(|h| self.core.host(h).is_some());
+                let name = match &host {
+                    Some(h) => self.say("ai-stop-on", &who, &self.host_words(h)),
+                    None => self.say("ai-stop-everywhere", &who, ""),
+                };
+                let whom = call.program.as_deref().unwrap_or_default();
+                let id = format!("{whom}{STOP_AT}{}", host.unwrap_or_default());
+                ("stop", self.say("ai-stop", "", ""), name, id)
+            } else {
+                ("show", self.say("ai-show", "", ""), self.say("ai-show-named", &who, ""), tab.to_string())
+            };
             rows.push(AiNowRow {
                 kind: 0,
                 title: self.say("ai-line", &who, &call.tool).into(),
                 detail: said.join("  \u{b7}  ").into(),
                 icon: if call.waiting_for_person { "help" } else { "play" }.into(),
-                act: if tab.is_empty() { "" } else { "show" }.into(),
-                action: self.say("ai-show", "", "").into(),
-                name: self.say("ai-show-named", &who, "").into(),
-                id: tab.as_str().into(),
+                act: act.into(),
+                action: action.into(),
+                name: name.into(),
+                id: id.into(),
                 show: tab.into(),
                 level: -1.0,
             });
@@ -993,15 +1074,17 @@ impl Ui {
                 .per_window
                 .filter(|most| *most > 0)
                 .map_or(-1.0, |most| (f64::from(r.used) / f64::from(most)).clamp(0.0, 1.0) as f32);
+            // A paused program has its own line, with the way to let it go on.
+            let pausable = gate.paused(program).is_none();
             rows.push(AiNowRow {
                 kind: 2,
                 id: program.unwrap_or_default().into(),
-                title: name(program).into(),
                 detail: said.join("  \u{b7}  ").into(),
                 icon: "ai".into(),
-                act: "".into(),
-                action: "".into(),
-                name: "".into(),
+                act: if pausable { "pause" } else { "" }.into(),
+                action: self.say("ai-pause", "", "").into(),
+                name: self.say("ai-pause-named", &name(program), "").into(),
+                title: name(program).into(),
                 show: "".into(),
                 level,
             });
@@ -1050,13 +1133,22 @@ impl Ui {
         }
         rows
     }
-    /// A button of a line of what is going on right now. Taking a terminal over and ending a raised profile
-    /// only take from a program, so they are never dropped; letting a program go on and bringing a tab forward
-    /// wait until the person is back.
+    /// A button of a line of what is going on right now. Taking a terminal over, pausing or stopping a program
+    /// and ending a raised profile only take from a program, so they are never dropped; letting a program go
+    /// on and bringing a tab forward wait until the person is back.
     pub fn ai_now_do(self: &Rc<Self>, what: &str, id: &str) {
         match what {
             "take-over" => self.ai_do(id, "take-over"),
             "end" => self.ai_end_raised(id),
+            "pause" => {
+                let program = Some(id).filter(|p| !p.is_empty());
+                match self.core.ai_pause(program) {
+                    Ok(_) => self.toast(&self.say("ai-paused-done", &self.held_program_name(program), ""), 0),
+                    Err(e) => self.toast_error(&e),
+                }
+                self.refresh_held();
+            }
+            "stop" => self.ai_stop_there(id),
             _ if self.is_locked() => return,
             "resume" => self.ai_resume(Some(id).filter(|p| !p.is_empty())),
             "show" => self.show_pane(id),
@@ -1065,15 +1157,43 @@ impl Ui {
         self.refresh_now();
     }
 
+    /// Stop a program that has no tab to stop it from: on the host its line names, or everywhere when it names
+    /// none. Said with the way to let it go on, as the strip of a terminal says it.
+    fn ai_stop_there(&self, id: &str) {
+        let (program, host) = id.split_once(STOP_AT).unwrap_or((id, ""));
+        let program = Some(program).filter(|p| !p.is_empty());
+        let host = Some(host).filter(|h| !h.is_empty());
+        let name = self.held_program_name(program);
+        match self.core.ai_stop_program(program, host) {
+            Ok(calls) => {
+                let whom = match host {
+                    Some(h) => self.say("ai-on-host", &name, &self.host_words(h)),
+                    None => name,
+                };
+                let text = self.say("ai-stopped-there", &whom, &calls.to_string());
+                let resume = format!("{}{}", crate::hands::RESUME, program.unwrap_or_default());
+                self.toast_with(&text, 1, &self.say("ai-resume", "", ""), &resume);
+            }
+            Err(e) => self.toast_error(&e),
+        }
+        self.refresh_tabs();
+        self.refresh_held();
+    }
+
     // ---- the record ----
 
     /// What a person did about AI programs, as a line of the record says it: the sentence, and anything more
     /// there is to it. None when the record's words for it aren't known; they are then shown as they are.
-    pub(crate) fn control_words(&self, e: &AuditEntry) -> Option<(String, String)> {
+    pub(crate) fn control_words(
+        &self,
+        e: &AuditEntry,
+        programs: &[shellglow_core::access::Program],
+    ) -> Option<(String, String)> {
         let reason = e.reason.as_deref()?;
         // A program without a key of its own is on record by the name it gave. No program has one of these.
         let named = e.program.is_none() && !matches!(e.client.as_str(), "person" | "policy" | "shellglow");
-        let who = if named { e.client.clone() } else { self.held_program_name(e.program.as_deref()) };
+        let who =
+            if named { e.client.clone() } else { self.program_name_among(programs, e.program.as_deref()) };
         // The record names the host, or keeps its id: either way it is shown by its name.
         let host_of = |h: &str| match self.core.host(h) {
             Some(_) => self.host_words(h),
@@ -1111,6 +1231,7 @@ impl Ui {
                 "Shellglow was locked" => "audit-raise-locked",
                 "its time is over" => "audit-raise-over",
                 "the program was disconnected" => "audit-raise-gone",
+                "nothing is shared there any more" => "audit-raise-unbacked",
                 _ => return None,
             };
             return about(id);

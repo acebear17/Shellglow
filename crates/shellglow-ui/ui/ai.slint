@@ -273,16 +273,18 @@ export component NowList inherits VerticalLayout {
     }
 }
 
-// Asked before Fully autonomous is chosen: what would then go ahead without asking, what would still be asked
-// about, what stays refused, and the limits. Enter doesn't choose it: only its button does.
+// Asked before Fully autonomous is chosen, and before the first profile ever is: what would then go ahead
+// without asking, what would still be asked about, what stays refused, and the limits. Enter doesn't choose it:
+// only its button does.
 export component FullQuestion inherits Dialog {
     up: Api.ai-full-open;
     visible: !Api.locked;
-    title: @tr("Let AI programs act on their own?");
+    title: Api.ai-full-top ? @tr("Let AI programs act on their own?") : @tr("Choose {}?", Api.ai-full-name);
     card-width: 500px * Theme.scale;
     hold: true;
     dismissed => { Api.ai-full-done(false); }
-    Label { text: Words.say("ai-profile-full", "", ""); wrap: word-wrap; }
+    Label { text: Api.ai-full-note; wrap: word-wrap; }
+    if Api.ai-full-first : Label { text: @tr("Until now your rules counted as they are. From now on this profile and its limits count too. You can change the profile later, but not go back to having none."); wrap: word-wrap; }
     Label { text: @tr("For every AI program on every host, as your rules stand:"); color: Theme.soft; wrap: word-wrap; }
     Outline { lines: Api.ai-full-lines; }
     Label { text: @tr("Every call is still checked against your rules. A rule for a single host, group or program counts in place of these where it applies: it can allow more there, or hold a program lower. “Stop everything now” on the AI access page stops all of it."); color: Theme.soft; wrap: word-wrap; }
@@ -290,7 +292,7 @@ export component FullQuestion inherits Dialog {
         alignment: end;
         spacing: Theme.s2;
         Button { text: @tr("Cancel"); clicked => { Api.ai-full-done(false); } }
-        Button { danger: true; text: @tr("Choose Fully autonomous"); clicked => { Api.ai-full-done(true); } }
+        Button { danger: Api.ai-full-top; primary: !Api.ai-full-top; text: @tr("Choose {}", Api.ai-full-name); clicked => { Api.ai-full-done(true); } }
     }
 }
 

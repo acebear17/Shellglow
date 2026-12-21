@@ -26,8 +26,9 @@ export struct AiBarData { on: bool, program: string, stop-name: string, view: bo
 export struct AiCard { id: string, title: string, note: string, icon: string, tone: int, current: bool, off: bool, why: string, tag: string }
 // A line of what AI programs are doing right now. kind: 0 a call under way, 1 a paused program, 2 how far a
 // program has gone on its own, 3 a raised profile, 4 a terminal a program holds. act: what its button does
-// ("show", "resume", "end", "take-over"; empty: it has none), about id; action: the button's words, and name the
-// same with what it is about. show: the terminal the line itself brings forward (empty: none). level: how much
+// ("show", "stop", "resume", "pause", "end", "take-over"; empty: it has none), about id; action: the button's
+// words, and name the same with what it is about. A call no tab shows is stopped from its line; one a tab shows
+// is stopped from that tab. show: the terminal the line itself brings forward (empty: none). level: how much
 // of what it may do on its own is used, from 0 to 1; below 0 when there is no such limit.
 export struct AiNowRow { kind: int, id: string, title: string, detail: string, icon: string, act: string, action: string, name: string, show: string, level: float }
 // What sharing a terminal with an AI program would mean, for the person to confirm. programs: those that can be
@@ -827,9 +828,15 @@ export global Api {
     in property <[AiCard]> ai-handlings;
     callback ai-pick-profile(string);
     callback ai-pick-handling(string);
-    // Asked before Fully autonomous is chosen: what would then go ahead without asking, line by line.
+    // Asked before Fully autonomous is chosen, and before the first profile ever is: what would then go ahead
+    // without asking, line by line. name, note: the profile asked about and what it means. top: it is Fully
+    // autonomous. first: no profile was chosen before.
     in-out property <bool> ai-full-open;
     in property <[PlainRow]> ai-full-lines;
+    in property <string> ai-full-name;
+    in property <string> ai-full-note;
+    in property <bool> ai-full-top;
+    in property <bool> ai-full-first;
     callback ai-full-done(bool);
 
     // workspaces
@@ -1981,6 +1988,7 @@ export global Words {
         if (id == "ai-take-over-this") { return @tr("Take over this terminal"); }
         if (id == "share-ai") { return @tr("Share with AI agent…"); }
         if (id == "ai-typed-view") { return @tr("Nothing can be typed here"); }
+        if (id == "ai-typed-held") { return @tr("{} is using this terminal. What you typed wasn't sent.", a); }
         if (id == "ai-taken-over") { return @tr("This terminal is yours again. Nothing was stopped: what runs in it goes on."); }
         if (id == "ai-paused-done") { return @tr("{} is paused. What it already started on a server goes on there.", a); }
         if (id == "ai-resumed-done") { return @tr("{} goes on.", a); }
@@ -1991,8 +1999,6 @@ export global Words {
         if (id == "share-shell") { return @tr("This computer"); }
         if (id == "share-as-before") { return @tr("No profile chosen, so your rules count as they are"); }
         if (id == "share-sees") { return @tr("It reads what is on the screen and what scrolled by, as far as your rules allow."); }
-        if (id == "share-sees-ask") { return @tr("It reads what is on the screen and what scrolled by. You are asked first."); }
-        if (id == "share-sees-once") { return @tr("It reads what is on the screen and what scrolled by. You are asked the first time in each session."); }
         if (id == "share-does-once") { return @tr("It types here. You are asked the first time in each session."); }
         if (id == "share-no-managed") { return @tr("Your organisation doesn't allow sharing terminals with AI programs."); }
         if (id == "share-sees-no") { return @tr("Your rules don't let it read this terminal."); }

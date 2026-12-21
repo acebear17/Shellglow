@@ -12017,10 +12017,10 @@ msgid "On single hosts, in single groups or for single programs"
 msgstr "Em servidores, grupos ou programas específicos"
 
 msgctxt "AiWords"
-msgid "{n} rule of yours counts there instead, and can allow more."
-msgid_plural "{n} rules of yours count there instead, and can allow more."
-msgstr[0] "{n} regra sua conta aí em vez disto, e pode permitir mais."
-msgstr[1] "{n} regras suas contam aí em vez disto, e podem permitir mais."
+msgid "{n} more place has rules of its own."
+msgid_plural "{n} more places have rules of their own."
+msgstr[0] "{n} outro local tem regras próprias."
+msgstr[1] "{n} outros locais têm regras próprias."
 
 msgctxt "AiWords"
 msgid "Permissions"
@@ -12119,6 +12119,10 @@ msgstr "O que decidiu para um programa num servidor. Esqueça uma para voltar a 
 msgctxt "AiWords"
 msgid "{} on {}"
 msgstr "{} em {}"
+
+msgctxt "AiWords"
+msgid "{} in the group {}"
+msgstr "{} no grupo {}"
 
 msgctxt "AiWords"
 msgid "Runs in the background"
@@ -12255,6 +12259,10 @@ msgid "Choose a profile first. Until then there is none to raise."
 msgstr "Escolha primeiro um perfil. Até lá não há nenhum para elevar."
 
 msgctxt "AiWords"
+msgid "No AI program is connected."
+msgstr "Não está ligado nenhum programa de IA."
+
+msgctxt "AiWords"
 msgid "No profile is chosen, so there is nothing to raise. Settings › AI access has the profiles."
 msgstr "Não há nenhum perfil escolhido, por isso não há nada para elevar. Os perfis estão em Definições › Acesso de IA."
 
@@ -12307,6 +12315,18 @@ msgstr "desde {}"
 msgctxt "AiWords"
 msgid "Show what {} is doing"
 msgstr "Mostrar o que {} está a fazer"
+
+msgctxt "AiWords"
+msgid "Stop"
+msgstr "Parar"
+
+msgctxt "AiWords"
+msgid "Stop {} on {}"
+msgstr "Parar {} em {}"
+
+msgctxt "AiWords"
+msgid "{} is stopped and paused. Calls cancelled: {}. What already runs on a server may go on there."
+msgstr "{} foi parado e está em pausa. Pedidos cancelados: {}. O que já corre num servidor pode continuar lá."
 
 msgctxt "AiWords"
 msgid "{n} change on its own"
@@ -12393,6 +12413,10 @@ msgstr "O perfil elevado em {} termina agora mais cedo"
 msgctxt "AiWords"
 msgid "The raised profile of {} ended: the program was disconnected"
 msgstr "O perfil elevado de {} terminou: o programa foi desligado"
+
+msgctxt "AiWords"
+msgid "The raised profile of {} ended: your rules give it nothing to change there any more"
+msgstr "O perfil elevado de {} terminou: as suas regras já não lhe dão nada para alterar aí"
 
 msgctxt "AiWords"
 msgid "Forgot where {} works"
@@ -12539,6 +12563,14 @@ msgid "Let AI programs act on their own?"
 msgstr "Deixar os programas de IA agir sozinhos?"
 
 msgctxt "FullQuestion"
+msgid "Choose {}?"
+msgstr "Escolher {}?"
+
+msgctxt "FullQuestion"
+msgid "Until now your rules counted as they are. From now on this profile and its limits count too. You can change the profile later, but not go back to having none."
+msgstr "Até agora as suas regras contavam tal como estão. A partir de agora contam também este perfil e os seus limites. Pode mudar de perfil mais tarde, mas não voltar a ficar sem nenhum."
+
+msgctxt "FullQuestion"
 msgid "For every AI program on every host, as your rules stand:"
 msgstr "Para qualquer programa de IA em qualquer servidor, com as suas regras como estão:"
 
@@ -12551,8 +12583,8 @@ msgid "Cancel"
 msgstr "Cancelar"
 
 msgctxt "FullQuestion"
-msgid "Choose Fully autonomous"
-msgstr "Escolher Totalmente autónomo"
+msgid "Choose {}"
+msgstr "Escolher {}"
 
 msgctxt "RaiseQuestion"
 msgid "Raise a profile for a while?"
@@ -12695,6 +12727,10 @@ msgid "Nothing can be typed here"
 msgstr "Aqui não se pode escrever nada"
 
 msgctxt "Words"
+msgid "{} is using this terminal. What you typed wasn't sent."
+msgstr "{} está a usar este terminal. O que escreveu não foi enviado."
+
+msgctxt "Words"
 msgid "This terminal is yours again. Nothing was stopped: what runs in it goes on."
 msgstr "Este terminal volta a ser seu. Nada foi parado: o que corre nele continua."
 
@@ -12729,14 +12765,6 @@ msgstr "Nenhum perfil escolhido, por isso as suas regras contam tal como estão"
 msgctxt "Words"
 msgid "It reads what is on the screen and what scrolled by, as far as your rules allow."
 msgstr "Lê o que está no ecrã e o que já passou, até onde as suas regras permitem."
-
-msgctxt "Words"
-msgid "It reads what is on the screen and what scrolled by. You are asked first."
-msgstr "Lê o que está no ecrã e o que já passou. É-lhe perguntado primeiro."
-
-msgctxt "Words"
-msgid "It reads what is on the screen and what scrolled by. You are asked the first time in each session."
-msgstr "Lê o que está no ecrã e o que já passou. É-lhe perguntado da primeira vez em cada sessão."
 
 msgctxt "Words"
 msgid "Your rules don't let it read this terminal."
@@ -13061,6 +13089,14 @@ msgstr "outro programa de IA tem esse terminal"
 msgctxt "PlainWords"
 msgid "that terminal is the person's again and hasn't been shared since"
 msgstr "esse terminal voltou a ser da pessoa e não foi partilhado desde então"
+
+msgctxt "PlainWords"
+msgid "that couldn't be put on record, so the terminal wasn't shared"
+msgstr "não foi possível registar isso, por isso o terminal não foi partilhado"
+
+msgctxt "PlainWords"
+msgid "your rules give this program nothing to change on this host, so there is nothing to raise"
+msgstr "as suas regras não dão a este programa nada para alterar neste servidor, por isso não há nada para elevar"
 
 msgctxt "SettingWords"
 msgid "How much AI programs do on their own"

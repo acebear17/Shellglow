@@ -133,6 +133,7 @@ pub(crate) fn row(id: &str, title: &str, detail: &str, on: bool) -> PlainRow {
 
 /// How long a list of AI requests stays as it is before one of them can be allowed.
 const APPROVAL_SETTLE: std::time::Duration = std::time::Duration::from_millis(1200);
+use shellglow_core::access::SHARES_AND;
 
 /// Timers whose 0 shows as "Never". The PIN's hours have their own "Never expire" switch (ADR 0027).
 const NEVER_TIMERS: [&str; 1] = ["vault.auto_lock_minutes"];
@@ -919,13 +920,15 @@ impl Ui {
     }
     /// The AI audit log's lines, newest first, each saying what kind of entry it is.
     pub fn audit_rows(&self, list: &[shellglow_core::access::AuditEntry]) -> Vec<PlainRow> {
+        // Read once for the whole list, not for each of its lines.
+        let programs = self.core.programs();
         list.iter()
             .map(|e| {
                 let good = !matches!(e.event, Audit::Denied | Audit::Refused | Audit::Failed);
                 let kind = audit_kind(e.event).map(|(word, _)| self.say(word, "", "")).unwrap_or_default();
                 // What a person did about a program reads as a sentence; the rest as the tool and its host,
                 // with why it went the way it did.
-                let control = if e.event == Audit::Control { self.control_words(e) } else { None };
+                let control = if e.event == Audit::Control { self.control_words(e, &programs) } else { None };
                 let (title, detail) = match control {
                     // A sentence says what kind of entry it is by itself: when, who, and anything more.
                     Some((said, more)) => {
@@ -1178,12 +1181,17 @@ impl Ui {
             .into_iter()
             .filter_map(|p| Some((crate::ui::small(p.id)?, p)))
             .map(|(id, p)| ApprovalRow {
+                // With a yes that shares a terminal, the line under the call says so in the person's language:
+                // the call itself is shown without the core's own words for it.
+                what: match &p.share {
+                    Some(_) => p.what.strip_prefix(SHARES_AND).unwrap_or(&p.what).into(),
+                    None => p.what.as_str().into(),
+                },
                 id,
                 // A yes that says where is the only yes such a question takes: "always allow" isn't one.
                 stand: p.standing.is_some() && p.place.is_none(),
                 profile: self.profile_words(p.profile).1.into(),
-                // The tab by the name the person sees on it.
-                share: p.share.as_deref().map(|s| self.tab_title_of(s)).unwrap_or_default().into(),
+                share: p.share.as_deref().map(|s| self.shared_title(s)).unwrap_or_default().into(),
                 placed: p.place.is_some(),
                 can_remember: p.place.as_ref().is_some_and(|q| q.can_remember),
                 places: model(p.place.as_ref().map(|q| self.place_rows(q, p.tool)).unwrap_or_default()),
@@ -1194,7 +1202,6 @@ impl Ui {
                     .and_then(|id| programs.iter().find(|k| k.id == id).map(|k| k.name.clone()))
                     .unwrap_or_default()
                     .into(),
-                what: p.what.into(),
                 why: self.audit_reason(&p.why).into(),
                 // A host that can't be found (gone meanwhile) shows as none, never as its inner id.
                 host: p.host.and_then(|h| self.core.host(&h)).map(|h| h.label).unwrap_or_default().into(),
@@ -1234,6 +1241,15 @@ impl Ui {
             row(format!("shared:{}", t.session), self.say("place-shared", &title, ""), "terminal")
         });
         places.chain(terminals).collect()
+    }
+    /// The terminal a yes would hand over, by the name the person sees on its tab. One whose tab this window
+    /// doesn't know goes by its own name, so the line that says a yes shares it is never left out.
+    fn shared_title(&self, session: &str) -> String {
+        let title = self.tab_title_of(session);
+        if !title.is_empty() {
+            return title;
+        }
+        self.core.session(session).map(|s| self.name_of(&s)).unwrap_or_default()
     }
     /// The name on the tab a terminal is in; empty when it is in none.
     pub(crate) fn tab_title_of(&self, session: &str) -> String {

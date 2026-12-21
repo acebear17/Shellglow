@@ -270,7 +270,7 @@ fn what_is_typed_into_a_held_terminal_goes_nowhere_and_the_terminal_says_whose_i
     nothing_sent(&mut end);
     let bar = pane(&w, &s.id).ai;
     assert!(bar.kept);
-    assert_eq!(bar.kept_text, "Claude is using this terminal");
+    assert_eq!(bar.kept_text, "Claude is using this terminal. What you typed wasn't sent.");
     // It goes by itself.
     i_slint_backend_testing::mock_elapsed_time(crate::hands::KEPT_SHOWN + Duration::from_millis(100));
     assert!(!pane(&w, &s.id).ai.kept);
@@ -433,6 +433,7 @@ fn a_question_says_its_profile_the_terminal_it_shares_and_offers_each_place() {
         }),
         share: Some(s.id.clone()),
     };
+    let asked = request.clone();
     let answer = w._rt.spawn(async move { queue.ask(request).await });
     wait_for("the question", &|| !ui.core.approvals.pending().is_empty());
     ui.refresh_approvals();
@@ -461,6 +462,30 @@ fn a_question_says_its_profile_the_terminal_it_shares_and_offers_each_place() {
     press(ui, "No");
     assert!(!w._rt.block_on(answer).unwrap());
     assert_eq!(ui.api().get_approvals().row_count(), 0);
+    // A terminal no tab of this window holds is named all the same, and the call is said without the core's
+    // own words for sharing: the line under it says that in the person's language.
+    let (l, _far) = shellglow_core::session::link();
+    let loose = {
+        let _in = w._rt.enter();
+        ui.core.open_link("loose", l, (80, 24))
+    };
+    let queue = ui.core.approvals.clone();
+    let second = ApprovalRequest {
+        id: 22,
+        tool: Tool::SendInput,
+        what: format!("{}type: uptime", shellglow_core::access::SHARES_AND),
+        place: None,
+        share: Some(loose.id.clone()),
+        ..asked
+    };
+    let answer = w._rt.spawn(async move { queue.ask(second).await });
+    wait_for("the second question", &|| !ui.core.approvals.pending().is_empty());
+    ui.refresh_approvals();
+    let row = ui.api().get_approvals().row_data(0).unwrap();
+    assert!(!row.share.is_empty(), "the terminal a yes hands over is named");
+    assert_eq!(row.what, "type: uptime");
+    ui.core.approvals.answer(22, false);
+    assert!(!w._rt.block_on(answer).unwrap());
 }
 
 #[test]
@@ -616,6 +641,18 @@ fn holding_a_program_back_works_while_locked_and_giving_it_something_does_not() 
     assert!(gate.paused(Some("claude")).is_some(), "letting it go on waits for the person to be back");
     press(&mine.id, "share");
     assert!(!ui.api().get_share_open(), "nothing is shared from behind the lock");
+    // No menu opens there, but a line of one that was open when the lock came still takes from the program.
+    press(&s.id, "menu");
+    assert!(!ui.api().get_menu_open());
+    ui.state.borrow_mut().menu_for.insert(ui.win.get(), format!("ai:{}", s.id));
+    ui.api().invoke_menu_pick("resume".into());
+    assert!(gate.paused(Some("claude")).is_some());
+    let (other, _far) = linked(&w, "other");
+    hand(&w, &other, HeldAs::Own);
+    ui.state.borrow_mut().menu_for.insert(ui.win.get(), format!("ai:{}", s.id));
+    ui.api().invoke_menu_pick("stop".into());
+    assert!(s.held().is_none() && other.held().is_none(), "stopped wherever it is: these have no host");
+    hand(&w, &s, HeldAs::Own);
     press(&s.id, "take-over");
     assert!(s.held().is_none());
 }
@@ -636,6 +673,8 @@ fn the_strip_says_how_long_a_raised_profile_still_lasts() {
     assert_eq!(titles(ui), ["web \u{b7} Claude"], "the host's name, then the program's");
     let bar = pane(&w, &s.id).ai;
     assert_eq!((bar.profile, bar.detail.as_str()), (1, ""));
+    let all = Grant { tools: Tool::ALL.into_iter().collect(), mode: Mode::Ask, ..Grant::default() };
+    ui.core.set_grants(vec![all]).unwrap();
     ui.core.ai_raise(Some("claude"), &host, Autonomy::Full, 10).unwrap();
     ui.refresh_held();
     let bar = pane(&w, &s.id).ai;
@@ -704,10 +743,17 @@ fn the_strip_is_worked_out_when_what_it_says_changes_and_not_for_every_frame() {
     hand(&w, &s, HeldAs::Shared);
     let first = pane(&w, &s.id).ai;
     assert!(first.on && ui.ai_bars.borrow().contains_key(&s.id));
-    // Drawn again and again, it is the same strip, from what was kept.
+    // Drawn again and again, it is the same strip, from what was kept: a mark put there shows it is not
+    // worked out anew for a frame.
+    if let Some(kept) = ui.ai_bars.borrow_mut().get_mut(&s.id) {
+        kept.1.detail = "kept".into();
+    }
     for _ in 0..3 {
         ui.paint(&s.id);
     }
+    assert_eq!(pane(&w, &s.id).ai.detail, "kept");
+    // Once something it says may have changed, it is.
+    ui.refresh_held();
     assert_eq!(pane(&w, &s.id).ai, first);
     // The program is paused: the window hears of it, and the strip says so.
     assert!(gate.pause(Some("claude")));

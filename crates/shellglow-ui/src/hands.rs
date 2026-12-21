@@ -35,9 +35,17 @@ impl Ui {
     }
     /// The name people see for a program, by its id.
     pub(crate) fn held_program_name(&self, program: Option<&str>) -> String {
+        self.program_name_among(&self.core.programs(), program)
+    }
+    /// The same, among programs that were read already: for a list that names many.
+    pub(crate) fn program_name_among(
+        &self,
+        programs: &[shellglow_core::access::Program],
+        program: Option<&str>,
+    ) -> String {
         program
-            .and_then(|id| self.core.programs().into_iter().find(|p| p.id == id))
-            .map(|p| p.name)
+            .and_then(|id| programs.iter().find(|p| p.id == id))
+            .map(|p| p.name.clone())
             .filter(|n| !n.is_empty())
             .unwrap_or_else(|| self.say("ask-notice-someone", "", ""))
     }
@@ -111,11 +119,8 @@ impl Ui {
         let t = self.core.ai_terminal(&s.id);
         let (state, state_text) = self.doing(t.as_ref());
         let (profile, profile_text) = self.profile_words(t.as_ref().and_then(|t| t.effective.level));
-        let kept_text = if view {
-            self.say("ai-typed-view", "", "")
-        } else {
-            self.say("ai-held-tab-plain", &program, "")
-        };
+        let kept_text =
+            if view { self.say("ai-typed-view", "", "") } else { self.say("ai-typed-held", &program, "") };
         AiBarData {
             on: true,
             view,
@@ -420,9 +425,8 @@ impl Ui {
         if p.alone.contains(&tool) {
             return alone;
         }
+        // Reading is never asked about: a program may read, or it may not.
         match (alone == "share-sees", p.asks_once.contains(&tool), p.asks.contains(&tool)) {
-            (true, true, _) => "share-sees-once",
-            (true, _, true) => "share-sees-ask",
             (true, ..) => "share-sees-no",
             (false, true, _) => "share-does-once",
             (false, _, true) => "share-does-ask",
