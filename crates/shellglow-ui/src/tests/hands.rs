@@ -691,3 +691,36 @@ fn a_question_over_the_page_leaves_the_strip_free_and_its_controls_working() {
     ui.approve(31, false);
     assert!(!w._rt.block_on(answer).unwrap());
 }
+
+#[test]
+fn the_strip_is_worked_out_when_what_it_says_changes_and_not_for_every_frame() {
+    let w = world();
+    let ui = &w.ui;
+    let gate = ai_on(&w);
+    let (s, _end) = linked(&w, "db");
+    ui.app.show().unwrap();
+    assert!(!pane(&w, &s.id).ai.on);
+    assert!(ui.ai_bars.borrow().is_empty(), "nothing is kept for a terminal of the person's own");
+    hand(&w, &s, HeldAs::Shared);
+    let first = pane(&w, &s.id).ai;
+    assert!(first.on && ui.ai_bars.borrow().contains_key(&s.id));
+    // Drawn again and again, it is the same strip, from what was kept.
+    for _ in 0..3 {
+        ui.paint(&s.id);
+    }
+    assert_eq!(pane(&w, &s.id).ai, first);
+    // The program is paused: the window hears of it, and the strip says so.
+    assert!(gate.pause(Some("claude")));
+    ui.ai_live();
+    assert!(pane(&w, &s.id).ai.paused);
+    // Another program holds it now: never the strip of the one before, also before the window heard of it.
+    s.take_back();
+    let codex = Held { program: Some("codex".into()), name: "Codex".into(), kind: HeldAs::Shared };
+    s.hand_to(codex, true).unwrap();
+    assert_eq!(pane(&w, &s.id).ai.program, "Codex");
+    // The person's again: nothing is kept.
+    s.take_back();
+    ui.session_event(&s.id, Notice::Hands);
+    assert!(!pane(&w, &s.id).ai.on);
+    assert!(!ui.ai_bars.borrow().contains_key(&s.id));
+}

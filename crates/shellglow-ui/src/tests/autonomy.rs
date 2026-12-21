@@ -960,6 +960,13 @@ fn what_a_person_did_about_ai_programs_reads_as_plain_sentences_in_the_record() 
     let gone = itself("the program is not connected any more: 2 terminals taken back");
     assert_eq!(gone.0, "Claude is not connected any more");
     assert!(gone.1.contains("  Shellglow  ") && gone.1.ends_with("Terminals taken back: 2."), "{}", gone.1);
+    // Disconnected by the person, or set up again with a new key: theirs, with what went back.
+    let cut = one(AuditEntry {
+        host: None,
+        ..entry(Event::Control, "person", "ai_access", "the program was disconnected: 1 terminals taken back")
+    });
+    assert_eq!(cut.0, "Disconnected Claude");
+    assert!(cut.1.ends_with("Terminals taken back: 1."), "{}", cut.1);
     let over = one(AuditEntry {
         host: None,
         program: None,
@@ -1132,4 +1139,163 @@ fn each_profile_s_tint_can_be_read_in_every_look() {
         }
         assert!(tints[0] != tints[1] && tints[1] != tints[2] && tints[0] != tints[2], "{look:?}");
     }
+}
+
+#[test]
+fn no_other_line_of_the_page_chooses_fully_autonomous_without_its_question() {
+    let w = world();
+    let ui = &w.ui;
+    ai_on(&w);
+    rule(ui, Mode::Allow);
+    open(ui);
+    // Written as any setting is, by its key: asked about all the same, and nothing is written.
+    ui.api().invoke_set_setting(AUTONOMY.into(), "full".into());
+    assert!(ui.api().get_ai_full_open());
+    assert_eq!(chosen(ui, AUTONOMY), "assisted");
+    ui.ai_full_done(false);
+    // Picked by its place among the choices, as a plain line of them would pick it.
+    ui.pick_setting(AUTONOMY, 2);
+    assert!(ui.api().get_ai_full_open());
+    assert_eq!(chosen(ui, AUTONOMY), "assisted");
+    ui.ai_full_done(false);
+    // A lower one needs no question, by the same way.
+    ui.api().invoke_set_setting(AUTONOMY.into(), "semi".into());
+    assert!(!ui.api().get_ai_full_open());
+    assert_eq!(chosen(ui, AUTONOMY), "semi");
+}
+
+#[test]
+fn the_question_before_fully_autonomous_says_when_narrower_rules_count_in_its_place() {
+    let w = world();
+    let ui = &w.ui;
+    ai_on(&w);
+    let host = save_host(ui, "web", "127.0.0.1:9");
+    let all = || Tool::ALL.into_iter().collect();
+    // Nothing for every host; one rule that allows everything on a single one, and one that shares nothing.
+    let narrow =
+        Grant { scope: Scope::Host(host.clone()), tools: all(), mode: Mode::Allow, ..Grant::default() };
+    let nothing = Grant {
+        scope: Scope::Host(host),
+        tools: all(),
+        mode: Mode::Off,
+        programs: vec!["codex".into()],
+        ..Grant::default()
+    };
+    ui.core.set_grants(vec![narrow, nothing]).unwrap();
+    open(ui);
+    let asked = || -> Vec<(String, String)> {
+        ui.ai_pick_profile("full");
+        assert!(ui.api().get_ai_full_open());
+        let lines = ui
+            .api()
+            .get_ai_full_lines()
+            .iter()
+            .map(|l| (l.title.to_string(), l.detail.to_string()))
+            .collect();
+        ui.ai_full_done(false);
+        lines
+    };
+    let head = "On single hosts, in single groups or for single programs";
+    let lines = asked();
+    let said = lines.iter().find(|l| l.0 == head).unwrap_or_else(|| panic!("not said: {lines:?}"));
+    assert_eq!(said.1, "1 rule of yours counts there instead, and can allow more.");
+    assert_eq!(lines.last().unwrap().0, "Limits", "the limits stay last");
+    // With rules for every host and every program only, there is nothing to add.
+    rule(ui, Mode::Allow);
+    assert!(asked().iter().all(|l| l.0 != head));
+}
+
+#[test]
+fn the_card_marked_current_is_the_profile_that_counts_under_the_organisations_limit() {
+    let w = managed(vec![(AUTONOMY, RawValue::Str("semi".into()))]);
+    let ui = &w.ui;
+    let gate = ai_on(&w);
+    // What the person chose before there was a limit is above it.
+    let mut rules = gate.permissions();
+    rules.autonomy = Some(Autonomy::Full);
+    let cards = ui.profile_cards(Some(&rules));
+    assert_eq!(current(&cards), ["semi"]);
+    assert!(cards[2].off && !cards[2].why.is_empty(), "and their own choice says why it doesn't count");
+}
+
+#[test]
+fn only_rules_that_hold_a_program_under_the_profile_that_counts_are_said_to() {
+    let w = world();
+    let ui = &w.ui;
+    ai_on(&w);
+    let host = save_host(ui, "web", "127.0.0.1:9");
+    let held = Grant {
+        scope: Scope::Host(host),
+        tools: Tool::ALL.into_iter().collect(),
+        mode: Mode::Allow,
+        autonomy: Some(Autonomy::Semi),
+        ..Grant::default()
+    };
+    ui.core.set_grants(vec![held]).unwrap();
+    open(ui);
+    let lower = "1 rule holds this lower where it applies. The AI access page has the rules.";
+    assert!(!row(ui, AUTONOMY).note.contains(lower), "Assisted is under that rule already");
+    ui.core.change_setting(AUTONOMY, Value::Str("full".into())).unwrap();
+    ui.refresh_settings();
+    assert!(row(ui, AUTONOMY).note.contains(lower), "{}", row(ui, AUTONOMY).note);
+}
+
+#[test]
+fn raising_waits_for_a_profile_to_be_chosen() {
+    let w = world();
+    let ui = &w.ui;
+    ai_as_before(&w);
+    ui.core.connect_program("claude", "Claude").unwrap();
+    let host = save_host(ui, "web", "127.0.0.1:9");
+    let s = on_host(&w, &host);
+    hand(&w, &s, HeldAs::Own);
+    ui.go("ai");
+    ui.app.show().unwrap();
+    ui.refresh_now();
+    assert_eq!(ui.api().get_ai_raise_state(), 2);
+    assert_eq!(ui.api().get_ai_raise_why(), "Choose a profile first. Until then there is none to raise.");
+    assert_eq!(ui.raise_offer(&s.id), RaiseOffer::Nothing, "nor from the terminal's own strip");
+}
+
+#[test]
+fn the_question_about_sharing_says_when_typing_is_asked_about_once_in_each_session() {
+    // Said so, not as if it were every time.
+    let w = world();
+    let ui = &w.ui;
+    ai_on(&w);
+    ui.core.connect_program("claude", "Claude").unwrap();
+    ui.core.change_setting("ai_access.max_mode", Value::Str("allow".into())).unwrap();
+    ui.core.change_setting(AUTONOMY, Value::Str("semi".into())).unwrap();
+    rule(ui, Mode::Allow);
+    let host = save_host(ui, "web", "127.0.0.1:9");
+    let s = on_host(&w, &host);
+    ui.share_ask(&s.id);
+    assert_eq!(ui.api().get_share().does, "It types here. You are asked the first time in each session.");
+    ui.share_done(false);
+}
+
+#[test]
+fn a_terminal_the_organisation_keeps_from_being_shared_says_whose_decision_that_is() {
+    // Nobody is sent to a switch that isn't theirs.
+    let w = managed(vec![("ai_access.share_terminals", RawValue::Bool(false))]);
+    let ui = &w.ui;
+    let gate = ai_on(&w);
+    assert!(gate.permissions().sharing_forbidden());
+    ui.core.connect_program("claude", "Claude").unwrap();
+    rule(ui, Mode::Ask);
+    let host = save_host(ui, "web", "127.0.0.1:9");
+    let s = on_host(&w, &host);
+    ui.share_ask(&s.id);
+    assert_eq!(
+        ui.api().get_share().problem,
+        "Your organisation doesn't allow sharing terminals with AI programs."
+    );
+}
+
+#[test]
+fn a_reason_the_window_has_no_words_of_its_own_for_is_said_in_the_cores() {
+    let w = world();
+    let ui = &w.ui;
+    assert_eq!(ui.audit_reason("AI access is off"), shellglow_core::words::say("AI access is off"));
+    assert_eq!(ui.audit_reason("nobody ever said this"), "nobody ever said this");
 }

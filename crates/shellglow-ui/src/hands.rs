@@ -90,11 +90,24 @@ impl Ui {
     pub fn held_title(title: &str, holder: &str) -> String {
         if title.contains(holder) { title.to_string() } else { format!("{title} \u{b7} {holder}") }
     }
-    /// What the strip of a terminal says. Nothing is asked about a terminal of the person's own.
+    /// What the strip of a terminal says. Nothing is asked about a terminal of the person's own. This is
+    /// asked for every frame drawn, so what the core and the saved hosts say is read only when something the
+    /// strip says may have changed ([`Ui::hands_changed`], [`Ui::refresh_held`]), or when another holds it.
     pub fn ai_bar(&self, s: &Live, kept: bool) -> AiBarData {
         let Some(held) = s.held() else { return AiBarData::default() };
+        if let Some((by, bar)) = self.ai_bars.borrow().get(&s.id)
+            && *by == held
+        {
+            return AiBarData { kept, ..bar.clone() };
+        }
+        let bar = self.ai_bar_now(s, &held);
+        self.ai_bars.borrow_mut().insert(s.id.clone(), (held, bar.clone()));
+        AiBarData { kept, ..bar }
+    }
+    /// The strip as the core says it is right now.
+    fn ai_bar_now(&self, s: &Live, held: &Held) -> AiBarData {
         let view = held.kind == HeldAs::View;
-        let program = self.holder_name(&held);
+        let program = self.holder_name(held);
         let t = self.core.ai_terminal(&s.id);
         let (state, state_text) = self.doing(t.as_ref());
         let (profile, profile_text) = self.profile_words(t.as_ref().and_then(|t| t.effective.level));
@@ -112,7 +125,7 @@ impl Ui {
             state_text: state_text.into(),
             detail: t.as_ref().map(|t| self.ai_left(t)).unwrap_or_default().into(),
             paused: t.as_ref().is_some_and(|t| t.paused.is_some()),
-            kept,
+            kept: false,
             kept_text: kept_text.into(),
             stop_name: self.stop_words(&s.id, &program).into(),
             program: program.into(),
@@ -154,12 +167,15 @@ impl Ui {
 
     /// Who a terminal listens to changed: its tab and its strip say so.
     pub fn hands_changed(&self, id: &str) {
+        self.ai_bars.borrow_mut().remove(id);
         self.refresh_tabs();
         self.touch_pane(id);
     }
     /// How the programs that hold terminals are doing may have changed (a call began or ended, a question came
     /// or went, one was paused, a minute passed). Nothing is done while no terminal is held.
     pub fn refresh_held(&self) {
+        // Each strip is worked out anew, and none is kept for a terminal that is closed or the person's again.
+        self.ai_bars.borrow_mut().clear();
         let held: Vec<Id> =
             self.core.sessions().iter().filter(|s| s.held().is_some()).map(|s| s.id.clone()).collect();
         if held.is_empty() {
@@ -401,13 +417,16 @@ impl Ui {
     }
     /// Which words say how a tool stands for the program: used alone, asked about, or not its to use.
     fn share_words(p: &Preview, tool: Tool, alone: &'static str) -> &'static str {
-        let asked = p.asks.contains(&tool) || p.asks_once.contains(&tool);
-        match (alone, p.alone.contains(&tool), asked) {
-            (_, true, _) => alone,
-            ("share-sees", _, true) => "share-sees-ask",
-            ("share-sees", ..) => "share-sees-no",
-            (_, _, true) => "share-does-ask",
-            _ => "share-does-no",
+        if p.alone.contains(&tool) {
+            return alone;
+        }
+        match (alone == "share-sees", p.asks_once.contains(&tool), p.asks.contains(&tool)) {
+            (true, true, _) => "share-sees-once",
+            (true, _, true) => "share-sees-ask",
+            (true, ..) => "share-sees-no",
+            (false, true, _) => "share-does-once",
+            (false, _, true) => "share-does-ask",
+            (false, ..) => "share-does-no",
         }
     }
     /// Why a terminal can't be shared, in the person's language where the core's words for it are known.
@@ -419,7 +438,11 @@ impl Ui {
         }
         let id = match why {
             "that session is gone" => "share-no-gone",
-            "sharing terminals with AI programs is turned off" => "share-no-off",
+            // The person's own switch, or their organisation's: each is said as whose it is.
+            "sharing terminals with AI programs is turned off" => {
+                let managed = self.core.gate_ready().is_some_and(|g| g.permissions().sharing_forbidden());
+                if managed { "share-no-managed" } else { "share-no-off" }
+            }
             "its host isn't saved any more" => "share-no-host",
             "your rules don't let this program type on this host" => "share-no-rules",
             "it only shows, nothing can be typed there" => "share-no-read-only",

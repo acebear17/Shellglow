@@ -114,7 +114,10 @@ component Pane inherits Rectangle {
         height: view.height;
         accessible-role: text-input;
         accessible-label: @tr("Terminal {}", root.data.title);
-        accessible-description: root.data.assist-text;
+        // Whose it is, for who can't see the strip: an AI program types here, or it shows what one runs.
+        accessible-description: !root.data.ai.on ? root.data.assist-text
+            : (root.data.ai.view ? Words.say("ai-view-tab-plain", root.data.ai.program, "") : Words.say("ai-held-tab-plain", root.data.ai.program, ""))
+                + (root.data.assist-text != "" ? " " + root.data.assist-text : "");
         key-pressed(e) => {
             if (Api.key(root.data.id, e.text, e.modifiers.control, e.modifiers.alt, e.modifiers.shift, e.modifiers.meta)) { return accept; }
             reject
@@ -208,8 +211,10 @@ component Pane inherits Rectangle {
         }
     }
     // Someone typed here while an AI program has the terminal, or into a view: said for a moment, with the way
-    // to get the terminal back. What was typed went nowhere.
-    if data.ai.on && data.ai.kept : Rectangle {
+    // to get the terminal back. What was typed went nowhere. There for as long as the terminal is held, shown or
+    // not, so a screen reader says it the moment someone types.
+    if data.ai.on : Rectangle {
+        visible: root.data.ai.kept;
         x: (root.width - self.width) / 2;
         y: root.height - root.foot - self.height - 10px;
         width: min(root.width - 24px, kept.preferred-width);
@@ -224,7 +229,7 @@ component Pane inherits Rectangle {
             padding-left: Theme.s3;
             spacing: Theme.s3;
             VerticalLayout { alignment: center; Icon { source: root.data.ai.view ? Icons.eye : Icons.ai; tone: Theme.accent; size: 15px * Theme.scale; accessible-role: none; } }
-            Label { text: root.data.ai.kept-text; }
+            Label { text: root.data.ai.kept ? root.data.ai.kept-text : ""; accessible-live-region: polite; }
             if !root.data.ai.view : VerticalLayout { alignment: center; Button { height: 26px * Theme.scale; text: Words.say("take-over", "", ""); name: Words.say("ai-take-over-this", "", ""); clicked => { Api.ai-do(root.data.id, "take-over"); } } }
         }
     }

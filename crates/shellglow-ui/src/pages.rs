@@ -2787,6 +2787,10 @@ impl Ui {
             self.ai_toggle(text == "true");
             return self.refresh_settings();
         }
+        // A profile is chosen as its cards choose it, whatever line asks: the highest one only after its question.
+        if key == crate::autonomy::AUTONOMY {
+            return self.ai_pick_profile(text);
+        }
         if self.assist_setting(key, text) {
             return;
         }
@@ -2794,6 +2798,10 @@ impl Ui {
         if key == crate::assist::QUICK && text == "true" && !self.core.settings.bool(key) {
             return self.assist_offer_quick();
         }
+        self.store_setting(key, text);
+    }
+    /// Write a setting from the text a line of the page gave for it.
+    pub(crate) fn store_setting(&self, key: &str, text: &str) {
         let Some(s) = Schema::embedded().setting(key) else { return };
         let text = text.trim();
         let never = NEVER_TIMERS.contains(&key)
@@ -2879,7 +2887,7 @@ impl Ui {
             self.documents_follow_settings();
         }
         // The strip of a terminal a program holds says the profile and the limits that count now.
-        if key.starts_with("ai_access.") || key.starts_with("ai_terminals.") {
+        if key.starts_with("ai_access.") || key.starts_with("ai_terminals.") || key == "ui.language" {
             self.refresh_held();
         }
         self.refresh_settings();

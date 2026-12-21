@@ -59,6 +59,8 @@ export global AiWords {
         if (id == "ai-may-ask") { return @tr("Asked every time"); }
         if (id == "ai-may-refused") { return @tr("Not shared, or refused"); }
         if (id == "ai-may-limits") { return @tr("Limits"); }
+        if (id == "ai-may-narrow") { return @tr("On single hosts, in single groups or for single programs"); }
+        if (id == "ai-may-narrow-count") { return @tr("{n} rule of yours counts there instead, and can allow more." | "{n} rules of yours count there instead, and can allow more." % a.to-float()); }
         if (id == "ai-tier-read") { return @tr("looking at hosts, terminals and files"); }
         if (id == "ai-tier-act") { return @tr("commands, typing, sessions and forwards"); }
         if (id == "ai-tier-transfer") { return @tr("writing, sending, fetching and deleting files"); }
@@ -67,6 +69,7 @@ export global AiWords {
         if (id == "ai-raise-named") { return @tr("Raise the profile of {} for a while…", a); }
         if (id == "ai-end-raised-named") { return @tr("End the raised profile of {} now", a); }
         if (id == "ai-raise-not-allowed") { return @tr("Your organisation doesn't allow raising a profile."); }
+        if (id == "ai-raise-no-profile") { return @tr("Choose a profile first. Until then there is none to raise."); }
         if (id == "ai-raise-no-host") { return @tr("A profile is raised on a saved host. Save one on the Hosts page first."); }
         if (id == "ai-raise-unchosen") { return @tr("No profile is chosen, so there is nothing to raise. Settings › AI access has the profiles."); }
         if (id == "ai-raise-top") { return @tr("{} already works under {} here. Nothing higher is allowed.", a, b); }
@@ -105,6 +108,7 @@ export global AiWords {
         if (id == "audit-raise-gone") { return @tr("The raised profile of {} ended: the program was disconnected", a); }
         if (id == "audit-asks-where") { return @tr("Forgot where {} works", a); }
         if (id == "audit-gone") { return @tr("{} is not connected any more", a); }
+        if (id == "audit-disconnected") { return @tr("Disconnected {}", a); }
         if (id == "audit-time-over") { return @tr("AI access has been on for as long as it may"); }
         if (id == "audit-taken-more") { return @tr("Terminals taken back: {}.", a); }
         if (id == "audit-kept-background") { return @tr("Kept for {}: runs in the background", a); }

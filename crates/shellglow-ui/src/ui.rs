@@ -302,6 +302,11 @@ pub struct Ui {
     pub ai_door: Cell<bool>,
     /// The gate is being built beside the window's thread, for a page that shows AI access.
     pub ai_warming: Cell<bool>,
+    /// What the strip of each terminal a program holds says, for as long as nothing it says changed: worked
+    /// out when who holds it, how that program is doing or a setting changes, not for every frame drawn.
+    pub ai_bars: RefCell<
+        std::collections::HashMap<shellglow_core::model::Id, (shellglow_core::live::Held, crate::AiBarData)>,
+    >,
     /// Where AI programs connect. Dropped at the end, so nothing is left that points to it.
     pub ai_endpoint: RefCell<Option<shellglow_mcp::Endpoint>>,
     pub web: RefCell<Option<Web>>,
@@ -512,6 +517,7 @@ impl Ui {
             beats: Cell::new(0),
             ai_door: Cell::new(false),
             ai_warming: Cell::new(false),
+            ai_bars: RefCell::default(),
             ai_endpoint: RefCell::new(None),
             web: RefCell::new(None),
             focused_win: Cell::new(Some(0)),

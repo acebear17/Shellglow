@@ -10,14 +10,15 @@ use crate::ui::{Ui, model, strings};
 use crate::{AiCard, AiNowRow, PlainRow, RaiseData, SettingRow};
 use shellglow_core::Error;
 use shellglow_core::access::{
-    AuditEntry, Autonomy, Gate, Handling, Limits, PermissionSet, Preview, Source, Tier, Tool, Why,
+    AuditEntry, Autonomy, Gate, Handling, Limits, Mode, PermissionSet, Preview, Scope, Source, Tier, Tool,
+    Why,
 };
 use shellglow_core::live::HeldAs;
 use shellglow_core::model::Id;
 use slint::Model;
 use std::rc::Rc;
 
-const AUTONOMY: &str = "ai_access.autonomy";
+pub(crate) const AUTONOMY: &str = "ai_access.autonomy";
 const HANDLING: &str = "ai_terminals.handling";
 /// The page of Settings all of this is on, which is also what the settings' list calls their group.
 pub const PAGE: &str = "AI access";
@@ -140,8 +141,10 @@ impl Ui {
     pub(crate) fn ai_setting_rows(&self) -> Vec<SettingRow> {
         let all: Vec<&'static shellglow_policy::Setting> = self.visible_settings(Some(PAGE)).collect();
         if self.gate_ready().is_none() {
-            // The settings as they are, for the moment it takes: the page is drawn again with the gate.
-            return all.iter().map(|s| self.setting_row(s)).collect();
+            // The settings as they are, for the moment it takes: the page is drawn again with the gate. The
+            // two that are chosen from cards come with it: what a card says and asks first needs the rules.
+            let plain = |s: &&&'static shellglow_policy::Setting| s.key != AUTONOMY && s.key != HANDLING;
+            return all.iter().filter(plain).map(|s| self.setting_row(s)).collect();
         }
         let of = |p: Part| -> Vec<SettingRow> {
             all.iter().filter(|s| part(&s.key) == p).map(|s| self.setting_row(s)).collect()
@@ -194,14 +197,16 @@ impl Ui {
     }
     /// The three profiles as cards. One above what the organisation allows can't be chosen, and says so; one
     /// the organisation fixed leaves the others unavailable the same way. While no profile was ever chosen,
-    /// none is the current one.
-    fn profile_cards(&self, rules: Option<&PermissionSet>) -> Vec<AiCard> {
+    /// none is the current one. The current one is the one that counts: where the person's own choice is above
+    /// what the organisation allows, that is the highest one allowed.
+    pub(crate) fn profile_cards(&self, rules: Option<&PermissionSet>) -> Vec<AiCard> {
         let fixed = self.core.settings.get(AUTONOMY).locked;
         let chosen = match rules {
             Some(p) => p.autonomy,
             None => Autonomy::from_id(&self.core.settings.text(AUTONOMY)),
         };
         let cap = rules.and_then(PermissionSet::max_autonomy);
+        let counts = chosen.map(|c| cap.map_or(c, |most| c.min(most)));
         let managed = self.say("managed", "", "");
         Autonomy::ALL
             .into_iter()
@@ -225,7 +230,7 @@ impl Ui {
                     note: self.say(note, "", "").into(),
                     icon: icon.into(),
                     tone,
-                    current: chosen == Some(level),
+                    current: counts == Some(level),
                     off: above || held,
                     why: why.into(),
                     tag: "".into(),
@@ -247,7 +252,14 @@ impl Ui {
             notes.push(self.say("ai-as-before", "", ""));
         }
         let counts = preview.map(|p| (&p.effective.source, p.effective.level));
-        let lower = rules.map_or(0, |p| p.grants.iter().filter(|g| g.autonomy.is_some()).count());
+        // Only the rules that hold a program under what counts everywhere: one at or above it changes nothing.
+        let lower = rules.map_or(0, |p| {
+            let everywhere = p.autonomy.map(|c| p.max_autonomy().map_or(c, |most| c.min(most)));
+            let under = |g: &&shellglow_core::access::Grant| {
+                g.autonomy.is_some_and(|a| everywhere.is_none_or(|e| a < e))
+            };
+            p.grants.iter().filter(under).count()
+        });
         match counts {
             Some((Source::Rule(_), Some(level))) if Some(level) != chosen => {
                 notes.push(self.say("ai-held-by-rule", &self.level_words(Some(level)), ""));
@@ -504,13 +516,16 @@ impl Ui {
     /// A profile's card was pressed. Fully autonomous is asked about first, with what it would let through.
     pub fn ai_pick_profile(&self, id: &str) {
         let Some(level) = Autonomy::from_id(id) else { return };
-        let rules = self.core.gate().ok().map(|g| g.permissions());
-        let card = self.profile_cards(rules.as_ref()).into_iter().find(|c| c.id == id);
-        if card.is_none_or(|c| c.off || c.current) {
+        // Chosen with the rules there to say what it means: until they are, the page has no cards to press.
+        let Some(gate) = self.gate_ready() else { return };
+        let rules = gate.permissions();
+        let card = self.profile_cards(Some(&rules)).into_iter().find(|c| c.id == id);
+        // The one already chosen is not written again, also while a lower one counts in its place.
+        if card.is_none_or(|c| c.off) || rules.autonomy == Some(level) {
             return;
         }
         if level != Autonomy::Full {
-            return self.set_setting(AUTONOMY, id);
+            return self.store_setting(AUTONOMY, id);
         }
         match self.core.ai_preview_under(Autonomy::Full, None, None) {
             Ok(p) => {
@@ -519,6 +534,19 @@ impl Ui {
                     .into_iter()
                     .map(|(head, what, icon)| line(head, what, icon))
                     .collect();
+                // The lines above are for every program on every host. A rule for one host, group or program
+                // counts in their place where it applies, and can allow more there: said, with how many.
+                let now = self.core.now();
+                let narrow = |g: &&shellglow_core::access::Grant| {
+                    (g.scope != Scope::All || !g.programs.is_empty())
+                        && g.mode != Mode::Off
+                        && g.expires_at.is_none_or(|t| t > now)
+                };
+                let narrower = rules.grants.iter().filter(narrow).count();
+                if narrower > 0 {
+                    let count = self.say("ai-may-narrow-count", &narrower.to_string(), "");
+                    lines.push(line(self.say("ai-may-narrow", "", ""), count, "server"));
+                }
                 let limits = self.limits_words(&p.limits);
                 let limits = if limits.is_empty() { self.say("ai-limits-none", "", "") } else { limits };
                 lines.push(line(self.say("ai-may-limits", "", ""), limits, "pause"));
@@ -541,7 +569,7 @@ impl Ui {
         let rules = self.core.gate().ok().map(|g| g.permissions());
         let full = Autonomy::Full.id();
         if self.profile_cards(rules.as_ref()).iter().any(|c| c.id == full && !c.off) {
-            self.set_setting(AUTONOMY, full);
+            self.store_setting(AUTONOMY, full);
         }
     }
     /// A card of where AI programs work was pressed.
@@ -551,7 +579,7 @@ impl Ui {
         if cards.into_iter().find(|c| c.id == id).is_none_or(|c| c.off || c.current) {
             return;
         }
-        self.set_setting(HANDLING, id);
+        self.store_setting(HANDLING, id);
     }
     /// A setting is about to be shown by its name: the part of the page that holds it is opened.
     pub(crate) fn ai_reveal(&self, key: &str) {
@@ -603,7 +631,11 @@ impl Ui {
         }
         let Ok(gate) = self.core.gate() else { return RaiseOffer::Nothing };
         let rules = gate.permissions();
-        if rules.elevation_minutes().is_none() || gate.closed_for(t.held.program.as_deref()).is_some() {
+        // Where no profile was chosen there is none to raise.
+        if rules.autonomy.is_none()
+            || rules.elevation_minutes().is_none()
+            || gate.closed_for(t.held.program.as_deref()).is_some()
+        {
             return RaiseOffer::Nothing;
         }
         let top = rules.max_autonomy().unwrap_or(Autonomy::Full);
@@ -615,8 +647,12 @@ impl Ui {
     /// Whether raising a profile is offered on the AI access page: 0 not at all (the organisation doesn't allow
     /// it), 1 yes, 2 not right now, with why.
     fn raise_state(&self, gate: &Gate) -> (i32, String) {
-        if gate.permissions().elevation_minutes().is_none() {
+        let rules = gate.permissions();
+        if rules.elevation_minutes().is_none() {
             return (0, String::new());
+        }
+        if rules.autonomy.is_none() {
+            return (2, self.say("ai-raise-no-profile", "", ""));
         }
         if let Some(why) = gate.closed() {
             return (2, self.explain(&Error::Denied(why.into())));
@@ -1104,6 +1140,7 @@ impl Ui {
         {
             let said = match why {
                 "the program is not connected any more" => self.say("audit-gone", &who, ""),
+                "the program was disconnected" => self.say("audit-disconnected", &who, ""),
                 "AI access has been on for as long as it may" => self.say("audit-time-over", "", ""),
                 _ => return None,
             };
@@ -1172,7 +1209,8 @@ impl Ui {
                 "every change is asked about" => "audit-asks-each",
                 "a change is asked about once in each session" => "audit-asks-once",
                 "always allowed" => "audit-always",
-                _ => return said.to_string(),
+                // Whatever else the core gives as a reason, in the words it is translated with.
+                _ => return shellglow_core::words::say(said),
             };
             self.say(id, "", "")
         };

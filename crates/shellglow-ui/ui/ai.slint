@@ -285,7 +285,7 @@ export component FullQuestion inherits Dialog {
     Label { text: Words.say("ai-profile-full", "", ""); wrap: word-wrap; }
     Label { text: @tr("For every AI program on every host, as your rules stand:"); color: Theme.soft; wrap: word-wrap; }
     Outline { lines: Api.ai-full-lines; }
-    Label { text: @tr("Every call is still checked against your rules, and a rule for a host or a program can hold it lower. “Stop everything now” on the AI access page stops all of it."); color: Theme.soft; wrap: word-wrap; }
+    Label { text: @tr("Every call is still checked against your rules. A rule for a single host, group or program counts in place of these where it applies: it can allow more there, or hold a program lower. “Stop everything now” on the AI access page stops all of it."); color: Theme.soft; wrap: word-wrap; }
     HorizontalLayout {
         alignment: end;
         spacing: Theme.s2;

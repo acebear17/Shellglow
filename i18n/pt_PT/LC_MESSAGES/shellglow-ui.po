@@ -12013,6 +12013,16 @@ msgid "Limits"
 msgstr "Limites"
 
 msgctxt "AiWords"
+msgid "On single hosts, in single groups or for single programs"
+msgstr "Em servidores, grupos ou programas específicos"
+
+msgctxt "AiWords"
+msgid "{n} rule of yours counts there instead, and can allow more."
+msgid_plural "{n} rules of yours count there instead, and can allow more."
+msgstr[0] "{n} regra sua conta aí em vez disto, e pode permitir mais."
+msgstr[1] "{n} regras suas contam aí em vez disto, e podem permitir mais."
+
+msgctxt "AiWords"
 msgid "Permissions"
 msgstr "Permissões"
 
@@ -12241,6 +12251,10 @@ msgid "A profile is raised on a saved host. Save one on the Hosts page first."
 msgstr "Um perfil é elevado num servidor guardado. Guarde primeiro um na página Servidores."
 
 msgctxt "AiWords"
+msgid "Choose a profile first. Until then there is none to raise."
+msgstr "Escolha primeiro um perfil. Até lá não há nenhum para elevar."
+
+msgctxt "AiWords"
 msgid "No profile is chosen, so there is nothing to raise. Settings › AI access has the profiles."
 msgstr "Não há nenhum perfil escolhido, por isso não há nada para elevar. Os perfis estão em Definições › Acesso de IA."
 
@@ -12389,6 +12403,10 @@ msgid "{} is not connected any more"
 msgstr "{} já não está ligado"
 
 msgctxt "AiWords"
+msgid "Disconnected {}"
+msgstr "{} desligado"
+
+msgctxt "AiWords"
 msgid "AI access has been on for as long as it may"
 msgstr "O acesso de IA esteve ligado durante o tempo máximo permitido"
 
@@ -12525,8 +12543,8 @@ msgid "For every AI program on every host, as your rules stand:"
 msgstr "Para qualquer programa de IA em qualquer servidor, com as suas regras como estão:"
 
 msgctxt "FullQuestion"
-msgid "Every call is still checked against your rules, and a rule for a host or a program can hold it lower. “Stop everything now” on the AI access page stops all of it."
-msgstr "Cada pedido continua a ser verificado pelas suas regras, e uma regra para um servidor ou um programa pode manter o perfil mais baixo. “Parar tudo já”, na página Acesso de IA, interrompe tudo."
+msgid "Every call is still checked against your rules. A rule for a single host, group or program counts in place of these where it applies: it can allow more there, or hold a program lower. “Stop everything now” on the AI access page stops all of it."
+msgstr "Cada pedido continua a ser verificado pelas suas regras. Uma regra para um só servidor, grupo ou programa conta no lugar destas onde se aplica: pode permitir mais aí, ou manter um programa mais baixo. “Parar tudo já”, na página Acesso de IA, interrompe tudo."
 
 msgctxt "FullQuestion"
 msgid "Cancel"
@@ -12717,6 +12735,10 @@ msgid "It reads what is on the screen and what scrolled by. You are asked first.
 msgstr "Lê o que está no ecrã e o que já passou. É-lhe perguntado primeiro."
 
 msgctxt "Words"
+msgid "It reads what is on the screen and what scrolled by. You are asked the first time in each session."
+msgstr "Lê o que está no ecrã e o que já passou. É-lhe perguntado da primeira vez em cada sessão."
+
+msgctxt "Words"
 msgid "Your rules don't let it read this terminal."
 msgstr "As suas regras não o deixam ler este terminal."
 
@@ -12727,6 +12749,10 @@ msgstr "Escreve aqui sem lhe perguntar de cada vez."
 msgctxt "Words"
 msgid "It types here. You are asked before it does."
 msgstr "Escreve aqui. É-lhe perguntado antes."
+
+msgctxt "Words"
+msgid "It types here. You are asked the first time in each session."
+msgstr "Escreve aqui. É-lhe perguntado da primeira vez em cada sessão."
 
 msgctxt "Words"
 msgid "Your rules don't let it type here."
@@ -12743,6 +12769,10 @@ msgstr "Este terminal está fechado."
 msgctxt "Words"
 msgid "Sharing terminals with AI programs is turned off. Settings › AI access has the switch."
 msgstr "A partilha de terminais com programas de IA está desligada. O interruptor está em Definições › Acesso de IA."
+
+msgctxt "Words"
+msgid "Your organisation doesn't allow sharing terminals with AI programs."
+msgstr "A sua organização não permite partilhar terminais com programas de IA."
 
 msgctxt "Words"
 msgid "Its host isn't saved any more."
@@ -13023,6 +13053,14 @@ msgstr "esse terminal ainda está a ligar-se; tente de novo daqui a um momento"
 msgctxt "PlainWords"
 msgid "this program shows commands on as many hosts at once as it may; try again when one has ended"
 msgstr "este programa mostra comandos em tantos servidores de cada vez quantos pode; tente de novo quando um terminar"
+
+msgctxt "PlainWords"
+msgid "another AI program has that terminal"
+msgstr "outro programa de IA tem esse terminal"
+
+msgctxt "PlainWords"
+msgid "that terminal is the person's again and hasn't been shared since"
+msgstr "esse terminal voltou a ser da pessoa e não foi partilhado desde então"
 
 msgctxt "SettingWords"
 msgid "How much AI programs do on their own"
