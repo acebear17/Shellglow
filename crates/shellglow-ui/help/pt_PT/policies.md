@@ -79,9 +79,9 @@ O Shellglow traz um modelo administrativo, **shellglow.admx** com o respetivo **
 
 #### Valores iniciais a partir do instalador
 
-O instalador para todos os utilizadores do computador aceita três propriedades, SHELLGLOW_UPDATES_CHECK, SHELLGLOW_AI_ACCESS e SHELLGLOW_LANGUAGE, e escreve-as como política recomendada para o computador: cada pessoa pode escolher outra coisa. O instalador para uma só pessoa ignora-as, porque uma conta normal não pode escrever políticas: defina-as antes pela Política de Grupo.
+Quando o instalador do Windows instala para todos os utilizadores do computador, aceita três propriedades, SHELLGLOW_UPDATES_CHECK, SHELLGLOW_AI_ACCESS e SHELLGLOW_LANGUAGE, e escreve-as como política recomendada para o computador: cada pessoa pode escolher outra coisa. Quando instala para uma só pessoa, ignora-as, porque uma conta normal não pode escrever políticas: defina-as antes pela Política de Grupo. Uma instalação silenciosa é só para uma pessoa, a não ser que a linha de comandos tenha ALLUSERS=1.
 
-@index: registo do Windows; ADMX; ADML; Política de Grupo; Intune; HKEY_LOCAL_MACHINE; propriedades do MSI
+@index: registo do Windows; ADMX; ADML; Política de Grupo; Intune; HKEY_LOCAL_MACHINE; propriedades do MSI; ALLUSERS
 
 ## No Linux e no macOS {#policies-linux}
 

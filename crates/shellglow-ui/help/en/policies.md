@@ -79,9 +79,9 @@ Shellglow comes with an administrative template, **shellglow.admx** with its Eng
 
 #### Defaults from the installer
 
-The installer for everyone on the computer accepts three properties, SHELLGLOW_UPDATES_CHECK, SHELLGLOW_AI_ACCESS and SHELLGLOW_LANGUAGE, and writes them as recommended policy for the computer: people can still choose otherwise. The installer for one person ignores them, because an ordinary account can't write policies: set them by Group Policy instead.
+When the Windows installer installs for everyone on the computer, it accepts three properties, SHELLGLOW_UPDATES_CHECK, SHELLGLOW_AI_ACCESS and SHELLGLOW_LANGUAGE, and writes them as recommended policy for the computer: people can still choose otherwise. Installing for one person, it ignores them, because an ordinary account can't write policies: set them by Group Policy instead. A silent install is for one person unless the command line has ALLUSERS=1.
 
-@index: Windows registry; ADMX; ADML; Group Policy; Intune; HKEY_LOCAL_MACHINE; MSI properties
+@index: Windows registry; ADMX; ADML; Group Policy; Intune; HKEY_LOCAL_MACHINE; MSI properties; ALLUSERS
 
 ## On Linux and macOS {#policies-linux}
 

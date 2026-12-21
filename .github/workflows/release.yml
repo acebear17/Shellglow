@@ -10,6 +10,10 @@ permissions:
 # The public half of the release key (ADR 0019), built into the app so it only installs signed updates.
 env:
   SHELLGLOW_RELEASE_KEY: ${{ vars.SHELLGLOW_RELEASE_KEY }}
+  # TRANSITIONAL (ADR 0034): 0.3.1's updater, in a copy installed for one person, only takes
+  # Shellglow-<version>-<arch>-user.msi. The one installer is published under that name too until the ADR's criteria
+  # are met; then this is "false".
+  OLD_NAMES: "true"
 jobs:
   # Nothing is built unless the tag is a release tag the project's rules allow (CONTRIBUTING.md "Releases"):
   # annotated, on main, SemVer, newer than every release already published, and naming the same version as
@@ -51,16 +55,18 @@ jobs:
     needs: versions
     uses: ./.github/workflows/packages.yml
     with: { version: "${{ needs.versions.outputs.version }}" }
-  # One list of every file's SHA-256, signed with the release key (ADR 0019). This runs in a trial run too, so a
-  # signing key that is missing, damaged or not the one the app trusts is found before any tag is pushed.
-  # The signing key is a secret of the "release" environment, so only a run a maintainer approves there can
-  # read it.
-  sign:
-    needs: packages
+  # The files of a release in one folder, not yet listed or signed: every package, the Group Policy templates as one
+  # file, every platform's bills of materials as one archive (ADR 0034), and the installers under 0.3.1's names while
+  # they are kept. Refused unless it holds exactly the files of a release. No secret here.
+  assemble:
+    needs: [versions, packages]
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    environment: release
+    timeout-minutes: 30
+    env:
+      VERSION: ${{ needs.versions.outputs.version }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { path: source, persist-credentials: false }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { path: dist, pattern: "windows-*", merge-multiple: true }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -71,6 +77,32 @@ jobs:
         with: { path: dist, name: winget }
       # The Group Policy templates travel as one file, so the release is a flat list of files.
       - run: cd dist && zip -r policy-templates.zip shellglow.admx en-US && rm -r shellglow.admx en-US
+      # Refused unless each crate's document is there once for each platform and is what it says. The loose files
+      # stay in the build's own artifacts.
+      - name: The bills of materials, in one archive
+        run: |
+          mkdir sbom
+          mv dist/*.cdx.json sbom/
+          python3 source/scripts/release/assets.py sbom --version "$VERSION" --input sbom --output "dist/Shellglow-$VERSION-SBOM.zip"
+      - name: The installers under 0.3.1's names
+        if: env.OLD_NAMES == 'true'
+        run: for arch in x64 arm64; do cp "dist/Shellglow-$VERSION-$arch.msi" "dist/Shellglow-$VERSION-$arch-user.msi"; done
+      - name: Exactly the files of a release
+        run: python3 source/scripts/release/assets.py check --version "$VERSION" --dir dist --stage unsigned ${{ env.OLD_NAMES == 'true' && '--transitional' || '' }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: unsigned, path: dist/*, if-no-files-found: error }
+  # One list of every file's SHA-256, signed with the release key (ADR 0019). This runs in a trial run too, so a
+  # signing key that is missing, damaged or not the one the app trusts is found before any tag is pushed.
+  # The signing key is a secret of the "release" environment, so only a run a maintainer approves there can
+  # read it. Only fixed commands run here.
+  sign:
+    needs: assemble
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: release
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { path: dist, name: unsigned }
       - run: cd dist && sha256sum -- * > SHA256SUMS
       - name: Sign the list
         env:
@@ -110,10 +142,29 @@ jobs:
           openssl pkeyutl -verify -pubin -keyform DER -inkey "$RUNNER_TEMP/public.der" -rawin -in dist/SHA256SUMS -sigfile "$RUNNER_TEMP/sig.bin"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: release, path: dist/* }
-  # The release the app's updater reads. Only for a release tag: a trial run stops after signing.
+  # What is published: the files of a release, each listed in SHA256SUMS with its SHA-256, and the signature unless
+  # a trial run had no key. No secret here.
+  complete:
+    needs: [versions, sign]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      VERSION: ${{ needs.versions.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { path: source, persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: release, path: dist }
+      - name: The release is complete
+        run: |
+          stage=signed
+          # Only a trial run may go without the signature; a release tag always needs it.
+          [ "$GITHUB_EVENT_NAME" = push ] || [ -f dist/SHA256SUMS.sig ] || stage=listed
+          python3 source/scripts/release/assets.py check --version "$VERSION" --dir dist --stage "$stage" ${{ env.OLD_NAMES == 'true' && '--transitional' || '' }}
+  # The release the app's updater reads. Only for a release tag: a trial run stops after the check above.
   publish:
     if: github.event_name == 'push'
-    needs: sign
+    needs: complete
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     environment: release

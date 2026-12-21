@@ -15,7 +15,8 @@ test_only=$'code=true\nperformance=false'
 full=$'code=true\nperformance=true'
 check "$skip" README.md .github/workflows/ci.yml
 check "$skip" scripts/quality/coverage.py .github/workflows/scheduled.yml docs/dev/ci.md
-check "$skip" .github/workflows/macos.yml
+check "$skip" .github/workflows/macos.yml .github/workflows/windows.yml
+check "$skip" scripts/release/assets.py
 check "$test_only" packaging/macos/bundle.sh
 check "$full" .cargo/config.toml
 check "$full" scripts/quality/coverage.py scripts/ci-performance-build.sh

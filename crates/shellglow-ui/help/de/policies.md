@@ -79,9 +79,9 @@ Shellglow wird mit einer administrativen Vorlage geliefert, **shellglow.admx** m
 
 #### Vorgaben aus dem Installationsprogramm
 
-Das Installationsprogramm für alle Benutzer des Computers akzeptiert drei Eigenschaften, SHELLGLOW_UPDATES_CHECK, SHELLGLOW_AI_ACCESS und SHELLGLOW_LANGUAGE, und schreibt sie als empfohlene Richtlinie für den Computer: Jeder kann weiterhin anders wählen. Das Installationsprogramm für eine Person ignoriert sie, weil ein gewöhnliches Konto keine Richtlinien schreiben kann: Legen Sie sie stattdessen per Gruppenrichtlinie fest.
+Wenn das Windows-Installationsprogramm für alle Benutzer des Computers installiert, akzeptiert es drei Eigenschaften, SHELLGLOW_UPDATES_CHECK, SHELLGLOW_AI_ACCESS und SHELLGLOW_LANGUAGE, und schreibt sie als empfohlene Richtlinie für den Computer: Jeder kann weiterhin anders wählen. Bei einer Installation für eine Person ignoriert es sie, weil ein gewöhnliches Konto keine Richtlinien schreiben kann: Legen Sie sie stattdessen per Gruppenrichtlinie fest. Eine stille Installation gilt nur für eine Person, es sei denn, die Befehlszeile enthält ALLUSERS=1.
 
-@index: Windows-Registrierung; Registry; ADMX; ADML; Gruppenrichtlinie; Group Policy; Intune; HKEY_LOCAL_MACHINE; MSI-Eigenschaften
+@index: Windows-Registrierung; Registry; ADMX; ADML; Gruppenrichtlinie; Group Policy; Intune; HKEY_LOCAL_MACHINE; MSI-Eigenschaften; ALLUSERS
 
 ## Unter Linux und macOS {#policies-linux}
 

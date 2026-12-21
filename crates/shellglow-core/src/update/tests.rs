@@ -397,7 +397,7 @@ fn how_this_copy_was_installed_decides_the_installer() {
             Install::Msi
         );
         assert_eq!(Install::find(Path::new(r"C:\Users\a\shellglow.exe"), &none, &pf), Install::Other);
-        // The per-user installer's folder (ADR 0004 M5).
+        // The folder of a copy installed for one person (ADR 0034).
         let both = |name: &str| match name {
             "ProgramFiles" => Some(r"C:\Program Files".into()),
             "LOCALAPPDATA" => Some(r"C:\Users\a\AppData\Local".into()),
@@ -471,6 +471,90 @@ fn how_this_copy_was_installed_decides_the_installer() {
 }
 
 #[test]
+fn the_windows_installer_keeps_the_scope_it_replaces() {
+    let words = |install| -> Vec<String> {
+        let (_, args) =
+            installer(install, Path::new(r"C:\d\Shellglow-0.4.0-x64.msi"), &|_: &Path| false).unwrap();
+        args.iter().map(|a| a.to_string_lossy().into_owned()).collect()
+    };
+    assert_eq!(
+        words(Install::MsiUser),
+        [
+            "/i",
+            r"C:\d\Shellglow-0.4.0-x64.msi",
+            "ALLUSERS=2",
+            "MSIINSTALLPERUSER=1",
+            "/passive",
+            "/norestart"
+        ]
+    );
+    assert_eq!(
+        words(Install::Msi),
+        ["/i", r"C:\d\Shellglow-0.4.0-x64.msi", "ALLUSERS=1", "/passive", "/norestart"]
+    );
+}
+
+/// The files a release publishes, as scripts/release/assets.py lists them (its tests check this file); with the
+/// installers under 0.3.1's names too.
+const RELEASE_FILES: &str = include_str!("../../../../tests/fixtures/release/files-0.4.0.txt");
+
+fn release_of(names: &[&str]) -> Vec<u8> {
+    let files: Vec<String> = names
+        .iter()
+        .map(|n| format!(r#"{{"name":"{n}","size":11,"browser_download_url":"https://github.com/someone/shellglow/releases/download/v0.4.0/{n}"}}"#))
+        .collect();
+    format!(
+        r#"{{"tag_name":"v0.4.0","body":"","draft":false,"prerelease":false,"assets":[{}]}}"#,
+        files.join(",")
+    )
+    .into_bytes()
+}
+
+/// What 0.3.1 takes from a release, word for word (its `Install::suffix` and the choice in `Updater::check`):
+/// the copies people have installed choose this way, whatever this version does.
+fn chosen_by_0_3_1(per_user: bool, arch: &str, names: &[&str], version: &str) -> Option<String> {
+    let end = match (per_user, arch) {
+        (false, "x86_64") => "-x64.msi",
+        (false, "aarch64") => "-arm64.msi",
+        (true, "x86_64") => "-x64-user.msi",
+        (true, "aarch64") => "-arm64-user.msi",
+        _ => return None,
+    };
+    names
+        .iter()
+        .find(|n| safe_name(n) && n.to_ascii_lowercase().ends_with(end) && n.contains(version))
+        .map(|n| (*n).to_string())
+}
+
+#[test]
+fn each_windows_copy_finds_its_installer_in_a_release() {
+    let with_old_names: Vec<&str> = RELEASE_FILES.lines().collect();
+    let without: Vec<&str> = with_old_names.iter().copied().filter(|n| !n.ends_with("-user.msi")).collect();
+    assert_eq!(with_old_names.len(), without.len() + 2);
+    for (arch, name) in [("x86_64", "x64"), ("aarch64", "arm64")] {
+        let unified = format!("Shellglow-0.4.0-{name}.msi");
+        // This version, for one person or for everyone: the one installer, with or without the old names.
+        for names in [&with_old_names, &without] {
+            for install in [Install::MsiUser, Install::Msi] {
+                let (u, _) =
+                    updater(Fake::default().answer(LATEST, 200, &release_of(names)), install, arch, None);
+                let offer = runtime().block_on(u.check()).unwrap().unwrap();
+                assert_eq!(offer.file.map(|f| f.name), Some(unified.clone()), "{install:?} {arch}");
+            }
+        }
+        // 0.3.1 for one person: the copy under its old name, which is the same installer, while a release has
+        // one; nothing once it doesn't (ADR 0034).
+        assert_eq!(
+            chosen_by_0_3_1(true, arch, &with_old_names, "0.4.0"),
+            Some(format!("Shellglow-0.4.0-{name}-user.msi"))
+        );
+        assert_eq!(chosen_by_0_3_1(true, arch, &without, "0.4.0"), None);
+        // 0.3.1 for everyone is updated by whoever looks after the computer, but would take the one installer.
+        assert_eq!(chosen_by_0_3_1(false, arch, &without, "0.4.0"), Some(unified));
+    }
+}
+
+#[test]
 fn what_the_windows_installer_answered_is_told() {
     assert_eq!(installer_said(0), None);
     assert_eq!(installer_said(1602), None, "the person said no");
@@ -483,6 +567,9 @@ fn what_the_windows_installer_answered_is_told() {
 #[test]
 fn finishing_runs_only_a_windows_installer() {
     assert!(finish_update(Path::new("/tmp/x.deb"), Path::new("/usr/bin/true"), &[]).is_err());
+    // An installer for a copy it didn't put in place (portable, or one of the system's packages) is never run.
+    let elsewhere = std::env::temp_dir().join("shellglow-not-installed").join("shellglow.exe");
+    assert!(matches!(finish_update(Path::new("x.msi"), &elsewhere, &[]), Err(Error::Denied(_))));
 }
 
 #[test]
