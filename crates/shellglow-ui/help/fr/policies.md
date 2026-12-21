@@ -80,6 +80,8 @@ Chaque fichier contient un objet JSON dont les noms sont les clés des paramètr
 
 Ces dossiers ne doivent être modifiables que par les administrateurs, pour que les utilisateurs ne puissent pas changer leurs propres stratégies gérées. Les dossiers et les fichiers doivent appartenir à root, et ni leur groupe ni les autres utilisateurs ne doivent pouvoir y écrire. Shellglow signale tout le reste et ne l'utilise pas.
 
+Le Flatpak lit les mêmes dossiers, sur l'ordinateur où il s'exécute. Une personne peut retirer cet accès à son propre Flatpak avec **flatpak override** : Shellglow signale alors les stratégies comme illisibles, mais ne peut pas les appliquer. Là où les stratégies doivent s'imposer, installez plutôt le `.deb` ou le `.rpm`.
+
 @index: stratégies Linux; stratégies macOS; JSON; /etc/shellglow/policies; dossier managed; dossier recommended
 
 ## Voir les stratégies en vigueur {#policies-see}

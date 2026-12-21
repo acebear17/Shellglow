@@ -29,7 +29,7 @@ What Shellglow doesn't do yet, what it offers in the meantime, and what each ite
 | **Keeper** | — | A small Rust client on `ring`, with its configuration kept in the vault and set up by pasting a one-time token. Keeper's Secrets Manager is for Business accounts set up by an administrator |
 | **LastPass** | — | A LastPass API that can read a vault. Today's public API only manages users |
 | **What only the system's `ssh` can do, in Shellglow's own engine** | Kerberos (GSSAPI), smart cards (PKCS#11), hardware security keys, `BindAddress`, `BindInterface` and `Tunnel` are kept from an OpenSSH config, not applied. Hardware keys held by an SSH agent work | Each added to the native engine, the long-term way chosen in ADR 0046: platform code in `shellglow-osbind` (SSPI and GSSAPI, PKCS#11, FIDO2, tun devices), support in the SSH library, and an ADR for each new dependency |
-| **Flatpak** | `.deb`, `.rpm` and an Arch PKGBUILD | A Flatpak manifest, and policy files reachable from the sandbox |
+| **Flathub** | A Flatpak bundle in each release, made from the `.deb`'s programs (ADR 0017 item 6) | The manifest building from source, with every crate's source listed, and Flathub's review |
 | **Policy templates in more languages** | ADML is en-US only, the only language Intune accepts for custom import | Translations of the policy text |
 
 ## Not built, with what to use instead

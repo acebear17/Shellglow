@@ -140,8 +140,8 @@ when someone chooses everyone. Copies already installed must keep their way forw
 21. **The release is checked as a whole**, before and after signing (`assets.py check`, in the `assemble` and
     `complete` jobs; `publish` waits for `complete`). It must hold exactly the files of a release, with no loose bill
     of materials. The copies under 0.3.1's name must be the installers themselves. `SHA256SUMS` must list every other
-    file with its SHA-256. A release then has 18 files of its own, 20 while item 19's copies last: two installers, two
-    portable zips, two AppImages, two `.deb`, two `.rpm`, the Arch recipe, two disk images, the policy templates, the
+    file with its SHA-256. A release then has 20 files of its own, 22 while item 19's copies last: two installers, two
+    portable zips, two AppImages, two `.deb`, two `.rpm`, two Flatpaks ([ADR 0017](0017-linux-x11-first-and-desktop-integration.md) item 6), the Arch recipe, two disk images, the policy templates, the
     winget manifests, the bills of materials, `SHA256SUMS` and its signature.
 22. **winget** lists each architecture's installer twice, once per scope, with the properties that choose it, and
     both UpgradeCodes, so winget recognises a copy installed by either old package.

@@ -116,8 +116,11 @@ Download from the [latest release][releases]. `x64` and `x86_64` are Intel/AMD. 
 | Debian, Ubuntu | the `.deb` | `sudo apt install ./<file>.deb` |
 | Fedora, RHEL | the `.rpm` | `sudo dnf install ./<file>.rpm` |
 | Arch and others | `Shellglow-<version>-<arch>.AppImage` | `chmod +x <file>`, then run it |
+| Any distribution with Flatpak | `Shellglow-<version>-<arch>.flatpak` | `flatpak install --user <file>` |
 | macOS 13 or later, Apple silicon | `Shellglow-<version>-macos-arm64.dmg` | Drag **Shellglow** onto **Applications** |
 | macOS 13 or later, Intel | `Shellglow-<version>-macos-x86_64.dmg` | Drag **Shellglow** onto **Applications** |
+
+The Flatpak's local terminals open your computer's own shell, outside the sandbox. Installing it fetches the Freedesktop runtime from Flathub.
 
 The Windows installer is unsigned, so SmartScreen may warn you. Verify the download before running the installer.
 

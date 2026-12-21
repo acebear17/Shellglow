@@ -30,10 +30,14 @@
 //!   that move never began.
 //! - [`ContainedProgram`] on Windows and [`contained_start`] on Linux: the process a script runs in, shut in by
 //!   the system (ADR 0056).
+//! - [`host`]: in a Flatpak, the computer outside it: its programs, started and found there, and its system
+//!   files (ADR 0017 items 7 to 11). No `unsafe` in it; it is here because every crate that starts a program
+//!   needs it.
 #![deny(unsafe_op_in_unsafe_fn, clippy::undocumented_unsafe_blocks)]
 
 mod binding;
 mod files;
+pub mod host;
 #[cfg(not(windows))]
 mod linux;
 #[cfg(target_os = "linux")]

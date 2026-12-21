@@ -13,6 +13,10 @@ const START_TIME: Duration = Duration::from_secs(40);
 
 /// cloudflared, when this computer has it.
 pub fn cloudflared() -> Option<PathBuf> {
+    // In a Flatpak, the computer's (ADR 0017, item 7).
+    if shellglow_osbind::host::sandboxed() {
+        return shellglow_osbind::host::find(&["cloudflared"], &[]).into_iter().next().flatten();
+    }
     let name = if cfg!(windows) { "cloudflared.exe" } else { "cloudflared" };
     let path = std::env::var_os("PATH")?;
     let on_path = std::env::split_paths(&path).filter(|d| d.is_absolute()).map(|d| d.join(name));
@@ -45,9 +49,12 @@ fn origin_in(line: &str) -> Option<String> {
 
 /// Start a quick tunnel to `port` on this computer.
 pub async fn open(program: &Path, port: u16) -> Result<Tunnel> {
-    let mut c = tokio::process::Command::new(program);
-    c.args(["tunnel", "--no-autoupdate", "--url", &format!("http://127.0.0.1:{port}")])
-        .stdin(std::process::Stdio::null())
+    let mut plain = std::process::Command::new(program);
+    plain.args(["tunnel", "--no-autoupdate", "--url", &format!("http://127.0.0.1:{port}")]);
+    // In a Flatpak, started on the computer, which shares the sandbox's network (ADR 0017, item 7).
+    let plain = shellglow_osbind::host::outside_of(&plain)?.unwrap_or(plain);
+    let mut c = tokio::process::Command::from(plain);
+    c.stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::piped())
         .kill_on_drop(true);

@@ -67,8 +67,12 @@ impl Default for SystemRunner {
 impl CommandRunner for SystemRunner {
     fn run<'a>(&'a self, program: &'a str, args: &'a [&'a str]) -> BoxFuture<'a, Result<String>> {
         Box::pin(async move {
-            let mut command = tokio::process::Command::new(program);
-            command.args(args).stdin(std::process::Stdio::null()).kill_on_drop(true);
+            let mut plain = std::process::Command::new(program);
+            plain.args(args);
+            // In a Flatpak, the computer's program, started outside it (ADR 0017, item 7).
+            let plain = shellglow_osbind::host::outside_of(&plain)?.unwrap_or(plain);
+            let mut command = tokio::process::Command::from(plain);
+            command.stdin(std::process::Stdio::null()).kill_on_drop(true);
             #[cfg(windows)]
             command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
             let output = tokio::time::timeout(self.timeout, command.output())

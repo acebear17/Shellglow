@@ -142,10 +142,21 @@ pub fn shell_command(line: &str) -> tokio::process::Command {
     };
     #[cfg(not(windows))]
     let mut c = {
-        // By its full path, like every other shell started here: not whichever `sh` PATH finds first.
-        let mut c = tokio::process::Command::new("/bin/sh");
-        c.args(["-c", line]);
-        c
+        // By its full path, like every other shell started here: not whichever `sh` PATH finds first. In a
+        // Flatpak, the computer's, outside it, where the line's programs are (ADR 0017, item 7).
+        let args = [std::ffi::OsString::from("-c"), line.into()];
+        match shellglow_osbind::host::program_and_args("/bin/sh".as_ref(), &args, &[], None) {
+            Ok((program, args)) => {
+                let mut c = tokio::process::Command::new(program);
+                c.args(args);
+                c
+            }
+            Err(_) => {
+                let mut c = tokio::process::Command::new("/bin/sh");
+                c.args(["-c", line]);
+                c
+            }
+        }
     };
     c.kill_on_drop(true);
     #[cfg(windows)]

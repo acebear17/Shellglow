@@ -58,6 +58,9 @@ pub enum Install {
     /// The Mac app, from its disk image (ADR 0067). The disk image is offered for download, and the person drags
     /// the new app over this one: nothing here replaces it.
     Mac,
+    /// A Flatpak bundle (ADR 0017 item 6). The next bundle is offered for download, which the person installs the
+    /// way they installed this one: nothing here replaces it.
+    Flatpak,
     /// Another way (a package manager Shellglow doesn't drive, or a copy that was built or unpacked by hand):
     /// the person updates it the same way.
     Other,
@@ -99,6 +102,10 @@ impl Install {
         if cfg!(target_os = "macos") {
             return Self::Mac;
         }
+        // Flatpak puts the app's programs under /app, and its own description of the sandbox at the top.
+        if exe.starts_with("/app") && exists(Path::new("/.flatpak-info")) {
+            return Self::Flatpak;
+        }
         if exe != Path::new("/usr/bin/shellglow") {
             return Self::Other;
         }
@@ -128,6 +135,7 @@ impl Install {
             // Apple's names for the two kinds of Mac (packaging/macos/dmg.sh).
             (Self::Mac, "aarch64") => Some("-macos-arm64.dmg".into()),
             (Self::Mac, "x86_64") => Some("-macos-x86_64.dmg".into()),
+            (Self::Flatpak, "x86_64" | "aarch64") => Some(format!("-{arch}.flatpak")),
             _ => None,
         }
     }

@@ -199,10 +199,10 @@ class Release(unittest.TestCase):
             self.assertIn(name, names)
 
     def test_the_release_files_are_counted_not_assumed(self):
-        # 2 Windows installers and zips, 6 Linux packages, a recipe, 2 disk images, the templates, the manifests,
+        # 2 Windows installers and zips, 8 Linux packages, a recipe, 2 disk images, the templates, the manifests,
         # the archive and the two signature files; 2 more while 0.3.1's names are kept.
-        self.assertEqual(len(assets.release(VERSION, False)), 18)
-        self.assertEqual(len(assets.release(VERSION, True)), 20)
+        self.assertEqual(len(assets.release(VERSION, False)), 20)
+        self.assertEqual(len(assets.release(VERSION, True)), 22)
 
     def test_each_stage_expects_its_own_files(self):
         self.fill(stage="unsigned")

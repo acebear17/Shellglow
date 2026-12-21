@@ -114,15 +114,29 @@ impl PlatformShell {
         let fail = |what: &str, e: &dyn std::fmt::Display| Error::Protocol(format!("{what}: {e}"));
         let pair =
             native_pty_system().openpty(pty_size(size)).map_err(|e| fail("could not open a terminal", &e))?;
-        let mut command = CommandBuilder::new(&self.program);
-        if let Some(text) = &request.command {
-            let how = terminal_command(&self.program, &self.command_flag, text);
-            for (name, value) in how.env {
-                command.env(name, value);
+        let run = request.command.as_deref().map(|text| (self.command_flag.as_str(), text));
+        let term = [("TERM", request.term.as_str())];
+        let mut command = if let Some((program, args)) = outside(&self.program, run, &term, &request.folder)?
+        {
+            let mut command = CommandBuilder::new(program);
+            command.args(args);
+            command.cwd(home());
+            // As for a local terminal: the computer's shell takes the terminal as its own only if nothing in
+            // the sandbox holds it.
+            command.set_controlling_tty(false);
+            command
+        } else {
+            let mut command = CommandBuilder::new(&self.program);
+            if let Some(text) = &request.command {
+                let how = terminal_command(&self.program, &self.command_flag, text);
+                for (name, value) in how.env {
+                    command.env(name, value);
+                }
+                command.args(how.args);
             }
-            command.args(how.args);
-        }
-        command.cwd(plain(&request.folder));
+            command.cwd(plain(&request.folder));
+            command
+        };
         command.env("TERM", &request.term);
         if cfg!(windows) {
             command.env(SAFE_SEARCH, "1");
@@ -177,12 +191,23 @@ impl PlatformShell {
     }
 
     fn over_pipes(&self, request: &ShellRequest) -> Result<ShellIo> {
-        let mut command = quiet_command(&self.program);
-        if let Some(text) = &request.command {
-            shell_argument(&mut command, &self.command_flag, text);
-        }
+        let run = request.command.as_deref().map(|text| (self.command_flag.as_str(), text));
+        let mut command = match outside(&self.program, run, &[], &request.folder)? {
+            Some((program, args)) => {
+                let mut command = quiet_command(program);
+                command.args(args).current_dir(home());
+                command
+            }
+            None => {
+                let mut command = quiet_command(&self.program);
+                if let Some(text) = &request.command {
+                    shell_argument(&mut command, &self.command_flag, text);
+                }
+                command.current_dir(plain(&request.folder));
+                command
+            }
+        };
         let mut child = command
-            .current_dir(plain(&request.folder))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -255,13 +280,38 @@ const NO_WINDOW: u32 = 0x0800_0000;
 const SAFE_SEARCH: &str = "NoDefaultCurrentDirectoryInExePath";
 
 /// A command that doesn't flash up a console window, and leads a group of its own.
-pub(super) fn quiet_command(program: &str) -> tokio::process::Command {
+pub(super) fn quiet_command(program: impl AsRef<std::ffi::OsStr>) -> tokio::process::Command {
     let mut command = tokio::process::Command::new(program);
     #[cfg(windows)]
     command.creation_flags(NO_WINDOW).env(SAFE_SEARCH, "1");
     #[cfg(not(windows))]
     command.process_group(0);
     command
+}
+
+/// In a Flatpak, the computer's shell, started outside it (ADR 0017, item 7): `program` with `run` (the flag that
+/// makes it run one command, and the command), its settings `env`, in `folder`. None anywhere else.
+pub(super) fn outside(
+    program: &str,
+    run: Option<(&str, &str)>,
+    env: &[(&str, &str)],
+    folder: &Path,
+) -> Result<Option<(std::ffi::OsString, Vec<std::ffi::OsString>)>> {
+    use std::ffi::OsString;
+    if !shellglow_osbind::host::sandboxed() {
+        return Ok(None);
+    }
+    let args: Vec<OsString> = run.map(|(flag, text)| vec![flag.into(), text.into()]).unwrap_or_default();
+    let env: Vec<(OsString, Option<OsString>)> =
+        env.iter().map(|(k, v)| (OsString::from(k), Some(OsString::from(v)))).collect();
+    let outside =
+        shellglow_osbind::host::program_and_args(program.as_ref(), &args, &env, Some(&plain(folder)))?;
+    Ok(Some(outside))
+}
+
+/// Where `flatpak-spawn` itself starts: the home folder, which the sandbox has.
+pub(super) fn home() -> PathBuf {
+    dirs::home_dir().unwrap_or_else(|| PathBuf::from("/"))
 }
 
 /// How a command line reaches a shell started in a terminal.

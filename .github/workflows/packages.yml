@@ -91,6 +91,104 @@ jobs:
         if: matrix.os == 'ubuntu-24.04'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: "linux-${{ matrix.os }}", path: dist/* }
+  # The Flatpak of each kind of machine, made from that machine's .deb (ADR 0017 items 6 and 13). Uploaded as
+  # linux-flatpak-*, so the release takes it with the other Linux files.
+  flatpak:
+    needs: linux
+    strategy:
+      matrix:
+        include:
+          - { runner: ubuntu-24.04, arch: x86_64 }
+          - { runner: ubuntu-24.04-arm, arch: aarch64 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { sparse-checkout: "packaging\nCargo.toml", sparse-checkout-cone-mode: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: "linux-${{ matrix.runner }}", path: dist }
+      - name: Flatpak, its builder, and the runtime from Flathub
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak flatpak-builder desktop-file-utils xvfb xauth dbus
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y --noninteractive flathub org.freedesktop.Platform//25.08 org.freedesktop.Sdk//25.08
+          flatpak info --user --show-commit org.freedesktop.Platform//25.08
+          flatpak info --user --show-commit org.freedesktop.Sdk//25.08
+      - run: sh packaging/flatpak/build.sh
+      - name: Install, start and render the bundle
+        env: { ARCH: "${{ matrix.arch }}" }
+        run: |
+          set -euo pipefail
+          bundle=$(find dist -maxdepth 1 -name "Shellglow-*-$ARCH.flatpak" -print -quit)
+          test -n "$bundle"
+          flatpak install --user -y --noninteractive --bundle "$bundle"
+          flatpak run io.github.acebear17.Shellglow --version
+          flatpak run --command=sh io.github.acebear17.Shellglow -c 'test -x /app/bin/shellglow-mcp && test -x /app/bin/shellglow-script-worker'
+          # An AI app's key reaches the bridge in its environment, through `flatpak run` (item 11).
+          # shellcheck disable=SC2016 # expanded inside the sandbox, not here
+          SHELLGLOW_KEY=passed flatpak run --command=sh io.github.acebear17.Shellglow -c 'test "$SHELLGLOW_KEY" = passed' || { echo "::error::flatpak run didn't pass the AI app's key on"; exit 1; }
+          # Local terminals start on the computer, outside the sandbox (item 7): a program run from inside it,
+          # through the session bus a desktop has.
+          dbus-run-session -- flatpak run --command=sh io.github.acebear17.Shellglow -c 'flatpak-spawn --host --watch-bus /bin/sh -c "test ! -e /.flatpak-info"'
+          # Settings handed over are written in the app's runtime folder, which the computer sees under the same name.
+          # shellcheck disable=SC2016 # expanded inside the sandbox, not here
+          dbus-run-session -- flatpak run --command=sh io.github.acebear17.Shellglow -c 'd="$XDG_RUNTIME_DIR/app/$FLATPAK_ID"; echo x > "$d/probe" && flatpak-spawn --host /bin/sh -c "test -s \"\$1\"" probe "$d/probe"'
+          # Stopped as Shellglow stops it (asked to end, then killed), what it started there ends too, with what that
+          # started in turn, even when it doesn't end when asked. Started as Shellglow starts it: through the
+          # computer's shell, with the watcher of its process group (shellglow-osbind's host.rs, WATCHED and RUN;
+          # a test there checks this copy is the same).
+          cat > "$RUNNER_TEMP/watched.sh" <<'EOF'
+          g=$(command -p cut -d" " -f5 /proc/$$/stat 2>/dev/null); if [ "$g" = "$$" ]; then ( (trap "" INT TERM HUP; while kill -0 $$ 2>/dev/null; do command -p sleep 1; done; kill -s KILL -- -$$ 2>/dev/null) </dev/null >/dev/null 2>&1 & ); fi; exec "$@"
+          EOF
+          cat > "$RUNNER_TEMP/stop.sh" <<'EOF'
+          # Exit 9: nothing was started there, so its ending would prove nothing. Only the whole command line is
+          # matched: the commands that start it carry its words too.
+          r=0
+          flatpak run --command=sh io.github.acebear17.Shellglow -c 'flatpak-spawn --host --watch-bus /bin/sh '"$RUNNER_TEMP"'/watched.sh /bin/sh -c "trap \"\" TERM; sleep 4242 & wait" & p=$!; sleep 3; flatpak-spawn --host pgrep -fx "sleep 4242" >/dev/null || exit 9; kill -TERM "$p"; sleep 0.3; kill -KILL "$p" 2>/dev/null; sleep 2' || r=$?
+          if [ "$r" = 9 ]; then echo "::error::flatpak-spawn started nothing on the computer"; exit 1; fi
+          if [ "$r" != 0 ]; then echo "::error::the stopping check itself failed ($r)"; exit 1; fi
+          sleep 1
+          if pgrep -fx "sleep 4242"; then echo "::error::what flatpak-spawn started on the computer outlived it"; exit 1; fi
+          EOF
+          dbus-run-session -- sh "$RUNNER_TEMP/stop.sh"
+          # A local terminal's shell on the computer, started as Shellglow starts it, has that terminal as its own
+          # (resizing, Ctrl+C reach it): the group in front of it is a number, never -1 or an error.
+          cat > "$RUNNER_TEMP/tty.sh" <<'EOF'
+          flatpak run --command=sh io.github.acebear17.Shellglow -c 'flatpak-spawn --host --watch-bus --directory=/ /bin/sh -c "ps -o tpgid= -p \$\$"'
+          EOF
+          # Like Shellglow, the terminal goes to flatpak-spawn without becoming flatpak-spawn's own.
+          cat > "$RUNNER_TEMP/tty.py" <<'EOF'
+          import os, subprocess, sys
+          main, side = os.openpty()
+          run = subprocess.Popen(["dbus-run-session", "--", "sh", sys.argv[1]], stdin=side, stdout=side,
+                                 stderr=subprocess.DEVNULL, start_new_session=True)
+          os.close(side)
+          out = b""
+          while True:
+              try:
+                  part = os.read(main, 4096)
+              except OSError:
+                  break
+              if not part:
+                  break
+              out += part
+          run.wait()
+          sys.stdout.write(out.decode(errors="replace"))
+          EOF
+          # Flatpak may print a notice on the same terminal first: the number is the last line.
+          tpgid=$(timeout 60s python3 "$RUNNER_TEMP/tty.py" "$RUNNER_TEMP/tty.sh" | tr -d '\r' | awk 'NF { last = $0 } END { print last }' | tr -d '[:space:]')
+          case "$tpgid" in ''|*[!0-9]*|0) echo "::error::the shell started on the computer has no terminal of its own ($tpgid)"; exit 1 ;; esac
+          # Untrusted X11 forwarding uses the sandbox's own xauth (item 7); without one it is refused.
+          flatpak run --command=sh io.github.acebear17.Shellglow -c 'command -v xauth' || echo "::warning::the runtime has no xauth: untrusted X11 forwarding is refused in the Flatpak"
+          timeout 60s dbus-run-session -- xvfb-run -a flatpak run io.github.acebear17.Shellglow --screenshot "$PWD/installed.png"
+          test -s installed.png
+          mkdir -p out && mv "$bundle" out/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: "linux-flatpak-${{ matrix.arch }}", path: out/*.flatpak }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: "installed-flatpak-${{ matrix.runner }}", path: installed.png }
   # The Mac app on Apple silicon and on Intel: built, put in a disk image, installed and started (macos.yml).
   macos:
     uses: ./.github/workflows/macos.yml

@@ -212,8 +212,16 @@ impl Local for ThisComputer {
     }
 }
 
-/// Where xauth is. The Windows X servers bring their own, and don't put it on the PATH.
+/// Where xauth is. The Windows X servers bring their own, and don't put it on the PATH. In a Flatpak, the one in
+/// the sandbox: the X display there is Flatpak's own (`:99`, with its own authority file), which the computer's
+/// xauth doesn't know, and the cookie's file is in the sandbox's temporary folder.
 fn find_xauth() -> Option<std::path::PathBuf> {
+    if shellglow_osbind::host::sandboxed() {
+        return ["/app/bin/xauth", "/usr/bin/xauth"]
+            .into_iter()
+            .map(std::path::PathBuf::from)
+            .find(|p| p.is_file());
+    }
     #[cfg(windows)]
     for (root, within) in [("ProgramFiles", r"VcXsrv\xauth.exe"), ("ProgramFiles(x86)", r"Xming\xauth.exe")] {
         let at = std::env::var_os(root).map(|r| std::path::PathBuf::from(r).join(within));

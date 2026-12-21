@@ -61,6 +61,23 @@ pub fn stop_group(id: u32) {
     if group <= 1 {
         return;
     }
+    // In a Flatpak the group holds `flatpak-spawn`, which passes on what it is told to what it started on the
+    // computer, but can't pass on SIGKILL: it is asked to end first, and given a moment to (ADR 0017, item 7).
+    // Killed from a thread of its own, so whoever stops it doesn't wait; nothing more for a group gone already.
+    if crate::host::sandboxed() {
+        // SAFETY: as below.
+        if unsafe { libc::killpg(group, libc::SIGTERM) } != 0 {
+            return;
+        }
+        let kill = move || {
+            std::thread::sleep(std::time::Duration::from_millis(200));
+            // SAFETY: as below.
+            let _ = unsafe { libc::killpg(group, libc::SIGKILL) };
+        };
+        if std::thread::Builder::new().name("stop".into()).spawn(kill).is_ok() {
+            return;
+        }
+    }
     // SAFETY: only sends a signal and touches no memory of this process. An id above 1 never names every
     // process or this process's own group, since the program got a session of its own.
     let _ = unsafe { libc::killpg(group, libc::SIGKILL) };
