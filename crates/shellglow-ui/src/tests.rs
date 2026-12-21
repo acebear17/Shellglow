@@ -6270,6 +6270,138 @@ fn a_remark_under_the_last_row_lifts_the_view_and_a_click_closes_it() {
     assert!(t.sent().is_empty());
 }
 
+/// The rows drawn and what Assist draws over them come from one moment of the terminal: output that arrives while
+/// a pane is painted never leaves the cursor's row one place and the remark (and the view's lift) another.
+#[test]
+fn a_remark_and_the_cursor_are_drawn_from_the_same_moment_while_output_arrives() {
+    use shellglow_core::assist::provider::{Kind, Reply};
+    let w = world();
+    let ui = &w.ui;
+    ui.core.change_setting("terminal.cursor_blink", shellglow_policy::Value::Bool(false)).unwrap();
+    let mut t = Played::new(&w, 4);
+    let fake = fake_app(ui);
+    fake.answer(|a| {
+        Ok(Reply::Text(match a.kind {
+            Kind::Remark if a.text.contains("Typed: grpe") => "ERROR: did you mean grep?".into(),
+            _ => String::new(),
+        }))
+    });
+    let id = t.s.id.clone();
+    t.show(b"one\r\ntwo\r\nthree\r\n\x1b]133;A\x07$ \x1b]133;B\x07");
+    wait_for("the prompt", &|| t.s.with(|x| x.cursor()) == (2, 3));
+    t.type_text("grpe x");
+    wait_for("the remark", &|| ui.core.assist_view(&id).remark.is_some());
+    // The shell draws the same line on the last row, then on the one above, and back: the remark stays (the line
+    // is the same) and the view is lifted only while the line is on the last row.
+    let last = b"\x1b[3;1H\x1b[2K\x1b[4;1H\x1b[2K$ grpe x".to_vec();
+    let above = b"\x1b[4;1H\x1b[2K\x1b[3;1H\x1b[2K$ grpe x".to_vec();
+    let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let feeder = {
+        let (s, stop) = (t.s.clone(), stop.clone());
+        std::thread::spawn(move || {
+            let mut i = 0usize;
+            while !stop.load(std::sync::atomic::Ordering::Relaxed) {
+                s.feed(if i.is_multiple_of(2) { &above } else { &last });
+                i += 1;
+            }
+        })
+    };
+    let col = "$ grpe x".len();
+    let mut seen = (false, false);
+    let mut wrong = None;
+    let began = std::time::Instant::now();
+    let mut painted = 0;
+    // Both places drawn, many times over.
+    while painted < 3000 || !(seen.0 && seen.1) {
+        assert!(began.elapsed() < std::time::Duration::from_secs(20), "only drawn in one place: {seen:?}");
+        painted += 1;
+        ui.paint(&id);
+        let row = ui.api().get_panes().iter().find(|p| p.id == id).unwrap();
+        let [cursor] = drawn_cursor(ui, &id, col)[..] else { panic!("the cursor isn't drawn on one row") };
+        seen = (seen.0 || row.lift, seen.1 || !row.lift);
+        // The remark is under the cursor's row, and the view is lifted only when that is past the last row.
+        if !row.remark_on || row.remark_row as usize != cursor + 1 || row.lift != (cursor == 3) {
+            wrong = Some((cursor, row.remark_on, row.remark_row, row.lift));
+            break;
+        }
+    }
+    stop.store(true, std::sync::atomic::Ordering::Relaxed);
+    feeder.join().unwrap();
+    assert_eq!(wrong, None, "(cursor's row, remark shown, remark's row, lifted) disagree");
+}
+
+/// The rows whose pictures, as last drawn, have the cursor at column `col`.
+fn drawn_cursor(ui: &Ui, id: &str, col: usize) -> Vec<usize> {
+    let st = ui.state.borrow();
+    let v = st.views.get(id).unwrap();
+    let ((cw, _), (r, g, b)) = (v.renderer.cell(), v.renderer.theme().cursor);
+    (0..v.rows.row_count())
+        .filter(|i| {
+            let img = v.rows.row_data(*i).and_then(|img| img.to_rgb8()).unwrap();
+            let px = img.as_slice()[col * cw];
+            (px.r, px.g, px.b) == (r, g, b)
+        })
+        .collect()
+}
+
+/// Typing past the right edge with a remark under the line, as bash draws it (readline writes a space and a
+/// carriage return once the last column is filled, so the cursor goes on at the start of the next row): the
+/// cursor is drawn on the row the terminal has it on, the remark under it, and the view lifted only when the
+/// cursor is on the last row.
+#[test]
+fn a_remark_follows_a_line_typed_past_the_edge_at_the_bottom_and_never_moves_the_cursor_off_its_row() {
+    typed_past_the_edge(4, true);
+}
+#[test]
+fn a_remark_follows_a_line_typed_past_the_edge_above_the_bottom_and_never_moves_the_cursor_off_its_row() {
+    typed_past_the_edge(8, false);
+}
+fn typed_past_the_edge(rows: usize, at_bottom: bool) {
+    use shellglow_core::assist::provider::{Kind, Reply};
+    {
+        let w = world();
+        let ui = &w.ui;
+        ui.core.change_setting("terminal.cursor_blink", shellglow_policy::Value::Bool(false)).unwrap();
+        let mut t = Played::new(&w, rows);
+        let fake = fake_app(ui);
+        fake.answer(|a| {
+            Ok(Reply::Text(match a.kind {
+                Kind::Remark => "ERROR: prose, not a command".into(),
+                Kind::Both => "NO_SUGGESTION\nERROR: prose, not a command".into(),
+                Kind::Complete => "NO_SUGGESTION".into(),
+            }))
+        });
+        let id = t.s.id.clone();
+        let cols = t.s.with(|x| x.size().cols);
+        let top = if at_bottom { rows - 1 } else { 0 };
+        let above = "x\r\n".repeat(top);
+        t.show(format!("{above}\x1b]133;A\x07$ \x1b]133;B\x07").as_bytes());
+        wait_for("the prompt", &|| t.s.with(|x| x.cursor()) == (2, top));
+        let mut typed = 2;
+        // One cell before the edge, at it, one and two past it, and two whole widths.
+        for end in [cols - 1, cols, cols + 1, cols + 2, 2 * cols] {
+            while typed < end {
+                assert_eq!(t.key("a"), b"a");
+                typed += 1;
+                // A full last column: readline moves on to the next row itself.
+                t.show(if typed.is_multiple_of(cols) { b"a \r" } else { b"a" });
+                let want = (typed % cols, (top + typed / cols).min(rows - 1));
+                wait_for("the echo", &|| t.s.with(|x| x.cursor()) == want);
+            }
+            let (col, row) = t.s.with(|x| x.cursor());
+            assert_eq!(col, end % cols, "typed up to {end}");
+            wait_for("the remark", &|| ui.core.assist_view(&id).remark.is_some());
+            ui.paint(&id);
+            let pane = ui.api().get_panes().iter().find(|p| p.id == id).unwrap();
+            assert_eq!(drawn_cursor(ui, &id, col), vec![row], "typed up to {end}");
+            assert!(pane.remark_on, "typed up to {end}");
+            assert_eq!(pane.remark_row as usize, row + 1, "typed up to {end}");
+            assert_eq!(pane.lift, row == rows - 1, "typed up to {end}");
+            assert_eq!(t.s.with(|x| x.size().rows), rows, "the terminal keeps its size");
+        }
+    }
+}
+
 /// A group (by name) and hosts for the editor and the Hosts page; the group's id and the hosts' ids.
 fn voa_and_hosts(ui: &Ui) -> (String, String, String) {
     use shellglow_core::model::{Group, Host};

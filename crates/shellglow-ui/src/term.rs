@@ -1690,13 +1690,17 @@ impl Ui {
             cursor_on: !self.core.settings.bool("terminal.cursor_blink") || self.blink.get(),
             bold_is_bright: self.core.settings.bool("terminal.bold_is_bright"),
         };
+        // Assist's suggestion and remark are placed on the terminal the rows are drawn from, in the same hold of
+        // it: output arriving between the two would put them, and the view's lift, a row off from the cursor.
+        let assist = self.core.assist_overlay(id);
         {
             let mut st = self.state.borrow_mut();
             let Some(v) = st.views.get_mut(id) else { return };
             v.queued = false;
             v.last_paint = Instant::now();
             s.painting();
-            let (n, rows) = s.with(|t| (t.size().rows, v.renderer.paint(t, on)));
+            let (n, rows, view) = s.with(|t| (t.size().rows, v.renderer.paint(t, on), assist.place(t)));
+            v.assist.update(view, &mut v.renderer);
             let images = rows.into_iter().map(|r| {
                 let b = SharedPixelBuffer::<Rgb8Pixel>::clone_from_slice(&r.rgb, r.width, r.height);
                 (r.row, Image::from_rgb8(b))
@@ -1716,7 +1720,6 @@ impl Ui {
                 v.rows.set_vec(all);
             }
         }
-        self.assist_draw(id);
         // Already in its window.
         self.touch_here(id);
     }

@@ -79,6 +79,56 @@ impl View {
     }
 }
 
+/// What a tab would show of Assist, before it is placed on the screen. Placed with [`Overlay::place`] on the
+/// terminal the rows are drawn from, in the same hold of it, so the cursor's row and what is drawn over the rows
+/// never come from two moments of the terminal.
+#[derive(Clone, Debug, Default)]
+pub struct Overlay {
+    ghost: Option<Ghost>,
+    remark: Option<Shown>,
+}
+
+impl Overlay {
+    pub(crate) fn new(ghost: Option<Ghost>, remark: Option<Shown>) -> Self {
+        Self { ghost, remark }
+    }
+    /// Where it shows on the terminal as it is now: nothing that no longer belongs to the line typed at.
+    pub fn place(&self, t: &crate::terminal::Terminal) -> View {
+        let mut v = View::default();
+        if self.ghost.is_none() && self.remark.is_none() {
+            return v;
+        }
+        let (rows, cols) = (t.size().rows, t.size().cols);
+        let Some(area) = t.input_area() else { return v };
+        let scrolled = t.offset() != 0;
+        if let Some(g) = &self.ghost
+            && !scrolled
+            && area.before == g.before
+            && area.col == g.col
+            && area.row == g.row
+            && area.after_blank
+            && area.below_blank
+            // A narrower terminal since: it would run past the edge.
+            && fits_row(&g.text, g.col, cols)
+        {
+            v.ghost = Some(GhostAt { text: g.text.clone(), col: g.col, row: g.row });
+        }
+        if let Some(s) = &self.remark
+            && area.before == s.before
+            && let Some(at) = t.cursor_view_row()
+        {
+            let row = at + 1;
+            if row < rows {
+                v.remark = Some(RemarkAt { remark: s.remark.clone(), row });
+            } else if !scrolled {
+                v.remark = Some(RemarkAt { remark: s.remark.clone(), row });
+                v.lift = true;
+            }
+        }
+        v
+    }
+}
+
 /// The robot button's state for one tab.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Toggle {
