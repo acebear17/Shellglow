@@ -136,12 +136,17 @@ jobs:
           # shellcheck disable=SC2016 # expanded inside the sandbox, not here
           dbus-run-session -- flatpak run --command=sh io.github.acebear17.Shellglow -c 'd="$XDG_RUNTIME_DIR/app/$FLATPAK_ID"; echo x > "$d/probe" && flatpak-spawn --host /bin/sh -c "test -s \"\$1\"" probe "$d/probe"'
           # Stopped as Shellglow stops it (asked to end, then killed), what it started there ends too, with what that
-          # started in turn, even when it doesn't end when asked.
+          # started in turn, even when it doesn't end when asked. Started as Shellglow starts it: through the
+          # computer's shell, with the watcher of its process group (shellglow-osbind's host.rs, WATCHED and RUN;
+          # a test there checks this copy is the same).
+          cat > "$RUNNER_TEMP/watched.sh" <<'EOF'
+          g=$(command -p cut -d" " -f5 /proc/$$/stat 2>/dev/null); if [ "$g" = "$$" ]; then ( (trap "" INT TERM HUP; while kill -0 $$ 2>/dev/null; do command -p sleep 1; done; kill -s KILL -- -$$ 2>/dev/null) </dev/null >/dev/null 2>&1 & ); fi; exec "$@"
+          EOF
           cat > "$RUNNER_TEMP/stop.sh" <<'EOF'
           # Exit 9: nothing was started there, so its ending would prove nothing. Only the whole command line is
           # matched: the commands that start it carry its words too.
           r=0
-          flatpak run --command=sh io.github.acebear17.Shellglow -c 'flatpak-spawn --host --watch-bus /bin/sh -c "trap \"\" TERM; sleep 4242 & wait" & p=$!; sleep 3; flatpak-spawn --host pgrep -fx "sleep 4242" >/dev/null || exit 9; kill -TERM "$p"; sleep 0.3; kill -KILL "$p" 2>/dev/null; sleep 2' || r=$?
+          flatpak run --command=sh io.github.acebear17.Shellglow -c 'flatpak-spawn --host --watch-bus /bin/sh '"$RUNNER_TEMP"'/watched.sh /bin/sh -c "trap \"\" TERM; sleep 4242 & wait" & p=$!; sleep 3; flatpak-spawn --host pgrep -fx "sleep 4242" >/dev/null || exit 9; kill -TERM "$p"; sleep 0.3; kill -KILL "$p" 2>/dev/null; sleep 2' || r=$?
           if [ "$r" = 9 ]; then echo "::error::flatpak-spawn started nothing on the computer"; exit 1; fi
           if [ "$r" != 0 ]; then echo "::error::the stopping check itself failed ($r)"; exit 1; fi
           sleep 1

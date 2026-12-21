@@ -641,6 +641,14 @@ mod tests {
     }
 
     #[test]
+    fn the_flatpak_check_starts_programs_as_shellglow_does() {
+        // .github/workflows/packages.yml stops a program started through this script: the same one, or the check
+        // proves nothing about Shellglow.
+        let check = include_str!("../../../.github/workflows/packages.yml");
+        assert!(check.contains(&format!("{WATCHED}{RUN}\n")));
+    }
+
+    #[test]
     fn settings_go_through_a_file_never_the_command_line() {
         let file = Some(Path::new("/run/user/1/app/x/f"));
         let plain = [(OsString::from("PATH"), OsString::from("/usr/bin"))];
