@@ -81,6 +81,13 @@ fn what_the_transfer_queue_and_the_ai_bridge_say_is_translated() {
         include_str!("../src/transfer/queue/persist.rs"),
         include_str!("../src/transfer/queue/restore.rs"),
         include_str!("../src/engine/transfers.rs"),
+        made(include_str!("../src/engine/ai.rs")),
+        made(include_str!("../src/engine/ai_view.rs")),
+        include_str!("../src/access/gate.rs"),
+        made(include_str!("../src/access/guard.rs")),
+        made(include_str!("../src/access/permissions.rs")),
+        include_str!("../src/access/workspace.rs"),
+        made(include_str!("../src/live.rs")),
         include_str!("../../shellglow-mcp/src/private.rs"),
     ];
     let mut said = Vec::new();

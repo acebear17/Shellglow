@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // What the window shows, and what it asks for. It decides nothing itself.
+import { AiWords } from "ai-words.slint";
 
 // state: its sessions' dot, as a tab's (-1 none, 0 connecting, 1 ready, 2 retrying, 3 ended).
 // reach: whether it answers (0 unknown, 1 online, 2 offline); reach-note says the last check and when.
@@ -8,7 +9,30 @@ export struct GroupRow { id: string, name: string, count: int }
 export struct TagRow { name: string, on: bool }
 export struct Crumb { id: string, name: string }
 // ai-used: an AI program used the session in front (ADR 0003 #4); ai: its name, empty when not known.
-export struct TabRow { id: string, title: string, icon: string, state: int, active: bool, unseen: bool, tone: string, panes: int, ai-used: bool, ai: string }
+// held: an AI program types into one of its terminals, or one of them shows what a program runs (ADR 0021 R15);
+// holder: that program's name; held-view: it only shows. held-state: 0 not said, 1 working, 2 waiting for the
+// person, 3 paused, 4 idle. held-text: all of it in words, for who can't see the mark.
+export struct TabRow { id: string, title: string, icon: string, state: int, active: bool, unseen: bool, tone: string, panes: int, ai-used: bool, ai: string, held: bool, holder: string, held-view: bool, held-state: int, held-text: string }
+// The strip of a terminal an AI program holds (ADR 0021 R15). on: it is held; an ordinary terminal has no strip.
+// view: it only shows what the program's commands print. profile: 0 none was chosen, 1 assisted, 2
+// semi-autonomous, 3 fully autonomous. state: 1 working, 2 waiting for the person, 3 paused, 4 idle. detail: the
+// time and the changes it has left. paused: the program is paused, so it can be let go on. kept: someone just typed
+// here, and nothing of it went anywhere; kept-text says who has the terminal. more: its menu has something the
+// strip's own buttons don't (raising the program's profile for a while, or ending a raised one).
+export struct AiBarData { on: bool, program: string, view: bool, profile: int, profile-text: string, state: int, state-text: string, detail: string, paused: bool, kept: bool, kept-text: string, more: bool }
+// A choice shown as a card (ADR 0021 R12, R14): one of the three profiles, or one of the ways AI programs work.
+// tone: 0 none, 1 assisted, 2 semi-autonomous, 3 fully autonomous. current: the one that counts now. off: it
+// can't be chosen, and why says so in a line. tag: a word beside its name, such as that it is recommended.
+export struct AiCard { id: string, title: string, note: string, icon: string, tone: int, current: bool, off: bool, why: string, tag: string }
+// A line of what AI programs are doing right now. kind: 0 a call under way, 1 a paused program, 2 how far a
+// program has gone on its own, 3 a raised profile, 4 a terminal a program holds. act: what its button does
+// ("show", "resume", "end", "take-over"; empty: it has none), about id; action: the button's words, and name the
+// same with what it is about. show: the terminal the line itself brings forward (empty: none). level: how much
+// of what it may do on its own is used, from 0 to 1; below 0 when there is no such limit.
+export struct AiNowRow { kind: int, id: string, title: string, detail: string, icon: string, act: string, action: string, name: string, show: string, level: float }
+// What sharing a terminal with an AI program would mean, for the person to confirm. programs: those that can be
+// chosen, when there is more than one. problem: why it can't be shared, instead of the button.
+export struct ShareData { session: string, program: string, programs: [string], index: int, terminal: string, host: string, profile: string, sees: string, does: string, problem: string }
 // state: 0 connecting, 1 ready, 2 retrying, 3 ended
 // A remote desktop in a pane (ADR 0038). pointer: 0 this computer's, 1 none, 2 the cursor picture.
 // scaling: 0 fit the pane, 1 actual size, 2 stretch, 3 zoom by the percentage in zoom.
@@ -22,7 +46,7 @@ export struct DocData { view: int, busy: bool, note: string, place: string, side
 // kind: what the pane shows. Empty for a terminal; otherwise the kind its content registered
 // (docs/dev/workspace-content.md), whose own data is in the struct of its name: desk for "desktop", doc for
 // "document".
-export struct PaneRow { kind: string, desk: DeskData, doc: DocData, id: string, title: string, x: float, y: float, w: float, h: float, rows: [image], cell-h: int, state: int, state-text: string, active: bool, chosen: bool, offset: int, history: int, cut: bool, lines: int, read-only: bool, recording: bool, ground: color, can-retry: bool, cell-w: int, ghost: image, ghost-col: int, ghost-row: int, ghost-on: bool, remark: image, remark-row: int, remark-level: int, remark-on: bool, lift: bool, assist-text: string }
+export struct PaneRow { kind: string, desk: DeskData, doc: DocData, id: string, title: string, x: float, y: float, w: float, h: float, rows: [image], cell-h: int, state: int, state-text: string, active: bool, chosen: bool, offset: int, history: int, cut: bool, lines: int, read-only: bool, recording: bool, ground: color, can-retry: bool, cell-w: int, ghost: image, ghost-col: int, ghost-row: int, ghost-on: bool, remark: image, remark-row: int, remark-level: int, remark-on: bool, lift: bool, assist-text: string, ai: AiBarData }
 export struct DividerRow { path: string, columns: bool, x: float, y: float, w: float, h: float, at: float }
 export struct ServerRow { id: string, title: string, note: string, address: string, running: bool, enabled: bool, locked: bool, folder: bool, password: bool, dhcp: bool, writes: bool, list: bool, port: string, reach: string, reach-warn: bool, fingerprint: string }
 // state: 0 left, 1 connected, 2 answered, 3 not answered, 4 heard
@@ -54,6 +78,10 @@ export struct ScriptRow { id: string, title: string, detail: string, head: bool,
 export struct ScriptField { kind: int, name: string, label: string, note: string, text: string, on: bool, options: [string], index: int, picked: [bool], problem: string, strong: bool }
 export struct KeyRow { id: string, title: string, detail: string, public: string }
 export struct PlainRow { id: string, title: string, detail: string, on: bool, icon: string }
+// Raising a profile for a while (ADR 0021 R12): for which program on which host (fixed: asked from a terminal,
+// so both are given), the profile now, the profiles and lengths to choose from, what would change, when it ends,
+// and why it can't be done, instead of the button.
+export struct RaiseData { fixed: bool, program: string, host: string, programs: [string], program-at: int, hosts: [string], host-at: int, now: string, levels: [string], level: int, minutes: [string], minute: int, lines: [PlainRow], ends: string, problem: string }
 // An AI program on this computer. busy: connecting or disconnecting right now.
 // lasting: what it is busy with can't be taken back (disconnecting a program policy leaves out).
 export struct AssistantRow { id: string, title: string, detail: string, on: bool, busy: bool, lasting: bool }
@@ -75,8 +103,12 @@ export struct SettingNavRow { heading: bool, label: string, page: int }
 export struct ShortcutRow { id: string, heading: bool, title: string, detail: string, keys: string, state: string, changed: bool, managed: bool }
 // A policy value as About → Policies lists it (ADR 0004 M8).
 export struct PolicyRow { key: string, value: string, source: string, status: string, ok: bool }
-export struct SettingRow { key: string, title: string, note: string, kind: int, folder: bool, on: bool, text: string, options: [string], picked: [bool], colors: [color], index: int, locked: bool, idle: bool, from: string, action: string, free-action: bool, advice: string, advised: bool }
+export struct SettingRow { key: string, title: string, note: string, kind: int, folder: bool, on: bool, text: string, options: [string], picked: [bool], colors: [color], index: int, locked: bool, idle: bool, from: string, action: string, free-action: bool, advice: string, advised: bool, inset: bool }
 // kind: 0 switch, 1 number, 2 text, 3 choice, 4 list, 5 a button only, 6 any of a few (picked says which), 7 a colour (colors beside options, the first the theme's own; index -1 is one typed; only the organisation's when locked). folder: text or a list of folders on this computer, with a button to choose one. action: the words of a button beside a switch, if it has one.
+// On Settings › AI access also: 8 the heading of a part of the page (note: a line under it), 9 a choice shown as
+// cards (by its key: the profiles or the ways of working; note: lines under them), 10 a part that opens and closes
+// (on: open; note: what it comes to; action: its button's words), 11 words only (title and note; locked: with a lock).
+// inset: it belongs to the part that opens above it.
 // idle: greyed because another setting makes it mean nothing (the PIN's hours while it never expires); not the organisation's.
 // free-action: locked fixes only the switch; the button and the note stay the person's (a manager the organisation turned on).
 // advice: what the organisation recommends for it, or that the system asks for it, in words; advised: the person chose otherwise, and can go back to it.
@@ -89,7 +121,11 @@ export struct AskData { id: int, kind: int, title: string, text: string, detail:
 // stand: "always allow" can be offered for it.
 // who: the name the program gave itself; program: the name Shellglow knows it by, by its key (empty when it can't
 // tell). Only the second goes outside Shellglow.
-export struct ApprovalRow { id: int, who: string, program: string, what: string, why: string, host: string, stand: bool }
+// profile: the profile the call is judged under, in words; empty when none was chosen. share: the tab a yes hands
+// to the program. placed: the question also asks where the call should work, and a yes says where: places are
+// the answers (id "background", "dedicated" or "shared:" and a terminal's id); can-remember: the answer may be
+// kept for this program on this host.
+export struct ApprovalRow { id: int, who: string, program: string, what: string, why: string, host: string, stand: bool, profile: string, share: string, placed: bool, places: [PlainRow], can-remember: bool }
 export struct HostForm {
     id: string, label: string, address: string, port: string, username: string, protocol: int, group: int, identity: int, key: int, jump: int,
     tags: string, notes: string, tone: int, has-password: bool, password: string, secret-ref: string, proxy-kind: int, proxy-host: string, proxy-port: string,
@@ -350,6 +386,23 @@ export global Api {
     in-out property <int> back-to-pane;
     callback toggle-focus-mode();
     callback toggle-broadcast();
+    // A terminal an AI program holds, and what the person does about it: "pause" or "resume" the program,
+    // "take-over" the terminal, "stop" the program on that host, "menu" for all of them in one menu, "share" to
+    // ask about sharing a terminal of the person's own.
+    callback ai-do(string, string);
+    // Sharing a terminal with an AI program: asked first.
+    in-out property <bool> share-open;
+    in property <ShareData> share;
+    callback share-pick(int);
+    callback share-done(bool);
+    // Raising a profile for a while: asked first, with what would change. raise-ask: from the AI access page, where
+    // the program and the host are chosen in the question. raise-pick: another "program", "host", "level" or
+    // "minutes" was chosen there, by its place.
+    in-out property <bool> raise-open;
+    in property <RaiseData> raise;
+    callback raise-ask();
+    callback raise-pick(string, int);
+    callback raise-done(bool);
     callback toggle-record();
     callback toggle-macro();
     in property <bool> macro-on;
@@ -757,6 +810,27 @@ export global Api {
     callback grant-add(int, int, int);
     callback grant-remove(string);
     callback approve(int, bool);
+    // Yes to a question that asks where the call should work: the question, the place's id, and whether to keep
+    // the answer for that program on that host.
+    callback approve-at(int, string, bool);
+    // A rule with a profile of its own: 0 none, 1 assisted at most, 2 semi-autonomous at most.
+    callback grant-add-capped(int, int, int, int);
+    // What AI programs are doing right now, and what a line's button does about it (what, about which).
+    in property <[AiNowRow]> ai-now;
+    callback ai-now-do(string, string);
+    // Raising a profile from the page: 0 not offered (the organisation doesn't allow it), 1 offered, 2 not right
+    // now, and ai-raise-why says why.
+    in property <int> ai-raise-state;
+    in property <string> ai-raise-why;
+    // Settings › AI access: the profiles and the ways AI programs work, as cards.
+    in property <[AiCard]> ai-profiles;
+    in property <[AiCard]> ai-handlings;
+    callback ai-pick-profile(string);
+    callback ai-pick-handling(string);
+    // Asked before Fully autonomous is chosen: what would then go ahead without asking, line by line.
+    in-out property <bool> ai-full-open;
+    in property <[PlainRow]> ai-full-lines;
+    callback ai-full-done(bool);
 
     // workspaces
     in property <[PlainRow]> workspaces;
@@ -921,7 +995,7 @@ export global Api {
         || self.reservations-open || self.ai-add-open || self.picker-open || self.recording != "" || self.asking
         || self.menu-open || self.sheet-open || self.forward-open || self.snippet-open || self.run-review-open
         || self.macro-open || self.key-making || self.identity-adding || self.edit-conflict.open
-        || self.script-form-open;
+        || self.script-form-open || self.share-open || self.raise-open || self.ai-full-open;
     // The Keys page's own two dialogs: a new key, a new sign-in.
     in-out property <bool> key-making;
     in-out property <bool> identity-adding;
@@ -1883,7 +1957,61 @@ export global Words {
         if (id == "update-restart") { return @tr("Shellglow was updated. Restart Windows to finish replacing the files that were in use."); }
         if (id == "update-busy") { return @tr("The update didn't install: another installation was running. Try again once it has finished."); }
         if (id == "update-failed") { return @tr("The update didn't install (the Windows installer stopped with code {}). You still have the version you had.", a); }
+        if (id == "ai-held-tab") { return @tr("{} is using this terminal: {}", a, b); }
+        if (id == "ai-held-tab-plain") { return @tr("{} is using this terminal", a); }
+        if (id == "ai-view-tab") { return @tr("Shows what {} runs: {}", a, b); }
+        if (id == "ai-view-tab-plain") { return @tr("Shows what {} runs", a); }
+        if (id == "ai-working") { return @tr("Working"); }
+        if (id == "ai-waiting") { return @tr("Waiting for your answer"); }
+        if (id == "ai-idle") { return @tr("Idle"); }
+        if (id == "ai-paused-you") { return @tr("Paused by you"); }
+        if (id == "ai-paused-window") { return @tr("Paused: its time on its own is over"); }
+        if (id == "ai-paused-requests") { return @tr("Paused: it made all the changes it may"); }
+        if (id == "ai-paused-failures") { return @tr("Paused: too many of its changes went wrong"); }
+        if (id == "ai-raised-left") { return @tr("Raised for {n} more minute" | "Raised for {n} more minutes" % a.to-float()); }
+        if (id == "ai-window-left") { return @tr("On its own for {n} more minute" | "On its own for {n} more minutes" % a.to-float()); }
+        if (id == "ai-changes") { return @tr("{} of {} changes used", a, b); }
+        if (id == "ai-pause") { return @tr("Pause"); }
+        if (id == "ai-resume") { return @tr("Resume"); }
+        if (id == "ai-pause-named") { return @tr("Pause {}", a); }
+        if (id == "ai-resume-named") { return @tr("Resume {}", a); }
+        if (id == "ai-stop-named") { return @tr("Stop {} on this host", a); }
+        if (id == "take-over") { return @tr("Take over"); }
+        if (id == "ai-take-over-this") { return @tr("Take over this terminal"); }
+        if (id == "share-ai") { return @tr("Share with AI agent…"); }
+        if (id == "ai-typed-view") { return @tr("Nothing can be typed here"); }
+        if (id == "ai-taken-over") { return @tr("This terminal is yours again. Nothing was stopped: what runs in it goes on."); }
+        if (id == "ai-paused-done") { return @tr("{} is paused. What it already started on a server goes on there.", a); }
+        if (id == "ai-resumed-done") { return @tr("{} goes on.", a); }
+        if (id == "ai-stopped-done") { return @tr("{} is stopped on this host and paused. Calls cancelled: {}. What already runs on the server may go on there.", a, b); }
+        if (id == "share-title") { return @tr("Share this terminal with an AI program?"); }
+        if (id == "share-none") { return @tr("No AI program is connected. Connect one on the AI access page first."); }
+        if (id == "share-shell") { return @tr("This computer"); }
+        if (id == "share-as-before") { return @tr("No profile chosen, so your rules count as they are"); }
+        if (id == "share-sees") { return @tr("It reads what is on the screen and what scrolled by, as far as your rules allow."); }
+        if (id == "share-sees-ask") { return @tr("It reads what is on the screen and what scrolled by. You are asked first."); }
+        if (id == "share-sees-no") { return @tr("Your rules don't let it read this terminal."); }
+        if (id == "share-does") { return @tr("It types here without asking you each time."); }
+        if (id == "share-does-ask") { return @tr("It types here. You are asked before it does."); }
+        if (id == "share-does-no") { return @tr("Your rules don't let it type here."); }
+        if (id == "share-no-held") { return @tr("{} has it already.", a); }
+        if (id == "share-no-gone") { return @tr("This terminal is closed."); }
+        if (id == "share-no-off") { return @tr("Sharing terminals with AI programs is turned off. Settings › AI access has the switch."); }
+        if (id == "share-no-host") { return @tr("Its host isn't saved any more."); }
+        if (id == "share-no-rules") { return @tr("Your rules don't let this program type on this host. The AI access page has the rules."); }
+        if (id == "share-no-read-only") { return @tr("This terminal is read only: nothing can be typed there."); }
+        if (id == "share-no-connection") { return @tr("This terminal isn't connected."); }
+        if (id == "share-no-secret") { return @tr("This terminal is asking for a password."); }
+        if (id == "share-no-full") { return @tr("A full-screen program is open in this terminal."); }
+        if (id == "share-no-unsent") { return @tr("Something typed on its line hasn't been sent. Press Enter or Ctrl+C there first."); }
+        if (id == "share-no-broadcast") { return @tr("“Type into all panes” is on. Turn it off first."); }
+        if (id == "share-done") { return @tr("Shared with {}. Take over when you want the terminal back.", a); }
+        if (id == "place-background") { return @tr("Run in the background"); }
+        if (id == "place-dedicated-view") { return @tr("Show it in a tab"); }
+        if (id == "place-dedicated-terminal") { return @tr("Open a terminal for it"); }
+        if (id == "place-shared") { return @tr("Use “{}”", a); }
         if (id == "update-installed") { return @tr("Shellglow {} is installed. It opens as the new version the next time you start it.", a); }
-        return id;
+        // What is said about how much AI programs do on their own has a file of its own.
+        return AiWords.say(id, a, b);
     }
 }

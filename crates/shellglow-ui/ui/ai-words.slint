@@ -1,0 +1,127 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// What Shellglow says about how much AI programs do on their own, where they work and how far they go alone
+// (ADR 0021 R12 to R15), in the person's language: Settings › AI access, raising a profile for a while, what
+// is going on right now, and the record of what a person did. `Words.say` asks here for an id it doesn't
+// know itself; one unknown here too comes back as it is.
+
+export global AiWords {
+    pure public function say(id: string, a: string, b: string) -> string {
+        // Settings › AI access: its parts, its cards and what is under them.
+        if (id == "ai-part-general") { return @tr("General"); }
+        if (id == "ai-part-autonomy") { return @tr("Autonomy"); }
+        if (id == "ai-part-where") { return @tr("AI session handling"); }
+        if (id == "ai-where-question") { return @tr("Where should AI agents work?"); }
+        if (id == "ai-part-limits") { return @tr("Limits"); }
+        if (id == "ai-part-permissions") { return @tr("Permissions"); }
+        if (id == "ai-part-notifications") { return @tr("Notifications"); }
+        if (id == "ai-profile-assisted") { return @tr("You review and approve actions before the AI makes changes."); }
+        if (id == "ai-profile-semi") { return @tr("The AI can perform approved routine actions independently and asks before anything outside those permissions."); }
+        if (id == "ai-profile-full") { return @tr("The AI can act independently within your permissions and configured safety limits."); }
+        if (id == "ai-capped") { return @tr("{}: {} at most", a, b); }
+        if (id == "ai-as-before") { return @tr("No profile is chosen yet, so your rules count as they did before. Choosing one changes that."); }
+        if (id == "ai-held-by-rule") { return @tr("A rule for every host holds this at {}. The AI access page has the rules.", a); }
+        if (id == "ai-rules-lower") { return @tr("{n} rule holds this lower where it applies. The AI access page has the rules." | "{n} rules hold this lower where they apply. The AI access page has the rules." % a.to-float()); }
+        if (id == "ai-place-background") { return @tr("Run authorized operations without opening additional terminal tabs."); }
+        if (id == "ai-place-dedicated") { return @tr("Open a separate terminal so you can watch the AI work and take over at any time."); }
+        if (id == "ai-place-ask") { return @tr("Choose whether the AI should open a new terminal, use a selected session or work in the background."); }
+        if (id == "ai-recommended") { return @tr("Recommended"); }
+        if (id == "ai-place-none") { return @tr("{}: none of these is allowed, so nothing that needs a place runs.", a); }
+        if (id == "ai-place-instead") { return @tr("{} isn't allowed by your organisation, so {} is used.", a, b); }
+        if (id == "ai-more-terminals") { return @tr("AI terminal options"); }
+        if (id == "ai-more-terminals-note") { return @tr("How AI terminals open and stay, sharing your own terminals, and remembered answers."); }
+        if (id == "ai-show") { return @tr("Show"); }
+        if (id == "ai-hide") { return @tr("Hide"); }
+        if (id == "ai-change") { return @tr("Change…"); }
+        if (id == "ai-places-title") { return @tr("Remembered answers"); }
+        if (id == "ai-places-none") { return @tr("None. When you are asked where a program should work, you can keep the answer for that program on that host."); }
+        if (id == "ai-places-note") { return @tr("What you said to do for a program on a host. Forget one to be asked again."); }
+        if (id == "ai-on-host") { return @tr("{} on {}", a, b); }
+        if (id == "ai-kept-background") { return @tr("Runs in the background"); }
+        if (id == "ai-kept-tab") { return @tr("Works in a tab of its own"); }
+        if (id == "ai-forget") { return @tr("Forget"); }
+        if (id == "ai-forgotten") { return @tr("Forgotten. You are asked again next time."); }
+        if (id == "ai-host-gone") { return @tr("a host that isn't saved any more"); }
+        if (id == "ai-limits-title") { return @tr("Limits on working alone"); }
+        if (id == "ai-limits-none") { return @tr("No limits apply yet. Each one counts once you set it."); }
+        if (id == "ai-limit-idle") { return @tr("Doesn't count yet. It does once you set it."); }
+        if (id == "ai-limit-in") { return @tr("{} in {}", a, b); }
+        if (id == "ai-limit-changes") { return @tr("{n} change" | "{n} changes" % a.to-float()); }
+        if (id == "ai-minutes") { return @tr("{n} minute" | "{n} minutes" % a.to-float()); }
+        if (id == "ai-limit-alone") { return @tr("{n} minute on its own" | "{n} minutes on its own" % a.to-float()); }
+        if (id == "ai-limit-minute") { return @tr("{} a minute", a); }
+        if (id == "ai-limit-failures") { return @tr("pause after {n} failure" | "pause after {n} failures" % a.to-float()); }
+        if (id == "ai-limit-hosts") { return @tr("{n} host at a time" | "{n} hosts at a time" % a.to-float()); }
+        if (id == "ai-summary-title") { return @tr("What every AI program may do on every host"); }
+        if (id == "ai-summary-more") { return @tr("Rules for single hosts, groups or programs are on the AI access page."); }
+        if (id == "ai-line") { return @tr("{}: {}", a, b); }
+        if (id == "ai-may-alone") { return @tr("Without asking"); }
+        if (id == "ai-may-once") { return @tr("Asked once in each session"); }
+        if (id == "ai-may-ask") { return @tr("Asked every time"); }
+        if (id == "ai-may-refused") { return @tr("Not shared, or refused"); }
+        if (id == "ai-may-limits") { return @tr("Limits"); }
+        if (id == "ai-tier-read") { return @tr("looking at hosts, terminals and files"); }
+        if (id == "ai-tier-act") { return @tr("commands, typing, sessions and forwards"); }
+        if (id == "ai-tier-transfer") { return @tr("writing, sending, fetching and deleting files"); }
+        // Raising a profile for a while.
+        if (id == "ai-raise") { return @tr("Raise for a while…"); }
+        if (id == "ai-raise-named") { return @tr("Raise the profile of {} for a while…", a); }
+        if (id == "ai-end-raised-named") { return @tr("End the raised profile of {} now", a); }
+        if (id == "ai-raise-not-allowed") { return @tr("Your organisation doesn't allow raising a profile."); }
+        if (id == "ai-raise-no-host") { return @tr("A profile is raised on a saved host. Save one on the Hosts page first."); }
+        if (id == "ai-raise-unchosen") { return @tr("No profile is chosen, so there is nothing to raise. Settings › AI access has the profiles."); }
+        if (id == "ai-raise-top") { return @tr("{} already works under {} here. Nothing higher is allowed.", a, b); }
+        if (id == "ai-raise-ends") { return @tr("It ends by itself after {n} minute, when Shellglow is locked, or when you end it." | "It ends by itself after {n} minutes, when Shellglow is locked, or when you end it." % a.to-float()); }
+        if (id == "ai-new-alone") { return @tr("New: without asking"); }
+        if (id == "ai-new-once") { return @tr("New: asked only once in each session"); }
+        if (id == "ai-new-nothing") { return @tr("Nothing changes here. The rules for this host already decide it."); }
+        if (id == "ai-still-asks") { return @tr("Still asked every time"); }
+        if (id == "ai-raised-done") { return @tr("{} is raised to {}. It ends by itself.", a, b); }
+        if (id == "ai-end-now") { return @tr("End now"); }
+        if (id == "ai-end-named") { return @tr("End the raised profile of {} on {}", a, b); }
+        if (id == "ai-lowered") { return @tr("The raised profile has ended."); }
+        // The AI access page: what is going on right now.
+        if (id == "ai-since") { return @tr("since {}", a); }
+        if (id == "ai-show-named") { return @tr("Show what {} is doing", a); }
+        if (id == "ai-changes-plain") { return @tr("{n} change on its own" | "{n} changes on its own" % a.to-float()); }
+        if (id == "ai-failed-row") { return @tr("{} failed in a row", a); }
+        if (id == "ai-busy-hosts") { return @tr("busy on {n} host" | "busy on {n} hosts" % a.to-float()); }
+        if (id == "ai-take-over-named") { return @tr("Take over {}", a); }
+        if (id == "rule-cap") { return @tr("{} · {} at most", a, b); }
+        // The AI audit log: what a person did about AI programs, and why a call went the way it did.
+        if (id == "audit-you") { return @tr("You"); }
+        if (id == "audit-paused") { return @tr("Paused {}", a); }
+        if (id == "audit-resumed") { return @tr("Let {} go on", a); }
+        if (id == "audit-stopped") { return @tr("Stopped {}", a); }
+        if (id == "audit-stopped-more") { return @tr("Calls cancelled: {}. Terminals taken back: {}.", a, b); }
+        if (id == "audit-taken") { return @tr("Took a terminal back from {}", a); }
+        if (id == "audit-shared") { return @tr("Shared a terminal with {}", a); }
+        if (id == "audit-raised") { return @tr("Raised {} to {}", a, b); }
+        if (id == "audit-for") { return @tr("for {n} minute" | "for {n} minutes" % a.to-float()); }
+        if (id == "audit-lowered") { return @tr("Ended the raised profile of {}", a); }
+        if (id == "audit-raise-locked") { return @tr("The raised profile of {} ended: Shellglow was locked", a); }
+        if (id == "audit-raise-over") { return @tr("The raised profile of {} ended: its time was over", a); }
+        if (id == "audit-raise-early") { return @tr("The raised profile on {} ended early", a); }
+        if (id == "audit-profile") { return @tr("The profile is now {}", a); }
+        if (id == "audit-profile-none") { return @tr("No profile is chosen any more"); }
+        if (id == "audit-handling") { return @tr("AI programs now work: {}", a); }
+        if (id == "audit-limits") { return @tr("The limits on working alone changed"); }
+        if (id == "audit-sharing-on") { return @tr("Your terminals may be shared with AI programs"); }
+        if (id == "audit-sharing-off") { return @tr("Your terminals may no longer be shared with AI programs"); }
+        if (id == "audit-on") { return @tr("AI access turned on"); }
+        if (id == "audit-off") { return @tr("AI access turned off"); }
+        if (id == "audit-kill") { return @tr("Everything stopped"); }
+        if (id == "audit-paused-window") { return @tr("{} was paused: its time on its own was over", a); }
+        if (id == "audit-paused-requests") { return @tr("{} was paused: it made all the changes it may", a); }
+        if (id == "audit-paused-failures") { return @tr("{} was paused: too many of its changes went wrong", a); }
+        if (id == "audit-under") { return @tr("under {}", a); }
+        if (id == "audit-own-tab") { return @tr("shown in the program's own tab"); }
+        if (id == "audit-shared-terminal") { return @tr("in a terminal you shared"); }
+        if (id == "audit-you-shared") { return @tr("you shared this terminal with the program"); }
+        if (id == "audit-asks-assisted") { return @tr("under Assisted, every change is asked about"); }
+        if (id == "audit-asks-semi") { return @tr("under Semi-autonomous, a change is asked about once in each session"); }
+        if (id == "audit-asks-each") { return @tr("every change is asked about"); }
+        if (id == "audit-asks-once") { return @tr("a change is asked about once in each session"); }
+        if (id == "audit-always") { return @tr("always allowed"); }
+        return id;
+    }
+}
