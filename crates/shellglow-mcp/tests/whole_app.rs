@@ -42,7 +42,10 @@ impl Shell for Counting {
         tokio::spawn(async move {
             match request.command.as_deref() {
                 Some(command) => {
-                    runs.fetch_add(1, Ordering::SeqCst);
+                    // Count only the commands this test runs, not Shellglow's background SSH probes (OS/meters).
+                    if matches!(command, "uptime" | "df") {
+                        runs.fetch_add(1, Ordering::SeqCst);
+                    }
                     let _ = printed.send(command.as_bytes().to_vec()).await;
                 }
                 None => {
