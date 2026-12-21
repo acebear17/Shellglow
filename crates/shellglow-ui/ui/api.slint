@@ -1964,63 +1964,6 @@ export global Words {
         if (id == "update-restart") { return @tr("Shellglow was updated. Restart Windows to finish replacing the files that were in use."); }
         if (id == "update-busy") { return @tr("The update didn't install: another installation was running. Try again once it has finished."); }
         if (id == "update-failed") { return @tr("The update didn't install (the Windows installer stopped with code {}). You still have the version you had.", a); }
-        if (id == "ai-held-tab") { return @tr("{} is using this terminal: {}", a, b); }
-        if (id == "ai-held-tab-plain") { return @tr("{} is using this terminal", a); }
-        if (id == "ai-view-tab") { return @tr("Shows what {} runs: {}", a, b); }
-        if (id == "ai-view-tab-plain") { return @tr("Shows what {} runs", a); }
-        if (id == "ai-working") { return @tr("Working"); }
-        if (id == "ai-waiting") { return @tr("Waiting for your answer"); }
-        if (id == "ai-idle") { return @tr("Idle"); }
-        if (id == "ai-paused-you") { return @tr("Paused by you"); }
-        if (id == "ai-paused-window") { return @tr("Paused: its time on its own is over"); }
-        if (id == "ai-paused-requests") { return @tr("Paused: it made all the changes it may"); }
-        if (id == "ai-paused-failures") { return @tr("Paused: too many of its changes went wrong"); }
-        if (id == "ai-raised-left") { return @tr("Raised for {n} more minute" | "Raised for {n} more minutes" % a.to-float()); }
-        if (id == "ai-window-left") { return @tr("On its own for {n} more minute" | "On its own for {n} more minutes" % a.to-float()); }
-        if (id == "ai-changes") { return @tr("{} of {} changes used", a, b); }
-        if (id == "ai-pause") { return @tr("Pause"); }
-        if (id == "ai-resume") { return @tr("Resume"); }
-        if (id == "ai-pause-named") { return @tr("Pause {}", a); }
-        if (id == "ai-resume-named") { return @tr("Resume {}", a); }
-        if (id == "ai-stop-named") { return @tr("Stop {} on this host", a); }
-        if (id == "ai-stop-everywhere") { return @tr("Stop {} everywhere", a); }
-        if (id == "take-over") { return @tr("Take over"); }
-        if (id == "ai-take-over-this") { return @tr("Take over this terminal"); }
-        if (id == "share-ai") { return @tr("Share with AI agent…"); }
-        if (id == "ai-typed-view") { return @tr("Nothing can be typed here"); }
-        if (id == "ai-typed-held") { return @tr("{} is using this terminal. What you typed wasn't sent.", a); }
-        if (id == "ai-taken-over") { return @tr("This terminal is yours again. Nothing was stopped: what runs in it goes on."); }
-        if (id == "ai-paused-done") { return @tr("{} is paused. What it already started on a server goes on there.", a); }
-        if (id == "ai-resumed-done") { return @tr("{} goes on.", a); }
-        if (id == "ai-stopped-done") { return @tr("{} is stopped on this host and paused. Calls cancelled: {}. What already runs on the server may go on there.", a, b); }
-        if (id == "ai-stopped-everywhere") { return @tr("{} is stopped everywhere and paused. Calls cancelled: {}. What already runs on a server may go on there.", a, b); }
-        if (id == "share-title") { return @tr("Share this terminal with an AI program?"); }
-        if (id == "share-none") { return @tr("No AI program is connected. Connect one on the AI access page first."); }
-        if (id == "share-shell") { return @tr("This computer"); }
-        if (id == "share-as-before") { return @tr("No profile chosen, so your rules count as they are"); }
-        if (id == "share-sees") { return @tr("It reads what is on the screen and what scrolled by, as far as your rules allow."); }
-        if (id == "share-does-once") { return @tr("It types here. You are asked the first time in each session."); }
-        if (id == "share-no-managed") { return @tr("Your organisation doesn't allow sharing terminals with AI programs."); }
-        if (id == "share-sees-no") { return @tr("Your rules don't let it read this terminal."); }
-        if (id == "share-does") { return @tr("It types here without asking you each time."); }
-        if (id == "share-does-ask") { return @tr("It types here. You are asked before it does."); }
-        if (id == "share-does-no") { return @tr("Your rules don't let it type here."); }
-        if (id == "share-no-held") { return @tr("{} has it already.", a); }
-        if (id == "share-no-gone") { return @tr("This terminal is closed."); }
-        if (id == "share-no-off") { return @tr("Sharing terminals with AI programs is turned off. Settings › AI access has the switch."); }
-        if (id == "share-no-host") { return @tr("Its host isn't saved any more."); }
-        if (id == "share-no-rules") { return @tr("Your rules don't let this program type on this host. The AI access page has the rules."); }
-        if (id == "share-no-read-only") { return @tr("This terminal is read only: nothing can be typed there."); }
-        if (id == "share-no-connection") { return @tr("This terminal isn't connected."); }
-        if (id == "share-no-secret") { return @tr("This terminal is asking for a password."); }
-        if (id == "share-no-full") { return @tr("A full-screen program is open in this terminal."); }
-        if (id == "share-no-unsent") { return @tr("Something typed on its line hasn't been sent. Press Enter or Ctrl+C there first."); }
-        if (id == "share-no-broadcast") { return @tr("“Type into all panes” is on. Turn it off first."); }
-        if (id == "share-done") { return @tr("Shared with {}. Take over when you want the terminal back.", a); }
-        if (id == "place-background") { return @tr("Run in the background"); }
-        if (id == "place-dedicated-view") { return @tr("Show it in a tab"); }
-        if (id == "place-dedicated-terminal") { return @tr("Open a terminal for it"); }
-        if (id == "place-shared") { return @tr("Share my terminal “{}” with it", a); }
         if (id == "update-installed") { return @tr("Shellglow {} is installed. It opens as the new version the next time you start it.", a); }
         // What is said about how much AI programs do on their own has a file of its own.
         return AiWords.say(id, a, b);
