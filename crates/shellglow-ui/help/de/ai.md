@@ -136,6 +136,8 @@ Wählen Sie das Profil unter **Einstellungen**, **KI-Zugriff**, bei **Wie viel K
 
 Ein Beispiel: Claude Code hat auf web-01 eine Regel mit **Erlauben**, und die **Höchste KI-Berechtigung** steht auf **Erlauben**. Unter **Assistiert** wird jeder Befehl erfragt. Unter **Teilautonom** wird die erste Verwendung eines Werkzeugs dort erfragt, spätere in dieser Sitzung nicht mehr. Unter **Vollautonom** wird keiner erfragt. Bleibt die **Höchste KI-Berechtigung** auf **Jedes Mal fragen**, zählt die Regel unter allen drei Profilen wie **Jedes Mal fragen**.
 
+Bevor **Vollautonom** gewählt wird, fragt Shellglow nach und zeigt, was dann ohne Nachfrage geschieht, was weiterhin erfragt wird, was abgelehnt bleibt, und die Grenzen. Gilt eine Ihrer Regeln für einen einzelnen Host, eine Gruppe oder ein Programm, steht dabei, was das Profil dort bedeutet. Das erste Profil, das Sie je wählen, wird genauso erfragt, welches es auch ist.
+
 #### Welches Profil gilt
 
 Für ein Programm auf einem Host gilt das Profil, das Sie gewählt haben, mit drei Ausnahmen:
@@ -150,16 +152,16 @@ Ein Terminal, das ein KI-Programm hält, zeigt an seinem unteren Rand, welches P
 
 **Vorübergehend anheben…** gibt einem Programm auf einem gespeicherten Host für einige Minuten ein höheres Profil. Die längste Zeit steht unter **Einstellungen**, **KI-Zugriff** bei **Profil höchstens anheben für (Minuten)**: anfangs 15 Minuten, nie mehr als 60.
 
-- Auch dann gibt es nichts, was Ihre Regeln nicht geben, und es geht nie über das höchste Profil Ihrer Organisation hinaus.
+- Auch dann gibt es nichts, was Ihre Regeln nicht geben, und es geht nie über das höchste Profil Ihrer Organisation hinaus. Geben Ihre Regeln dem Programm auf diesem Host nichts zu ändern, gibt es nichts anzuheben, und Shellglow sagt das.
 - Erneutes Anheben für dasselbe Programm und denselben Host ersetzt das frühere.
-- Es endet von selbst, wenn die Zeit um ist. Es endet auch, wenn Sie auf **Jetzt beenden** klicken, wenn Shellglow gesperrt wird, mit **Alles sofort stoppen**, wenn der KI-Zugriff aus- oder eingeschaltet wird, wenn das Programm getrennt oder mit einem neuen Schlüssel erneut verbunden wird und wenn Shellglow beendet wird.
+- Es endet von selbst, wenn die Zeit um ist. Es endet auch, wenn Sie auf **Jetzt beenden** klicken, wenn Shellglow gesperrt wird, mit **Alles sofort stoppen**, wenn der KI-Zugriff aus- oder eingeschaltet wird, wenn das Programm getrennt oder mit einem neuen Schlüssel erneut verbunden wird, wenn Ihre Regeln dem Programm auf diesem Host nichts mehr zu ändern geben, wenn der Host gelöscht wird und wenn Shellglow beendet wird.
 - **Jetzt beenden** stoppt auch die Aufrufe, die nur deswegen ausgeführt wurden.
 
 Ihre Organisation kann das Anheben verbieten.
 
 #### Wenn Sie den KI-Zugriff schon verwendet haben
 
-Wenn Sie den KI-Zugriff schon verwendet haben, bevor es Profile gab, ändert sich nichts von selbst. Ihre Regeln gelten wie bisher: ohne Profil, ohne Grenzen, und Befehle laufen, ohne angezeigt zu werden (**Umgang mit KI-Sitzungen** steht auf **Im Hintergrund**). Shellglow sagt das, bis Sie ein Profil wählen. Sobald Sie ein Profil wählen, gilt alles wie für alle anderen: das Profil und die [Grenzen](#ai-limits) mit ihren Werten in den **Einstellungen**. Bis dahin gilt eine Grenze erst, wenn Sie sie selbst festlegen. Was Ihre Organisation begrenzt, gilt immer. Mit der Wahl eines Profils endet das dauerhaft: Wenn Sie das Profil später zurücksetzen, gilt **Assistiert**, nicht der frühere Zustand.
+Wenn Sie den KI-Zugriff schon verwendet haben, bevor es Profile gab, ändert sich nichts von selbst. Ihre Regeln gelten wie bisher: ohne Profil, ohne Grenzen, und Befehle laufen, ohne angezeigt zu werden (**Umgang mit KI-Sitzungen** steht auf **Im Hintergrund**). Shellglow sagt das, bis Sie ein Profil wählen. Sobald Sie ein Profil wählen, gilt alles wie für alle anderen: das Profil und die [Grenzen](#ai-limits) mit ihren Werten in den **Einstellungen**. Bis dahin gilt eine Grenze erst, wenn Sie sie selbst festlegen. Was Ihre Organisation begrenzt, gilt immer. Mit der Wahl eines Profils endet das dauerhaft, deshalb fragt Shellglow vor der ersten Wahl nach: Sie können das Profil später ändern, aber nicht mehr zu keinem Profil zurückkehren.
 
 Eines gilt für alle, auch wenn Sie den KI-Zugriff schon verwendet haben: Ein KI-Programm tippt in ein Terminal, das Sie geöffnet haben, erst, nachdem Sie es [geteilt](#ai-share) haben.
 
@@ -173,7 +175,7 @@ Grenzen legen fest, wie viel ein KI-Programm ohne Sie tut. Gezählt werden nur �
 
 Jedes Programm wird für sich gezählt, solange Shellglow läuft. Von Hand eingerichtete Programme ohne Schlüssel werden gemeinsam gezählt.
 
-Die Grenzen stehen unter **Einstellungen**, **KI-Zugriff**, im Abschnitt **Grenzen**. Klicken Sie neben **Grenzen für selbstständiges Arbeiten** auf **Anzeigen**, um sie zu sehen:
+Die Grenzen stehen unter **Einstellungen**, **KI-Zugriff**, im Abschnitt **Grenzen**. Klicken Sie neben **Grenzen für selbstständiges Arbeiten** auf **Ändern…**, um sie zu sehen und einzustellen:
 
 - **Zeit, die ein KI-Programm selbstständig arbeiten darf (Minuten)**: anfangs 15. Sie beginnt mit der ersten Änderung, zu der Sie nicht gefragt wurden. Ist sie um, wird das Programm bei seiner nächsten solchen Änderung pausiert.
 - **Änderungen, die ein KI-Programm in dieser Zeit vornehmen darf**: anfangs 50. Danach wird das Programm bei der nächsten pausiert.
@@ -265,6 +267,13 @@ Sie können jederzeit eingreifen:
 - **Übernehmen**: ein Terminal. Es hört sofort wieder auf Sie. Die Aufrufe des Programms zu diesem Terminal werden abgebrochen, samt allen Fragen dazu. Das Programm erhält das Terminal erst wieder, wenn Sie es neu teilen.
 - **Stoppen**: ein Programm auf einem Host. Seine Aufrufe auf diesem Host werden abgebrochen, die Terminals, die es dort hat, gehören wieder Ihnen, und das Programm wird pausiert. In einem Terminal auf diesem Computer, das keinen Host hat, stoppt **Stoppen** das Programm überall.
 - **Alles sofort stoppen**: alle Programme. Siehe [Alles stoppen](#ai-kill).
+
+Wo Sie sie finden:
+
+- Am Fuß eines Terminals, das ein Programm hat: **Pausieren** oder **Fortsetzen**, **Übernehmen** und **Stoppen**. Ist dort wenig Platz, stehen sie im Menü am Ende dieser Zeile; dort lässt sich auch das Profil des Programms vorübergehend anheben oder ein angehobenes beenden.
+- Im Menü des Tabs: **Übernehmen**.
+- In der Befehlspalette, für das Terminal im Vordergrund.
+- Auf der Seite **KI-Zugriff**, in der Liste dessen, was gerade läuft: **Fortsetzen** neben einem pausierten Programm, **Pausieren** neben den gezählten Änderungen eines Programms, **Übernehmen** neben einem Terminal, **Jetzt beenden** neben einem angehobenen Profil und **Stoppen** neben einem Aufruf, den kein Tab zeigt.
 
 #### Was das nicht bewirkt
 

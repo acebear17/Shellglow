@@ -50,7 +50,7 @@ Double-cliquez sur un onglet, ou choisissez **Renommer** dans son menu, pour lui
 
 #### Onglets des programmes d'IA
 
-Quand un programme d'IA travaille dans un onglet, l'onglet dit de quel programme il s'agit. Ce que vous tapez dans un terminal tenu par un programme n'est pas envoyé tant que vous n'avez pas pris la main. Pour laisser un programme d'IA taper dans un terminal que vous avez ouvert, choisissez **Partager avec un agent IA…** dans le menu de l'onglet. Voir [Qui un terminal écoute](#ai-share).
+Quand un programme d'IA travaille dans un onglet, l'onglet dit de quel programme il s'agit. Ce que vous tapez dans un terminal tenu par un programme n'est pas envoyé, ni gardé pour être envoyé plus tard ; prenez la main pour y taper. Pour laisser un programme d'IA taper dans un terminal que vous avez ouvert, choisissez **Partager avec un agent IA…** dans le menu de l'onglet. Voir [Qui un terminal écoute](#ai-share).
 
 @index: onglets; nouvel onglet; fermer l'onglet; Ctrl+T; Ctrl+Tab; faire glisser un onglet; propre fenêtre; renommer un onglet; terminal d'IA; Partager avec un agent IA
 

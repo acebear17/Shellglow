@@ -50,7 +50,7 @@ Double-click a tab, or choose **Rename** in its menu, to give it another name. *
 
 #### Tabs of AI programs
 
-When an AI program works in a tab, the tab says which program it is. What you type into a terminal a program holds isn't sent until you take it over. To let an AI program type into a terminal you opened, choose **Share with AI agent…** in the tab's menu. See [Who a terminal listens to](#ai-share).
+When an AI program works in a tab, the tab says which program it is. What you type into a terminal a program holds isn't sent, and isn't kept to be sent later; take the terminal over to type there. To let an AI program type into a terminal you opened, choose **Share with AI agent…** in the tab's menu. See [Who a terminal listens to](#ai-share).
 
 @index: tabs; new tab; close tab; Ctrl+T; Ctrl+Tab; drag tab; own window; rename tab; AI terminal; Share with AI agent
 

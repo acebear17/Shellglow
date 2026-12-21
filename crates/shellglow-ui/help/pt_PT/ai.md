@@ -136,6 +136,8 @@ Escolha o perfil em **Definições**, **Acesso de IA**, em **Quanto os programas
 
 Um exemplo: o Claude Code tem uma regra definida como **Permitir** em web-01, e a **Permissão máxima de IA** é **Permitir**. Com **Assistido**, cada comando é perguntado. Com **Semiautónomo**, a primeira utilização de uma ferramenta nesse servidor é perguntada, e as seguintes nessa sessão não. Com **Totalmente autónomo**, nenhuma é perguntada. Se a **Permissão máxima de IA** ficar em **Perguntar sempre**, a regra conta como **Perguntar-me sempre** com os três perfis.
 
+Antes de **Totalmente autónomo** ser escolhido, o Shellglow pergunta e mostra o que passaria a avançar sem perguntar, o que continuaria a ser perguntado, o que continua recusado, e os limites. Onde uma regra sua é para um só servidor, grupo ou programa, diz o que o perfil dá aí. O primeiro perfil que escolher é perguntado da mesma forma, seja qual for.
+
 #### O perfil que conta
 
 Para um programa num servidor, conta o perfil que escolheu, com três exceções:
@@ -150,16 +152,16 @@ Um terminal que um programa de IA tem mostra, em baixo, que perfil conta aí. A 
 
 **Elevar durante algum tempo…** dá a um programa um perfil mais alto num servidor guardado, durante alguns minutos. O tempo mais longo é o de **Elevar um perfil no máximo durante (minutos)** em **Definições**, **Acesso de IA**: 15 minutos de início, e nunca mais de 60.
 
-- Continua a não dar nada que as suas regras não deem, e nunca passa acima do perfil mais alto da sua organização.
+- Continua a não dar nada que as suas regras não deem, e nunca passa acima do perfil mais alto da sua organização. Onde as suas regras não dão ao programa nada para alterar nesse servidor, não há nada para elevar, e o Shellglow diz isso.
 - Elevar de novo para o mesmo programa e o mesmo servidor substitui a elevação anterior.
-- Termina sozinha quando o tempo acaba. Termina também quando prime **Terminar já**, quando o Shellglow é bloqueado, com **Parar tudo já**, quando o acesso de IA é desligado ou ligado, quando o programa é desligado ou ligado de novo com uma chave nova, e quando o Shellglow sai.
+- Termina sozinha quando o tempo acaba. Termina também quando prime **Terminar já**, quando o Shellglow é bloqueado, com **Parar tudo já**, quando o acesso de IA é desligado ou ligado, quando o programa é desligado ou ligado de novo com uma chave nova, quando as suas regras deixam de dar ao programa algo para alterar nesse servidor, quando o servidor é eliminado, e quando o Shellglow sai.
 - **Terminar já** interrompe também os pedidos que só avançaram por causa dela.
 
 A sua organização pode proibir a elevação.
 
 #### Se já usava o acesso de IA
 
-Se já usava o acesso de IA antes de haver perfis, nada muda sozinho. As suas regras contam como contavam: sem perfil, sem limites, e com os comandos a correr fora da vista (**Gestão das sessões de IA** fica em **Em segundo plano**). O Shellglow di-lo até escolher um perfil. Assim que escolhe um perfil, tudo conta como para qualquer pessoa: o perfil e os [limites](#ai-limits) com os valores das **Definições**. Até lá, um limite só conta quando o define. O que a sua organização limita conta sempre. Escolher um perfil acaba com isto de vez: se mais tarde repuser o perfil, fica com **Assistido**, não com o estado anterior.
+Se já usava o acesso de IA antes de haver perfis, nada muda sozinho. As suas regras contam como contavam: sem perfil, sem limites, e com os comandos a correr fora da vista (**Gestão das sessões de IA** fica em **Em segundo plano**). O Shellglow di-lo até escolher um perfil. Assim que escolhe um perfil, tudo conta como para qualquer pessoa: o perfil e os [limites](#ai-limits) com os valores das **Definições**. Até lá, um limite só conta quando o define. O que a sua organização limita conta sempre. Escolher um perfil acaba com isto de vez, por isso o Shellglow pergunta antes da primeira escolha: pode mudar de perfil mais tarde, mas não voltar a ficar sem nenhum.
 
 Uma coisa vale para todos, mesmo que já usasse o acesso de IA: um programa de IA só escreve num terminal aberto por si depois de o [partilhar](#ai-share).
 
@@ -173,7 +175,7 @@ Os limites definem quanto um programa de IA faz sem si. Só contam as alteraçõ
 
 Cada programa é contado à parte, enquanto o Shellglow estiver a correr. Os programas configurados à mão, sem chave, são contados em conjunto.
 
-Os limites estão em **Definições**, **Acesso de IA**, em **Limites**. Prima **Mostrar** ao lado de **Limites para trabalhar sozinho** para os ver:
+Os limites estão em **Definições**, **Acesso de IA**, em **Limites**. Prima **Alterar…** ao lado de **Limites para trabalhar sozinho** para os ver e definir:
 
 - **Tempo que um programa de IA pode trabalhar sozinho (minutos)**: 15 de início. Começa com a primeira alteração sobre a qual não lhe foi perguntado. Quando acaba, o programa fica em pausa na alteração seguinte desse género.
 - **Alterações que um programa de IA pode fazer nesse tempo**: 50 de início. Depois dessas, o programa fica em pausa na seguinte.
@@ -265,6 +267,13 @@ Pode intervir em qualquer momento:
 - **Assumir o controlo**: um terminal. Volta a obedecer-lhe de imediato. Os pedidos do programa sobre esse terminal são cancelados, com qualquer pergunta sobre eles. O programa só volta a ter o terminal quando o partilhar de novo.
 - **Parar**: um programa num servidor. Os pedidos dele nesse servidor são cancelados, os terminais que ele lá tem voltam a ser seus, e o programa fica em pausa. Num terminal neste computador, que não tem servidor, **Parar** para o programa em todo o lado.
 - **Parar tudo já**: todos os programas. Consulte [Parar tudo](#ai-kill).
+
+Onde os encontrar:
+
+- No fundo de um terminal que um programa tem: **Pausar** ou **Retomar**, **Assumir o controlo** e **Parar**. Quando há pouco espaço, estão no menu ao fim dessa linha, que também permite elevar o perfil do programa durante algum tempo ou terminar um perfil elevado.
+- No menu do separador: **Assumir o controlo**.
+- Na paleta de comandos, para o terminal em primeiro plano.
+- Na página **Acesso de IA**, na lista do que está a decorrer: **Retomar** ao lado de um programa em pausa, **Pausar** ao lado da contagem de alterações de um programa, **Assumir o controlo** ao lado de um terminal, **Terminar já** ao lado de um perfil elevado, e **Parar** ao lado de um pedido que nenhum separador mostra.
 
 #### O que isto não faz
 

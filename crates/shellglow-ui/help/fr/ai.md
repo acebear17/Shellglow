@@ -136,6 +136,8 @@ Choisissez le profil dans **Paramètres**, **Accès IA**, sous **Ce que les prog
 
 Un exemple : Claude Code a une règle réglée sur **Autoriser** sur web-01, et la **Permission IA maximale** vaut **Autoriser**. Avec **Assisté**, chaque commande fait l'objet d'une question. Avec **Semi-autonome**, la première utilisation d'un outil sur cet hôte fait l'objet d'une question, et les suivantes dans cette session non. Avec **Entièrement autonome**, aucune n'en fait l'objet. Si la **Permission IA maximale** reste sur **Demander à chaque fois**, la règle compte comme **Me demander à chaque fois** avec les trois profils.
 
+Avant que **Entièrement autonome** soit choisi, Shellglow pose la question et montre ce qui se ferait alors sans demander, ce qui serait encore demandé, ce qui reste refusé, et les limites. Là où l'une de vos règles vaut pour un seul hôte, groupe ou programme, il dit ce que le profil y donne. Le premier profil que vous choisissez est demandé de la même façon, quel qu'il soit.
+
 #### Le profil qui compte
 
 Pour un programme sur un hôte, c'est le profil que vous avez choisi qui compte, à trois exceptions près :
@@ -150,16 +152,16 @@ Un terminal tenu par un programme d'IA indique, en bas, quel profil y compte. La
 
 **Relever pour un moment…** donne à un programme un profil plus élevé sur un hôte enregistré, pendant quelques minutes. La durée la plus longue est celle de **Relever un profil pendant au plus (minutes)** dans **Paramètres**, **Accès IA** : 15 minutes au départ, et jamais plus de 60.
 
-- Cela ne donne toujours rien que vos règles ne donnent pas, et ne dépasse jamais le profil le plus élevé de votre organisation.
+- Cela ne donne toujours rien que vos règles ne donnent pas, et ne dépasse jamais le profil le plus élevé de votre organisation. Là où vos règles ne laissent rien à modifier au programme sur cet hôte, il n'y a rien à relever, et Shellglow le dit.
 - Relever de nouveau pour le même programme et le même hôte remplace le relèvement précédent.
-- Il prend fin de lui-même quand la durée est écoulée. Il prend fin aussi quand vous appuyez sur **Terminer maintenant**, quand Shellglow est verrouillé, avec **Tout arrêter maintenant**, quand l'accès IA est désactivé ou activé, quand le programme est déconnecté ou reconnecté avec une nouvelle clé, et quand Shellglow quitte.
+- Il prend fin de lui-même quand la durée est écoulée. Il prend fin aussi quand vous appuyez sur **Terminer maintenant**, quand Shellglow est verrouillé, avec **Tout arrêter maintenant**, quand l'accès IA est désactivé ou activé, quand le programme est déconnecté ou reconnecté avec une nouvelle clé, quand vos règles ne laissent plus rien à modifier au programme sur cet hôte, quand l'hôte est supprimé, et quand Shellglow quitte.
 - **Terminer maintenant** arrête aussi les appels qui n'ont été effectués que grâce à lui.
 
 Votre organisation peut interdire de relever un profil.
 
 #### Si vous utilisiez déjà l'accès IA
 
-Si vous utilisiez l'accès IA avant qu'il y ait des profils, rien ne change tout seul. Vos règles comptent comme avant : sans profil, sans limites, et les commandes s'exécutent sans être affichées (**Gestion des sessions d'IA** est réglé sur **En arrière-plan**). Shellglow le dit tant que vous n'avez pas choisi de profil. Dès que vous choisissez un profil, tout compte comme pour tout le monde : le profil, et les [limites](#ai-limits) à leurs valeurs dans les **Paramètres**. Jusque-là, une limite ne compte que si vous la définissez vous-même. Ce que votre organisation limite compte toujours. Choisir un profil y met fin pour de bon : si vous réinitialisez le profil plus tard, vous obtenez **Assisté**, pas l'état d'avant.
+Si vous utilisiez l'accès IA avant qu'il y ait des profils, rien ne change tout seul. Vos règles comptent comme avant : sans profil, sans limites, et les commandes s'exécutent sans être affichées (**Gestion des sessions d'IA** est réglé sur **En arrière-plan**). Shellglow le dit tant que vous n'avez pas choisi de profil. Dès que vous choisissez un profil, tout compte comme pour tout le monde : le profil, et les [limites](#ai-limits) à leurs valeurs dans les **Paramètres**. Jusque-là, une limite ne compte que si vous la définissez vous-même. Ce que votre organisation limite compte toujours. Choisir un profil y met fin pour de bon, c'est pourquoi Shellglow pose la question avant le premier choix : vous pourrez changer de profil plus tard, mais pas revenir à aucun profil.
 
 Une chose vaut pour tout le monde, même si vous utilisiez déjà l'accès IA : un programme d'IA ne tape dans un terminal que vous avez ouvert qu'après que vous l'avez [partagé](#ai-share).
 
@@ -173,7 +175,7 @@ Les limites bornent ce qu'un programme d'IA fait sans vous. Seules comptent les 
 
 Chaque programme est compté séparément, tant que Shellglow est ouvert. Les programmes configurés à la main, sans clé, sont comptés ensemble.
 
-Les limites se trouvent dans **Paramètres**, **Accès IA**, sous **Limites**. Appuyez sur **Afficher** à côté de **Limites du travail en autonomie** pour les voir :
+Les limites se trouvent dans **Paramètres**, **Accès IA**, sous **Limites**. Appuyez sur **Modifier…** à côté de **Limites du travail en autonomie** pour les voir et les régler :
 
 - **Durée pendant laquelle un programme d'IA peut travailler seul (minutes)** : 15 au départ. Elle commence à la première modification pour laquelle la question ne vous a pas été posée. Une fois écoulée, le programme est mis en pause à sa prochaine modification de ce genre.
 - **Modifications qu'un programme d'IA peut faire pendant cette durée** : 50 au départ. Après ce nombre, le programme est mis en pause à la suivante.
@@ -265,6 +267,13 @@ Vous pouvez intervenir à tout moment :
 - **Prendre la main** : un terminal. Il vous écoute de nouveau aussitôt. Les appels du programme concernant ce terminal sont annulés, avec toute question à leur sujet. Le programme ne retrouve le terminal que si vous le partagez de nouveau.
 - **Arrêter** : un programme sur un hôte. Ses appels sur cet hôte sont annulés, les terminaux qu'il y tient redeviennent les vôtres, et le programme est mis en pause. Dans un terminal sur cet ordinateur, qui n'a pas d'hôte, **Arrêter** arrête le programme partout.
 - **Tout arrêter maintenant** : tous les programmes. Voir [Tout arrêter](#ai-kill).
+
+Où les trouver :
+
+- Au pied d'un terminal tenu par un programme : **Mettre en pause** ou **Reprendre**, **Prendre la main** et **Arrêter**. Quand la place manque, ils sont dans le menu au bout de cette ligne, qui permet aussi de relever le profil du programme pour un moment ou de mettre fin à un profil relevé.
+- Dans le menu de l'onglet : **Prendre la main**.
+- Dans la palette de commandes, pour le terminal au premier plan.
+- Sur la page **Accès IA**, dans la liste de ce qui est en cours : **Reprendre** à côté d'un programme en pause, **Mettre en pause** à côté du décompte des modifications d'un programme, **Prendre la main** à côté d'un terminal, **Terminer maintenant** à côté d'un profil relevé, et **Arrêter** à côté d'un appel qu'aucun onglet ne montre.
 
 #### Ce que cela ne fait pas
 

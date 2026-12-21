@@ -136,6 +136,8 @@ Choose the profile in **Settings**, **AI access**, under **How much AI programs 
 
 An example: Claude Code has a rule set to **Allow** on web-01, and **Highest AI permission** is **Allow**. Under **Assisted**, each command is asked about. Under **Semi-autonomous**, the first use of a tool there is asked about, and later ones in that session aren't. Under **Fully autonomous**, none is asked about. If **Highest AI permission** is left at **Ask each time**, the rule counts as **Ask me each time** under all three.
 
+Before **Fully autonomous** is chosen, Shellglow asks, and shows what would then go ahead without asking, what would still be asked about, what stays refused, and the limits. Where a rule of yours is for a single host, group or program, it says what the profile comes to there. The first profile you ever choose is asked about the same way, whichever it is.
+
 #### The profile that counts
 
 For one program on one host, the profile you chose counts, with three exceptions:
@@ -150,16 +152,16 @@ A terminal an AI program holds says at its foot which profile counts there. So d
 
 **Raise for a while…** gives one program a higher profile on one saved host, for some minutes. The longest time is **Raise a profile for at most (minutes)** in **Settings**, **AI access**: 15 minutes at first, and never more than 60.
 
-- It still gives nothing your rules don't, and it never goes past your organisation's highest profile.
+- It still gives nothing your rules don't, and it never goes past your organisation's highest profile. Where your rules give the program nothing to change on that host, there is nothing to raise, and Shellglow says so.
 - Raising again for the same program and host takes the place of the earlier one.
-- It ends by itself when the time is over. It also ends when you press **End now**, when Shellglow is locked, with **Stop everything now**, when AI access is turned off or on, when the program is disconnected or connected again with a new key, and when Shellglow quits.
+- It ends by itself when the time is over. It also ends when you press **End now**, when Shellglow is locked, with **Stop everything now**, when AI access is turned off or on, when the program is disconnected or connected again with a new key, when your rules no longer give the program anything to change on that host, when the host is deleted, and when Shellglow quits.
 - **End now** also stops the calls that went ahead only because of it.
 
 Your organisation can forbid raising.
 
 #### If you used AI access before
 
-If you used AI access before there were profiles, nothing changes by itself. Your rules count as they did: no profile, no limits, and commands run out of sight (**AI session handling** is set to **Background**). Shellglow says so until you choose a profile. Once you choose a profile, everything counts as for anyone else: the profile, and the [limits](#ai-limits) at their values in **Settings**. Until then a limit counts only once you set it yourself. What your organisation limits always counts. Choosing a profile ends this for good: if you reset the profile later, you get **Assisted**, not the earlier state.
+If you used AI access before there were profiles, nothing changes by itself. Your rules count as they did: no profile, no limits, and commands run out of sight (**AI session handling** is set to **Background**). Shellglow says so until you choose a profile. Once you choose a profile, everything counts as for anyone else: the profile, and the [limits](#ai-limits) at their values in **Settings**. Until then a limit counts only once you set it yourself. What your organisation limits always counts. Choosing a profile ends this for good, so Shellglow asks before the first one is chosen: you can change the profile later, but not go back to having none.
 
 One thing is the same for everyone, also if you used AI access before: an AI program types into a terminal you opened only after you [shared](#ai-share) it.
 
@@ -173,7 +175,7 @@ Limits bound how much an AI program does without you. They count only changes yo
 
 Each program is counted on its own, for as long as Shellglow runs. Programs set up by hand, without a key, are counted together.
 
-The limits are in **Settings**, **AI access**, under **Limits**. Press **Show** beside **Limits on working alone** to see them:
+The limits are in **Settings**, **AI access**, under **Limits**. Press **Change…** beside **Limits on working alone** to see and set them:
 
 - **Time an AI program may work on its own (minutes)**: 15 at first. It starts with the first change you weren't asked about. Once it is over, the program is paused at its next such change.
 - **Changes an AI program may make in that time**: 50 at first. After that many, the program is paused at its next one.
@@ -265,6 +267,13 @@ You can step in at any time:
 - **Take over**: one terminal. It listens to you again at once. The program's calls about that terminal are cancelled, with any question about them. The program gets the terminal again only when you share it anew.
 - **Stop**: one program on one host. Its calls on that host are cancelled, the terminals it holds there are yours again, and the program is paused. In a terminal on this computer, which has no host, **Stop** stops the program everywhere.
 - **Stop everything now**: every program. See [Stopping everything](#ai-kill).
+
+Where to find them:
+
+- At the foot of a terminal a program holds: **Pause** or **Resume**, **Take over** and **Stop**. In a narrow pane they are in the menu at the end of that line, which also raises the program's profile for a while or ends a raised one.
+- In the tab's menu: **Take over**.
+- In the command palette, for the terminal in front.
+- On the **AI access** page, in the list of what is going on: **Resume** beside a paused program, **Pause** beside a program's count of changes, **Take over** beside a terminal, **End now** beside a raised profile, and **Stop** beside a call that no tab shows.
 
 #### What these don't do
 
