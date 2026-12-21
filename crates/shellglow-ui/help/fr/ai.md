@@ -209,7 +209,7 @@ L'onglet qui affiche les commandes d'un programme d'IA est une vue. Elle affiche
 
 - On ne peut rien y taper, et elle n'a pas d'invite.
 - Chaque commande s'exécute une fois, seule, et le programme d'IA reçoit la même réponse que lorsque rien n'est affiché : la sortie, la sortie d'erreur et le code de sortie. Rien ne passe d'une commande à la suivante.
-- Elle affiche le texte et les couleurs que le serveur a envoyés. Les lignes de Shellglow lui-même, qui disent quel programme exécute quoi et comment cela s'est terminé, sont plus pâles et mises à part.
+- Elle affiche le texte et les couleurs que le serveur a envoyés. Les lignes de Shellglow lui-même, qui disent quel programme exécute quoi et comment cela s'est terminé, sont plus pâles et mises à part. Une commande peut afficher du texte qui leur ressemble : ce qui s'est réellement exécuté, et comment cela s'est terminé, figure dans [le journal](#ai-record).
 - Vous voyez ce que le serveur a envoyé. Dans la copie du programme d'IA, tout ce qui ressemble à un secret est remplacé, comme toujours.
 - On ne peut ni la partager ni y prendre la main. Un programme d'IA ne la trouve pas parmi les sessions ouvertes.
 - Une commande qui devrait être affichée et ne peut pas l'être n'est pas exécutée.
@@ -260,10 +260,10 @@ Rien n'est tapé dans le terminal pour le savoir. Une fois que vous avez repris 
 
 Vous pouvez intervenir à tout moment :
 
-- **Mettre en pause** : un programme, partout. Il ne modifie plus rien jusqu'à ce que vous appuyiez sur **Reprendre**. Il peut toujours consulter.
+- **Mettre en pause** : un programme, partout. Il ne modifie plus rien jusqu'à ce que vous appuyiez sur **Reprendre**. Il peut toujours consulter. Un programme est reconnu à sa clé : s'il se connecte sans elle, il compte comme un programme configuré à la main, n'est pas mis en pause avec le premier et n'obtient que les règles faites pour **Tous les programmes d'IA**.
 - **Reprendre** : laisse un programme en pause continuer. Sa prochaine modification est jugée comme n'importe quelle autre. Voir [Limites et mise en pause](#ai-limits).
 - **Prendre la main** : un terminal. Il vous écoute de nouveau aussitôt. Les appels du programme concernant ce terminal sont annulés, avec toute question à leur sujet. Le programme ne retrouve le terminal que si vous le partagez de nouveau.
-- **Arrêter** : un programme sur un hôte. Ses appels sur cet hôte sont annulés, les terminaux qu'il y tient redeviennent les vôtres, et le programme est mis en pause.
+- **Arrêter** : un programme sur un hôte. Ses appels sur cet hôte sont annulés, les terminaux qu'il y tient redeviennent les vôtres, et le programme est mis en pause. Dans un terminal sur cet ordinateur, qui n'a pas d'hôte, **Arrêter** arrête le programme partout.
 - **Tout arrêter maintenant** : tous les programmes. Voir [Tout arrêter](#ai-kill).
 
 #### Ce que cela ne fait pas

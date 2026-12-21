@@ -37,12 +37,12 @@ The same goes for what AI programs do on their own:
 - **How much AI programs do on their own** (ai_access.autonomy): as a policy, this is the highest profile people can use, also when they raise one for a while. The values are **assisted**, **semi** and **full**.
 - Raising a profile for a while (ai_access.elevation_allowed, not shown in Settings): policy can forbid it, never allow it. **Raise a profile for at most (minutes)** (ai_access.elevation_minutes) can only be made shorter.
 - The limits (ai_access.window_minutes, ai_access.max_changes_per_window, ai_access.max_changes_per_minute, ai_access.max_failures and ai_access.max_hosts): each can only be made smaller.
-- **Ways AI programs may work** (ai_access.session_handling_allowed, not shown in Settings): which of **background**, **dedicated** and **ask** people may choose under **Where AI programs work**. Leave out **background** to have every command shown. Leave only **dedicated** to give each program a tab of its own. When a person's choice isn't listed, the most visible listed way is used: dedicated, then ask, then background.
+- **Ways AI programs may work** (ai_access.session_handling_allowed, not shown in Settings): which of **background**, **dedicated** and **ask** people may choose under **AI session handling**. Leave out **background** to have every command shown. Leave only **dedicated** to give each program a tab of its own. When a person's choice isn't listed, the most visible listed way is used: dedicated, then ask, then background. List **background** or **dedicated** with **ask**: **ask** alone leaves nothing to choose, and AI programs can then run no commands or snippets.
 - **Let me share my terminals with AI programs** (ai_access.share_terminals): policy can turn it off, never on.
 
 The other settings for AI terminals (ai_terminals.handling, ai_terminals.focus_new, ai_terminals.reuse, ai_terminals.keep_open and ai_terminals.activity_marks) follow the usual order above. See [Profiles](#ai-profile), [Limits and pausing](#ai-limits) and [Where AI programs work](#ai-where).
 
-Someone who used AI access before there were profiles, and hasn't chosen one, works without a profile and without limits. For them, the highest profile from a policy applies at once, and a limit from a policy applies only when it is stricter than Shellglow's default.
+Someone who used AI access before there were profiles, and hasn't chosen one, works without a profile and without limits. For them, the highest profile from a policy applies at once, and a limit from a managed policy always applies. A recommended one doesn't apply until they choose a profile.
 
 A recommended policy only makes the starting value stricter, and you can change it.
 

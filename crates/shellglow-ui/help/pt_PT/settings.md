@@ -357,7 +357,7 @@ O que os programas de IA podem fazer com o Shellglow. Consulte também [Acesso d
 
 - **Permitir acesso de IA**: permite que ferramentas de IA usem o Shellglow através de MCP. Desligado por predefinição.
 - **Quanto os programas de IA fazem sozinhos**: o perfil, que diz quantas vezes lhe é perguntado dentro das suas regras: **Assistido** (o predefinido), **Semiautónomo** ou **Totalmente autónomo**. Nunca permite mais do que as regras. Consulte [Perfis](#ai-profile).
-- **Onde trabalham os programas de IA**: o que vê quando um programa de IA executa um comando: **Em segundo plano** (sem separador), **Terminal dedicado** (um separador que pode acompanhar; o predefinido) ou **Perguntar-me**. Consulte [Onde trabalham os programas de IA](#ai-where).
+- **Gestão das sessões de IA** (**Onde devem trabalhar os agentes de IA?**): o que vê quando um programa de IA executa um comando: **Em segundo plano** (sem separador), **Terminal dedicado** (um separador que pode acompanhar; o predefinido) ou **Perguntar-me**. Consulte [Onde trabalham os programas de IA](#ai-where).
 - **Mudar para um novo terminal de IA quando abre**: desligado por predefinição, por isso um separador novo de um programa de IA abre ao lado dos seus sem o tirar de onde está.
 - **Voltar a usar o mesmo terminal de IA**: um programa de IA mantém um separador por servidor em vez de abrir um novo de cada vez. Ligado por predefinição.
 - **Manter as vistas de IA abertas depois**: ligado por predefinição. Quando está desligado, uma vista dos comandos de um programa de IA fecha cinco minutos depois de o último terminar. Um terminal nunca é fechado sozinho.

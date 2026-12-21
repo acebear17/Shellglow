@@ -357,7 +357,7 @@ Ce que les programmes d'IA peuvent faire avec Shellglow. Voir aussi [Accès IA](
 
 - **Autoriser l'accès IA** : permet aux outils d'IA d'utiliser Shellglow via MCP. Désactivé par défaut.
 - **Ce que les programmes d'IA font seuls** : le profil, qui dit à quelle fréquence la question vous est posée dans le cadre de vos règles : **Assisté** (par défaut), **Semi-autonome** ou **Entièrement autonome**. Il n'autorise jamais plus que les règles. Voir [Profils](#ai-profile).
-- **Où travaillent les programmes d'IA** : ce que vous voyez quand un programme d'IA exécute une commande : **En arrière-plan** (aucun onglet), **Terminal dédié** (un onglet que vous pouvez suivre ; par défaut) ou **Me demander**. Voir [Où travaillent les programmes d'IA](#ai-where).
+- **Gestion des sessions d'IA** (**Où les agents IA doivent-ils travailler ?**) : ce que vous voyez quand un programme d'IA exécute une commande : **En arrière-plan** (aucun onglet), **Terminal dédié** (un onglet que vous pouvez suivre ; par défaut) ou **Me demander**. Voir [Où travaillent les programmes d'IA](#ai-where).
 - **Passer à un nouveau terminal d'IA quand il s'ouvre** : désactivé par défaut ; un nouvel onglet pour un programme d'IA s'ouvre donc à côté des vôtres et vous restez où vous êtes.
 - **Réutiliser le même terminal d'IA** : un programme d'IA garde un onglet par hôte au lieu d'en ouvrir un nouveau à chaque fois. Activé par défaut.
 - **Garder les vues d'IA ouvertes ensuite** : activé par défaut. Quand il est désactivé, une vue des commandes d'un programme d'IA se ferme cinq minutes après la fin de la dernière. Shellglow ne ferme jamais un terminal de lui-même.

@@ -357,7 +357,7 @@ What AI programs may do with Shellglow. See also [AI access](#ai). A policy can 
 
 - **Allow AI access**: lets AI tools use Shellglow through MCP. Off by default.
 - **How much AI programs do on their own**: the profile, which says how often you are asked within your rules: **Assisted** (the default), **Semi-autonomous** or **Fully autonomous**. It never allows more than the rules do. See [Profiles](#ai-profile).
-- **Where AI programs work**: what you see when an AI program runs a command: **Background** (no tab), **Dedicated terminal** (a tab you can watch; the default) or **Ask me**. See [Where AI programs work](#ai-where).
+- **AI session handling** (**Where should AI agents work?**): what you see when an AI program runs a command: **Background** (no tab), **Dedicated terminal** (a tab you can watch; the default) or **Ask me**. See [Where AI programs work](#ai-where).
 - **Switch to a new AI terminal when it opens**: off by default, so a new tab for an AI program opens beside yours and you stay where you are.
 - **Use the same AI terminal again**: an AI program keeps one tab for each host instead of opening a new one every time. On by default.
 - **Keep AI views open afterwards**: on by default. When it is off, a view of an AI program's commands closes five minutes after the last one ended. Terminals are never closed for you.

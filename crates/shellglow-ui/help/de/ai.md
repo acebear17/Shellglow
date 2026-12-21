@@ -209,7 +209,7 @@ Der Tab, der die Befehle eines KI-Programms zeigt, ist eine Ansicht. Sie zeigt a
 
 - Man kann nichts hineintippen, und sie hat keine Eingabeaufforderung.
 - Jeder Befehl läuft einmal und für sich, und das KI-Programm erhält dieselbe Antwort, wie wenn nichts angezeigt würde: die Ausgabe, die Fehlerausgabe und den Exit-Code. Nichts wird von einem Befehl zum nächsten mitgenommen.
-- Sie zeigt den Text und die Farben, die der Server gesendet hat. Die eigenen Zeilen von Shellglow, die sagen, welches Programm was ausführt und wie es endete, sind blasser und abgesetzt.
+- Sie zeigt den Text und die Farben, die der Server gesendet hat. Die eigenen Zeilen von Shellglow, die sagen, welches Programm was ausführt und wie es endete, sind blasser und abgesetzt. Ein Befehl kann Text ausgeben, der wie sie aussieht: Was wirklich lief und wie es endete, steht im [Protokoll](#ai-record).
 - Sie sehen, was der Server gesendet hat. In der Kopie für das KI-Programm wird wie immer alles ersetzt, was wie ein Geheimnis aussieht.
 - Sie lässt sich nicht teilen oder übernehmen. Ein KI-Programm findet sie nicht unter den offenen Sitzungen.
 - Ein Befehl, der angezeigt werden soll und nicht angezeigt werden kann, wird nicht ausgeführt.
@@ -260,10 +260,10 @@ Um das festzustellen, wird nichts in das Terminal getippt. Nachdem Sie ein Termi
 
 Sie können jederzeit eingreifen:
 
-- **Pausieren**: ein Programm, überall. Es ändert nichts mehr, bis Sie auf **Fortsetzen** klicken. Ansehen kann es weiterhin.
+- **Pausieren**: ein Programm, überall. Es ändert nichts mehr, bis Sie auf **Fortsetzen** klicken. Ansehen kann es weiterhin. Ein Programm wird an seinem Schlüssel erkannt: Verbindet es sich ohne ihn, zählt es als von Hand eingerichtetes Programm, ist nicht mit pausiert und erhält nur die Regeln für **Alle KI-Programme**.
 - **Fortsetzen**: lässt ein pausiertes Programm weitermachen. Seine nächste Änderung wird wie jede andere beurteilt. Siehe [Grenzen und Pausieren](#ai-limits).
 - **Übernehmen**: ein Terminal. Es hört sofort wieder auf Sie. Die Aufrufe des Programms zu diesem Terminal werden abgebrochen, samt allen Fragen dazu. Das Programm erhält das Terminal erst wieder, wenn Sie es neu teilen.
-- **Stoppen**: ein Programm auf einem Host. Seine Aufrufe auf diesem Host werden abgebrochen, die Terminals, die es dort hat, gehören wieder Ihnen, und das Programm wird pausiert.
+- **Stoppen**: ein Programm auf einem Host. Seine Aufrufe auf diesem Host werden abgebrochen, die Terminals, die es dort hat, gehören wieder Ihnen, und das Programm wird pausiert. In einem Terminal auf diesem Computer, das keinen Host hat, stoppt **Stoppen** das Programm überall.
 - **Alles sofort stoppen**: alle Programme. Siehe [Alles stoppen](#ai-kill).
 
 #### Was das nicht bewirkt

@@ -357,7 +357,7 @@ Was KI-Programme mit Shellglow tun dürfen. Siehe auch [KI-Zugriff](#ai). Eine R
 
 - **KI-Zugriff erlauben**: lässt KI-Werkzeuge Shellglow über MCP verwenden. Standardmäßig aus.
 - **Wie viel KI-Programme selbstständig tun**: das Profil, das festlegt, wie oft Sie innerhalb Ihrer Regeln gefragt werden: **Assistiert** (der Standard), **Teilautonom** oder **Vollautonom**. Es erlaubt nie mehr als die Regeln. Siehe [Profile](#ai-profile).
-- **Wo KI-Programme arbeiten**: was Sie sehen, wenn ein KI-Programm einen Befehl ausführt: **Im Hintergrund** (kein Tab), **Eigenes Terminal** (ein Tab, in dem Sie zusehen können; der Standard) oder **Mich fragen**. Siehe [Wo KI-Programme arbeiten](#ai-where).
+- **Umgang mit KI-Sitzungen** (**Wo sollen KI-Agenten arbeiten?**): was Sie sehen, wenn ein KI-Programm einen Befehl ausführt: **Im Hintergrund** (kein Tab), **Eigenes Terminal** (ein Tab, in dem Sie zusehen können; der Standard) oder **Mich fragen**. Siehe [Wo KI-Programme arbeiten](#ai-where).
 - **Zu einem neuen KI-Terminal wechseln, wenn es sich öffnet**: standardmäßig aus, sodass sich ein neuer Tab für ein KI-Programm neben Ihren öffnet und Sie bleiben, wo Sie sind.
 - **Dasselbe KI-Terminal wiederverwenden**: Ein KI-Programm behält einen Tab je Host, statt jedes Mal einen neuen zu öffnen. Standardmäßig an.
 - **KI-Ansichten danach geöffnet lassen**: standardmäßig an. Ist es aus, schließt sich eine Ansicht der Befehle eines KI-Programms fünf Minuten nach dem Ende des letzten. Ein Terminal schließt Shellglow nie von sich aus.

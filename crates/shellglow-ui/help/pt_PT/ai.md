@@ -209,7 +209,7 @@ O separador que mostra os comandos de um programa de IA é uma vista. Mostra; n�
 
 - Não se pode escrever nela, e não tem linha de comandos.
 - Cada comando corre uma vez, sozinho, e o programa de IA recebe a mesma resposta que receberia sem nada ser mostrado: a saída, a saída de erros e o código de saída. Nada passa de um comando para o seguinte.
-- Mostra o texto e as cores que o servidor enviou. As linhas do próprio Shellglow, que dizem que programa executa o quê e como terminou, são mais esbatidas e ficam separadas.
+- Mostra o texto e as cores que o servidor enviou. As linhas do próprio Shellglow, que dizem que programa executa o quê e como terminou, são mais esbatidas e ficam separadas. Um comando pode escrever texto parecido com elas: o que realmente correu, e como terminou, está no [registo](#ai-record).
 - O que vê é o que o servidor enviou. Na cópia do programa de IA, tudo o que pareça um segredo é substituído, como sempre.
 - Não pode ser partilhada nem assumida. Um programa de IA não a encontra entre as sessões abertas.
 - Um comando que devia ser mostrado e não pode ser não é executado.
@@ -260,10 +260,10 @@ Nada é escrito no terminal para saber isto. Depois de ter recuperado um termina
 
 Pode intervir em qualquer momento:
 
-- **Pausar**: um programa, em todo o lado. Não altera nada até premir **Retomar**. Pode continuar a ver.
+- **Pausar**: um programa, em todo o lado. Não altera nada até premir **Retomar**. Pode continuar a ver. Um programa é reconhecido pela sua chave: se se ligar sem ela, conta como um programa configurado à mão, não fica em pausa com o primeiro e só recebe as regras feitas para **Todos os programas de IA**.
 - **Retomar**: deixa um programa em pausa continuar. A alteração seguinte dele é avaliada como qualquer outra. Consulte [Limites e pausa](#ai-limits).
 - **Assumir o controlo**: um terminal. Volta a obedecer-lhe de imediato. Os pedidos do programa sobre esse terminal são cancelados, com qualquer pergunta sobre eles. O programa só volta a ter o terminal quando o partilhar de novo.
-- **Parar**: um programa num servidor. Os pedidos dele nesse servidor são cancelados, os terminais que ele lá tem voltam a ser seus, e o programa fica em pausa.
+- **Parar**: um programa num servidor. Os pedidos dele nesse servidor são cancelados, os terminais que ele lá tem voltam a ser seus, e o programa fica em pausa. Num terminal neste computador, que não tem servidor, **Parar** para o programa em todo o lado.
 - **Parar tudo já**: todos os programas. Consulte [Parar tudo](#ai-kill).
 
 #### O que isto não faz

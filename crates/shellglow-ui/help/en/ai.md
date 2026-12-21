@@ -209,7 +209,7 @@ The tab that shows an AI program's commands is a view. It shows; it isn't a shel
 
 - Nothing can be typed in it, and it has no prompt.
 - Each command runs once, by itself, and the AI program gets the same answer as when nothing is shown: the output, the error output and the exit code. Nothing carries over from one command to the next.
-- It shows the text and colours the server sent. Shellglow's own lines, which say what program runs what and how it ended, are dimmer and set apart.
+- It shows the text and colours the server sent. Shellglow's own lines, which say what program runs what and how it ended, are dimmer and set apart. A command can print text that looks like them: what really ran, and how it ended, is in [the record](#ai-record).
 - What you see is what the server sent. In the AI program's copy, anything that looks like a secret is replaced, as always.
 - It can't be shared or taken over. An AI program doesn't find it among the open sessions.
 - A command that should be shown and can't be isn't run.
@@ -260,10 +260,10 @@ Nothing is typed into the terminal to find this out. After you took a terminal b
 
 You can step in at any time:
 
-- **Pause**: one program, everywhere. It changes nothing until you press **Resume**. It can still look.
+- **Pause**: one program, everywhere. It changes nothing until you press **Resume**. It can still look. A program is known by its key: one that connects without it counts as a program set up by hand, isn't paused with the first, and gets only the rules made for **Every AI program**.
 - **Resume**: lets a paused program go on. Its next change is judged like any other. See [Limits and pausing](#ai-limits).
 - **Take over**: one terminal. It listens to you again at once. The program's calls about that terminal are cancelled, with any question about them. The program gets the terminal again only when you share it anew.
-- **Stop**: one program on one host. Its calls on that host are cancelled, the terminals it holds there are yours again, and the program is paused.
+- **Stop**: one program on one host. Its calls on that host are cancelled, the terminals it holds there are yours again, and the program is paused. In a terminal on this computer, which has no host, **Stop** stops the program everywhere.
 - **Stop everything now**: every program. See [Stopping everything](#ai-kill).
 
 #### What these don't do
