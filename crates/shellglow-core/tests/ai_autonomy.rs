@@ -805,8 +805,9 @@ async fn stop_ends_what_a_program_does_on_a_host_and_the_kill_switch_ends_everyt
     assert!(w.core.ai_resume(Some("claude")).unwrap());
     w.run(&claude, "uptime").await.unwrap();
     // Pause, by itself, cancels nothing that runs.
+    let before = w.runs.load(Ordering::SeqCst);
     let job = w.start_run(&claude, "hang");
-    until("a command runs again", || !gate.active().is_empty()).await;
+    until("a command runs again", || w.runs.load(Ordering::SeqCst) > before).await;
     assert!(w.core.ai_pause(Some("claude")).unwrap());
     tokio::time::sleep(Duration::from_millis(150)).await;
     assert!(!job.is_finished());
@@ -815,8 +816,9 @@ async fn stop_ends_what_a_program_does_on_a_host_and_the_kill_switch_ends_everyt
     assert!(job.await.unwrap().is_err());
     // The kill switch: every call ends, every terminal goes back, a raised profile ends, and it stays off.
     w.core.ai_raise(Some("codex"), &w.host, Autonomy::Full, 15).unwrap();
+    let before = w.runs.load(Ordering::SeqCst);
     let job = w.start_run(&codex, "hang");
-    until("a command runs under the raised profile", || !gate.active().is_empty()).await;
+    until("a command runs under the raised profile", || w.runs.load(Ordering::SeqCst) > before).await;
     let theirs = w.call(&codex, "open_session", json!({"host": w.host})).await.unwrap();
     let theirs = w.core.session(&session_of(&theirs)).unwrap();
     assert!(theirs.held().is_some());
@@ -841,9 +843,10 @@ async fn a_program_that_works_without_a_tab_is_stopped_by_who_it_is_and_where() 
     w.word(HANDLING, "background");
     let claude = w.program("claude", "Claude");
     let codex = w.program("codex", "Codex");
+    let before = w.runs.load(Ordering::SeqCst);
     let job = w.start_run(&claude, "hang");
     let gate = w.core.gate().unwrap();
-    until("the command runs", || !gate.active().is_empty()).await;
+    until("the command runs", || w.runs.load(Ordering::SeqCst) > before).await;
     let active = gate.active();
     assert_eq!(w.core.ai_tab_of(&active[0]), None, "nothing shows it");
     assert!(w.views().is_empty());
@@ -861,8 +864,9 @@ async fn a_program_that_works_without_a_tab_is_stopped_by_who_it_is_and_where() 
     );
     // Without a host it is stopped wherever it is.
     assert!(w.core.ai_resume(Some("codex")).unwrap());
+    let before = w.runs.load(Ordering::SeqCst);
     let job = w.start_run(&codex, "hang");
-    until("the other one's command runs", || !gate.active().is_empty()).await;
+    until("the other one's command runs", || w.runs.load(Ordering::SeqCst) > before).await;
     assert_eq!(w.core.ai_stop_program(Some("codex"), None).unwrap(), 1);
     assert!(job.await.unwrap().is_err());
 }
