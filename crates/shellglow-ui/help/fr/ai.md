@@ -144,7 +144,7 @@ Pour un programme sur un hôte, c'est le profil que vous avez choisi qui compte,
 - Vous l'avez relevé pour un moment (voir plus bas).
 - Votre organisation peut fixer le profil le plus élevé. Rien ne le dépasse.
 
-Shellglow indique quel profil compte pour un programme sur un hôte, et ce qui l'a fixé.
+Un terminal tenu par un programme d'IA indique, en bas, quel profil y compte. La question posée avant de partager un terminal l'indique aussi.
 
 #### Relever un profil pour un moment
 
@@ -173,7 +173,7 @@ Les limites bornent ce qu'un programme d'IA fait sans vous. Seules comptent les 
 
 Chaque programme est compté séparément, tant que Shellglow est ouvert. Les programmes configurés à la main, sans clé, sont comptés ensemble.
 
-Les limites se trouvent dans **Paramètres**, **Accès IA** :
+Les limites se trouvent dans **Paramètres**, **Accès IA**, sous **Limites**. Appuyez sur **Afficher** à côté de **Limites du travail en autonomie** pour les voir :
 
 - **Durée pendant laquelle un programme d'IA peut travailler seul (minutes)** : 15 au départ. Elle commence à la première modification pour laquelle la question ne vous a pas été posée. Une fois écoulée, le programme est mis en pause à sa prochaine modification de ce genre.
 - **Modifications qu'un programme d'IA peut faire pendant cette durée** : 50 au départ. Après ce nombre, le programme est mis en pause à la suivante.
@@ -199,7 +199,7 @@ Après **Reprendre**, la prochaine modification du programme est jugée selon vo
 
 - **En arrière-plan** : aucun onglet ne s'ouvre. La commande figure dans [le journal](#ai-record).
 - **Terminal dédié** (par défaut) : ce que la commande affiche apparaît, à mesure que cela arrive, dans un onglet qui porte le nom de l'hôte et du programme, par exemple **web-01 · Claude Code**.
-- **Me demander** : une question demande où la commande doit travailler, dans un onglet ou en arrière-plan. Quand la commande fait de toute façon l'objet d'une question, c'est la même. La réponse peut être conservée pour ce programme sur cet hôte, et retirée plus tard. Une réponse conservée ne compte que tant que **Me demander** est choisi.
+- **Me demander** : une question demande où la commande doit travailler, dans un onglet ou en arrière-plan. Quand la commande fait de toute façon l'objet d'une question, c'est la même. La réponse peut être conservée pour ce programme sur cet hôte, et retirée plus tard sous **Options des terminaux d'IA**, **Réponses mémorisées**, sur la même page. Une réponse conservée ne compte que tant que **Me demander** est choisi.
 
 Votre organisation peut retirer des façons de travailler, par exemple pour que chaque commande soit affichée.
 

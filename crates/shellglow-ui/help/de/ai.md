@@ -144,7 +144,7 @@ Für ein Programm auf einem Host gilt das Profil, das Sie gewählt haben, mit dr
 - Sie haben es vorübergehend angehoben (siehe unten).
 - Ihre Organisation kann das höchste Profil festlegen. Darüber geht nichts hinaus.
 
-Shellglow zeigt, welches Profil für ein Programm auf einem Host gilt und wodurch es festgelegt wurde.
+Ein Terminal, das ein KI-Programm hält, zeigt an seinem unteren Rand, welches Profil dort gilt. Die Frage vor dem Teilen eines Terminals zeigt es ebenfalls.
 
 #### Ein Profil vorübergehend anheben
 
@@ -173,7 +173,7 @@ Grenzen legen fest, wie viel ein KI-Programm ohne Sie tut. Gezählt werden nur �
 
 Jedes Programm wird für sich gezählt, solange Shellglow läuft. Von Hand eingerichtete Programme ohne Schlüssel werden gemeinsam gezählt.
 
-Die Grenzen stehen unter **Einstellungen**, **KI-Zugriff**:
+Die Grenzen stehen unter **Einstellungen**, **KI-Zugriff**, im Abschnitt **Grenzen**. Klicken Sie neben **Grenzen für selbstständiges Arbeiten** auf **Anzeigen**, um sie zu sehen:
 
 - **Zeit, die ein KI-Programm selbstständig arbeiten darf (Minuten)**: anfangs 15. Sie beginnt mit der ersten Änderung, zu der Sie nicht gefragt wurden. Ist sie um, wird das Programm bei seiner nächsten solchen Änderung pausiert.
 - **Änderungen, die ein KI-Programm in dieser Zeit vornehmen darf**: anfangs 50. Danach wird das Programm bei der nächsten pausiert.
@@ -199,7 +199,7 @@ Nach **Fortsetzen** wird die nächste Änderung des Programms nach Ihren Regeln 
 
 - **Im Hintergrund**: Es öffnet sich kein Tab. Der Befehl steht im [Protokoll](#ai-record).
 - **Eigenes Terminal** (der Standard): Was der Befehl ausgibt, erscheint, sobald es eintrifft, in einem Tab, der nach dem Host und dem Programm benannt ist, etwa **web-01 · Claude Code**.
-- **Mich fragen**: Eine Frage will wissen, wo der Befehl arbeiten soll, in einem Tab oder im Hintergrund. Wird der Befehl ohnehin erfragt, ist es dieselbe Frage. Die Antwort kann für dieses Programm auf diesem Host behalten und später wieder entfernt werden. Eine behaltene Antwort gilt nur, solange **Mich fragen** gewählt ist.
+- **Mich fragen**: Eine Frage will wissen, wo der Befehl arbeiten soll, in einem Tab oder im Hintergrund. Wird der Befehl ohnehin erfragt, ist es dieselbe Frage. Die Antwort kann für dieses Programm auf diesem Host behalten und später unter **Optionen für KI-Terminals**, **Gemerkte Antworten** auf derselben Seite wieder entfernt werden. Eine behaltene Antwort gilt nur, solange **Mich fragen** gewählt ist.
 
 Ihre Organisation kann Arbeitsweisen wegnehmen, zum Beispiel damit jeder Befehl angezeigt wird.
 

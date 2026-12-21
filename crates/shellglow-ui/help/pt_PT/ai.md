@@ -144,7 +144,7 @@ Para um programa num servidor, conta o perfil que escolheu, com três exceções
 - Elevou-o durante algum tempo (ver abaixo).
 - A sua organização pode definir o perfil mais alto. Nada passa acima dele.
 
-O Shellglow mostra que perfil conta para um programa num servidor, e o que o definiu.
+Um terminal que um programa de IA tem mostra, em baixo, que perfil conta aí. A pergunta feita antes de partilhar um terminal também o mostra.
 
 #### Elevar um perfil durante algum tempo
 
@@ -173,7 +173,7 @@ Os limites definem quanto um programa de IA faz sem si. Só contam as alteraçõ
 
 Cada programa é contado à parte, enquanto o Shellglow estiver a correr. Os programas configurados à mão, sem chave, são contados em conjunto.
 
-Os limites estão em **Definições**, **Acesso de IA**:
+Os limites estão em **Definições**, **Acesso de IA**, em **Limites**. Prima **Mostrar** ao lado de **Limites para trabalhar sozinho** para os ver:
 
 - **Tempo que um programa de IA pode trabalhar sozinho (minutos)**: 15 de início. Começa com a primeira alteração sobre a qual não lhe foi perguntado. Quando acaba, o programa fica em pausa na alteração seguinte desse género.
 - **Alterações que um programa de IA pode fazer nesse tempo**: 50 de início. Depois dessas, o programa fica em pausa na seguinte.
@@ -199,7 +199,7 @@ Depois de **Retomar**, a alteração seguinte do programa é avaliada pelas suas
 
 - **Em segundo plano**: não abre nenhum separador. O comando fica no [registo](#ai-record).
 - **Terminal dedicado** (a predefinição): o que o comando escreve aparece, à medida que chega, num separador com o nome do servidor e do programa, como **web-01 · Claude Code**.
-- **Perguntar-me**: uma pergunta quer saber onde o comando deve trabalhar, num separador ou em segundo plano. Quando o comando já é perguntado de qualquer forma, é a mesma pergunta. A resposta pode ficar guardada para esse programa nesse servidor, e ser retirada mais tarde. Uma resposta guardada só conta enquanto **Perguntar-me** estiver escolhido.
+- **Perguntar-me**: uma pergunta quer saber onde o comando deve trabalhar, num separador ou em segundo plano. Quando o comando já é perguntado de qualquer forma, é a mesma pergunta. A resposta pode ficar guardada para esse programa nesse servidor, e ser retirada mais tarde em **Opções dos terminais de IA**, **Respostas guardadas**, na mesma página. Uma resposta guardada só conta enquanto **Perguntar-me** estiver escolhido.
 
 A sua organização pode retirar formas de trabalhar, por exemplo para que todos os comandos sejam mostrados.
 

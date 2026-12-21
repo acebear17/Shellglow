@@ -144,7 +144,7 @@ For one program on one host, the profile you chose counts, with three exceptions
 - You raised it for a while (see below).
 - Your organisation can set the highest profile. Nothing goes past it.
 
-Shellglow shows which profile counts for a program on a host, and what set it.
+A terminal an AI program holds says at its foot which profile counts there. So does the question before you share a terminal with a program.
 
 #### Raising a profile for a while
 
@@ -173,7 +173,7 @@ Limits bound how much an AI program does without you. They count only changes yo
 
 Each program is counted on its own, for as long as Shellglow runs. Programs set up by hand, without a key, are counted together.
 
-The limits are in **Settings**, **AI access**:
+The limits are in **Settings**, **AI access**, under **Limits**. Press **Show** beside **Limits on working alone** to see them:
 
 - **Time an AI program may work on its own (minutes)**: 15 at first. It starts with the first change you weren't asked about. Once it is over, the program is paused at its next such change.
 - **Changes an AI program may make in that time**: 50 at first. After that many, the program is paused at its next one.
@@ -199,7 +199,7 @@ After **Resume**, the program's next change is judged by your rules as they are 
 
 - **Background**: no tab opens. The command is in [the record](#ai-record).
 - **Dedicated terminal** (the default): what the command prints appears, as it arrives, in a tab named after the host and the program, such as **web-01 · Claude Code**.
-- **Ask me**: a question asks where the command should work, in a tab or in the background. When the command is asked about anyway, it is the same question. The answer can be kept for that program on that host, and removed again later. A kept answer counts only while **Ask me** is chosen.
+- **Ask me**: a question asks where the command should work, in a tab or in the background. When the command is asked about anyway, it is the same question. The answer can be kept for that program on that host, and removed again later under **AI terminal options**, **Remembered answers**, on the same page. A kept answer counts only while **Ask me** is chosen.
 
 Your organisation can take ways away, for example so that every command is shown.
 
