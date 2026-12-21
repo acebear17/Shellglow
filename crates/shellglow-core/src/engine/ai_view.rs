@@ -60,17 +60,23 @@ const MOST_KEPT: usize = 64;
 /// The longest string that is left out. A title or a clipboard request with no end is over here.
 const MOST_STRING: usize = 1024;
 
+/// The leading numeric parameter of an SGR item (before any `:` subparameters), ignoring leading zeros.
+fn sgr_code(part: &[u8]) -> Option<u16> {
+    let head = part.split(|b| *b == b':').next()?;
+    std::str::from_utf8(head).ok()?.parse::<u16>().ok()
+}
+
 /// Whether a colour sequence also hides the text that follows (SGR 8). The numbers after 38, 48 and 58 name a
 /// colour and are not looked at.
 fn conceals(sgr: &[u8]) -> bool {
     let mut parts = sgr.split(|b| *b == b';');
     while let Some(part) = parts.next() {
-        match part {
-            b"8" => return true,
-            b"38" | b"48" | b"58" => match parts.next() {
-                Some(b"5") => drop(parts.next()),
-                Some(b"2") => drop(parts.nth(2)),
-                Some(b"8") => return true,
+        match sgr_code(part) {
+            Some(8) => return true,
+            Some(38 | 48 | 58) if !part.contains(&b':') => match parts.next() {
+                Some(next) if !next.contains(&b':') && sgr_code(next) == Some(5) => drop(parts.next()),
+                Some(next) if !next.contains(&b':') && sgr_code(next) == Some(2) => drop(parts.nth(2)),
+                Some(next) if sgr_code(next) == Some(8) => return true,
                 _ => {}
             },
             _ => {}
@@ -414,13 +420,20 @@ mod tests {
         assert_eq!(shown(&[&long]), "ashown");
         // One that ends is left out whole, as ever, and the next starts its count anew.
         assert_eq!(shown(&[b"a\x1b]0;t\x07b\x1b]0;t\x1b\\c"]), "abc");
-        // Hidden text is not a colour: the sequence is left out, alone or among colours.
+        // Hidden text is not a colour: the sequence is left out, alone or among colours (including leading zeros
+        // and colon subparameters).
         assert_eq!(shown(&[b"\x1b[8mhidden\x1b[0m\n"]), "hidden\x1b[0m\r\n");
+        assert_eq!(shown(&[b"\x1b[08mhidden\x1b[0m\n"]), "hidden\x1b[0m\r\n");
+        assert_eq!(shown(&[b"\x1b[8:0mhidden\x1b[0m\n"]), "hidden\x1b[0m\r\n");
         assert_eq!(shown(&[b"\x1b[1;8;31mhidden\n"]), "hidden\r\n");
         // A colour whose number is 8 is a colour.
         assert_eq!(shown(&[b"\x1b[38;5;8mgrey\n"]), "\x1b[38;5;8mgrey\r\n");
+        assert_eq!(shown(&[b"\x1b[38;05;8mgrey\n"]), "\x1b[38;05;8mgrey\r\n");
+        assert_eq!(shown(&[b"\x1b[38:5:8mgrey\n"]), "\x1b[38:5:8mgrey\r\n");
         assert_eq!(shown(&[b"\x1b[38;2;8;8;8mgrey\n"]), "\x1b[38;2;8;8;8mgrey\r\n");
         assert_eq!(shown(&[b"\x1b[38;5;8;8mhidden\n"]), "hidden\r\n");
+        assert_eq!(shown(&[b"\x1b[38;05;8;08mhidden\n"]), "hidden\r\n");
+        assert_eq!(shown(&[b"\x1b[38:5:8;08mhidden\n"]), "hidden\r\n");
     }
 
     #[test]

@@ -687,9 +687,9 @@ impl PermissionSet {
                 Some(c.places.take().map_or_else(|| p.clone(), |old| old.intersection(p).copied().collect()));
         }
         c.no_sharing |= policy.sharing_allowed == Some(false);
-        // What was raised before can't stay above what is allowed now.
-        let (most, off) = (c.autonomy, c.no_elevation);
-        self.elevations.retain(|e| !off && most.is_none_or(|m| e.level <= m));
+        // What was raised before can't stay above what is allowed now, nor run longer than allowed now.
+        let raised = std::mem::take(&mut self.elevations);
+        self.keep_raised(raised);
         problems
     }
 
@@ -2384,5 +2384,31 @@ mod tests {
         }
         // A command run without a terminal has no editing keys: those characters are only asked about.
         assert!(asks(&run(&p, "echo a\u{7f}b")));
+    }
+
+    #[test]
+    fn tighten_clamps_and_drops_elevations_by_max_minutes() {
+        let mut p = on(vec![grant(Scope::All, Mode::Allow)]);
+        p.autonomy = Some(Autonomy::Assisted);
+        assert!(
+            p.raise(Elevation {
+                id: "e1".into(),
+                program: Some("claude".into()),
+                host: "a".into(),
+                named: Some("web-01".into()),
+                level: Autonomy::Full,
+                made_at: NOW,
+                until: NOW + 30 * 60,
+            })
+            .is_ok()
+        );
+        // Tightening max_elevation_minutes to 5 clamps the existing 30-minute elevation to made_at + 300.
+        let _ = p.tighten(&AccessPolicy { max_elevation_minutes: Some(5), ..AccessPolicy::default() });
+        let h = host("a");
+        assert_eq!(p.effective(h.as_ref(), Some("claude"), NOW + 299).until, Some(NOW + 300));
+        assert_eq!(p.effective(h.as_ref(), Some("claude"), NOW + 301).level, Some(Autonomy::Assisted));
+        // Tightening max_elevation_minutes to 0 removes the elevation altogether.
+        let _ = p.tighten(&AccessPolicy { max_elevation_minutes: Some(0), ..AccessPolicy::default() });
+        assert!(p.elevations.is_empty());
     }
 }

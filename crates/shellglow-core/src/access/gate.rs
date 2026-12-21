@@ -1991,6 +1991,7 @@ impl Gate {
                 Err(Error::Busy(_)) => Outcome::Untried,
                 Err(_) => Outcome::Failed,
             };
+            let limits = self.limits();
             if let Some(pause) = ticket.done(outcome, &limits, self.clock.unix()) {
                 self.paused_itself(program, call.client, pause);
             }
