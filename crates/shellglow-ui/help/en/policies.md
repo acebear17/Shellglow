@@ -94,6 +94,8 @@ Each file holds one JSON object whose names are the settings' keys, such as **"u
 
 These folders should be writable by administrators only, so that people can't change their own managed policies. The folders and files must belong to root, and neither their group nor other users may write to them. Shellglow reports anything else and does not use it.
 
+The Flatpak reads the same folders, from the computer it runs on. A person can take that access away from their own Flatpak with **flatpak override**: Shellglow then reports the policies as unreadable, but can't apply them. Where policies must hold, install the `.deb` or `.rpm` instead.
+
 @index: Linux policies; macOS policies; JSON; /etc/shellglow/policies; managed folder; recommended folder
 
 ## Seeing the policies in effect {#policies-see}

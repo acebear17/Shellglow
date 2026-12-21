@@ -325,7 +325,12 @@ mod system {
             let (shown, keep) = (shown.clone(), handle.clone());
             runtime.spawn(async move {
                 // Started with the session, Shellglow can be there before the desktop's tray is.
-                let Ok(made) = item.assume_sni_available(true).spawn().await else { return };
+                // A Flatpak may only own names under its app id, not the item's usual one, so it goes without.
+                let sandboxed = shellglow_osbind::host::sandboxed();
+                let Ok(made) = item.assume_sni_available(true).disable_dbus_name(sandboxed).spawn().await
+                else {
+                    return;
+                };
                 let _ = keep.set(made);
                 shown.taken();
                 // Said once more: the language may have been changed meanwhile.

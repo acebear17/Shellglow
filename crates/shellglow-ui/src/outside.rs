@@ -218,9 +218,12 @@ pub fn open_file(path: &Path) -> Result<()> {
 }
 
 /// Start a program that lives on by itself. Its end is waited for out of sight, so nothing is left behind
-/// when it closes.
+/// when it closes. In a Flatpak the computer's programs (an editor, a remote-desktop viewer) start outside it;
+/// xdg-open stays inside, where it asks the desktop through its portal (ADR 0017, item 7).
 fn detach(command: &mut std::process::Command) -> std::io::Result<()> {
-    let mut child = command.spawn()?;
+    let mut outside =
+        if command.get_program() == OPENER { None } else { shellglow_osbind::host::lasting(command)? };
+    let mut child = outside.as_mut().unwrap_or(command).spawn()?;
     let _ = std::thread::Builder::new().name("child".into()).spawn(move || child.wait());
     Ok(())
 }
@@ -258,6 +261,11 @@ pub fn open(h: &Host) -> Result<()> {
             && s.chars().all(|c| c.is_alphanumeric() || ".-_:[]%".contains(c))
     };
     let run = |program: &str, args: &[String]| {
+        // In a Flatpak `flatpak-spawn` starts whatever happens on the computer, so a program missing there is
+        // looked for first, to be said as such.
+        if shellglow_osbind::host::sandboxed() && !shellglow_core::session::local::on_path(program) {
+            return Err(Error::Unsupported(format!("{program}{NOT_INSTALLED}")));
+        }
         detach(std::process::Command::new(program).args(args))
             .map_err(|_| Error::Unsupported(format!("{program}{NOT_INSTALLED}")))
     };

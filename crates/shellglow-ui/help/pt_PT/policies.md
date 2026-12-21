@@ -94,6 +94,8 @@ Cada ficheiro contém um objeto JSON cujos nomes são as chaves das definições
 
 Estas pastas só devem poder ser alteradas por administradores, para que as pessoas não possam mudar as suas próprias políticas geridas. As pastas e os ficheiros têm de pertencer ao root, e nem o grupo nem os outros utilizadores podem escrever neles. O Shellglow assinala tudo o resto e não o utiliza.
 
+O Flatpak lê as mesmas pastas, do computador em que corre. Uma pessoa pode retirar esse acesso ao seu próprio Flatpak com **flatpak override**: o Shellglow indica então que as políticas não podem ser lidas, mas não as consegue aplicar. Onde as políticas tenham de ser cumpridas, instale o `.deb` ou o `.rpm`.
+
 @index: políticas no Linux; políticas no macOS; JSON; /etc/shellglow/policies; pasta managed; pasta recommended
 
 ## Ver as políticas em vigor {#policies-see}

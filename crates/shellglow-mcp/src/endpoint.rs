@@ -54,7 +54,9 @@ pub fn default_address(profile: &Path) -> io::Result<String> {
     #[cfg(not(windows))]
     {
         let name = socket_name(profile);
-        let folder = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).filter(|p| p.is_absolute());
+        // In a Flatpak, the app's own runtime folder, which the bridge's instance sees too (ADR 0017, item 11).
+        let folder = shellglow_osbind::host::shared_runtime()
+            .or_else(|| std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).filter(|p| p.is_absolute()));
         let mut path = folder.unwrap_or_else(|| profile.to_path_buf()).join(&name);
         // A socket's path holds about 100 bytes on macOS, which the profile folder in Application Support can pass
         // with a long account name. Only then the account's own temporary folder (under /var/folders, which only it

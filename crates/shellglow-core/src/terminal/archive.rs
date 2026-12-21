@@ -257,6 +257,20 @@ impl Entry {
     }
 }
 
+/// The next character of a line's text, put in `cell`: a wide character's second half, or one taken as it is.
+#[inline]
+fn put(cell: &mut Cell, chars: &mut std::str::Chars<'_>) {
+    match chars.next() {
+        Some(SPACER) => {
+            cell.flags.remove(Flags::WIDE_CHAR);
+            cell.flags.insert(Flags::WIDE_CHAR_SPACER);
+        }
+        Some(LITERAL) => cell.c = chars.next().unwrap_or(' '),
+        Some(c) => cell.c = c,
+        None => {}
+    }
+}
+
 impl Block {
     fn bytes(&self) -> usize {
         size_of::<Self>()
@@ -275,34 +289,44 @@ impl Block {
         })
     }
 
+    /// A line's text and its runs of looks.
+    fn parts(&self, (e, text, runs): Place) -> (std::str::Chars<'_>, &[Run]) {
+        let chars = self.text.get(text..e.text as usize).unwrap_or_default().chars();
+        (chars, self.runs.get(runs..e.runs as usize).unwrap_or_default())
+    }
+
+    /// A blank cell with the look of the run `r`.
+    fn like(&self, r: &Run) -> Cell {
+        let mut like = Cell::default();
+        if let Some(look) = self.looks.get(r.look as usize) {
+            (like.fg, like.bg, like.flags) = (look.fg, look.bg, look.flags);
+            like.extra = (look.extra as usize).checked_sub(1).and_then(|i| self.extras.get(i)).cloned();
+        }
+        like
+    }
+
     /// One line's cells as they were, without the marks of where it was wrapped.
-    fn cells(&self, (e, text, runs): Place) -> impl Iterator<Item = Cell> {
-        let mut chars = self.text.get(text..e.text as usize).unwrap_or_default().chars();
-        let runs = self.runs.get(runs..e.runs as usize).unwrap_or_default();
-        // Stream each run straight into the destination row. Scrolling can expand a
-        // thousand lines at once, with several changes of colour on each line.
-        runs.iter()
-            .flat_map(|r| {
-                let mut like = Cell::default();
-                if let Some(look) = self.looks.get(r.look as usize) {
-                    (like.fg, like.bg, like.flags) = (look.fg, look.bg, look.flags);
-                    like.extra =
-                        (look.extra as usize).checked_sub(1).and_then(|i| self.extras.get(i)).cloned();
-                }
-                std::iter::repeat_n(like, r.cells as usize)
-            })
-            .map(move |mut cell| {
-                match chars.next() {
-                    Some(SPACER) => {
-                        cell.flags.remove(Flags::WIDE_CHAR);
-                        cell.flags.insert(Flags::WIDE_CHAR_SPACER);
-                    }
-                    Some(LITERAL) => cell.c = chars.next().unwrap_or(' '),
-                    Some(c) => cell.c = c,
-                    None => {}
-                }
-                cell
-            })
+    fn cells(&self, line: Place) -> impl Iterator<Item = Cell> {
+        let (mut chars, runs) = self.parts(line);
+        runs.iter().flat_map(|r| std::iter::repeat_n(self.like(r), r.cells as usize)).map(move |mut cell| {
+            put(&mut cell, &mut chars);
+            cell
+        })
+    }
+
+    /// The same cells as [`Self::cells`], pushed onto `row`. Scrolling through compacted lines expands a thousand
+    /// lines at once, most of them as they were: this, their way, is a plain loop, so how fast it is doesn't hang
+    /// on whether the compiler inlines a chain of iterators, which code elsewhere in the crate can change.
+    fn fill(&self, line: Place, row: &mut Vec<Cell>) {
+        let (mut chars, runs) = self.parts(line);
+        for r in runs {
+            let like = self.like(r);
+            for _ in 0..r.cells {
+                let mut cell = like.clone();
+                put(&mut cell, &mut chars);
+                row.push(cell);
+            }
+        }
     }
 
     /// One line's rows at `cols`, all of them `cols` long.
@@ -326,7 +350,7 @@ impl Block {
         let mut row: Vec<Cell> = Vec::with_capacity(cols);
         // Most lines still fit their original row. No reflow or lookahead is needed.
         if same && cells <= cols {
-            self.cells(line).for_each(|cell| row.push(cell));
+            self.fill(line, &mut row);
             finish(row, e.open);
             return;
         }

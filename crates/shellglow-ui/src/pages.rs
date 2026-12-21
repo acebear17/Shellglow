@@ -68,8 +68,28 @@ pub(crate) const MANAGERS: [Manager; 5] = [
     ("keepassxc", "keepassxc", "KeePassXC", ""),
 ];
 
-/// The small program an assistant starts to reach this one.
+/// Where the computer's `flatpak` is, once [`find_flatpak`] found it.
+static FLATPAK: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+
+/// In a Flatpak, asks the computer where its `flatpak` is, away from the window: a few times, while it doesn't
+/// answer. The answer doesn't change while Shellglow runs.
+pub(crate) fn find_flatpak() {
+    for _ in 0..5 {
+        if let Some(found) = shellglow_osbind::host::find(&["flatpak"], &[]).into_iter().next().flatten() {
+            let _ = FLATPAK.set(found);
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_secs(10));
+    }
+}
+
+/// The small program an assistant starts to reach this one. From a Flatpak, Flatpak's own program on the computer,
+/// which starts it inside the app's sandbox (ADR 0017, item 11).
 pub(crate) fn ai_program() -> std::path::PathBuf {
+    if shellglow_osbind::host::sandboxed() {
+        // Only what [`find_flatpak`] found: the window never waits on the computer. Until then, where it usually is.
+        return FLATPAK.get().cloned().unwrap_or_else(|| "/usr/bin/flatpak".into());
+    }
     let name = if cfg!(windows) { "shellglow-mcp.exe" } else { "shellglow-mcp" };
     std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.join(name))).unwrap_or_else(|| name.into())
 }
@@ -885,7 +905,7 @@ impl Ui {
         self.refresh_standing();
         self.refresh_web();
         self.refresh_audit();
-        a.set_ai_address(ai_program().to_string_lossy().into_owned().into());
+        a.set_ai_address(shellglow_core::assistants::bridge_line(&ai_program()).into());
         self.refresh_assistants();
         self.refresh_approvals();
         self.refresh_now();
@@ -1096,7 +1116,8 @@ impl Ui {
             return self.mark_assistants();
         }
         let program = ai_program();
-        if on && !program.is_file() {
+        // In a Flatpak it is the computer's `flatpak`, which is there: it runs this very app.
+        if on && !shellglow_osbind::host::sandboxed() && !program.is_file() {
             return self.toast(&self.say("ai-missing", "", ""), 2);
         }
         let cancel = Arc::new(AtomicBool::new(false));
@@ -1160,7 +1181,11 @@ impl Ui {
         if !self.core.program_allowed(None) {
             return;
         }
-        if crate::outside::set_clipboard(&format!("\"{}\"", ai_program().to_string_lossy())) {
+        let line = match shellglow_osbind::host::sandboxed() {
+            true => shellglow_core::assistants::bridge_line(&ai_program()),
+            false => format!("\"{}\"", ai_program().to_string_lossy()),
+        };
+        if crate::outside::set_clipboard(&line) {
             self.toast(&self.say("copied", "", ""), 0);
         }
     }
@@ -1631,6 +1656,22 @@ impl Ui {
         {
             return found;
         }
+        // In a Flatpak it is looked for on the computer, which can take a moment: away from the window, the answer
+        // before standing meanwhile.
+        if shellglow_osbind::host::sandboxed() {
+            let last = self.tunnel_seen.get().is_some_and(|(_, found)| found);
+            self.tunnel_seen.set(Some((now, last)));
+            let work = async {
+                tokio::task::spawn_blocking(shellglow_core::reach::cloudflared).await.ok().flatten()
+            };
+            self.spawn(work, move |ui, found| {
+                ui.tunnel_seen.set(Some((std::time::Instant::now(), found.is_some())));
+                if found.is_some() != last {
+                    ui.refresh_web();
+                }
+            });
+            return last;
+        }
         let found = shellglow_core::reach::cloudflared().is_some();
         self.tunnel_seen.set(Some((now, found)));
         found
@@ -1643,11 +1684,28 @@ impl Ui {
         };
         // Turned off meanwhile, this tunnel would lead nowhere.
         let run = self.begin_run("web");
-        let Some(program) = shellglow_core::reach::cloudflared() else { return };
+        // In a Flatpak, looked for on the computer away from the window, in the work below.
+        let known = if shellglow_osbind::host::sandboxed() {
+            None
+        } else {
+            let Some(program) = shellglow_core::reach::cloudflared() else { return };
+            Some(program)
+        };
         self.api().set_web_busy(true);
         self.refresh_web();
-        self.spawn(async move { shellglow_core::reach::open(&program, port).await }, move |ui, r| {
+        let work = async move {
+            let program = match known {
+                Some(program) => program,
+                None => {
+                    tokio::task::spawn_blocking(shellglow_core::reach::cloudflared).await.ok().flatten()?
+                }
+            };
+            Some(shellglow_core::reach::open(&program, port).await)
+        };
+        self.spawn(work, move |ui, r| {
             ui.api().set_web_busy(false);
+            // Gone from the computer meanwhile: nothing was opened.
+            let Some(r) = r else { return ui.refresh_web() };
             match r {
                 // Only when it is still the same door: turned off and on meanwhile, this tunnel leads nowhere.
                 Ok(t) => match ui.web.borrow_mut().as_mut() {

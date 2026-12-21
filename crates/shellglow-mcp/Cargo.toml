@@ -24,9 +24,8 @@ http-body-util = "0.1"
 bytes = "1"
 tokio-util = "0.7"
 zeroize.workspace = true
-
-[target.'cfg(windows)'.dependencies]
-# The access list of the AI pipe (ADR 0018), the one place with unsafe code (ADR 0021 R9).
+# The access list of the AI pipe on Windows (ADR 0018), the one place with unsafe code (ADR 0021 R9), and the
+# Flatpak's shared runtime folder for the socket elsewhere (ADR 0017, item 11).
 shellglow-osbind.workspace = true
 
 [dev-dependencies]

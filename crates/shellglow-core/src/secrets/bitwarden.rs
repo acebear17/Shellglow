@@ -140,11 +140,22 @@ fn node_trust() -> Vec<(&'static str, Secret)> {
     }
     #[cfg(target_os = "linux")]
     if std::env::var_os("NODE_EXTRA_CA_CERTS").is_none()
-        && let Some(bundle) = ca_bundle(|p| std::path::Path::new(p).is_file())
+        && let Some(bundle) = ca_bundle(on_this_computer)
     {
         env.push(("NODE_EXTRA_CA_CERTS", Secret::new(bundle)));
     }
     env
+}
+
+/// Whether a file is there on the computer `bw` runs on. In a Flatpak, looked for in the computer's `/etc` as the
+/// sandbox sees it, where a link is the computer's to follow; elsewhere on the computer can't be seen.
+#[cfg(target_os = "linux")]
+fn on_this_computer(p: &str) -> bool {
+    let path = std::path::Path::new(p);
+    if !shellglow_osbind::host::sandboxed() {
+        return path.is_file();
+    }
+    path.starts_with("/etc") && std::fs::symlink_metadata(shellglow_osbind::host::system_file(path)).is_ok()
 }
 
 /// Where the distribution keeps the certificates it trusts, in one file.

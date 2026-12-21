@@ -201,8 +201,13 @@ fn run(cli: &Cli, started: Instant, only: Option<&Only>) -> Result<(), Fail> {
             frameless(attrs)
         })
         .select()?;
-    // On Linux the desktop matches the windows to shellglow.desktop (its icon and name) by this.
-    let _ = slint::set_xdg_app_id("shellglow");
+    // On Linux the desktop matches the windows to shellglow.desktop (its icon and name) by this; in a Flatpak, to
+    // the app id's (ADR 0017, item 12).
+    let _ = slint::set_xdg_app_id(shellglow_osbind::host::app_id().as_deref().unwrap_or("shellglow"));
+    // Where the computer's `flatpak` is, asked now and away from the window, which shows it (ADR 0017, item 11).
+    if shellglow_osbind::host::sandboxed() {
+        let _ = std::thread::Builder::new().name("flatpak".into()).spawn(pages::find_flatpak);
+    }
 
     sides::read_offset();
     let rt = tokio::runtime::Builder::new_multi_thread().enable_all().thread_name("shellglow").build()?;

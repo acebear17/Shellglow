@@ -86,8 +86,8 @@ pub fn question(title: &str, body: &str, open: &str) {
         n.app_id(APP_ID);
         // On Linux the desktop finds the name and icon through the launcher's file.
         #[cfg(all(unix, not(target_os = "macos")))]
-        n.icon("shellglow")
-            .hint(notify_rust::Hint::DesktopEntry("shellglow".into()))
+        n.icon(&desktop_name())
+            .hint(notify_rust::Hint::DesktopEntry(desktop_name()))
             .action("default", &open);
         let Ok(shown) = n.show() else { return };
         let _ = shown.wait_for_response(|r: &NotificationResponse| {
@@ -96,6 +96,12 @@ pub fn question(title: &str, body: &str, open: &str) {
             }
         });
     });
+}
+
+/// The name of the launcher's file and icon: the app id in a Flatpak (ADR 0017, item 12), `shellglow` elsewhere.
+#[cfg(all(unix, not(target_os = "macos")))]
+fn desktop_name() -> String {
+    shellglow_osbind::host::app_id().unwrap_or_else(|| "shellglow".into())
 }
 
 /// Show what must be known as Shellglow ends. Waited for a moment only: the program ends right after.
@@ -110,7 +116,7 @@ pub fn last(body: &str) {
         #[cfg(windows)]
         n.app_id(APP_ID);
         #[cfg(all(unix, not(target_os = "macos")))]
-        n.icon("shellglow").hint(notify_rust::Hint::DesktopEntry("shellglow".into()));
+        n.icon(&desktop_name()).hint(notify_rust::Hint::DesktopEntry(desktop_name()));
         let _ = n.show();
         let _ = done.send(());
     });

@@ -3,6 +3,7 @@ SHA256SUMS
 SHA256SUMS.sig
 Shellglow-0.4.0-SBOM.zip
 Shellglow-0.4.0-aarch64.AppImage
+Shellglow-0.4.0-aarch64.flatpak
 Shellglow-0.4.0-arm64-user.msi
 Shellglow-0.4.0-arm64.msi
 Shellglow-0.4.0-macos-arm64.dmg
@@ -12,6 +13,7 @@ Shellglow-0.4.0-windows-x64.zip
 Shellglow-0.4.0-x64-user.msi
 Shellglow-0.4.0-x64.msi
 Shellglow-0.4.0-x86_64.AppImage
+Shellglow-0.4.0-x86_64.flatpak
 policy-templates.zip
 shellglow-0.4.0-1.aarch64.rpm
 shellglow-0.4.0-1.x86_64.rpm

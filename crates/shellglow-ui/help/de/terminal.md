@@ -168,7 +168,7 @@ Shellglow markiert eingefügten Text außerdem so, dass Programme, die das unter
 
 Shellglow öffnet auch Terminals auf dem Computer vor Ihnen.
 
-Die gefundenen Shells stehen unter **Dieser Computer** auf der Seite **Hosts**. Unter Windows können das PowerShell 7, PowerShell, die Eingabeaufforderung, Git Bash und jede installierte WSL-Distribution sein. Unter Linux und macOS sind es Ihre eigene Shell und die anderen installierten, etwa bash und zsh. Klicken Sie auf eine, um sie zu öffnen.
+Die gefundenen Shells stehen unter **Dieser Computer** auf der Seite **Hosts**. Unter Windows können das PowerShell 7, PowerShell, die Eingabeaufforderung, Git Bash und jede installierte WSL-Distribution sein. Unter Linux und macOS sind es Ihre eigene Shell und die anderen installierten, etwa bash und zsh. Klicken Sie auf eine, um sie zu öffnen. Im Flatpak sind es die Shells Ihres Computers, außerhalb der Sandbox ausgeführt, nicht die darin.
 
 **Strg+Umschalt+T**, die Schaltfläche **Lokales Terminal** und **Neues Terminal** im Menü des Infobereichs öffnen die erste Shell der Liste.
 
@@ -184,7 +184,7 @@ Ihre Organisation kann lokale Shells ausschalten.
 
 Während Sie in einem SSH-Terminal arbeiten, können Sie die Dateien des Servers daneben sehen. Neben einer Shell auf diesem Computer zeigt der Bereich die Dateien dieses Computers. Klicken Sie in der Symbolleiste auf **Dateien auf diesem Host** (bei einer lokalen Shell **Dateien dieses Computers**), oder wählen Sie es im Kontextmenü. Rechts öffnet sich ein Dateibereich; ziehen Sie seinen linken Rand, um ihn breiter oder schmaler zu machen, und klicken Sie auf **Dateien ausblenden**, um ihn zu schließen.
 
-Ist **Dem Terminalordner folgen** eingeschaltet, wechselt der Dateibereich jedes Mal in den Ordner, in dem sich das Terminal befindet, wenn Sie den Ordner wechseln. Das funktioniert mit PowerShell, der Eingabeaufforderung und Git Bash unter Windows sowie mit Shells unter Linux. Anderen lokalen Shells folgt der Bereich, wenn sie Shellglow mitteilen, wo sie sind. Wenn Sie dies einschalten, während eine lokale Shell geöffnet ist, öffnen Sie einen neuen Tab, damit es funktioniert.
+Ist **Dem Terminalordner folgen** eingeschaltet, wechselt der Dateibereich jedes Mal in den Ordner, in dem sich das Terminal befindet, wenn Sie den Ordner wechseln. Das funktioniert mit PowerShell, der Eingabeaufforderung und Git Bash unter Windows sowie mit Shells unter Linux. Anderen lokalen Shells folgt der Bereich, wenn sie Shellglow mitteilen, wo sie sind. Wenn Sie dies einschalten, während eine lokale Shell geöffnet ist, öffnen Sie einen neuen Tab, damit es funktioniert. Im Flatpak folgt der Bereich einer lokalen Shell nur, wenn sie Shellglow mitteilt, wo sie ist.
 
 Im Dateibereich können Sie:
 

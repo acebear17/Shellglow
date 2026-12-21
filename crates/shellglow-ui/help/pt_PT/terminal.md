@@ -168,7 +168,7 @@ O Shellglow também marca o texto colado, para que os programas que o suportam n
 
 O Shellglow também abre terminais no computador à sua frente.
 
-As linhas de comandos que encontra aparecem em **Este computador**, na página **Servidores**. No Windows podem ser o PowerShell 7, o PowerShell, a Linha de Comandos, o Git Bash e cada distribuição WSL instalada. No Linux e no macOS são a sua própria linha de comandos e as outras instaladas, como bash e zsh. Clique numa para a abrir.
+As linhas de comandos que encontra aparecem em **Este computador**, na página **Servidores**. No Windows podem ser o PowerShell 7, o PowerShell, a Linha de Comandos, o Git Bash e cada distribuição WSL instalada. No Linux e no macOS são a sua própria linha de comandos e as outras instaladas, como bash e zsh. Clique numa para a abrir. No Flatpak são as linhas de comandos do seu computador, executadas fora da sandbox, e não as que vêm dentro dela.
 
 **Ctrl+Shift+T**, o botão **Terminal local** e **Novo terminal** no menu da área de notificação abrem a primeira linha de comandos da lista.
 
@@ -184,7 +184,7 @@ A sua organização pode desligar as linhas de comandos locais.
 
 Enquanto trabalha num terminal SSH, pode ver os ficheiros do servidor ao lado. Ao lado de uma shell deste computador, o painel mostra os ficheiros deste computador. Clique em **Ficheiros neste servidor** (**Ficheiros deste computador** numa shell local) na barra de ferramentas, ou escolha essa opção no menu do botão direito. Abre-se um painel de ficheiros à direita; arraste a margem esquerda para o alargar ou estreitar, e clique em **Esconder ficheiros** para o fechar.
 
-Com **Seguir a pasta do terminal** ligado, o painel de ficheiros vai para a pasta em que o terminal está, sempre que muda de pasta. Isto funciona com o PowerShell, a Linha de comandos e o Git Bash no Windows, e com as shells no Linux. As outras shells locais são seguidas quando dizem ao Shellglow onde estão. Se ligar esta opção com uma shell local aberta, abra um novo separador para que funcione.
+Com **Seguir a pasta do terminal** ligado, o painel de ficheiros vai para a pasta em que o terminal está, sempre que muda de pasta. Isto funciona com o PowerShell, a Linha de comandos e o Git Bash no Windows, e com as shells no Linux. As outras shells locais são seguidas quando dizem ao Shellglow onde estão. Se ligar esta opção com uma shell local aberta, abra um novo separador para que funcione. No Flatpak, uma shell local só é seguida quando diz ao Shellglow onde está.
 
 No painel de ficheiros pode:
 

@@ -168,7 +168,7 @@ Shellglow also marks pasted text so that programs which support it don't run it 
 
 Shellglow also opens terminals on the computer in front of you.
 
-The shells it finds are listed under **This computer** on the **Hosts** page. On Windows these can be PowerShell 7, PowerShell, Command Prompt, Git Bash and each WSL distribution installed. On Linux and macOS they are your own shell and the others installed, such as bash and zsh. Click one to open it.
+The shells it finds are listed under **This computer** on the **Hosts** page. On Windows these can be PowerShell 7, PowerShell, Command Prompt, Git Bash and each WSL distribution installed. On Linux and macOS they are your own shell and the others installed, such as bash and zsh. Click one to open it. In the Flatpak they are your computer's own shells, run outside the sandbox, not the ones inside it.
 
 **Ctrl+Shift+T**, the **Local terminal** button and **New terminal** in the tray menu open the first shell in the list.
 
@@ -184,7 +184,7 @@ Your organisation may turn local shells off.
 
 While you work in an SSH terminal, you can see the server's files beside it. Beside a shell on this computer, the pane shows this computer's files. Click **Files on this host** (**This computer's files** for a local shell) in the toolbar, or choose it in the right-click menu. A file pane opens on the right; drag its left edge to make it wider or narrower, and click **Hide files** to close it.
 
-With **Follow terminal folder** on, the file pane moves to the folder the terminal is in each time you change folder. This works for PowerShell, Command Prompt and Git Bash on Windows, and for shells on Linux. Other local shells are followed when they tell Shellglow where they are. If you turn this on while a local shell is open, open a new tab for it to work.
+With **Follow terminal folder** on, the file pane moves to the folder the terminal is in each time you change folder. This works for PowerShell, Command Prompt and Git Bash on Windows, and for shells on Linux. Other local shells are followed when they tell Shellglow where they are. If you turn this on while a local shell is open, open a new tab for it to work. In the Flatpak, a local shell is followed only when it tells Shellglow where it is.
 
 In the file pane you can:
 

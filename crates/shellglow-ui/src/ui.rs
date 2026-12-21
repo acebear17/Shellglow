@@ -1048,6 +1048,17 @@ impl Ui {
     }
     /// Open a file with the system's own program. Programs aren't started, only looked into.
     pub fn open_file(&self, path: &std::path::Path) {
+        // In a Flatpak the computer is asked which programs it has, which can take a moment: not on the window.
+        if shellglow_osbind::host::sandboxed() {
+            let path = path.to_path_buf();
+            let work =
+                async move { tokio::task::spawn_blocking(move || crate::outside::open_file(&path)).await };
+            return self.spawn(work, |ui, r| {
+                if let Ok(Err(e)) = r {
+                    ui.file_not_opened(e);
+                }
+            });
+        }
         if let Err(e) = crate::outside::open_file(path) {
             self.file_not_opened(e);
         }
@@ -2145,6 +2156,16 @@ impl Ui {
         self.start_outside(h);
     }
     fn start_outside(&self, h: &Host) {
+        // As for a file: in a Flatpak, asked of the computer away from the window.
+        if shellglow_osbind::host::sandboxed() {
+            let (host, label) = (h.clone(), h.label.clone());
+            let work = async move { tokio::task::spawn_blocking(move || crate::outside::open(&host)).await };
+            return self.spawn(work, move |ui, r| match r {
+                Ok(Ok(())) => ui.toast(&ui.say("external", &label, ""), 0),
+                Ok(Err(e)) => ui.toast_error(&e),
+                Err(_) => {}
+            });
+        }
         match crate::outside::open(h) {
             Ok(()) => self.toast(&self.say("external", &h.label, ""), 0),
             Err(e) => self.toast_error(&e),
