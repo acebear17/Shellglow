@@ -138,6 +138,8 @@ Ein Beispiel: Claude Code hat auf web-01 eine Regel mit **Erlauben**, und die **
 
 Bevor **Vollautonom** gewählt wird, fragt Shellglow nach und zeigt, was dann ohne Nachfrage geschieht, was weiterhin erfragt wird, was abgelehnt bleibt, und die Grenzen. Gilt eine Ihrer Regeln für einen einzelnen Host, eine Gruppe oder ein Programm, steht dabei, was das Profil dort bedeutet. Das erste Profil, das Sie je wählen, wird genauso erfragt, welches es auch ist.
 
+Dieselbe Seite fasst unter **Berechtigungen** zusammen, was jedes KI-Programm auf jedem Host darf. Ist der KI-Zugriff ausgeschaltet, sagen diese Zusammenfassung und die Frage oben weiterhin, was Ihre Regeln geben, und sagen zuerst, dass er aus ist. Nennt **Hosts, die die KI erreichen darf** oder **Erlaubte KI-Programme** nur einige, sagen sie, dass die Zeilen nur für diese gelten.
+
 #### Welches Profil gilt
 
 Für ein Programm auf einem Host gilt das Profil, das Sie gewählt haben, mit drei Ausnahmen:
@@ -181,7 +183,7 @@ Die Grenzen stehen unter **Einstellungen**, **KI-Zugriff**, im Abschnitt **Grenz
 - **Änderungen, die ein KI-Programm in dieser Zeit vornehmen darf**: anfangs 50. Danach wird das Programm bei der nächsten pausiert.
 - **Änderungen, die ein KI-Programm in einer Minute vornehmen darf**: anfangs 20. Weitere werden abgelehnt, bis in der Minute wieder Platz ist. Das Programm wird nicht pausiert.
 - **Fehlgeschlagene Änderungen in Folge, bevor ein KI-Programm pausiert wird**: anfangs 3. Eine Änderung, die sich nicht ausführen ließ, zählt. Ein Befehl, der lief und einen Fehler meldete, zählt nicht. Ebenso wenig zählt, wenn einem Programm gesagt wurde, es gleich noch einmal zu versuchen, etwa solange sein Terminal noch verbindet: Das verbraucht nichts.
-- **Hosts, die ein KI-Programm gleichzeitig ändern darf**: anfangs 1. Solange es auf so vielen Hosts etwas ändert, wird eine Änderung auf einem weiteren Host abgelehnt. Bei dieser Grenze zählen auch Änderungen, zu denen Sie Ja gesagt haben.
+- **Hosts, die ein KI-Programm gleichzeitig ändern darf**: anfangs 1. Solange es auf so vielen Hosts etwas ändert, wird eine Änderung auf einem weiteren Host abgelehnt. Bei dieser Grenze zählen auch Änderungen, zu denen Sie Ja gesagt haben. Ein Terminal auf diesem Computer ist auf keinem Host: Dort zu tippen wird wegen dieser Grenze nie abgelehnt und belegt keinen Platz eines Hosts.
 
 Ihre Organisation kann diese nur strenger machen.
 
@@ -201,7 +203,7 @@ Nach **Fortsetzen** wird die nächste Änderung des Programms nach Ihren Regeln 
 
 - **Im Hintergrund**: Es öffnet sich kein Tab. Der Befehl steht im [Protokoll](#ai-record).
 - **Eigenes Terminal** (der Standard): Was der Befehl ausgibt, erscheint, sobald es eintrifft, in einem Tab, der nach dem Host und dem Programm benannt ist, etwa **web-01 · Claude Code**.
-- **Mich fragen**: Eine Frage will wissen, wo der Befehl arbeiten soll, in einem Tab oder im Hintergrund. Wird der Befehl ohnehin erfragt, ist es dieselbe Frage. Die Antwort kann für dieses Programm auf diesem Host behalten und später unter **Optionen für KI-Terminals**, **Gemerkte Antworten** auf derselben Seite wieder entfernt werden. Eine behaltene Antwort gilt nur, solange **Mich fragen** gewählt ist.
+- **Mich fragen**: Eine Frage will wissen, wo der Befehl arbeiten soll, in einem Tab oder im Hintergrund. Wird der Befehl ohnehin erfragt, ist es dieselbe Frage. Die Antwort kann für dieses Programm auf diesem Host behalten und später unter **Optionen für KI-Terminals**, **Gemerkte Antworten** auf derselben Seite wieder entfernt werden. Eine behaltene Antwort gilt nur, solange **Mich fragen** gewählt ist. Sie verschwindet, wenn das Programm getrennt oder der Host gelöscht wird.
 
 Ihre Organisation kann Arbeitsweisen wegnehmen, zum Beispiel damit jeder Befehl angezeigt wird.
 
@@ -222,7 +224,7 @@ Ist **Dasselbe KI-Terminal wiederverwenden** eingeschaltet, behält ein Programm
 
 Öffnet ein KI-Programm eine Sitzung, erhält es ein echtes Terminal in einem eigenen Tab, unabhängig von der Auswahl oben. Es tippt dort, und Sie können ihm zusehen und es [übernehmen](#ai-step-in). Ein Programm kann höchstens acht haben. Ist **Dasselbe KI-Terminal wiederverwenden** eingeschaltet, erhält es das, das es auf diesem Host bereits hat. Sind Sitzungsprotokolle eingeschaltet, wird ein solches Terminal wie jedes andere aufgezeichnet: siehe [Sitzungsprotokolle](#logs).
 
-Unter **Mich fragen** bietet die Frage zu einer neuen Sitzung auch die Terminals an, die Sie auf diesem Host geöffnet haben und die sich [teilen](#ai-share) lassen. Ein so gewähltes Terminal wird nie als Antwort behalten.
+Unter **Mich fragen** bietet die Frage zu einer neuen Sitzung auch die Terminals an, die Sie auf diesem Host geöffnet haben und die sich [teilen](#ai-share) lassen. Jedes wird als **Mein Terminal „…“ mit ihm teilen** angeboten: Wer eines wählt, teilt es, und dort tippt nur das Programm, bis Sie übernehmen. Ein so gewähltes Terminal wird nie als Antwort behalten.
 
 Ein neuer Tab für ein KI-Programm öffnet sich neben Ihren, und die Tastatur bleibt, wo sie ist, es sei denn, **Zu einem neuen KI-Terminal wechseln, wenn es sich öffnet** ist eingeschaltet.
 
@@ -238,7 +240,7 @@ Ein KI-Programm tippt nur in ein Terminal, das es hat: eines, das es selbst geö
 
 #### Ein Terminal teilen
 
-Damit ein KI-Programm in ein Terminal tippen kann, das Sie geöffnet haben, wählen Sie im Menü des Tabs **Mit KI-Agent teilen…** und bestätigen Sie. Shellglow fragt jedes Mal.
+Damit ein KI-Programm in ein Terminal tippen kann, das Sie geöffnet haben, wählen Sie im Menü des Tabs **Mit KI-Agent teilen…** und bestätigen Sie. Shellglow fragt jedes Mal. Was das Programm dort noch tippen wollte, entfällt: Es sendet es erneut.
 
 Ein Programm kann auch darum bitten. Möchte es in eines Ihrer Terminals tippen, sagt die Frage, dass ein Ja das Terminal mit ihm teilt, und zeigt, was es tippen möchte. Das wird erfragt, was auch immer Ihre Regeln erlauben, und **Immer erlauben** wird nicht angeboten.
 
@@ -263,14 +265,14 @@ Um das festzustellen, wird nichts in das Terminal getippt. Nachdem Sie ein Termi
 Sie können jederzeit eingreifen:
 
 - **Pausieren**: ein Programm, überall. Es ändert nichts mehr, bis Sie auf **Fortsetzen** klicken. Ansehen kann es weiterhin. Ein Programm wird an seinem Schlüssel erkannt: Verbindet es sich ohne ihn, zählt es als von Hand eingerichtetes Programm, ist nicht mit pausiert und erhält nur die Regeln für **Alle KI-Programme**.
-- **Fortsetzen**: lässt ein pausiertes Programm weitermachen. Seine nächste Änderung wird wie jede andere beurteilt. Siehe [Grenzen und Pausieren](#ai-limits).
+- **Fortsetzen**: lässt ein pausiertes Programm weitermachen. Seine nächste Änderung wird wie jede andere beurteilt. Eine Schaltfläche **Fortsetzen**, die gerade erst erschienen ist, wo eben noch **Pausieren** stand oder in einer Liste, die sich gerade geändert hat, reagiert auf den ersten Druck nicht: Shellglow sagt das, und Sie drücken erneut. Siehe [Grenzen und Pausieren](#ai-limits).
 - **Übernehmen**: ein Terminal. Es hört sofort wieder auf Sie. Die Aufrufe des Programms zu diesem Terminal werden abgebrochen, samt allen Fragen dazu. Das Programm erhält das Terminal erst wieder, wenn Sie es neu teilen.
 - **Stoppen**: ein Programm auf einem Host. Seine Aufrufe auf diesem Host werden abgebrochen, die Terminals, die es dort hat, gehören wieder Ihnen, und das Programm wird pausiert. In einem Terminal auf diesem Computer, das keinen Host hat, stoppt **Stoppen** das Programm überall.
 - **Alles sofort stoppen**: alle Programme. Siehe [Alles stoppen](#ai-kill).
 
 Wo Sie sie finden:
 
-- Am Fuß eines Terminals, das ein Programm hat: **Pausieren** oder **Fortsetzen**, **Übernehmen** und **Stoppen**. Ist dort wenig Platz, stehen sie im Menü am Ende dieser Zeile; dort lässt sich auch das Profil des Programms vorübergehend anheben oder ein angehobenes beenden.
+- Am Fuß eines Terminals, das ein Programm hat: **Pausieren** oder **Fortsetzen**, **Übernehmen** und **Stoppen**. Ist dort wenig Platz, stehen sie im Menü am Ende dieser Zeile; dort lässt sich auch das Profil des Programms vorübergehend anheben oder ein angehobenes beenden. Mit etwas mehr Platz sind die Schaltflächen da, der Name des Profils und die verbleibende Zeit aber nicht; die drei Balken zeigen das Profil weiterhin.
 - Im Menü des Tabs: **Übernehmen**.
 - In der Befehlspalette, für das Terminal im Vordergrund.
 - Auf der Seite **KI-Zugriff**, in der Liste dessen, was gerade läuft: **Fortsetzen** neben einem pausierten Programm, **Pausieren** neben den gezählten Änderungen eines Programms, **Übernehmen** neben einem Terminal, **Jetzt beenden** neben einem angehobenen Profil und **Stoppen** neben einem Aufruf, den kein Tab zeigt.

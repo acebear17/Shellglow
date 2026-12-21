@@ -138,6 +138,8 @@ Um exemplo: o Claude Code tem uma regra definida como **Permitir** em web-01, e 
 
 Antes de **Totalmente autónomo** ser escolhido, o Shellglow pergunta e mostra o que passaria a avançar sem perguntar, o que continuaria a ser perguntado, o que continua recusado, e os limites. Onde uma regra sua é para um só servidor, grupo ou programa, diz o que o perfil dá aí. O primeiro perfil que escolher é perguntado da mesma forma, seja qual for.
 
+A mesma página resume, em **Permissões**, o que cada programa de IA pode fazer em cada servidor. Enquanto o acesso de IA está desativado, esse resumo e a pergunta acima continuam a dizer o que as suas regras dão, e dizem primeiro que está desativado. Onde **Servidores a que a IA pode chegar** ou **Programas de IA permitidos** nomeia só alguns, dizem que as linhas contam apenas para esses.
+
 #### O perfil que conta
 
 Para um programa num servidor, conta o perfil que escolheu, com três exceções:
@@ -181,7 +183,7 @@ Os limites estão em **Definições**, **Acesso de IA**, em **Limites**. Prima *
 - **Alterações que um programa de IA pode fazer nesse tempo**: 50 de início. Depois dessas, o programa fica em pausa na seguinte.
 - **Alterações que um programa de IA pode fazer num minuto**: 20 de início. As que passarem disso são recusadas até o minuto voltar a ter espaço. O programa não fica em pausa.
 - **Alterações falhadas seguidas até um programa de IA ser posto em pausa**: 3 de início. Conta uma alteração que não pôde ser feita. Um comando que correu e devolveu um erro não conta. Também não conta um programa a quem foi dito para tentar de novo daí a pouco, por exemplo enquanto o terminal dele ainda está a ligar: isso não gasta nada.
-- **Servidores que um programa de IA pode alterar ao mesmo tempo**: 1 de início. Enquanto altera algo nesse número de servidores, uma alteração noutro servidor é recusada. Para este limite, as alterações a que disse que sim também contam.
+- **Servidores que um programa de IA pode alterar ao mesmo tempo**: 1 de início. Enquanto altera algo nesse número de servidores, uma alteração noutro servidor é recusada. Para este limite, as alterações a que disse que sim também contam. Um terminal neste computador não está em nenhum servidor: escrever nele nunca é recusado por este limite, e não ocupa o lugar de nenhum servidor.
 
 A sua organização só pode tornar estes limites mais rigorosos.
 
@@ -201,7 +203,7 @@ Depois de **Retomar**, a alteração seguinte do programa é avaliada pelas suas
 
 - **Em segundo plano**: não abre nenhum separador. O comando fica no [registo](#ai-record).
 - **Terminal dedicado** (a predefinição): o que o comando escreve aparece, à medida que chega, num separador com o nome do servidor e do programa, como **web-01 · Claude Code**.
-- **Perguntar-me**: uma pergunta quer saber onde o comando deve trabalhar, num separador ou em segundo plano. Quando o comando já é perguntado de qualquer forma, é a mesma pergunta. A resposta pode ficar guardada para esse programa nesse servidor, e ser retirada mais tarde em **Opções dos terminais de IA**, **Respostas guardadas**, na mesma página. Uma resposta guardada só conta enquanto **Perguntar-me** estiver escolhido.
+- **Perguntar-me**: uma pergunta quer saber onde o comando deve trabalhar, num separador ou em segundo plano. Quando o comando já é perguntado de qualquer forma, é a mesma pergunta. A resposta pode ficar guardada para esse programa nesse servidor, e ser retirada mais tarde em **Opções dos terminais de IA**, **Respostas guardadas**, na mesma página. Uma resposta guardada só conta enquanto **Perguntar-me** estiver escolhido. Desaparece quando o programa é desligado ou o servidor é eliminado.
 
 A sua organização pode retirar formas de trabalhar, por exemplo para que todos os comandos sejam mostrados.
 
@@ -222,7 +224,7 @@ Com **Voltar a usar o mesmo terminal de IA** ligado, um programa mantém uma vis
 
 Quando um programa de IA abre uma sessão, recebe um terminal verdadeiro num separador próprio, seja qual for a escolha acima. O programa escreve lá; do seu lado, pode acompanhá-lo e [assumir o controlo](#ai-step-in). Um programa pode ter oito no máximo. Com **Voltar a usar o mesmo terminal de IA** ligado, recebe o que já tem nesse servidor. Se os registos de sessão estiverem ligados, esse terminal é gravado como qualquer outro: consulte [Registos de sessão](#logs).
 
-Com **Perguntar-me**, a pergunta sobre uma sessão nova oferece também os terminais que tem abertos nesse servidor e que podem ser [partilhados](#ai-share). Um terminal escolhido assim nunca fica guardado como resposta.
+Com **Perguntar-me**, a pergunta sobre uma sessão nova oferece também os terminais que tem abertos nesse servidor e que podem ser [partilhados](#ai-share). Cada um é oferecido como **Partilhar o meu terminal “…” com ele**: escolher um partilha-o, e só o programa escreve nele até assumir o controlo. Um terminal escolhido assim nunca fica guardado como resposta.
 
 Um separador novo de um programa de IA abre ao lado dos seus e o teclado fica onde está, a menos que **Mudar para um novo terminal de IA quando abre** esteja ligado.
 
@@ -238,7 +240,7 @@ Um programa de IA só escreve num terminal que tem: um que ele próprio abriu, o
 
 #### Partilhar um terminal
 
-Para deixar um programa de IA escrever num terminal aberto por si, escolha **Partilhar com agente de IA…** no menu do separador, e confirme. O Shellglow pergunta de cada vez.
+Para deixar um programa de IA escrever num terminal aberto por si, escolha **Partilhar com agente de IA…** no menu do separador, e confirme. O Shellglow pergunta de cada vez. O que o programa ainda tinha pedido para escrever aí é descartado: ele envia de novo.
 
 Um programa também pode pedir. Quando quer escrever num terminal seu, a pergunta diz que um sim partilha o terminal com ele, e mostra o que quer escrever. Isto é perguntado seja o que for que as suas regras permitam, e **Permitir sempre** não é oferecido.
 
@@ -263,14 +265,14 @@ Nada é escrito no terminal para saber isto. Depois de ter recuperado um termina
 Pode intervir em qualquer momento:
 
 - **Pausar**: um programa, em todo o lado. Não altera nada até premir **Retomar**. Pode continuar a ver. Um programa é reconhecido pela sua chave: se se ligar sem ela, conta como um programa configurado à mão, não fica em pausa com o primeiro e só recebe as regras feitas para **Todos os programas de IA**.
-- **Retomar**: deixa um programa em pausa continuar. A alteração seguinte dele é avaliada como qualquer outra. Consulte [Limites e pausa](#ai-limits).
+- **Retomar**: deixa um programa em pausa continuar. A alteração seguinte dele é avaliada como qualquer outra. Um botão **Retomar** que acabou de aparecer, onde **Pausar** estava um momento antes ou numa lista que acabou de mudar, não atua à primeira pressão: o Shellglow diz isso, e prime de novo. Consulte [Limites e pausa](#ai-limits).
 - **Assumir o controlo**: um terminal. Volta a obedecer-lhe de imediato. Os pedidos do programa sobre esse terminal são cancelados, com qualquer pergunta sobre eles. O programa só volta a ter o terminal quando o partilhar de novo.
 - **Parar**: um programa num servidor. Os pedidos dele nesse servidor são cancelados, os terminais que ele lá tem voltam a ser seus, e o programa fica em pausa. Num terminal neste computador, que não tem servidor, **Parar** para o programa em todo o lado.
 - **Parar tudo já**: todos os programas. Consulte [Parar tudo](#ai-kill).
 
 Onde os encontrar:
 
-- No fundo de um terminal que um programa tem: **Pausar** ou **Retomar**, **Assumir o controlo** e **Parar**. Quando há pouco espaço, estão no menu ao fim dessa linha, que também permite elevar o perfil do programa durante algum tempo ou terminar um perfil elevado.
+- No fundo de um terminal que um programa tem: **Pausar** ou **Retomar**, **Assumir o controlo** e **Parar**. Quando há pouco espaço, estão no menu ao fim dessa linha, que também permite elevar o perfil do programa durante algum tempo ou terminar um perfil elevado. Com um pouco mais de espaço, os botões estão lá mas o nome do perfil e o tempo restante não; as três barras continuam a mostrar o perfil.
 - No menu do separador: **Assumir o controlo**.
 - Na paleta de comandos, para o terminal em primeiro plano.
 - Na página **Acesso de IA**, na lista do que está a decorrer: **Retomar** ao lado de um programa em pausa, **Pausar** ao lado da contagem de alterações de um programa, **Assumir o controlo** ao lado de um terminal, **Terminar já** ao lado de um perfil elevado, e **Parar** ao lado de um pedido que nenhum separador mostra.

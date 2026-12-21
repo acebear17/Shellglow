@@ -138,6 +138,8 @@ An example: Claude Code has a rule set to **Allow** on web-01, and **Highest AI 
 
 Before **Fully autonomous** is chosen, Shellglow asks, and shows what would then go ahead without asking, what would still be asked about, what stays refused, and the limits. Where a rule of yours is for a single host, group or program, it says what the profile comes to there. The first profile you ever choose is asked about the same way, whichever it is.
 
+The same page sums up, under **Permissions**, what every AI program may do on every host. While AI access is off, that summary and the question above still say what your rules give, and say first that it is off. Where **Hosts AI may reach** or **AI programs allowed** names only some, they say that the lines count for those only.
+
 #### The profile that counts
 
 For one program on one host, the profile you chose counts, with three exceptions:
@@ -181,7 +183,7 @@ The limits are in **Settings**, **AI access**, under **Limits**. Press **Change�
 - **Changes an AI program may make in that time**: 50 at first. After that many, the program is paused at its next one.
 - **Changes an AI program may make in a minute**: 20 at first. More are refused until the minute has room again. The program isn't paused.
 - **Failed changes in a row before an AI program is paused**: 3 at first. A change that couldn't be carried out counts. A command that ran and reported an error doesn't. Nor does a program that was told to try again in a moment, for example while its terminal is still connecting: that uses up nothing.
-- **Hosts an AI program may change at once**: 1 at first. While it changes something on that many hosts, a change on another host is refused. For this limit, changes you said yes to count too.
+- **Hosts an AI program may change at once**: 1 at first. While it changes something on that many hosts, a change on another host is refused. For this limit, changes you said yes to count too. A terminal on this computer is on no host: typing there is never refused for this limit, and takes no host's place.
 
 Your organisation can only make these stricter.
 
@@ -201,7 +203,7 @@ After **Resume**, the program's next change is judged by your rules as they are 
 
 - **Background**: no tab opens. The command is in [the record](#ai-record).
 - **Dedicated terminal** (the default): what the command prints appears, as it arrives, in a tab named after the host and the program, such as **web-01 · Claude Code**.
-- **Ask me**: a question asks where the command should work, in a tab or in the background. When the command is asked about anyway, it is the same question. The answer can be kept for that program on that host, and removed again later under **AI terminal options**, **Remembered answers**, on the same page. A kept answer counts only while **Ask me** is chosen.
+- **Ask me**: a question asks where the command should work, in a tab or in the background. When the command is asked about anyway, it is the same question. The answer can be kept for that program on that host, and removed again later under **AI terminal options**, **Remembered answers**, on the same page. A kept answer counts only while **Ask me** is chosen. It goes when the program is disconnected or the host is deleted.
 
 Your organisation can take ways away, for example so that every command is shown.
 
@@ -222,7 +224,7 @@ With **Use the same AI terminal again** on, a program keeps one view for each ho
 
 When an AI program opens a session, it gets a real terminal in a tab of its own, whatever is chosen above. It types there, and you can watch it and [take it over](#ai-step-in). A program can have eight at most. With **Use the same AI terminal again** on, it gets the one it already has on that host. If session logs are on, such a terminal is recorded like any other: see [Session logs](#logs).
 
-Under **Ask me**, the question about a new session also offers the terminals you have open on that host that can be [shared](#ai-share). A terminal chosen this way is never kept as an answer.
+Under **Ask me**, the question about a new session also offers the terminals you have open on that host that can be [shared](#ai-share). Each is offered as **Share my terminal “…” with it**: choosing one shares it, and only the program types there until you take over. A terminal chosen this way is never kept as an answer.
 
 A new tab for an AI program opens beside yours and the keyboard stays where it is, unless **Switch to a new AI terminal when it opens** is on.
 
@@ -238,7 +240,7 @@ An AI program types only into a terminal it holds: one it opened, or one you sha
 
 #### Sharing a terminal
 
-To let an AI program type into a terminal you opened, choose **Share with AI agent…** in the tab's menu, and confirm. Shellglow asks each time.
+To let an AI program type into a terminal you opened, choose **Share with AI agent…** in the tab's menu, and confirm. Shellglow asks each time. What the program had still asked to type there is dropped: it sends it again.
 
 A program can also ask. When it wants to type into a terminal of yours, the question says that a yes shares the terminal with it, and shows what it wants to type. This is asked whatever your rules allow, and **Always allow** isn't offered.
 
@@ -263,14 +265,14 @@ Nothing is typed into the terminal to find this out. After you took a terminal b
 You can step in at any time:
 
 - **Pause**: one program, everywhere. It changes nothing until you press **Resume**. It can still look. A program is known by its key: one that connects without it counts as a program set up by hand, isn't paused with the first, and gets only the rules made for **Every AI program**.
-- **Resume**: lets a paused program go on. Its next change is judged like any other. See [Limits and pausing](#ai-limits).
+- **Resume**: lets a paused program go on. Its next change is judged like any other. A **Resume** button that has only just appeared, where **Pause** was a moment ago or in a list that just changed, doesn't act on the first press: Shellglow says so, and you press it again. See [Limits and pausing](#ai-limits).
 - **Take over**: one terminal. It listens to you again at once. The program's calls about that terminal are cancelled, with any question about them. The program gets the terminal again only when you share it anew.
 - **Stop**: one program on one host. Its calls on that host are cancelled, the terminals it holds there are yours again, and the program is paused. In a terminal on this computer, which has no host, **Stop** stops the program everywhere.
 - **Stop everything now**: every program. See [Stopping everything](#ai-kill).
 
 Where to find them:
 
-- At the foot of a terminal a program holds: **Pause** or **Resume**, **Take over** and **Stop**. In a narrow pane they are in the menu at the end of that line, which also raises the program's profile for a while or ends a raised one.
+- At the foot of a terminal a program holds: **Pause** or **Resume**, **Take over** and **Stop**. In a narrow pane they are in the menu at the end of that line, which also raises the program's profile for a while or ends a raised one. With a little more room, the buttons are there but the profile's name and the time left are not; the three bars still show the profile.
 - In the tab's menu: **Take over**.
 - In the command palette, for the terminal in front.
 - On the **AI access** page, in the list of what is going on: **Resume** beside a paused program, **Pause** beside a program's count of changes, **Take over** beside a terminal, **End now** beside a raised profile, and **Stop** beside a call that no tab shows.

@@ -138,6 +138,8 @@ Un exemple : Claude Code a une règle réglée sur **Autoriser** sur web-01, et 
 
 Avant que **Entièrement autonome** soit choisi, Shellglow pose la question et montre ce qui se ferait alors sans demander, ce qui serait encore demandé, ce qui reste refusé, et les limites. Là où l'une de vos règles vaut pour un seul hôte, groupe ou programme, il dit ce que le profil y donne. Le premier profil que vous choisissez est demandé de la même façon, quel qu'il soit.
 
+La même page résume, sous **Permissions**, ce que chaque programme d'IA peut faire sur chaque hôte. Tant que l'accès IA est désactivé, ce résumé et la question ci-dessus disent toujours ce que vos règles donnent, et disent d'abord qu'il est désactivé. Là où **Hôtes que l'IA peut atteindre** ou **Programmes d'IA autorisés** n'en nomme que certains, ils disent que les lignes ne valent que pour ceux-là.
+
 #### Le profil qui compte
 
 Pour un programme sur un hôte, c'est le profil que vous avez choisi qui compte, à trois exceptions près :
@@ -181,7 +183,7 @@ Les limites se trouvent dans **Paramètres**, **Accès IA**, sous **Limites**. A
 - **Modifications qu'un programme d'IA peut faire pendant cette durée** : 50 au départ. Après ce nombre, le programme est mis en pause à la suivante.
 - **Modifications qu'un programme d'IA peut faire en une minute** : 20 au départ. Les suivantes sont refusées jusqu'à ce que la minute ait de nouveau de la place. Le programme n'est pas mis en pause.
 - **Modifications échouées de suite avant la mise en pause d'un programme d'IA** : 3 au départ. Une modification qui n'a pas pu être effectuée compte. Une commande qui s'est exécutée et a signalé une erreur ne compte pas. Un programme à qui il a été dit de réessayer dans un instant, par exemple tant que son terminal se connecte encore, ne compte pas non plus : cela ne consomme rien.
-- **Hôtes qu'un programme d'IA peut modifier en même temps** : 1 au départ. Tant qu'il modifie quelque chose sur ce nombre d'hôtes, une modification sur un autre hôte est refusée. Pour cette limite, les modifications auxquelles vous avez dit oui comptent aussi.
+- **Hôtes qu'un programme d'IA peut modifier en même temps** : 1 au départ. Tant qu'il modifie quelque chose sur ce nombre d'hôtes, une modification sur un autre hôte est refusée. Pour cette limite, les modifications auxquelles vous avez dit oui comptent aussi. Un terminal sur cet ordinateur n'est sur aucun hôte : y taper n'est jamais refusé pour cette limite, et ne prend la place d'aucun hôte.
 
 Votre organisation peut seulement les rendre plus strictes.
 
@@ -201,7 +203,7 @@ Après **Reprendre**, la prochaine modification du programme est jugée selon vo
 
 - **En arrière-plan** : aucun onglet ne s'ouvre. La commande figure dans [le journal](#ai-record).
 - **Terminal dédié** (par défaut) : ce que la commande affiche apparaît, à mesure que cela arrive, dans un onglet qui porte le nom de l'hôte et du programme, par exemple **web-01 · Claude Code**.
-- **Me demander** : une question demande où la commande doit travailler, dans un onglet ou en arrière-plan. Quand la commande fait de toute façon l'objet d'une question, c'est la même. La réponse peut être conservée pour ce programme sur cet hôte, et retirée plus tard sous **Options des terminaux d'IA**, **Réponses mémorisées**, sur la même page. Une réponse conservée ne compte que tant que **Me demander** est choisi.
+- **Me demander** : une question demande où la commande doit travailler, dans un onglet ou en arrière-plan. Quand la commande fait de toute façon l'objet d'une question, c'est la même. La réponse peut être conservée pour ce programme sur cet hôte, et retirée plus tard sous **Options des terminaux d'IA**, **Réponses mémorisées**, sur la même page. Une réponse conservée ne compte que tant que **Me demander** est choisi. Elle disparaît quand le programme est déconnecté ou que l'hôte est supprimé.
 
 Votre organisation peut retirer des façons de travailler, par exemple pour que chaque commande soit affichée.
 
@@ -222,7 +224,7 @@ Quand **Réutiliser le même terminal d'IA** est activé, un programme garde une
 
 Quand un programme d'IA ouvre une session, il reçoit un vrai terminal dans un onglet à lui, quel que soit le choix ci-dessus. Il y tape, et vous pouvez le regarder faire et [prendre la main](#ai-step-in). Un programme peut en avoir huit au plus. Quand **Réutiliser le même terminal d'IA** est activé, il reçoit celui qu'il a déjà sur cet hôte. Si les journaux de session sont activés, un tel terminal est enregistré comme n'importe quel autre : voir [Journaux de session](#logs).
 
-Avec **Me demander**, la question sur une nouvelle session propose aussi les terminaux que vous avez ouverts sur cet hôte et qui peuvent être [partagés](#ai-share). Un terminal choisi ainsi n'est jamais conservé comme réponse.
+Avec **Me demander**, la question sur une nouvelle session propose aussi les terminaux que vous avez ouverts sur cet hôte et qui peuvent être [partagés](#ai-share). Chacun est proposé sous la forme **Partager mon terminal « … » avec lui** : en choisir un le partage, et seul le programme y tape jusqu'à ce que vous preniez la main. Un terminal choisi ainsi n'est jamais conservé comme réponse.
 
 Un nouvel onglet pour un programme d'IA s'ouvre à côté des vôtres et le clavier reste où il est, sauf si **Passer à un nouveau terminal d'IA quand il s'ouvre** est activé.
 
@@ -238,7 +240,7 @@ Un programme d'IA ne tape que dans un terminal qu'il tient : un terminal qu'il a
 
 #### Partager un terminal
 
-Pour laisser un programme d'IA taper dans un terminal que vous avez ouvert, choisissez **Partager avec un agent IA…** dans le menu de l'onglet, et confirmez. Shellglow demande à chaque fois.
+Pour laisser un programme d'IA taper dans un terminal que vous avez ouvert, choisissez **Partager avec un agent IA…** dans le menu de l'onglet, et confirmez. Shellglow demande à chaque fois. Ce que le programme avait encore demandé à y taper est abandonné : il l'envoie de nouveau.
 
 Un programme peut aussi le demander. Quand il veut taper dans un de vos terminaux, la question dit qu'un oui partage le terminal avec lui, et montre ce qu'il veut taper. Cette question est posée quoi que vos règles autorisent, et **Toujours autoriser** n'est pas proposé.
 
@@ -263,14 +265,14 @@ Rien n'est tapé dans le terminal pour le savoir. Une fois que vous avez repris 
 Vous pouvez intervenir à tout moment :
 
 - **Mettre en pause** : un programme, partout. Il ne modifie plus rien jusqu'à ce que vous appuyiez sur **Reprendre**. Il peut toujours consulter. Un programme est reconnu à sa clé : s'il se connecte sans elle, il compte comme un programme configuré à la main, n'est pas mis en pause avec le premier et n'obtient que les règles faites pour **Tous les programmes d'IA**.
-- **Reprendre** : laisse un programme en pause continuer. Sa prochaine modification est jugée comme n'importe quelle autre. Voir [Limites et mise en pause](#ai-limits).
+- **Reprendre** : laisse un programme en pause continuer. Sa prochaine modification est jugée comme n'importe quelle autre. Un bouton **Reprendre** qui vient d'apparaître, là où **Mettre en pause** se trouvait un instant plus tôt ou dans une liste qui vient de changer, n'agit pas au premier appui : Shellglow le dit, et vous appuyez de nouveau. Voir [Limites et mise en pause](#ai-limits).
 - **Prendre la main** : un terminal. Il vous écoute de nouveau aussitôt. Les appels du programme concernant ce terminal sont annulés, avec toute question à leur sujet. Le programme ne retrouve le terminal que si vous le partagez de nouveau.
 - **Arrêter** : un programme sur un hôte. Ses appels sur cet hôte sont annulés, les terminaux qu'il y tient redeviennent les vôtres, et le programme est mis en pause. Dans un terminal sur cet ordinateur, qui n'a pas d'hôte, **Arrêter** arrête le programme partout.
 - **Tout arrêter maintenant** : tous les programmes. Voir [Tout arrêter](#ai-kill).
 
 Où les trouver :
 
-- Au pied d'un terminal tenu par un programme : **Mettre en pause** ou **Reprendre**, **Prendre la main** et **Arrêter**. Quand la place manque, ils sont dans le menu au bout de cette ligne, qui permet aussi de relever le profil du programme pour un moment ou de mettre fin à un profil relevé.
+- Au pied d'un terminal tenu par un programme : **Mettre en pause** ou **Reprendre**, **Prendre la main** et **Arrêter**. Quand la place manque, ils sont dans le menu au bout de cette ligne, qui permet aussi de relever le profil du programme pour un moment ou de mettre fin à un profil relevé. Avec un peu plus de place, les boutons sont là mais pas le nom du profil ni le temps restant ; les trois barres montrent toujours le profil.
 - Dans le menu de l'onglet : **Prendre la main**.
 - Dans la palette de commandes, pour le terminal au premier plan.
 - Sur la page **Accès IA**, dans la liste de ce qui est en cours : **Reprendre** à côté d'un programme en pause, **Mettre en pause** à côté du décompte des modifications d'un programme, **Prendre la main** à côté d'un terminal, **Terminer maintenant** à côté d'un profil relevé, et **Arrêter** à côté d'un appel qu'aucun onglet ne montre.
