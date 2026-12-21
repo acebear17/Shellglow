@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Shellglow VERSION\n"
-"POT-Creation-Date: 2026-12-21 06:54+0000\n"
+"POT-Creation-Date: 2026-12-21 08:53+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -779,6 +779,308 @@ msgstr ""
 #: ui\ai-words.slint:156
 msgctxt "AiWords"
 msgid "always allowed"
+msgstr ""
+
+#: ui\ai-words.slint:161
+msgctxt "AiWords"
+msgid "{} is using this terminal: {}"
+msgstr ""
+
+#: ui\ai-words.slint:162
+msgctxt "AiWords"
+msgid "{} is using this terminal"
+msgstr ""
+
+#: ui\ai-words.slint:163
+msgctxt "AiWords"
+msgid "Shows what {} runs: {}"
+msgstr ""
+
+#: ui\ai-words.slint:164
+msgctxt "AiWords"
+msgid "Shows what {} runs"
+msgstr ""
+
+#: ui\ai-words.slint:165
+msgctxt "AiWords"
+msgid "Working"
+msgstr ""
+
+#: ui\ai-words.slint:166
+msgctxt "AiWords"
+msgid "Waiting for your answer"
+msgstr ""
+
+#: ui\ai-words.slint:167
+msgctxt "AiWords"
+msgid "Idle"
+msgstr ""
+
+#: ui\ai-words.slint:168
+msgctxt "AiWords"
+msgid "Paused by you"
+msgstr ""
+
+#: ui\ai-words.slint:169
+msgctxt "AiWords"
+msgid "Paused: its time on its own is over"
+msgstr ""
+
+#: ui\ai-words.slint:170
+msgctxt "AiWords"
+msgid "Paused: it made all the changes it may"
+msgstr ""
+
+#: ui\ai-words.slint:171
+msgctxt "AiWords"
+msgid "Paused: too many of its changes went wrong"
+msgstr ""
+
+#: ui\ai-words.slint:172
+msgctxt "AiWords"
+msgid "Raised for {n} more minute"
+msgid_plural "Raised for {n} more minutes"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui\ai-words.slint:173
+msgctxt "AiWords"
+msgid "On its own for {n} more minute"
+msgid_plural "On its own for {n} more minutes"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui\ai-words.slint:174
+msgctxt "AiWords"
+msgid "{} of {} changes used"
+msgstr ""
+
+#: ui\ai-words.slint:175
+msgctxt "AiWords"
+msgid "Pause"
+msgstr ""
+
+#: ui\ai-words.slint:176
+msgctxt "AiWords"
+msgid "Resume"
+msgstr ""
+
+#: ui\ai-words.slint:177
+msgctxt "AiWords"
+msgid "Pause {}"
+msgstr ""
+
+#: ui\ai-words.slint:178
+msgctxt "AiWords"
+msgid "Resume {}"
+msgstr ""
+
+#: ui\ai-words.slint:179
+msgctxt "AiWords"
+msgid "Stop {} on this host"
+msgstr ""
+
+#: ui\ai-words.slint:180
+msgctxt "AiWords"
+msgid "Stop {} everywhere"
+msgstr ""
+
+#: ui\ai-words.slint:181
+msgctxt "AiWords"
+msgid "Take over"
+msgstr ""
+
+#: ui\ai-words.slint:182
+msgctxt "AiWords"
+msgid "Take over this terminal"
+msgstr ""
+
+#: ui\ai-words.slint:183
+msgctxt "AiWords"
+msgid "Share with AI agent…"
+msgstr ""
+
+#: ui\ai-words.slint:184
+msgctxt "AiWords"
+msgid "Nothing can be typed here"
+msgstr ""
+
+#: ui\ai-words.slint:185
+msgctxt "AiWords"
+msgid "{} is using this terminal. What you typed wasn't sent."
+msgstr ""
+
+#: ui\ai-words.slint:186
+msgctxt "AiWords"
+msgid ""
+"This terminal is yours again. Nothing was stopped: what runs in it goes on."
+msgstr ""
+
+#: ui\ai-words.slint:187
+msgctxt "AiWords"
+msgid "{} is paused. What it already started on a server goes on there."
+msgstr ""
+
+#: ui\ai-words.slint:188
+msgctxt "AiWords"
+msgid "{} goes on."
+msgstr ""
+
+#: ui\ai-words.slint:189
+msgctxt "AiWords"
+msgid ""
+"{} is stopped on this host and paused. Calls cancelled: {}. What already "
+"runs on the server may go on there."
+msgstr ""
+
+#: ui\ai-words.slint:190
+msgctxt "AiWords"
+msgid ""
+"{} is stopped everywhere and paused. Calls cancelled: {}. What already runs "
+"on a server may go on there."
+msgstr ""
+
+#: ui\ai-words.slint:191
+msgctxt "AiWords"
+msgid "Share this terminal with an AI program?"
+msgstr ""
+
+#: ui\ai-words.slint:192
+msgctxt "AiWords"
+msgid "No AI program is connected. Connect one on the AI access page first."
+msgstr ""
+
+#: ui\ai-words.slint:193
+msgctxt "AiWords"
+msgid "This computer"
+msgstr ""
+
+#: ui\ai-words.slint:194
+msgctxt "AiWords"
+msgid "No profile chosen, so your rules count as they are"
+msgstr ""
+
+#: ui\ai-words.slint:195
+msgctxt "AiWords"
+msgid ""
+"It reads what is on the screen and what scrolled by, as far as your rules "
+"allow."
+msgstr ""
+
+#: ui\ai-words.slint:196
+msgctxt "AiWords"
+msgid "It types here. You are asked the first time in each session."
+msgstr ""
+
+#: ui\ai-words.slint:197
+msgctxt "AiWords"
+msgid "Your organisation doesn't allow sharing terminals with AI programs."
+msgstr ""
+
+#: ui\ai-words.slint:198
+msgctxt "AiWords"
+msgid "Your rules don't let it read this terminal."
+msgstr ""
+
+#: ui\ai-words.slint:199
+msgctxt "AiWords"
+msgid "It types here without asking you each time."
+msgstr ""
+
+#: ui\ai-words.slint:200
+msgctxt "AiWords"
+msgid "It types here. You are asked before it does."
+msgstr ""
+
+#: ui\ai-words.slint:201
+msgctxt "AiWords"
+msgid "Your rules don't let it type here."
+msgstr ""
+
+#: ui\ai-words.slint:202
+msgctxt "AiWords"
+msgid "{} has it already."
+msgstr ""
+
+#: ui\ai-words.slint:203
+msgctxt "AiWords"
+msgid "This terminal is closed."
+msgstr ""
+
+#: ui\ai-words.slint:204
+msgctxt "AiWords"
+msgid ""
+"Sharing terminals with AI programs is turned off. Settings › AI access has "
+"the switch."
+msgstr ""
+
+#: ui\ai-words.slint:205
+msgctxt "AiWords"
+msgid "Its host isn't saved any more."
+msgstr ""
+
+#: ui\ai-words.slint:206
+msgctxt "AiWords"
+msgid ""
+"Your rules don't let this program type on this host. The AI access page has "
+"the rules."
+msgstr ""
+
+#: ui\ai-words.slint:207
+msgctxt "AiWords"
+msgid "This terminal is read only: nothing can be typed there."
+msgstr ""
+
+#: ui\ai-words.slint:208
+msgctxt "AiWords"
+msgid "This terminal isn't connected."
+msgstr ""
+
+#: ui\ai-words.slint:209
+msgctxt "AiWords"
+msgid "This terminal is asking for a password."
+msgstr ""
+
+#: ui\ai-words.slint:210
+msgctxt "AiWords"
+msgid "A full-screen program is open in this terminal."
+msgstr ""
+
+#: ui\ai-words.slint:211
+msgctxt "AiWords"
+msgid ""
+"Something typed on its line hasn't been sent. Press Enter or Ctrl+C there "
+"first."
+msgstr ""
+
+#: ui\ai-words.slint:212
+msgctxt "AiWords"
+msgid "“Type into all panes” is on. Turn it off first."
+msgstr ""
+
+#: ui\ai-words.slint:213
+msgctxt "AiWords"
+msgid "Shared with {}. Take over when you want the terminal back."
+msgstr ""
+
+#: ui\ai-words.slint:214
+msgctxt "AiWords"
+msgid "Run in the background"
+msgstr ""
+
+#: ui\ai-words.slint:215
+msgctxt "AiWords"
+msgid "Show it in a tab"
+msgstr ""
+
+#: ui\ai-words.slint:216
+msgctxt "AiWords"
+msgid "Open a terminal for it"
+msgstr ""
+
+#: ui\ai-words.slint:217
+msgctxt "AiWords"
+msgid "Share my terminal “{}” with it"
 msgstr ""
 
 #: ui\ai.slint:28 ui\ai.slint:64
@@ -3753,7 +4055,7 @@ msgctxt "Words"
 msgid "Read both files again"
 msgstr ""
 
-#: ui\api.slint:1616 ui\api.slint:1999
+#: ui\api.slint:1616
 msgctxt "Words"
 msgid "This computer"
 msgstr ""
@@ -5616,303 +5918,6 @@ msgid ""
 msgstr ""
 
 #: ui\api.slint:1967
-msgctxt "Words"
-msgid "{} is using this terminal: {}"
-msgstr ""
-
-#: ui\api.slint:1968
-msgctxt "Words"
-msgid "{} is using this terminal"
-msgstr ""
-
-#: ui\api.slint:1969
-msgctxt "Words"
-msgid "Shows what {} runs: {}"
-msgstr ""
-
-#: ui\api.slint:1970
-msgctxt "Words"
-msgid "Shows what {} runs"
-msgstr ""
-
-#: ui\api.slint:1971
-msgctxt "Words"
-msgid "Working"
-msgstr ""
-
-#: ui\api.slint:1972
-msgctxt "Words"
-msgid "Waiting for your answer"
-msgstr ""
-
-#: ui\api.slint:1973
-msgctxt "Words"
-msgid "Idle"
-msgstr ""
-
-#: ui\api.slint:1974
-msgctxt "Words"
-msgid "Paused by you"
-msgstr ""
-
-#: ui\api.slint:1975
-msgctxt "Words"
-msgid "Paused: its time on its own is over"
-msgstr ""
-
-#: ui\api.slint:1976
-msgctxt "Words"
-msgid "Paused: it made all the changes it may"
-msgstr ""
-
-#: ui\api.slint:1977
-msgctxt "Words"
-msgid "Paused: too many of its changes went wrong"
-msgstr ""
-
-#: ui\api.slint:1978
-msgctxt "Words"
-msgid "Raised for {n} more minute"
-msgid_plural "Raised for {n} more minutes"
-msgstr[0] ""
-msgstr[1] ""
-
-#: ui\api.slint:1979
-msgctxt "Words"
-msgid "On its own for {n} more minute"
-msgid_plural "On its own for {n} more minutes"
-msgstr[0] ""
-msgstr[1] ""
-
-#: ui\api.slint:1980
-msgctxt "Words"
-msgid "{} of {} changes used"
-msgstr ""
-
-#: ui\api.slint:1981
-msgctxt "Words"
-msgid "Pause"
-msgstr ""
-
-#: ui\api.slint:1982
-msgctxt "Words"
-msgid "Resume"
-msgstr ""
-
-#: ui\api.slint:1983
-msgctxt "Words"
-msgid "Pause {}"
-msgstr ""
-
-#: ui\api.slint:1984
-msgctxt "Words"
-msgid "Resume {}"
-msgstr ""
-
-#: ui\api.slint:1985
-msgctxt "Words"
-msgid "Stop {} on this host"
-msgstr ""
-
-#: ui\api.slint:1986
-msgctxt "Words"
-msgid "Stop {} everywhere"
-msgstr ""
-
-#: ui\api.slint:1987
-msgctxt "Words"
-msgid "Take over"
-msgstr ""
-
-#: ui\api.slint:1988
-msgctxt "Words"
-msgid "Take over this terminal"
-msgstr ""
-
-#: ui\api.slint:1989
-msgctxt "Words"
-msgid "Share with AI agent…"
-msgstr ""
-
-#: ui\api.slint:1990
-msgctxt "Words"
-msgid "Nothing can be typed here"
-msgstr ""
-
-#: ui\api.slint:1991
-msgctxt "Words"
-msgid "{} is using this terminal. What you typed wasn't sent."
-msgstr ""
-
-#: ui\api.slint:1992
-msgctxt "Words"
-msgid ""
-"This terminal is yours again. Nothing was stopped: what runs in it goes on."
-msgstr ""
-
-#: ui\api.slint:1993
-msgctxt "Words"
-msgid "{} is paused. What it already started on a server goes on there."
-msgstr ""
-
-#: ui\api.slint:1994
-msgctxt "Words"
-msgid "{} goes on."
-msgstr ""
-
-#: ui\api.slint:1995
-msgctxt "Words"
-msgid ""
-"{} is stopped on this host and paused. Calls cancelled: {}. What already "
-"runs on the server may go on there."
-msgstr ""
-
-#: ui\api.slint:1996
-msgctxt "Words"
-msgid ""
-"{} is stopped everywhere and paused. Calls cancelled: {}. What already runs "
-"on a server may go on there."
-msgstr ""
-
-#: ui\api.slint:1997
-msgctxt "Words"
-msgid "Share this terminal with an AI program?"
-msgstr ""
-
-#: ui\api.slint:1998
-msgctxt "Words"
-msgid "No AI program is connected. Connect one on the AI access page first."
-msgstr ""
-
-#: ui\api.slint:2000
-msgctxt "Words"
-msgid "No profile chosen, so your rules count as they are"
-msgstr ""
-
-#: ui\api.slint:2001
-msgctxt "Words"
-msgid ""
-"It reads what is on the screen and what scrolled by, as far as your rules "
-"allow."
-msgstr ""
-
-#: ui\api.slint:2002
-msgctxt "Words"
-msgid "It types here. You are asked the first time in each session."
-msgstr ""
-
-#: ui\api.slint:2003
-msgctxt "Words"
-msgid "Your organisation doesn't allow sharing terminals with AI programs."
-msgstr ""
-
-#: ui\api.slint:2004
-msgctxt "Words"
-msgid "Your rules don't let it read this terminal."
-msgstr ""
-
-#: ui\api.slint:2005
-msgctxt "Words"
-msgid "It types here without asking you each time."
-msgstr ""
-
-#: ui\api.slint:2006
-msgctxt "Words"
-msgid "It types here. You are asked before it does."
-msgstr ""
-
-#: ui\api.slint:2007
-msgctxt "Words"
-msgid "Your rules don't let it type here."
-msgstr ""
-
-#: ui\api.slint:2008
-msgctxt "Words"
-msgid "{} has it already."
-msgstr ""
-
-#: ui\api.slint:2009
-msgctxt "Words"
-msgid "This terminal is closed."
-msgstr ""
-
-#: ui\api.slint:2010
-msgctxt "Words"
-msgid ""
-"Sharing terminals with AI programs is turned off. Settings › AI access has "
-"the switch."
-msgstr ""
-
-#: ui\api.slint:2011
-msgctxt "Words"
-msgid "Its host isn't saved any more."
-msgstr ""
-
-#: ui\api.slint:2012
-msgctxt "Words"
-msgid ""
-"Your rules don't let this program type on this host. The AI access page has "
-"the rules."
-msgstr ""
-
-#: ui\api.slint:2013
-msgctxt "Words"
-msgid "This terminal is read only: nothing can be typed there."
-msgstr ""
-
-#: ui\api.slint:2014
-msgctxt "Words"
-msgid "This terminal isn't connected."
-msgstr ""
-
-#: ui\api.slint:2015
-msgctxt "Words"
-msgid "This terminal is asking for a password."
-msgstr ""
-
-#: ui\api.slint:2016
-msgctxt "Words"
-msgid "A full-screen program is open in this terminal."
-msgstr ""
-
-#: ui\api.slint:2017
-msgctxt "Words"
-msgid ""
-"Something typed on its line hasn't been sent. Press Enter or Ctrl+C there "
-"first."
-msgstr ""
-
-#: ui\api.slint:2018
-msgctxt "Words"
-msgid "“Type into all panes” is on. Turn it off first."
-msgstr ""
-
-#: ui\api.slint:2019
-msgctxt "Words"
-msgid "Shared with {}. Take over when you want the terminal back."
-msgstr ""
-
-#: ui\api.slint:2020
-msgctxt "Words"
-msgid "Run in the background"
-msgstr ""
-
-#: ui\api.slint:2021
-msgctxt "Words"
-msgid "Show it in a tab"
-msgstr ""
-
-#: ui\api.slint:2022
-msgctxt "Words"
-msgid "Open a terminal for it"
-msgstr ""
-
-#: ui\api.slint:2023
-msgctxt "Words"
-msgid "Share my terminal “{}” with it"
-msgstr ""
-
-#: ui\api.slint:2024
 msgctxt "Words"
 msgid ""
 "Shellglow {} is installed. It opens as the new version the next time you "
@@ -10941,436 +10946,436 @@ msgid ""
 "until you take over."
 msgstr ""
 
-#: ui\pages.slint:826
+#: ui\pages.slint:834
 msgctxt "AskExtras"
 msgid "Remember for this program on this host"
 msgstr ""
 
-#: ui\pages.slint:827
+#: ui\pages.slint:835
 msgctxt "AskExtras"
 msgid "A terminal of your own is never remembered."
 msgstr ""
 
-#: ui\pages.slint:847
+#: ui\pages.slint:855
 msgctxt "AskBanner"
 msgid "Waiting for you"
 msgstr ""
 
-#: ui\pages.slint:856
+#: ui\pages.slint:864
 msgctxt "AskBanner"
 msgid "{} wants to do this"
 msgstr ""
 
-#: ui\pages.slint:856
+#: ui\pages.slint:864
 msgctxt "AskBanner"
 msgid "{} wants to do this on {}"
 msgstr ""
 
-#: ui\pages.slint:857
+#: ui\pages.slint:865
 msgctxt "AskBanner"
 msgid "and {} more"
 msgstr ""
 
-#: ui\pages.slint:874
+#: ui\pages.slint:882
 msgctxt "AskBanner"
 msgid ""
 "Always allow: this exact command, on this host, from this program, from now "
 "on."
 msgstr ""
 
-#: ui\pages.slint:879
+#: ui\pages.slint:887
 msgctxt "AskBanner"
 msgid "Open AI access"
 msgstr ""
 
-#: ui\pages.slint:881
+#: ui\pages.slint:889
 msgctxt "AskBanner"
 msgid "Always allow"
 msgstr ""
 
-#: ui\pages.slint:883
+#: ui\pages.slint:891
 msgctxt "AskBanner"
 msgid "No"
 msgstr ""
 
 #. A question that asks where is answered by choosing a place above.
-#: ui\pages.slint:885
+#: ui\pages.slint:893
 msgctxt "AskBanner"
 msgid "Share and type"
 msgstr ""
 
 #. A question that asks where is answered by choosing a place above.
-#: ui\pages.slint:885
+#: ui\pages.slint:893
 msgctxt "AskBanner"
 msgid "Allow once"
 msgstr ""
 
-#: ui\pages.slint:899
+#: ui\pages.slint:907
 msgctxt "AuditPanel"
 msgid "AI Audit Log"
 msgstr ""
 
-#: ui\pages.slint:904
+#: ui\pages.slint:912
 msgctxt "AuditPanel"
 msgid "Kinds of entry to show"
 msgstr ""
 
-#: ui\pages.slint:914
+#: ui\pages.slint:922
 msgctxt "AuditPanel"
 msgid "Nothing of the kinds chosen."
 msgstr ""
 
-#: ui\pages.slint:914
+#: ui\pages.slint:922
 msgctxt "AuditPanel"
 msgid "Nothing yet."
 msgstr ""
 
-#: ui\pages.slint:936
+#: ui\pages.slint:944
 msgctxt "AiPage"
 msgid "AI access"
 msgstr ""
 
-#: ui\pages.slint:938
+#: ui\pages.slint:946
 msgctxt "AiPage"
 msgid "Stop everything now"
 msgstr ""
 
-#: ui\pages.slint:938
+#: ui\pages.slint:946
 msgctxt "AiPage"
 msgid "Stops every AI call and turns AI access off until you turn it on again."
 msgstr ""
 
-#: ui\pages.slint:939 ui\pages.slint:1079
+#: ui\pages.slint:947 ui\pages.slint:1087
 msgctxt "AiPage"
 msgid "Turn off"
 msgstr ""
 
-#: ui\pages.slint:939
+#: ui\pages.slint:947
 msgctxt "AiPage"
 msgid "Turn on"
 msgstr ""
 
-#: ui\pages.slint:957
+#: ui\pages.slint:965
 msgctxt "AiPage"
 msgid "Waiting for you"
 msgstr ""
 
-#: ui\pages.slint:972
+#: ui\pages.slint:980
 msgctxt "AiPage"
 msgid "{} wants to do this"
 msgstr ""
 
-#: ui\pages.slint:972
+#: ui\pages.slint:980
 msgctxt "AiPage"
 msgid "{} wants to do this on {}"
 msgstr ""
 
 #. Only this command, word for word, on this host, from this program.
-#: ui\pages.slint:989
+#: ui\pages.slint:997
 msgctxt "AiPage"
 msgid ""
 "Always allow: this exact command, on this host, from this program, from now "
 "on."
 msgstr ""
 
-#: ui\pages.slint:993
+#: ui\pages.slint:1001
 msgctxt "AiPage"
 msgid "Always allow"
 msgstr ""
 
-#: ui\pages.slint:995
+#: ui\pages.slint:1003
 msgctxt "AiPage"
 msgid "No"
 msgstr ""
 
 #. A question that asks where is answered by choosing a place above.
-#: ui\pages.slint:997
+#: ui\pages.slint:1005
 msgctxt "AiPage"
 msgid "Share and type"
 msgstr ""
 
 #. A question that asks where is answered by choosing a place above.
-#: ui\pages.slint:997
+#: ui\pages.slint:1005
 msgctxt "AiPage"
 msgid "Allow once"
 msgstr ""
 
-#: ui\pages.slint:1013
+#: ui\pages.slint:1021
 msgctxt "AiPage"
 msgid "Now"
 msgstr ""
 
-#: ui\pages.slint:1028
+#: ui\pages.slint:1036
 msgctxt "AiPage"
 msgid "AI programs"
 msgstr ""
 
-#: ui\pages.slint:1034
+#: ui\pages.slint:1042
 msgctxt "AiPage"
 msgid "None is connected yet."
 msgstr ""
 
-#: ui\pages.slint:1050
+#: ui\pages.slint:1058
 msgctxt "AiPage"
 msgid "Cancel"
 msgstr ""
 
-#: ui\pages.slint:1050
+#: ui\pages.slint:1058
 msgctxt "AiPage"
 msgid "Disconnect"
 msgstr ""
 
-#: ui\pages.slint:1050
+#: ui\pages.slint:1058
 msgctxt "AiPage"
 msgid "Connect"
 msgstr ""
 
-#: ui\pages.slint:1071
+#: ui\pages.slint:1079
 msgctxt "AiPage"
 msgid "Assistants on the web"
 msgstr ""
 
-#: ui\pages.slint:1077
+#: ui\pages.slint:1085
 msgctxt "AiPage"
 msgid "Open a tunnel"
 msgstr ""
 
-#: ui\pages.slint:1078
+#: ui\pages.slint:1086
 msgctxt "AiPage"
 msgid "Copy address"
 msgstr ""
 
-#: ui\pages.slint:1087
+#: ui\pages.slint:1095
 msgctxt "AiPage"
 msgid "Add an AI program"
 msgstr ""
 
-#: ui\pages.slint:1092
+#: ui\pages.slint:1100
 msgctxt "AiPage"
 msgid "What AI programs may do"
 msgstr ""
 
-#: ui\pages.slint:1099
+#: ui\pages.slint:1107
 msgctxt "AiPage"
 msgid "Where"
 msgstr ""
 
-#: ui\pages.slint:1102
+#: ui\pages.slint:1110
 msgctxt "AiPage"
 msgid "How much"
 msgstr ""
 
-#: ui\pages.slint:1102
+#: ui\pages.slint:1110
 msgctxt "AiPage"
 msgid "Look only"
 msgstr ""
 
-#: ui\pages.slint:1102
+#: ui\pages.slint:1110
 msgctxt "AiPage"
 msgid "Ask me each time"
 msgstr ""
 
-#: ui\pages.slint:1102
+#: ui\pages.slint:1110
 msgctxt "AiPage"
 msgid "Ask once per session"
 msgstr ""
 
-#: ui\pages.slint:1102
+#: ui\pages.slint:1110
 msgctxt "AiPage"
 msgid "Allow"
 msgstr ""
 
-#: ui\pages.slint:1103
+#: ui\pages.slint:1111
 msgctxt "AiPage"
 msgid "For"
 msgstr ""
 
-#: ui\pages.slint:1107
+#: ui\pages.slint:1115
 msgctxt "AiPage"
 msgid "On its own"
 msgstr ""
 
-#: ui\pages.slint:1107
+#: ui\pages.slint:1115
 msgctxt "AiPage"
 msgid "On its own: as the profile says"
 msgstr ""
 
-#: ui\pages.slint:1107
+#: ui\pages.slint:1115
 msgctxt "AiPage"
 msgid "On its own: Assisted at most"
 msgstr ""
 
-#: ui\pages.slint:1107
+#: ui\pages.slint:1115
 msgctxt "AiPage"
 msgid "On its own: Semi-autonomous at most"
 msgstr ""
 
-#: ui\pages.slint:1108
+#: ui\pages.slint:1116
 msgctxt "AiPage"
 msgid "Add"
 msgstr ""
 
-#: ui\pages.slint:1110
+#: ui\pages.slint:1118
 msgctxt "AiPage"
 msgid ""
 "Nothing is shared yet. Choose where, how much and for which program, then "
 "press Add."
 msgstr ""
 
-#: ui\pages.slint:1120
+#: ui\pages.slint:1128
 msgctxt "AiPage"
 msgid "Remove"
 msgstr ""
 
-#: ui\pages.slint:1121
+#: ui\pages.slint:1129
 msgctxt "AiPage"
 msgid "Always allowed"
 msgstr ""
 
-#: ui\pages.slint:1138
+#: ui\pages.slint:1146
 msgctxt "AiPage"
 msgid "Take back"
 msgstr ""
 
-#: ui\pages.slint:1143
+#: ui\pages.slint:1151
 msgctxt "AiPage"
 msgid "Private keys, password stores and system secrets are always refused."
 msgstr ""
 
-#: ui\pages.slint:1175
+#: ui\pages.slint:1183
 msgctxt "About"
 msgid "Hi! Thanks for using Shellglow."
 msgstr ""
 
-#: ui\pages.slint:1289
+#: ui\pages.slint:1297
 msgctxt "About"
 msgid ""
 "A modern, open-source remote connection manager built for professionals who "
 "value performance, privacy and control."
 msgstr ""
 
-#: ui\pages.slint:1298
+#: ui\pages.slint:1306
 msgctxt "About"
 msgid "Free software under the GNU General Public License, version 3."
 msgstr ""
 
 #. Always there, whatever branding policy says (ADR 0005 B1).
-#: ui\pages.slint:1300
+#: ui\pages.slint:1308
 msgctxt "About"
 msgid "Powered by Shellglow"
 msgstr ""
 
-#: ui\pages.slint:1305
+#: ui\pages.slint:1313
 msgctxt "About"
 msgid "GitHub"
 msgstr ""
 
-#: ui\pages.slint:1306
+#: ui\pages.slint:1314
 msgctxt "About"
 msgid "Policies"
 msgstr ""
 
-#: ui\pages.slint:1308
+#: ui\pages.slint:1316
 msgctxt "About"
 msgid "Check for updates"
 msgstr ""
 
-#: ui\pages.slint:1309
+#: ui\pages.slint:1317
 msgctxt "About"
 msgid "Update to {}"
 msgstr ""
 
-#: ui\pages.slint:1311
+#: ui\pages.slint:1319
 msgctxt "About"
 msgid ""
 "Shellglow {} is installed. It opens as the new version the next time you "
 "start it."
 msgstr ""
 
-#: ui\pages.slint:1312
+#: ui\pages.slint:1320
 msgctxt "About"
 msgid "This is the newest version."
 msgstr ""
 
-#: ui\pages.slint:1321
+#: ui\pages.slint:1329
 msgctxt "About"
 msgid "Help: {}"
 msgstr ""
 
-#: ui\pages.slint:1321
+#: ui\pages.slint:1329
 msgctxt "About"
 msgid "Help"
 msgstr ""
 
-#: ui\pages.slint:1327
+#: ui\pages.slint:1335
 msgctxt "About"
 msgid "Helpdesk website"
 msgstr ""
 
-#: ui\pages.slint:1339
+#: ui\pages.slint:1347
 msgctxt "PoliciesView"
 msgid "Policies"
 msgstr ""
 
-#: ui\pages.slint:1340
+#: ui\pages.slint:1348
 msgctxt "PoliciesView"
 msgid ""
 "What your organisation decided for this copy, and where each value comes "
 "from."
 msgstr ""
 
-#: ui\pages.slint:1341
+#: ui\pages.slint:1349
 msgctxt "PoliciesView"
 msgid "Back"
 msgstr ""
 
-#: ui\pages.slint:1369
+#: ui\pages.slint:1377
 msgctxt "ShortcutsPage"
 msgid "Find an action or keys"
 msgstr ""
 
-#: ui\pages.slint:1370
+#: ui\pages.slint:1378
 msgctxt "ShortcutsPage"
 msgid "Reset all"
 msgstr ""
 
-#: ui\pages.slint:1372
+#: ui\pages.slint:1380
 msgctxt "ShortcutsPage"
 msgid ""
 "Your organisation manages keyboard shortcuts: they can't be changed here."
 msgstr ""
 
-#: ui\pages.slint:1373
+#: ui\pages.slint:1381
 msgctxt "ShortcutsPage"
 msgid "No action has those words or keys."
 msgstr ""
 
-#: ui\pages.slint:1415 ui\pages.slint:1423
+#: ui\pages.slint:1423 ui\pages.slint:1431
 msgctxt "ShortcutsPage"
 msgid "None"
 msgstr ""
 
-#: ui\pages.slint:1423
+#: ui\pages.slint:1431
 msgctxt "ShortcutsPage"
 msgid "Change"
 msgstr ""
 
-#: ui\pages.slint:1424
+#: ui\pages.slint:1432
 msgctxt "ShortcutsPage"
 msgid "Remove"
 msgstr ""
 
-#: ui\pages.slint:1425
+#: ui\pages.slint:1433
 msgctxt "ShortcutsPage"
 msgid "Reset"
 msgstr ""
 
-#: ui\pages.slint:1467
+#: ui\pages.slint:1475
 msgctxt "SettingsPage"
 msgid "Settings"
 msgstr ""
 
-#: ui\pages.slint:1568
+#: ui\pages.slint:1576
 msgctxt "SettingsPage"
 msgid "Use recommended"
 msgstr ""

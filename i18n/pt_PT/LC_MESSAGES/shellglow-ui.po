@@ -12674,107 +12674,107 @@ msgctxt "RaiseQuestion"
 msgid "Raise"
 msgstr "Elevar"
 
-msgctxt "Words"
+msgctxt "AiWords"
 msgid "{} is using this terminal: {}"
 msgstr "{} está a usar este terminal: {}"
 
-msgctxt "Words"
+msgctxt "AiWords"
 msgid "{} is using this terminal"
 msgstr "{} está a usar este terminal"
 
-msgctxt "Words"
+msgctxt "AiWords"
 msgid "Shows what {} runs: {}"
 msgstr "Mostra o que {} executa: {}"
 
-msgctxt "Words"
+msgctxt "AiWords"
 msgid "Shows what {} runs"
 msgstr "Mostra o que {} executa"
 
-msgctxt "Words"
+msgctxt "AiWords"
 msgid "Working"
 msgstr "A trabalhar"
 
-msgctxt "Words"
+msgctxt "AiWords"
 msgid "Waiting for your answer"
 msgstr "À espera da sua resposta"
 
-msgctxt "Words"
+msgctxt "AiWords"
 msgid "Idle"
 msgstr "Inativo"
 
-msgctxt "Words"
+msgctxt "AiWords"
 msgid "Paused by you"
 msgstr "Em pausa a seu pedido"
 
-msgctxt "Words"
+msgctxt "AiWords"
 msgid "Paused: its time on its own is over"
 msgstr "Em pausa: o tempo para trabalhar sozinho acabou"
 
-msgctxt "Words"
+msgctxt "AiWords"
 msgid "Paused: it made all the changes it may"
 msgstr "Em pausa: fez todas as alterações que pode"
 
-msgctxt "Words"
+msgctxt "AiWords"
 msgid "Paused: too many of its changes went wrong"
 msgstr "Em pausa: demasiadas alterações suas falharam"
 
-msgctxt "Words"
+msgctxt "AiWords"
 msgid "Raised for {n} more minute"
 msgid_plural "Raised for {n} more minutes"
 msgstr[0] "Elevado durante mais {n} minuto"
 msgstr[1] "Elevado durante mais {n} minutos"
 
-msgctxt "Words"
+msgctxt "AiWords"
 msgid "On its own for {n} more minute"
 msgid_plural "On its own for {n} more minutes"
 msgstr[0] "Sozinho durante mais {n} minuto"
 msgstr[1] "Sozinho durante mais {n} minutos"
 
-msgctxt "Words"
+msgctxt "AiWords"
 msgid "{} of {} changes used"
 msgstr "{} de {} alterações usadas"
 
-msgctxt "Words"
+msgctxt "AiWords"
 msgid "Pause"
 msgstr "Pausar"
 
-msgctxt "Words"
+msgctxt "AiWords"
 msgid "Resume"
 msgstr "Retomar"
 
-msgctxt "Words"
+msgctxt "AiWords"
 msgid "Pause {}"
 msgstr "Pausar {}"
 
-msgctxt "Words"
+msgctxt "AiWords"
 msgid "Resume {}"
 msgstr "Retomar {}"
 
-msgctxt "Words"
+msgctxt "AiWords"
 msgid "Stop {} on this host"
 msgstr "Parar {} neste servidor"
 
-msgctxt "Words"
+msgctxt "AiWords"
 msgid "Stop {} everywhere"
 msgstr "Parar {} em todo o lado"
 
-msgctxt "Words"
+msgctxt "AiWords"
 msgid "Take over"
 msgstr "Assumir o controlo"
 
-msgctxt "Words"
+msgctxt "AiWords"
 msgid "Take over this terminal"
 msgstr "Assumir o controlo deste terminal"
 
-msgctxt "Words"
+msgctxt "AiWords"
 msgid "Share with AI agent…"
 msgstr "Partilhar com agente de IA…"
 
-msgctxt "Words"
+msgctxt "AiWords"
 msgid "Nothing can be typed here"
 msgstr "Aqui não se pode escrever nada"
 
-msgctxt "Words"
+msgctxt "AiWords"
 msgid "{} is using this terminal. What you typed wasn't sent."
 msgstr "{} está a usar este terminal. O que escreveu não foi enviado."
 
@@ -12782,11 +12782,11 @@ msgctxt "Words"
 msgid "This terminal is yours again. Nothing was stopped: what runs in it goes on."
 msgstr "Este terminal volta a ser seu. Nada foi parado: o que corre nele continua."
 
-msgctxt "Words"
+msgctxt "AiWords"
 msgid "{} is paused. What it already started on a server goes on there."
 msgstr "{} está em pausa. O que já iniciou num servidor continua lá."
 
-msgctxt "Words"
+msgctxt "AiWords"
 msgid "{} goes on."
 msgstr "{} continua."
 
@@ -12798,15 +12798,15 @@ msgctxt "Words"
 msgid "{} is stopped everywhere and paused. Calls cancelled: {}. What already runs on a server may go on there."
 msgstr "{} foi parado em todo o lado e está em pausa. Pedidos cancelados: {}. O que já corre num servidor pode continuar lá."
 
-msgctxt "Words"
+msgctxt "AiWords"
 msgid "Share this terminal with an AI program?"
 msgstr "Partilhar este terminal com um programa de IA?"
 
-msgctxt "Words"
+msgctxt "AiWords"
 msgid "No AI program is connected. Connect one on the AI access page first."
 msgstr "Não está ligado nenhum programa de IA. Ligue primeiro um na página Acesso de IA."
 
-msgctxt "Words"
+msgctxt "AiWords"
 msgid "No profile chosen, so your rules count as they are"
 msgstr "Nenhum perfil escolhido, por isso as suas regras contam tal como estão"
 
@@ -12814,31 +12814,31 @@ msgctxt "Words"
 msgid "It reads what is on the screen and what scrolled by, as far as your rules allow."
 msgstr "Lê o que está no ecrã e o que já passou, até onde as suas regras permitem."
 
-msgctxt "Words"
+msgctxt "AiWords"
 msgid "Your rules don't let it read this terminal."
 msgstr "As suas regras não o deixam ler este terminal."
 
-msgctxt "Words"
+msgctxt "AiWords"
 msgid "It types here without asking you each time."
 msgstr "Escreve aqui sem lhe perguntar de cada vez."
 
-msgctxt "Words"
+msgctxt "AiWords"
 msgid "It types here. You are asked before it does."
 msgstr "Escreve aqui. É-lhe perguntado antes."
 
-msgctxt "Words"
+msgctxt "AiWords"
 msgid "It types here. You are asked the first time in each session."
 msgstr "Escreve aqui. É-lhe perguntado da primeira vez em cada sessão."
 
-msgctxt "Words"
+msgctxt "AiWords"
 msgid "Your rules don't let it type here."
 msgstr "As suas regras não o deixam escrever aqui."
 
-msgctxt "Words"
+msgctxt "AiWords"
 msgid "{} has it already."
 msgstr "{} já o tem."
 
-msgctxt "Words"
+msgctxt "AiWords"
 msgid "This terminal is closed."
 msgstr "Este terminal está fechado."
 
@@ -12846,11 +12846,11 @@ msgctxt "Words"
 msgid "Sharing terminals with AI programs is turned off. Settings › AI access has the switch."
 msgstr "A partilha de terminais com programas de IA está desligada. O interruptor está em Definições › Acesso de IA."
 
-msgctxt "Words"
+msgctxt "AiWords"
 msgid "Your organisation doesn't allow sharing terminals with AI programs."
 msgstr "A sua organização não permite partilhar terminais com programas de IA."
 
-msgctxt "Words"
+msgctxt "AiWords"
 msgid "Its host isn't saved any more."
 msgstr "O servidor dele já não está guardado."
 
@@ -12858,19 +12858,19 @@ msgctxt "Words"
 msgid "Your rules don't let this program type on this host. The AI access page has the rules."
 msgstr "As suas regras não deixam este programa escrever neste servidor. As regras estão na página Acesso de IA."
 
-msgctxt "Words"
+msgctxt "AiWords"
 msgid "This terminal is read only: nothing can be typed there."
 msgstr "Este terminal é só de leitura: não se pode escrever nada nele."
 
-msgctxt "Words"
+msgctxt "AiWords"
 msgid "This terminal isn't connected."
 msgstr "Este terminal não está ligado."
 
-msgctxt "Words"
+msgctxt "AiWords"
 msgid "This terminal is asking for a password."
 msgstr "Este terminal está a pedir uma palavra-passe."
 
-msgctxt "Words"
+msgctxt "AiWords"
 msgid "A full-screen program is open in this terminal."
 msgstr "Está aberto um programa de ecrã inteiro neste terminal."
 
@@ -12878,27 +12878,27 @@ msgctxt "Words"
 msgid "Something typed on its line hasn't been sent. Press Enter or Ctrl+C there first."
 msgstr "Há algo escrito na linha dele que não foi enviado. Prima primeiro Enter ou Ctrl+C nesse terminal."
 
-msgctxt "Words"
+msgctxt "AiWords"
 msgid "“Type into all panes” is on. Turn it off first."
 msgstr "“Escrever em todos os painéis” está ligado. Desligue-o primeiro."
 
-msgctxt "Words"
+msgctxt "AiWords"
 msgid "Shared with {}. Take over when you want the terminal back."
 msgstr "Partilhado com {}. Assuma o controlo quando quiser o terminal de volta."
 
-msgctxt "Words"
+msgctxt "AiWords"
 msgid "Run in the background"
 msgstr "Executar em segundo plano"
 
-msgctxt "Words"
+msgctxt "AiWords"
 msgid "Show it in a tab"
 msgstr "Mostrar num separador"
 
-msgctxt "Words"
+msgctxt "AiWords"
 msgid "Open a terminal for it"
 msgstr "Abrir um terminal para ele"
 
-msgctxt "Words"
+msgctxt "AiWords"
 msgid "Share my terminal “{}” with it"
 msgstr "Partilhar o meu terminal “{}” com ele"
 
@@ -13361,3 +13361,8 @@ msgstr "Controlos do programa de IA"
 msgctxt "Pane"
 msgid "A view, not a shell: it shows what the program runs. Nothing can be typed here."
 msgstr "Uma vista, não uma shell: mostra o que o programa executa. Aqui não se pode escrever nada."
+
+
+msgctxt "AiWords"
+msgid "This computer"
+msgstr "Este computador"
