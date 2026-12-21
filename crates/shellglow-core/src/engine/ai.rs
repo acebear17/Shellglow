@@ -745,6 +745,9 @@ impl Core {
             kind: HeldAs::Shared,
         };
         s.hand_to(to, true).map_err(not_handed)?;
+        // A program that isn't connected right now has its time to come in for the terminal. That wait runs on
+        // the core's own threads: the window, which this is called from, has none for it.
+        let _on = self.runtime.enter();
         self.gate()?.shared(session, program, self.host_name(s.host.as_deref()).as_deref());
         Ok(())
     }

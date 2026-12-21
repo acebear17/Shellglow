@@ -672,6 +672,19 @@ async fn a_terminal_of_the_persons_is_shared_only_by_them_and_only_when_it_is_fi
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_terminal_shared_from_the_windows_own_thread_waits_for_the_program_to_come_in() {
+    let w = world().await;
+    w.share_all(Mode::Allow);
+    w.program("claude", "Claude");
+    let mine = w.terminal().await;
+    // The window's thread runs no async work of its own, and the program has no connection open right now.
+    let (core, id) = (w.core.clone(), mine.id.clone());
+    std::thread::spawn(move || core.ai_share(&id, Some("claude"))).join().unwrap().unwrap();
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert_eq!(mine.held().map(|h| h.kind), Some(HeldAs::Shared), "not taken back the moment it was shared");
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn stop_ends_what_a_program_does_on_a_host_and_the_kill_switch_ends_everything() {
     let w = world().await;
     w.share_all(Mode::Allow);
