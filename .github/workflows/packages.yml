@@ -158,7 +158,26 @@ jobs:
           cat > "$RUNNER_TEMP/tty.sh" <<'EOF'
           flatpak run --command=sh io.github.acebear17.Shellglow -c 'flatpak-spawn --host --watch-bus --directory=/ /bin/sh -c "ps -o tpgid= -p \$\$"'
           EOF
-          tpgid=$(dbus-run-session -- script -qec "sh $RUNNER_TEMP/tty.sh" /dev/null | tr -d '[:space:]')
+          # Like Shellglow, the terminal goes to flatpak-spawn without becoming flatpak-spawn's own.
+          cat > "$RUNNER_TEMP/tty.py" <<'EOF'
+          import os, subprocess, sys
+          main, side = os.openpty()
+          run = subprocess.Popen(["dbus-run-session", "--", "sh", sys.argv[1]], stdin=side, stdout=side,
+                                 stderr=subprocess.DEVNULL, start_new_session=True)
+          os.close(side)
+          out = b""
+          while True:
+              try:
+                  part = os.read(main, 4096)
+              except OSError:
+                  break
+              if not part:
+                  break
+              out += part
+          run.wait()
+          sys.stdout.write(out.decode(errors="replace"))
+          EOF
+          tpgid=$(timeout 60s python3 "$RUNNER_TEMP/tty.py" "$RUNNER_TEMP/tty.sh" | tr -d '[:space:]')
           case "$tpgid" in ''|*[!0-9]*|0) echo "::error::the shell started on the computer has no terminal of its own ($tpgid)"; exit 1 ;; esac
           # Untrusted X11 forwarding uses the sandbox's own xauth (item 7); without one it is refused.
           flatpak run --command=sh io.github.acebear17.Shellglow -c 'command -v xauth' || echo "::warning::the runtime has no xauth: untrusted X11 forwarding is refused in the Flatpak"

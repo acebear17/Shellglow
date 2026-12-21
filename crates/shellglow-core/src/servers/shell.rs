@@ -121,6 +121,9 @@ impl PlatformShell {
             let mut command = CommandBuilder::new(program);
             command.args(args);
             command.cwd(home());
+            // As for a local terminal: the computer's shell takes the terminal as its own only if nothing in
+            // the sandbox holds it.
+            command.set_controlling_tty(false);
             command
         } else {
             let mut command = CommandBuilder::new(&self.program);

@@ -319,6 +319,9 @@ fn outside(p: &Program) -> std::io::Result<CommandBuilder> {
         shellglow_osbind::host::program_and_args(&resolved(&p.path), &args, &env, folder.as_deref())?;
     let mut cmd = CommandBuilder::new(program);
     cmd.args(args);
+    // Flatpak's helper makes the terminal the program's own only if nothing in the sandbox holds it already:
+    // otherwise a shell has no job control, and sudo or an editor finds no terminal.
+    cmd.set_controlling_tty(false);
     Ok(cmd)
 }
 
