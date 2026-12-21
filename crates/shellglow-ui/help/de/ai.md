@@ -159,7 +159,7 @@ Ihre Organisation kann das Anheben verbieten.
 
 #### Wenn Sie den KI-Zugriff schon verwendet haben
 
-Wenn Sie den KI-Zugriff schon verwendet haben, bevor es Profile gab, ändert sich nichts von selbst. Ihre Regeln gelten wie bisher: ohne Profil, ohne Grenzen, und Befehle laufen, ohne angezeigt zu werden (**Wo KI-Programme arbeiten** steht auf **Im Hintergrund**). Shellglow sagt das, bis Sie ein Profil wählen. Sobald Sie ein Profil wählen, gilt alles wie für alle anderen: das Profil und die [Grenzen](#ai-limits) mit ihren Werten in den **Einstellungen**. Bis dahin gilt eine Grenze erst, wenn Sie sie selbst festlegen. Was Ihre Organisation begrenzt, gilt immer. Mit der Wahl eines Profils endet das dauerhaft: Wenn Sie das Profil später zurücksetzen, gilt **Assistiert**, nicht der frühere Zustand.
+Wenn Sie den KI-Zugriff schon verwendet haben, bevor es Profile gab, ändert sich nichts von selbst. Ihre Regeln gelten wie bisher: ohne Profil, ohne Grenzen, und Befehle laufen, ohne angezeigt zu werden (**Umgang mit KI-Sitzungen** steht auf **Im Hintergrund**). Shellglow sagt das, bis Sie ein Profil wählen. Sobald Sie ein Profil wählen, gilt alles wie für alle anderen: das Profil und die [Grenzen](#ai-limits) mit ihren Werten in den **Einstellungen**. Bis dahin gilt eine Grenze erst, wenn Sie sie selbst festlegen. Was Ihre Organisation begrenzt, gilt immer. Mit der Wahl eines Profils endet das dauerhaft: Wenn Sie das Profil später zurücksetzen, gilt **Assistiert**, nicht der frühere Zustand.
 
 Eines gilt für alle, auch wenn Sie den KI-Zugriff schon verwendet haben: Ein KI-Programm tippt in ein Terminal, das Sie geöffnet haben, erst, nachdem Sie es [geteilt](#ai-share) haben.
 
@@ -195,7 +195,7 @@ Nach **Fortsetzen** wird die nächste Änderung des Programms nach Ihren Regeln 
 
 ## Wo KI-Programme arbeiten {#ai-where}
 
-**Wo KI-Programme arbeiten** unter **Einstellungen**, **KI-Zugriff** legt fest, was Sie sehen, wenn ein KI-Programm einen Befehl oder ein Snippet ausführt. Es ändert nicht, was das Programm tun darf: Jede Prüfung findet vorher statt, wo auch immer der Befehl angezeigt wird, und die Grenzen zählen gleich.
+**Umgang mit KI-Sitzungen** unter **Einstellungen**, **KI-Zugriff** fragt **Wo sollen KI-Agenten arbeiten?** Ihre Wahl legt fest, was Sie sehen, wenn ein KI-Programm einen Befehl oder ein Snippet ausführt. Es ändert nicht, was das Programm tun darf: Jede Prüfung findet vorher statt, wo auch immer der Befehl angezeigt wird, und die Grenzen zählen gleich.
 
 - **Im Hintergrund**: Es öffnet sich kein Tab. Der Befehl steht im [Protokoll](#ai-record).
 - **Eigenes Terminal** (der Standard): Was der Befehl ausgibt, erscheint, sobald es eintrifft, in einem Tab, der nach dem Host und dem Programm benannt ist, etwa **web-01 · Claude Code**.
@@ -306,7 +306,7 @@ Damit keine Geheimnisse auf die Festplatte gelangen, enthält das Protokoll nie 
 
 #### Was Sie tun, wird auch festgehalten
 
-Was Sie in Bezug auf ein KI-Programm tun, steht im selben Protokoll, unter den Einträgen **KI-Zugriff ein-, ausgeschaltet oder gestoppt**: ein Programm pausieren und fortsetzen, es stoppen, ein Terminal zurücknehmen, eines teilen, ein Profil anheben und das Ende davon sowie Änderungen am Profil, an den Grenzen, daran, wo Programme arbeiten, und daran, ob Terminals geteilt werden dürfen. Auch ein Programm, das durch eine Grenze pausiert wurde, wird dort festgehalten, mit dem Grund.
+Was Sie in Bezug auf ein KI-Programm tun, steht im selben Protokoll, unter den Einträgen **KI-Zugriff ein-, ausgeschaltet oder gestoppt**: ein Programm pausieren und fortsetzen, es stoppen, ein Terminal zurücknehmen, eines teilen, ein Profil anheben und das Ende davon sowie Änderungen am Profil, an den Grenzen, daran, wo Programme arbeiten, und daran, ob Terminals geteilt werden dürfen. Auch ein Programm, das durch eine Grenze pausiert wurde, wird dort festgehalten, mit dem Grund. Was Shellglow von sich aus tut, etwa Terminals von einem Programm zurücknehmen, das nicht mehr verbunden ist, oder ein angehobenes Profil beenden, dessen Zeit um ist, wird unter dem Namen Shellglow festgehalten. Ein Programm kann sich dort nicht als Sie oder als Shellglow ausgeben: Gibt es sich einen solchen Namen, steht er in Anführungszeichen.
 
 Einträge zu dem, was ausgeführt wurde, sagen, welches Profil galt und ob der Befehl im Tab des Programms angezeigt oder die Sitzung in einem von Ihnen geteilten Terminal geöffnet wurde.
 

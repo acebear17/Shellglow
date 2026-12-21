@@ -132,7 +132,7 @@ Choisissez le profil dans **Paramètres**, **Accès IA**, sous **Ce que les prog
 
 - **Assisté** : Vous examinez et approuvez les actions avant que l'IA n'apporte des modifications. Chaque modification que vos règles autorisent fait l'objet d'une question. Un oui donné plus tôt n'est pas réutilisé, ni **Toujours autoriser** ni un oui pour la session. Les deux sont conservés et comptent de nouveau avec un autre profil.
 - **Semi-autonome** : L'IA peut effectuer seule les actions courantes approuvées et demande avant tout ce qui sort de ces permissions. Les commandes que vous avez toujours autorisées, et un oui donné pour la session, sont réutilisés. Une règle réglée sur **Autoriser** compte comme **Demander une fois par session**.
-- **Entièrement autonome** : L'IA peut agir seule dans la limite de vos permissions et des limites de sécurité configurées. Les règles comptent telles qu'elles sont écrites. Les [limites](#ai-limits) disent ce qu'un programme peut faire avant d'être mis en pause.
+- **Entièrement autonome** : L'IA peut agir seule dans le cadre de vos permissions et des limites de sécurité configurées. Les règles comptent telles qu'elles sont écrites. Les [limites](#ai-limits) disent ce qu'un programme peut faire avant d'être mis en pause.
 
 Un exemple : Claude Code a une règle réglée sur **Autoriser** sur web-01, et la **Permission IA maximale** vaut **Autoriser**. Avec **Assisté**, chaque commande fait l'objet d'une question. Avec **Semi-autonome**, la première utilisation d'un outil sur cet hôte fait l'objet d'une question, et les suivantes dans cette session non. Avec **Entièrement autonome**, aucune n'en fait l'objet. Si la **Permission IA maximale** reste sur **Demander à chaque fois**, la règle compte comme **Me demander à chaque fois** avec les trois profils.
 
@@ -159,7 +159,7 @@ Votre organisation peut interdire de relever un profil.
 
 #### Si vous utilisiez déjà l'accès IA
 
-Si vous utilisiez l'accès IA avant qu'il y ait des profils, rien ne change tout seul. Vos règles comptent comme avant : sans profil, sans limites, et les commandes s'exécutent sans être affichées (**Où travaillent les programmes d'IA** est réglé sur **En arrière-plan**). Shellglow le dit tant que vous n'avez pas choisi de profil. Dès que vous choisissez un profil, tout compte comme pour tout le monde : le profil, et les [limites](#ai-limits) à leurs valeurs dans les **Paramètres**. Jusque-là, une limite ne compte que si vous la définissez vous-même. Ce que votre organisation limite compte toujours. Choisir un profil y met fin pour de bon : si vous réinitialisez le profil plus tard, vous obtenez **Assisté**, pas l'état d'avant.
+Si vous utilisiez l'accès IA avant qu'il y ait des profils, rien ne change tout seul. Vos règles comptent comme avant : sans profil, sans limites, et les commandes s'exécutent sans être affichées (**Gestion des sessions d'IA** est réglé sur **En arrière-plan**). Shellglow le dit tant que vous n'avez pas choisi de profil. Dès que vous choisissez un profil, tout compte comme pour tout le monde : le profil, et les [limites](#ai-limits) à leurs valeurs dans les **Paramètres**. Jusque-là, une limite ne compte que si vous la définissez vous-même. Ce que votre organisation limite compte toujours. Choisir un profil y met fin pour de bon : si vous réinitialisez le profil plus tard, vous obtenez **Assisté**, pas l'état d'avant.
 
 Une chose vaut pour tout le monde, même si vous utilisiez déjà l'accès IA : un programme d'IA ne tape dans un terminal que vous avez ouvert qu'après que vous l'avez [partagé](#ai-share).
 
@@ -195,7 +195,7 @@ Après **Reprendre**, la prochaine modification du programme est jugée selon vo
 
 ## Où travaillent les programmes d'IA {#ai-where}
 
-**Où travaillent les programmes d'IA**, dans **Paramètres**, **Accès IA**, décide de ce que vous voyez quand un programme d'IA exécute une commande ou un extrait. Cela ne change pas ce que le programme peut faire : toutes les vérifications sont faites d'abord, où que la commande soit affichée, et les limites comptent de la même façon.
+**Gestion des sessions d'IA**, dans **Paramètres**, **Accès IA**, demande **Où les agents IA doivent-ils travailler ?** Votre choix décide de ce que vous voyez quand un programme d'IA exécute une commande ou un extrait. Cela ne change pas ce que le programme peut faire : toutes les vérifications sont faites d'abord, où que la commande soit affichée, et les limites comptent de la même façon.
 
 - **En arrière-plan** : aucun onglet ne s'ouvre. La commande figure dans [le journal](#ai-record).
 - **Terminal dédié** (par défaut) : ce que la commande affiche apparaît, à mesure que cela arrive, dans un onglet qui porte le nom de l'hôte et du programme, par exemple **web-01 · Claude Code**.
@@ -306,7 +306,7 @@ Pour que les secrets ne soient pas écrits sur le disque, le journal ne contient
 
 #### Ce que vous faites est consigné aussi
 
-Ce que vous faites à propos d'un programme d'IA figure dans le même journal, parmi les entrées **Accès IA activé, désactivé ou arrêté** : mettre un programme en pause et le laisser reprendre, l'arrêter, reprendre un terminal, en partager un, relever un profil et la fin de ce relèvement, et modifier le profil, les limites, l'endroit où travaillent les programmes ou la possibilité de partager des terminaux. Un programme mis en pause par une limite y est consigné aussi, avec la raison.
+Ce que vous faites à propos d'un programme d'IA figure dans le même journal, parmi les entrées **Accès IA activé, désactivé ou arrêté** : mettre un programme en pause et le laisser reprendre, l'arrêter, reprendre un terminal, en partager un, relever un profil et la fin de ce relèvement, et modifier le profil, les limites, l'endroit où travaillent les programmes ou la possibilité de partager des terminaux. Un programme mis en pause par une limite y est consigné aussi, avec la raison. Ce que Shellglow fait de lui-même, par exemple reprendre les terminaux d'un programme qui n'est plus connecté ou mettre fin à un profil relevé dont la durée est écoulée, est consigné sous le nom Shellglow. Un programme ne peut pas s'y faire passer pour vous ni pour Shellglow : s'il se donne un tel nom, celui-ci est consigné entre guillemets.
 
 Les entrées de ce qui a été effectué disent quel profil comptait, et si la commande a été affichée dans l'onglet du programme ou si la session a été ouverte dans un terminal que vous avez partagé.
 

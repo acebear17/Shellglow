@@ -159,7 +159,7 @@ Your organisation can forbid raising.
 
 #### If you used AI access before
 
-If you used AI access before there were profiles, nothing changes by itself. Your rules count as they did: no profile, no limits, and commands run out of sight (**Where AI programs work** is set to **Background**). Shellglow says so until you choose a profile. Once you choose a profile, everything counts as for anyone else: the profile, and the [limits](#ai-limits) at their values in **Settings**. Until then a limit counts only once you set it yourself. What your organisation limits always counts. Choosing a profile ends this for good: if you reset the profile later, you get **Assisted**, not the earlier state.
+If you used AI access before there were profiles, nothing changes by itself. Your rules count as they did: no profile, no limits, and commands run out of sight (**AI session handling** is set to **Background**). Shellglow says so until you choose a profile. Once you choose a profile, everything counts as for anyone else: the profile, and the [limits](#ai-limits) at their values in **Settings**. Until then a limit counts only once you set it yourself. What your organisation limits always counts. Choosing a profile ends this for good: if you reset the profile later, you get **Assisted**, not the earlier state.
 
 One thing is the same for everyone, also if you used AI access before: an AI program types into a terminal you opened only after you [shared](#ai-share) it.
 
@@ -195,7 +195,7 @@ After **Resume**, the program's next change is judged by your rules as they are 
 
 ## Where AI programs work {#ai-where}
 
-**Where AI programs work**, in **Settings**, **AI access**, decides what you see when an AI program runs a command or a snippet. It doesn't change what the program may do: every check is made first, wherever the command is shown, and the limits count the same.
+**AI session handling**, in **Settings**, **AI access**, asks **Where should AI agents work?** Your choice decides what you see when an AI program runs a command or a snippet. It doesn't change what the program may do: every check is made first, wherever the command is shown, and the limits count the same.
 
 - **Background**: no tab opens. The command is in [the record](#ai-record).
 - **Dedicated terminal** (the default): what the command prints appears, as it arrives, in a tab named after the host and the program, such as **web-01 · Claude Code**.
@@ -306,7 +306,7 @@ To keep secrets off the disk, the record never holds text an AI program typed in
 
 #### What you do is recorded too
 
-What you do about an AI program is in the same record, among the entries **AI access turned on, off or stopped**: pausing a program and letting it go on, stopping it, taking a terminal back, sharing one, raising a profile and its end, and changing the profile, the limits, where programs work or whether terminals may be shared. A program paused by a limit is recorded there as well, with the reason.
+What you do about an AI program is in the same record, among the entries **AI access turned on, off or stopped**: pausing a program and letting it go on, stopping it, taking a terminal back, sharing one, raising a profile and its end, and changing the profile, the limits, where programs work or whether terminals may be shared. A program paused by a limit is recorded there as well, with the reason. What Shellglow does by itself, such as taking terminals back from a program that is no longer connected or ending a raised profile whose time is over, is recorded under the name Shellglow. A program can't pass for you or for Shellglow there: one that gives itself such a name is recorded with the name in quotes.
 
 Entries for what went ahead say which profile counted, and whether the command was shown in the program's tab or the session was opened in a terminal you shared.
 

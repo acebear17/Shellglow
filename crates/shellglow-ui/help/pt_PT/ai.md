@@ -159,7 +159,7 @@ A sua organização pode proibir a elevação.
 
 #### Se já usava o acesso de IA
 
-Se já usava o acesso de IA antes de haver perfis, nada muda sozinho. As suas regras contam como contavam: sem perfil, sem limites, e com os comandos a correr fora da vista (**Onde trabalham os programas de IA** fica em **Em segundo plano**). O Shellglow di-lo até escolher um perfil. Assim que escolhe um perfil, tudo conta como para qualquer pessoa: o perfil e os [limites](#ai-limits) com os valores das **Definições**. Até lá, um limite só conta quando o define. O que a sua organização limita conta sempre. Escolher um perfil acaba com isto de vez: se mais tarde repuser o perfil, fica com **Assistido**, não com o estado anterior.
+Se já usava o acesso de IA antes de haver perfis, nada muda sozinho. As suas regras contam como contavam: sem perfil, sem limites, e com os comandos a correr fora da vista (**Gestão das sessões de IA** fica em **Em segundo plano**). O Shellglow di-lo até escolher um perfil. Assim que escolhe um perfil, tudo conta como para qualquer pessoa: o perfil e os [limites](#ai-limits) com os valores das **Definições**. Até lá, um limite só conta quando o define. O que a sua organização limita conta sempre. Escolher um perfil acaba com isto de vez: se mais tarde repuser o perfil, fica com **Assistido**, não com o estado anterior.
 
 Uma coisa vale para todos, mesmo que já usasse o acesso de IA: um programa de IA só escreve num terminal aberto por si depois de o [partilhar](#ai-share).
 
@@ -195,7 +195,7 @@ Depois de **Retomar**, a alteração seguinte do programa é avaliada pelas suas
 
 ## Onde trabalham os programas de IA {#ai-where}
 
-**Onde trabalham os programas de IA**, em **Definições**, **Acesso de IA**, decide o que vê quando um programa de IA executa um comando ou um excerto. Não altera o que o programa pode fazer: todas as verificações são feitas primeiro, seja onde for que o comando é mostrado, e os limites contam da mesma forma.
+**Gestão das sessões de IA**, em **Definições**, **Acesso de IA**, pergunta **Onde devem trabalhar os agentes de IA?** A sua escolha decide o que vê quando um programa de IA executa um comando ou um excerto. Não altera o que o programa pode fazer: todas as verificações são feitas primeiro, seja onde for que o comando é mostrado, e os limites contam da mesma forma.
 
 - **Em segundo plano**: não abre nenhum separador. O comando fica no [registo](#ai-record).
 - **Terminal dedicado** (a predefinição): o que o comando escreve aparece, à medida que chega, num separador com o nome do servidor e do programa, como **web-01 · Claude Code**.
@@ -306,7 +306,7 @@ Para manter os segredos fora do disco, o registo nunca guarda o texto que um pro
 
 #### O que faz também fica registado
 
-O que faz em relação a um programa de IA fica no mesmo registo, entre as entradas **Acesso de IA ligado, desligado ou parado**: pôr um programa em pausa e deixá-lo continuar, pará-lo, recuperar um terminal, partilhar um, elevar um perfil e o fim dessa elevação, e alterar o perfil, os limites, onde os programas trabalham ou se os terminais podem ser partilhados. Um programa posto em pausa por um limite também fica lá registado, com o motivo.
+O que faz em relação a um programa de IA fica no mesmo registo, entre as entradas **Acesso de IA ligado, desligado ou parado**: pôr um programa em pausa e deixá-lo continuar, pará-lo, recuperar um terminal, partilhar um, elevar um perfil e o fim dessa elevação, e alterar o perfil, os limites, onde os programas trabalham ou se os terminais podem ser partilhados. Um programa posto em pausa por um limite também fica lá registado, com o motivo. O que o Shellglow faz por si, como recuperar os terminais de um programa que já não está ligado ou terminar um perfil elevado cujo tempo acabou, fica registado com o nome Shellglow. Um programa não consegue passar por si nem pelo Shellglow no registo: se der a si próprio um nome desses, o nome fica registado entre aspas.
 
 As entradas do que avançou dizem que perfil contou, e se o comando foi mostrado no separador do programa ou se a sessão foi aberta num terminal que partilhou.
 
