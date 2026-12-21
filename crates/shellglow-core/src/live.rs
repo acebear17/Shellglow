@@ -570,6 +570,21 @@ impl Live {
         self.close();
         true
     }
+    /// Close a terminal that is not held by another AI program: looked at and closed in one step, so one shared
+    /// with another program while a close question waited stays open. False: another program holds it.
+    pub fn close_not_others(&self, program: Option<&str>) -> bool {
+        {
+            let h = lock(&self.hands);
+            let other =
+                h.held.as_ref().is_some_and(|x| x.kind != HeldAs::View && x.program.as_deref() != program);
+            if other {
+                return false;
+            }
+            self.closed.send_replace(true);
+        }
+        self.close();
+        true
+    }
     /// Send what an AI program types. Only the program the terminal listens to may; checked and sent in one
     /// step, so nothing arrives after the person took it back. `None`: it isn't that program's.
     pub fn send_as(&self, program: Option<&str>, bytes: Vec<u8>) -> Option<bool> {

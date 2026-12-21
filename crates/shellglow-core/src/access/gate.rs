@@ -1209,7 +1209,7 @@ impl Gate {
     /// Give a program's terminals back if it has been away since `turn`. False: it came and went meanwhile,
     /// so its time starts anew.
     fn hand_back(&self, program: &Option<String>, era: u64, turn: u64) -> bool {
-        {
+        let terminals = {
             let mut here = lock(&self.here);
             // Disconnected or given a new key meanwhile: what it held went back then.
             let Some(h) = here.get_mut(program).filter(|h| h.era == era) else { return true };
@@ -1222,8 +1222,10 @@ impl Gate {
                 return false;
             }
             here.remove(program);
-        }
-        let terminals = self.workspace.let_go(Some(program.as_deref()), None);
+            // Release terminals while holding `here`, so a concurrent reconnect cannot acquire a fresh terminal
+            // that this expired sweep would then take back. `let_go` only locks session hands, never `here`.
+            self.workspace.let_go(Some(program.as_deref()), None)
+        };
         if terminals > 0 {
             let what = format!("the program is not connected any more: {terminals} terminals taken back");
             self.note_control("shellglow", program.as_deref(), None, &what);
@@ -1919,6 +1921,18 @@ impl Gate {
                         None => return Err(call.refuse(Event::Refused, NOT_PLACED)),
                     }
                 }
+                // Recheck the resolved placement (whether just chosen or fixed before the wait) against current
+                // policy, so tightening policy while a question waited cannot run in a disallowed place.
+                let place_disallowed = match place.as_ref() {
+                    Some(Place::Background) => !rules.place_allowed(Handling::Background),
+                    Some(Place::Dedicated) if matches!(plan.act, Act::Run { .. }) => {
+                        !rules.place_allowed(Handling::Dedicated)
+                    }
+                    _ => false,
+                };
+                if place_disallowed {
+                    return Err(call.refuse(Event::Denied, NO_PLACE));
+                }
                 call.record(Event::Approved, how(&profile, &plan.act, place.as_ref()), None)?;
                 approved = person_said_yes || by_earlier_yes;
                 if rules_ask {
@@ -2613,7 +2627,8 @@ impl Gate {
                     // Nobody was asked because it was the program's: closed only while it still is.
                     w.close_own_session(&session, program).await?;
                 } else {
-                    w.close_session(&session).await?;
+                    // Approved while the person owned it: refuse atomically if another program now holds it.
+                    w.close_approved_session(&session, program).await?;
                 }
                 Ok(json!({ "closed": true }))
             }

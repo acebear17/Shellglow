@@ -119,6 +119,15 @@ pub trait Workspace: Send + Sync {
     ) -> BoxFuture<'a, Result<()>> {
         self.close_session(session)
     }
+    /// [`close_session`](Self::close_session) for a person-owned terminal that the person approved closing:
+    /// refuses atomically if another AI program now holds that terminal.
+    fn close_approved_session<'a>(
+        &'a self,
+        session: &'a str,
+        _program: Option<&'a str>,
+    ) -> BoxFuture<'a, Result<()>> {
+        self.close_session(session)
+    }
     /// Sends a file of this computer (already checked: inside a shared folder) to a server. Returns its size.
     fn upload_file<'a>(
         &'a self,

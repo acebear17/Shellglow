@@ -390,6 +390,10 @@ impl Core {
     /// Give up the person's own choice: back to what the organisation recommends, or the default.
     pub fn reset_setting(&self, key: &str) -> Result<()> {
         self.log_days_fit(key, &self.settings.policy().resolve(key, None).value)?;
+        if key == AUTONOMY && self.settings.own(AUTONOMY).is_some() && self.ai_as_before() {
+            // A profile had already been chosen, so resetting it returns to Assisted, never back to legacy mode.
+            self.store.set_setting(AS_BEFORE, &false)?;
+        }
         self.settings.reset(key)?;
         self.setting_changed(key)
     }
@@ -1002,6 +1006,9 @@ impl Core {
     }
     /// What the person said to do for a program on a host, when asked where it should work.
     pub fn ai_places(&self) -> Vec<Remembered> {
+        if let Some(gate) = self.gate.get() {
+            return gate.permissions().places;
+        }
         self.store.setting(PLACES).ok().flatten().unwrap_or_default()
     }
     /// Ask again next time, for this program on this host.
@@ -1239,6 +1246,22 @@ impl Workspace for AiWorkspace {
             Ok(())
         })
     }
+    fn close_approved_session<'a>(
+        &'a self,
+        session: &'a str,
+        program: Option<&'a str>,
+    ) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async move {
+            let c = self.core()?;
+            let s = c.session(session).ok_or_else(|| Error::NotFound("that session".into()))?;
+            if !s.close_not_others(program) {
+                return Err(Error::Denied("another AI program has that terminal".into()));
+            }
+            c.close_session(session);
+            c.tell(super::Event::Closed(session.into()));
+            Ok(())
+        })
+    }
     fn upload_file<'a>(
         &'a self,
         host: &'a str,
@@ -1377,7 +1400,16 @@ impl Workspace for AiWorkspace {
             return Err(Error::Denied(format!("that terminal can't be shared right now: {why}")));
         }
         let held = Held { program: to.id.clone(), name: to.name.clone(), kind: HeldAs::Shared };
-        s.hand_to(held, false).map(|_| ()).map_err(not_handed)
+        s.hand_to(held, false).map(|_| ()).map_err(not_handed)?;
+        // Recheck after handoff so a concurrent turn-off or sharing prohibition cannot leave the terminal stuck.
+        if c.gate.get().is_some_and(|g| {
+            let p = g.permissions();
+            !p.enabled || p.kill_switch || !p.may_share()
+        }) {
+            s.take_back();
+            return Err(Error::Denied("AI access is off".into()));
+        }
+        Ok(())
     }
     fn turn(&self, session: &str) -> u64 {
         self.0.upgrade().and_then(|c| c.session(session)).map_or(0, |s| s.hands().turn)
@@ -1452,6 +1484,16 @@ impl Workspace for AiWorkspace {
             if let Err(e) = s.hand_to(held, false) {
                 c.close_session(&s.id);
                 return Err(not_handed(e));
+            }
+            // Recheck after handoff so turning AI access off concurrently cannot leave a newly opened terminal
+            // stuck in AI ownership.
+            if c.gate.get().is_some_and(|g| {
+                let p = g.permissions();
+                !p.enabled || p.kill_switch
+            }) {
+                s.take_back();
+                c.close_session(&s.id);
+                return Err(Error::Denied("AI access is off".into()));
             }
             if !to.name.is_empty() {
                 s.set_title(&format!("{} \u{b7} {}", s.title(), to.name));
