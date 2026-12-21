@@ -432,10 +432,12 @@ impl Core {
             let now = gate.permissions();
             let (mut fresh, problems) = self.permissions(now.grants.clone());
             note_problems(&gate, problems);
-            fresh.kill_switch = now.kill_switch;
             fresh.enabled_at = now.enabled_at.or(fresh.enabled_at);
             let off = key == ENABLED && !self.settings.bool(ENABLED);
             gate.update(|p| {
+                // As it is this moment, not as it was when the rules were read: a stop that came in between
+                // stays a stop.
+                fresh.kill_switch = p.kill_switch;
                 // Yeses for this session stay; the new rules still decide whether they count. So do profiles
                 // raised for a while, as far as the new rules still allow them. Turned off, both end, as with
                 // the switch itself.
@@ -1377,24 +1379,31 @@ impl Workspace for AiWorkspace {
         let held = Held { program: to.id.clone(), name: to.name.clone(), kind: HeldAs::Shared };
         s.hand_to(held, false).map(|_| ()).map_err(not_handed)
     }
+    fn turn(&self, session: &str) -> u64 {
+        self.0.upgrade().and_then(|c| c.session(session)).map_or(0, |s| s.hands().turn)
+    }
     fn send_input_as<'a>(
         &'a self,
         session: &'a str,
         text: &'a str,
         program: Option<&'a str>,
+        turn: u64,
     ) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
             let s = self.core()?.session(session).ok_or_else(|| Error::NotFound("that session".into()))?;
-            match s.type_as(program, text.as_bytes().to_vec()) {
+            match s.type_as(program, Some(turn), text.as_bytes().to_vec()) {
                 Sent::Yes => Ok(()),
                 Sent::SettingUp => {
                     Err(Error::Busy("that terminal is still being set up; try again in a moment".into()))
                 }
-                // On its way, or ready this very moment: the next try finds it connected, or finds it gone.
-                Sent::NotConnected
-                    if !s.is_closed() && matches!(s.state(), State::Connecting(_) | State::Ready) =>
-                {
+                Sent::Late => Err(Error::Busy(crate::access::gate::LINE_ANEW.into())),
+                // On its way: the next try finds it connected, or finds it gone.
+                Sent::NotConnected if !s.is_closed() && matches!(s.state(), State::Connecting(_)) => {
                     Err(Error::Busy("that terminal is still connecting; try again in a moment".into()))
+                }
+                // Connected, with more on its way to the server than it takes at once.
+                Sent::NotConnected if !s.is_closed() && matches!(s.state(), State::Ready) => {
+                    Err(Error::Busy("that terminal can't take more right now; try again in a moment".into()))
                 }
                 Sent::NotConnected | Sent::Nothing => {
                     Err(Error::Connect("the session is not connected".into()))

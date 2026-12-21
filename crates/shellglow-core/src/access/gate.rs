@@ -260,6 +260,10 @@ struct Line {
     unknown: bool,
     /// The last key was Ctrl-V: the next one goes into the line as it is, even Ctrl-C or Enter.
     quoting: bool,
+    /// The turn at the terminal ([`Workspace::turn`]) this was typed in. In any other it counts for nothing: a
+    /// terminal changes hands only with nothing unsent on its line. None: nothing typed yet, or the terminal is
+    /// about to be handed over for the call that is at it.
+    turn: Option<u64>,
 }
 type Typed = Arc<tokio::sync::Mutex<Line>>;
 
@@ -289,6 +293,9 @@ pub struct Gate {
     active: Mutex<BTreeMap<u64, Active>>,
     pending: Mutex<BTreeMap<u64, ApprovalRequest>>,
     typed: Mutex<HashMap<Id, Typed>>,
+    /// How often a person shared each terminal from its tab ([`Gate::sharing`]): a call that waited its turn
+    /// at one meanwhile is told to come again.
+    shares: Mutex<HashMap<Id, u64>>,
     /// Held while the paused programs or the kept answers are read and saved, so the newest is saved last.
     saving: Mutex<()>,
     guesses: AtomicU32,
@@ -322,8 +329,11 @@ const TAKEN_BACK: &str =
     "that terminal is the person's again; only they can share it again, from its tab in Shellglow";
 const UNSHARED_RECORD: &str = "that couldn't be put on record, so the terminal wasn't shared";
 const UNRAISED_RECORD: &str = "that couldn't be put on record, so the profile wasn't raised";
+/// A terminal picked when asked where a session should open, which isn't the person's to share any more.
+const NOT_THEIRS_NOW: &str = "that terminal can't be shared any more; call open_session again";
 /// A call's turn at a terminal came after the terminal changed hands: what waited is not typed after that.
-const LINE_ANEW: &str = "that terminal changed hands while this waited; send it again if it is still wanted";
+pub(crate) const LINE_ANEW: &str =
+    "that terminal changed hands while this waited; send it again if it is still wanted";
 /// How a question starts when a yes to it also hands the person's own terminal over: what is asked follows.
 pub const SHARES_AND: &str = "share this terminal with the program, and ";
 const NO_SHARING: &str =
@@ -468,6 +478,8 @@ enum Act {
     },
     Open {
         host: Id,
+        /// The name people know the host by, for the record.
+        name: String,
     },
     /// `own`: it was the program's own when the call was planned, so nobody was asked.
     Close {
@@ -619,6 +631,7 @@ impl Gate {
             active: Mutex::default(),
             pending: Mutex::default(),
             typed: Mutex::default(),
+            shares: Mutex::default(),
             saving: Mutex::default(),
             guesses: AtomicU32::new(0),
             programs: Mutex::default(),
@@ -1068,9 +1081,7 @@ impl Gate {
     /// [`GateOptions::handback_after`] to come in for it. An error: it couldn't be put on record, and the caller
     /// takes the terminal back.
     pub fn shared(self: &Arc<Self>, session: &str, to: Option<&str>, named: Option<&str>) -> Result<()> {
-        // A question about this terminal that came in while it was handed over is answered by that too. The
-        // line is not started anew a second time: what the program typed since it has the terminal is on it,
-        // and the next piece is judged together with that.
+        // A question about this terminal that came in while it was handed over is answered by that too.
         self.cancel_where(to, None, Some(session));
         if let Err(e) = self.record_control("person", to, named, "shared a terminal with the program") {
             log::warn!("a terminal was shared, but that couldn't be put on record, so it is taken back: {e}");
@@ -1094,15 +1105,15 @@ impl Gate {
     }
 
     /// A person is about to share a terminal of theirs with a program, from the terminal itself: called before
-    /// it is handed over, so nothing the program sends in between is judged against what it typed there once.
+    /// it is handed over, so what waited about it is over by the time the program types there.
     pub fn sharing(&self, session: &str, to: Option<&str>) {
         // What the program still asked about this terminal is over, with any question about it: the person
         // answered by sharing it themselves, and nothing that waited is typed after that.
         self.cancel_where(to, None, Some(session));
-        // Shared only with nothing unsent on its line: what a program typed there before counts no more. The
-        // line is started anew, not emptied: a call that is at the old one right now keeps that one to itself,
-        // and one that waited for it is told to come again.
-        lock(&self.typed).remove(session);
+        // One that waited its turn at the terminal behind those is told to come again. The line itself is left
+        // alone: it starts anew with the turn the terminal is handed over for, and a program that has the
+        // terminal already keeps what it typed there.
+        *lock(&self.shares).entry(session.to_string()).or_default() += 1;
     }
 
     /// What is known of a program's connections, started when there is nothing yet. Each start has a number
@@ -2049,7 +2060,7 @@ impl Gate {
                 }
             }
             // A terminal it opens is its own, in a tab. Only a person who wants to be asked is offered theirs.
-            Act::Open { host } => {
+            Act::Open { host, .. } => {
                 let ask = p.handling() == Some(Handling::Ask) && p.remembered(program, host).is_none();
                 // One of theirs is offered only where the rules let this program type on this host at all.
                 let scope = plan.requests.first().and_then(|r| r.host.as_ref());
@@ -2129,6 +2140,7 @@ impl Gate {
         lock(&self.typed).retain(|typed, line| {
             Arc::strong_count(line) > 1 || (sessions.iter().any(|s| s.id == *typed) && worth_keeping(line))
         });
+        lock(&self.shares).retain(|shared, _| sessions.iter().any(|s| s.id == *shared));
         let Some(s) = sessions.into_iter().find(|s| s.id == id) else {
             return Err(Error::Denied(UNSHARED.into()));
         };
@@ -2217,21 +2229,23 @@ impl Gate {
                     return Err(Error::Invalid("there is nothing to type".into()));
                 }
                 let host = self.session(tool, &a.session, program).await?;
-                let line = self.typed(&a.session);
-                let mut typed = line.clone().lock_owned().await;
-                // The line was started anew while this waited for its turn: the person shared the terminal
-                // themselves, or it was handed over another way. What waited is not typed after that, and
-                // nothing is judged against a line no later call would see.
-                if !Arc::ptr_eq(&line, &self.typed(&a.session)) {
+                let shared = self.shared_times(&a.session);
+                let mut typed = self.typed(&a.session).lock_owned().await;
+                // The person shared the terminal themselves while this waited for its turn at it: they answered
+                // by that, and what waited is not typed afterwards.
+                if self.shared_times(&a.session) != shared {
                     return Err(Error::Busy(LINE_ANEW.into()));
                 }
                 // Looked at once it is this call's turn at the terminal: who it listens to may have changed
                 // while another call about it was under way.
                 let share = self.typing_into(&a.session, program)?;
-                if share {
-                    // A terminal of the person's that can be shared has nothing unsent on its line. Whatever a
-                    // program typed there before the person had it back is not what the line holds now.
-                    *typed = Line::default();
+                // A line belongs to one turn at the terminal. A terminal changes hands only with nothing unsent
+                // on its line, so what a program typed there in an earlier turn is not what the line holds now;
+                // what it typed in this one is, however the terminal came to it. One that is about to be handed
+                // over for this call starts its turn then.
+                let turn = (!share).then(|| self.workspace.turn(&a.session));
+                if share || typed.turn != turn {
+                    *typed = Line { turn, ..Line::default() };
                 }
                 let mut request = self.session_request(tool, &host, program);
                 // Together with what is already on the line, so a command can't be typed in halves.
@@ -2353,7 +2367,7 @@ impl Gate {
                 let a: HostArgs = read(args)?;
                 let host = self.host(tool, &a.host, program).await?;
                 let text = "open a session".to_string();
-                let act = Act::Open { host: host.id.clone() };
+                let act = Act::Open { host: host.id.clone(), name: name_of(&host) };
                 Ok(Plan::new(self.request(tool, Some(&host), program), act).about(&host, text.clone(), text))
             }
             Tool::CloseSession => {
@@ -2430,6 +2444,10 @@ impl Gate {
 
     fn typed(&self, session: &str) -> Typed {
         lock(&self.typed).entry(session.to_string()).or_default().clone()
+    }
+    /// How often a person shared this terminal from its tab.
+    fn shared_times(&self, session: &str) -> u64 {
+        lock(&self.shares).get(session).copied().unwrap_or(0)
     }
 
     /// How many sessions a typed line is kept for.
@@ -2515,10 +2533,13 @@ impl Gate {
             }
             Act::Send { session, text, shell, mut typed } => {
                 // Followed before it is sent: a call that is stopped while sending is taken to have arrived.
+                // Typed only in the turn its line belongs to. Handed over for this very call, that turn began
+                // with the hand-over.
+                let turn = *typed.turn.get_or_insert_with(|| w.turn(&session));
                 let before = typed.clone();
                 follow(&mut typed, &text, shell);
                 w.used_by(&session, &named());
-                if let Err(e) = w.send_input_as(&session, &text, program).await {
+                if let Err(e) = w.send_input_as(&session, &text, program, turn).await {
                     // Refused: nothing was typed, so the line is what it was.
                     *typed = before;
                     return Err(e);
@@ -2560,16 +2581,19 @@ impl Gate {
                 }
                 Ok(json!({ "running": start }))
             }
-            Act::Open { host } => {
+            Act::Open { host, name } => {
                 let by = self.holder(program);
                 let session = match place {
                     // The person picked one of theirs for it instead.
                     Some(Place::Shared(session)) => {
-                        // Whatever a program typed there once is not what its line holds now.
-                        lock(&self.typed).remove(&session);
+                        // Offered a while ago: handed over only while it is still the person's to share. One
+                        // the program has by now is its already, with the line it typed there.
+                        if !w.shareable(&host).iter().any(|c| c.session == session) {
+                            return Err(Error::Denied(NOT_THEIRS_NOW.into()));
+                        }
                         w.hand_over(&session, &by)?;
                         let said = "shared a terminal with the program";
-                        let on = Some(host.as_str()).filter(|h| !h.is_empty());
+                        let on = Some(name.as_str()).filter(|h| !h.is_empty());
                         if let Err(e) = self.record_control("person", program, on, said) {
                             // Not on record, so not shared.
                             log::warn!("a terminal was shared, but that couldn't be put on record: {e}");

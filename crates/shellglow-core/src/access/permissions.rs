@@ -1127,7 +1127,9 @@ impl PermissionSet {
 
     /// What a tool comes to for this program on this host before anything about a single call is looked at: the
     /// same rules [`PermissionSet::decide`] goes by, without the command or path. A call can still be asked about
-    /// or refused for what it says; it is never allowed where this says it isn't.
+    /// or refused for what it says. Where this says refused, no call is allowed. Where it says a tool is asked
+    /// about, a single call may still go ahead on a yes the person gave before ("Always allow" for that very
+    /// command or path, or a yes for this session): this never says more is allowed than is.
     pub fn outlook(&self, tool: Tool, host: Option<&HostScope>, program: Option<&str>, now: i64) -> Outlook {
         if self.closed_for(program, now).is_some()
             || !self.policy_allows_tool(tool)

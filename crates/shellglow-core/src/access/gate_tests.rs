@@ -33,6 +33,8 @@ struct Fake {
     /// Who each terminal listens to, once a test says terminals are kept track of ([`Fake::track`]). Until then
     /// the fake is a workspace that keeps no track, as before there was any of it.
     hands: Mutex<Option<HashMap<String, Control>>>,
+    /// The turn each terminal is held for: it moves with every change of hands, as a real one's does.
+    turns: Mutex<HashMap<String, u64>>,
     /// Terminals the program opened: their id and host.
     opened: Mutex<Vec<(String, String)>>,
     /// Terminals of the person's that could be shared, by host.
@@ -68,7 +70,15 @@ impl Fake {
         self.hands.lock().unwrap().get_or_insert_with(HashMap::new);
     }
     fn set_control(&self, session: &str, control: Control) {
-        self.hands.lock().unwrap().get_or_insert_with(HashMap::new).insert(session.into(), control);
+        let mut hands = self.hands.lock().unwrap();
+        let all = hands.get_or_insert_with(HashMap::new);
+        if all.get(session) != Some(&control) {
+            self.moved(session);
+        }
+        all.insert(session.into(), control);
+    }
+    fn moved(&self, session: &str) {
+        *self.turns.lock().unwrap().entry(session.into()).or_default() += 1;
     }
     fn host_of(&self, session: &str) -> Option<String> {
         match session {
@@ -290,8 +300,19 @@ impl Workspace for Fake {
             }
         }
     }
+    fn turn(&self, session: &str) -> u64 {
+        self.turns.lock().unwrap().get(session).copied().unwrap_or(0)
+    }
     fn shareable(&self, host: &str) -> Vec<Candidate> {
-        self.offered.lock().unwrap().iter().filter(|(h, _)| h == host).map(|(_, c)| c.clone()).collect()
+        // Only what is the person's to share right now, where track is kept.
+        let free = |c: &Candidate| {
+            matches!(
+                self.control(&c.session),
+                Control::Untracked | Control::Person { barred: false, blocker: None }
+            )
+        };
+        let offered = self.offered.lock().unwrap();
+        offered.iter().filter(|(h, c)| h == host && free(c)).map(|(_, c)| c.clone()).collect()
     }
     fn hand_over(&self, session: &str, to: &Holder) -> Result<()> {
         let mut hands = self.hands.lock().unwrap();
@@ -302,6 +323,10 @@ impl Workspace for Fake {
             }
             Some(Control::Person { blocker: Some(why), .. }) => Err(Error::Denied((*why).into())),
             _ => {
+                // The same program again has it already, in the turn it had it.
+                if !matches!(all.get(session), Some(Control::Program { .. })) {
+                    self.moved(session);
+                }
                 all.insert(session.into(), Control::Program { id: to.id.clone(), own: false });
                 drop(hands);
                 self.note(format!("hand {session} to {:?} ({})", to.id, to.name));
@@ -317,6 +342,7 @@ impl Workspace for Fake {
         session: &'a str,
         text: &'a str,
         program: Option<&'a str>,
+        turn: u64,
     ) -> BoxFuture<'a, Result<()>> {
         if let Some(all) = &*self.hands.lock().unwrap() {
             let theirs =
@@ -325,6 +351,9 @@ impl Workspace for Fake {
                 return Box::pin(async {
                     Err(Error::Denied("that terminal doesn't listen to this program".into()))
                 });
+            }
+            if self.turn(session) != turn {
+                return Box::pin(async { Err(Error::Busy(super::gate::LINE_ANEW.into())) });
             }
         }
         self.send_input(session, text)
@@ -365,6 +394,7 @@ impl Workspace for Fake {
         self.note(format!("take back {session}"));
         if let Some(all) = self.hands.lock().unwrap().as_mut() {
             all.insert(session.into(), Control::Person { barred: true, blocker: None });
+            self.moved(session);
         }
     }
     fn let_go(&self, program: Option<Option<&str>>, host: Option<&str>) -> usize {
@@ -378,6 +408,7 @@ impl Workspace for Fake {
             let there = host.is_none_or(|h| self.host_of(session).as_deref() == Some(h));
             if theirs && there {
                 *control = Control::Person { barred: true, blocker: None };
+                self.moved(session);
                 n += 1;
             }
         }

@@ -37,6 +37,8 @@ pub enum Sent {
     NotConnected,
     /// The terminal doesn't listen to that program.
     NotTheirs,
+    /// It listens to that program, but changed hands since the turn this was judged for.
+    Late,
 }
 
 /// What the owner of a session is told.
@@ -571,20 +573,25 @@ impl Live {
     /// Send what an AI program types. Only the program the terminal listens to may; checked and sent in one
     /// step, so nothing arrives after the person took it back. `None`: it isn't that program's.
     pub fn send_as(&self, program: Option<&str>, bytes: Vec<u8>) -> Option<bool> {
-        match self.type_as(program, bytes) {
+        match self.type_as(program, None, bytes) {
             Sent::Yes => Some(true),
-            Sent::Nothing | Sent::SettingUp | Sent::NotConnected => Some(false),
+            Sent::Nothing | Sent::SettingUp | Sent::NotConnected | Sent::Late => Some(false),
             Sent::NotTheirs => None,
         }
     }
-    /// [`Self::send_as`], saying why nothing was sent: looked at in the same step as the sending.
-    pub fn type_as(&self, program: Option<&str>, bytes: Vec<u8>) -> Sent {
+    /// [`Self::send_as`], saying why nothing was sent: looked at in the same step as the sending. `turn`: the
+    /// turn ([`Hands::turn`]) this was judged for; in any other, nothing is typed. So what was judged against
+    /// the line of one turn never lands on the line of another, however quickly the terminal changed hands.
+    pub fn type_as(&self, program: Option<&str>, turn: Option<u64>, bytes: Vec<u8>) -> Sent {
         if self.read_only.load(Ordering::Relaxed) || bytes.is_empty() {
             return Sent::Nothing;
         }
         let h = lock(&self.hands);
         match &h.held {
             Some(held) if held.kind != HeldAs::View && held.program.as_deref() == program => {
+                if turn.is_some_and(|t| t != h.turn) {
+                    return Sent::Late;
+                }
                 // The host is still typing what it types when it connects: the program's turn comes after.
                 if self.setting_up() {
                     return Sent::SettingUp;
@@ -1188,6 +1195,11 @@ mod tests {
         assert_eq!(l.send_as(Some("codex"), b"id\r".to_vec()), None);
         assert_eq!(l.send_as(None, b"id\r".to_vec()), None);
         assert_eq!(arrived(&mut end), "uptime\r");
+        // What was judged for this turn is typed in it, and in no other: not one before, not one to come.
+        assert_eq!(l.type_as(Some("claude"), Some(1), b"w\r".to_vec()), Sent::Yes);
+        assert_eq!(l.type_as(Some("claude"), Some(0), b"id\r".to_vec()), Sent::Late);
+        assert_eq!(l.type_as(Some("claude"), Some(2), b"id\r".to_vec()), Sent::Late);
+        assert_eq!(arrived(&mut end), "w\r");
         // What the terminal itself answers the server still goes: that is nobody's typing.
         l.feed(b"\x1b[6n");
         assert_eq!(arrived(&mut end), "\x1b[1;1R");
@@ -1199,6 +1211,9 @@ mod tests {
         assert_eq!(count(&seen, &Notice::Hands), 2);
         // A terminal that only shows sends for nobody.
         assert_eq!(l.hand_to(program("claude", HeldAs::Own), true), Ok(3));
+        // It has the terminal again, in a new turn: what was judged for the one before is typed in neither.
+        assert_eq!(l.type_as(Some("claude"), Some(1), b"boot\r".to_vec()), Sent::Late);
+        assert_eq!(arrived(&mut end), "");
         l.read_only.store(true, Ordering::Relaxed);
         assert_eq!(l.send_as(Some("claude"), b"uptime\r".to_vec()), Some(false));
         assert_eq!(arrived(&mut end), "");
@@ -1370,9 +1385,9 @@ mod tests {
         // The program waits its turn, the host's own start is typed, and a person's typing is kept back as ever.
         assert_eq!(l.send_as(Some("claude"), b"early\r".to_vec()), Some(false));
         // Why nothing was sent is said in the same step, so it is never mistaken for a lost connection.
-        assert_eq!(l.type_as(Some("claude"), b"early\r".to_vec()), Sent::SettingUp);
-        assert_eq!(l.type_as(Some("codex"), b"early\r".to_vec()), Sent::NotTheirs);
-        assert_eq!(l.type_as(Some("claude"), Vec::new()), Sent::Nothing);
+        assert_eq!(l.type_as(Some("claude"), None, b"early\r".to_vec()), Sent::SettingUp);
+        assert_eq!(l.type_as(Some("codex"), None, b"early\r".to_vec()), Sent::NotTheirs);
+        assert_eq!(l.type_as(Some("claude"), None, Vec::new()), Sent::Nothing);
         assert!(l.send_setup(b"export A=1\r".to_vec()));
         assert!(!l.send(b"x".to_vec()));
         assert_eq!(arrived(&mut end), "export A=1\r");

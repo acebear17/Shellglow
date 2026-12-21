@@ -31,7 +31,8 @@ enum At {
     Control,
     /// In such a sequence that is too long to be a colour: left out up to its end.
     Skipped,
-    /// In a string (a title, a clipboard request and the like), which is left out whole.
+    /// In a string (a title, a clipboard request and the like), which is left out: up to its end, or to the
+    /// end of the line or [`MOST_STRING`] bytes where it has none, so one that never ends hides no output.
     String,
     /// In such a string, after an escape character that may end it.
     StringEscape,
@@ -50,10 +51,33 @@ pub(crate) struct Plain {
     kept: Vec<u8>,
     /// Whether the last byte let through was a carriage return.
     returned: bool,
+    /// How much of the string being read was left out so far.
+    left_out: usize,
 }
 
 /// The longest colour sequence that is let through.
 const MOST_KEPT: usize = 64;
+/// The longest string that is left out. A title or a clipboard request with no end is over here.
+const MOST_STRING: usize = 1024;
+
+/// Whether a colour sequence also hides the text that follows (SGR 8). The numbers after 38, 48 and 58 name a
+/// colour and are not looked at.
+fn conceals(sgr: &[u8]) -> bool {
+    let mut parts = sgr.split(|b| *b == b';');
+    while let Some(part) = parts.next() {
+        match part {
+            b"8" => return true,
+            b"38" | b"48" | b"58" => match parts.next() {
+                Some(b"5") => drop(parts.next()),
+                Some(b"2") => drop(parts.nth(2)),
+                Some(b"8") => return true,
+                _ => {}
+            },
+            _ => {}
+        }
+    }
+    false
+}
 
 impl Plain {
     pub(crate) fn pass(&mut self, raw: &[u8]) -> Vec<u8> {
@@ -66,16 +90,22 @@ impl Plain {
                         self.kept.clear();
                         self.at = At::Control;
                     }
-                    b']' | b'P' | b'X' | b'^' | b'_' => self.at = At::String,
+                    b']' | b'P' | b'X' | b'^' | b'_' => {
+                        self.left_out = 0;
+                        self.at = At::String;
+                    }
                     _ => self.at = At::Text,
                 },
                 At::Control => match b {
                     0x20..=0x3f if self.kept.len() < MOST_KEPT => self.kept.push(b),
                     0x20..=0x3f => self.at = At::Skipped,
                     b'm' if self.kept.iter().all(|k| k.is_ascii_digit() || matches!(k, b';' | b':')) => {
-                        out.extend_from_slice(b"\x1b[");
-                        out.append(&mut self.kept);
-                        out.push(b'm');
+                        // Colours and weight, never hidden text: such a sequence is left out whole.
+                        if !conceals(&self.kept) {
+                            out.extend_from_slice(b"\x1b[");
+                            out.append(&mut self.kept);
+                            out.push(b'm');
+                        }
                         self.at = At::Text;
                     }
                     0x40..=0x7e => self.at = At::Text,
@@ -96,15 +126,25 @@ impl Plain {
                 At::String => match b {
                     0x07 => self.at = At::Text,
                     0x1b => self.at = At::StringEscape,
-                    _ => {}
-                },
-                At::StringEscape => {
-                    self.at = match b {
-                        b'\\' => At::Text,
-                        0x1b => At::StringEscape,
-                        _ => At::String,
+                    // No such string spans lines: it is over, and the line end is shown.
+                    b'\n' | b'\r' => {
+                        self.at = At::Text;
+                        self.text(b, &mut out);
                     }
-                }
+                    _ => self.leave_out(),
+                },
+                At::StringEscape => match b {
+                    b'\\' => self.at = At::Text,
+                    0x1b => {}
+                    b'\n' | b'\r' => {
+                        self.at = At::Text;
+                        self.text(b, &mut out);
+                    }
+                    _ => {
+                        self.at = At::String;
+                        self.leave_out();
+                    }
+                },
                 At::High => {
                     self.at = At::Text;
                     // Control characters above the plain ones are left out; anything else is a letter.
@@ -116,6 +156,14 @@ impl Plain {
             }
         }
         out
+    }
+
+    /// One more byte of a string is left out. Past the longest that is, what follows is text again.
+    fn leave_out(&mut self) {
+        self.left_out += 1;
+        if self.left_out >= MOST_STRING {
+            self.at = At::Text;
+        }
     }
 
     fn text(&mut self, b: u8, out: &mut Vec<u8>) {
@@ -349,6 +397,30 @@ mod tests {
         // A sequence too long to be a colour is left out whole, and text after it is text again.
         let long = format!("\x1b[{}m", "1;".repeat(80));
         assert_eq!(shown(&[long.as_bytes(), b"ok"]), "ok");
+    }
+
+    #[test]
+    fn a_string_that_never_ends_and_hidden_text_hide_nothing_of_what_a_command_prints() {
+        // A title that is never closed ends with its line: what the command prints after it is shown.
+        assert_eq!(
+            shown(&[b"a\x1b]0;never closed\nsecret one\nsecret two\n"]),
+            "a\r\nsecret one\r\nsecret two\r\n"
+        );
+        assert_eq!(shown(&[b"a\x1bPnever", b" closed\x1b", b"\r\nshown\n"]), "a\r\nshown\r\n");
+        // One without a line end is over after its longest: the rest is text.
+        let mut long = b"a\x1b]0;".to_vec();
+        long.extend(std::iter::repeat_n(b'x', MOST_STRING - 2));
+        long.extend_from_slice(b"shown");
+        assert_eq!(shown(&[&long]), "ashown");
+        // One that ends is left out whole, as ever, and the next starts its count anew.
+        assert_eq!(shown(&[b"a\x1b]0;t\x07b\x1b]0;t\x1b\\c"]), "abc");
+        // Hidden text is not a colour: the sequence is left out, alone or among colours.
+        assert_eq!(shown(&[b"\x1b[8mhidden\x1b[0m\n"]), "hidden\x1b[0m\r\n");
+        assert_eq!(shown(&[b"\x1b[1;8;31mhidden\n"]), "hidden\r\n");
+        // A colour whose number is 8 is a colour.
+        assert_eq!(shown(&[b"\x1b[38;5;8mgrey\n"]), "\x1b[38;5;8mgrey\r\n");
+        assert_eq!(shown(&[b"\x1b[38;2;8;8;8mgrey\n"]), "\x1b[38;2;8;8;8mgrey\r\n");
+        assert_eq!(shown(&[b"\x1b[38;5;8;8mhidden\n"]), "hidden\r\n");
     }
 
     #[test]

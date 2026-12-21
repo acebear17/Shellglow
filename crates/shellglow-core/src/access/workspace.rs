@@ -146,6 +146,11 @@ pub trait Workspace: Send + Sync {
     fn control(&self, _session: &str) -> Control {
         Control::Untracked
     }
+    /// The turn this terminal is held for: it moves with every change of hands, and a terminal changes hands
+    /// only with nothing unsent on its line. Always the same where no track is kept.
+    fn turn(&self, _session: &str) -> u64 {
+        0
+    }
     /// The terminals a person has open on this host that could be shared with a program right now.
     fn shareable(&self, _host: &str) -> Vec<Candidate> {
         Vec::new()
@@ -155,13 +160,14 @@ pub trait Workspace: Send + Sync {
     fn hand_over(&self, _session: &str, _to: &Holder) -> Result<()> {
         Ok(())
     }
-    /// [`send_input`](Self::send_input) for a program: only into a terminal that listens to it. An error means
-    /// that nothing was typed.
+    /// [`send_input`](Self::send_input) for a program: only into a terminal that listens to it, and only in
+    /// the turn ([`turn`](Self::turn)) the text was judged for. An error means that nothing was typed.
     fn send_input_as<'a>(
         &'a self,
         session: &'a str,
         text: &'a str,
         _program: Option<&'a str>,
+        _turn: u64,
     ) -> BoxFuture<'a, Result<()>> {
         self.send_input(session, text)
     }

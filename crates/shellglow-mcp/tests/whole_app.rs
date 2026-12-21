@@ -350,7 +350,7 @@ async fn an_ai_program_works_the_way_the_person_set_it_up_and_gives_way_to_them(
     }
     assert!(record.iter().any(|e| e.event == Audited::Control && e.client == "person"));
     let all = format!("{record:?}");
-    for private in [PASSWORD, key.as_str(), "typed-after", "from-the-person"] {
+    for private in [PASSWORD, key.as_str(), "typed-after", "from-the-person", "from-claude"] {
         assert!(!all.contains(private), "{private} is in the record");
     }
 

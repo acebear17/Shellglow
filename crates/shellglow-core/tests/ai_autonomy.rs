@@ -810,9 +810,13 @@ async fn stop_ends_what_a_program_does_on_a_host_and_the_kill_switch_ends_everyt
     assert!(w.core.ai_pause(Some("claude")).unwrap());
     tokio::time::sleep(Duration::from_millis(150)).await;
     assert!(!job.is_finished());
-    // The kill switch: every call ends, every terminal goes back, a raised profile ends, and it stays off.
+    // A lower profile does: what ran alone under the higher one would be asked about now.
     w.word(AUTONOMY, "assisted");
+    assert!(job.await.unwrap().is_err());
+    // The kill switch: every call ends, every terminal goes back, a raised profile ends, and it stays off.
     w.core.ai_raise(Some("codex"), &w.host, Autonomy::Full, 15).unwrap();
+    let job = w.start_run(&codex, "hang");
+    until("a command runs under the raised profile", || !gate.active().is_empty()).await;
     let theirs = w.call(&codex, "open_session", json!({"host": w.host})).await.unwrap();
     let theirs = w.core.session(&session_of(&theirs)).unwrap();
     assert!(theirs.held().is_some());
@@ -1523,12 +1527,14 @@ async fn a_view_stays_under_a_command_and_closes_once_nothing_has_run_in_it_for_
     let rest = Duration::from_millis(300);
     w.core.ai_views_rest_for(rest);
     let claude = w.program("claude", "Claude");
+    // A command that doesn't end is shown first. One that ends beside it, in the same view, starts the view's
+    // watch: the view stays for as long as the first runs, however long that is.
+    let job = w.start_run(&claude, "hang");
+    until("the command runs", || w.runs.load(Ordering::SeqCst) == 1).await;
     w.run(&claude, "uptime").await.unwrap();
+    assert_eq!(w.views().len(), 1);
     let view = w.views().remove(0);
     assert!(view.closes_when_resting());
-    // A command that doesn't end, in the same view: the view stays for as long as it runs.
-    let job = w.start_run(&claude, "hang");
-    until("the command runs", || w.runs.load(Ordering::SeqCst) == 2).await;
     tokio::time::sleep(rest * 4).await;
     assert!(!view.is_closed(), "a command runs in it");
     assert_eq!(w.views().len(), 1);

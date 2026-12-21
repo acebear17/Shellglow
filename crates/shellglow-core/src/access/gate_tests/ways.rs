@@ -1119,16 +1119,27 @@ async fn a_person_who_is_asked_may_give_one_of_their_terminals_instead_of_a_new_
     assert!(w.gate.permissions().places.is_empty(), "a picked terminal is never remembered");
     assert!(w.has(Event::Approved, "tester: full; in a terminal the person shared"));
     assert!(w.has(Event::Control, "person: shared a terminal with the program"));
-    // One that isn't on offer can't be picked, and one that changed hands meanwhile isn't handed over.
+    // One that isn't on offer can't be picked: not one on another host, not one a program has by now.
+    let other = Candidate { session: "s-web-2".into(), title: "web (2)".into() };
+    w.fake.offered.lock().unwrap().push(("web".into(), other.clone()));
     let call = w.by("codex", "open_session", json!({"host": "web"}));
     let q = w.question().await;
+    assert_eq!(q.place.clone().unwrap().terminals, vec![other]);
     assert!(w.queue.answer_at(q.id, Placed { place: Place::Shared("s-db".into()), remember: false }));
     assert_eq!(why(&call.await.unwrap()), "the person didn't say where it should work");
     let call = w.by("codex", "open_session", json!({"host": "web"}));
     let q = w.question().await;
     assert!(w.queue.answer_at(q.id, Placed { place: Place::Shared("s-web".into()), remember: false }));
-    assert!(call.await.unwrap().is_err());
+    assert_eq!(why(&call.await.unwrap()), "the person didn't say where it should work");
     assert_eq!(w.fake.control("s-web"), held_by("claude"));
+    // And one that changed hands while the question waited isn't handed over.
+    let call = w.by("codex", "open_session", json!({"host": "web"}));
+    let q = w.question().await;
+    w.fake.set_control("s-web-2", held_by("claude"));
+    assert!(w.queue.answer_at(q.id, Placed { place: Place::Shared("s-web-2".into()), remember: false }));
+    assert_eq!(why(&call.await.unwrap()), "that terminal can't be shared any more; call open_session again");
+    assert_eq!(w.fake.control("s-web-2"), held_by("claude"));
+    w.fake.set_control("s-web-2", person());
     // A new one of its own, remembered: no question next time.
     let call = w.by("codex", "open_session", json!({"host": "web"}));
     let q = w.question().await;
@@ -1889,4 +1900,86 @@ async fn a_terminal_handed_over_without_a_line_on_record_goes_straight_back() {
     let said = w.said(Event::Control);
     let shared = |c: &String| c.contains("shared a terminal") || c.contains("shared this terminal");
     assert!(!said.iter().any(shared), "nothing says a terminal was shared: {said:?}");
+}
+
+/// A world where a person is asked where a session should open, with one terminal of theirs on offer, and the
+/// two calls of a program that wait: half a line to type into that terminal, and a session to open.
+async fn half_a_line_and_a_session(
+    w: &World,
+) -> (ApprovalRequest, ApprovalRequest, [tokio::task::JoinHandle<Result<Value>>; 2]) {
+    w.fake.track();
+    w.gate.update(|p| {
+        p.sharing = true;
+        p.handling = Handling::Ask;
+    });
+    let theirs = Candidate { session: "s-web".into(), title: "web".into() };
+    w.fake.offered.lock().unwrap().push(("web".into(), theirs));
+    let half = w.by("claude", "send_input", json!({"session": "s-web", "text": "echo "}));
+    let share = w.question().await;
+    let open = w.by("claude", "open_session", json!({"host": "web"}));
+    w.until(|w| w.gate.pending().len() == 2).await;
+    let place = w.gate.pending().into_iter().find(|q| q.id != share.id).unwrap();
+    assert_eq!(place.place.as_ref().map(|p| p.terminals.len()), Some(1));
+    (share, place, [half, open])
+}
+
+#[tokio::test]
+async fn a_terminal_the_program_has_by_the_time_it_is_picked_keeps_the_line_typed_there() {
+    let w = under(Some(Autonomy::Assisted), Mode::Allow);
+    let (share, place, [half, open]) = half_a_line_and_a_session(&w).await;
+    // Yes to the typing: the terminal is the program's, with half a line on it.
+    assert!(w.queue.answer(share.id, true));
+    assert!(half.await.unwrap().is_ok());
+    assert_eq!(w.fake.control("s-web"), held_by("claude"));
+    // Then the same terminal is picked for the session. It isn't the person's to share any more, and nothing
+    // of what the program typed there is forgotten: the rest of the line is judged together with its start.
+    assert!(w.queue.answer_at(place.id, Placed { place: Place::Shared("s-web".into()), remember: false }));
+    assert_eq!(why(&open.await.unwrap()), "that terminal can't be shared any more; call open_session again");
+    assert!(!w.has(Event::Control, "person: shared a terminal with the program"));
+    let call = w.by("claude", "send_input", typing("s-web"));
+    let q = w.question().await;
+    assert!(q.what.contains("the line is: echo uptime"), "{}", q.what);
+    assert!(w.queue.answer(q.id, false));
+    assert!(call.await.unwrap().is_err());
+}
+
+#[tokio::test]
+async fn a_yes_to_typing_that_comes_after_its_terminal_was_picked_is_on_the_line_all_the_same() {
+    let w = under(Some(Autonomy::Assisted), Mode::Allow);
+    let (share, place, [half, open]) = half_a_line_and_a_session(&w).await;
+    // The terminal is picked first: it is the program's from there on.
+    assert!(w.queue.answer_at(place.id, Placed { place: Place::Shared("s-web".into()), remember: false }));
+    assert_eq!(open.await.unwrap().unwrap()["session"], "s-web");
+    assert!(w.has(Event::Control, "person: shared a terminal with the program"));
+    // The yes to the typing comes after. What is typed then is what the next piece is judged with.
+    assert!(w.queue.answer(share.id, true));
+    assert!(half.await.unwrap().is_ok());
+    let call = w.by("claude", "send_input", typing("s-web"));
+    let q = w.question().await;
+    assert!(q.what.contains("the line is: echo uptime"), "{}", q.what);
+    assert!(w.queue.answer(q.id, false));
+    assert!(call.await.unwrap().is_err());
+}
+
+#[tokio::test]
+async fn what_was_asked_about_in_one_turn_at_a_terminal_is_not_typed_in_another() {
+    let w = under(Some(Autonomy::Assisted), Mode::Allow);
+    w.gate.update(|p| p.sharing = true);
+    w.fake.set_control("s-web", held_by("claude"));
+    let call = w.by("claude", "send_input", typing("s-web"));
+    let q = w.question().await;
+    // While the question waits the terminal goes back to the person and to the program again, and the gate
+    // hears of neither. The yes was to typing in the turn before: nothing is typed in this one.
+    w.fake.set_control("s-web", taken_back());
+    w.fake.set_control("s-web", held_by("claude"));
+    assert!(w.queue.answer(q.id, true));
+    match call.await.unwrap() {
+        Err(Error::Busy(why)) => assert!(why.contains("changed hands"), "{why}"),
+        other => panic!("typed in a turn it wasn't judged for: {other:?}"),
+    }
+    assert_eq!(w.fake.count("send "), 0);
+    // Sent again, it is judged in the turn it is typed in, on a line that starts there.
+    let (q, r) = w.asked_and_yes("send_input", typing("s-web")).await;
+    assert!(!q.what.contains("the line is"), "{}", q.what);
+    assert!(r.is_ok());
 }
