@@ -554,6 +554,21 @@ impl Live {
         (self.tell)(&self.id, Notice::Hands);
         was
     }
+    /// Undo a handoff only if this exact turn is still the active holder, so a concurrent replacement share
+    /// is never revoked by an earlier rollback.
+    pub fn take_back_turn(&self, turn: u64) -> Option<Held> {
+        let was = {
+            let mut h = lock(&self.hands);
+            if h.turn != turn || h.held.as_ref().is_none_or(|x| x.kind == HeldAs::View) {
+                return None;
+            }
+            h.taken = true;
+            h.turn += 1;
+            h.held.take()
+        };
+        (self.tell)(&self.id, Notice::Hands);
+        was
+    }
     /// Close the terminal for the program that holds it: looked at and closed in one step, so one the person
     /// took back a moment before is not closed for them. False: it isn't that program's, and it stays open.
     pub fn close_as(&self, program: Option<&str>) -> bool {

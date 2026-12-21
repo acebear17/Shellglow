@@ -1400,13 +1400,14 @@ impl Workspace for AiWorkspace {
             return Err(Error::Denied(format!("that terminal can't be shared right now: {why}")));
         }
         let held = Held { program: to.id.clone(), name: to.name.clone(), kind: HeldAs::Shared };
-        s.hand_to(held, false).map(|_| ()).map_err(not_handed)?;
-        // Recheck after handoff so a concurrent turn-off or sharing prohibition cannot leave the terminal stuck.
+        let turn = s.hand_to(held, false).map_err(not_handed)?;
+        // Recheck after handoff so a concurrent turn-off or sharing prohibition cannot leave the terminal stuck,
+        // releasing only the turn established by this handoff.
         if c.gate.get().is_some_and(|g| {
             let p = g.permissions();
             !p.enabled || p.kill_switch || !p.may_share()
         }) {
-            s.take_back();
+            s.take_back_turn(turn);
             return Err(Error::Denied("AI access is off".into()));
         }
         Ok(())

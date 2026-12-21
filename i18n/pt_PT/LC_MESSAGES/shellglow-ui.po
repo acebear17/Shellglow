@@ -12778,7 +12778,7 @@ msgctxt "AiWords"
 msgid "{} is using this terminal. What you typed wasn't sent."
 msgstr "{} está a usar este terminal. O que escreveu não foi enviado."
 
-msgctxt "Words"
+msgctxt "AiWords"
 msgid "This terminal is yours again. Nothing was stopped: what runs in it goes on."
 msgstr "Este terminal volta a ser seu. Nada foi parado: o que corre nele continua."
 
@@ -12790,11 +12790,11 @@ msgctxt "AiWords"
 msgid "{} goes on."
 msgstr "{} continua."
 
-msgctxt "Words"
+msgctxt "AiWords"
 msgid "{} is stopped on this host and paused. Calls cancelled: {}. What already runs on the server may go on there."
 msgstr "{} foi parado neste servidor e está em pausa. Pedidos cancelados: {}. O que já corre no servidor pode continuar lá."
 
-msgctxt "Words"
+msgctxt "AiWords"
 msgid "{} is stopped everywhere and paused. Calls cancelled: {}. What already runs on a server may go on there."
 msgstr "{} foi parado em todo o lado e está em pausa. Pedidos cancelados: {}. O que já corre num servidor pode continuar lá."
 
@@ -12810,7 +12810,7 @@ msgctxt "AiWords"
 msgid "No profile chosen, so your rules count as they are"
 msgstr "Nenhum perfil escolhido, por isso as suas regras contam tal como estão"
 
-msgctxt "Words"
+msgctxt "AiWords"
 msgid "It reads what is on the screen and what scrolled by, as far as your rules allow."
 msgstr "Lê o que está no ecrã e o que já passou, até onde as suas regras permitem."
 
@@ -12842,7 +12842,7 @@ msgctxt "AiWords"
 msgid "This terminal is closed."
 msgstr "Este terminal está fechado."
 
-msgctxt "Words"
+msgctxt "AiWords"
 msgid "Sharing terminals with AI programs is turned off. Settings › AI access has the switch."
 msgstr "A partilha de terminais com programas de IA está desligada. O interruptor está em Definições › Acesso de IA."
 
@@ -12854,7 +12854,7 @@ msgctxt "AiWords"
 msgid "Its host isn't saved any more."
 msgstr "O servidor dele já não está guardado."
 
-msgctxt "Words"
+msgctxt "AiWords"
 msgid "Your rules don't let this program type on this host. The AI access page has the rules."
 msgstr "As suas regras não deixam este programa escrever neste servidor. As regras estão na página Acesso de IA."
 
@@ -12874,7 +12874,7 @@ msgctxt "AiWords"
 msgid "A full-screen program is open in this terminal."
 msgstr "Está aberto um programa de ecrã inteiro neste terminal."
 
-msgctxt "Words"
+msgctxt "AiWords"
 msgid "Something typed on its line hasn't been sent. Press Enter or Ctrl+C there first."
 msgstr "Há algo escrito na linha dele que não foi enviado. Prima primeiro Enter ou Ctrl+C nesse terminal."
 
@@ -13362,7 +13362,7 @@ msgctxt "Pane"
 msgid "A view, not a shell: it shows what the program runs. Nothing can be typed here."
 msgstr "Uma vista, não uma shell: mostra o que o programa executa. Aqui não se pode escrever nada."
 
-
 msgctxt "AiWords"
 msgid "This computer"
 msgstr "Este computador"
+
