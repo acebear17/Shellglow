@@ -213,7 +213,7 @@ The tab that shows an AI program's commands is a view. It shows; it isn't a shel
 
 - Nothing can be typed in it, and it has no prompt.
 - Each command runs once, by itself, and the AI program gets the same answer as when nothing is shown: the output, the error output and the exit code. Nothing carries over from one command to the next.
-- It shows the text and colours the server sent. Shellglow's own lines, which say what program runs what and how it ended, are dimmer and set apart. A command can print text that looks like them: what really ran, and how it ended, is in [the record](#ai-record).
+- It shows the text and colours the server sent. A title or the like that a command starts and never ends stops at the end of its line, and text marked as hidden is shown, so neither hides what the command prints. Shellglow's own lines, which say what program runs what and how it ended, are dimmer and set apart. A command can print text that looks like them: what really ran, and how it ended, is in [the record](#ai-record).
 - What you see is what the server sent. In the AI program's copy, anything that looks like a secret is replaced, as always.
 - It can't be shared or taken over. An AI program doesn't find it among the open sessions.
 - A command that should be shown and can't be isn't run.
@@ -224,7 +224,7 @@ With **Use the same AI terminal again** on, a program keeps one view for each ho
 
 When an AI program opens a session, it gets a real terminal in a tab of its own, whatever is chosen above. It types there, and you can watch it and [take it over](#ai-step-in). A program can have eight at most. With **Use the same AI terminal again** on, it gets the one it already has on that host. If session logs are on, such a terminal is recorded like any other: see [Session logs](#logs).
 
-Under **Ask me**, the question about a new session also offers the terminals you have open on that host that can be [shared](#ai-share). Each is offered as **Share my terminal “…” with it**: choosing one shares it, and only the program types there until you take over. A terminal chosen this way is never kept as an answer.
+Under **Ask me**, the question about a new session also offers the terminals you have open on that host that can be [shared](#ai-share). Each is offered as **Share my terminal “…” with it**: choosing one shares it. The program reads what that terminal shows, and only it types there until you take over. Two terminals that go by the same name also say which tab they are in. A terminal chosen this way is never kept as an answer.
 
 A new tab for an AI program opens beside yours and the keyboard stays where it is, unless **Switch to a new AI terminal when it opens** is on.
 
@@ -242,7 +242,7 @@ An AI program types only into a terminal it holds: one it opened, or one you sha
 
 To let an AI program type into a terminal you opened, choose **Share with AI agent…** in the tab's menu, and confirm. Shellglow asks each time. What the program had still asked to type there is dropped: it sends it again.
 
-A program can also ask. When it wants to type into a terminal of yours, the question says that a yes shares the terminal with it, and shows what it wants to type. This is asked whatever your rules allow, and **Always allow** isn't offered.
+A program can also ask. When it wants to type into a terminal of yours, the question says that a yes shares the terminal with it, and shows what it wants to type. Its yes is **Share and type**. This is asked whatever your rules allow, and **Always allow** isn't offered.
 
 Sharing gives the program that one terminal. What it types there is still checked against your rules, line by line, and your rules must let that program type on that host.
 

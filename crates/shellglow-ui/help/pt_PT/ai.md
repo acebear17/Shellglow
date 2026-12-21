@@ -138,7 +138,7 @@ Um exemplo: o Claude Code tem uma regra definida como **Permitir** em web-01, e 
 
 Antes de **Totalmente autónomo** ser escolhido, o Shellglow pergunta e mostra o que passaria a avançar sem perguntar, o que continuaria a ser perguntado, o que continua recusado, e os limites. Onde uma regra sua é para um só servidor, grupo ou programa, diz o que o perfil dá aí. O primeiro perfil que escolher é perguntado da mesma forma, seja qual for.
 
-A mesma página resume, em **Permissões**, o que cada programa de IA pode fazer em cada servidor. Enquanto o acesso de IA está desativado, esse resumo e a pergunta acima continuam a dizer o que as suas regras dão, e dizem primeiro que está desativado. Onde **Servidores a que a IA pode chegar** ou **Programas de IA permitidos** nomeia só alguns, dizem que as linhas contam apenas para esses.
+A mesma página resume, em **Permissões**, o que cada programa de IA pode fazer em cada servidor. Enquanto o acesso de IA está desligado, esse resumo e a pergunta acima continuam a dizer o que as suas regras dão, e dizem primeiro que está desligado. Onde **Servidores a que a IA pode chegar** ou **Programas de IA permitidos** nomeia só alguns, dizem que as linhas contam apenas para esses.
 
 #### O perfil que conta
 
@@ -156,7 +156,7 @@ Um terminal que um programa de IA tem mostra, em baixo, que perfil conta aí. A 
 
 - Continua a não dar nada que as suas regras não deem, e nunca passa acima do perfil mais alto da sua organização. Onde as suas regras não dão ao programa nada para alterar nesse servidor, não há nada para elevar, e o Shellglow diz isso.
 - Elevar de novo para o mesmo programa e o mesmo servidor substitui a elevação anterior.
-- Termina sozinha quando o tempo acaba. Termina também quando prime **Terminar já**, quando o Shellglow é bloqueado, com **Parar tudo já**, quando o acesso de IA é desligado ou ligado, quando o programa é desligado ou ligado de novo com uma chave nova, quando as suas regras deixam de dar ao programa algo para alterar nesse servidor, quando o servidor é eliminado, e quando o Shellglow sai.
+- Termina sozinha quando o tempo acaba. Termina também quando prime **Terminar já**, quando o Shellglow é bloqueado, com **Parar tudo já**, quando o acesso de IA é desligado ou ligado, quando o programa é desligado ou ligado de novo com uma chave nova, quando as suas regras deixam de dar ao programa algo para alterar nesse servidor, quando o servidor é eliminado, e quando o Shellglow é fechado.
 - **Terminar já** interrompe também os pedidos que só avançaram por causa dela.
 
 A sua organização pode proibir a elevação.
@@ -165,7 +165,7 @@ A sua organização pode proibir a elevação.
 
 Se já usava o acesso de IA antes de haver perfis, nada muda sozinho. As suas regras contam como contavam: sem perfil, sem limites, e com os comandos a correr fora da vista (**Gestão das sessões de IA** fica em **Em segundo plano**). O Shellglow di-lo até escolher um perfil. Assim que escolhe um perfil, tudo conta como para qualquer pessoa: o perfil e os [limites](#ai-limits) com os valores das **Definições**. Até lá, um limite só conta quando o define. O que a sua organização limita conta sempre. Escolher um perfil acaba com isto de vez, por isso o Shellglow pergunta antes da primeira escolha: pode mudar de perfil mais tarde, mas não voltar a ficar sem nenhum.
 
-Uma coisa vale para todos, mesmo que já usasse o acesso de IA: um programa de IA só escreve num terminal aberto por si depois de o [partilhar](#ai-share).
+Uma coisa vale para todos, mesmo que já usasse o acesso de IA: um programa de IA só escreve num terminal que abriu depois de o [partilhar](#ai-share).
 
 Se começar a usar o acesso de IA agora, começa com **Assistido**, os limites nos valores predefinidos e os comandos mostrados num separador.
 
@@ -213,7 +213,7 @@ O separador que mostra os comandos de um programa de IA é uma vista. Mostra; n�
 
 - Não se pode escrever nela, e não tem linha de comandos.
 - Cada comando corre uma vez, sozinho, e o programa de IA recebe a mesma resposta que receberia sem nada ser mostrado: a saída, a saída de erros e o código de saída. Nada passa de um comando para o seguinte.
-- Mostra o texto e as cores que o servidor enviou. As linhas do próprio Shellglow, que dizem que programa executa o quê e como terminou, são mais esbatidas e ficam separadas. Um comando pode escrever texto parecido com elas: o que realmente correu, e como terminou, está no [registo](#ai-record).
+- Mostra o texto e as cores que o servidor enviou. Um título ou algo semelhante que um comando começa e nunca termina acaba no fim da sua linha, e o texto marcado como oculto é mostrado: nenhum dos dois esconde o que o comando escreve. As linhas do próprio Shellglow, que dizem que programa executa o quê e como terminou, são mais esbatidas e ficam separadas. Um comando pode escrever texto parecido com elas: o que realmente correu, e como terminou, está no [registo](#ai-record).
 - O que vê é o que o servidor enviou. Na cópia do programa de IA, tudo o que pareça um segredo é substituído, como sempre.
 - Não pode ser partilhada nem assumida. Um programa de IA não a encontra entre as sessões abertas.
 - Um comando que devia ser mostrado e não pode ser não é executado.
@@ -224,7 +224,7 @@ Com **Voltar a usar o mesmo terminal de IA** ligado, um programa mantém uma vis
 
 Quando um programa de IA abre uma sessão, recebe um terminal verdadeiro num separador próprio, seja qual for a escolha acima. O programa escreve lá; do seu lado, pode acompanhá-lo e [assumir o controlo](#ai-step-in). Um programa pode ter oito no máximo. Com **Voltar a usar o mesmo terminal de IA** ligado, recebe o que já tem nesse servidor. Se os registos de sessão estiverem ligados, esse terminal é gravado como qualquer outro: consulte [Registos de sessão](#logs).
 
-Com **Perguntar-me**, a pergunta sobre uma sessão nova oferece também os terminais que tem abertos nesse servidor e que podem ser [partilhados](#ai-share). Cada um é oferecido como **Partilhar o meu terminal “…” com ele**: escolher um partilha-o, e só o programa escreve nele até assumir o controlo. Um terminal escolhido assim nunca fica guardado como resposta.
+Com **Perguntar-me**, a pergunta sobre uma sessão nova oferece também os terminais que tem abertos nesse servidor e que podem ser [partilhados](#ai-share). Cada um é oferecido como **Partilhar o meu terminal “…” com ele**: escolher um partilha-o. O programa lê o que esse terminal mostra, e só ele escreve lá; para voltar a escrever, assuma o controlo. Dois terminais com o mesmo nome dizem também em que separador estão. Um terminal escolhido assim nunca fica guardado como resposta.
 
 Um separador novo de um programa de IA abre ao lado dos seus e o teclado fica onde está, a menos que **Mudar para um novo terminal de IA quando abre** esteja ligado.
 
@@ -240,9 +240,9 @@ Um programa de IA só escreve num terminal que tem: um que ele próprio abriu, o
 
 #### Partilhar um terminal
 
-Para deixar um programa de IA escrever num terminal aberto por si, escolha **Partilhar com agente de IA…** no menu do separador, e confirme. O Shellglow pergunta de cada vez. O que o programa ainda tinha pedido para escrever aí é descartado: ele envia de novo.
+Para deixar um programa de IA escrever num terminal que abriu, escolha **Partilhar com agente de IA…** no menu do separador, e confirme. O Shellglow pergunta de cada vez. O que o programa ainda tinha pedido para escrever aí é descartado: ele envia de novo.
 
-Um programa também pode pedir. Quando quer escrever num terminal seu, a pergunta diz que um sim partilha o terminal com ele, e mostra o que quer escrever. Isto é perguntado seja o que for que as suas regras permitam, e **Permitir sempre** não é oferecido.
+Um programa também pode pedir. Quando quer escrever num terminal seu, a pergunta diz que um sim partilha o terminal com ele, e mostra o que quer escrever. O sim dela é **Partilhar e escrever**. Isto é perguntado seja o que for que as suas regras permitam, e **Permitir sempre** não é oferecido.
 
 A partilha dá ao programa esse terminal e mais nenhum. O que lá escreve continua a ser verificado pelas suas regras, linha a linha, e as suas regras têm de deixar esse programa escrever nesse servidor.
 
@@ -289,7 +289,7 @@ Onde os encontrar:
 - **Permitir-me partilhar os meus terminais com programas de IA** é desligado: os terminais partilhados voltam a ser seus. Um terminal que um programa abriu continua a ser dele.
 - **Um programa é desligado, ou ligado de novo com uma chave nova**: os pedidos dele param e os terminais que tinha voltam a ser seus de imediato.
 - **Um programa deixa de estar ligado durante um minuto**: os terminais que tinha voltam a ser seus. Um programa que apenas reinicia a ligação nesse tempo mantém-nos. Um terminal que partilhou com um programa que não está a correr volta da mesma forma.
-- **O Shellglow sai**: quando volta a abrir, todos os terminais são seus. Uma pausa mantém-se, e também uma resposta guardada sobre onde os comandos são mostrados. Os perfis elevados não.
+- **O Shellglow é fechado**: quando volta a abrir, todos os terminais são seus. Uma pausa mantém-se, e também uma resposta guardada sobre onde os comandos são mostrados. Os perfis elevados não.
 
 Bloquear o Shellglow recusa todos os pedidos de IA, interrompe os que estão a correr e termina os perfis elevados. Um terminal que um programa tem continua com ele: nada é escrito nele enquanto o Shellglow está bloqueado, e o programa volta a tê-lo depois de desbloquear, a menos que assuma o controlo.
 

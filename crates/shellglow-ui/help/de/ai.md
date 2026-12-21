@@ -213,7 +213,7 @@ Der Tab, der die Befehle eines KI-Programms zeigt, ist eine Ansicht. Sie zeigt a
 
 - Man kann nichts hineintippen, und sie hat keine Eingabeaufforderung.
 - Jeder Befehl läuft einmal und für sich, und das KI-Programm erhält dieselbe Antwort, wie wenn nichts angezeigt würde: die Ausgabe, die Fehlerausgabe und den Exit-Code. Nichts wird von einem Befehl zum nächsten mitgenommen.
-- Sie zeigt den Text und die Farben, die der Server gesendet hat. Die eigenen Zeilen von Shellglow, die sagen, welches Programm was ausführt und wie es endete, sind blasser und abgesetzt. Ein Befehl kann Text ausgeben, der wie sie aussieht: Was wirklich lief und wie es endete, steht im [Protokoll](#ai-record).
+- Sie zeigt den Text und die Farben, die der Server gesendet hat. Ein Titel oder Ähnliches, das ein Befehl beginnt und nie beendet, endet am Zeilenende, und als verborgen markierter Text wird gezeigt: Beides verbirgt nichts von dem, was der Befehl ausgibt. Die eigenen Zeilen von Shellglow, die sagen, welches Programm was ausführt und wie es endete, sind blasser und abgesetzt. Ein Befehl kann Text ausgeben, der wie sie aussieht: Was wirklich lief und wie es endete, steht im [Protokoll](#ai-record).
 - Sie sehen, was der Server gesendet hat. In der Kopie für das KI-Programm wird wie immer alles ersetzt, was wie ein Geheimnis aussieht.
 - Sie lässt sich nicht teilen oder übernehmen. Ein KI-Programm findet sie nicht unter den offenen Sitzungen.
 - Ein Befehl, der angezeigt werden soll und nicht angezeigt werden kann, wird nicht ausgeführt.
@@ -224,7 +224,7 @@ Ist **Dasselbe KI-Terminal wiederverwenden** eingeschaltet, behält ein Programm
 
 Öffnet ein KI-Programm eine Sitzung, erhält es ein echtes Terminal in einem eigenen Tab, unabhängig von der Auswahl oben. Es tippt dort, und Sie können ihm zusehen und es [übernehmen](#ai-step-in). Ein Programm kann höchstens acht haben. Ist **Dasselbe KI-Terminal wiederverwenden** eingeschaltet, erhält es das, das es auf diesem Host bereits hat. Sind Sitzungsprotokolle eingeschaltet, wird ein solches Terminal wie jedes andere aufgezeichnet: siehe [Sitzungsprotokolle](#logs).
 
-Unter **Mich fragen** bietet die Frage zu einer neuen Sitzung auch die Terminals an, die Sie auf diesem Host geöffnet haben und die sich [teilen](#ai-share) lassen. Jedes wird als **Mein Terminal „…“ mit ihm teilen** angeboten: Wer eines wählt, teilt es, und dort tippt nur das Programm, bis Sie übernehmen. Ein so gewähltes Terminal wird nie als Antwort behalten.
+Unter **Mich fragen** bietet die Frage zu einer neuen Sitzung auch die Terminals an, die Sie auf diesem Host geöffnet haben und die sich [teilen](#ai-share) lassen. Jedes wird als **Mein Terminal „…“ mit ihm teilen** angeboten: Wer eines wählt, teilt es. Das Programm liest, was dieses Terminal zeigt, und dort tippt nur das Programm, bis Sie übernehmen. Zwei Terminals mit demselben Namen sagen auch, in welchem Tab sie sind. Ein so gewähltes Terminal wird nie als Antwort behalten.
 
 Ein neuer Tab für ein KI-Programm öffnet sich neben Ihren, und die Tastatur bleibt, wo sie ist, es sei denn, **Zu einem neuen KI-Terminal wechseln, wenn es sich öffnet** ist eingeschaltet.
 
@@ -242,7 +242,7 @@ Ein KI-Programm tippt nur in ein Terminal, das es hat: eines, das es selbst geö
 
 Damit ein KI-Programm in ein Terminal tippen kann, das Sie geöffnet haben, wählen Sie im Menü des Tabs **Mit KI-Agent teilen…** und bestätigen Sie. Shellglow fragt jedes Mal. Was das Programm dort noch tippen wollte, entfällt: Es sendet es erneut.
 
-Ein Programm kann auch darum bitten. Möchte es in eines Ihrer Terminals tippen, sagt die Frage, dass ein Ja das Terminal mit ihm teilt, und zeigt, was es tippen möchte. Das wird erfragt, was auch immer Ihre Regeln erlauben, und **Immer erlauben** wird nicht angeboten.
+Ein Programm kann auch darum bitten. Möchte es in eines Ihrer Terminals tippen, sagt die Frage, dass ein Ja das Terminal mit ihm teilt, und zeigt, was es tippen möchte. Ihr Ja heißt **Teilen und tippen**. Das wird erfragt, was auch immer Ihre Regeln erlauben, und **Immer erlauben** wird nicht angeboten.
 
 Das Teilen gibt dem Programm dieses eine Terminal. Was es dort tippt, wird weiterhin Zeile für Zeile anhand Ihrer Regeln geprüft, und Ihre Regeln müssen diesem Programm das Tippen auf diesem Host erlauben.
 

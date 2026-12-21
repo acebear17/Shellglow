@@ -156,7 +156,7 @@ Un terminal tenu par un programme d'IA indique, en bas, quel profil y compte. La
 
 - Cela ne donne toujours rien que vos règles ne donnent pas, et ne dépasse jamais le profil le plus élevé de votre organisation. Là où vos règles ne laissent rien à modifier au programme sur cet hôte, il n'y a rien à relever, et Shellglow le dit.
 - Relever de nouveau pour le même programme et le même hôte remplace le relèvement précédent.
-- Il prend fin de lui-même quand la durée est écoulée. Il prend fin aussi quand vous appuyez sur **Terminer maintenant**, quand Shellglow est verrouillé, avec **Tout arrêter maintenant**, quand l'accès IA est désactivé ou activé, quand le programme est déconnecté ou reconnecté avec une nouvelle clé, quand vos règles ne laissent plus rien à modifier au programme sur cet hôte, quand l'hôte est supprimé, et quand Shellglow quitte.
+- Il prend fin de lui-même quand la durée est écoulée. Il prend fin aussi quand vous appuyez sur **Terminer maintenant**, quand Shellglow est verrouillé, avec **Tout arrêter maintenant**, quand l'accès IA est désactivé ou activé, quand le programme est déconnecté ou reconnecté avec une nouvelle clé, quand vos règles ne laissent plus rien à modifier au programme sur cet hôte, quand l'hôte est supprimé, et quand Shellglow est fermé.
 - **Terminer maintenant** arrête aussi les appels qui n'ont été effectués que grâce à lui.
 
 Votre organisation peut interdire de relever un profil.
@@ -213,7 +213,7 @@ L'onglet qui affiche les commandes d'un programme d'IA est une vue. Elle affiche
 
 - On ne peut rien y taper, et elle n'a pas d'invite.
 - Chaque commande s'exécute une fois, seule, et le programme d'IA reçoit la même réponse que lorsque rien n'est affiché : la sortie, la sortie d'erreur et le code de sortie. Rien ne passe d'une commande à la suivante.
-- Elle affiche le texte et les couleurs que le serveur a envoyés. Les lignes de Shellglow lui-même, qui disent quel programme exécute quoi et comment cela s'est terminé, sont plus pâles et mises à part. Une commande peut afficher du texte qui leur ressemble : ce qui s'est réellement exécuté, et comment cela s'est terminé, figure dans [le journal](#ai-record).
+- Elle affiche le texte et les couleurs que le serveur a envoyés. Un titre ou une séquence semblable qu'une commande commence sans jamais la terminer s'arrête à la fin de sa ligne, et le texte marqué comme masqué est affiché : ni l'un ni l'autre ne cache ce que la commande affiche. Les lignes de Shellglow lui-même, qui disent quel programme exécute quoi et comment cela s'est terminé, sont plus pâles et mises à part. Une commande peut afficher du texte qui leur ressemble : ce qui s'est réellement exécuté, et comment cela s'est terminé, figure dans [le journal](#ai-record).
 - Vous voyez ce que le serveur a envoyé. Dans la copie du programme d'IA, tout ce qui ressemble à un secret est remplacé, comme toujours.
 - On ne peut ni la partager ni y prendre la main. Un programme d'IA ne la trouve pas parmi les sessions ouvertes.
 - Une commande qui devrait être affichée et ne peut pas l'être n'est pas exécutée.
@@ -224,7 +224,7 @@ Quand **Réutiliser le même terminal d'IA** est activé, un programme garde une
 
 Quand un programme d'IA ouvre une session, il reçoit un vrai terminal dans un onglet à lui, quel que soit le choix ci-dessus. Il y tape, et vous pouvez le regarder faire et [prendre la main](#ai-step-in). Un programme peut en avoir huit au plus. Quand **Réutiliser le même terminal d'IA** est activé, il reçoit celui qu'il a déjà sur cet hôte. Si les journaux de session sont activés, un tel terminal est enregistré comme n'importe quel autre : voir [Journaux de session](#logs).
 
-Avec **Me demander**, la question sur une nouvelle session propose aussi les terminaux que vous avez ouverts sur cet hôte et qui peuvent être [partagés](#ai-share). Chacun est proposé sous la forme **Partager mon terminal « … » avec lui** : en choisir un le partage, et seul le programme y tape jusqu'à ce que vous preniez la main. Un terminal choisi ainsi n'est jamais conservé comme réponse.
+Avec **Me demander**, la question sur une nouvelle session propose aussi les terminaux que vous avez ouverts sur cet hôte et qui peuvent être [partagés](#ai-share). Chacun est proposé sous la forme **Partager mon terminal « … » avec lui** : en choisir un le partage. Le programme lit ce que ce terminal affiche, et lui seul y tape jusqu'à ce que vous preniez la main. Deux terminaux qui portent le même nom disent aussi dans quel onglet ils se trouvent. Un terminal choisi ainsi n'est jamais conservé comme réponse.
 
 Un nouvel onglet pour un programme d'IA s'ouvre à côté des vôtres et le clavier reste où il est, sauf si **Passer à un nouveau terminal d'IA quand il s'ouvre** est activé.
 
@@ -242,7 +242,7 @@ Un programme d'IA ne tape que dans un terminal qu'il tient : un terminal qu'il a
 
 Pour laisser un programme d'IA taper dans un terminal que vous avez ouvert, choisissez **Partager avec un agent IA…** dans le menu de l'onglet, et confirmez. Shellglow demande à chaque fois. Ce que le programme avait encore demandé à y taper est abandonné : il l'envoie de nouveau.
 
-Un programme peut aussi le demander. Quand il veut taper dans un de vos terminaux, la question dit qu'un oui partage le terminal avec lui, et montre ce qu'il veut taper. Cette question est posée quoi que vos règles autorisent, et **Toujours autoriser** n'est pas proposé.
+Un programme peut aussi le demander. Quand il veut taper dans un de vos terminaux, la question dit qu'un oui partage le terminal avec lui, et montre ce qu'il veut taper. Son oui est **Partager et taper**. Cette question est posée quoi que vos règles autorisent, et **Toujours autoriser** n'est pas proposé.
 
 Le partage donne au programme ce seul terminal. Ce qu'il y tape reste vérifié selon vos règles, ligne par ligne, et vos règles doivent permettre à ce programme de taper sur cet hôte.
 
@@ -289,7 +289,7 @@ Où les trouver :
 - **Me laisser partager mes terminaux avec des programmes d'IA** est désactivé : les terminaux partagés redeviennent les vôtres. Un terminal ouvert par un programme reste le sien.
 - **Un programme est déconnecté, ou reconnecté avec une nouvelle clé** : ses appels s'arrêtent et ses terminaux redeviennent les vôtres aussitôt.
 - **Un programme n'est plus connecté depuis une minute** : ses terminaux redeviennent les vôtres. Un programme qui ne fait que relancer sa connexion pendant ce temps les garde. Un terminal que vous avez partagé avec un programme qui ne tourne pas vous revient de la même façon.
-- **Shellglow quitte** : à sa réouverture, tous les terminaux sont les vôtres. Une pause est conservée, de même qu'une réponse conservée sur l'endroit où les commandes sont affichées. Les profils relevés ne le sont pas.
+- **Shellglow est fermé** : à sa réouverture, tous les terminaux sont les vôtres. Une pause est conservée, de même qu'une réponse conservée sur l'endroit où les commandes sont affichées. Les profils relevés ne le sont pas.
 
 Verrouiller Shellglow refuse tous les appels d'IA, arrête ceux qui sont en cours et met fin aux profils relevés. Un terminal tenu par un programme le reste : rien n'y est tapé tant que Shellglow est verrouillé, et le programme le retrouve après le déverrouillage, sauf si vous prenez la main.
 
