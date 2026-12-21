@@ -450,7 +450,7 @@ impl Ui {
     pub fn share_ask(&self, session: &str) {
         let offered: Vec<(String, String)> =
             self.core.programs().into_iter().map(|p| (p.id, p.name)).collect();
-        self.state.borrow_mut().sharing = offered;
+        self.state.borrow_mut().sharing.insert(self.win.get(), offered);
         self.share_show(session, 0);
         self.api().set_share_open(true);
     }
@@ -460,7 +460,7 @@ impl Ui {
         self.share_show(&session, usize::try_from(at).unwrap_or(0));
     }
     fn share_show(&self, session: &str, at: usize) {
-        let offered = self.state.borrow().sharing.clone();
+        let offered = self.state.borrow().sharing.get(&self.win.get()).cloned().unwrap_or_default();
         let at = if at < offered.len() { at } else { 0 };
         let s = self.core.session(session);
         let host = s.as_ref().and_then(|s| s.host.clone());
@@ -544,7 +544,7 @@ impl Ui {
         let open = a.get_share_open();
         a.set_share_open(false);
         // Only a question that was open, and had nothing against it, is answered: once.
-        let offered = std::mem::take(&mut self.state.borrow_mut().sharing);
+        let offered = self.state.borrow_mut().sharing.remove(&self.win.get()).unwrap_or_default();
         if !yes || !open || !asked.problem.is_empty() || self.is_locked() {
             return;
         }

@@ -250,16 +250,16 @@ pub struct State {
     /// What each choice of the AI rule editor stands for: hosts and groups, then programs (None: every one).
     pub ai_scopes: Vec<shellglow_core::access::Scope>,
     pub ai_programs: Vec<Option<String>>,
-    /// The programs the question about sharing a terminal offers, as it was asked: each one's id and name.
-    pub sharing: Vec<(String, String)>,
+    /// The programs the question about sharing a terminal offers, per window: each one's id and name.
+    pub sharing: HashMap<u32, Vec<(String, String)>>,
     /// The parts of Settings › AI access that are open, by the key of their line.
     pub ai_more: std::collections::BTreeSet<&'static str>,
     /// The profile the question before choosing one is about, while it is open.
     pub ai_asking: Option<shellglow_core::access::Autonomy>,
     /// The remembered answers Settings › AI access shows, as it shows them: each one's program and host.
     pub ai_forgettable: Vec<(Option<String>, Id)>,
-    /// What the question about raising a profile offers, while it is open.
-    pub raising: Option<crate::autonomy::Raising>,
+    /// What the question about raising a profile offers, per window, while it is open.
+    pub raising: HashMap<u32, crate::autonomy::Raising>,
     /// The kinds of entry the AI audit log leaves out, by their place in `pages::AUDIT_KINDS`; none at first.
     pub audit_hidden: std::collections::BTreeSet<usize>,
     /// Questions a notification was shown for.
@@ -2475,6 +2475,9 @@ impl Ui {
         [
             a.get_asking(),
             a.get_prompt_open(),
+            a.get_share_open(),
+            a.get_raise_open(),
+            a.get_ai_full_open(),
             a.get_paste_open(),
             a.get_menu_open(),
             a.get_passbolt_open(),
@@ -2491,9 +2494,14 @@ impl Ui {
         .into_iter()
         .any(|b| b)
             || self.wins.borrow().values().any(|w| {
-                // A dragged-out window's prompt, paste preview or menu.
+                // A dragged-out window's prompt, share/raise/profile dialog, paste preview or menu.
                 let a = w.global::<Api>();
-                a.get_prompt_open() || a.get_paste_open() || a.get_menu_open()
+                a.get_prompt_open()
+                    || a.get_share_open()
+                    || a.get_raise_open()
+                    || a.get_ai_full_open()
+                    || a.get_paste_open()
+                    || a.get_menu_open()
             })
     }
 
@@ -2540,7 +2548,15 @@ impl Ui {
         // host's password), where its fields would take what is typed. What is drawn over the question (a
         // prompt, the paste preview, the update, a menu) holds back even one replacing the question shown; what
         // is drawn under it holds back one that would open. It comes once that closes.
-        let over = [a.get_prompt_open(), a.get_paste_open(), a.get_update_open(), a.get_menu_open()];
+        let over = [
+            a.get_prompt_open(),
+            a.get_share_open(),
+            a.get_raise_open(),
+            a.get_ai_full_open(),
+            a.get_paste_open(),
+            a.get_update_open(),
+            a.get_menu_open(),
+        ];
         let under = [
             a.get_passbolt_open(),
             a.get_bitwarden_open(),
@@ -3137,26 +3153,43 @@ impl Ui {
                 }
                 self.within(0, || self.refresh_hosts());
             }
-            "tab" => match id {
-                "back" => self.dock(rest, 0, i32::MAX),
-                "own-window" => self.detach_tab(rest, None),
-                "keep-session" | "keep-name" => self.keep_tab(rest),
-                // The terminal in front of that tab: shared with an AI program, or taken back from one.
-                "share-ai" | "take-over" => {
-                    let session =
-                        self.state.borrow().tabs.iter().find(|t| t.id == rest).map(|t| t.active.clone());
-                    if let Some(session) = session {
-                        self.ai_do(&session, if id == "share-ai" { "share" } else { "take-over" });
+            "tab" => {
+                let (tab_id, offered) = rest.split_once('\x1f').unwrap_or((rest, ""));
+                match id {
+                    "back" => self.dock(tab_id, 0, i32::MAX),
+                    "own-window" => self.detach_tab(tab_id, None),
+                    "keep-session" | "keep-name" => self.keep_tab(tab_id),
+                    // The terminal in front of that tab when the menu opened: shared with an AI program,
+                    // or taken back from one. Refuses silently if the active pane or its ownership changed.
+                    "share-ai" | "take-over" => {
+                        let active = self
+                            .state
+                            .borrow()
+                            .tabs
+                            .iter()
+                            .find(|t| t.id == tab_id)
+                            .map(|t| t.active.clone());
+                        if let Some(session) = active.filter(|s| offered.is_empty() || s == offered) {
+                            let held = self.core.session(&session).map(|s| s.held());
+                            let ok = match (id, held) {
+                                ("take-over", Some(Some(h))) => h.kind != shellglow_core::live::HeldAs::View,
+                                ("share-ai", Some(None)) => true,
+                                _ => false,
+                            };
+                            if ok {
+                                self.ai_do(&session, if id == "share-ai" { "share" } else { "take-over" });
+                            }
+                        }
                     }
-                }
-                "rename" => {
-                    if let Some(i) = self.tab_index(rest) {
-                        self.pick_tab(i);
-                        self.ask_rename_tab();
+                    "rename" => {
+                        if let Some(i) = self.tab_index(tab_id) {
+                            self.pick_tab(i);
+                            self.ask_rename_tab();
+                        }
                     }
+                    _ => self.close_tab(tab_id),
                 }
-                _ => self.close_tab(rest),
-            },
+            }
             _ => {}
         }
     }

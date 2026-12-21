@@ -816,11 +816,19 @@ component AskExtras inherits VerticalLayout {
     }
     if root.ask.placed : Label { text: @tr("Where should it work? Choosing a place allows it."); font-size: Theme.t-small; color: Theme.soft; wrap: word-wrap; }
     if root.ask.shares-own : Label { text: @tr("In a terminal of yours, it reads what the terminal shows, and only it types until you take over."); font-size: Theme.t-small; color: Theme.soft; wrap: word-wrap; }
-    for p in root.ask.places : Button {
-        leading: true;
-        text: p.title;
-        enabled: Api.approvals-calm;
-        clicked => { Api.approve-at(root.ask.id, p.id, root.remember && root.ask.can-remember); }
+    if root.ask.places.length > 0 : Flickable {
+        height: min(place-list.preferred-height, 180px * Theme.scale);
+        content-height: place-list.preferred-height;
+        place-list := VerticalLayout {
+            width: parent.width;
+            spacing: Theme.s1;
+            for p in root.ask.places : Button {
+                leading: true;
+                text: p.title;
+                enabled: Api.approvals-calm;
+                clicked => { Api.approve-at(root.ask.id, p.id, root.remember && root.ask.can-remember); }
+            }
+        }
     }
     if root.ask.placed && root.ask.can-remember : Toggle {
         text: @tr("Remember for this program on this host");

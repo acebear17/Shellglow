@@ -1289,8 +1289,8 @@ impl Ui {
             let others: Vec<String> =
                 st.tabs.iter().flat_map(|t| t.layout.panes()).filter(|p| p != session).collect();
             let place = st.tabs.iter().find(|t| t.layout.panes().iter().any(|p| p == session)).map(|tab| {
-                let row = st.tabs.iter().filter(|t| t.win == tab.win);
-                let nth = row.take_while(|t| t.id != tab.id).count() + 1;
+                // Globally unique tab ordinal across all windows so alike tabs in two windows stay distinct.
+                let nth = st.tabs.iter().take_while(|t| t.id != tab.id).count() + 1;
                 let panes = tab.layout.panes();
                 let pane = panes.iter().take_while(|p| *p != session).count() + 1;
                 (nth, pane, panes.len())

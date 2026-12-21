@@ -810,8 +810,10 @@ impl Ui {
         minutes.push(most);
         // A quarter of an hour unless told otherwise, or the longest shorter one.
         let minute = minutes.iter().rposition(|m| *m <= 15).unwrap_or(0);
-        self.state.borrow_mut().raising =
-            Some(Raising { programs, hosts, minutes, minute, fixed, ..Raising::default() });
+        self.state.borrow_mut().raising.insert(
+            self.win.get(),
+            Raising { programs, hosts, minutes, minute, fixed, ..Raising::default() },
+        );
         self.raise_show();
         self.api().set_raise_open(true);
     }
@@ -820,7 +822,7 @@ impl Ui {
         let i = usize::try_from(i).unwrap_or(0);
         {
             let mut st = self.state.borrow_mut();
-            let Some(r) = st.raising.as_mut() else { return };
+            let Some(r) = st.raising.get_mut(&self.win.get()) else { return };
             match what {
                 // Another program or host has a profile of its own to start from.
                 "program" if i < r.programs.len() => (r.program, r.level) = (i, 0),
@@ -835,7 +837,8 @@ impl Ui {
     /// Show the question as it stands: the core says what counts for that program on that host now, and what
     /// would count with the profile raised.
     fn raise_show(&self) {
-        let Some(mut r) = self.state.borrow_mut().raising.take() else { return };
+        let win = self.win.get();
+        let Some(mut r) = self.state.borrow_mut().raising.remove(&win) else { return };
         let mut d = RaiseData {
             fixed: r.fixed,
             programs: strings(r.programs.iter().map(|p| p.1.clone())),
@@ -855,7 +858,7 @@ impl Ui {
             }
         }
         self.api().set_raise(d);
-        self.state.borrow_mut().raising = Some(r);
+        self.state.borrow_mut().raising.insert(win, r);
     }
     fn raise_fill(
         &self,
@@ -933,7 +936,7 @@ impl Ui {
         let a = self.api();
         let asked = a.get_raise_open();
         a.set_raise_open(false);
-        let r = self.state.borrow_mut().raising.take();
+        let r = self.state.borrow_mut().raising.remove(&self.win.get());
         if !yes || !asked || self.is_locked() {
             return;
         }

@@ -1254,7 +1254,7 @@ impl Ui {
             items.push(("back", "left", "", false));
         }
         items.push(("close", "close", "", false));
-        self.menu(&format!("tab:{id}"), &items);
+        self.menu(&format!("tab:{id}\x1f{session}"), &items);
     }
     /// Keep the host of a tab, under the tab's name.
     pub fn keep_tab(self: &Rc<Self>, id: &str) {
