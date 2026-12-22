@@ -3,7 +3,7 @@
 //! before there is a window: a shell may wrap all of its first line by the width it was opened with (FreeBSD's `sh`
 //! does). With the real program, its window, and a Telnet server that is told the size.
 // A test fails by panicking.
-#![allow(clippy::unwrap_used)]
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
@@ -19,7 +19,7 @@ impl Drop for Running {
     }
 }
 
-/// A screen of its own, so nothing shows on the person's, and its name.
+/// A screen of its own, and its name.
 fn screen() -> Option<(Running, String)> {
     let mut x = Command::new("Xvfb");
     x.args(["-displayfd", "1", "-screen", "0", "1400x900x24", "-nolisten", "tcp"]);
@@ -31,20 +31,18 @@ fn screen() -> Option<(Running, String)> {
 
 #[test]
 fn a_terminal_asked_for_on_the_command_line_opens_as_big_as_it_stays() {
+    // With a profile of its own, the program still uses its account's vault, and what it is started with goes to a
+    // Shellglow that is open there. Its window may take the keyboard, too.
+    if std::env::var_os("CI").is_none() {
+        println!("skipped: only where the account is the test's own, as in CI");
+        return;
+    }
     let mut app = Command::new(env!("CARGO_BIN_EXE_shellglow"));
-    let ci = std::env::var_os("CI").is_some();
-    let screen = if cfg!(target_os = "linux") { screen() } else { None };
+    let screen = cfg!(target_os = "linux").then(|| screen().expect("Xvfb must start (scripts/ci-linux.sh)"));
     if let Some((_, name)) = &screen {
-        // Nor in the tray of the person's desktop: that is reached over this bus.
+        // Without a desktop's tray, which is reached over this bus.
         app.env("DISPLAY", name).env_remove("WAYLAND_DISPLAY");
         app.env("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent");
-    } else if cfg!(target_os = "linux") {
-        assert!(!ci, "Xvfb must start (scripts/ci-linux.sh)");
-        println!("skipped: needs Xvfb");
-        return;
-    } else if !ci {
-        println!("skipped: its window would take the keyboard from whoever works here");
-        return;
     }
     let server = TcpListener::bind("127.0.0.1:0").unwrap();
     server.set_nonblocking(true).unwrap();

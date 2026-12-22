@@ -6359,12 +6359,13 @@ fn a_remark_and_the_cursor_are_drawn_from_the_same_moment_while_output_arrives()
     // is the same), always under it.
     let last = b"\x1b[3;1H\x1b[2K\x1b[4;1H\x1b[2K$ grpe x".to_vec();
     let above = b"\x1b[4;1H\x1b[2K\x1b[3;1H\x1b[2K$ grpe x".to_vec();
-    let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    // Fed for as long as this is held, so no longer than the test, also when it fails.
+    let feeding = Arc::new(());
     let feeder = {
-        let (s, stop) = (t.s.clone(), stop.clone());
+        let (s, feeding) = (t.s.clone(), Arc::downgrade(&feeding));
         std::thread::spawn(move || {
             let mut i = 0usize;
-            while !stop.load(std::sync::atomic::Ordering::Relaxed) {
+            while feeding.strong_count() > 0 {
                 s.feed(if i.is_multiple_of(2) { &above } else { &last });
                 i += 1;
             }
@@ -6388,7 +6389,7 @@ fn a_remark_and_the_cursor_are_drawn_from_the_same_moment_while_output_arrives()
             break;
         }
     }
-    stop.store(true, std::sync::atomic::Ordering::Relaxed);
+    drop(feeding);
     feeder.join().unwrap();
     assert_eq!(wrong, None, "(the cursor's row, a remark shown, its row) disagree");
 }
