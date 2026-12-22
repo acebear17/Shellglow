@@ -3,7 +3,7 @@
 //! prompt, and on Linux the system is asked.
 
 use super::cd::Probe;
-use super::local::{GIT_BASH_ARGS, POWERSHELL_ARGS, Program};
+use super::local::{GIT_BASH_ARGS, POWERSHELL_ARGS, Program, Started};
 use crate::transfer::local::{native, told_folder};
 
 // What is added to a shell says its folder as OSC 1337;ShellglowFolder=code;folder. The code is random, made for each
@@ -110,34 +110,34 @@ enum Source {
 }
 
 /// What is known of where a shell of this computer is.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub(crate) struct Place {
     /// Where it was last found, at first where it starts.
     pub last: String,
     source: Source,
-    /// Its process, while it runs where the system can be asked about it.
-    process: Option<u32>,
+    /// Its process and terminal, while it runs where the system can be asked about them.
+    started: Option<Started>,
 }
 
 impl Place {
     pub(crate) fn starting_in(folder: String) -> Self {
-        Self { last: folder, source: Source::Nobody, process: None }
+        Self { last: folder, source: Source::Nobody, started: None }
     }
-    /// The program runs as this process now, with this code if it was asked to say its folder.
-    pub(crate) fn runs(&mut self, program: &Program, process: Option<u32>, code: Option<String>) {
+    /// The program runs now, started like this, with this code if it was asked to say its folder.
+    pub(crate) fn runs(&mut self, program: &Program, started: Option<Started>, code: Option<String>) {
         // In a Flatpak the process is `flatpak-spawn`, in the sandbox: where the shell is, on the computer, only the
         // shell can say.
-        self.process = process.filter(|_| !shellglow_osbind::host::sandboxed());
+        self.started = started.filter(|_| !shellglow_osbind::host::sandboxed());
         let moving = cfg!(target_os = "linux") && MOVING.contains(&program.name().as_str());
-        self.source = match (self.process.filter(|_| moving), code) {
-            (Some(process), _) => Source::System(process),
+        self.source = match (self.started.as_ref().filter(|_| moving), code) {
+            (Some(started), _) => Source::System(started.process),
             (None, Some(code)) => Source::Shell(code),
             (None, None) if Asked::of(program).is_some() => Source::Nobody,
             (None, None) => Source::Terminal,
         };
     }
     pub(crate) fn ended(&mut self) {
-        self.process = None;
+        self.started = None;
         if matches!(self.source, Source::System(_)) {
             self.source = Source::Nobody;
         }
@@ -166,27 +166,15 @@ impl Place {
     pub(crate) fn find(&self, told: Option<String>) -> Option<String> {
         self.now(told).map_or_else(|| Some(self.last.clone()), |f| existing(&f))
     }
-    /// What the system says of it now: which program it is, and whether something it started runs in front of it. On
-    /// Windows this goes through every program that runs, so it may take a moment.
+    /// What the system says of its terminal now: which shell reads what is typed there, and whether it alone does. This
+    /// goes through every program that runs, so it may take a moment.
     pub(crate) fn probe(&self) -> Probe {
-        self.process.and_then(asked_of_the_system).unwrap_or_default()
+        let Some(started) = &self.started else { return Probe::default() };
+        let Ok(reading) = shellglow_osbind::programs_in_terminal(started.process) else {
+            return Probe::default();
+        };
+        Probe { keys: started.takes_keys(), ..Probe::of(started.process, &reading, cfg!(windows)) }
     }
-}
-
-#[cfg(target_os = "linux")]
-fn asked_of_the_system(process: u32) -> Option<Probe> {
-    // The name in it need not be text.
-    let stat = std::fs::read(format!("/proc/{process}/stat")).ok()?;
-    Some(Probe::of_stat(&String::from_utf8_lossy(&stat)))
-}
-#[cfg(target_os = "macos")]
-fn asked_of_the_system(process: u32) -> Option<Probe> {
-    let p = shellglow_osbind::program_in_terminal(process)?;
-    Some(Probe::of_group(&p.name, p.group.into(), p.front.into()))
-}
-#[cfg(windows)]
-fn asked_of_the_system(process: u32) -> Option<Probe> {
-    Some(Probe::of_windows(&shellglow_osbind::running_programs().ok()?, process))
 }
 
 /// A folder of this computer, as Shellglow writes it, if it exists here. What can't be a folder of
@@ -199,9 +187,14 @@ pub fn existing(told: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::super::local::{program_found, shells};
+    use super::super::cd::Shell;
+    use super::super::local::{self, program_found, shells};
     use super::super::{FromRemote, ToRemote};
     use super::*;
+    use crate::live::{Live, State};
+    use crate::model::Protocol;
+    use crate::terminal::TermOptions;
+    use std::sync::Arc;
 
     fn program(path: &str, args: &[&str]) -> Program {
         Program {
@@ -256,18 +249,26 @@ mod tests {
         assert_eq!(with(bash(), first, "2"), told("2"));
     }
 
+    fn started(process: u32) -> Option<Started> {
+        Some(Started {
+            process,
+            #[cfg(unix)]
+            terminal: std::sync::Weak::new(),
+        })
+    }
+
     #[test]
     fn only_the_shell_itself_is_believed_where_it_can_be_asked() {
         let mut place = Place::starting_in("start".into());
         let believes = |p: &Place| [None, Some("c"), Some("d"), Some("")].map(|c| p.believes(c));
         assert_eq!(believes(&place), [false; 4]);
         let shell = program("pwsh", POWERSHELL_ARGS);
-        place.runs(&shell, Some(1), Some("c".into()));
+        place.runs(&shell, started(1), Some("c".into()));
         assert_eq!(believes(&place), [false, true, false, false]);
         // Not asked, as when the pane doesn't follow.
-        place.runs(&shell, Some(1), None);
+        place.runs(&shell, started(1), None);
         assert_eq!(believes(&place), [false; 4]);
-        place.runs(&program("nu", &[]), Some(1), None);
+        place.runs(&program("nu", &[]), started(1), None);
         assert_eq!(believes(&place), [true, false, false, false]);
     }
 
@@ -303,18 +304,18 @@ mod tests {
     fn the_system_knows_better_than_the_terminal() {
         let here = std::env::current_dir().unwrap().to_string_lossy().into_owned();
         let mut place = Place::starting_in("start".into());
-        place.runs(&program("/usr/bin/bash", &[]), Some(std::process::id()), None);
+        place.runs(&program("/usr/bin/bash", &[]), started(std::process::id()), None);
         assert_eq!(place.find(Some("/".into())).as_deref(), Some(here.as_str()));
         // Also when the system won't say, as for a program that became another person's.
         place.last.clone_from(&here);
-        place.runs(&program("bash", &[]), Some(u32::MAX), None);
+        place.runs(&program("bash", &[]), started(u32::MAX), None);
         assert_eq!(place.find(Some("/".into())).as_deref(), Some(here.as_str()));
         // Nor does what the terminal showed count once it has ended.
         place.ended();
         assert_eq!(place.find(Some("/".into())).as_deref(), Some(here.as_str()));
         place.last = "start".into();
         for still in ["pwsh", "nu"] {
-            place.runs(&program(still, &[]), Some(std::process::id()), None);
+            place.runs(&program(still, &[]), started(std::process::id()), None);
             assert_eq!(place.find(Some("/".into())).as_deref(), Some("/"), "{still}");
             assert_eq!(place.find(None).as_deref(), Some("start"), "{still}");
         }
@@ -355,6 +356,64 @@ mod tests {
         p.args.insert(1, "-NoProfile".into());
         p.folder = Some(env!("CARGO_MANIFEST_DIR").into());
         p
+    }
+
+    /// What the system says of a real terminal, on each system.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_shell_is_alone_in_its_terminal_until_a_program_reads_there_too() {
+        let p = program(if cfg!(windows) { "cmd.exe" } else { "sh" }, &[]);
+        let (link, started) = local::start(&p, 80, 24).unwrap();
+        let mut place = Place::starting_in(String::new());
+        place.runs(&p, started.clone(), None);
+        let live =
+            Live::new("1", "t", None, Protocol::Shell, (80, 24), TermOptions::default(), Arc::new(|_, _| ()));
+        let l = live.clone();
+        let job = tokio::spawn(async move { l.serve(link, &String::new).await });
+        let until = async |what: &str, so: &dyn Fn(Probe) -> bool| {
+            for _ in 0..600 {
+                if live.state() == State::Ready && so(place.probe()) {
+                    return;
+                }
+                tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+            }
+            panic!("never {what}: {:?} {:?}", place.probe(), live.with(|t| t.all_text()));
+        };
+        let shell = if cfg!(windows) { Shell::CommandPrompt } else { Shell::Posix };
+        let at_rest = |p: Probe| p.shell == shell && p.alone == Some(true) && p.keys.is_some() == cfg!(unix);
+        until("at rest", &at_rest).await;
+        // Whether each key is handed on is as the program in front has it. Not every program of Windows ends at Ctrl+C:
+        // it can be started so that it doesn't.
+        let runs: &[(&str, &str, Probe)] = if cfg!(windows) {
+            &[("cmd\r", "exit\r", Probe { shell, alone: None, keys: None })]
+        } else {
+            let front = |keys| Probe { shell: Shell::Unknown, alone: Some(false), keys: Some(keys) };
+            &[
+                ("(stty -icanon; exec sleep 99)\r", "\x03", front(true)),
+                ("(stty icanon; exec sleep 99)\r", "\x03", front(false)),
+            ]
+        };
+        for (start, end, is) in runs {
+            assert!(live.send(start.as_bytes().to_vec()));
+            until(start, &|p| p == *is).await;
+            assert!(live.send(end.as_bytes().to_vec()));
+            until("at rest again", &at_rest).await;
+        }
+        // What was started by a program that has ended since reads there all the same.
+        #[cfg(windows)]
+        {
+            assert!(live.send(b"cmd /c start /b ping -n 99 127.0.0.1\r".to_vec()));
+            let own = started.unwrap().process;
+            let orphan = |_| {
+                let all = shellglow_osbind::programs_in_terminal(own).unwrap_or_default();
+                all.iter().any(|p| all.iter().all(|other| other.id != p.parent) && p.id != own)
+            };
+            until("a program whose parent has ended", &orphan).await;
+            assert_eq!(place.probe(), Probe { shell, alone: None, keys: None });
+        }
+        place.ended();
+        assert_eq!(place.probe(), Probe::default());
+        live.close();
+        let _ = job.await;
     }
 
     #[tokio::test]

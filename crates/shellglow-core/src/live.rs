@@ -181,6 +181,8 @@ pub struct Live {
     unsent: AtomicBool,
     /// Whether anything was shown since something was last sent, or since it was connected.
     answered: AtomicBool,
+    /// Whether a full-screen program ended since something was last sent: the program had that, not the line.
+    left_full: AtomicBool,
     /// When the person was last told that their typing was kept back.
     kept_at: Mutex<Option<Instant>>,
     /// For a view of an AI program's commands: how many it began to show, and how many of those ended.
@@ -266,6 +268,7 @@ impl Live {
             hands: Mutex::default(),
             unsent: AtomicBool::new(false),
             answered: AtomicBool::new(false),
+            left_full: AtomicBool::new(false),
             kept_at: Mutex::new(None),
             view_runs: Default::default(),
             view_watched: AtomicBool::new(false),
@@ -630,14 +633,7 @@ impl Live {
                 if self.setting_up() {
                     return Sent::SettingUp;
                 }
-                let last = bytes.last().copied();
-                if !self.reply(bytes) {
-                    return Sent::NotConnected;
-                }
-                if let Some(last) = last {
-                    self.follow_line(&[last]);
-                }
-                Sent::Yes
+                if self.type_now(bytes) { Sent::Yes } else { Sent::NotConnected }
             }
             _ => Sent::NotTheirs,
         }
@@ -659,12 +655,7 @@ impl Live {
             return false;
         }
         let _hands = lock(&self.hands);
-        let last = bytes.last().copied();
-        let sent = self.reply(bytes);
-        if sent && let Some(last) = last {
-            self.follow_line(&[last]);
-        }
-        sent
+        self.type_now(bytes)
     }
     /// Send what a person types, unless an AI program holds the terminal: looked at and sent in one step, like
     /// [`send_as`](Self::send_as), so nothing of theirs arrives after the terminal was handed over, and a line
@@ -674,12 +665,7 @@ impl Live {
         if h.held.is_some() {
             return None;
         }
-        let last = bytes.last().copied();
-        let sent = self.reply(bytes);
-        if sent && let Some(last) = last {
-            self.follow_line(&[last]);
-        }
-        Some(sent)
+        Some(self.type_now(bytes))
     }
     /// Say to the window that what a person typed was kept back because a program holds the terminal, not more
     /// often than is useful.
@@ -696,13 +682,19 @@ impl Live {
             (self.tell)(&self.id, Notice::Kept);
         }
     }
-    /// Follow whether something was left on the line, by whoever types here. Only Enter and Ctrl-C end a line
-    /// for sure: what other keys clear depends on the shell and on where the cursor is.
-    fn follow_line(&self, bytes: &[u8]) {
-        if let Some(last) = bytes.last() {
-            self.unsent.store(!matches!(last, b'\r' | b'\n' | 0x03), Ordering::Relaxed);
-            self.answered.store(false, Ordering::Relaxed);
+    /// Send what whoever may type here types, the hands being held, and follow whether that leaves something on the
+    /// line. Only Enter and Ctrl-C end a line for sure: what other keys clear depends on the shell and on where the
+    /// cursor is.
+    fn type_now(&self, bytes: Vec<u8>) -> bool {
+        let ends_line = matches!(bytes.last(), Some(b'\r' | b'\n' | 0x03));
+        // Before it is sent: the answer to it may come at once. To Ctrl-C at an empty prompt some shells give none.
+        self.answered.store(bytes == [0x03], Ordering::Relaxed);
+        self.left_full.store(false, Ordering::Relaxed);
+        let sent = self.reply(bytes);
+        if sent {
+            self.unsent.store(!ends_line, Ordering::Relaxed);
         }
+        sent
     }
 
     /// Type for the person what takes the shell to a folder ([`Core::change_folder`](crate::engine::Core::change_folder)),
@@ -717,18 +709,18 @@ impl Live {
         asked: Instant,
         marks: bool,
     ) -> cd::Outcome {
-        let nothing = |why| Err(cd::Outcome::Waits { why, line: None });
+        let refused = |why| Err(cd::Outcome::Refused(why));
         // The screen first, then the hands, as everything else that needs both takes them.
         let typed = self.with(|t| {
             let hands = lock(&self.hands);
             if self.read_only.load(Ordering::Relaxed) {
-                return nothing(cd::Wait::ReadOnly);
+                return refused(cd::Refused::ReadOnly);
             }
             if hands.held.is_some() {
-                return nothing(cd::Wait::Held);
+                return refused(cd::Refused::Held);
             }
-            // When output came is kept in whole milliseconds, so one more is allowed for.
-            let since_asked = asked.elapsed() + Duration::from_millis(1);
+            // Before how long ago the question was: the time between the two then never hides what was shown since.
+            let quiet = self.answered.load(Ordering::Relaxed).then(|| self.quiet_for());
             let area = t.input_area();
             let seen = cd::Seen {
                 probe,
@@ -736,15 +728,16 @@ impl Live {
                 secret: secret_question(&t.question_text()),
                 setting_up: self.setting_up(),
                 running: *t.shell_mark() == ShellMark::Running,
-                typed: self.unsent.load(Ordering::Relaxed),
-                resting: self.answered.load(Ordering::Relaxed)
-                    && self.quiet_for() > since_asked.max(cd::QUIET),
+                typed: self.unsent.load(Ordering::Relaxed) && !self.left_full.load(Ordering::Relaxed),
+                quiet,
+                // When output came is kept in whole milliseconds, so one more is allowed for.
+                asked: asked.elapsed() + Duration::from_millis(1),
+                marks_pastes: t.bracketed_paste(),
             };
-            let bytes = cd::to_type(to, how, &seen, marks && t.bracketed_paste())?;
-            if !self.reply(bytes.clone()) {
-                return nothing(cd::Wait::NotConnected);
+            let bytes = cd::to_type(to, how, &seen, marks)?;
+            if !self.type_now(bytes.clone()) {
+                return refused(cd::Refused::NotConnected);
             }
-            self.follow_line(&bytes);
             // As with any key, the line it is typed on comes into view.
             t.scroll_to_bottom();
             Ok((bytes, t.cursor_text()))
@@ -859,7 +852,11 @@ impl Live {
     pub fn feed(&self, bytes: &[u8]) {
         let events = {
             let mut t = lock(&self.term);
+            let full = t.alt_screen();
             t.feed(bytes);
+            if full && !t.alt_screen() {
+                self.left_full.store(true, Ordering::Relaxed);
+            }
             self.weigh(&t);
             // With the terminal held, so whoever looks at it knows when it last changed.
             let ms = u64::try_from(self.started.elapsed().as_millis()).unwrap_or(u64::MAX);
@@ -893,14 +890,18 @@ impl Live {
         clock: &(dyn Fn() -> String + Send + Sync),
     ) -> (Option<i32>, String) {
         let Link { tx, mut rx } = link;
-        {
+        self.with(|t| {
             // What was typed or shown before belongs to the connection that ended. With the hands held, so nothing
             // is sent in between.
             let _hands = lock(&self.hands);
+            // What is behind a serial line or a raw one may have gone on all the while.
+            if !matches!(self.protocol, Protocol::Serial | Protocol::Telnet) {
+                t.connected_anew();
+            }
             self.unsent.store(false, Ordering::Relaxed);
             self.answered.store(false, Ordering::Relaxed);
             *lock(&self.out) = Some(tx);
-        }
+        });
         self.set_state(State::Ready);
         let mut closed = self.closed.subscribe();
         // When to tell the server the new size: the last change, plus a short settle.
@@ -1002,6 +1003,7 @@ fn whole_text(tail: &mut Vec<u8>, b: &[u8]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::assist::screen::QUIET;
     use crate::session::replay;
     #[test]
     fn a_character_split_between_pieces_stays_whole() {
@@ -1536,21 +1538,21 @@ mod tests {
 
     // Change Directory Here.
 
-    /// Change to `/x`, the system having said at `asked` whether the shell is alone in its terminal.
+    /// Change to `/x y`, the system having said at `asked` whether the shell is alone in its terminal.
     fn change_since(l: &Live, how: cd::How, alone: Option<bool>, asked: Instant) -> cd::Outcome {
-        let probe = cd::Probe { shell: cd::Shell::Posix, alone };
-        l.change_folder(&cd::Destination::new("/x").unwrap(), how, probe, asked, true)
+        let probe = cd::Probe { shell: cd::Shell::Posix, alone, keys: Some(true) };
+        l.change_folder(&cd::Destination::new("/x y", false).unwrap(), how, probe, asked, true)
     }
     /// The same, the system asked only now, with nothing shown for long enough.
     async fn change(l: &Live, how: cd::How, alone: Option<bool>) -> cd::Outcome {
-        while l.quiet_for() <= cd::QUIET {
+        while l.quiet_for() <= QUIET {
             tokio::time::sleep(Duration::from_millis(5)).await;
         }
         change_since(l, how, alone, Instant::now())
     }
     /// Nothing typed, for this reason, and the line for the person to type.
     fn waits(why: cd::Wait) -> cd::Outcome {
-        cd::Outcome::Waits { why, line: Some("cd '/x'".into()) }
+        cd::Outcome::Waits { why, line: Some("cd '/x y'".into()) }
     }
 
     #[tokio::test]
@@ -1568,29 +1570,33 @@ mod tests {
         assert_eq!(change(&l, How::Run, None).await, waits(Wait::Unsure { looks: true }));
         assert_eq!((arrived(&mut end).as_str(), l.with(|t| t.offset())), ("", 3));
         assert_eq!(change(&l, How::Run, Some(true)).await, Outcome::Done);
-        assert_eq!((arrived(&mut end).as_str(), l.with(|t| t.offset())), ("cd '/x'\r", 0));
+        assert_eq!((arrived(&mut end).as_str(), l.with(|t| t.offset())), ("cd '/x y'\r", 0));
         // Nothing more until the shell has answered.
         assert_eq!(change(&l, How::Run, Some(true)).await, waits(Wait::Busy));
-        l.feed(b"cd '/x'\r\nana@web:/x$ ");
+        l.feed(b"cd '/x y'\r\nana@web:/x y$ ");
         // Typed for the person to look at, it is on their line, and stays there.
         assert_eq!(change(&l, How::Type, None).await, Outcome::Done);
-        l.feed(b"cd '/x'");
-        assert_eq!(arrived(&mut end), "cd '/x'");
+        l.feed(b"cd '/x y'");
+        assert_eq!(arrived(&mut end), "cd '/x y'");
         for how in [How::Run, How::Type] {
             assert_eq!(change(&l, how, Some(true)).await, waits(Wait::Typed));
         }
         // As what they type themselves is, until they send it or clear it.
         assert!(l.send(vec![3]));
-        l.feed(b"^C\r\nana@web:/x$ ");
+        l.feed(b"^C\r\nana@web:~$ ");
         assert!(l.send(b"git st".to_vec()));
         l.feed(b"git st");
         assert_eq!(arrived(&mut end), "\x03git st");
         assert_eq!(change(&l, How::Run, Some(true)).await, waits(Wait::Typed));
         assert!(l.send(vec![3]));
         // A shell that asks for pastes to be marked gets it as one.
-        l.feed(b"^C\r\n\x1b[?2004hana@web:/x$ ");
+        l.feed(b"^C\r\n\x1b[?2004hana@web:~$ ");
         assert_eq!(change(&l, How::Run, Some(true)).await, Outcome::Done);
-        assert_eq!(arrived(&mut end), "\x03\x1b[200~cd '/x'\x1b[201~\r");
+        assert_eq!(arrived(&mut end), "\x03\x1b[200~cd '/x y'\x1b[201~\r");
+        // Some shells show nothing for Ctrl+C where nothing was typed.
+        l.feed(b"\r\nana@web:~$ ");
+        assert!(l.send(vec![3]));
+        assert_eq!(change(&l, How::Type, Some(true)).await, Outcome::Done);
         l.close();
         let _ = job.await;
     }
@@ -1620,15 +1626,34 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_folder_change_never_goes_into_a_program_a_question_or_another_s_hands() {
+    async fn what_a_full_screen_program_was_typed_is_not_on_the_line_after_it() {
         use cd::{How, Outcome, Wait};
+        let (l, _, mut end, job) = connected().await;
+        l.feed(b"$ less notes\r\n\x1b[?1049h");
+        assert!(l.send(b"q".to_vec()));
+        l.feed(b"\x1b[?1049l$ ");
+        assert_eq!(change(&l, How::Run, Some(true)).await, Outcome::Done);
+        assert_eq!(arrived(&mut end), "qcd '/x y'\r");
+        // What is typed from then on is.
+        l.feed(b"\r\n$ ");
+        assert!(l.send(b"q".to_vec()));
+        assert_eq!(change(&l, How::Run, Some(true)).await, waits(Wait::Typed));
+        l.close();
+        let _ = job.await;
+    }
+
+    #[tokio::test]
+    async fn a_folder_change_never_goes_into_a_program_a_question_or_another_s_hands() {
+        use cd::{How, Outcome, Refused, Wait};
         let (l, _, mut end, job) = connected().await;
         for (shown, why) in [
             // A full-screen program.
             (&b"$ \x1b[?1049h"[..], Wait::FullScreen),
             (b"\x1b[?1049l\r\n[sudo] password for ana: ", Wait::Secret),
+            // One that takes two rows here.
+            (b"\r\nEnter passphrase for key '/home/ana/.ssh/id_work': ", Wait::Secret),
             // A function of the shell's own that asks something, in a shell that marks what it does.
-            (b"\r\n\x1b]133;C\x07name> ", Wait::Busy),
+            (b"\r\n\x1b]133;C\x07Name: ", Wait::Busy),
         ] {
             l.feed(shown);
             for how in [How::Run, How::Type] {
@@ -1642,12 +1667,11 @@ mod tests {
         drop(setting_up);
         // Not the person's to type into: an AI program holds it. One that only shows, as a view of what a program's
         // commands print, says that instead.
-        let nothing = |why| Outcome::Waits { why, line: None };
         assert_eq!(l.hand_to(program("claude", HeldAs::Shared), false), Ok(1));
-        for (shows, why) in [(false, Wait::Held), (true, Wait::ReadOnly)] {
+        for (shows, why) in [(false, Refused::Held), (true, Refused::ReadOnly)] {
             l.read_only.store(shows, Ordering::Relaxed);
             for how in [How::Run, How::Type] {
-                assert_eq!(change(&l, how, Some(true)).await, nothing(why));
+                assert_eq!(change(&l, how, Some(true)).await, Outcome::Refused(why));
             }
         }
         l.read_only.store(false, Ordering::Relaxed);
@@ -1655,7 +1679,7 @@ mod tests {
         assert_eq!(arrived(&mut end), "");
         l.close();
         let _ = job.await;
-        assert_eq!(change(&l, How::Run, Some(true)).await, nothing(Wait::NotConnected));
+        assert_eq!(change(&l, How::Run, Some(true)).await, Outcome::Refused(Refused::NotConnected));
     }
 
     #[tokio::test]
@@ -1665,7 +1689,8 @@ mod tests {
         l.feed(b"$ ");
         assert!(l.send(b"rm -r".to_vec()));
         assert_eq!(change(&l, How::Run, Some(true)).await, waits(Wait::Typed));
-        // Lost, with that on its line.
+        // Lost, with that on its line and a full-screen program open.
+        l.feed(b"\x1b[?1049h");
         drop(end);
         assert_eq!(job.await.unwrap().1, crate::session::ended::LOST);
         let (mut end, job) = connect(&l).await;
@@ -1673,9 +1698,24 @@ mod tests {
         assert_eq!(change(&l, How::Run, Some(true)).await, waits(Wait::Busy));
         l.feed(b"\r\n$ ");
         assert_eq!(change(&l, How::Run, Some(true)).await, Outcome::Done);
-        assert_eq!(arrived(&mut end), "cd '/x'\r");
+        assert_eq!(arrived(&mut end), "cd '/x y'\r");
         l.close();
         let _ = job.await;
+    }
+
+    #[tokio::test]
+    async fn what_is_behind_a_serial_line_may_have_gone_on_while_it_was_not_connected() {
+        for (protocol, goes_on) in
+            [(Protocol::Serial, true), (Protocol::Telnet, true), (Protocol::Ssh, false)]
+        {
+            let l = Live::new("1", "t", None, protocol, (40, 5), TermOptions::default(), Arc::new(|_, _| ()));
+            let (end, job) = connect(&l).await;
+            l.feed(b"\x1b[?1049h");
+            drop(end);
+            let _ = job.await;
+            let (_end, _job) = connect(&l).await;
+            assert_eq!(l.with(|t| t.alt_screen()), goes_on, "{protocol:?}");
+        }
     }
 
     #[tokio::test]
@@ -1685,7 +1725,7 @@ mod tests {
         l.feed(b"$ ");
         assert_eq!(change(&l, cd::How::Run, Some(true)).await, cd::Outcome::Done);
         let recorded = lock(&l.macro_recorder).take().unwrap().finish();
-        assert_eq!(recorded.steps, [crate::model::MacroStep::Type { text: "cd '/x'\r".into() }]);
+        assert_eq!(recorded.steps, [crate::model::MacroStep::Type { text: "cd '/x y'\r".into() }]);
         l.close();
         let _ = job.await;
     }

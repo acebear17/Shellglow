@@ -3,6 +3,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-16
+- **Amended:** 2026-12-22 — the person can have a terminal's shell taken to a folder (*Change Directory Here*).
 - **Relates to:** [ADR 0032](0032-in-terminal-ai-assist.md) (which keeps shell-integration scripts out of remote
   shells; that stays)
 
@@ -82,3 +83,30 @@ tests on GitHub's Windows computers. Zsh and Fish haven't been tried.
 | Add the lines to the person's profile files | Changes files that aren't Shellglow's, and every other terminal with them |
 | Read the process's folder on Windows | Wrong for PowerShell, and needs unsafe calls into undocumented structures |
 | Type a command into the shell | Shows up in the terminal and in its history, and may land in a running program |
+
+## Amended 2026-12-22: Change Directory Here
+
+A folder in the pane beside a terminal, local or over SSH, has *Change Directory Here* in its menu. It needs two of the
+alternatives above. They stay rejected for following a shell all the time. For one folder, when the person asks for it:
+
+1. **The command is typed into the shell**, as only the shell can change its own folder. It shows in the terminal and in
+   its history like anything the person types, and goes to that terminal alone, also while typing goes to several.
+2. **It runs only where the system and the screen both show that the shell waits for a command.** The system says that
+   the shell alone reads what is typed. The screen shows an empty prompt: one the shell marks (OSC 133), its own
+   standard one, or one that ends as prompts do while the terminal hands on every key, which a question that waits for a
+   whole line doesn't ask for. Otherwise nothing is typed. A message says why, and offers to type the command without
+   its Enter where the line looks like an empty prompt, or else to copy it.
+3. **Which programs read in a terminal is asked of the system, never of the terminal.** On Linux that is `/proc`, for a
+   server with one command that only reads, over the connection it has. On macOS the system has calls for it. On
+   Windows each running program is asked which program runs its console. Microsoft's headers have that question
+   (`ProcessOwnerInformation`) but don't describe it, so its answer counts only while it names a program that Shellglow
+   itself started. Where nothing can be told, as in the Flatpak or on servers without `/proc`, nothing runs by itself.
+4. **A folder's name is only ever text to the shell.** Each kind of shell gets it in its own quotes, with the letters
+   beyond ASCII as numbers where shells read bytes. What can't be written that way is refused. So are network paths, as
+   in decision 3, and the shells of Windows servers, which can't be told apart.
+
+| Option for Windows | Why not |
+|---|---|
+| A job object around each shell | Changes how every local shell starts, and counts programs that have windows of their own |
+| `AttachConsole` and `GetConsoleProcessList` | A program is in one console at a time, so every question takes a helper program |
+| Only which program started which | Git Bash starts its programs through others, ids are used again, and programs with windows of their own count |

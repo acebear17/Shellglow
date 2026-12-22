@@ -6,7 +6,7 @@ use super::Core;
 use crate::access::{Event as Audited, NewEntry};
 use crate::assist::context::{self, Facts, Names};
 use crate::assist::provider::{AssistProvider, CODEX, Call, GEMINI, Kind, Models, Providers, Reply, Status};
-use crate::assist::screen::{self, Quiet};
+use crate::assist::screen::{self, QUIET, Quiet};
 use crate::assist::{
     Assist, Ghost, GhostAt, KeyOutcome, Level, Missing, Pressed, RemarkAt, Shown, Slot, Toggle, TurnOn, View,
     Why, both, completion, fits, fits_row, remark,
@@ -24,8 +24,6 @@ use zeroize::Zeroizing;
 const HOSTS: &str = "assist.hosts";
 /// The local terminal, as a host.
 pub const LOCAL: &str = "local";
-/// Output must have stopped this long for a line to be a prompt, when the shell sends no marks.
-const QUIET: Duration = Duration::from_millis(150);
 /// How long typing must pause before an app is asked, at the least: what a key the screen doesn't show yet, or
 /// Tab, always gets.
 const PAUSE: Duration = Duration::from_millis(300);

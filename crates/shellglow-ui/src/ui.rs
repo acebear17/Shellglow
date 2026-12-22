@@ -1243,6 +1243,9 @@ impl Ui {
                 extra -= usize::from(goes);
                 !goes
             });
+            // What a message offered goes with it.
+            let State { toasts, cd_offers, .. } = &mut *s;
+            cd_offers.retain(|offer, _| toasts.iter().any(|t| t.0 == *offer));
             n
         };
         self.show_toasts();

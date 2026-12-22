@@ -325,13 +325,38 @@ fn outside(p: &Program) -> std::io::Result<CommandBuilder> {
     Ok(cmd)
 }
 
+/// A program started in a terminal, for as long as it runs.
+#[derive(Clone)]
+pub(crate) struct Started {
+    /// The number of its process.
+    pub process: u32,
+    /// Its terminal, open only as long as what serves it.
+    #[cfg(unix)]
+    pub terminal: std::sync::Weak<std::sync::Mutex<Box<dyn portable_pty::MasterPty + Send>>>,
+}
+
+impl Started {
+    /// Whether its terminal hands on what is typed key by key, as a shell's line editor needs it, and not only by the
+    /// line. None where the system doesn't say.
+    pub(crate) fn takes_keys(&self) -> Option<bool> {
+        #[cfg(unix)]
+        {
+            let terminal = self.terminal.upgrade()?;
+            let settings = crate::live::lock(&terminal).get_termios()?;
+            Some(settings.local_flags.bits() & libc::ICANON == 0)
+        }
+        #[cfg(windows)]
+        None
+    }
+}
+
 /// Start a program in a new terminal.
 pub fn open(p: &Program, cols: u16, rows: u16) -> Result<Link> {
     start(p, cols, rows).map(|(link, _)| link)
 }
 
-/// [`open`], and the number of its process while it runs.
-pub(crate) fn start(p: &Program, cols: u16, rows: u16) -> Result<(Link, Option<u32>)> {
+/// [`open`], and what was started.
+pub(crate) fn start(p: &Program, cols: u16, rows: u16) -> Result<(Link, Option<Started>)> {
     let fail = |e: String| Error::Connect(format!("{} didn't start: {e}", p.label));
     let size = PtySize { rows, cols, pixel_width: 0, pixel_height: 0 };
     let pair = native_pty_system().openpty(size).map_err(|e| fail(e.to_string()))?;
@@ -373,11 +398,15 @@ pub(crate) fn start(p: &Program, cols: u16, rows: u16) -> Result<(Link, Option<u
     }
     let mut child = pair.slave.spawn_command(cmd).map_err(|e| fail(e.to_string()))?;
     drop(pair.slave);
-    let process = child.process_id();
     let mut reader = pair.master.try_clone_reader().map_err(|e| fail(e.to_string()))?;
     let mut writer = pair.master.take_writer().map_err(|e| fail(e.to_string()))?;
     let mut killer = child.clone_killer();
-    let master = pair.master;
+    let master = std::sync::Arc::new(std::sync::Mutex::new(pair.master));
+    let started = child.process_id().map(|process| Started {
+        process,
+        #[cfg(unix)]
+        terminal: std::sync::Arc::downgrade(&master),
+    });
     let (l, mut end) = link();
     let tx = end.tx.clone();
     // Says the last output has been passed on.
@@ -400,7 +429,8 @@ pub(crate) fn start(p: &Program, cols: u16, rows: u16) -> Result<(Link, Option<u
                     }
                 }
                 ToRemote::Resize { cols, rows } => {
-                    let _ = master.resize(PtySize { rows, cols, pixel_width: 0, pixel_height: 0 });
+                    let size = PtySize { rows, cols, pixel_width: 0, pixel_height: 0 };
+                    let _ = crate::live::lock(&master).resize(size);
                 }
                 ToRemote::Close => break,
             }
@@ -415,7 +445,7 @@ pub(crate) fn start(p: &Program, cols: u16, rows: u16) -> Result<(Link, Option<u
         let _ = all_read.recv_timeout(std::time::Duration::from_millis(150));
         let _ = tx.blocking_send(FromRemote::Closed { code, reason: "the program ended".into() });
     });
-    Ok((l, process))
+    Ok((l, started))
 }
 
 #[cfg(test)]

@@ -1221,20 +1221,20 @@ msgid "Shellglow can't change folders in the shells of Windows servers."
 msgstr "Shellglow ne peut pas changer de dossier dans les shells des serveurs Windows."
 
 msgctxt "Words"
-msgid "The name {} can't be typed safely into this shell. Change to it there yourself."
-msgstr "Le nom {} ne peut pas être tapé sans risque dans ce shell. Allez-y vous-même."
+msgid "The path {} can't be typed safely into this shell. Change to it there yourself."
+msgstr "Le chemin {} ne peut pas être tapé sans risque dans ce shell. Changez de dossier vous-même dans le shell."
 
 msgctxt "Words"
-msgid "This terminal can't change to {}."
-msgstr "Ce terminal ne peut pas aller dans {}."
+msgid "Shellglow can't change to network folders without a drive letter."
+msgstr "Shellglow ne peut pas aller dans les dossiers réseau sans lettre de lecteur."
 
 msgctxt "Words"
-msgid "Something typed in the terminal hasn't been sent. Press Enter or Ctrl+C there first."
-msgstr "Quelque chose de tapé dans le terminal n'a pas été envoyé. Appuyez-y d'abord sur Entrée ou Ctrl+C."
+msgid "Something may already be typed in the terminal. Press Enter or Ctrl+C there first."
+msgstr "Quelque chose est peut-être déjà tapé dans le terminal. Appuyez d'abord sur Entrée ou Ctrl+C dans ce terminal."
 
 msgctxt "Words"
-msgid "A command is still running in the terminal."
-msgstr "Une commande est encore en cours dans le terminal."
+msgid "The terminal is busy. Try again once it waits for a command."
+msgstr "Le terminal est occupé. Réessayez quand il attendra une commande."
 
 msgctxt "Words"
 msgid "Shellglow can't tell whether the terminal is waiting for a command."
@@ -1242,7 +1242,7 @@ msgstr "Shellglow ne peut pas savoir si le terminal attend une commande."
 
 msgctxt "Words"
 msgid "Type it"
-msgstr "La taper"
+msgstr "Taper la commande"
 
 msgctxt "Words"
 msgid "Copy command"

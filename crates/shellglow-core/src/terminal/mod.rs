@@ -250,8 +250,18 @@ pub struct InputArea {
     pub input_at: Option<usize>,
     /// Nothing is shown after the cursor on its line, nor on rows it wraps into.
     pub after_blank: bool,
+    /// What is shown after the cursor is apart from it, at the window's edge, as a shell's right prompt is.
+    pub after_at_edge: bool,
     /// Nothing is shown on the screen's rows under the cursor's line.
     pub below_blank: bool,
+}
+
+impl InputArea {
+    /// The prompt and what is typed after it, where the shell marked its end.
+    pub fn at_mark(&self) -> Option<(&str, &str)> {
+        let at = self.before.char_indices().nth(self.input_at?).map_or(self.before.len(), |(i, _)| i);
+        self.before.split_at_checked(at)
+    }
 }
 
 impl Osc {
@@ -538,6 +548,12 @@ pub struct Terminal {
     let_go: bool,
 }
 
+/// Brings all that a program can switch on back to how a terminal starts: no full screen; keys, pastes, the mouse and
+/// the cursor as usual; text plain, and scrolled over the whole window.
+const AS_OPENED: &[u8] =
+    b"\x1b[?1049l\x1b[?1;6;1000;1002;1003;1004;1005;1006;2004l\x1b[?7;25;1007h\x1b[4;20l\x1b[<99u\
+    \x1b>\x1b[0 q\x1b(B\x0f\x1b[m\x1b7\x1b[r\x1b8";
+
 /// Lines of the newest output that stay in the grid while there is anything else to compact.
 pub const FRESH: usize = 5_000;
 /// Rows in a block, about: whole lines up to at least this many.
@@ -646,6 +662,10 @@ impl Terminal {
                 self.wiped(m);
                 continue;
             }
+            if m == b'B' && self.holding() {
+                // The prompt is held back too: the cursor is after it only once it is shown.
+                self.show_held();
+            }
             self.mark = match m {
                 b'A' => ShellMark::Prompt,
                 b'B' => ShellMark::Input { prompt: self.text_before_cursor() },
@@ -660,6 +680,11 @@ impl Terminal {
 
     fn holding(&self) -> bool {
         self.parser.sync_timeout().sync_timeout().is_some()
+    }
+    fn show_held(&mut self) {
+        self.parser.stop_sync(&mut self.term);
+        self.settle();
+        self.force_full = true;
     }
     /// The program cleared the scrollback or reset the terminal: that goes for the archive too.
     fn wiped(&mut self, how: u8) {
@@ -818,7 +843,8 @@ impl Terminal {
         &self.mark
     }
 
-    /// The text of the cursor's line, wrapped rows joined, from its start up to the cursor (blanks kept).
+    /// The text of the cursor's line, wrapped rows joined, from its start up to the cursor (blanks kept). A row that
+    /// Zsh filled isn't part of it.
     fn text_before_cursor(&self) -> String {
         let cursor = self.term.grid().cursor.point;
         let cursor_line = cursor.line.min(Line(self.size.rows as i32 - 1));
@@ -833,9 +859,19 @@ impl Terminal {
                     s.push(cell.c);
                 }
             }
+            if l < cursor_line && self.filled_by_zsh(l) {
+                s.clear();
+            }
             l += 1;
         }
         s
+    }
+    /// Whether Zsh filled this row, so that its prompt starts on the next: after output without an end of line it shows
+    /// an inverse `%` (`#` for root), and blanks up to the edge.
+    fn filled_by_zsh(&self, line: Line) -> bool {
+        let row = self.row(line);
+        let last = (0..self.size.cols).rev().map(|c| &row[Column(c)]).find(|cell| cell.c != ' ');
+        last.is_some_and(|cell| matches!(cell.c, '%' | '#') && cell.flags.contains(Flags::INVERSE))
     }
 
     /// The line being typed at, for Assist: what is before the cursor, where the shell said typing starts, and
@@ -855,13 +891,18 @@ impl Terminal {
             _ => None,
         };
         // After the cursor on its row, and on the rows its line wraps into.
-        let mut after_blank = true;
+        let (mut after_blank, mut after_at_edge) = (true, false);
         let mut l = line;
         let mut first_col = cursor.column.0;
         loop {
             let r = &self.term.grid()[l];
-            if (first_col..self.size.cols).any(|c| r[Column(c)].c != ' ' && r[Column(c)].c != '\0') {
+            let mut shown = (first_col..self.size.cols).filter(|c| !matches!(r[Column(*c)].c, ' ' | '\0'));
+            if let Some(first) = shown.next() {
                 after_blank = false;
+                // Zsh leaves the last column free.
+                after_at_edge = l == line
+                    && first > cursor.column.0 + 1
+                    && shown.next_back().unwrap_or(first) + 2 >= self.size.cols;
                 break;
             }
             if !self.wraps(l) || l.0 >= self.size.rows as i32 - 1 {
@@ -885,6 +926,7 @@ impl Terminal {
             before,
             input_at,
             after_blank,
+            after_at_edge,
             below_blank,
         })
     }
@@ -920,9 +962,7 @@ impl Terminal {
     pub fn end_held_update(&mut self) -> bool {
         let over = self.parser.sync_timeout().sync_timeout().is_some_and(|t| t <= std::time::Instant::now());
         if over {
-            self.parser.stop_sync(&mut self.term);
-            self.settle();
-            self.force_full = true;
+            self.show_held();
         }
         over
     }
@@ -1111,6 +1151,17 @@ impl Terminal {
         self.forget_archive();
         self.settle();
         self.search_clear();
+    }
+
+    /// What the last connection left is over once there is a new one: its full screen, and all it switched on. The text
+    /// stays.
+    pub fn connected_anew(&mut self) {
+        self.show_held();
+        self.parser = Processor::new();
+        self.osc = Osc::default();
+        self.mark = ShellMark::None;
+        self.parser.advance(&mut self.term, AS_OPENED);
+        self.settle();
     }
 
     pub fn mode(&self) -> TermMode {
@@ -1441,6 +1492,55 @@ mod tests {
         assert!(x.input_area().is_none());
         x.reset();
         assert_eq!(x.shell_mark(), &ShellMark::None);
+        // In an update that is held back until it is whole, the cursor is after the prompt too.
+        x.feed(b"\x1b[?2026h\x1b]133;A\x07me@h:~$ \x1b]133;B\x07");
+        assert_eq!(x.input_area().unwrap_or_default().at_mark(), Some(("me@h:~$ ", "")));
+    }
+
+    #[test]
+    fn what_zsh_shows_before_and_after_its_prompt_is_not_part_of_it() {
+        // Output without an end of line: a mark, and blanks up to the edge, so the prompt starts on the next row.
+        let fill = " ".repeat(39);
+        for (mark, own) in [("%", "web% "), ("#", "web# ")] {
+            let mut x =
+                t(&format!("no end of line\x1b[1m\x1b[7m{mark}\x1b[27m\x1b[1m\x1b[0m{fill}\r \r{own}"));
+            assert_eq!(x.input_area().unwrap_or_default().before, own);
+            // What is typed wraps as ever.
+            let long = "x".repeat(60);
+            x.feed(long.as_bytes());
+            assert_eq!(x.input_area().unwrap_or_default().before, format!("{own}{long}"));
+        }
+        let after = |shown: &str| {
+            let a = t(&format!("web% \x1b7{shown}\x1b8")).input_area().unwrap_or_default();
+            (a.after_blank, a.after_at_edge && a.below_blank)
+        };
+        assert_eq!(after(""), (true, false));
+        // Its right prompt leaves the last column free; Fish's doesn't.
+        for right in ["\x1b[35G~/src", "\x1b[36G~/src"] {
+            assert_eq!(after(right), (false, true));
+        }
+        // A suggestion right after the cursor, however long, and text that ends before the edge or goes on below.
+        for other in ["ls -l /srv/files/of/ana/and/others/x", "\x1b[20Glater", "\x1b[35G~/src and more"] {
+            assert_eq!(after(other), (false, false), "{other}");
+        }
+    }
+
+    #[test]
+    fn a_new_connection_keeps_the_text_and_nothing_the_last_one_switched_on() {
+        let mut x = t(
+            "old\r\n\x1b[31;7m\x1b[2;4r\x1b[?1;6;1002;1004;1006;2004h\x1b[?7;25l\x1b[4h\x1b=\x1b(0\x1b]133;C\x07",
+        );
+        x.feed(b"\x1b[?1049h\x1b[?2026hvi");
+        x.connected_anew();
+        assert_eq!(x.mode(), t("").mode());
+        assert_eq!(x.shell_mark(), &ShellMark::None);
+        // Its lines go up over the whole window, and their characters are plain ones.
+        x.feed(b"q\r\nq\r\nq\r\nq\r\nq\r\nq");
+        assert_eq!(x.history(), 2);
+        assert_eq!(
+            x.all_text().split_whitespace().collect::<Vec<_>>(),
+            ["old", "q", "q", "q", "q", "q", "q"]
+        );
     }
 
     #[test]

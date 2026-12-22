@@ -1,37 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Change Directory Here: a folder beside a terminal, typed into that terminal and no other.
 
-use super::transfers::Moded;
-use super::{World, world};
+use super::{World, labelled, world};
+use crate::showcase::Shown;
+use shellglow_core::assist::screen::QUIET;
 use shellglow_core::fs::{Entry, EntryKind, FileSystem};
 use shellglow_core::live::{Live, State};
 use shellglow_core::model::Protocol;
-use shellglow_core::session::cd::{How, Outcome, QUIET, Refused, Wait};
+use shellglow_core::session::cd::{How, Outcome, Refused, Wait};
 use shellglow_core::session::{LinkEnd, ToRemote, local::Program};
 use slint::Model;
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
-
-/// A folder of its own for a test, with two folders in it, gone with it.
-struct Folder(PathBuf);
-impl Folder {
-    fn new() -> Self {
-        let dir = std::env::temp_dir().join(format!("sy-cd-{}", shellglow_core::model::new_id()));
-        for name in ["my logs", "data"] {
-            std::fs::create_dir_all(dir.join(name)).unwrap();
-        }
-        Self(dir)
-    }
-    fn path(&self) -> String {
-        self.0.to_string_lossy().replace('\\', "/")
-    }
-}
-impl Drop for Folder {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
-    }
-}
 
 /// Wait until something is so, or fail.
 fn until(what: &str, mut so: impl FnMut() -> bool) {
@@ -65,8 +47,8 @@ fn arrives(end: &mut LinkEnd) -> String {
     got.unwrap()
 }
 
-/// The pane beside the terminal in front, showing a folder.
-fn beside(w: &World, files: Arc<dyn FileSystem>, folder: &Folder) -> i32 {
+/// The pane beside the terminal in front, showing a folder at `path` of these files.
+fn beside(w: &World, files: Arc<dyn FileSystem>, path: &str) -> i32 {
     w.ui.api().set_page("terminal".into());
     let which = w.ui.which(2);
     let entry = |name: &str, kind| Entry {
@@ -81,7 +63,7 @@ fn beside(w: &World, files: Arc<dyn FileSystem>, folder: &Folder) -> i32 {
         let mut st = w.ui.state.borrow_mut();
         let s = st.sides.get_mut(&which).unwrap();
         s.fs = Some(files);
-        s.path = folder.path();
+        s.path = path.into();
         s.files = vec![
             entry("my logs", EntryKind::Folder),
             entry("app.conf", EntryKind::File),
@@ -92,6 +74,10 @@ fn beside(w: &World, files: Arc<dyn FileSystem>, folder: &Folder) -> i32 {
     }
     w.ui.show_side(which);
     which
+}
+/// The files of a server, for which every path is a folder.
+fn server() -> Arc<dyn FileSystem> {
+    Arc::new(Shown::default())
 }
 fn choose(w: &World, which: i32, names: &[&str]) {
     for (n, name) in names.iter().enumerate() {
@@ -107,23 +93,30 @@ fn menu(w: &World, which: i32) -> Vec<String> {
     w.ui.file_menu(which);
     w.ui.api().get_menu().iter().map(|r| r.id.to_string()).collect()
 }
+/// Whether the menu of what is called this has it.
+fn offered(w: &World, which: i32, names: &[&str]) -> bool {
+    choose(w, which, names);
+    menu(w, which).contains(&"cd-here".to_string())
+}
 /// The last message, what its button says, and what that is for.
 fn message(w: &World) -> (i32, String, String, String) {
     let st = w.ui.state.borrow();
     let (n, text, _, action, what) = st.toasts.last().unwrap();
     (*n, text.clone(), action.clone(), what.clone())
 }
+fn waits(why: Wait) -> Outcome {
+    Outcome::Waits { why, line: Some("cd '/x'".into()) }
+}
+/// How often the keyboard was given back to the pane in front.
+fn given_back(w: &World) -> i32 {
+    w.ui.api().get_back_to_pane()
+}
 
 #[test]
 fn it_is_offered_for_one_folder_beside_its_terminal_just_under_open() {
-    let (w, folder) = (world(), Folder::new());
+    let w = world();
     let (s, _end) = terminal(&w, "web");
-    let files: Arc<dyn FileSystem> = Moded::new(w.ui.core.local_files(), true);
-    let which = beside(&w, files.clone(), &folder);
-    let offered = |names: &[&str]| {
-        choose(&w, which, names);
-        menu(&w, which).contains(&"cd-here".to_string())
-    };
+    let which = beside(&w, server(), "/srv");
     choose(&w, which, &["my logs"]);
     let ids = menu(&w, which);
     assert_eq!(ids.iter().take(2).collect::<Vec<_>>(), ["open", "cd-here"]);
@@ -133,22 +126,26 @@ fn it_is_offered_for_one_folder_beside_its_terminal_just_under_open() {
     s.set_state(State::Retrying(3));
     let rest: Vec<String> = ids.into_iter().filter(|i| i != "cd-here").collect();
     assert_eq!(menu(&w, which), rest);
-    assert_eq!(rest, ["open", "download", "rename", "mode", "new-folder", "delete"]);
+    assert_eq!(rest, ["open", "download", "rename", "new-folder", "delete"]);
     s.set_state(State::Ready);
     // A link may lead to a folder. A file doesn't, and two are too many.
-    assert!(offered(&["current"]) && offered(&["data"]));
-    assert!(!offered(&["app.conf"]) && !offered(&["my logs", "data"]));
-    // Nor is it for a terminal that only shows.
-    s.read_only.store(true, std::sync::atomic::Ordering::Relaxed);
-    assert!(!offered(&["data"]));
-    s.read_only.store(false, std::sync::atomic::Ordering::Relaxed);
-    assert!(offered(&["data"]));
+    assert!(offered(&w, which, &["current"]) && offered(&w, which, &["data"]));
+    assert!(!offered(&w, which, &["app.conf"]) && !offered(&w, which, &["my logs", "data"]));
+    // Nor is it for a terminal that only shows, or for a Windows server.
+    s.read_only.store(true, Ordering::Relaxed);
+    assert!(!offered(&w, which, &["data"]));
+    s.read_only.store(false, Ordering::Relaxed);
+    let at = |path: &str| w.ui.state.borrow_mut().sides.get_mut(&which).unwrap().path = path.into();
+    at("/C:/Users/ana");
+    assert!(!offered(&w, which, &["data"]));
+    at("/srv");
+    assert!(offered(&w, which, &["data"]));
     // The Files page's lists are no terminal's.
     {
         let mut st = w.ui.state.borrow_mut();
         let listed = st.sides.get(&which).unwrap().files.clone();
         let page = st.sides.entry(1).or_default();
-        (page.fs, page.files, page.path, page.busy) = (Some(files), listed, folder.path(), false);
+        (page.fs, page.files, page.path, page.busy) = (Some(server()), listed, "/srv".into(), false);
     }
     w.ui.show_side(1);
     choose(&w, 1, &["data"]);
@@ -158,24 +155,24 @@ fn it_is_offered_for_one_folder_beside_its_terminal_just_under_open() {
 
 #[test]
 fn what_a_message_offers_to_type_goes_to_its_own_terminal_alone_and_is_not_run() {
-    let (w, folder) = (world(), Folder::new());
+    let w = world();
     let (db, mut db_end) = terminal(&w, "db");
     let (web, mut web_end) = terminal(&w, "web");
-    let which = beside(&w, Moded::new(w.ui.core.local_files(), true), &folder);
+    let which = beside(&w, server(), "/srv");
     choose(&w, which, &["my logs"]);
-    let to = w.ui.cd_to(which).unwrap();
-    let looks = Outcome::Waits { why: Wait::Unsure { looks: true }, line: Some("cd '/my logs'".into()) };
-    w.ui.cd_done(to, How::Run, looks);
+    w.ui.cd_done(w.ui.cd_to(which).unwrap(), waits(Wait::Unsure { looks: true }));
     let (n, _, action, _) = message(&w);
     assert_eq!(action, "Type it");
-    // By now another terminal is in front, and typing goes to every one of them.
+    // By now both are in one tab, the other has the keyboard, and what is typed goes to both.
     w.ui.pick_tab(0);
-    w.ui.api().set_broadcast(true);
-    assert_eq!(w.ui.active().as_ref(), Some(&db.id));
+    let tab = w.ui.api().get_tabs().iter().find(|t| !t.active).unwrap().id.to_string();
+    w.ui.tab_into(&tab);
+    w.ui.pick_pane(&db.id);
+    w.ui.toggle_broadcast();
+    assert_eq!((w.ui.active(), w.ui.typed_into(&db.id).len()), (Some(db.id.clone()), 2));
     until("at rest", || web.quiet_for() > QUIET);
     w.ui.toast_action(n);
-    let typed = arrives(&mut web_end);
-    assert!(typed.starts_with("cd ") && typed.contains("/my logs") && !typed.contains('\r'), "{typed:?}");
+    assert_eq!(arrives(&mut web_end), "cd '/srv/my logs'");
     assert!(db.send(b"first".to_vec()));
     assert_eq!(arrives(&mut db_end), "first");
     // The message is gone, and its button does nothing more.
@@ -184,85 +181,136 @@ fn what_a_message_offers_to_type_goes_to_its_own_terminal_alone_and_is_not_run()
 }
 
 #[test]
+fn an_offer_ends_with_its_message_and_does_nothing_while_the_window_is_locked() {
+    let w = world();
+    let (_web, _end) = terminal(&w, "web");
+    let which = beside(&w, server(), "/srv");
+    choose(&w, which, &["data"]);
+    let offer = || {
+        w.ui.cd_done(w.ui.cd_to(which).unwrap(), waits(Wait::Unsure { looks: true }));
+        assert_eq!(w.ui.state.borrow().cd_offers.len(), 1);
+        message(&w).0
+    };
+    offer();
+    // Newer messages push it out.
+    for _ in 0..4 {
+        w.ui.toast("Copied", 0);
+    }
+    assert!(w.ui.state.borrow().cd_offers.is_empty());
+    let (n, before) = (offer(), given_back(&w));
+    w.ui.api().set_locked(true);
+    w.ui.toast_action(n);
+    assert!(w.ui.state.borrow().cd_offers.is_empty());
+    assert_eq!(given_back(&w), before, "it got as far as the terminal");
+}
+
+#[test]
 fn a_message_says_why_nothing_was_typed_and_offers_what_can_be_done_instead() {
-    let (w, folder) = (world(), Folder::new());
+    let w = world();
     let (s, _end) = terminal(&w, "web");
-    let which = beside(&w, Moded::new(w.ui.core.local_files(), true), &folder);
+    let which = beside(&w, server(), "/srv");
     choose(&w, which, &["my logs"]);
-    let done = |how, outcome| w.ui.cd_done(w.ui.cd_to(which).unwrap(), how, outcome);
+    let said = |outcome| {
+        w.ui.cd_done(w.ui.cd_to(which).unwrap(), outcome);
+        let (_, text, button, what) = message(&w);
+        (text, button, what)
+    };
     let cant_tell = "Shellglow can't tell whether the terminal is waiting for a command.";
-    for (why, said, action) in [
+    for (why, text, button, what) in [
         (
             Wait::Typed,
-            "Something typed in the terminal hasn't been sent. Press Enter or Ctrl+C there first.",
+            "Something may already be typed in the terminal. Press Enter or Ctrl+C there first.",
             "Copy command",
+            "copy:cd '/x'",
         ),
-        (Wait::Busy, "A command is still running in the terminal.", "Copy command"),
-        (Wait::FullScreen, "A full-screen program is open in this terminal.", "Copy command"),
-        (Wait::Secret, "This terminal is asking for a password.", "Copy command"),
-        (Wait::Unsure { looks: false }, cant_tell, "Copy command"),
-        (Wait::Unsure { looks: true }, cant_tell, "Type it"),
+        (
+            Wait::Busy,
+            "The terminal is busy. Try again once it waits for a command.",
+            "Copy command",
+            "copy:cd '/x'",
+        ),
+        (Wait::FullScreen, "A full-screen program is open in this terminal.", "Copy command", "copy:cd '/x'"),
+        (Wait::Secret, "This terminal is asking for a password.", "Copy command", "copy:cd '/x'"),
+        (Wait::Unsure { looks: false }, cant_tell, "Copy command", "copy:cd '/x'"),
+        (Wait::Unsure { looks: true }, cant_tell, "Type it", "cd:"),
     ] {
-        done(How::Run, Outcome::Waits { why, line: Some("cd '/x'".into()) });
-        let (_, text, button, what) = message(&w);
-        assert_eq!((text.as_str(), button.as_str()), (said, action));
-        assert_eq!(what, if action == "Type it" { "cd:" } else { "copy:cd '/x'" });
+        assert_eq!(said(waits(why)), (text.into(), button.into(), what.into()));
+        // A name that can't be typed there can't be copied for it either.
+        assert_eq!(said(Outcome::Waits { why, line: None }), (text.into(), String::new(), String::new()));
     }
-    // Typing it was what was offered: it isn't offered again.
-    done(How::Type, Outcome::Waits { why: Wait::Busy, line: Some("cd '/x'".into()) });
-    assert_eq!(message(&w).2, "Copy command");
     // What can't be done at all is only said.
-    let nothing = |why| Outcome::Waits { why, line: None };
-    for (outcome, said) in [
-        (nothing(Wait::ReadOnly), "This terminal is read only: nothing can be typed there."),
-        (nothing(Wait::NotConnected), "This terminal isn't connected."),
-        (Outcome::Refused(Refused::NotFolder), "my logs isn't a folder."),
+    for (why, text) in [
+        (Refused::ReadOnly, "This terminal is read only: nothing can be typed there."),
+        (Refused::NotConnected, "This terminal isn't connected."),
+        (Refused::NotFolder, "my logs isn't a folder."),
+        (Refused::WindowsServer, "Shellglow can't change folders in the shells of Windows servers."),
         (
-            Outcome::Refused(Refused::WindowsServer),
-            "Shellglow can't change folders in the shells of Windows servers.",
+            Refused::Characters,
+            "The path /srv/my logs can't be typed safely into this shell. Change to it there yourself.",
         ),
-        (
-            Outcome::Refused(Refused::Characters),
-            "The name my logs can't be typed safely into this shell. Change to it there yourself.",
-        ),
-        (Outcome::Refused(Refused::Elsewhere), "This terminal can't change to my logs."),
+        (Refused::Elsewhere, "Shellglow can't change to network folders without a drive letter."),
     ] {
-        done(How::Run, outcome);
-        let (_, text, button, _) = message(&w);
-        assert_eq!((text.as_str(), button.as_str()), (said, ""));
+        assert_eq!(said(Outcome::Refused(why)), (text.into(), String::new(), String::new()));
     }
     // An AI program holds the terminal: said there, as when a key is typed.
     let last = message(&w).0;
-    done(How::Run, nothing(Wait::Held));
+    said(Outcome::Refused(Refused::Held));
     assert_eq!(message(&w).0, last);
     assert!(w.ui.state.borrow().views.get(&s.id).unwrap().kept.0);
 }
 
 #[test]
-fn the_keyboard_goes_back_to_the_terminal_unless_another_is_in_front_by_then() {
-    let (w, folder) = (world(), Folder::new());
+fn the_keyboard_goes_back_to_the_terminal_when_it_is_asked_for_and_not_once_it_is_done() {
+    let w = world();
     let (_db, _db_end) = terminal(&w, "db");
-    let (_web, _web_end) = terminal(&w, "web");
-    let which = beside(&w, Moded::new(w.ui.core.local_files(), true), &folder);
+    let (web, _web_end) = terminal(&w, "web");
+    let which = beside(&w, server(), "/srv");
     choose(&w, which, &["data"]);
     let to = w.ui.cd_to(which).unwrap();
-    let back = || w.ui.api().get_back_to_pane();
-    let before = back();
-    w.ui.cd_done(to.clone(), How::Run, Outcome::Done);
-    assert_eq!(back(), before + 1);
+    // After a moment, with the panes made as drawing them would.
+    let has_keyboard = || {
+        assert_eq!(labelled(&w.ui, "Terminal web").len(), 1);
+        i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(200));
+        w.ui.state.borrow().typing_in.as_ref() == Some(&web.id)
+    };
+    // The find bar keeps it until then.
+    w.ui.api().set_find_open(true);
+    assert!(!has_keyboard());
+    w.ui.side_action(which, "cd-here");
+    assert!(has_keyboard());
+    let before = given_back(&w);
+    w.ui.cd_done(to.clone(), Outcome::Done);
+    assert_eq!(given_back(&w), before, "the person may be typing somewhere else by now");
+    // Another terminal in front keeps it.
     w.ui.pick_tab(0);
-    w.ui.cd_done(to, How::Run, Outcome::Done);
-    assert_eq!(back(), before + 1);
+    w.ui.cd_send(to, How::Type);
+    assert_eq!(given_back(&w), before);
+}
+
+/// A folder of its own for a test, with a folder in it, gone with it.
+struct Folder(PathBuf);
+impl Folder {
+    fn new() -> Self {
+        let dir = std::env::temp_dir().join(format!("sy-cd-{}", shellglow_core::model::new_id()));
+        std::fs::create_dir_all(dir.join("my logs")).unwrap();
+        Self(dir)
+    }
+}
+impl Drop for Folder {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
 }
 
 /// From the menu to the shell: one of this computer goes to the folder, and what comes next runs there.
 #[test]
 fn a_shell_of_this_computer_goes_to_the_folder_chosen_beside_it() {
     let (w, folder) = (world(), Folder::new());
+    let path = folder.0.to_string_lossy().replace('\\', "/");
     let shell = Program {
         label: "here".into(),
         path: if cfg!(windows) { "cmd.exe" } else { "sh" }.into(),
-        folder: Some(folder.path()),
+        folder: Some(path.clone()),
         ..Program::default()
     };
     let s = {
@@ -270,7 +318,7 @@ fn a_shell_of_this_computer_goes_to_the_folder_chosen_beside_it() {
         w.ui.core.open_program(shell, (120, 24)).unwrap()
     };
     w.ui.show_session(&s);
-    let which = beside(&w, w.ui.core.local_files(), &folder);
+    let which = beside(&w, w.ui.core.local_files(), &path);
     choose(&w, which, &["my logs"]);
     // Asked again while the shell still starts.
     until("typed", || {

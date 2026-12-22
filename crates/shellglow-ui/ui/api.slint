@@ -1968,16 +1968,18 @@ export global Words {
         return self.say-cd(id, a, b);
     }
 
-    // Change Directory Here: a folder beside a terminal, typed into that terminal (sides.rs). A function of its own:
-    // the Rust made of one nests a level deeper with each of its lines, and rustc runs out of stack in a longer one.
+    // Change Directory Here: a folder beside a terminal, typed into that terminal (sides.rs). `a` is its name, `b` its
+    // whole path. A function of its own: the Rust made of one nests a level deeper with each of its lines, and rustc
+    // runs out of stack in a longer one.
     pure function say-cd(id: string, a: string, b: string) -> string {
         if (id == "cd-here") { return @tr("Change Directory Here"); }
         if (id == "cd-not-folder") { return @tr("{} isn't a folder.", a); }
         if (id == "cd-windows-server") { return @tr("Shellglow can't change folders in the shells of Windows servers."); }
-        if (id == "cd-unwritable") { return @tr("The name {} can't be typed safely into this shell. Change to it there yourself.", a); }
-        if (id == "cd-unsupported") { return @tr("This terminal can't change to {}.", a); }
-        if (id == "cd-typed") { return @tr("Something typed in the terminal hasn't been sent. Press Enter or Ctrl+C there first."); }
-        if (id == "cd-busy") { return @tr("A command is still running in the terminal."); }
+        // The name of a folder further up may be why.
+        if (id == "cd-unwritable") { return @tr("The path {} can't be typed safely into this shell. Change to it there yourself.", b); }
+        if (id == "cd-network") { return @tr("Shellglow can't change to network folders without a drive letter."); }
+        if (id == "cd-typed") { return @tr("Something may already be typed in the terminal. Press Enter or Ctrl+C there first."); }
+        if (id == "cd-busy") { return @tr("The terminal is busy. Try again once it waits for a command."); }
         if (id == "cd-unsure") { return @tr("Shellglow can't tell whether the terminal is waiting for a command."); }
         if (id == "cd-type") { return @tr("Type it"); }
         if (id == "cd-copy") { return @tr("Copy command"); }

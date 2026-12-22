@@ -25,8 +25,9 @@ async fn probe(live: &Live) -> cd::Probe {
     let server = lock(&live.ssh).clone();
     let Some(server) = server else { return cd::Probe::default() };
     match server.exec(cd::ASK_SERVER, None, 8192, Duration::from_secs(5)).await {
-        Ok(out) => cd::Probe::of_server(&String::from_utf8_lossy(&out.stdout)),
-        Err(_) => cd::Probe::default(),
+        // Only the whole answer counts: what is missing may be the one that matters.
+        Ok(out) if !out.truncated => cd::Probe::of_server(&String::from_utf8_lossy(&out.stdout)),
+        _ => cd::Probe::default(),
     }
 }
 
@@ -205,17 +206,19 @@ impl Core {
         folder: &str,
         how: cd::How,
     ) -> Result<cd::Outcome> {
-        use cd::{Outcome, Refused, Wait};
-        let live = self.session(session).ok_or_else(|| Error::NotFound("that terminal".into()))?;
+        use cd::{Outcome, Refused};
+        // What the terminal shows from now on is newer than all that is asked here.
+        let asked = Instant::now();
+        let Some(live) = self.session(session) else { return Ok(Outcome::Refused(Refused::NotConnected)) };
         let here = live.is_here();
         // Only a terminal whose own files these are: its server's over SSH, or this computer's beside its shell.
         if (!here && live.protocol != Protocol::Ssh) || files.is_this_computer() != here {
             return Ok(Outcome::Refused(Refused::Elsewhere));
         }
         if live.state() != State::Ready {
-            return Ok(Outcome::Waits { why: Wait::NotConnected, line: None });
+            return Ok(Outcome::Refused(Refused::NotConnected));
         }
-        let to = match cd::Destination::new(folder) {
+        let to = match cd::Destination::new(folder, here) {
             Ok(to) => to,
             Err(why) => return Ok(Outcome::Refused(why)),
         };
@@ -225,7 +228,6 @@ impl Core {
             return Ok(Outcome::Refused(Refused::NotFolder));
         }
         // Last, so that what the system says still holds when the line is typed.
-        let asked = Instant::now();
         let probe = probe(&live).await;
         let marks = self.settings.bool("terminal.bracketed_paste");
         Ok(live.change_folder(&to, how, probe, asked, marks))

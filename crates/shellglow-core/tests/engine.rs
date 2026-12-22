@@ -434,52 +434,71 @@ async fn until_so(s: &Live, what: &str, mut so: impl AsyncFnMut() -> bool) {
     panic!("never happened in {}: {what}: {}", s.title(), s.with(|t| t.all_text()));
 }
 
-/// Something that asks `Name: ` and makes a file called what it is told, as one of sh's kin runs it.
-const ASKS: &str = "printf \"Name: \"; read a; echo ok >$a.txt";
+/// Something that asks with what could be a prompt and makes a file called what it is told, as one of sh's kin runs it.
+const ASKS: &str = "printf \"Name> \"; read a; echo ok >$a.txt";
 
 /// Change Directory Here in a shell that just started: it goes to `folder`, one of `files`, and what comes next runs
-/// there. Nothing is typed into a line that was begun, nor into `asks`, what asks for a name as [`ASKS`] does: the
-/// shell itself, and a program it starts.
+/// there. Nothing is typed into a line that was begun, nor run while `asks` wait for a name, as [`ASKS`] does: the shell
+/// itself, and a program it starts.
 async fn goes_to(w: &World, s: &Live, files: Arc<dyn FileSystem>, folder: &str, asks: [&str; 2]) {
-    use shellglow_core::session::cd::{How, Outcome, QUIET, Refused, Wait};
+    use shellglow_core::assist::screen::QUIET;
+    use shellglow_core::session::cd::{How, Outcome, Refused, Wait};
     let change = async |to: &str, how| w.core.change_folder(&s.id, files.clone(), to, how).await;
     let made = async |name: &str| files.stat(&join(folder, name)).await.is_ok();
     let back = parent(folder);
-    until_so(s, "it rests at a prompt", async || match change(folder, How::Run).await.unwrap() {
-        Outcome::Done => true,
-        Outcome::Waits { why: Wait::Busy | Wait::Unsure { .. } | Wait::NotConnected, .. } => false,
-        other => panic!("{}: {other:?}", s.title()),
+    let shown = || s.with(|t| t.all_text());
+    // The prompt after what was sent when this was shown: what is typed sooner goes to what still runs.
+    let prompt_after = async |before: String| {
+        let at_prompt = || s.with(|t| t.cursor_text().ends_with(['$', '#', '%', '>']));
+        until_so(s, "its prompt is back", async || s.quiet_for() > QUIET && shown() != before && at_prompt())
+            .await;
+    };
+    let mut before = String::new();
+    until_so(s, "it rests at a prompt", async || {
+        before = shown();
+        match change(folder, How::Run).await.unwrap() {
+            Outcome::Done => true,
+            Outcome::Waits { why: Wait::Busy | Wait::Unsure { .. }, .. }
+            | Outcome::Refused(Refused::NotConnected) => false,
+            other => panic!("{}: {other:?}", s.title()),
+        }
     })
     .await;
+    prompt_after(before).await;
     assert!(s.send(b"echo ok >begun.txt".to_vec()));
     for how in [How::Run, How::Type] {
         let r = change(&back, how).await.unwrap();
-        assert!(matches!(r, Outcome::Waits { why: Wait::Typed, line: Some(_) }), "{}: {r:?}", s.title());
+        assert!(matches!(r, Outcome::Waits { why: Wait::Typed, .. }), "{}: {r:?}", s.title());
     }
+    let before = shown();
     assert!(s.send(b"\r".to_vec()));
     until_so(s, "the line runs as it was begun", async || made("begun.txt").await).await;
+    prompt_after(before).await;
     for (ask, name) in asks.into_iter().zip(["ana", "eva"]) {
         assert!(s.send(format!("{ask}\r").into_bytes()));
-        let waits = || s.with(|t| t.cursor_text().starts_with("Name:")) && s.quiet_for() > QUIET;
-        until_so(s, ask, async || waits()).await;
-        for how in [How::Run, How::Type] {
-            let r = change(&back, how).await.unwrap();
-            let left = matches!(
-                r,
-                Outcome::Waits { why: Wait::Busy | Wait::Unsure { looks: false }, line: Some(_) }
-            );
-            assert!(left, "{}: {ask}: {r:?}", s.title());
-        }
+        let asked =
+            || s.with(|t| ["Name>", "read>"].contains(&t.cursor_text().as_str())) && s.quiet_for() > QUIET;
+        until_so(s, ask, async || asked()).await;
+        let r = change(&back, How::Run).await.unwrap();
+        let left = matches!(r, Outcome::Waits { why: Wait::Busy | Wait::Unsure { .. }, .. });
+        assert!(left, "{}: {ask}: {r:?}", s.title());
+        let before = shown();
         assert!(s.send(format!("{name}\r").into_bytes()));
         until_so(s, "it is told the name alone", async || made(&format!("{name}.txt")).await).await;
+        prompt_after(before).await;
     }
     let file = change(&join(folder, "begun.txt"), How::Run).await.unwrap();
     assert_eq!(file, Outcome::Refused(Refused::NotFolder));
     assert!(change(&join(folder, "gone"), How::Run).await.is_err());
+    // A path on the network isn't even looked at: that would sign in to the computer it names. Only this computer's own
+    // files have none where it isn't Windows.
+    if cfg!(windows) || !s.is_here() {
+        let away = change("//server.invalid/share", How::Run).await.unwrap();
+        assert_eq!(away, Outcome::Refused(Refused::Elsewhere));
+    }
     assert!(s.send(b"exit\r".to_vec()));
     until_so(s, "it ends", async || matches!(s.state(), State::Ended(_))).await;
-    let ended = change(&back, How::Run).await.unwrap();
-    assert_eq!(ended, Outcome::Waits { why: Wait::NotConnected, line: None });
+    assert_eq!(change(&back, How::Run).await.unwrap(), Outcome::Refused(Refused::NotConnected));
 }
 
 /// Every shell this computer has, whether its folder is followed or not (ADR 0065).
@@ -489,7 +508,7 @@ async fn the_shells_of_this_computer_change_folder_for_the_person() {
     let w = world().await;
     let root = w.root.to_string_lossy().replace('\\', "/");
     // Command Prompt shows the lines of a batch file after its prompt, as if it waited there.
-    std::fs::write(w.root.join("ask.bat"), "set /p a=Name: \r\necho ok>%a%.txt\r\n").unwrap();
+    std::fs::write(w.root.join("ask.bat"), "set /p \"a=Name> \"\r\necho ok>%a%.txt\r\n").unwrap();
     let sh = format!("sh -c '{ASKS}'");
     let program = if cfg!(windows) { r"cmd /c ..\ask.bat" } else { &sh };
     // Nobody's own startup files are read in this home, and Zsh has some, so it doesn't offer to write them.
@@ -500,8 +519,11 @@ async fn the_shells_of_this_computer_change_folder_for_the_person() {
         for mut p in local::shells(&local::program_found) {
             let asks = match p.label.as_str() {
                 "Command Prompt" => [r"..\ask.bat", program],
-                "PowerShell 7" | "PowerShell" => [r#"echo ok >"$(Read-Host Name).txt""#, program],
-                "Fish" => ["read -P 'Name: ' a; echo ok >$a.txt", program],
+                "PowerShell 7" | "PowerShell" => {
+                    [r#"[Console]::Write('Name> '); echo ok >"$([Console]::ReadLine()).txt""#, program]
+                }
+                // Before Fish 4 nothing tells its question in other words from a prompt.
+                "Fish" => ["read a; echo ok >$a.txt", program],
                 "Git Bash" | "Bash" | "Zsh" | "sh" => [ASKS, &sh],
                 // WSL has files of its own.
                 _ => continue,
@@ -520,11 +542,49 @@ async fn the_shells_of_this_computer_change_folder_for_the_person() {
             p.folder = Some(root.clone());
             p.env.push(("HOME".into(), root.clone()));
             let s = w.core.open_program(p, (160, 30)).unwrap();
+            // Below Windows' list of drives the file pane writes a path with a `/` before it.
+            let folder = if cfg!(windows) && follow { format!("/{folder}") } else { folder };
             goes_to(&w, &s, w.core.local_files(), &folder, asks).await;
             w.core.close_session(&s.id);
         }
     }
     assert!(n > 0, "this computer has a shell");
+}
+
+/// Only a folder of the terminal's own files is typed there, as the person's settings have a paste.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_folder_is_typed_only_into_the_terminal_whose_files_it_is_one_of() {
+    use shellglow_core::assist::screen::QUIET;
+    use shellglow_core::session::cd::{How, Outcome, Refused, Wait};
+    let w = world().await;
+    trusting(&w.core);
+    let here = w.root.to_string_lossy().replace('\\', "/");
+    for (marked, typed) in [(true, "\x1b[200~cd '/'\x1b[201~"), (false, "cd '/'")] {
+        w.core.settings.set("terminal.bracketed_paste", shellglow_policy::Value::Bool(marked)).unwrap();
+        let s = open(&w).await;
+        let files = w.core.session_files(&s.id).await.unwrap();
+        let mut echo = s.watch_output();
+        s.feed(b"\x1b[?2004h$ ");
+        until("it rests", || s.quiet_for() > QUIET).await;
+        for how in [How::Run, How::Type] {
+            let r = w.core.change_folder(&s.id, w.core.local_files(), &here, how).await.unwrap();
+            assert_eq!(r, Outcome::Refused(Refused::Elsewhere));
+        }
+        let (link, _end) = shellglow_core::session::link();
+        let telnet = w.core.open_link_as("switch", link, (80, 24), Protocol::Telnet);
+        let r = w.core.change_folder(&telnet.id, files.clone(), "/", How::Type).await.unwrap();
+        assert_eq!(r, Outcome::Refused(Refused::Elsewhere));
+        // This server doesn't say what reads in the terminal, so nothing runs by itself.
+        let r = w.core.change_folder(&s.id, files.clone(), "/", How::Run).await.unwrap();
+        assert!(matches!(r, Outcome::Waits { why: Wait::Unsure { looks: true }, .. }), "{r:?}");
+        assert_eq!(w.core.change_folder(&s.id, files, "/", How::Type).await.unwrap(), Outcome::Done);
+        let mut text = String::new();
+        while text.len() < typed.len() {
+            let more = tokio::time::timeout(Duration::from_secs(20), echo.recv()).await;
+            text.push_str(&more.expect("the server sends back what it gets").unwrap());
+        }
+        assert_eq!(text, typed);
+    }
 }
 
 /// The real OpenSSH server of the `openssh` CI job, as in `recorded.rs`: skipped where none is named.

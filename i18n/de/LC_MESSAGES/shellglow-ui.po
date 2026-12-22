@@ -1210,7 +1210,7 @@ msgstr "Öffnen"
 
 msgctxt "Words"
 msgid "Change Directory Here"
-msgstr "Terminal in diesen Ordner wechseln"
+msgstr "Im Terminal hierher wechseln"
 
 msgctxt "Words"
 msgid "{} isn't a folder."
@@ -1221,20 +1221,20 @@ msgid "Shellglow can't change folders in the shells of Windows servers."
 msgstr "Shellglow kann in den Shells von Windows-Servern nicht den Ordner wechseln."
 
 msgctxt "Words"
-msgid "The name {} can't be typed safely into this shell. Change to it there yourself."
-msgstr "Der Name {} lässt sich nicht sicher in diese Shell tippen. Wechseln Sie dort selbst dorthin."
+msgid "The path {} can't be typed safely into this shell. Change to it there yourself."
+msgstr "Der Pfad {} lässt sich nicht sicher in diese Shell tippen. Wechseln Sie in der Shell selbst in den Ordner."
 
 msgctxt "Words"
-msgid "This terminal can't change to {}."
-msgstr "Dieses Terminal kann nicht zu {} wechseln."
+msgid "Shellglow can't change to network folders without a drive letter."
+msgstr "Shellglow kann nicht in Netzwerkordner ohne Laufwerksbuchstaben wechseln."
 
 msgctxt "Words"
-msgid "Something typed in the terminal hasn't been sent. Press Enter or Ctrl+C there first."
-msgstr "Etwas, das im Terminal eingegeben wurde, ist noch nicht gesendet. Drücken Sie dort zuerst die Eingabetaste oder Strg+C."
+msgid "Something may already be typed in the terminal. Press Enter or Ctrl+C there first."
+msgstr "Im Terminal ist vielleicht schon etwas eingegeben. Drücken Sie dort zuerst die Eingabetaste oder Strg+C."
 
 msgctxt "Words"
-msgid "A command is still running in the terminal."
-msgstr "Im Terminal läuft noch ein Befehl."
+msgid "The terminal is busy. Try again once it waits for a command."
+msgstr "Das Terminal ist beschäftigt. Versuchen Sie es erneut, sobald es auf einen Befehl wartet."
 
 msgctxt "Words"
 msgid "Shellglow can't tell whether the terminal is waiting for a command."

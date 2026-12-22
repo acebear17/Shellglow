@@ -3,6 +3,7 @@
 //! (ADR 0032 §4). Pure functions over what the terminal shows.
 
 use crate::terminal::{InputArea, ShellMark};
+use std::time::Duration;
 
 /// Why Assist keeps quiet.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -25,6 +26,9 @@ pub struct Line {
     pub prompt: String,
     pub input: String,
 }
+
+/// Output must have stopped this long for a line to be a prompt, when the shell sends no marks.
+pub const QUIET: Duration = Duration::from_millis(150);
 
 /// How prompts end, when the shell sends no marks.
 const PROMPT_ENDS: [&str; 5] = ["$ ", "# ", "% ", "> ", "❯ "];
@@ -139,10 +143,7 @@ pub fn read(
 ) -> Result<Line, Quiet> {
     let area = area.ok_or(Quiet::FullScreen)?;
     let split = match mark {
-        ShellMark::Input { .. } => {
-            let at = area.input_at.ok_or(Quiet::NotAtPrompt)?;
-            area.before.char_indices().nth(at).map_or(area.before.len(), |(i, _)| i)
-        }
+        ShellMark::Input { .. } => area.at_mark().ok_or(Quiet::NotAtPrompt)?.0.len(),
         ShellMark::Prompt | ShellMark::Running => return Err(Quiet::NotAtPrompt),
         ShellMark::None | ShellMark::Done => {
             let at = prompt_end(&area.before, device).filter(|_| quiet).ok_or(Quiet::NotAtPrompt)?;

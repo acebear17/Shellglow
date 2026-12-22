@@ -1194,7 +1194,7 @@ impl Ui {
         if two_files {
             items.insert(1, ("compare-two", "splitv", "", false));
         }
-        if self.cd_to(which).is_some_and(|to| self.cd_fits(&to.session)) {
+        if self.cd_to(which).is_some_and(|to| self.cd_fits(&to)) {
             items.insert(1, ("cd-here", "terminal", "", false));
         }
         if self.beside_here(which) {
@@ -1280,13 +1280,13 @@ impl Ui {
         })
         .flatten()
     }
-    /// Whether the shell of a terminal can be told to change folder: it is one of this computer or over SSH, runs,
-    /// and doesn't only show.
-    fn cd_fits(&self, session: &str) -> bool {
-        self.core.session(session).is_some_and(|s| {
-            (s.is_here() || s.protocol == Protocol::Ssh)
-                && s.state() == shellglow_core::live::State::Ready
+    /// Whether the terminal's shell can be told to go there now: it runs, and not on a Windows server, whose shells
+    /// need different lines; and the terminal doesn't only show.
+    fn cd_fits(&self, to: &CdTo) -> bool {
+        self.core.session(&to.session).is_some_and(|s| {
+            s.state() == shellglow_core::live::State::Ready
                 && !s.read_only.load(std::sync::atomic::Ordering::Relaxed)
+                && cd::Destination::new(&to.folder, s.is_here()) != Err(cd::Refused::WindowsServer)
         })
     }
     /// Types the line for a folder into the terminal it is for, and no other: never into all the panes that are typed
@@ -1295,55 +1295,53 @@ impl Ui {
         if self.is_locked() {
             return;
         }
+        // The keyboard goes back to the terminal now, if it is in front. Once it is done, the person may be typing
+        // somewhere else.
+        self.within(self.win_of(&to.session), || {
+            if self.active().as_ref() == Some(&to.session) {
+                let a = self.api();
+                a.set_back_to_pane(a.get_back_to_pane().wrapping_add(1));
+            }
+        });
         let (core, CdTo { session, fs, folder }) = (self.core.clone(), to.clone());
         self.attempt(
             async move { core.change_folder(&session, fs, &folder, how).await },
-            move |ui, outcome| ui.cd_done(to, how, outcome),
+            move |ui, outcome| ui.cd_done(to, outcome),
         );
     }
-    /// What came of it: the keyboard goes back to the terminal, or a message says why nothing was typed and offers
-    /// what the person can do instead.
-    pub(crate) fn cd_done(&self, to: CdTo, how: cd::How, outcome: cd::Outcome) {
+    /// What came of it: a message says why nothing was typed, and offers what the person can do instead.
+    pub(crate) fn cd_done(&self, to: CdTo, outcome: cd::Outcome) {
         use cd::{Outcome, Refused, Wait};
-        let (why, line) = match outcome {
-            Outcome::Done => {
-                // Unless another is in front of its window by now.
-                return self.within(self.win_of(&to.session), || {
-                    if self.active().as_ref() == Some(&to.session) {
-                        let a = self.api();
-                        a.set_back_to_pane(a.get_back_to_pane().wrapping_add(1));
-                    }
-                });
-            }
-            Outcome::Refused(why) => {
-                let words = match why {
-                    Refused::NotFolder => "cd-not-folder",
-                    Refused::WindowsServer => "cd-windows-server",
-                    Refused::Characters => "cd-unwritable",
-                    Refused::Elsewhere => "cd-unsupported",
-                };
-                return self.toast(&self.say(words, &file_name(&to.folder), ""), 1);
-            }
-            Outcome::Waits { why: Wait::Held, .. } => return self.show_kept(&to.session),
-            Outcome::Waits { why, line } => (why, line),
+        let words = match &outcome {
+            Outcome::Done => return,
+            Outcome::Refused(why) => match why {
+                Refused::NotFolder => "cd-not-folder",
+                Refused::Elsewhere => "cd-network",
+                Refused::WindowsServer => "cd-windows-server",
+                Refused::Characters => "cd-unwritable",
+                Refused::Held => return self.show_kept(&to.session),
+                Refused::ReadOnly => "share-no-read-only",
+                Refused::NotConnected => "share-no-connection",
+            },
+            Outcome::Waits { why, .. } => match why {
+                Wait::Typed => "cd-typed",
+                Wait::Busy => "cd-busy",
+                Wait::FullScreen => "share-no-full",
+                Wait::Secret => "share-no-secret",
+                Wait::Unsure { .. } => "cd-unsure",
+            },
         };
-        let words = match why {
-            Wait::Typed => "cd-typed",
-            Wait::Busy => "cd-busy",
-            Wait::FullScreen => "share-no-full",
-            Wait::Secret => "share-no-secret",
-            Wait::Unsure { .. } => "cd-unsure",
-            Wait::ReadOnly => "share-no-read-only",
-            Wait::Held | Wait::NotConnected => "share-no-connection",
-        };
-        let words = self.say(words, "", "");
-        let Some(line) = line else { return self.toast(&words, 1) };
-        if how == cd::How::Run && why == (Wait::Unsure { looks: true }) {
+        let words = self.say(words, &file_name(&to.folder), &to.folder);
+        match outcome {
             // For the person to look at and send.
-            let n = self.toast_with(&words, 1, &self.say("cd-type", "", ""), "cd:");
-            self.state.borrow_mut().cd_offers.insert(n, to);
-        } else {
-            self.toast_with(&words, 1, &self.say("cd-copy", "", ""), &format!("copy:{line}"));
+            Outcome::Waits { why: Wait::Unsure { looks: true }, line: Some(_) } => {
+                let n = self.toast_with(&words, 1, &self.say("cd-type", "", ""), "cd:");
+                self.state.borrow_mut().cd_offers.insert(n, to);
+            }
+            Outcome::Waits { line: Some(line), .. } => {
+                self.toast_with(&words, 1, &self.say("cd-copy", "", ""), &format!("copy:{line}"));
+            }
+            _ => self.toast(&words, 1),
         }
     }
 
