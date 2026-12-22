@@ -54,7 +54,7 @@ Do what the change needs, and no more. Whatever isn't done, though it applies, i
 
 | Kind | Needs |
 |---|---|
-| **Documentation alone** | Links, paths and commands checked against the repository. What it says is true of the shipped app. No build. |
+| **Documentation alone** | Links, paths and commands checked against the repository: `python3 scripts/quality/docs.py`, and the commands tried. What it says is true of the shipped app. No build. |
 | **A fix** | A test that fails without it, where practical. The code checks below. The original steps tried again in the app when the defect was in the window. |
 | **A refactor** | Behaviour unchanged, shown by tests that existed before and weren't changed to fit. The code checks. No change slipped in. |
 | **An internal library or foundation** | The code checks, tests through its interface, and a plain statement that nothing reaches people yet. |
@@ -75,6 +75,7 @@ cargo run -p shellglow-policy --bin shellglow-policy-gen -- --check
 cargo test --release -p shellglow-core --test budgets      # when speed or memory can change
 python3 scripts/quality/architecture.py                    # when a Cargo.toml or a crate boundary changes
 python3 scripts/quality/translations.py                    # when words change (needs gettext)
+python3 scripts/quality/docs.py                            # when a document, or the name of something one points to, changes
 ```
 
 Run the focused suites of [`docs/testing.md`](../testing.md) while working and the whole set before the pull request. Some checks run only in CI: the other systems (`windows`, `arch`, `debian`, `fedora`), `openssh` against a real server, `binding` with the real keyring, the performance comparison with `main`. Wait for them; a local pass on one system doesn't stand for them.

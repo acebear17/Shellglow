@@ -5,7 +5,7 @@ This page is for whoever changes a workflow or has to read a failed one. `CONTRI
 | Workflow | Runs | Does |
 |---|---|---|
 | `ci.yml` | each pull request, each merge to `main`, by hand | everything a change must pass |
-| `scheduled.yml` | each night, each Saturday, by hand | what takes too long or varies too much for a pull request |
+| `scheduled.yml` | each night, each Saturday, more on every other Saturday, by hand | what takes too long or varies too much for a pull request |
 | `packages.yml` | called by the two beside it | builds, installs and starts every package |
 | `macos.yml` | called by `packages.yml`; a pull request that changes `packaging/macos/`, `.cargo/config.toml`, `Cargo.toml`, `Cargo.lock`, the logo, `LICENSE`, the font licence, the bindings that answer macOS's quit requests (`crates/shellglow-osbind/src/macos_app.rs`) or this workflow; by hand | builds the Mac app on Apple silicon and Intel, makes and checks a disk image of each, and checks each again on the newest macOS |
 | `windows.yml` | called by `packages.yml`; a pull request that changes `packaging/windows/` or this workflow; by hand | builds the Windows installer and portable zip on x64 and ARM64, then installs, upgrades, repairs and removes them in both scopes, from 0.3.1's installers too (ADR 0034) |
@@ -24,12 +24,12 @@ This page is for whoever changes a workflow or has to read a failed one. `CONTRI
 | **`i18n`** | the template is out of date, a file can't be read, or a placeholder or plural differs | `python3 scripts/quality/translations.py` (needs gettext) |
 | **`openssh`** | a recorded session no longer matches a real server, or Change Directory Here fails in a terminal there | in CI only |
 | **`commits`** | a missing sign-off or a title that isn't a Conventional Commit | `git commit -s` |
-| `binding` | the vault's binding with the real systemd-creds or keyring | `sh tests/linux-binding/run.sh <program>` |
+| **`binding`** | the vault's binding with the real systemd-creds or keyring | `sh tests/linux-binding/run.sh <program>` |
 | `… performance` | a budget of ADR 0004 #1: more than 5 % worse than the commit it starts from, or a start of 300 ms | see `benches/README.md` |
 | `macos … (not required)` | never stops a merge. It shows whether the build and the tests pass on Apple silicon and Intel Macs | in CI only |
 | `build …`, `check … on macos-26…` (`macos.yml`) | the app, its disk image, signature, Info.plist, icon, architecture, oldest macOS, libraries, or a start and an orderly quit through Launch Services; or the keychain binding on a keychain made for the run | `packaging/macos/` on a Mac: `bundle.sh`, `dmg.sh`, then `check.sh`; the keychain binding: `SHELLGLOW_TEST_BINDING=macos-keychain cargo test -p shellglow-osbind --lib -- macos::tests`, in an account or virtual Mac made for it, as `macos.yml` does |
 | `build x64`, `build arm64` (`windows.yml`) | the installer doesn't build, fails Windows Installer's checks (ICE), or installs, upgrades, repairs, removes or shows its pages wrongly in some scope | `packaging/windows/build.ps1`, then again with `-Version` set later and `-Out` elsewhere (the upgrade `check.ps1 -Next` takes), the two MSIs of 0.3.1 from that release (`-Legacy`, the folder holding both), and `check.ps1`, as the steps of `windows.yml` do, on a machine you can throw away: it installs and removes Shellglow, and makes and removes an account |
-| `quality` | a mistake in a workflow or script, a crate boundary an ADR decided, a missing licence line, a `Cargo.lock` that doesn't match, or a failing test of the quality or release scripts | `bash scripts/quality/lint.sh`, `python3 scripts/quality/architecture.py`, `python3 -m unittest discover -s scripts/release -p 'test_*.py'` |
+| **`quality`** | a mistake in a workflow or script, a crate boundary an ADR decided, a missing licence line, a document that points to something that isn't there, a `Cargo.lock` that doesn't match, or a failing test of the quality or release scripts | `bash scripts/quality/lint.sh`, `python3 scripts/quality/architecture.py`, `python3 scripts/quality/docs.py`, `python3 -m unittest discover -s scripts/quality -p 'test_*.py'`, and the same with `-s scripts/release` |
 
 **Advisory**: on a run's summary page, never as a comment, and never failing a check by what it finds: coverage (the `coverage` job), changed dependencies (`quality`), and the programs' size (`… performance`). `coverage` does fail when a test fails or the measurement is incomplete.
 
@@ -59,9 +59,13 @@ Run `python3 scripts/quality/stability.py 5` locally. Set `STABILITY_LOG_DIR` to
 | `upgrade-windows`, `upgrade-linux` | the last release, then this build over it, then removed: the person's data must survive |
 | `sizes` | each package against the last release; only reports |
 | `mutants` | changes to the code no test noticed; only reports |
-| `hygiene` | unused and duplicate dependencies, the largest parts of the program, the time CI took; only reports. Fails when the desktop entry or the metadata is wrong |
+| `hygiene` | unused, duplicate and outdated dependencies, the largest parts of the program, the time CI took; only reports. Fails when the desktop entry or the metadata is wrong |
 
-**By hand**: *scheduled* with `full`, or with more `rounds` for a soak test (20 rounds take about two hours; a job may run for six at most). *release* by hand is the trial of a release described in `CONTRIBUTING.md`.
+| Every other Saturday (26 December 2026 is one) | |
+|---|---|
+| `trends` | where the code grows and gets harder to change, and coverage, against two weeks before; only reports. See [Trends](#trends) |
+
+**By hand**: *scheduled* with `nightly`, `weekly`, `trends` or `full`, or with more `rounds` for a soak test (20 rounds take about two hours; a job may run for six at most). *release* by hand is the trial of a release described in `CONTRIBUTING.md`.
 
 ## Coverage
 
@@ -71,9 +75,31 @@ These are told apart: **no baseline** (said, nothing compared), **another compil
 
 `scripts/quality/coverage.toml` holds the parts, the long-term targets and the drops allowed. To enforce them, set `enforce = true` once a week or more of runs on `main` differ by less than those drops. Never leave out a file to make a number better.
 
-## Adding a rule about the architecture
+## Trends
 
-`scripts/quality/architecture.py` enforces what an ADR or `AGENTS.md` already says, from `cargo metadata`. Write the decision first, then the rule with a test in `test_quality.py`. Something old that breaks a new rule goes in `ACCEPTED` with its issue; then only new breaks fail.
+`python3 scripts/quality/trends.py` compares the last commit with the one two weeks before: the size of each crate and its public items, crates that now need another, new dependencies, `unsafe`, lints switched off, tests left out, and the files that grew or changed most. `--days 30` looks further back, `--at v0.3.1` from another commit.
+
+- **The baseline is the history.** Both commits are counted the same way, on the spot, so there is no file to update and old debt never counts as new. Coverage is compared with what `main` kept. A history or an artifact that doesn't reach back far enough is said, and nothing is compared.
+- **A number that grew isn't a fault.** Look first at a crate that needs another nobody decided on, at more `unsafe`, and at a file that is in all three lists: growing, changed often, many branches. `git log --stat --since='2 weeks ago' -- <file>` shows what did it. What needs work becomes an issue; the run opens none.
+- **Counts come from the text**, not from the compiler: good for comparing two commits, not for judging one function.
+- It fails only when it can't measure (exit 2). What should fail a pull request is a rule: see below.
+
+## Dependencies that are behind
+
+`python3 scripts/quality/dependencies.py --outdated` lists the crates we name that have a newer version: those `cargo update` would take, and those our `Cargo.toml` holds back. It changes nothing. Upgrading is a pull request of its own, with the release notes read; a new dependency needs an ADR.
+
+## What the documentation points to
+
+`python3 scripts/quality/docs.py` checks what can be decided by looking: links and their headings, paths named in documents and scripts, the crates and tests in `cargo` commands, ADR numbers and the index in `docs/adr/`, and that each workflow is on this page and each crate in `AGENTS.md` and `CONTRIBUTING.md`. An example that isn't meant to exist goes in `ACCEPTED`, with the reason.
+
+Whether a sentence is still true needs a reader. A pull request that changes what the app does changes the pages about it, and the reviewer looks for that. Links to other sites aren't tried: a site that is down shouldn't stop a merge.
+
+## Adding a check
+
+- Look for the script that already reads the same thing, and extend it.
+- **A rule** is something an ADR or `AGENTS.md` already says: write the decision first. It runs in `quality` and fails. Boundaries between crates, and which crate may use a library, are in `scripts/quality/architecture.py`, read from `cargo metadata`. Something old that breaks a new rule goes in `ACCEPTED` with its issue; then only new breaks fail. Crates that need each other in a circle through their tests only give a warning, as Cargo allows it.
+- **Everything else is advice**: it goes in the summary of the job with its rhythm in `scheduled.yml`, and fails only when it can't measure.
+- The scripts are Bash, or Python without packages, and run the same on your machine. A new one ends with 1 for something found and 2 for something that couldn't be measured, and has a test in `scripts/quality/` that shows it failing.
 
 ## Keeping it safe and small
 
@@ -83,7 +109,7 @@ These are told apart: **no baseline** (said, nothing compared), **another compil
 - GitHub keeps 10 GB of caches. The tests' and budgets' caches take about 7.8 GB of it and the two macOS caches most of the rest. New jobs don't cache.
 - Tests are run with `cargo test`. cargo-nextest was tried and not taken: see the end of this page.
 - A change of documentation, or of workflows and `scripts/quality/` alone, builds nothing. The required checks still report, through `check-skipped`.
-- Compiling the window's crate takes about 10 GB of memory, as the program and again as its tests (measured on Linux with four jobs: 9.6 GB before documents were part of the window, 10.5 GB with them). Side by side the two don't always fit in a machine's 16 GB. So every job that runs the tests builds each alone first: the program through one small test (`--test i18n`), then its own tests (`--bin shellglow`).
+- Compiling the window's crate takes about 10 GB of memory, as the program and again as its tests (measured on Linux with four jobs: 9.6 GB before documents were part of the window, 10.5 GB with them). Side by side the two don't always fit in a machine's 16 GB. So every job that runs the tests builds each alone first: the program through one small test (`--test i18n`), then its own tests (`--bin shellglow`). On ARM, `rustc` also needs a larger stack (`RUST_MIN_STACK`) and at most two jobs.
 - A build script must not write inside a folder Cargo watches for it (`rerun-if-changed`, which Slint also asks for the translations it is given): Cargo takes what is newer than the script's start for a change, and compiles the crate again on every command. `crates/shellglow-ui/build.rs` gives the translations it joins the time of their sources.
 
 ## Why not cargo-nextest

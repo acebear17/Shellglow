@@ -55,6 +55,16 @@ HEADLESS = {
 }
 UI_TOOLKIT = ("slint", "i-slint-", "winit", "softbuffer", "tray-icon")
 
+# What one crate has for all the others: only its shipped code may name these packages, the others go through it.
+OWNERS = {
+    "russh": ("shellglow-core", "ADR 0001 #3 and #5: SSH is behind core's interface"),
+    "russh-sftp": ("shellglow-core", "ADR 0001 #3 and #5: SFTP is behind core's interface"),
+    "alacritty_terminal": ("shellglow-core", "ADR 0001 #4 and #5: the terminal is behind core's interface"),
+    "rusqlite": ("shellglow-core", "ADR 0001 #5 and ADR 0004 #3: the app's data is one database, behind core's interface"),
+    "rmcp": ("shellglow-mcp", "ADR 0003: MCP is an adapter of its own over core"),
+    "mlua": ("shellglow-script", "ADR 0049 D2: only the script engine's users build the Lua interpreter"),
+}
+
 # Raw Windows bindings can only be called from unsafe code.
 RAW_WINDOWS = {"windows-sys", "windows", "winapi", "ntapi"}
 
@@ -114,6 +124,23 @@ class Workspace:
                 queue.append(dep["pkg"])
         return found
 
+    def circles(self) -> list[list[str]]:
+        """Crates that need each other. Cargo refuses it in shipped code, but not through development dependencies."""
+        ids = {p["id"]: name for name, p in self.members.items()}
+        needs = {name: sorted(ids[d["pkg"]] for d in self.nodes[i]["deps"] if d["pkg"] in ids) for i, name in ids.items()}
+        found: dict[frozenset[str], list[str]] = {}
+        for start in sorted(needs):
+            queue, seen = [[start]], set()
+            while queue:
+                way = queue.pop(0)
+                for name in needs[way[-1]]:
+                    if name == start and len(way) > 1:
+                        found.setdefault(frozenset(way), [*way, start])
+                    elif name not in seen and name != start:
+                        seen.add(name)
+                        queue.append([*way, name])
+        return list(found.values())
+
 
 def check_graph(ws: Workspace) -> list[Failure]:
     out = []
@@ -129,6 +156,15 @@ def check_graph(ws: Workspace) -> list[Failure]:
         for other in sorted(refused & below[crate].keys()):
             out.append(Failure("crate-boundary", f"{crate} -> {other}", " -> ".join(below[crate][other]), why,
                                "remove the dependency; a new boundary needs an ADR"))
+
+    for name, (owner, why) in OWNERS.items():
+        if owner not in ws.members:
+            out.append(Failure("crate-ownership", owner, "Cargo.toml", "a rule names a crate that is gone",
+                               "update OWNERS in scripts/quality/architecture.py with the decision"))
+        for crate, package in ws.members.items():
+            if crate != owner and any(d["name"] == name and d["kind"] != "dev" for d in package["dependencies"]):
+                out.append(Failure("crate-ownership", f"{crate} -> {name}", f"crates/{crate}/Cargo.toml", why,
+                                   f"use what {owner} offers, or add to its interface"))
 
     for crate, why in HEADLESS.items():
         for name, way in sorted(below.get(crate, {}).items()):
@@ -224,6 +260,9 @@ def main() -> int:
     ws = Workspace(json.loads(run("cargo", "metadata", "--locked", "--format-version", "1")))
     files = run("git", "ls-files", "-z", "*.rs", "*.slint", "*.sh", "*.ps1", "*.py").split("\0")
     failures = check_graph(ws) + check_manifests(ws, ROOT) + check_licence_lines(ROOT, [f for f in files if f])
+    # No decision forbids this, so it is only said.
+    for way in ws.circles():
+        print(f"::warning title=Architecture: circle::{' -> '.join(way)}: these crates need each other through their tests")
     if bad := report(failures, ACCEPTED):
         print(f"{bad} broken rule(s)")
         return 1

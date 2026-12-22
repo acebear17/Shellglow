@@ -3,10 +3,11 @@
 """Reports line coverage, and what a pull request changes about it.
 
     coverage.py collect --json cov.json --commit <sha> --runner <name> --out summary.json
-    coverage.py report --now summary.json [--base summary.json] [--lcov cov.info --since <commit>]
+    coverage.py report --now summary.json [--base summary.json] [--lcov cov.info --since <commit>] [--advise]
 
 `collect` turns the export of `cargo llvm-cov report --json --summary-only` into the small summary main keeps
-as the baseline. `report` writes Markdown. What went wrong can be told apart:
+as the baseline. `report` writes Markdown; with --advise a drop is only said, whatever coverage.toml enforces.
+What went wrong can be told apart:
 
     exit 0   measured: no drop, or a drop that coverage.toml only reports, or no baseline to compare with
     exit 1   coverage dropped further than coverage.toml allows, and `enforce` is on
@@ -166,6 +167,7 @@ def report(args: argparse.Namespace, config: dict) -> int:
         base = None
     elif not base:
         print("> **No baseline:** no commit this starts from has a measurement yet.\n" if args.since else
+              "> **No baseline:** main has kept no earlier measurement, so nothing is compared.\n" if args.advise else
               "> This is the baseline pull requests are compared with.\n")
     else:
         print(f"Compared with main at `{base['commit'][:12]}`.\n")
@@ -181,7 +183,8 @@ def report(args: argparse.Namespace, config: dict) -> int:
     for drop in drops:
         print(f"::{level} title=Coverage dropped::{drop}", file=sys.stderr)
     if drops:
-        verdict = "This fails the check." if config["enforce"] else "Reported only, for now (`coverage.toml`)."
+        verdict = "This fails the check." if config["enforce"] else "Reported only." if args.advise else \
+            "Reported only, for now (`coverage.toml`)."
         print("\n### Coverage dropped\n\n" + "\n".join(f"- {d}" for d in drops) + f"\n\n{verdict}")
     return 1 if drops and config["enforce"] else 0
 
@@ -196,8 +199,10 @@ def main() -> int:
     r.add_argument("--now", required=True)
     for name in ("--base", "--lcov", "--since"):
         r.add_argument(name)
+    r.add_argument("--advise", action="store_true")
     args = parser.parse_args()
     config = tomllib.loads((HERE / "coverage.toml").read_text("utf-8"))
+    config["enforce"] = config["enforce"] and not getattr(args, "advise", False)
     try:
         if args.do == "report":
             return report(args, config)
