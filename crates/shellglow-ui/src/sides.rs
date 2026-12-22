@@ -1291,9 +1291,13 @@ impl Ui {
     }
     /// Types the line for a folder into the terminal it is for, and no other: never into all the panes that are typed
     /// into together.
-    pub(crate) fn cd_send(&self, to: CdTo, how: cd::How) {
+    pub(crate) fn cd_send(self: &Rc<Self>, to: CdTo, how: cd::How) {
         if self.is_locked() {
             return;
+        }
+        // The person looks at the line and sends it. By now another terminal may be in front, and would get their Enter.
+        if how == cd::How::Type {
+            self.show_pane(&to.session);
         }
         // The keyboard goes back to the terminal now, if it is in front. Once it is done, the person may be typing
         // somewhere else.
@@ -1316,9 +1320,8 @@ impl Ui {
             Outcome::Done => return,
             Outcome::Refused(why) => match why {
                 Refused::NotFolder => "cd-not-folder",
-                Refused::Elsewhere => "cd-network",
-                Refused::WindowsServer => "cd-windows-server",
-                Refused::Characters => "cd-unwritable",
+                Refused::Elsewhere if to.fs.is_this_computer() => "cd-network",
+                Refused::Elsewhere | Refused::WindowsServer | Refused::Characters => "cd-unwritable",
                 Refused::Held => return self.show_kept(&to.session),
                 Refused::ReadOnly => "share-no-read-only",
                 Refused::NotConnected => "share-no-connection",

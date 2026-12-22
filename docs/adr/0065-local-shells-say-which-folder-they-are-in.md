@@ -86,24 +86,31 @@ tests on GitHub's Windows computers. Zsh and Fish haven't been tried.
 
 ## Amended 2026-12-22: Change Directory Here
 
-A folder in the pane beside a terminal, local or over SSH, has *Change Directory Here* in its menu. It needs two of the
-alternatives above. They stay rejected for following a shell all the time. For one folder, when the person asks for it:
+A folder in the pane beside a terminal, local or over SSH, has *Change Directory Here* in its menu. It needs one of the
+alternatives above: typing a command into the shell. That stays rejected for following a shell all the time. For one
+folder, when the person asks for it:
 
 1. **The command is typed into the shell**, as only the shell can change its own folder. It shows in the terminal and in
    its history like anything the person types, and goes to that terminal alone, also while typing goes to several.
 2. **It runs only where the system and the screen both show that the shell waits for a command.** The system says that
-   the shell alone reads what is typed. The screen shows an empty prompt: one the shell marks (OSC 133), its own
-   standard one, or one that ends as prompts do while the terminal hands on every key, which a question that waits for a
-   whole line doesn't ask for. Otherwise nothing is typed. A message says why, and offers to type the command without
-   its Enter where the line looks like an empty prompt, or else to copy it.
-3. **Which programs read in a terminal is asked of the system, never of the terminal.** On Linux that is `/proc`, for a
+   the shell the terminal was opened with alone reads what is typed: one that was started in it may be running a script.
+   The screen shows an empty prompt: that shell's standard one, one it marks (OSC 133), or one that ends as prompts do.
+   For the last, the terminal is also set as a line editor needs it: it hands on each key and shows none itself. Shells
+   leave it otherwise for their own questions, whether for a line or for one key. Where the system doesn't say how it is
+   set, as for Git Bash, the shell's request to have pastes marked counts instead. PowerShell, Command Prompt and Ksh ask
+   with the editor that reads their commands, so there only the first two prompts count.
+3. **What the person typed is never typed over.** It counts until they press Enter or Ctrl+C, whatever the terminal
+   shows, as anything can draw over it. When the command isn't run, a message says why. Where the line looks like an
+   empty prompt and no other program is known to read it, the message offers to type the command without its Enter,
+   otherwise to copy it.
+4. **Which programs read in a terminal is asked of the system, never of the terminal.** On Linux that is `/proc`, for a
    server with one command that only reads, over the connection it has. On macOS the system has calls for it. On
    Windows each running program is asked which program runs its console. Microsoft's headers have that question
    (`ProcessOwnerInformation`) but don't describe it, so its answer counts only while it names a program that Shellglow
    itself started. Where nothing can be told, as in the Flatpak or on servers without `/proc`, nothing runs by itself.
-4. **A folder's name is only ever text to the shell.** Each kind of shell gets it in its own quotes, with the letters
-   beyond ASCII as numbers where shells read bytes. What can't be written that way is refused. So are network paths, as
-   in decision 3, and the shells of Windows servers, which can't be told apart.
+5. **A folder's name is only ever text to the shell.** Each kind of shell gets it in its own quotes, with the letters
+   beyond ASCII as numbers where shells read bytes. What can't be written that way is refused. So are network paths, which
+   would sign in to whichever computer they name, and the shells of Windows servers, which can't be told apart.
 
 | Option for Windows | Why not |
 |---|---|

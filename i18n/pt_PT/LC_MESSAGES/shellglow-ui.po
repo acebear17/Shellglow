@@ -1465,10 +1465,6 @@ msgid "{} isn't a folder."
 msgstr "{} não é uma pasta."
 
 msgctxt "Words"
-msgid "Shellglow can't change folders in the shells of Windows servers."
-msgstr "O Shellglow não consegue mudar de pasta nas shells de servidores Windows."
-
-msgctxt "Words"
 msgid "The path {} can't be typed safely into this shell. Change to it there yourself."
 msgstr "O caminho {} não pode ser escrito com segurança nesta shell. Mude para essa pasta lá, à mão."
 
@@ -1481,8 +1477,8 @@ msgid "Something may already be typed in the terminal. Press Enter or Ctrl+C the
 msgstr "Pode já haver algo escrito no terminal. Prima primeiro Enter ou Ctrl+C nesse terminal."
 
 msgctxt "Words"
-msgid "The terminal is busy. Try again once it waits for a command."
-msgstr "O terminal está ocupado. Tente de novo quando estiver à espera de um comando."
+msgid "Something is still running in the terminal. Try again once it has ended."
+msgstr "Ainda há algo em curso no terminal. Tente de novo quando terminar."
 
 msgctxt "Words"
 msgid "Shellglow can't tell whether the terminal is waiting for a command."

@@ -437,10 +437,13 @@ async fn until_so(s: &Live, what: &str, mut so: impl AsyncFnMut() -> bool) {
 /// Something that asks with what could be a prompt and makes a file called what it is told, as one of sh's kin runs it.
 const ASKS: &str = "printf \"Name> \"; read a; echo ok >$a.txt";
 
+/// The same with one key, in Bash.
+const ASKS_KEY: &str = "read -n 1 -p \"Name> \" a; echo ok >$a.txt";
+
 /// Change Directory Here in a shell that just started: it goes to `folder`, one of `files`, and what comes next runs
-/// there. Nothing is typed into a line that was begun, nor run while `asks` wait for a name, as [`ASKS`] does: the shell
-/// itself, and a program it starts.
-async fn goes_to(w: &World, s: &Live, files: Arc<dyn FileSystem>, folder: &str, asks: [&str; 2]) {
+/// there. Nothing is typed into a line that was begun or a command that goes on over more of them, nor run while one of
+/// `asks` waits for its answer, as [`ASKS`] does.
+async fn goes_to(w: &World, s: &Live, files: Arc<dyn FileSystem>, folder: &str, asks: &[(&str, &str)]) {
     use shellglow_core::assist::screen::QUIET;
     use shellglow_core::session::cd::{How, Outcome, Refused, Wait};
     let change = async |to: &str, how| w.core.change_folder(&s.id, files.clone(), to, how).await;
@@ -474,7 +477,19 @@ async fn goes_to(w: &World, s: &Live, files: Arc<dyn FileSystem>, folder: &str, 
     assert!(s.send(b"\r".to_vec()));
     until_so(s, "the line runs as it was begun", async || made("begun.txt").await).await;
     prompt_after(before).await;
-    for (ask, name) in asks.into_iter().zip(["ana", "eva"]) {
+    let before = shown();
+    assert!(s.send(b"(\r".to_vec()));
+    let goes_on = || shown() != before && !s.with(|t| t.cursor_text().contains('(')) && s.quiet_for() > QUIET;
+    until_so(s, "the rest of the command is asked for", async || goes_on()).await;
+    for how in [How::Run, How::Type] {
+        let r = change(&back, how).await.unwrap();
+        let left = matches!(r, Outcome::Waits { why: Wait::Typed | Wait::Unsure { looks: false }, .. });
+        assert!(left, "{}: {r:?}", s.title());
+    }
+    let before = shown();
+    assert!(s.send(vec![3]));
+    prompt_after(before).await;
+    for (ask, answer) in asks {
         assert!(s.send(format!("{ask}\r").into_bytes()));
         let asked =
             || s.with(|t| ["Name>", "read>"].contains(&t.cursor_text().as_str())) && s.quiet_for() > QUIET;
@@ -483,8 +498,9 @@ async fn goes_to(w: &World, s: &Live, files: Arc<dyn FileSystem>, folder: &str, 
         let left = matches!(r, Outcome::Waits { why: Wait::Busy | Wait::Unsure { .. }, .. });
         assert!(left, "{}: {ask}: {r:?}", s.title());
         let before = shown();
-        assert!(s.send(format!("{name}\r").into_bytes()));
-        until_so(s, "it is told the name alone", async || made(&format!("{name}.txt")).await).await;
+        assert!(s.send(answer.as_bytes().to_vec()));
+        let file = format!("{}.txt", answer.trim_end());
+        until_so(s, "it is told the name alone", async || made(&file).await).await;
         prompt_after(before).await;
     }
     let file = change(&join(folder, "begun.txt"), How::Run).await.unwrap();
@@ -501,7 +517,7 @@ async fn goes_to(w: &World, s: &Live, files: Arc<dyn FileSystem>, folder: &str, 
     assert_eq!(change(&back, How::Run).await.unwrap(), Outcome::Refused(Refused::NotConnected));
 }
 
-/// Every shell this computer has, whether its folder is followed or not (ADR 0065).
+/// The shells this computer has, whether their folder is followed or not (ADR 0065).
 #[tokio::test(flavor = "multi_thread")]
 async fn the_shells_of_this_computer_change_folder_for_the_person() {
     use shellglow_core::session::local;
@@ -510,24 +526,38 @@ async fn the_shells_of_this_computer_change_folder_for_the_person() {
     // Command Prompt shows the lines of a batch file after its prompt, as if it waited there.
     std::fs::write(w.root.join("ask.bat"), "set /p \"a=Name> \"\r\necho ok>%a%.txt\r\n").unwrap();
     let sh = format!("sh -c '{ASKS}'");
-    let program = if cfg!(windows) { r"cmd /c ..\ask.bat" } else { &sh };
-    // Nobody's own startup files are read in this home, and Zsh has some, so it doesn't offer to write them.
+    // Before version 4 Fish marks nothing.
+    let old_fish = || {
+        let said = std::process::Command::new("fish").arg("--version").output().unwrap().stdout;
+        String::from_utf8_lossy(&said).contains("version 3")
+    };
+    // Nobody's own startup files are read in this home, and Zsh has some, so it doesn't offer to write them. Those of
+    // Windows' own shells are elsewhere: this needs the prompt they come with, or one that is marked.
     std::fs::write(w.root.join(".zshrc"), "").unwrap();
     let mut n = 0;
     for follow in [true, false] {
         w.core.settings.set("sftp.follow_terminal", shellglow_policy::Value::Bool(follow)).unwrap();
         for mut p in local::shells(&local::program_found) {
-            let asks = match p.label.as_str() {
-                "Command Prompt" => [r"..\ask.bat", program],
+            let mut asks = match p.label.as_str() {
+                "Command Prompt" => vec![(r"..\ask.bat", "ana\r")],
                 "PowerShell 7" | "PowerShell" => {
-                    [r#"[Console]::Write('Name> '); echo ok >"$([Console]::ReadLine()).txt""#, program]
+                    vec![(r#"[Console]::Write('Name> '); echo ok >"$([Console]::ReadLine()).txt""#, "ana\r")]
                 }
-                // Before Fish 4 nothing tells its question in other words from a prompt.
-                "Fish" => ["read a; echo ok >$a.txt", program],
-                "Git Bash" | "Bash" | "Zsh" | "sh" => [ASKS, &sh],
-                // WSL has files of its own.
+                // In other words nothing tells its question from a prompt that isn't marked.
+                "Fish" if old_fish() => vec![("read a; echo ok >$a.txt", "ana\r")],
+                "Fish" => vec![
+                    ("read a; echo ok >$a.txt", "ana\r"),
+                    ("read -P 'Name> ' a; echo ok >$a.txt", "kim\r"),
+                ],
+                "Git Bash" | "Bash" => vec![(ASKS, "ana\r"), (ASKS_KEY, "k")],
+                "Zsh" => vec![(ASKS, "ana\r"), ("read -k 1 '?Name> ' a; echo ok >$a.txt", "k")],
+                "sh" | "dash" | "ash" | "ksh" | "ksh93" | "mksh" | "yash" => vec![(ASKS, "ana\r")],
+                // WSL has files of its own, and what others ask with isn't known here.
                 _ => continue,
             };
+            // A program that asks. Git Bash would make a path of the `/c`.
+            let program = if cfg!(windows) && p.label != "Git Bash" { r"cmd /c ..\ask.bat" } else { &sh };
+            asks.push((program, "eva\r"));
             n += 1;
             // What Windows allows in a name, and what each shell would otherwise run, expand or end its quotes at.
             let folder = format!("{root}/{n} é 日本 $(id) `x` & ; 'q' [1] {{c,d}} ~");
@@ -544,7 +574,7 @@ async fn the_shells_of_this_computer_change_folder_for_the_person() {
             let s = w.core.open_program(p, (160, 30)).unwrap();
             // Below Windows' list of drives the file pane writes a path with a `/` before it.
             let folder = if cfg!(windows) && follow { format!("/{folder}") } else { folder };
-            goes_to(&w, &s, w.core.local_files(), &folder, asks).await;
+            goes_to(&w, &s, w.core.local_files(), &folder, &asks).await;
             w.core.close_session(&s.id);
         }
     }
@@ -614,7 +644,8 @@ async fn against_a_real_openssh_server_a_terminal_changes_folder_for_the_person(
     let folder = join(&home, "é 日本 $(id) `x` & ; 'q' \"q\" \\ * ? < > | ! %41 [1] {c,d} ~");
     files.mkdir(&home).await.unwrap();
     files.mkdir(&folder).await.unwrap();
-    goes_to(&w, &s, files, &folder, [ASKS, &format!("sh -c '{ASKS}'")]).await;
+    let asks = [(ASKS, "ana\r"), (ASKS_KEY, "k"), (&*format!("sh -c '{ASKS}'"), "eva\r")];
+    goes_to(&w, &s, files, &folder, &asks).await;
 }
 
 #[tokio::test(flavor = "multi_thread")]

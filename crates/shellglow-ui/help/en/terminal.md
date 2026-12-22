@@ -196,7 +196,9 @@ Beside a local shell there is nothing to download, and a file you drop has its n
 
 To take the terminal to a folder, right-click the folder in the file pane and choose **Change Directory Here**. Shellglow types the command that changes folder into that terminal, and only that one, even while you type into several panes at once; the shell keeps everything else, such as its history and variables. The keyboard then goes back to the terminal. It is offered for one folder at a time, while the terminal is connected.
 
-Shellglow runs the command only when the shell waits at an empty prompt and nothing else runs in it: never over something you started typing, into a program or a password question, or while an AI program uses the terminal. It can tell for shells on this computer (except in the Flatpak) and on Linux servers, when the prompt ends in `$`, `#`, `%`, `>` or `❯` and a space, or the shell marks it. In PowerShell and Command Prompt a prompt of your own has to be marked. When the command isn't run, a message says why. If the line looks like an empty prompt, the message offers **Type it**, which puts the command there without running it, so you can look at it and press Enter yourself. Otherwise it offers **Copy command**.
+Shellglow runs the command only in the shell the terminal was opened with, and only while that shell waits at an empty prompt: never over something typed, into a program or a password question, or while an AI program uses the terminal. It can tell for shells on this computer (except in the Flatpak) and on Linux servers, when the shell shows its usual prompt, or one that ends in `$`, `#`, `%`, `>` or `❯` and a space, or marks it. In PowerShell, Command Prompt and Ksh a prompt of your own has to be marked.
+
+When the command isn't run, a message says why. If the line looks like an empty prompt all the same, for example after `sudo -i`, the message offers **Type it**, which puts the command there without running it, so you can look at it and press Enter yourself. Otherwise it offers **Copy command**. Whatever you type counts as typed until you press Enter or Ctrl+C, even a key that a program took, such as `q`.
 
 A letter such as `é` may show as a number in the command, so that every shell reads it right. A path that can't be typed safely is refused. Shells of Windows servers, and network folders without a drive letter, aren't supported.
 
@@ -211,6 +213,8 @@ When a connection is not simply working, a note at the bottom of the pane says w
 #### When the line drops
 
 If a connection is lost, Shellglow tries again by itself and says **Connection lost. Trying again in** so many seconds. The wait grows after each try, up to a limit (60 seconds unless changed in [Settings](#settings)).
+
+Once it is connected again, the text from before is still there. The screen of a full-screen program that was open is closed, except over Telnet or a serial port, where the program may still run.
 
 You can turn this off for one host with **Connect again when the line drops** in the host editor, or for all hosts in Settings.
 

@@ -163,7 +163,7 @@ fn what_a_message_offers_to_type_goes_to_its_own_terminal_alone_and_is_not_run()
     w.ui.cd_done(w.ui.cd_to(which).unwrap(), waits(Wait::Unsure { looks: true }));
     let (n, _, action, _) = message(&w);
     assert_eq!(action, "Type it");
-    // By now both are in one tab, the other has the keyboard, and what is typed goes to both.
+    // By now both are in one tab, the other has the keyboard, what is typed goes to both, and another page is open.
     w.ui.pick_tab(0);
     let tab = w.ui.api().get_tabs().iter().find(|t| !t.active).unwrap().id.to_string();
     w.ui.tab_into(&tab);
@@ -171,8 +171,11 @@ fn what_a_message_offers_to_type_goes_to_its_own_terminal_alone_and_is_not_run()
     w.ui.toggle_broadcast();
     assert_eq!((w.ui.active(), w.ui.typed_into(&db.id).len()), (Some(db.id.clone()), 2));
     until("at rest", || web.quiet_for() > QUIET);
+    w.ui.api().set_page("files".into());
     w.ui.toast_action(n);
     assert_eq!(arrives(&mut web_end), "cd '/srv/my logs'");
+    // It comes to the front: the person looks at the line there, and their Enter goes to it.
+    assert_eq!((w.ui.active(), w.ui.api().get_page().as_str()), (Some(web.id.clone()), "terminal"));
     assert!(db.send(b"first".to_vec()));
     assert_eq!(arrives(&mut db_end), "first");
     // The message is gone, and its button does nothing more.
@@ -225,7 +228,7 @@ fn a_message_says_why_nothing_was_typed_and_offers_what_can_be_done_instead() {
         ),
         (
             Wait::Busy,
-            "The terminal is busy. Try again once it waits for a command.",
+            "Something is still running in the terminal. Try again once it has ended.",
             "Copy command",
             "copy:cd '/x'",
         ),
@@ -239,19 +242,22 @@ fn a_message_says_why_nothing_was_typed_and_offers_what_can_be_done_instead() {
         assert_eq!(said(Outcome::Waits { why, line: None }), (text.into(), String::new(), String::new()));
     }
     // What can't be done at all is only said.
+    let unwritable =
+        "The path /srv/my logs can't be typed safely into this shell. Change to it there yourself.";
     for (why, text) in [
         (Refused::ReadOnly, "This terminal is read only: nothing can be typed there."),
         (Refused::NotConnected, "This terminal isn't connected."),
         (Refused::NotFolder, "my logs isn't a folder."),
-        (Refused::WindowsServer, "Shellglow can't change folders in the shells of Windows servers."),
-        (
-            Refused::Characters,
-            "The path /srv/my logs can't be typed safely into this shell. Change to it there yourself.",
-        ),
-        (Refused::Elsewhere, "Shellglow can't change to network folders without a drive letter."),
+        (Refused::Characters, unwritable),
+        // No path of a server leads to the network of this computer.
+        (Refused::Elsewhere, unwritable),
     ] {
         assert_eq!(said(Outcome::Refused(why)), (text.into(), String::new(), String::new()));
     }
+    beside(&w, w.ui.core.local_files(), "//server/share");
+    choose(&w, which, &["my logs"]);
+    let network = "Shellglow can't change to network folders without a drive letter.";
+    assert_eq!(said(Outcome::Refused(Refused::Elsewhere)).0, network);
     // An AI program holds the terminal: said there, as when a key is typed.
     let last = message(&w).0;
     said(Outcome::Refused(Refused::Held));
@@ -262,7 +268,7 @@ fn a_message_says_why_nothing_was_typed_and_offers_what_can_be_done_instead() {
 #[test]
 fn the_keyboard_goes_back_to_the_terminal_when_it_is_asked_for_and_not_once_it_is_done() {
     let w = world();
-    let (_db, _db_end) = terminal(&w, "db");
+    let (db, _db_end) = terminal(&w, "db");
     let (web, _web_end) = terminal(&w, "web");
     let which = beside(&w, server(), "/srv");
     choose(&w, which, &["data"]);
@@ -273,18 +279,22 @@ fn the_keyboard_goes_back_to_the_terminal_when_it_is_asked_for_and_not_once_it_i
         i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(200));
         w.ui.state.borrow().typing_in.as_ref() == Some(&web.id)
     };
-    // The find bar keeps it until then.
+    // The find bar keeps it until then, and the window takes it once the menu closes.
     w.ui.api().set_find_open(true);
+    w.ui.file_menu(which);
     assert!(!has_keyboard());
-    w.ui.side_action(which, "cd-here");
+    labelled(&w.ui, "Change Directory Here").remove(0).invoke_accessible_default_action();
+    i_slint_backend_testing::mock_elapsed_time(Duration::ZERO);
     assert!(has_keyboard());
     let before = given_back(&w);
     w.ui.cd_done(to.clone(), Outcome::Done);
     assert_eq!(given_back(&w), before, "the person may be typing somewhere else by now");
-    // Another terminal in front keeps it.
+    // Another terminal in front keeps it, unless there is something to look at.
     w.ui.pick_tab(0);
+    w.ui.cd_send(to.clone(), How::Run);
+    assert_eq!((given_back(&w), w.ui.active()), (before, Some(db.id.clone())));
     w.ui.cd_send(to, How::Type);
-    assert_eq!(given_back(&w), before);
+    assert_eq!((given_back(&w), w.ui.active()), (before + 1, Some(web.id.clone())));
 }
 
 /// A folder of its own for a test, with a folder in it, gone with it.

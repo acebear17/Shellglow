@@ -196,7 +196,9 @@ Neben einer lokalen Shell gibt es nichts herunterzuladen, und der Name einer abg
 
 Um das Terminal in einen Ordner zu bringen, klicken Sie im Dateibereich mit der rechten Maustaste auf den Ordner und wählen **Im Terminal hierher wechseln**. Shellglow tippt den Befehl zum Ordnerwechsel in dieses Terminal, und nur in dieses, auch wenn Sie gerade in mehrere Bereiche zugleich tippen; die Shell behält alles andere, etwa ihren Verlauf und ihre Variablen. Danach geht die Tastatur zurück an das Terminal. Angeboten wird es für einen einzelnen Ordner, solange das Terminal verbunden ist.
 
-Shellglow führt den Befehl nur aus, wenn die Shell mit einer leeren Eingabezeile wartet und nichts anderes in ihr läuft: nie über etwas, das Sie zu tippen begonnen haben, nie in ein Programm oder eine Passwortabfrage und nie, während ein KI-Programm das Terminal benutzt. Erkennen lässt sich das bei Shells auf diesem Computer (außer im Flatpak) und auf Linux-Servern, wenn die Eingabeaufforderung auf `$`, `#`, `%`, `>` oder `❯` und ein Leerzeichen endet oder von der Shell markiert wird. In PowerShell und in der Eingabeaufforderung von Windows muss eine selbst angepasste markiert sein. Wird der Befehl nicht ausgeführt, sagt eine Meldung, warum. Sieht die Zeile nach einer leeren Eingabeaufforderung aus, bietet die Meldung **Eintippen** an: Das schreibt den Befehl dorthin, ohne ihn auszuführen, sodass Sie ihn ansehen und selbst die Eingabetaste drücken können. Sonst bietet sie **Befehl kopieren** an.
+Shellglow führt den Befehl nur in der Shell aus, mit der das Terminal geöffnet wurde, und nur, während sie mit einer leeren Eingabezeile wartet: nie über etwas schon Getipptes, nie in ein Programm oder eine Passwortabfrage und nie, während ein KI-Programm das Terminal benutzt. Erkennen lässt sich das bei Shells auf diesem Computer (außer im Flatpak) und auf Linux-Servern, wenn die Shell ihre übliche Eingabeaufforderung zeigt, eine, die auf `$`, `#`, `%`, `>` oder `❯` und ein Leerzeichen endet, oder eine, die sie markiert. In PowerShell, in der Eingabeaufforderung von Windows und in Ksh muss eine selbst angepasste markiert sein.
+
+Wird der Befehl nicht ausgeführt, sagt eine Meldung, warum. Sieht die Zeile trotzdem nach einer leeren Eingabeaufforderung aus, etwa nach `sudo -i`, bietet die Meldung **Eintippen** an: Das schreibt den Befehl dorthin, ohne ihn auszuführen, sodass Sie ihn ansehen und selbst die Eingabetaste drücken können. Sonst bietet sie **Befehl kopieren** an. Was Sie tippen, gilt als getippt, bis Sie die Eingabetaste oder Strg+C drücken, auch eine Taste wie `q`, die ein Programm entgegengenommen hat.
 
 Ein Buchstabe wie `é` kann im Befehl als Zahl erscheinen, damit ihn jede Shell richtig liest. Ein Pfad, der sich nicht sicher tippen lässt, wird abgelehnt. Shells von Windows-Servern und Netzwerkordner ohne Laufwerksbuchstaben werden nicht unterstützt.
 
@@ -211,6 +213,8 @@ Wenn eine Verbindung nicht einfach funktioniert, sagt ein Hinweis unten im Berei
 #### Wenn die Leitung abbricht
 
 Geht eine Verbindung verloren, versucht Shellglow es von selbst erneut und meldet **Verbindung verloren. Neuer Versuch in** so und so vielen Sekunden. Die Wartezeit wächst nach jedem Versuch, bis zu einer Grenze (60 Sekunden, sofern in den [Einstellungen](#settings) nicht geändert).
+
+Sobald die Verbindung wieder steht, ist der Text von vorher noch da. Der Bildschirm eines Vollbildprogramms, das geöffnet war, ist geschlossen, außer über Telnet oder einen seriellen Port, wo das Programm noch laufen kann.
 
 Sie können das für einen Host mit **Bei Verbindungsabbruch neu verbinden** im Host-Editor ausschalten, oder für alle Hosts in den Einstellungen.
 

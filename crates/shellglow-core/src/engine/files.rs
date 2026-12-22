@@ -24,11 +24,8 @@ async fn probe(live: &Live) -> cd::Probe {
     }
     let server = lock(&live.ssh).clone();
     let Some(server) = server else { return cd::Probe::default() };
-    match server.exec(cd::ASK_SERVER, None, 8192, Duration::from_secs(5)).await {
-        // Only the whole answer counts: what is missing may be the one that matters.
-        Ok(out) if !out.truncated => cd::Probe::of_server(&String::from_utf8_lossy(&out.stdout)),
-        _ => cd::Probe::default(),
-    }
+    let said = server.exec(cd::ASK_SERVER, None, 8192, Duration::from_secs(5)).await;
+    said.map(|said| cd::Probe::of_server(&said)).unwrap_or_default()
 }
 
 impl Core {
@@ -241,5 +238,57 @@ impl Core {
             Answer::Text(v) => v.into_iter().next().ok_or(Error::Cancelled),
             _ => Err(Error::Cancelled),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::assist::screen::QUIET;
+    use crate::engine::Parts;
+    use crate::secrets::{MemoryKeychain, VaultPlace};
+    use crate::transfer::testing::MemFs;
+    use cd::{How, Outcome, Wait};
+
+    /// It can be a program's, which has ended by the time the system is asked.
+    #[tokio::test]
+    async fn what_a_terminal_shows_while_its_folder_is_changed_is_newer_than_what_the_system_says() {
+        let dir = std::env::temp_dir().join(format!("sy-files-{}", crate::model::new_id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut parts = Parts::system(&dir, Arc::new(|_| {}), tokio::runtime::Handle::current()).unwrap();
+        parts.keychain = Arc::new(MemoryKeychain::new());
+        parts.vault = VaultPlace::pretend(dir.join("vault"));
+        (parts.web, parts.passbolt, parts.keepassxc, parts.knock) = (None, None, None, None);
+        let core = Core::new(parts).unwrap();
+        let (link, _end) = crate::session::link();
+        let live = core.open_link_as("web", link, (80, 24), Protocol::Ssh);
+        let files = Arc::new(MemFs::new("web"));
+        files.put("/srv/a", b"", 0);
+        let until = async |so: &dyn Fn() -> bool| {
+            while !so() {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        };
+        until(&|| live.state() == State::Ready).await;
+        live.feed(b"$ ");
+        // This server says nothing of its terminals: without anything new, the line could be the shell's prompt.
+        for (shown, why) in [("", Wait::Unsure { looks: true }), ("\r\n$ ", Wait::Busy)] {
+            until(&|| live.quiet_for() > QUIET).await;
+            let (looks, go_on) = files.hold_look_once_finished();
+            files.finish("/srv/a").await.unwrap();
+            let meanwhile = async {
+                looks.notified().await;
+                if !shown.is_empty() {
+                    live.feed(shown.as_bytes());
+                }
+                until(&|| live.quiet_for() > QUIET).await;
+                go_on.notify_one();
+            };
+            let (came, ()) =
+                tokio::join!(core.change_folder(&live.id, files.clone(), "/srv", How::Run), meanwhile);
+            assert_eq!(came.unwrap(), Outcome::Waits { why, line: Some("cd '/srv'".into()) }, "{shown:?}");
+        }
+        live.close();
+        let _ = std::fs::remove_dir_all(dir);
     }
 }

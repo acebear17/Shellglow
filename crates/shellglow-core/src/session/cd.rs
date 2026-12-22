@@ -7,18 +7,21 @@
 //! the system says that the shell alone reads what is typed, and the terminal shows its empty prompt and not a
 //! question that looks the same. What it shows is never enough by itself: anything can show a prompt there.
 
+use super::ssh::Output;
 use crate::assist::screen::{QUIET, prompt_end};
 use crate::snippets::shell_quote;
-use crate::terminal::{InputArea, paste};
+use crate::terminal::{InputArea, ShellMark, paste};
 use crate::transfer::local::told_folder;
 use shellglow_osbind::{TerminalProgram, stat_line};
 use std::time::Duration;
 
-/// How a shell is told to change folder.
+/// A kind of shell, which is told to change folder in its own way.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Shell {
-    /// sh, Bash, Zsh, Ksh, Dash and the like.
+pub(crate) enum Kind {
+    /// sh, Bash, Zsh, Dash and the like.
     Posix,
+    /// The same, but whatever it asks (`read`) is asked by the line editor that reads its commands.
+    Ksh,
     Fish,
     /// Windows PowerShell and PowerShell 7, on any system.
     PowerShell,
@@ -28,15 +31,16 @@ pub enum Shell {
     GitBash,
     /// csh, tcsh, Nushell and Elvish: what all the usual shells read alike will do.
     Other,
-    /// Not known, or not known to be a shell: the same line, which is never run.
+    /// Not known, or not known to be a shell: the same, or where there is no such line, what sh and its kin read. It is
+    /// never run.
     #[default]
     Unknown,
 }
 
-impl Shell {
+impl Kind {
     /// By its program's file as the system has it: the whole path on Windows, elsewhere the name alone (`zsh`).
     fn of(file: &str, windows: bool) -> Self {
-        const SH: [&str; 9] = ["sh", "bash", "zsh", "dash", "ksh", "ksh93", "mksh", "ash", "yash"];
+        const SH: [&str; 7] = ["sh", "bash", "zsh", "dash", "mksh", "ash", "yash"];
         let file = file.to_lowercase();
         let (folder, name) = if windows { file.rsplit_once('\\').unwrap_or_default() } else { ("", &*file) };
         match name.strip_suffix(".exe").unwrap_or(name) {
@@ -47,6 +51,7 @@ impl Shell {
             // paths of its own.
             sh if windows && SH.contains(&sh) && folder.ends_with(r"\bin") => Self::GitBash,
             sh if !windows && SH.contains(&sh) => Self::Posix,
+            "ksh" | "ksh93" if !windows => Self::Ksh,
             "fish" if !windows => Self::Fish,
             "csh" | "tcsh" if !windows => Self::Other,
             _ => Self::Unknown,
@@ -77,11 +82,7 @@ pub enum Refused {
 /// A folder a shell can be told to go to: a full path of the computer it runs on, with nothing in it that ends the
 /// line.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Destination {
-    path: String,
-    /// It is on a drive of Windows (`C:/Users/ana`).
-    windows: bool,
-}
+pub struct Destination(String);
 
 impl Destination {
     /// The folder at `path`, as the file pane writes it: of this computer (`here`), or of a server. Nothing is looked
@@ -95,8 +96,7 @@ impl Destination {
         }
         let on_server = |path: &str| path.starts_with('/') && !path.starts_with("//");
         let path = if here { told_folder(path) } else { on_server(path).then(|| path.to_string()) };
-        let path = path.ok_or(Refused::Elsewhere)?;
-        Ok(Self { windows: on_drive(&path), path })
+        path.map(Self).ok_or(Refused::Elsewhere)
     }
 }
 
@@ -108,38 +108,56 @@ fn on_drive(path: &str) -> bool {
     }
 }
 
-/// The line that takes `shell` to a folder, without its Enter. `sure`: no other reads it. Otherwise the name is written
-/// so that no shell which may have been started in this one reads more than a name in it.
+/// Who reads a line.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Reader {
+    /// The shell it is typed into, and no other.
+    Shell,
+    /// That shell, or something that was started in it.
+    Unsure,
+    /// Whatever the person pastes it into: it is only offered to them.
+    Later,
+}
+
+/// The line that takes `shell` to a folder, without its Enter. Unless that shell alone reads it, the name is written so
+/// that no shell reads more than a name in it.
 ///
 /// A terminal of Windows hands a shell the characters that were typed. Elsewhere a shell gets their bytes, and which
-/// characters they are, or whether they are keys of its line editor's, depends on the locale it was started with. So
-/// a name with others than ASCII's is written there with their numbers.
-fn line(shell: Shell, sure: bool, to: &Destination) -> Result<String, Refused> {
-    let path = to.path.as_str();
-    let own = if to.windows { path.replace('/', "\\") } else { path.to_string() };
-    let plain = path.is_ascii() || (sure && to.windows && shell != Shell::GitBash);
+/// characters they are, or whether they are keys of its line editor's, depends on the locale it was started with. So a
+/// name with others than ASCII's is typed there with their numbers. Nor is it typed as it is where a shell of Windows
+/// may have started one of those (`wsl`, `ssh`).
+fn line(shell: Kind, reader: Reader, to: &Destination) -> Result<String, Refused> {
+    let (path, windows) = (to.0.as_str(), on_drive(&to.0));
+    let own = if windows { path.replace('/', "\\") } else { path.to_string() };
+    let sure = reader == Reader::Shell;
+    let plain = path.is_ascii() || (windows && shell != Kind::GitBash && reader != Reader::Unsure);
     let for_all = || if plain { quoted_for_all(path) } else { None };
     let name = match shell {
-        // Off Windows too it takes a backslash for a `/`, and `::` for the end of the name of what holds the folder.
-        Shell::PowerShell if !to.windows && (path.contains('\\') || path.contains("::")) => None,
-        Shell::PowerShell if sure && plain => Some(powershell_quoted(&own)),
-        Shell::PowerShell if sure => Some(powershell_numbered(path)),
-        // Inside double quotes it still reads %…% and, where it is turned on, !…!; others read the last two.
-        Shell::CommandPrompt => {
-            let read: &[char] = if sure { &['%', '!', '"'] } else { &['%', '!', '"', '$', '`'] };
+        // Off Windows too it takes a backslash for a `/`, `::` for the end of the name of what holds the folder, and
+        // `*` and `?` for any letters, even with `-LiteralPath`.
+        Kind::PowerShell if !windows && (path.contains(['\\', '*', '?']) || path.contains("::")) => None,
+        Kind::PowerShell if sure => {
+            let quoted = if plain { powershell_quoted(&own) } else { None };
+            // PowerShell 5 can't write a character by its number, but it is only on Windows.
+            quoted.or_else(|| (!windows).then(|| powershell_numbered(path)))
+        }
+        // Inside double quotes it still reads %…% and, where it is turned on, !…!; others read more.
+        Kind::CommandPrompt => {
+            let read =
+                |c| matches!(c, '%' | '!' | '"') || !sure && matches!(c, '$' | '`' | '\u{201c}'..='\u{201e}');
             (plain && !path.contains(read)).then(|| format!("\"{own}\""))
         }
-        Shell::Posix | Shell::GitBash if sure && plain => Some(shell_quote(path)),
-        Shell::Fish if sure => Some(fish_quoted(path)),
-        Shell::PowerShell | Shell::Other => for_all(),
-        // Most likely one of sh's kin; any other makes an error of what they read, whatever the name.
-        Shell::Posix | Shell::GitBash | Shell::Fish | Shell::Unknown => {
+        Kind::Posix | Kind::Ksh | Kind::GitBash if sure && plain => Some(shell_quote(path)),
+        Kind::Fish if sure => Some(fish_quoted(path)),
+        Kind::PowerShell | Kind::Other => for_all(),
+        // Most likely one of sh's kin. Any other makes an error of it, or goes elsewhere; none runs what is in the name.
+        Kind::Posix | Kind::Ksh | Kind::GitBash | Kind::Fish | Kind::Unknown => {
             for_all().or_else(|| Some(posix_numbered(path)))
         }
     };
     let command = match shell {
-        Shell::PowerShell => "Set-Location -LiteralPath",
-        Shell::CommandPrompt => "cd /d",
+        Kind::PowerShell => "Set-Location -LiteralPath",
+        Kind::CommandPrompt => "cd /d",
         _ => "cd",
     };
     Ok(format!("{command} {}", name.ok_or(Refused::Characters)?))
@@ -180,29 +198,25 @@ fn fish_quoted(path: &str) -> String {
     out
 }
 
-/// The quotes PowerShell takes for a single one: any of them ends a text in single quotes, unless it is doubled.
-const POWERSHELL_QUOTES: [char; 5] = ['\'', '\u{2018}', '\u{2019}', '\u{201a}', '\u{201b}'];
-
-fn powershell_quoted(path: &str) -> String {
-    let mut out = String::from("'");
-    for c in path.chars() {
-        out.push(c);
-        if POWERSHELL_QUOTES.contains(&c) {
-            out.push(c);
-        }
+/// In the quotes that the name has none of, if there are any. PowerShell takes several characters for each kind.
+///
+/// PowerShell itself would read a doubled one as part of the name. But it never asks for pastes to be marked: its line
+/// editor gets the line key by key, and many have it add the second quote of a pair by itself.
+fn powershell_quoted(path: &str) -> Option<String> {
+    if !path.contains(['\'', '\u{2018}', '\u{2019}', '\u{201a}', '\u{201b}']) {
+        return Some(format!("'{path}'"));
     }
-    out.push('\'');
-    out
+    let read = path.contains(['"', '\u{201c}', '\u{201d}', '\u{201e}']);
+    (!read).then(|| format!("\"{}\"", path.replace('`', "``").replace('$', "`$")))
 }
 
-/// In double quotes, where a backtick writes any character by its number. PowerShell 5 can't, but it is only on
-/// Windows.
+/// In double quotes, where a backtick writes any character by its number, their own end too.
 fn powershell_numbered(path: &str) -> String {
     let mut out = String::from("\"");
     for c in path.chars() {
         match c {
-            '"' | '$' | '`' => out.extend(['`', c]),
-            _ if c.is_ascii() => out.push(c),
+            '$' | '`' => out.extend(['`', c]),
+            _ if c.is_ascii() && c != '"' => out.push(c),
             _ => out.push_str(&format!("`u{{{:x}}}", u32::from(c))),
         }
     }
@@ -266,62 +280,69 @@ pub enum Wait {
 
 /// What the system says of the shell of a terminal, nothing being typed to find out.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Probe {
-    pub shell: Shell,
+pub(crate) struct Probe {
+    pub shell: Kind,
     /// Whether it alone reads what is typed. None when that isn't known.
     pub alone: Option<bool>,
-    /// Whether what is typed is handed on key by key, as a shell's line editor needs it, and not only by the line. None
-    /// when that isn't known.
-    pub keys: Option<bool>,
+    /// Whether the terminal is set as a line editor needs it: it hands on each key, and shows none itself. A question
+    /// for a whole line needs neither, one for a single key only the first. None when that isn't known.
+    pub edits: Option<bool>,
 }
 
 /// What a server is asked for [`Probe::of_server`]. For each terminal of the connection the question comes over: the
-/// line `/proc` has of its shell, how the terminal hands on what is typed, and the lines of the programs it listens to.
-/// Nothing where the programs of other accounts are hidden, as one of them could be. For `sh`, whichever shell the
-/// account has.
-pub const ASK_SERVER: &str = "exec sh -c 'exec 2>/dev/null; [ -r /proc/1/stat ] || exit; \
+/// line `/proc` has of its shell, whether the terminal is set as a line editor needs it (`edits`, or `asks`), and the
+/// lines of the programs it listens to. Nothing where the programs of other accounts are hidden, as one of them could
+/// be. For `sh`, whichever shell the account has.
+pub(crate) const ASK_SERVER: &str = "exec sh -c 'exec 2>/dev/null; [ -r /proc/1/stat ] || exit; \
     grep -h \") [A-Za-z] $PPID [^)]*$\" /proc/[0-9]*/stat | while read -r own; do \
     set -- ${own##*) }; [ $5 = 0 ] && continue; printf \"%s\\n\" \"$own\"; \
-    stty -a </dev/pts/$(($5 % 256 + $5 / 1048576 * 256)); \
+    case $(stty -a </dev/pts/$(($5 % 256 + $5 / 1048576 * 256))) in \
+    *-icanon*-echo\\ *) echo edits;; *icanon*) echo asks;; esac; \
     grep -h \") [A-Za-z] [0-9]* $6 [^)]*$\" /proc/[0-9]*/stat; done'";
 
 impl Probe {
     /// From the programs that read what is typed in a terminal, `own` being the one it was opened with.
     pub fn of(own: u32, reading: &[TerminalProgram], windows: bool) -> Self {
-        let shell = |p: &TerminalProgram| Shell::of(&p.file, windows);
-        let is_shell = |p: &TerminalProgram| shell(p) != Shell::Unknown;
+        let shell = |p: &TerminalProgram| Kind::of(&p.file, windows);
+        let is_shell = |p: &TerminalProgram| shell(p) != Kind::Unknown;
+        // These can give the shell they start a terminal of its own, and only pass on what is typed.
+        let passes_on = |p: &TerminalProgram| ["sudo", "su", "script"].contains(&&*p.file);
         let (own, others): (Vec<_>, Vec<_>) = reading.iter().partition(|p| p.id == own);
         let (shell, alone) = match (own.as_slice(), others.as_slice()) {
-            ([], []) => (Shell::Unknown, None),
-            // It, or a shell that was started in it.
-            ([only], []) | ([], [only]) if is_shell(only) => (shell(only), Some(true)),
+            ([only], []) if is_shell(only) => (shell(only), Some(true)),
             // Git's `bash.exe` starts the real one, and waits for it.
             ([launcher], [real]) if is_shell(real) && launches(launcher, real) => (shell(real), Some(true)),
             ([own, ..], _) => (shell(own), None),
-            ([], _) => (Shell::Unknown, Some(false)),
+            ([], []) => (Kind::Unknown, None),
+            // A shell that was started in it may wait for a command, or run a script that asks something.
+            ([], [only]) if is_shell(only) || passes_on(only) => (shell(only), None),
+            ([], _) => (Kind::Unknown, Some(false)),
         };
-        Self { shell, alone, keys: None }
+        Self { shell, alone, edits: None }
     }
 
     /// From what a server said to [`ASK_SERVER`].
-    pub fn of_server(answer: &str) -> Self {
+    pub fn of_server(said: &Output) -> Self {
+        // Only the whole answer counts: what is missing may be the one that matters.
+        if said.truncated {
+            return Self::default();
+        }
+        let answer = String::from_utf8_lossy(&said.stdout);
         let mut lines = answer.lines();
         // What the account's start files print comes first.
         let Some((own, ..)) = lines.find_map(stat_line) else { return Self::default() };
-        // What `stty` says has no brackets.
-        let (programs, stty): (Vec<_>, Vec<_>) = lines.partition(|l| l.contains(')'));
-        let reading = programs.into_iter().map(|l| {
-            // Of a program whose name holds a line break only the end is here. And when the connection has another
-            // terminal, which one was meant isn't known.
-            stat_line(l).map(|(p, ..)| p).filter(|p| p.parent != own.parent || p.id == own.id)
-        });
-        let Some(reading) = reading.collect::<Option<Vec<_>>>() else { return Self::default() };
-        let keys = stty.iter().flat_map(|l| l.split_whitespace()).find_map(|word| match word {
-            "-icanon" => Some(true),
-            "icanon" => Some(false),
-            _ => None,
-        });
-        Self { keys, ..Self::of(own.id, &reading, false) }
+        let (mut reading, mut edits) = (Vec::new(), None);
+        for line in lines {
+            match (line, stat_line(line)) {
+                ("edits", _) => edits = Some(true),
+                ("asks", _) => edits = Some(false),
+                (_, Some((p, ..))) if p.parent != own.parent || p.id == own.id => reading.push(p),
+                // Another terminal of the connection: which one was meant isn't known. Or what is left of a program
+                // whose name holds a line break.
+                _ => return Self::default(),
+            }
+        }
+        Self { edits, ..Self::of(own.id, &reading, false) }
     }
 }
 
@@ -335,17 +356,20 @@ fn launches(launcher: &TerminalProgram, real: &TerminalProgram) -> bool {
 
 /// What is known of a terminal at the moment of typing.
 #[derive(Clone, Copy, Debug)]
-pub struct Seen<'a> {
+pub(crate) struct Seen<'a> {
     pub probe: Probe,
     /// The line being typed at; None for a full-screen program.
     pub area: Option<&'a InputArea>,
+    /// Where the shell said it is, by its marks (OSC 133).
+    pub mark: &'a ShellMark,
+    /// By the same marks a command runs, one of the shell's own too, which the system knows nothing of. It may have
+    /// marked a prompt since.
+    pub in_command: bool,
     /// It asks for a password.
     pub secret: bool,
     /// The host is still typing what it types when it connects.
     pub setting_up: bool,
-    /// The shell marked that a command runs (OSC 133;C): one of its own too, which the system knows nothing of.
-    pub running: bool,
-    /// Something was typed on the line since it was last sent or cleared.
+    /// Something was typed on the line since it was last sent or cleared, whatever is shown there.
     pub typed: bool,
     /// How long nothing was shown. None while nothing was since something was last sent.
     pub quiet: Option<Duration>,
@@ -355,25 +379,20 @@ pub struct Seen<'a> {
     pub marks_pastes: bool,
 }
 
-impl Seen<'_> {
-    /// Whether what is shown has settled, and is what the system was asked about.
-    fn resting(&self) -> bool {
-        self.quiet.is_some_and(|quiet| quiet > self.asked.max(QUIET))
-    }
-}
-
 /// What to type now to take the shell to a folder, or what came of it instead. `marks`: a paste may be marked.
-pub fn to_type(to: &Destination, how: How, seen: &Seen, marks: bool) -> Result<Vec<u8>, Outcome> {
-    let line = line(seen.probe.shell, seen.probe.alone == Some(true), to);
+pub(crate) fn to_type(to: &Destination, how: How, seen: &Seen, marks: bool) -> Result<Vec<u8>, Outcome> {
+    let line = |reader| line(seen.probe.shell, reader, to);
     let may = match how {
         How::Run => ready(seen),
         How::Type => may_type(seen),
     };
     if let Err(why) = may {
-        return Err(Outcome::Waits { why, line: line.ok() });
+        return Err(Outcome::Waits { why, line: line(Reader::Later).ok() });
     }
+    let reader = if seen.probe.alone == Some(true) { Reader::Shell } else { Reader::Unsure };
+    let line = line(reader).map_err(Outcome::Refused)?;
     // As a paste where that is asked for: no line editor then helps with its quotes or completes a word.
-    let mut bytes = paste::encode(&line.map_err(Outcome::Refused)?, marks && seen.marks_pastes);
+    let mut bytes = paste::encode(&line, marks && seen.marks_pastes);
     if how == How::Run {
         bytes.push(b'\r');
     }
@@ -389,12 +408,17 @@ fn ready(s: &Seen) -> Result<(), Wait> {
     if s.setting_up || s.probe.alone == Some(false) {
         return Err(Wait::Busy);
     }
-    let typed = s.typed || area.at_mark().is_some_and(|(_, typed)| !typed.trim().is_empty());
-    match empty_prompt(s, area).filter(|_| s.resting()) {
-        Some(sure) if sure && s.probe.alone == Some(true) && !typed && !s.running => Ok(()),
+    if s.typed || area.at_mark().is_some_and(|(_, typed)| !typed.trim().is_empty()) {
+        return Err(Wait::Typed);
+    }
+    // What is shown has settled, and is what the system was asked about.
+    let resting = s.quiet.is_some_and(|quiet| quiet > s.asked.max(QUIET));
+    // Fish marks what its own `read` shows as a prompt too, but only Fish is known to mark the end of every command.
+    let running = *s.mark == ShellMark::Running || (s.in_command && s.probe.shell == Kind::Fish);
+    match empty_prompt(s, area).filter(|_| resting) {
+        Some(true) if s.probe.alone == Some(true) && !running => Ok(()),
         Some(_) => Err(Wait::Unsure { looks: true }),
-        None if typed => Err(Wait::Typed),
-        None if s.running || !s.resting() => Err(Wait::Busy),
+        None if running || !resting => Err(Wait::Busy),
         None => Err(Wait::Unsure { looks: false }),
     }
 }
@@ -408,40 +432,43 @@ fn may_type(s: &Seen) -> Result<(), Wait> {
     }
 }
 
-/// Whether the line is a prompt with nothing after it: None when it isn't, and if so whether it is sure to be the
-/// shell's, not a question that a command of the shell's own asks (`read -p 'Name> '`), which the system knows nothing
-/// of.
+/// Whether the line is a prompt, nothing having been typed there: None when it isn't, and if so whether it is sure to
+/// be the shell's, not a question that a command of the shell's own asks (`read -p 'Name> '`), which the system knows
+/// nothing of.
 fn empty_prompt(s: &Seen, area: &InputArea) -> Option<bool> {
-    // Text after the cursor or under its line may be typed, or what some shells show there by themselves: at the
-    // window's edge it is a right prompt, if nothing was typed.
-    let clear = (area.after_blank || (area.after_at_edge && !s.typed)) && area.below_blank;
-    if let Some((prompt, rest)) = area.at_mark() {
+    if let Some((prompt, _)) = area.at_mark() {
         // Anything can send the mark, but not have a line editor wait.
-        let empty = rest.trim().is_empty() && !goes_on(prompt) && (clear || !s.typed);
-        return empty.then_some(s.probe.keys != Some(false));
+        return (!goes_on(prompt)).then_some(s.probe.edits != Some(false));
+    }
+    // What some shells show after the cursor by themselves is a right prompt, at the window's edge.
+    let clear = (area.after_blank || area.after_at_edge) && area.below_blank;
+    // The shell marks where typing starts, and that isn't here: this may be the rest of a command.
+    if !clear || matches!(s.mark, ShellMark::Input { .. }) {
+        return None;
     }
     let before = area.before.as_str();
-    if clear && own_prompt(s.probe.shell, before) {
+    if own_prompt(s.probe.shell, before) {
         return Some(true);
     }
-    let (prompt, rest) = before.split_at_checked(prompt_end(before, false).filter(|_| clear)?)?;
+    let (prompt, rest) = before.split_at_checked(prompt_end(before, false)?)?;
     if !rest.trim().is_empty() || goes_on(prompt) {
         return None;
     }
     Some(match s.probe.shell {
         // Their own questions are asked by the same line editor.
-        Shell::PowerShell | Shell::CommandPrompt => false,
-        Shell::Fish if prompt == "read> " => false,
-        // The answer to a question is read by the line, and with nothing asked of the terminal.
-        _ => s.probe.keys.unwrap_or(s.marks_pastes),
+        Kind::PowerShell | Kind::CommandPrompt | Kind::Ksh => false,
+        Kind::Fish if prompt == "read> " => false,
+        // Theirs are not, unless they are told to (`read -e`). Without a word of the system's, only a line editor asks
+        // for pastes to be marked.
+        _ => s.probe.edits.unwrap_or(s.marks_pastes),
     })
 }
 
 /// Whether the line is, to the letter, the prompt that a shell shows as long as nobody gives it another.
-fn own_prompt(shell: Shell, line: &str) -> bool {
+fn own_prompt(shell: Kind, line: &str) -> bool {
     let folder = match shell {
-        Shell::CommandPrompt => line.trim_end().strip_suffix('>').filter(|folder| on_drive(folder)),
-        Shell::PowerShell => line.strip_prefix("PS ").and_then(|l| l.strip_suffix("> ")),
+        Kind::CommandPrompt => line.trim_end().strip_suffix('>').filter(|folder| on_drive(folder)),
+        Kind::PowerShell => line.strip_prefix("PS ").and_then(|l| l.strip_suffix("> ")),
         _ => return matches!(line, "$ " | "# "),
     };
     // What stands after a prompt may end as one does.
@@ -454,70 +481,82 @@ const ZSH_OPEN: &str = "always array bquote brace braceparam case cmdand cmdor c
     then until while";
 
 /// Whether a prompt asks for the rest of a command: `>` in sh and its kin, `>>` in PowerShell, what is open and `>`
-/// in Zsh (`for then>`), or its `?#` for a choice.
+/// in Zsh (`for then>`), or its `?#` for a choice. People's own are mostly made of the same (`… for ❯`, `->`).
 fn goes_on(prompt: &str) -> bool {
     let prompt = prompt.trim();
-    let open = |rest: &str| rest.split_whitespace().all(|word| ZSH_OPEN.split(' ').any(|o| o == word));
-    matches!(prompt, ">>" | "?#") || prompt.strip_suffix('>').is_some_and(open)
+    let open = |word: &str| {
+        ZSH_OPEN.split(' ').any(|open| open == word) || word.chars().all(|c| "….->❯".contains(c))
+    };
+    match prompt.strip_suffix(['>', '❯']) {
+        // Alone it is what many have for a prompt.
+        Some(rest) => prompt != "❯" && rest.split_whitespace().all(open),
+        None => prompt == "?#",
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    /// The shells that can be known, and what one that isn't gets.
-    const UNIX: [Shell; 4] = [Shell::Posix, Shell::Fish, Shell::PowerShell, Shell::Other];
-    const WINDOWS: [Shell; 4] = [Shell::PowerShell, Shell::CommandPrompt, Shell::GitBash, Shell::Other];
+    /// The shells that are known on each system.
+    const UNIX: &[Kind] = &[Kind::Posix, Kind::Ksh, Kind::Fish, Kind::PowerShell, Kind::Other];
+    const WINDOWS: &[Kind] = &[Kind::PowerShell, Kind::CommandPrompt, Kind::GitBash, Kind::Other];
 
     /// A folder on a drive of Windows, or as any other system has it.
     fn folder(path: &str) -> Destination {
-        Destination { path: path.into(), windows: on_drive(path) }
+        Destination(path.into())
     }
     /// The line for a shell that alone reads it.
-    fn to(shell: Shell, path: &str) -> Result<String, Refused> {
-        line(shell, true, &folder(path))
+    fn to(shell: Kind, path: &str) -> Result<String, Refused> {
+        line(shell, Reader::Shell, &folder(path))
     }
     /// The line for one that may have started another.
-    fn perhaps(shell: Shell, path: &str) -> Result<String, Refused> {
-        line(shell, false, &folder(path))
+    fn perhaps(shell: Kind, path: &str) -> Result<String, Refused> {
+        line(shell, Reader::Unsure, &folder(path))
     }
 
     #[test]
     fn shells_are_known_by_their_programs() {
         for (name, shell) in [
-            ("bash", Shell::Posix),
-            ("sh", Shell::Posix),
-            ("zsh", Shell::Posix),
-            ("fish", Shell::Fish),
-            ("pwsh", Shell::PowerShell),
-            ("tcsh", Shell::Other),
-            ("nu", Shell::Other),
+            ("bash", Kind::Posix),
+            ("sh", Kind::Posix),
+            ("zsh", Kind::Posix),
+            ("mksh", Kind::Posix),
+            ("ksh", Kind::Ksh),
+            ("ksh93", Kind::Ksh),
+            ("fish", Kind::Fish),
+            ("pwsh", Kind::PowerShell),
+            ("tcsh", Kind::Other),
+            ("nu", Kind::Other),
         ] {
-            assert_eq!(Shell::of(name, false), shell, "{name}");
+            assert_eq!(Kind::of(name, false), shell, "{name}");
         }
         for (file, shell) in [
-            (r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe", Shell::PowerShell),
-            (r"C:\Program Files\PowerShell\7\PWSH.EXE", Shell::PowerShell),
-            (r"C:\Windows\System32\cmd.exe", Shell::CommandPrompt),
-            (r"C:\Program Files\Git\bin\bash.exe", Shell::GitBash),
-            (r"C:\msys64\usr\bin\zsh.exe", Shell::GitBash),
-            (r"C:\Tools\nu.exe", Shell::Other),
+            (r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe", Kind::PowerShell),
+            (r"C:\Program Files\PowerShell\7\PWSH.EXE", Kind::PowerShell),
+            (r"C:\Windows\System32\cmd.exe", Kind::CommandPrompt),
+            (r"C:\Program Files\Git\bin\bash.exe", Kind::GitBash),
+            (r"C:\msys64\usr\bin\zsh.exe", Kind::GitBash),
+            (r"C:\Tools\nu.exe", Kind::Other),
             // It opens WSL.
-            (r"C:\Windows\System32\bash.exe", Shell::Unknown),
-            (r"C:\Program Files\WindowsApps\WSL_2_x64\bash.exe", Shell::Unknown),
-            (r"C:\Windows\System32\wsl.exe", Shell::Unknown),
-            ("cmd.exe", Shell::Unknown),
+            (r"C:\Windows\System32\bash.exe", Kind::Unknown),
+            (r"C:\Program Files\WindowsApps\WSL_2_x64\bash.exe", Kind::Unknown),
+            (r"C:\Windows\System32\wsl.exe", Kind::Unknown),
+            ("cmd.exe", Kind::Unknown),
         ] {
-            assert_eq!(Shell::of(file, true), shell, "{file}");
+            assert_eq!(Kind::of(file, true), shell, "{file}");
         }
         for other in ["xonsh", "python3", "tmux: client", "my bash", "cmd", ""] {
-            assert_eq!(Shell::of(other, false), Shell::Unknown, "{other}");
+            assert_eq!(Kind::of(other, false), Kind::Unknown, "{other}");
         }
     }
 
     #[test]
     fn posix_shells_get_the_name_as_one_word() {
-        let l = |f: &str| to(Shell::Posix, f);
+        let l = |f: &str| {
+            assert_eq!(to(Kind::Ksh, f), to(Kind::Posix, f));
+            to(Kind::Posix, f)
+        };
         assert_eq!(l("/var/log"), Ok("cd /var/log".into()));
         assert_eq!(l("/"), Ok("cd /".into()));
         assert_eq!(l("/srv/my files"), Ok("cd '/srv/my files'".into()));
@@ -529,67 +568,86 @@ mod tests {
         );
         assert_eq!(l("/tmp/'; rm -rf ~; '"), Ok(r"cd '/tmp/'\''; rm -rf ~; '\'''".into()));
         // Those of Windows read its own paths.
-        assert_eq!(to(Shell::GitBash, "C:/Program Files/it's"), Ok(r"cd 'C:/Program Files/it'\''s'".into()));
-        assert_eq!(to(Shell::GitBash, "E:/"), Ok("cd E:/".into()));
+        assert_eq!(to(Kind::GitBash, "C:/Program Files/it's"), Ok(r"cd 'C:/Program Files/it'\''s'".into()));
+        assert_eq!(to(Kind::GitBash, "E:/"), Ok("cd E:/".into()));
     }
 
     #[test]
     fn a_name_beyond_ascii_is_written_in_ascii_where_a_shell_reads_bytes() {
         assert_eq!(
-            to(Shell::Posix, "/home/ana/Área de trabalho"),
+            to(Kind::Posix, "/home/ana/Área de trabalho"),
             Ok(r#"cd "$(printf '/home/ana/\303\201rea de trabalho')""#.into())
         );
         // What `printf` or the shell would read otherwise goes by its number too.
         assert_eq!(
-            to(Shell::Posix, "/é/100% 'a' $b !c \\n"),
+            to(Kind::Posix, "/é/100% 'a' $b !c \\n"),
             Ok(r#"cd "$(printf '/\303\251/100\045 \047a\047 \044b \041c \134n')""#.into())
         );
         assert_eq!(
-            to(Shell::GitBash, "C:/Users/ana/Música"),
+            to(Kind::GitBash, "C:/Users/ana/Música"),
             Ok(r#"cd "$(printf 'C:/Users/ana/M\303\272sica')""#.into())
         );
         assert_eq!(
-            to(Shell::Fish, "/é's/日本"),
+            to(Kind::Fish, "/é's/日本"),
             Ok(r"cd '/'\Xc3\Xa9'\'s/'\Xe6\X97\Xa5''\Xe6\X9c\Xac''".into())
         );
         assert_eq!(
-            to(Shell::PowerShell, "/é/😀 \"$a\" `b`"),
-            Ok("Set-Location -LiteralPath \"/`u{e9}/`u{1f600} `\"`$a`\" ``b``\"".into())
+            to(Kind::PowerShell, "/é/😀 \"$a\" `b` 'c'"),
+            Ok("Set-Location -LiteralPath \"/`u{e9}/`u{1f600} `u{22}`$a`u{22} ``b`` 'c'\"".into())
         );
-        assert_eq!(to(Shell::Other, "/é"), Err(Refused::Characters));
-        assert_eq!(perhaps(Shell::Unknown, "/é"), Ok(r#"cd "$(printf '/\303\251')""#.into()));
+        assert_eq!(to(Kind::Other, "/é"), Err(Refused::Characters));
+        assert_eq!(perhaps(Kind::Unknown, "/é"), Ok(r#"cd "$(printf '/\303\251')""#.into()));
         // The shells of Windows get characters.
-        assert_eq!(to(Shell::PowerShell, "C:/é"), Ok(r"Set-Location -LiteralPath 'C:\é'".into()));
-        assert_eq!(to(Shell::CommandPrompt, "C:/é"), Ok(r#"cd /d "C:\é""#.into()));
-        assert_eq!(to(Shell::Other, "C:/é"), Ok("cd 'C:/é'".into()));
+        assert_eq!(to(Kind::PowerShell, "C:/é"), Ok(r"Set-Location -LiteralPath 'C:\é'".into()));
+        assert_eq!(to(Kind::CommandPrompt, "C:/é"), Ok(r#"cd /d "C:\é""#.into()));
+        assert_eq!(to(Kind::Other, "C:/é"), Ok("cd 'C:/é'".into()));
     }
 
     #[test]
     fn fish_reads_backslashes_in_single_quotes() {
-        assert_eq!(to(Shell::Fish, "/tmp/a\\'b c"), Ok(r"cd '/tmp/a\\\'b c'".into()));
-        assert_eq!(to(Shell::Fish, "/tmp/x\\"), Ok(r"cd '/tmp/x\\'".into()));
+        assert_eq!(to(Kind::Fish, "/tmp/a\\'b c"), Ok(r"cd '/tmp/a\\\'b c'".into()));
+        assert_eq!(to(Kind::Fish, "/tmp/x\\"), Ok(r"cd '/tmp/x\\'".into()));
     }
 
     #[test]
     fn powershell_takes_the_path_literally_and_changes_drive() {
-        let l = |f: &str| to(Shell::PowerShell, f);
+        let l = |f: &str| to(Kind::PowerShell, f);
         assert_eq!(l("C:/Users/ana"), Ok(r"Set-Location -LiteralPath 'C:\Users\ana'".into()));
         assert_eq!(l("D:/"), Ok(r"Set-Location -LiteralPath 'D:\'".into()));
-        // Each of the quotes PowerShell takes for a single one, doubled; wildcards and variables stay names.
-        assert_eq!(
-            l("C:/a'b\u{2019}c\u{2018}d/[x]*$env:PATH`"),
-            Ok("Set-Location -LiteralPath 'C:\\a''b\u{2019}\u{2019}c\u{2018}\u{2018}d\\[x]*$env:PATH`'"
-                .into())
-        );
-        assert_eq!(l("/var/it's $x"), Ok("Set-Location -LiteralPath '/var/it''s $x'".into()));
-        for no in ["/var/a\\b", "/var/a::b", "/é/a\\b", "/é::b"] {
+        // Variables and the like stay names.
+        assert_eq!(l("C:/[x]$(id)`"), Ok(r"Set-Location -LiteralPath 'C:\[x]$(id)`'".into()));
+        assert_eq!(l("/var/$x \"y\""), Ok("Set-Location -LiteralPath '/var/$x \"y\"'".into()));
+        for no in ["/var/a\\b", "/var/a::b", "/var/a*b", "/var/a?b/c", "/é/a\\b", "/é::b", "/é/*"] {
             assert_eq!(l(no), Err(Refused::Characters), "{no}");
+            assert_eq!(perhaps(Kind::PowerShell, no), Err(Refused::Characters), "{no}");
         }
+    }
+
+    /// Whatever its line editor makes of a quote that is typed, the name holds none of the kind it is in.
+    #[test]
+    fn powershell_gets_a_name_in_quotes_that_it_holds_none_of() {
+        let l = |f: &str| to(Kind::PowerShell, f);
+        let single = ["'", "\u{2018}", "\u{2019}", "\u{201a}", "\u{201b}"];
+        let double = ["\"", "\u{201c}", "\u{201d}", "\u{201e}"];
+        for q in single {
+            let line = format!("Set-Location -LiteralPath \"C:\\x{q}; ni `$a`` #\"");
+            assert_eq!(l(&format!("C:/x{q}; ni $a` #")), Ok(line));
+        }
+        for q in double {
+            let line = format!("Set-Location -LiteralPath 'C:\\x{q}; ni $a` #'");
+            assert_eq!(l(&format!("C:/x{q}; ni $a` #")), Ok(line));
+        }
+        // Both kinds: only by their numbers, which Windows PowerShell can't read.
+        for (one, other) in single.iter().flat_map(|one| double.map(|other| (one, other))) {
+            assert_eq!(l(&format!("C:/{one}{other}")), Err(Refused::Characters));
+        }
+        assert_eq!(l("/it's $x"), Ok("Set-Location -LiteralPath \"/it's `$x\"".into()));
+        assert_eq!(l("/it's \"x\""), Ok("Set-Location -LiteralPath \"/it's `u{22}x`u{22}\"".into()));
     }
 
     #[test]
     fn command_prompt_changes_drive_and_refuses_what_it_would_expand() {
-        let l = |f: &str| to(Shell::CommandPrompt, f);
+        let l = |f: &str| to(Kind::CommandPrompt, f);
         assert_eq!(l("D:/My Files/a&b|c^d(e)$f`"), Ok(r#"cd /d "D:\My Files\a&b|c^d(e)$f`""#.into()));
         assert_eq!(l("C:/"), Ok(r#"cd /d "C:\""#.into()));
         assert_eq!(l("C:/100%PATH%"), Err(Refused::Characters));
@@ -598,23 +656,24 @@ mod tests {
 
     #[test]
     fn where_another_shell_may_read_the_line_it_holds_only_what_every_shell_reads_alike() {
-        let every = |f: &str| perhaps(Shell::Unknown, f);
+        let every = |f: &str| perhaps(Kind::Unknown, f);
         for (path, quoted) in [
             ("/var/log", "'/var/log'"),
             ("C:/Users/ana", "'C:/Users/ana'"),
-            ("/srv/a $b `c` ;(x) *?[y]~#=,", "'/srv/a $b `c` ;(x) *?[y]~#=,'"),
+            ("/srv/a $b `c` ;(x) [y]~#=,", "'/srv/a $b `c` ;(x) [y]~#=,'"),
             ("/home/ana/John's files", "\"/home/ana/John's files\""),
             // Single quotes are none to Command Prompt.
             ("C:/R&D/a^b", "\"C:/R&D/a^b\""),
             ("/srv/..a/b..", "'/srv/..a/b..'"),
         ] {
             assert_eq!(every(path), Ok(format!("cd {quoted}")));
-            for shell in [Shell::Posix, Shell::Fish, Shell::GitBash, Shell::Other] {
+            for shell in [Kind::Posix, Kind::Ksh, Kind::Fish, Kind::GitBash, Kind::Other] {
                 assert_eq!(perhaps(shell, path), every(path), "{shell:?}");
             }
-            assert_eq!(perhaps(Shell::PowerShell, path), Ok(format!("Set-Location -LiteralPath {quoted}")));
+            assert_eq!(perhaps(Kind::PowerShell, path), Ok(format!("Set-Location -LiteralPath {quoted}")));
         }
-        assert_eq!(perhaps(Shell::CommandPrompt, "C:/R&D/it's"), Ok(r#"cd /d "C:\R&D\it's""#.into()));
+        assert_eq!(every("/srv/a*b?"), Ok("cd '/srv/a*b?'".into()));
+        assert_eq!(perhaps(Kind::CommandPrompt, "C:/R&D/it's"), Ok(r#"cd /d "C:\R&D\it's""#.into()));
         // No quotes do for these. Where it may be PowerShell, a POSIX shell's `\'` ends the text: what that gets instead
         // is an error at worst.
         for no in [
@@ -628,17 +687,44 @@ mod tests {
             "/x/.../y",
             "/x/\u{2019}; id; \u{2019}",
         ] {
-            assert_eq!(perhaps(Shell::Other, no), Err(Refused::Characters), "{no}");
-            assert_eq!(perhaps(Shell::PowerShell, no), Err(Refused::Characters), "{no}");
+            assert_eq!(perhaps(Kind::Other, no), Err(Refused::Characters), "{no}");
+            assert_eq!(perhaps(Kind::PowerShell, no), Err(Refused::Characters), "{no}");
             let numbered = every(no).unwrap();
             let name = numbered.strip_prefix("cd \"$(printf '").and_then(|l| l.strip_suffix("')\"")).unwrap();
             assert!(name.chars().all(|c| c.is_ascii_alphanumeric() || " /:._-\\".contains(c)), "{name}");
         }
-        // What Command Prompt takes for a name in double quotes runs in others.
-        for no in ["C:/$(id)", "C:/`id`", "C:/é"] {
-            assert!(to(Shell::CommandPrompt, no).is_ok(), "{no}");
-            assert_eq!(perhaps(Shell::CommandPrompt, no), Err(Refused::Characters), "{no}");
+        // What Command Prompt takes for a name in double quotes others don't.
+        for no in ["C:/$(id)", "C:/`id`", "C:/\u{201d}; id; \u{201d}"] {
+            assert!(to(Kind::CommandPrompt, no).is_ok(), "{no}");
+            for reader in [Reader::Unsure, Reader::Later] {
+                let line = line(Kind::CommandPrompt, reader, &folder(no));
+                assert_eq!(line, Err(Refused::Characters), "{no}");
+            }
         }
+    }
+
+    #[test]
+    fn a_line_to_copy_is_for_any_shell_and_in_windows_own_letters() {
+        for (shell, windows) in UNIX.iter().map(|s| (*s, false)).chain(WINDOWS.iter().map(|s| (*s, true))) {
+            for name in
+                ["my files", "it's", "é", "it's é", "a\u{2019}; id; \u{2019}", "$(id)", "'; id; '", "x!"]
+            {
+                let to = folder(&format!("{}/{name}", if windows { "C:" } else { "/srv" }));
+                let copied = line(shell, Reader::Later, &to);
+                // A shell of Windows gets a typed letter as it is only if nothing else can be there to read it.
+                let as_it_is = windows && shell != Kind::GitBash && !name.is_ascii();
+                if !as_it_is {
+                    assert_eq!(copied, line(shell, Reader::Unsure, &to), "{shell:?} {name}");
+                    continue;
+                }
+                assert_eq!(line(shell, Reader::Unsure, &to), Err(Refused::Characters), "{shell:?} {name}");
+                assert_eq!(copied.is_ok(), !name.contains('\u{2019}') || shell == Kind::CommandPrompt);
+            }
+        }
+        let copied = |shell, path| line(shell, Reader::Later, &folder(path)).unwrap();
+        assert_eq!(copied(Kind::PowerShell, "C:/é's"), "Set-Location -LiteralPath \"C:/é's\"");
+        assert_eq!(copied(Kind::CommandPrompt, "C:/é"), r#"cd /d "C:\é""#);
+        assert_eq!(copied(Kind::GitBash, "C:/é"), r#"cd "$(printf 'C:/\303\251')""#);
     }
 
     #[test]
@@ -678,9 +764,10 @@ mod tests {
         // Nor anything a line editor could take for a key: outside Windows' own shells only ASCII is typed.
         for name in ["é", "\u{202e}", "ã touch x #", "日本", "\u{2019}; id; \u{2019}", "a\u{301}"] {
             for (path, shells) in [(format!("/srv/{name}"), UNIX), (format!("C:/{name}"), WINDOWS)] {
-                for (shell, sure) in shells.into_iter().flat_map(|s| [(s, true), (s, false)]) {
-                    let Ok(line) = line(shell, sure, &folder(&path)) else { continue };
-                    let characters = shells == WINDOWS && sure && shell != Shell::GitBash;
+                let readers = |s: &Kind| [(*s, Reader::Shell), (*s, Reader::Unsure)];
+                for (shell, reader) in shells.iter().flat_map(readers) {
+                    let Ok(line) = line(shell, reader, &folder(&path)) else { continue };
+                    let characters = shells == WINDOWS && reader == Reader::Shell && shell != Kind::GitBash;
                     assert!(!line.chars().any(char::is_control), "{shell:?} {line}");
                     assert_eq!(line.is_ascii(), !characters, "{shell:?} {line}");
                 }
@@ -695,14 +782,15 @@ mod tests {
     fn marked(prompt: &str, typed: &str) -> InputArea {
         InputArea { input_at: Some(prompt.chars().count()), ..area(&format!("{prompt}{typed}")) }
     }
-    /// At rest, in a shell that alone reads what is typed, with its line editor.
-    fn seen(shell: Shell, area: &InputArea) -> Seen<'_> {
+    /// At rest, in a shell that alone reads what is typed, with its line editor, and marks nothing.
+    fn seen(shell: Kind, area: &InputArea) -> Seen<'_> {
         Seen {
-            probe: Probe { shell, alone: Some(true), keys: Some(true) },
+            probe: Probe { shell, alone: Some(true), edits: Some(true) },
             area: Some(area),
+            mark: &ShellMark::None,
+            in_command: false,
             secret: false,
             setting_up: false,
-            running: false,
             typed: false,
             quiet: Some(Duration::from_secs(1)),
             asked: Duration::from_millis(20),
@@ -713,7 +801,7 @@ mod tests {
     #[test]
     fn a_line_is_typed_as_a_paste_where_that_is_asked_for_and_runs_only_with_its_enter() {
         let (to, a) = (folder("/x y"), area("$ "));
-        let s = seen(Shell::Posix, &a);
+        let s = seen(Kind::Posix, &a);
         assert_eq!(to_type(&to, How::Run, &s, true).unwrap(), b"cd '/x y'\r");
         assert_eq!(to_type(&to, How::Type, &s, true).unwrap(), b"cd '/x y'");
         let marks = Seen { marks_pastes: true, ..s };
@@ -721,19 +809,31 @@ mod tests {
         assert_eq!(to_type(&to, How::Type, &marks, true).unwrap(), b"\x1b[200~cd '/x y'\x1b[201~");
         // Not where the person turned that off.
         assert_eq!(to_type(&to, How::Run, &marks, false).unwrap(), b"cd '/x y'\r");
+        // As the shell itself would have it, only where no other can read it.
+        let quote = folder("/x'y");
+        let unsure = Seen { probe: Probe { alone: None, ..s.probe }, ..s };
+        assert_eq!(to_type(&quote, How::Type, &s, true).unwrap(), br"cd '/x'\''y'");
+        assert_eq!(to_type(&quote, How::Type, &unsure, true).unwrap(), b"cd \"/x'y\"");
     }
 
     #[test]
     fn what_cannot_be_typed_now_is_offered_as_a_line_if_the_name_allows_one() {
         let a = area("$ ");
-        let busy = Seen { probe: Probe { alone: Some(false), ..Probe::default() }, ..seen(Shell::Other, &a) };
+        let busy = Seen { probe: Probe { alone: Some(false), ..Probe::default() }, ..seen(Kind::Other, &a) };
         let waits = |line: Option<&str>| Outcome::Waits { why: Wait::Busy, line: line.map(Into::into) };
         assert_eq!(to_type(&folder("/x y"), How::Run, &busy, true), Err(waits(Some("cd '/x y'"))));
         let no = folder("/x/wow!");
-        let tcsh = Seen { probe: Probe { shell: Shell::Other, ..busy.probe }, ..busy };
+        let tcsh = Seen { probe: Probe { shell: Kind::Other, ..busy.probe }, ..busy };
         assert_eq!(to_type(&no, How::Run, &tcsh, true), Err(waits(None)));
+        // Who will read that isn't known, though the shell is now.
+        let typed = Seen { typed: true, ..seen(Kind::Fish, &a) };
+        let any = Some(r#"cd "$(printf '/x\134\047\073 id \043')""#.into());
         assert_eq!(
-            to_type(&no, How::Run, &seen(Shell::Other, &a), true),
+            to_type(&folder(r"/x\'; id #"), How::Run, &typed, true),
+            Err(Outcome::Waits { why: Wait::Typed, line: any })
+        );
+        assert_eq!(
+            to_type(&no, How::Run, &seen(Kind::Other, &a), true),
             Err(Outcome::Refused(Refused::Characters))
         );
     }
@@ -741,18 +841,21 @@ mod tests {
     #[test]
     fn it_runs_only_at_an_empty_prompt_of_a_shell_that_alone_reads_what_is_typed() {
         for (shell, prompt) in [
-            (Shell::Posix, "ana@web:~$ "),
-            (Shell::Posix, "[root@web log]# "),
-            (Shell::Posix, "web% "),
-            (Shell::Posix, "$ "),
-            (Shell::Fish, "ana@web ~> "),
-            (Shell::PowerShell, r"PS C:\Users\ana> "),
-            (Shell::PowerShell, r"PS D:\C# Projects> "),
-            (Shell::PowerShell, "PS /home/ana> "),
-            (Shell::CommandPrompt, r"C:\Users\ana>"),
-            (Shell::CommandPrompt, r"D:\>"),
-            (Shell::GitBash, "$ "),
-            (Shell::Other, "web> "),
+            (Kind::Posix, "ana@web:~$ "),
+            (Kind::Posix, "[root@web log]# "),
+            (Kind::Posix, "web% "),
+            (Kind::Posix, "$ "),
+            (Kind::Posix, "~/src \u{276f} "),
+            (Kind::Posix, "\u{276f} "),
+            (Kind::Ksh, "$ "),
+            (Kind::Fish, "ana@web ~> "),
+            (Kind::PowerShell, r"PS C:\Users\ana> "),
+            (Kind::PowerShell, r"PS D:\C# Projects> "),
+            (Kind::PowerShell, "PS /home/ana> "),
+            (Kind::CommandPrompt, r"C:\Users\ana>"),
+            (Kind::CommandPrompt, r"D:\>"),
+            (Kind::GitBash, "$ "),
+            (Kind::Other, "web> "),
         ] {
             let a = area(prompt);
             let s = seen(shell, &a);
@@ -770,40 +873,58 @@ mod tests {
     #[test]
     fn a_question_of_the_shell_itself_is_not_taken_for_its_prompt() {
         let looks = Err(Wait::Unsure { looks: true });
-        for shell in [Shell::Posix, Shell::Fish, Shell::GitBash, Shell::Other] {
+        for shell in [Kind::Posix, Kind::Fish, Kind::GitBash, Kind::Other] {
             for question in ["Name> ", "root@db:~# ", "Go on? [y/n] % "] {
                 let a = area(question);
                 let s = seen(shell, &a);
-                // Its answer is read by the line, or nothing else shows that a line editor waits.
-                for (keys, marks_pastes) in [(Some(false), false), (Some(false), true), (None, false)] {
-                    let s = Seen { probe: Probe { keys, ..s.probe }, marks_pastes, ..s };
+                // The terminal isn't set for a line editor, or nothing else shows that one waits.
+                for (edits, marks_pastes) in [(Some(false), false), (Some(false), true), (None, false)] {
+                    let s = Seen { probe: Probe { edits, ..s.probe }, marks_pastes, ..s };
                     assert_eq!((ready(&s), may_type(&s)), (looks, Ok(())), "{shell:?} {question}");
                 }
-                let s = Seen { probe: Probe { keys: None, ..s.probe }, marks_pastes: true, ..s };
+                let s = Seen { probe: Probe { edits: None, ..s.probe }, marks_pastes: true, ..s };
                 assert_eq!(ready(&s), Ok(()), "{shell:?} {question}");
             }
         }
         for (shell, question) in [
             // These ask with the line editor that reads their commands, so only their own prompt will do.
-            (Shell::PowerShell, "Name> "),
-            (Shell::PowerShell, "~\u{276f} "),
-            (Shell::PowerShell, r"[web]: PS C:\Users\ana> "),
-            (Shell::PowerShell, r"PS C:\>> "),
-            (Shell::CommandPrompt, "Name> "),
-            (Shell::Fish, "read> "),
+            (Kind::PowerShell, "Name> "),
+            (Kind::PowerShell, "~\u{276f} "),
+            (Kind::PowerShell, r"[web]: PS C:\Users\ana> "),
+            (Kind::PowerShell, r"PS C:\>> "),
+            (Kind::CommandPrompt, "Name> "),
+            (Kind::Ksh, "Name> "),
+            (Kind::Fish, "read> "),
         ] {
             let a = area(question);
-            for (keys, marks_pastes) in [(Some(true), true), (None, true), (None, false)] {
+            for (edits, marks_pastes) in [(Some(true), true), (None, true), (None, false)] {
                 let s = seen(shell, &a);
-                let s = Seen { probe: Probe { keys, ..s.probe }, marks_pastes, ..s };
+                let s = Seen { probe: Probe { edits, ..s.probe }, marks_pastes, ..s };
                 assert_eq!((ready(&s), may_type(&s)), (looks, Ok(())), "{shell:?} {question}");
             }
         }
-        // The shell marked that a command runs, or something was typed that left the line empty.
-        let a = area("$ ");
-        let s = seen(Shell::Posix, &a);
-        for s in [Seen { running: true, ..s }, Seen { typed: true, ..s }] {
-            assert_eq!((ready(&s), may_type(&s)), (looks, Ok(())));
+        // The shell marked that a command runs. Fish marks what that asks as a prompt too; another may not mark the end.
+        let marked = marked("Name> ", "");
+        for (area, mark) in [
+            (area("$ "), ShellMark::Running),
+            (area("Name> "), ShellMark::Prompt),
+            (marked, ShellMark::Input { prompt: "Name> ".into() }),
+        ] {
+            for (shell, in_command) in [(Kind::Fish, true), (Kind::Posix, true), (Kind::Fish, false)] {
+                let s = Seen { mark: &mark, in_command, ..seen(shell, &area) };
+                let asks = mark == ShellMark::Running || (shell == Kind::Fish && in_command);
+                let is = if asks { looks } else { Ok(()) };
+                assert_eq!((ready(&s), may_type(&s)), (is, Ok(())), "{shell:?} {in_command} {mark:?}");
+            }
+        }
+    }
+
+    /// Whatever the screen shows: it may have been drawn over.
+    #[test]
+    fn what_was_typed_is_left_alone_even_where_nothing_shows_it() {
+        for a in [area("$ "), marked("$ ", ""), area("Name: ")] {
+            let s = Seen { typed: true, ..seen(Kind::Posix, &a) };
+            assert_eq!((ready(&s), may_type(&s)), (Err(Wait::Typed), Err(Wait::Typed)));
         }
     }
 
@@ -811,37 +932,42 @@ mod tests {
     fn a_line_that_is_not_an_empty_prompt_is_left_alone() {
         for (shell, before) in [
             // Text a tool put there: the person sent nothing after their last Enter.
-            (Shell::Posix, "ana@web:~$ rm -r "),
-            (Shell::Posix, "$ echo a > "),
-            (Shell::PowerShell, r"PS C:\> rm x"),
-            (Shell::PowerShell, r"PS C:\x> Name> "),
+            (Kind::Posix, "ana@web:~$ rm -r "),
+            (Kind::Posix, "$ echo a > "),
+            (Kind::PowerShell, r"PS C:\> rm x"),
+            (Kind::PowerShell, r"PS C:\x> Name> "),
             // The rest of a command is asked for, or a choice.
-            (Shell::Posix, "> "),
-            (Shell::Posix, "quote> "),
-            (Shell::Posix, "for then cmdsubst dquote> "),
-            (Shell::Posix, "?# "),
-            (Shell::PowerShell, ">> "),
+            (Kind::Posix, "> "),
+            (Kind::Posix, "quote> "),
+            (Kind::Posix, "for then cmdsubst dquote> "),
+            (Kind::Posix, "?# "),
+            (Kind::PowerShell, ">> "),
+            // As people have it.
+            (Kind::Posix, "\u{2026} for \u{276f} "),
+            (Kind::Posix, "\u{276f}\u{276f} "),
+            (Kind::Posix, "-> "),
+            (Kind::Posix, "...> "),
             // The line of a batch file that waits for an answer, or what such a line shows.
-            (Shell::CommandPrompt, r"C:\Users\ana>set /p x=Name: "),
-            (Shell::CommandPrompt, r"C:\Users\ana>set /p x=Name>"),
-            (Shell::CommandPrompt, "Name: "),
-            (Shell::CommandPrompt, "More? "),
-            (Shell::CommandPrompt, "a>"),
-            (Shell::Posix, "Name: "),
-            (Shell::Posix, "\u{279c}  ~ "),
-            (Shell::Posix, ""),
+            (Kind::CommandPrompt, r"C:\Users\ana>set /p x=Name: "),
+            (Kind::CommandPrompt, r"C:\Users\ana>set /p x=Name>"),
+            (Kind::CommandPrompt, "Name: "),
+            (Kind::CommandPrompt, "More? "),
+            (Kind::CommandPrompt, "a>"),
+            (Kind::Posix, "Name: "),
+            (Kind::Posix, "\u{279c}  ~ "),
+            (Kind::Posix, ""),
         ] {
             let a = area(before);
             let s = seen(shell, &a);
             for (s, why) in [
                 (s, Wait::Unsure { looks: false }),
                 (Seen { typed: true, ..s }, Wait::Typed),
-                (Seen { running: true, ..s }, Wait::Busy),
+                (Seen { mark: &ShellMark::Running, ..s }, Wait::Busy),
             ] {
                 assert_eq!((ready(&s), may_type(&s)), (Err(why), Err(why)), "{before:?}");
             }
         }
-        for (shell, before) in [(Shell::Posix, "$ "), (Shell::CommandPrompt, r"C:\>")] {
+        for (shell, before) in [(Kind::Posix, "$ "), (Kind::CommandPrompt, r"C:\>")] {
             // Something is shown after the prompt or under it.
             for a in [
                 InputArea { after_blank: false, ..area(before) },
@@ -852,11 +978,7 @@ mod tests {
             }
             // A shell's right prompt is at the window's edge.
             let a = InputArea { after_blank: false, after_at_edge: true, ..area(before) };
-            let s = seen(shell, &a);
-            assert_eq!(ready(&s), Ok(()));
-            // Once something was typed, it may be that.
-            let s = Seen { typed: true, ..s };
-            assert_eq!((ready(&s), may_type(&s)), (Err(Wait::Typed), Err(Wait::Typed)));
+            assert_eq!(ready(&seen(shell, &a)), Ok(()));
         }
     }
 
@@ -864,35 +986,39 @@ mod tests {
     fn a_prompt_the_shell_marks_can_look_like_anything() {
         for after_at_edge in [false, true] {
             let a = InputArea { after_blank: false, after_at_edge, ..marked("\u{279c}  ~ ", "") };
-            let s = seen(Shell::Posix, &a);
+            let s = seen(Kind::Posix, &a);
             assert_eq!(ready(&s), Ok(()));
-            assert_eq!(ready(&Seen { probe: Probe { keys: None, ..s.probe }, ..s }), Ok(()));
-            // Once something was typed, what stands after the cursor may be that.
-            let s = Seen { typed: true, ..s };
-            assert_eq!((ready(&s), may_type(&s)), (Err(Wait::Typed), Err(Wait::Typed)));
+            assert_eq!(ready(&Seen { probe: Probe { edits: None, ..s.probe }, ..s }), Ok(()));
         }
         // What is typed after it is seen, whoever put it there.
         let a = marked("\u{279c}  ~ ", "git st");
-        assert_eq!(ready(&seen(Shell::Posix, &a)), Err(Wait::Typed));
-        assert_eq!(may_type(&seen(Shell::Posix, &a)), Err(Wait::Typed));
+        assert_eq!(ready(&seen(Kind::Posix, &a)), Err(Wait::Typed));
+        assert_eq!(may_type(&seen(Kind::Posix, &a)), Err(Wait::Typed));
         // Anything can send the mark: by itself it runs nothing.
         let a = marked("$ ", "");
-        let s = seen(Shell::Posix, &a);
+        let s = seen(Kind::Posix, &a);
         for (probe, why) in [
             (Probe::default(), Wait::Unsure { looks: true }),
-            (Probe { keys: Some(false), ..s.probe }, Wait::Unsure { looks: true }),
+            (Probe { edits: Some(false), ..s.probe }, Wait::Unsure { looks: true }),
             (Probe { alone: Some(false), ..s.probe }, Wait::Busy),
         ] {
             assert_eq!(ready(&Seen { probe, ..s }), Err(why));
         }
         let a = marked("> ", "");
-        assert_eq!(ready(&seen(Shell::Posix, &a)), Err(Wait::Unsure { looks: false }));
+        assert_eq!(ready(&seen(Kind::Posix, &a)), Err(Wait::Unsure { looks: false }));
+        // Where it marks its prompt, one that isn't marked is for the rest of a command, or a program's.
+        let (a, mark) = (area("more$ "), ShellMark::Input { prompt: "web$ ".into() });
+        let s = Seen { mark: &mark, ..seen(Kind::Posix, &a) };
+        assert_eq!(
+            (ready(&s), may_type(&s)),
+            (Err(Wait::Unsure { looks: false }), Err(Wait::Unsure { looks: false }))
+        );
     }
 
     #[test]
     fn it_never_runs_over_a_program_a_question_or_the_person_s_typing() {
         let a = area("ana@web:~$ ");
-        let ok = seen(Shell::Posix, &a);
+        let ok = seen(Kind::Posix, &a);
         for (s, why) in [
             (Seen { area: None, ..ok }, Wait::FullScreen),
             (Seen { secret: true, ..ok }, Wait::Secret),
@@ -918,7 +1044,7 @@ mod tests {
             (ms(5_000), ms(5_000), Err(Wait::Busy)),
             (ms(5_001), ms(5_000), Ok(())),
         ] {
-            let s = Seen { quiet: Some(quiet), asked, ..seen(Shell::Posix, &a) };
+            let s = Seen { quiet: Some(quiet), asked, ..seen(Kind::Posix, &a) };
             assert_eq!((ready(&s), may_type(&s)), (may, may), "{quiet:?} {asked:?}");
         }
     }
@@ -934,18 +1060,22 @@ mod tests {
             (probe.shell, probe.alone)
         };
         let zsh = program(20, 9, "zsh");
-        assert_eq!(of(std::slice::from_ref(&zsh)), (Shell::Posix, Some(true)));
-        // A shell started in it, which reads now; or any other program.
-        assert_eq!(of(&[program(21, 20, "fish")]), (Shell::Fish, Some(true)));
-        for other in ["sleep", "python3", "ssh", "tmux: client", "sudo", ""] {
-            assert_eq!(of(&[program(21, 20, other)]), (Shell::Unknown, Some(false)), "{other}");
+        assert_eq!(of(std::slice::from_ref(&zsh)), (Kind::Posix, Some(true)));
+        // A shell that was started in it, which may run a script, or what gives one a terminal of its own.
+        for (other, shell) in
+            [("fish", Kind::Fish), ("bash", Kind::Posix), ("sudo", Kind::Unknown), ("su", Kind::Unknown)]
+        {
+            assert_eq!(of(&[program(21, 20, other)]), (shell, None), "{other}");
         }
-        assert_eq!(of(&[program(21, 20, "bash"), program(22, 21, "cat")]), (Shell::Unknown, Some(false)));
+        for other in ["sleep", "python3", "ssh", "tmux: client", ""] {
+            assert_eq!(of(&[program(21, 20, other)]), (Kind::Unknown, Some(false)), "{other}");
+        }
+        assert_eq!(of(&[program(21, 20, "bash"), program(22, 21, "cat")]), (Kind::Unknown, Some(false)));
         // Without job control, what it started reads along with it: which of them, the system doesn't say.
-        assert_eq!(of(&[zsh.clone(), program(21, 20, "python3")]), (Shell::Posix, None));
-        assert_eq!(of(&[zsh, program(21, 20, "zsh")]), (Shell::Posix, None));
+        assert_eq!(of(&[zsh.clone(), program(21, 20, "python3")]), (Kind::Posix, None));
+        assert_eq!(of(&[zsh, program(21, 20, "zsh")]), (Kind::Posix, None));
         // Not a shell that is known, or nothing at all.
-        assert_eq!(of(&[program(20, 9, "xonsh")]), (Shell::Unknown, None));
+        assert_eq!(of(&[program(20, 9, "xonsh")]), (Kind::Unknown, None));
         assert_eq!(Probe::of(20, &[], false), Probe::default());
     }
 
@@ -957,19 +1087,20 @@ mod tests {
         };
         let (bin, usr) = (r"C:\Program Files\Git\bin\bash.exe", r"C:\Program Files\Git\usr\bin\bash.exe");
         let bash = program(20, 9, bin);
-        assert_eq!(of(&[bash.clone(), program(21, 20, usr)]), (Shell::GitBash, Some(true)));
+        assert_eq!(of(&[bash.clone(), program(21, 20, usr)]), (Kind::GitBash, Some(true)));
         for other in [
             // It was started in the shell: by its own file, by another, or by something that has ended.
             &[program(21, 20, bin)] as &[_],
             &[program(21, 20, r"C:\Program Files\Git\usr\bin\sleep.exe")],
+            &[program(21, 20, r"C:\Windows\System32\cmd.exe")],
             &[program(21, 7, usr)],
             &[program(21, 20, usr), program(22, 21, r"C:\Program Files\Git\usr\bin\ssh.exe")],
         ] {
             let all: Vec<_> = std::iter::once(&bash).chain(other).cloned().collect();
-            assert_eq!(of(&all), (Shell::GitBash, None), "{other:?}");
+            assert_eq!(of(&all), (Kind::GitBash, None), "{other:?}");
         }
         let tool = [program(20, 9, r"C:\Tools\tool.exe"), program(21, 20, r"C:\Tools\1.2\tool.exe")];
-        assert_eq!(of(&tool), (Shell::Unknown, None));
+        assert_eq!(of(&tool), (Kind::Unknown, None));
     }
 
     #[test]
@@ -977,34 +1108,36 @@ mod tests {
         let line = |id: u32, name: &str, parent: u32, group: u32, front: u32| {
             format!("{id} ({name}) S {parent} {group} 4242 34816 {front} 4194560 0 0\n")
         };
-        let stty =
-            |icanon: &str| format!("speed 38400 baud; rows 40; columns 160;\nisig {icanon} iexten echo\n");
         let bash = |front| line(4242, "bash", 4200, 4242, front);
-        let is = |shell, alone, keys| Probe { shell, alone, keys };
+        let is = |shell, alone, edits| Probe { shell, alone, edits };
+        let said = |out: &str| Output { stdout: out.into(), ..Output::default() };
+        let of = |out: &str| Probe::of_server(&said(out));
         // What the account's start files print comes first.
-        let idle = format!("Welcome (back)\n{}{}{}", bash(4242), stty("-icanon"), bash(4242));
-        assert_eq!(Probe::of_server(&idle), is(Shell::Posix, Some(true), Some(true)));
-        let asks = format!("{}{}{}", bash(4242), stty("icanon"), bash(4242));
-        assert_eq!(Probe::of_server(&asks), is(Shell::Posix, Some(true), Some(false)));
-        // Its terminal can't be asked how it hands on what is typed.
-        assert_eq!(Probe::of_server(&bash(4242).repeat(2)), is(Shell::Posix, Some(true), None));
-        let sleeps = format!("{}{}{}", bash(5000), stty("icanon"), line(5000, "sleep", 4242, 5000, 5000));
-        assert_eq!(Probe::of_server(&sleeps), is(Shell::Unknown, Some(false), Some(false)));
+        let idle = format!("Welcome (back)\n{0}edits\n{0}", bash(4242));
+        assert_eq!(of(&idle), is(Kind::Posix, Some(true), Some(true)));
+        // What is missing could be another program.
+        assert_eq!(Probe::of_server(&Output { truncated: true, ..said(&idle) }), Probe::default());
+        let asks = format!("{0}asks\n{0}", bash(4242));
+        assert_eq!(of(&asks), is(Kind::Posix, Some(true), Some(false)));
+        // Its terminal can't be asked how it is set.
+        assert_eq!(of(&bash(4242).repeat(2)), is(Kind::Posix, Some(true), None));
+        let sleeps = format!("{}asks\n{}", bash(5000), line(5000, "sleep", 4242, 5000, 5000));
+        assert_eq!(of(&sleeps), is(Kind::Unknown, Some(false), Some(false)));
         // A program can call itself anything.
-        let odd = format!("{}{}", bash(5000), line(5000, "-icanon bash) S", 4242, 5000, 5000));
-        assert_eq!(Probe::of_server(&odd), is(Shell::Unknown, Some(false), None));
+        let odd = format!("{}asks\n{}", bash(5000), line(5000, "edits bash) S", 4242, 5000, 5000));
+        assert_eq!(of(&odd), is(Kind::Unknown, Some(false), Some(false)));
         // Two terminals on one connection: which one is meant isn't known.
         let zsh = line(4300, "zsh", 4200, 4300, 4300);
-        assert_eq!(Probe::of_server(&format!("{idle}{zsh}{zsh}")), Probe::default());
+        assert_eq!(of(&format!("{idle}{zsh}{zsh}")), Probe::default());
         // Something reads along with the shell, and a line break in its name leaves only the end of it here.
-        for end in ["b", "-icanon b", "(b"] {
+        for end in ["b", "edits", "(b"] {
             let half = format!("{end}) S 4242 4242 4242 34816 4242 4194560 0 0\n");
-            for all in [format!("{idle}{half}"), format!("{}{}{half}{0}", bash(4242), stty("-icanon"))] {
-                assert_eq!(Probe::of_server(&all), Probe::default(), "{end}");
+            for all in [format!("{idle}{half}"), format!("{0}edits\n{half}{0}", bash(4242))] {
+                assert_eq!(of(&all), Probe::default(), "{end}");
             }
         }
         for nothing in ["", "sh: 1: grep: not found\n", "Welcome\n"] {
-            assert_eq!(Probe::of_server(nothing), Probe::default(), "{nothing:?}");
+            assert_eq!(of(nothing), Probe::default(), "{nothing:?}");
         }
     }
 }

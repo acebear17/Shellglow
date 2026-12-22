@@ -53,7 +53,8 @@ fn open(id: u32) -> Option<OwnedHandle> {
     (!process.is_null()).then(|| unsafe { OwnedHandle::from_raw_handle(process) })
 }
 
-/// The program that runs this one's console, by its id and two bits more; 0 for one without a console.
+/// The program that runs this one's console, by its id with the lowest bit set. Without a console it is another
+/// number: 1, or the id of the program that started it.
 fn console(process: &OwnedHandle) -> Option<usize> {
     let mut console = 0usize;
     // SAFETY: the handle is open for the call, with the right the question needs. `console` is owned here and lives

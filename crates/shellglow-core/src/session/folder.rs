@@ -173,7 +173,7 @@ impl Place {
         let Ok(reading) = shellglow_osbind::programs_in_terminal(started.process) else {
             return Probe::default();
         };
-        Probe { keys: started.takes_keys(), ..Probe::of(started.process, &reading, cfg!(windows)) }
+        Probe { edits: started.edits(), ..Probe::of(started.process, &reading, cfg!(windows)) }
     }
 }
 
@@ -187,7 +187,7 @@ pub fn existing(told: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::super::cd::Shell;
+    use super::super::cd::Kind;
     use super::super::local::{self, program_found, shells};
     use super::super::{FromRemote, ToRemote};
     use super::*;
@@ -378,18 +378,20 @@ mod tests {
             }
             panic!("never {what}: {:?} {:?}", place.probe(), live.with(|t| t.all_text()));
         };
-        let shell = if cfg!(windows) { Shell::CommandPrompt } else { Shell::Posix };
-        let at_rest = |p: Probe| p.shell == shell && p.alone == Some(true) && p.keys.is_some() == cfg!(unix);
+        let shell = if cfg!(windows) { Kind::CommandPrompt } else { Kind::Posix };
+        let at_rest = |p: Probe| p.shell == shell && p.alone == Some(true) && p.edits.is_some() == cfg!(unix);
         until("at rest", &at_rest).await;
-        // Whether each key is handed on is as the program in front has it. Not every program of Windows ends at Ctrl+C:
-        // it can be started so that it doesn't.
+        // Whether a line editor may wait is as the program in front has the terminal set. Not every program of Windows
+        // ends at Ctrl+C: it can be started so that it doesn't.
         let runs: &[(&str, &str, Probe)] = if cfg!(windows) {
-            &[("cmd\r", "exit\r", Probe { shell, alone: None, keys: None })]
+            &[("cmd\r", "exit\r", Probe { shell, alone: None, edits: None })]
         } else {
-            let front = |keys| Probe { shell: Shell::Unknown, alone: Some(false), keys: Some(keys) };
+            let front = |edits| Probe { shell: Kind::Unknown, alone: Some(false), edits: Some(edits) };
             &[
-                ("(stty -icanon; exec sleep 99)\r", "\x03", front(true)),
-                ("(stty icanon; exec sleep 99)\r", "\x03", front(false)),
+                ("(stty -icanon -echo; exec sleep 99)\r", "\x03", front(true)),
+                // As for a question that one key answers.
+                ("(stty -icanon echo; exec sleep 99)\r", "\x03", front(false)),
+                ("(stty icanon -echo; exec sleep 99)\r", "\x03", front(false)),
             ]
         };
         for (start, end, is) in runs {
@@ -408,7 +410,7 @@ mod tests {
                 all.iter().any(|p| all.iter().all(|other| other.id != p.parent) && p.id != own)
             };
             until("a program whose parent has ended", &orphan).await;
-            assert_eq!(place.probe(), Probe { shell, alone: None, keys: None });
+            assert_eq!(place.probe(), Probe { shell, alone: None, edits: None });
         }
         place.ended();
         assert_eq!(place.probe(), Probe::default());

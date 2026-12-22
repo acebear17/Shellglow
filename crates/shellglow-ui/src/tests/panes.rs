@@ -170,6 +170,16 @@ fn tap(ui: &Ui, key: Key) {
     ui.app.window().dispatch_event(WindowEvent::KeyReleased { text });
 }
 
+/// Tab until the divider side by side has the keyboard. The arrow that tells moves it a step.
+fn tab_to_the_divider(ui: &Ui) {
+    let reached = (0..150).any(|_| {
+        tap(ui, Key::Tab);
+        tap(ui, Key::RightArrow);
+        front(ui)[0] == 55
+    });
+    assert!(reached, "Tab never reaches the divider");
+}
+
 #[test]
 fn a_divider_is_a_slider_the_keyboard_and_a_screen_reader_can_move() {
     // A terminal keeps Tab for its program, so this starts before it takes the keyboard.
@@ -184,14 +194,24 @@ fn a_divider_is_a_slider_the_keyboard_and_a_screen_reader_can_move() {
     assert_eq!(front(ui), [50, 50, 50, 50]);
 
     // Tab reaches it; the arrows move it and Home evens the panes out.
-    let reached = (0..150).any(|_| {
-        tap(ui, Key::Tab);
-        tap(ui, Key::RightArrow);
-        front(ui)[0] == 55
-    });
-    assert!(reached, "Tab never reaches the divider");
+    tab_to_the_divider(ui);
     tap(ui, Key::RightArrow);
     assert_eq!(front(ui)[0], 60);
     tap(ui, Key::Home);
     assert_eq!(front(ui), [50, 50, 50, 50]);
+}
+
+#[test]
+fn escape_on_a_divider_gives_the_keyboard_to_the_terminal_in_front() {
+    let w = laid_out();
+    let ui = &w.ui;
+    // With the find bar open, a terminal doesn't take the keyboard by itself.
+    ui.api().set_find_open(true);
+    let passes = || i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(200));
+    tab_to_the_divider(ui);
+    passes();
+    assert_eq!(ui.state.borrow().typing_in, None);
+    tap(ui, Key::Escape);
+    passes();
+    assert_eq!(ui.state.borrow().typing_in, ui.active());
 }

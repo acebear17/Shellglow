@@ -15,11 +15,12 @@ pub struct TerminalProgram {
 }
 
 /// The programs that may read what is typed in the terminal this one was started in: on Linux and macOS the group
-/// that the terminal listens to. Windows doesn't say which of its programs a console listens to, so there it is all
-/// that the console serves. None when it has no terminal, or that listens to nobody.
+/// that the terminal listens to, nobody where it has no terminal. Windows doesn't say which of its programs a console
+/// listens to, so there it is all that the console serves.
 ///
 /// # Errors
-/// When the system doesn't say, or might hide one of them.
+/// When the system doesn't say, or might hide one of them. On Windows also when its console isn't one that this program
+/// opened.
 pub fn programs_in_terminal(started: u32) -> io::Result<Vec<TerminalProgram>> {
     in_terminal(started)
 }

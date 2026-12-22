@@ -336,14 +336,14 @@ pub(crate) struct Started {
 }
 
 impl Started {
-    /// Whether its terminal hands on what is typed key by key, as a shell's line editor needs it, and not only by the
-    /// line. None where the system doesn't say.
-    pub(crate) fn takes_keys(&self) -> Option<bool> {
+    /// Whether its terminal is set as a shell's line editor needs it: it hands on what is typed key by key, and shows
+    /// none of it by itself. None where the system doesn't say.
+    pub(crate) fn edits(&self) -> Option<bool> {
         #[cfg(unix)]
         {
             let terminal = self.terminal.upgrade()?;
             let settings = crate::live::lock(&terminal).get_termios()?;
-            Some(settings.local_flags.bits() & libc::ICANON == 0)
+            Some(settings.local_flags.bits() & (libc::ICANON | libc::ECHO) == 0)
         }
         #[cfg(windows)]
         None

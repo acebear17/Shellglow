@@ -196,7 +196,9 @@ Ao lado de uma shell local não há nada para transferir, e o nome de um ficheir
 
 Para levar o terminal para uma pasta, clique com o botão direito na pasta, no painel de ficheiros, e escolha **Mudar o terminal para esta pasta**. O Shellglow escreve o comando que muda de pasta nesse terminal, e só nesse, mesmo quando o que escreve vai para vários painéis ao mesmo tempo; a shell mantém tudo o resto, como o histórico e as variáveis. O teclado volta depois para o terminal. Aparece para uma pasta de cada vez, enquanto o terminal está ligado.
 
-O Shellglow só executa o comando quando a shell espera numa linha de comandos vazia e nada mais corre nela: nunca por cima do que começou a escrever, dentro de um programa ou de um pedido de palavra-passe, nem enquanto um programa de IA usa o terminal. Consegue sabê-lo nas shells deste computador (exceto no Flatpak) e nas de servidores Linux, quando a linha de comandos acaba em `$`, `#`, `%`, `>` ou `❯` e um espaço, ou é marcada pela shell. No PowerShell e na Linha de Comandos do Windows, uma linha de comandos personalizada tem de ser marcada. Quando o comando não é executado, uma mensagem diz porquê. Se a linha parecer uma linha de comandos vazia, a mensagem propõe **Escrevê-lo**, que põe lá o comando sem o executar, para o ver e premir Enter. Caso contrário, propõe **Copiar comando**.
+O Shellglow só executa o comando na shell com que o terminal foi aberto, e só enquanto essa shell espera numa linha de comandos vazia: nunca por cima do que já está escrito, dentro de um programa ou de um pedido de palavra-passe, nem enquanto um programa de IA usa o terminal. Consegue sabê-lo nas shells deste computador (exceto no Flatpak) e nas de servidores Linux, quando a shell mostra a sua linha de comandos habitual, uma que acaba em `$`, `#`, `%`, `>` ou `❯` e um espaço, ou uma que ela marca. No PowerShell, na Linha de Comandos do Windows e no Ksh, uma linha de comandos personalizada tem de ser marcada.
+
+Quando o comando não é executado, uma mensagem diz porquê. Se a linha parecer mesmo assim uma linha de comandos vazia, por exemplo depois de `sudo -i`, a mensagem propõe **Escrevê-lo**, que põe lá o comando sem o executar, para o ver e premir Enter. Caso contrário, propõe **Copiar comando**. O que escreve conta como escrito até premir Enter ou Ctrl+C, mesmo uma tecla que um programa recebeu, como `q`.
 
 Uma letra como `é` pode aparecer como número no comando, para que qualquer shell a leia bem. Um caminho que não pode ser escrito com segurança é recusado. As shells de servidores Windows e as pastas de rede sem letra de unidade não são suportadas.
 
@@ -211,6 +213,8 @@ Quando uma ligação não está simplesmente a funcionar, uma nota no fundo do p
 #### Quando a ligação cai
 
 Se uma ligação se perder, o Shellglow tenta de novo sozinho e diz **Ligação perdida. Nova tentativa em** tantos segundos. A espera aumenta depois de cada tentativa, até um limite (60 segundos, a não ser que o altere nas [Definições](#settings)).
+
+Quando volta a estar ligado, o texto de antes continua lá. O ecrã de um programa de ecrã inteiro que estava aberto fica fechado, exceto por Telnet ou por uma porta série, onde o programa pode continuar a correr.
 
 Pode desligar isto para um servidor com **Ligar de novo quando a ligação cair** no editor do servidor, ou para todos nas Definições.
 

@@ -196,7 +196,9 @@ Dans le volet des fichiers, vous pouvez :
 
 Pour amener le terminal dans un dossier, faites un clic droit sur le dossier dans le volet des fichiers et choisissez **Placer le terminal dans ce dossier**. Shellglow tape la commande qui change de dossier dans ce terminal, et seulement celui-là, même pendant que vous tapez dans plusieurs volets à la fois ; le shell garde tout le reste, comme son historique et ses variables. Le clavier revient ensuite au terminal. C'est proposé pour un seul dossier à la fois, tant que le terminal est connecté.
 
-Shellglow n'exécute la commande que si le shell attend à une invite vide et que rien d'autre n'y tourne : jamais par-dessus ce que vous avez commencé à taper, dans un programme ou une demande de mot de passe, ni pendant qu'un programme d'IA utilise le terminal. Il peut le voir pour les shells de cet ordinateur (sauf dans le Flatpak) et des serveurs Linux, quand l'invite se termine par `$`, `#`, `%`, `>` ou `❯` suivi d'une espace, ou est marquée par le shell. Dans PowerShell et l'Invite de commandes, une invite personnalisée doit être marquée. Quand la commande n'est pas exécutée, un message dit pourquoi. Si la ligne ressemble à une invite vide, il propose **Taper la commande**, qui l'y écrit sans l'exécuter, pour que vous la regardiez et appuyiez vous-même sur Entrée. Sinon, il propose **Copier la commande**.
+Shellglow n'exécute la commande que dans le shell avec lequel le terminal a été ouvert, et seulement pendant que ce shell attend à une invite vide : jamais par-dessus ce qui est déjà tapé, dans un programme ou une demande de mot de passe, ni pendant qu'un programme d'IA utilise le terminal. Il peut le voir pour les shells de cet ordinateur (sauf dans le Flatpak) et des serveurs Linux, quand le shell affiche son invite habituelle, une invite qui se termine par `$`, `#`, `%`, `>` ou `❯` suivi d'une espace, ou une invite qu'il marque. Dans PowerShell, l'Invite de commandes et Ksh, une invite personnalisée doit être marquée.
+
+Quand la commande n'est pas exécutée, un message dit pourquoi. Si la ligne ressemble quand même à une invite vide, par exemple après `sudo -i`, il propose **Taper la commande**, qui l'y écrit sans l'exécuter, pour que vous la regardiez et appuyiez vous-même sur Entrée. Sinon, il propose **Copier la commande**. Ce que vous tapez compte comme tapé jusqu'à ce que vous appuyiez sur Entrée ou Ctrl+C, même une touche qu'un programme a reçue, comme `q`.
 
 Une lettre comme `é` peut apparaître sous forme de nombre dans la commande, pour que chaque shell la lise bien. Un chemin qui ne peut pas être tapé sans risque est refusé. Les shells des serveurs Windows et les dossiers réseau sans lettre de lecteur ne sont pas pris en charge.
 
@@ -211,6 +213,8 @@ Quand une connexion ne fonctionne pas simplement, une note en bas du volet indiq
 #### Quand la liaison est coupée
 
 Si une connexion est perdue, Shellglow réessaie tout seul et indique **Connexion perdue. Nouvelle tentative dans** tant de secondes. L'attente augmente après chaque tentative, jusqu'à une limite (60 secondes, sauf modification dans les [Paramètres](#settings)).
+
+Une fois la connexion rétablie, le texte d'avant est toujours là. L'écran d'un programme plein écran qui était ouvert est fermé, sauf avec Telnet ou un port série, où le programme peut encore tourner.
 
 Vous pouvez désactiver cela pour un hôte avec **Se reconnecter quand la liaison est coupée** dans l'éditeur d'hôte, ou pour tous les hôtes dans les Paramètres.
 
