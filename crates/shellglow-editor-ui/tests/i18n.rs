@@ -4,7 +4,7 @@
 // A test fails by panicking.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 
-const LANGUAGES: &[&str] = &["pt_PT", "de", "fr"];
+const LANGUAGES: &[&str] = &["pt_PT", "de", "fr", "es"];
 
 /// Each entry as (context, words, plural words), with lines that were wrapped put back together.
 fn entries(file: &str) -> Vec<(String, String, Vec<String>)> {

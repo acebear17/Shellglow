@@ -6899,6 +6899,11 @@ msgctxt "SettingWords"
 msgid "French"
 msgstr "Francês"
 
+#: ui\setting-words.slint:15
+msgctxt "SettingWords"
+msgid "Spanish"
+msgstr "Espanhol"
+
 msgctxt "Words"
 msgid "Links of that kind aren't opened"
 msgstr "Ligações deste tipo não são abertas"

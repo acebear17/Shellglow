@@ -3270,12 +3270,13 @@ pub fn icon(p: Protocol) -> &'static str {
         P::File => "file",
     }
 }
-/// The translation folder for the language setting: "pt-PT", "de", "fr", "en", or the system's.
+/// The translation folder for the language setting: "pt-PT", "de", "fr", "es", "en", or the system's.
 pub(crate) fn language(setting: &str) -> String {
     match setting {
         "pt-PT" => "pt_PT".into(),
         "de" => "de".into(),
         "fr" => "fr".into(),
+        "es" => "es".into(),
         "en" => String::new(),
         _ => os_language(),
     }

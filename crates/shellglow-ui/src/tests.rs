@@ -978,7 +978,10 @@ fn settings_show_what_a_person_may_decide() {
             }
             if s.key == "ui.language" {
                 let shown: Vec<String> = s.options.iter().map(|o| o.to_string()).collect();
-                assert_eq!(shown, ["Auto", "English (UK)", "European Portuguese", "German", "French"]);
+                assert_eq!(
+                    shown,
+                    ["Auto", "English (UK)", "European Portuguese", "German", "French", "Spanish"]
+                );
             }
             if s.key == "terminal.font_family" {
                 assert_eq!(s.kind, 3);
@@ -995,6 +998,8 @@ fn settings_show_what_a_person_may_decide() {
     assert_eq!(ui.core.settings.text("ui.language"), "de");
     ui.pick_setting("ui.language", 4);
     assert_eq!(ui.core.settings.text("ui.language"), "fr");
+    ui.pick_setting("ui.language", 5);
+    assert_eq!(ui.core.settings.text("ui.language"), "es");
 }
 
 #[test]
@@ -1007,12 +1012,13 @@ fn the_system_language_picks_the_translation() {
         ("fr-CA", "fr"),
         ("FR", "fr"),
         ("en-GB", ""),
-        ("es-ES", ""),
+        ("es-ES", "es"),
+        ("es_MX.UTF-8", "es"),
         ("", ""),
     ] {
         assert_eq!(crate::ui::folder_for(system), folder, "{system}");
     }
-    for (setting, folder) in [("pt-PT", "pt_PT"), ("de", "de"), ("fr", "fr"), ("en", "")] {
+    for (setting, folder) in [("pt-PT", "pt_PT"), ("de", "de"), ("fr", "fr"), ("es", "es"), ("en", "")] {
         assert_eq!(crate::ui::language(setting), folder, "{setting}");
     }
 }
@@ -2737,7 +2743,7 @@ fn a_server_that_owes_too_many_answers_is_said_by_the_window() {
     assert_eq!(w.ui.why(&e.to_string()), said);
     // Other words are kept as they were said.
     assert_eq!(w.ui.explain(&Error::Connect("it was refused".into())), "Couldn't connect. it was refused");
-    for language in ["de", "fr", "pt_PT"] {
+    for language in ["de", "es", "fr", "pt_PT"] {
         let catalogue =
             format!("{}/../../i18n/{language}/LC_MESSAGES/shellglow-ui.po", env!("CARGO_MANIFEST_DIR"));
         let catalogue = std::fs::read_to_string(catalogue).unwrap();
@@ -2757,7 +2763,7 @@ fn what_was_left_beside_a_cancelled_download_is_said_by_the_window() {
     let left = shellglow_core::engine::Toast::LeftBehind { partial: false, at: place };
     w.ui.event(shellglow_core::engine::Event::Toast(left));
     assert!(w.ui.api().get_toasts().iter().any(|t| t.text == said));
-    for language in ["de", "fr", "pt_PT"] {
+    for language in ["de", "es", "fr", "pt_PT"] {
         let catalogue =
             format!("{}/../../i18n/{language}/LC_MESSAGES/shellglow-ui.po", env!("CARGO_MANIFEST_DIR"));
         let catalogue = std::fs::read_to_string(catalogue).unwrap().replace("\r\n", "\n");
@@ -2822,7 +2828,7 @@ fn where_something_was_left_is_said_until_the_person_closes_it() {
     ui.event(Event::Toast(Toast::Warning("web-01: it was refused".into())));
     i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_secs(3600));
     assert_eq!((shown().len(), kept().len()), (1, 1));
-    for language in ["de", "fr", "pt_PT"] {
+    for language in ["de", "es", "fr", "pt_PT"] {
         let catalogue =
             format!("{}/../../i18n/{language}/LC_MESSAGES/shellglow-ui.po", env!("CARGO_MANIFEST_DIR"));
         let catalogue = std::fs::read_to_string(catalogue).unwrap().replace("\r\n", "\n");
@@ -6698,7 +6704,7 @@ fn release_palette_and_protocol_names() {
     ui.palette_run(index as i32);
     assert_eq!(ui.api().get_setting_target(), "terminal.scrollback_memory_mb");
     assert!(ui.api().get_settings().iter().any(|r| r.key == "terminal.scrollback_memory_mb"));
-    for lang in ["en", "pt-PT", "de", "fr"] {
+    for lang in ["en", "pt-PT", "de", "fr", "es"] {
         ui.set_setting("ui.language", lang);
         let local = ui.say("local", "", "");
         assert!(

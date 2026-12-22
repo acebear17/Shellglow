@@ -220,7 +220,7 @@ The key names one open document, not its place, so two untitled documents each h
 
 ## Words and translations
 
-The words in the window are in `@tr()`, with translations to European Portuguese, German and French in `crates/shellglow-editor-ui/i18n/`. Slint bundles one `.po` file per language, named after the application's crate. So an application that bundles translations adds the editor's entries to its own files. An entry's context is a component's name, such as `EditorWords`. Where the application already has the same context and word, keep one. The demo bundles none and is in English.
+The words in the window are in `@tr()`, with translations to European Portuguese, German, French and Spanish in `crates/shellglow-editor-ui/i18n/`. Slint bundles one `.po` file per language, named after the application's crate. So an application that bundles translations adds the editor's entries to its own files. An entry's context is a component's name, such as `EditorWords`. Where the application already has the same context and word, keep one. The demo bundles none and is in English.
 
 Shellglow does this when it is built: `crates/shellglow-ui/build.rs` writes, for each language, the application's file followed by the editor's entries it doesn't have, and gives Slint that folder. So the editor's words are translated here and nowhere else.
 

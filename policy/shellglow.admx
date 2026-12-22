@@ -157,6 +157,7 @@
           <item displayName="$(string.ui_language_item2)"><value><string>pt-PT</string></value></item>
           <item displayName="$(string.ui_language_item3)"><value><string>de</string></value></item>
           <item displayName="$(string.ui_language_item4)"><value><string>fr</string></value></item>
+          <item displayName="$(string.ui_language_item5)"><value><string>es</string></value></item>
         </enum>
       </elements>
     </policy>
@@ -1956,6 +1957,7 @@
           <item displayName="$(string.ui_language_item2)"><value><string>pt-PT</string></value></item>
           <item displayName="$(string.ui_language_item3)"><value><string>de</string></value></item>
           <item displayName="$(string.ui_language_item4)"><value><string>fr</string></value></item>
+          <item displayName="$(string.ui_language_item5)"><value><string>es</string></value></item>
         </enum>
       </elements>
     </policy>
