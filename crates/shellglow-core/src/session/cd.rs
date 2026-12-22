@@ -305,15 +305,18 @@ impl Probe {
 
     /// From what a server said to [`ASK_SERVER`].
     pub fn of_server(answer: &str) -> Self {
-        let mut programs = answer.lines().filter_map(stat_line).map(|(program, ..)| program);
-        let Some(own) = programs.next() else { return Self::default() };
-        let reading: Vec<_> = programs.collect();
-        // The connection has another terminal: which one was meant isn't known.
-        if reading.iter().any(|p| p.parent == own.parent && p.id != own.id) {
-            return Self::default();
-        }
-        let mut words = answer.lines().filter(|l| !l.contains('(')).flat_map(str::split_whitespace);
-        let keys = words.find_map(|word| match word {
+        let mut lines = answer.lines();
+        // What the account's start files print comes first.
+        let Some((own, ..)) = lines.find_map(stat_line) else { return Self::default() };
+        // What `stty` says has no brackets.
+        let (programs, stty): (Vec<_>, Vec<_>) = lines.partition(|l| l.contains(')'));
+        let reading = programs.into_iter().map(|l| {
+            // Of a program whose name holds a line break only the end is here. And when the connection has another
+            // terminal, which one was meant isn't known.
+            stat_line(l).map(|(p, ..)| p).filter(|p| p.parent != own.parent || p.id == own.id)
+        });
+        let Some(reading) = reading.collect::<Option<Vec<_>>>() else { return Self::default() };
+        let keys = stty.iter().flat_map(|l| l.split_whitespace()).find_map(|word| match word {
             "-icanon" => Some(true),
             "icanon" => Some(false),
             _ => None,
@@ -409,8 +412,9 @@ fn may_type(s: &Seen) -> Result<(), Wait> {
 /// shell's, not a question that a command of the shell's own asks (`read -p 'Name> '`), which the system knows nothing
 /// of.
 fn empty_prompt(s: &Seen, area: &InputArea) -> Option<bool> {
-    // Text after the cursor or under its line may be typed, or what some shells show there by themselves.
-    let clear = (area.after_blank || area.after_at_edge) && area.below_blank;
+    // Text after the cursor or under its line may be typed, or what some shells show there by themselves: at the
+    // window's edge it is a right prompt, if nothing was typed.
+    let clear = (area.after_blank || (area.after_at_edge && !s.typed)) && area.below_blank;
     if let Some((prompt, rest)) = area.at_mark() {
         // Anything can send the mark, but not have a line editor wait.
         let empty = rest.trim().is_empty() && !goes_on(prompt) && (clear || !s.typed);
@@ -848,18 +852,25 @@ mod tests {
             }
             // A shell's right prompt is at the window's edge.
             let a = InputArea { after_blank: false, after_at_edge: true, ..area(before) };
-            assert_eq!(ready(&seen(shell, &a)), Ok(()));
+            let s = seen(shell, &a);
+            assert_eq!(ready(&s), Ok(()));
+            // Once something was typed, it may be that.
+            let s = Seen { typed: true, ..s };
+            assert_eq!((ready(&s), may_type(&s)), (Err(Wait::Typed), Err(Wait::Typed)));
         }
     }
 
     #[test]
     fn a_prompt_the_shell_marks_can_look_like_anything() {
-        let a = InputArea { after_blank: false, ..marked("\u{279c}  ~ ", "") };
-        let s = seen(Shell::Posix, &a);
-        assert_eq!(ready(&s), Ok(()));
-        assert_eq!(ready(&Seen { probe: Probe { keys: None, ..s.probe }, ..s }), Ok(()));
-        // Once something was typed, what stands after the cursor may be that.
-        assert_eq!(ready(&Seen { typed: true, ..s }), Err(Wait::Typed));
+        for after_at_edge in [false, true] {
+            let a = InputArea { after_blank: false, after_at_edge, ..marked("\u{279c}  ~ ", "") };
+            let s = seen(Shell::Posix, &a);
+            assert_eq!(ready(&s), Ok(()));
+            assert_eq!(ready(&Seen { probe: Probe { keys: None, ..s.probe }, ..s }), Ok(()));
+            // Once something was typed, what stands after the cursor may be that.
+            let s = Seen { typed: true, ..s };
+            assert_eq!((ready(&s), may_type(&s)), (Err(Wait::Typed), Err(Wait::Typed)));
+        }
         // What is typed after it is seen, whoever put it there.
         let a = marked("\u{279c}  ~ ", "git st");
         assert_eq!(ready(&seen(Shell::Posix, &a)), Err(Wait::Typed));
@@ -985,6 +996,13 @@ mod tests {
         // Two terminals on one connection: which one is meant isn't known.
         let zsh = line(4300, "zsh", 4200, 4300, 4300);
         assert_eq!(Probe::of_server(&format!("{idle}{zsh}{zsh}")), Probe::default());
+        // Something reads along with the shell, and a line break in its name leaves only the end of it here.
+        for end in ["b", "-icanon b", "(b"] {
+            let half = format!("{end}) S 4242 4242 4242 34816 4242 4194560 0 0\n");
+            for all in [format!("{idle}{half}"), format!("{}{}{half}{0}", bash(4242), stty("-icanon"))] {
+                assert_eq!(Probe::of_server(&all), Probe::default(), "{end}");
+            }
+        }
         for nothing in ["", "sh: 1: grep: not found\n", "Welcome\n"] {
             assert_eq!(Probe::of_server(nothing), Probe::default(), "{nothing:?}");
         }

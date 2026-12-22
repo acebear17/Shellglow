@@ -684,17 +684,17 @@ impl Live {
     }
     /// Send what whoever may type here types, the hands being held, and follow whether that leaves something on the
     /// line. Only Enter and Ctrl-C end a line for sure: what other keys clear depends on the shell and on where the
-    /// cursor is.
+    /// cursor is. False when it can't be sent now: then nothing has changed.
     fn type_now(&self, bytes: Vec<u8>) -> bool {
+        let out = lock(&self.out);
+        let Some(room) = out.as_ref().and_then(|tx| tx.try_reserve().ok()) else { return false };
         let ends_line = matches!(bytes.last(), Some(b'\r' | b'\n' | 0x03));
+        self.unsent.store(!ends_line, Ordering::Relaxed);
+        self.left_full.store(false, Ordering::Relaxed);
         // Before it is sent: the answer to it may come at once. To Ctrl-C at an empty prompt some shells give none.
         self.answered.store(bytes == [0x03], Ordering::Relaxed);
-        self.left_full.store(false, Ordering::Relaxed);
-        let sent = self.reply(bytes);
-        if sent {
-            self.unsent.store(!ends_line, Ordering::Relaxed);
-        }
-        sent
+        room.send(ToRemote::Data(bytes));
+        true
     }
 
     /// Type for the person what takes the shell to a folder ([`Core::change_folder`](crate::engine::Core::change_folder)),
@@ -780,10 +780,12 @@ impl Live {
         }
         sent
     }
-    /// Send bytes the terminal itself answers with. Everything that is sent goes through here, and only from
+    /// Send bytes the terminal itself answers with. Nothing is sent but here and in [`Self::type_now`], and only from
     /// this file: who may type is decided before it.
-    fn reply(&self, bytes: Vec<u8>) -> bool {
-        lock(&self.out).as_ref().is_some_and(|tx| tx.try_send(ToRemote::Data(bytes)).is_ok())
+    fn reply(&self, bytes: Vec<u8>) {
+        if let Some(tx) = lock(&self.out).as_ref() {
+            let _ = tx.try_send(ToRemote::Data(bytes));
+        }
     }
     /// Fit the screen to a new size at once. The server is told once the size stops changing
     /// ([`RESIZE_SETTLE`]), so dragging a panel open sends it one window change, not dozens.
@@ -866,9 +868,7 @@ impl Live {
         };
         for e in events {
             match e {
-                TermEvent::Reply(b) => {
-                    self.reply(b);
-                }
+                TermEvent::Reply(b) => self.reply(b),
                 TermEvent::Title(t) => {
                     self.set_title(&t);
                     (self.tell)(&self.id, Notice::Term(TermEvent::Title(t)));
@@ -1638,6 +1638,22 @@ mod tests {
         l.feed(b"\r\n$ ");
         assert!(l.send(b"q".to_vec()));
         assert_eq!(change(&l, How::Run, Some(true)).await, waits(Wait::Typed));
+        l.close();
+        let _ = job.await;
+    }
+
+    #[tokio::test]
+    async fn what_finds_the_way_full_was_never_typed() {
+        use cd::{How, Outcome, Refused};
+        let (l, _, mut end, job) = connected().await;
+        l.feed(b"$ less notes\r\n\x1b[?1049h");
+        while l.send(b"q".to_vec()) {}
+        l.feed(b"\x1b[?1049l$ ");
+        assert_eq!(change(&l, How::Run, Some(true)).await, Outcome::Refused(Refused::NotConnected));
+        // Room again: the line is as empty as it was.
+        assert!(!arrived(&mut end).contains("cd"));
+        assert_eq!(change(&l, How::Run, Some(true)).await, Outcome::Done);
+        assert_eq!(arrived(&mut end), "cd '/x y'\r");
         l.close();
         let _ = job.await;
     }

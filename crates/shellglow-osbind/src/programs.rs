@@ -45,20 +45,22 @@ pub fn stat_line(line: &str) -> Option<(TerminalProgram, i64, i64)> {
 fn in_terminal(started: u32) -> io::Result<Vec<TerminalProgram>> {
     // The name in it need not be text.
     let stat = |id: &str| {
-        std::fs::read(format!("/proc/{id}/stat")).map(|line| stat_line(&String::from_utf8_lossy(&line)))
+        let line = std::fs::read(format!("/proc/{id}/stat"))?;
+        stat_line(&String::from_utf8_lossy(&line))
+            .ok_or_else(|| io::Error::other("what it says can't be read"))
     };
     // A system that hides the programs of other accounts hides this one, and could hide one that listens.
     stat("1")?;
-    let front = match stat(&started.to_string())? {
-        Some((_, _, front)) if front > 0 => front,
-        _ => return Ok(Vec::new()),
-    };
+    let (_, _, front) = stat(&started.to_string())?;
+    if front <= 0 {
+        return Ok(Vec::new());
+    }
     let mut found = Vec::new();
     for entry in std::fs::read_dir("/proc")? {
         let name = entry?.file_name();
         let Some(id) = name.to_str().filter(|n| n.bytes().all(|b| b.is_ascii_digit())) else { continue };
         match stat(id) {
-            Ok(Some((program, group, _))) if group == front => found.push(program),
+            Ok((program, group, _)) if group == front => found.push(program),
             Ok(_) => {}
             // It has ended since.
             Err(e) if matches!(e.raw_os_error(), Some(libc::ENOENT | libc::ESRCH)) => {}
