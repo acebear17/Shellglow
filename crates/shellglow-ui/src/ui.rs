@@ -876,8 +876,8 @@ impl Ui {
             }),
         );
     }
-    /// Another start of Shellglow left this here and ended (ADR 0057): the window comes forward and does it, or
-    /// first asks to be unlocked.
+    /// Another start of Shellglow left this here and ended (ADR 0057), or this one was started with it. The window
+    /// comes forward, unless it is to stay as it is, and does it, or first asks to be unlocked.
     pub fn handed(self: &Rc<Self>, handed: shellglow_core::instance::Handed) {
         if !handed.hidden {
             self.show_main();

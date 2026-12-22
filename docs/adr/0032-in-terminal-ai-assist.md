@@ -2,9 +2,9 @@
 # ADR 0032 — In-terminal AI assist ("Assist")
 
 - **Status:** Accepted (2026-12-08); amended 2026-12-09 (shown as "AI Assist"; the robot button is the
-  per-host opt-in, §6) and 2026-12-13 (the robot button checks the AI app before it goes on, §6; Claude Code runs
+  per-host opt-in, §6), 2026-12-13 (the robot button checks the AI app before it goes on, §6; Claude Code runs
   without the person's hooks and plugins, §2; it is asked for both in one request, after a shorter pause, §2, §7;
-  an option forces quick answers, §6)
+  an option forces quick answers, §6) and 2026-12-22 (a row is kept free for remarks, §5)
 - **Date:** 2026-12-08
 - **Amends:** ADR 0003 MCP #1 ("no MCP client for now"): see "Reversal of ADR 0003 #1" below.
   Inline suggestions only; chat and text-to-command are not part of it.
@@ -290,6 +290,15 @@ A line typed while echo was off gets no remark after it fails either: the comman
   the screen has filled), the view shifts up by one row while the remark shows and back when it goes. Only the
   display moves: the PTY size and the grid are unchanged (no resize signal), and the row images are re-positioned,
   not redrawn. Remarks move with their anchor row when scrolling.
+- **A row is kept free for remarks (amended 2026-12-22, owner).** The shift above moved the cursor too: when a remark
+  came while the person typed on the last row, the cursor jumped to the row above, and back once the next key
+  showed. Now nothing moves. While remarks are on for a terminal's host, its screen is one row shorter than there is
+  room for, and a remark for a line on the screen's last row goes on the free row under it. The program is told that
+  size, a full-screen one too, and gets the row back when remarks go off there: by the robot button, a setting, the
+  organisation or the kill switch. A new terminal is asked for with that size at once. No row is kept with suggestions
+  alone, in a view of an AI program's commands (nobody types there) or where there is room for one row only. Typing to
+  several panes and handing a terminal to an AI program leave that row as it is. A program that uses the mouse is told
+  a click on the free row as one on its last row.
 - Colours come from `Theme`: `assist-ghost`, `assist-remark-info`, `assist-remark-warning`, `assist-remark-error`,
   each lighter than normal text, each reaching at least 3:1 against the background in every theme (high contrast
   included). Remarks start with `//` and, for warning and error, the severity word (`//WARNING:`, `//ERROR:`).
@@ -453,7 +462,8 @@ the suggest-only `Assist` module defined here.** Why:
    lists its models (`/api/tags`).
 2. **The one-row view shift stays.** A remark under the last row moves the drawn rows up one row while it shows;
    the terminal's size, and so the program's idea of the screen, never changes. Clicks are mapped through the same
-   shift. No permanent gutter.
+   shift. No permanent gutter. **Amended 2026-12-22 (owner):** the shift is gone; a row is kept free while remarks are
+   on (§5).
 3. **`ollama_cloud` is allowed by default** in `ai_assist.allowed_providers` (policy can remove it), but it is never
    chosen for the person: it is only used when the person picks "Ollama cloud models" as the AI app, and only
    cloud models (those Ollama reports with a `remote_host`) are listed for it, local ones for "Ollama on this
@@ -523,7 +533,11 @@ the suggest-only `Assist` module defined here.** Why:
 - **Writing suggestions into the line through the shell** (as completion scripts do): rejected; it needs scripts on
   every host and puts AI text in the PTY.
 - **Tab or Ctrl+Space to accept:** rejected, see §4.
-- **A permanent one-row gutter for remarks:** simpler drawing, but costs a row of output all the time.
+- **A permanent one-row gutter for remarks:** simpler drawing, but costs a row of output all the time. **Amended
+  2026-12-22 (owner):** chosen after all, only while remarks are on for the host (§5).
+- **For a remark on the last row (2026-12-22):** over the input line, the rows above it making room: rejected by the
+  owner, a remark belongs under its line. Over the newest row of output: it hides what the person may be reading. No
+  remark there: that would leave hardly any, since the input line is usually on the last row.
 
 ## Sources (official documentation, read 2026-12-08)
 - Claude Code CLI reference (`-p`, `--model`, `--effort`, `--input-format`, `--output-format`, `--tools`,

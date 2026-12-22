@@ -200,7 +200,7 @@ Neben einer lokalen Shell gibt es nichts herunterzuladen, und der Name einer abg
 
 ## Erneut verbinden {#terminal-reconnect}
 
-Wenn eine Verbindung nicht einfach funktioniert, sagt ein Hinweis unten im Bereich, was gerade geschieht, etwa **Verbinde…**, oder warum die Sitzung endete.
+Wenn eine Verbindung nicht einfach funktioniert, sagt ein Hinweis unten im Bereich, was gerade geschieht, etwa **Verbinde…**, oder warum die Sitzung endete. Nach dem erneuten Verbinden beginnt die neue Sitzung in einer eigenen Zeile unter dem, was das Terminal zeigt.
 
 #### Wenn die Leitung abbricht
 

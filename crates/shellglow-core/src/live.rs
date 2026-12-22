@@ -50,7 +50,7 @@ pub enum Notice {
     UsedByAi,
     /// A session log stopped accepting output.
     RecordingFailed,
-    /// What Assist shows on this session changed: [`crate::engine::Core::assist_view`] (ADR 0032).
+    /// What Assist shows on this session changed: [`crate::engine::Core::assist_overlay`] (ADR 0032).
     Assist,
     State(State),
     Term(TermEvent),
@@ -323,10 +323,16 @@ impl Live {
     /// One step of [`Terminal::let_oldest_go`].
     pub(crate) fn let_oldest_go(&self) -> bool {
         let did = self.step(Terminal::let_oldest_go);
-        if did && !self.dirty.swap(true, Ordering::AcqRel) {
-            (self.tell)(&self.id, Notice::Output);
+        if did {
+            self.to_paint();
         }
         did
+    }
+    /// What is shown changed: the window is told once, until it paints.
+    fn to_paint(&self) {
+        if !self.dirty.swap(true, Ordering::AcqRel) {
+            (self.tell)(&self.id, Notice::Output);
+        }
     }
     /// Call before painting: the next output sends a notice again.
     pub fn painting(&self) {
@@ -736,16 +742,36 @@ impl Live {
     /// Fit the screen to a new size at once. The server is told once the size stops changing
     /// ([`RESIZE_SETTLE`]), so dragging a panel open sends it one window change, not dozens.
     pub fn resize(&self, cols: usize, rows: usize) {
+        self.refit(|t| t.resize(cols, rows));
+    }
+    /// Keep a row free under the screen, or give it back ([`Terminal::keep_row`]). `keep` is asked while the
+    /// terminal is held, so that of two changes at once the last one counts.
+    pub(crate) fn keep_row(&self, keep: impl FnOnce() -> bool) {
+        self.refit(|t| t.keep_row(keep()));
+    }
+    fn refit(&self, f: impl FnOnce(&mut Terminal)) {
         let changed = self.with(|t| {
             let before = t.size();
-            t.resize(cols, rows);
+            f(t);
             let now = t.size();
-            (before != now).then_some(now)
+            // With the terminal held: `size_to_ask` finds the new size and what is to be told of it, or neither.
+            if before != now {
+                *lock(&self.unsent_size) = Some((clamp16(now.cols), clamp16(now.rows)));
+            }
+            before != now
         });
-        if let Some(s) = changed {
-            *lock(&self.unsent_size) = Some((clamp16(s.cols), clamp16(s.rows)));
+        if changed {
             self.resized.notify_one();
         }
+    }
+    /// The size to open the terminal at the far side with: the screen's as it is now, not as connecting began, since
+    /// the window may have changed while the server was being signed in to. Only what changes after this is told.
+    pub(crate) fn size_to_ask(&self) -> (u16, u16) {
+        self.with(|t| {
+            *lock(&self.unsent_size) = None;
+            let size = t.size();
+            (clamp16(size.cols), clamp16(size.rows))
+        })
     }
     /// Tell the server the size the screen settled on, if it hasn't been told. False when the way to it is full:
     /// the size is kept, to be sent again shortly.
@@ -820,9 +846,7 @@ impl Live {
                 e => (self.tell)(&self.id, Notice::Term(e)),
             }
         }
-        if !self.dirty.swap(true, Ordering::AcqRel) {
-            (self.tell)(&self.id, Notice::Output);
-        }
+        self.to_paint();
     }
 
     /// Serve a link until it ends. Returns the exit code and the reason.
@@ -832,6 +856,10 @@ impl Live {
         clock: &(dyn Fn() -> String + Send + Sync),
     ) -> (Option<i32>, String) {
         let Link { tx, mut rx } = link;
+        // What is at the other end of a serial line was there all the time: it goes on where it was.
+        if self.protocol != Protocol::Serial && self.with(Terminal::begin_again) {
+            self.to_paint();
+        }
         *lock(&self.out) = Some(tx);
         self.set_state(State::Ready);
         let mut closed = self.closed.subscribe();
@@ -1096,6 +1124,22 @@ mod tests {
         // One notice until it is painted, however much arrives.
         assert_eq!(s.iter().filter(|n| **n == Notice::Output).count(), 1);
     }
+    /// A shell takes it that its prompt starts in the first column: after a line half typed when the connection was
+    /// lost, it wouldn't.
+    #[tokio::test]
+    async fn another_session_in_a_terminal_starts_on_a_line_of_its_own() {
+        for (protocol, second, shown) in [
+            (Protocol::Ssh, "$ ls", ["$ half a line", "$ ls"]),
+            // What is at the other end of a serial line was there all the time.
+            (Protocol::Serial, " and more", ["$ half a line and more", ""]),
+        ] {
+            let l = Live::new("1", "t", None, protocol, (40, 5), TermOptions::default(), Arc::new(|_, _| {}));
+            for said in ["$ half a line", second] {
+                l.serve(replay(vec![(0, said.into())]), &String::new).await;
+            }
+            assert_eq!(l.with(|t| [t.row_text(0), t.row_text(1)]), shown);
+        }
+    }
     #[tokio::test]
     async fn many_resizes_tell_the_server_once_with_the_last_size() {
         let (l, _) = live();
@@ -1125,6 +1169,26 @@ mod tests {
         assert!(end.rx.try_recv().is_err());
         l.close();
         let _ = job.await;
+    }
+    /// The window lays a terminal out while its server is still being signed in to.
+    #[tokio::test]
+    async fn only_what_changed_since_the_size_was_asked_for_is_told() {
+        for changed in [false, true] {
+            let (l, _) = live();
+            l.resize(60, 9);
+            assert_eq!(l.size_to_ask(), (60, 9));
+            if changed {
+                l.resize(61, 9);
+            }
+            let (link, mut end) = crate::session::link();
+            let l2 = l.clone();
+            let job = tokio::spawn(async move { l2.serve(link, &String::new).await });
+            tokio::time::sleep(RESIZE_SETTLE * 3).await;
+            assert_eq!(end.rx.try_recv().ok(), changed.then_some(ToRemote::Resize { cols: 61, rows: 9 }));
+            assert!(end.rx.try_recv().is_err(), "told more than once");
+            l.close();
+            let _ = job.await;
+        }
     }
     #[tokio::test]
     async fn a_size_that_finds_the_way_full_is_sent_once_there_is_room() {

@@ -29,6 +29,7 @@ mod quitting;
 mod runs;
 mod scripts;
 mod shortcuts;
+mod sizes;
 mod transfers;
 
 struct World {
@@ -5933,6 +5934,13 @@ fn fake_app(ui: &Ui) -> Arc<shellglow_core::assist::provider::Fake> {
     ui.core.set_assist_providers(Providers::default().with(fake.clone()));
     fake
 }
+/// AI Assist on with the fake app, for this host.
+fn assist_on(ui: &Ui, host: &str) {
+    fake_app(ui);
+    ui.core.change_setting("ai_assist.provider", shellglow_policy::Value::Str("claude_code".into())).unwrap();
+    ui.core.set_assist_host(host, true).unwrap();
+    assert_eq!(ui.core.assist_turn_on(true).unwrap(), shellglow_core::assist::TurnOn::On);
+}
 
 /// Press the robot and wait for what it does. These tests have no event loop to bring the answer back, so it is
 /// given here.
@@ -6153,15 +6161,11 @@ fn wait_for(what: &str, f: &dyn Fn() -> bool) {
 }
 
 impl<'a> Played<'a> {
-    /// Assist on with the fake app, for the local terminal, and a terminal of rows rows.
+    /// Assist on with the fake app, for the local terminal, and a terminal with room for this many rows. One of
+    /// them is kept free for remarks.
     fn new(w: &'a World, rows: usize) -> Self {
         let ui = &w.ui;
-        fake_app(ui);
-        ui.core
-            .change_setting("ai_assist.provider", shellglow_policy::Value::Str("claude_code".into()))
-            .unwrap();
-        ui.core.set_assist_host("local", true).unwrap();
-        assert_eq!(ui.core.assist_turn_on(true).unwrap(), shellglow_core::assist::TurnOn::On);
+        assist_on(ui, shellglow_core::engine::ASSIST_LOCAL);
         let (l, end) = shellglow_core::session::link();
         let s = {
             let _in = w._rt.enter();
@@ -6183,6 +6187,16 @@ impl<'a> Played<'a> {
             }
         }
         got
+    }
+    /// The rows the "shell" was told it has since last asked.
+    fn sizes(&mut self) -> Vec<usize> {
+        let mut told = Vec::new();
+        while let Ok(m) = self.end.rx.try_recv() {
+            if let shellglow_core::session::ToRemote::Resize { rows, .. } = m {
+                told.push(rows.into());
+            }
+        }
+        told
     }
     /// A key through the window, and the bytes it sent.
     fn key(&mut self, text: &str) -> Vec<u8> {
@@ -6218,7 +6232,7 @@ fn a_suggestion_is_drawn_over_the_terminal_never_into_it_and_taken_without_enter
     let row = t.row();
     assert!(row.ghost_on && row.ghost.size().width > 0);
     assert_eq!((row.ghost_col, row.ghost_row), (9, 0));
-    assert!(!row.remark_on && !row.lift);
+    assert!(!row.remark_on);
     assert_eq!(row.assist_text, "Suggestion: tus");
     // Drawn over the rows: the terminal's own text (what is copied, searched and logged) doesn't have it.
     assert_eq!(t.s.with(|x| x.row_text(0)).trim_end(), "$ git sta");
@@ -6232,11 +6246,11 @@ fn a_suggestion_is_drawn_over_the_terminal_never_into_it_and_taken_without_enter
 }
 
 #[test]
-fn a_remark_under_the_last_row_lifts_the_view_and_a_click_closes_it() {
+fn a_remark_goes_on_the_row_kept_free_under_the_last_one_and_a_click_closes_it() {
     use shellglow_core::assist::provider::{Kind, Reply};
     let w = world();
     let ui = &w.ui;
-    let mut t = Played::new(&w, 4);
+    let mut t = Played::new(&w, 5);
     let fake = fake_app(ui);
     fake.answer(|a| {
         Ok(Reply::Text(match a.kind {
@@ -6247,38 +6261,88 @@ fn a_remark_under_the_last_row_lifts_the_view_and_a_click_closes_it() {
         }))
     });
     let id = t.s.id.clone();
-    // The prompt on the last row: the remark has no row under it.
+    // The prompt on the last row.
     t.show(b"one\r\ntwo\r\nthree\r\n\x1b]133;A\x07$ \x1b]133;B\x07");
     wait_for("the prompt", &|| t.s.with(|x| x.cursor()) == (2, 3));
     t.type_text("grpe x");
     wait_for("the remark", &|| ui.core.assist_view(&id).remark.is_some());
     let row = t.row();
-    assert!(row.remark_on && row.lift && row.remark.size().width > 0);
-    assert_eq!((row.remark_row, row.remark_level), (4, 2));
+    assert!(row.remark_on && row.remark.size().width > 0);
+    assert_eq!((row.rows.row_count(), row.remark_row, row.remark_level), (4, 4, 2));
     assert_eq!(row.assist_text, "//ERROR: grpe is not a command; did you mean grep?");
     // Nothing of it in the terminal's text, and the terminal keeps its size.
-    assert!((0..4).all(|r| !t.s.with(|x| x.row_text(r)).contains("ERROR")));
-    assert_eq!(t.s.with(|x| x.size().rows), 4);
-    // A click on it (the last row shown, the view being lifted) closes it, and nothing goes to the shell.
+    let text = |t: &Played| (0..4).map(|r| t.s.with(|x| x.row_text(r))).collect::<Vec<_>>();
+    let before = text(&t);
+    assert!(before.iter().all(|r| !r.contains("ERROR")));
+    assert_eq!(t.s.with(|x| (x.size().rows, x.room())), (4, 5));
     let (_, ch) = ui.state.borrow().views.get(&id).unwrap().renderer.cell();
     let k = ui.app.window().scale_factor();
-    let y = (3.5 * ch as f32) / k;
-    ui.mouse(&id, 0, 0, 10.0, y, false, false, false);
+    let middle = |row: usize| (row as f32 + 0.5) * ch as f32 / k;
+    let click = |row: usize| {
+        ui.mouse(&id, 0, 0, 10.0, middle(row), false, false, false);
+        ui.mouse(&id, 1, 0, 10.0, middle(row), false, false, false);
+    };
+    let word_at = |row: usize| {
+        (0..2).for_each(|_| click(row));
+        t.s.with(|x| x.selected_text()).unwrap_or_default()
+    };
+    // Every row is where it was, and is clicked there.
+    assert_eq!((word_at(0), word_at(1), word_at(2)), ("one".into(), "two".into(), "three".into()));
+    // A click on it closes it and does nothing else.
+    click(4);
     assert!(ui.core.assist_view(&id).remark.is_none());
     let row = t.row();
-    assert!(!row.remark_on && !row.lift && row.assist_text.is_empty());
+    assert!(!row.remark_on && row.assist_text.is_empty());
+    assert_eq!((text(&t), t.s.with(|x| x.selected_text())), (before, Some("three".into())));
     assert!(t.sent().is_empty());
+    // A program that uses the mouse hears of its last row there, never of a row it doesn't have.
+    t.show(b"\x1b[?1000h\x1b[?1006h");
+    wait_for("the program to ask for the mouse", &|| t.s.with(|x| x.wants_mouse()));
+    click(4);
+    ui.wheel(&id, 120.0, 10.0, middle(4), false, false);
+    let sent = String::from_utf8(t.sent()).unwrap();
+    let rows: Vec<_> = sent.split_terminator(['M', 'm']).map(|r| r.rsplit(';').next().unwrap()).collect();
+    assert_eq!(rows, ["4", "4", "4"], "{sent:?}");
+}
+
+/// Turned on or off for the host in front, the row is kept or given back at once: for the program in the terminal,
+/// in the terminal and on the screen.
+#[test]
+fn the_row_for_remarks_comes_and_goes_with_the_robot_button() {
+    use shellglow_core::assist::Pressed;
+    let w = world();
+    let ui = &w.ui;
+    let mut t = Played::new(&w, 24);
+    let id = t.s.id.clone();
+    rows_on_screen(ui);
+    let room = t.s.with(|x| x.room());
+    // As it was laid out, then off, and on again.
+    for (press, want) in [(None, room - 1), (Some(Pressed::Off), room), (Some(Pressed::On), room - 1)] {
+        if let Some(what) = press {
+            robot_pressed(ui, what, || robot(ui).invoke_accessible_default_action());
+        }
+        // Told once the size has settled.
+        let mut told = Vec::new();
+        wait_until(|| {
+            told.extend(t.sizes());
+            told.last() == Some(&want)
+        });
+        assert!(press.is_none() || told == [want], "{press:?}: {told:?}");
+        ui.session_event(&id, shellglow_core::live::Notice::Assist);
+        let drawn = rows_on_screen(ui).len();
+        assert_eq!((drawn, t.s.with(|x| (x.size().rows, x.room()))), (want, (want, room)), "{press:?}");
+    }
 }
 
 /// The rows drawn and what Assist draws over them come from one moment of the terminal: output that arrives while
-/// a pane is painted never leaves the cursor's row one place and the remark (and the view's lift) another.
+/// a pane is painted never leaves the cursor on one row and the remark under another.
 #[test]
 fn a_remark_and_the_cursor_are_drawn_from_the_same_moment_while_output_arrives() {
     use shellglow_core::assist::provider::{Kind, Reply};
     let w = world();
     let ui = &w.ui;
     ui.core.change_setting("terminal.cursor_blink", shellglow_policy::Value::Bool(false)).unwrap();
-    let mut t = Played::new(&w, 4);
+    let mut t = Played::new(&w, 5);
     let fake = fake_app(ui);
     fake.answer(|a| {
         Ok(Reply::Text(match a.kind {
@@ -6292,7 +6356,7 @@ fn a_remark_and_the_cursor_are_drawn_from_the_same_moment_while_output_arrives()
     t.type_text("grpe x");
     wait_for("the remark", &|| ui.core.assist_view(&id).remark.is_some());
     // The shell draws the same line on the last row, then on the one above, and back: the remark stays (the line
-    // is the same) and the view is lifted only while the line is on the last row.
+    // is the same), always under it.
     let last = b"\x1b[3;1H\x1b[2K\x1b[4;1H\x1b[2K$ grpe x".to_vec();
     let above = b"\x1b[4;1H\x1b[2K\x1b[3;1H\x1b[2K$ grpe x".to_vec();
     let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
@@ -6307,27 +6371,26 @@ fn a_remark_and_the_cursor_are_drawn_from_the_same_moment_while_output_arrives()
         })
     };
     let col = "$ grpe x".len();
-    let mut seen = (false, false);
+    let mut seen = std::collections::BTreeSet::new();
     let mut wrong = None;
     let began = std::time::Instant::now();
     let mut painted = 0;
     // Both places drawn, many times over.
-    while painted < 3000 || !(seen.0 && seen.1) {
+    while painted < 3000 || seen.len() < 2 {
         assert!(began.elapsed() < std::time::Duration::from_secs(20), "only drawn in one place: {seen:?}");
         painted += 1;
         ui.paint(&id);
         let row = ui.api().get_panes().iter().find(|p| p.id == id).unwrap();
         let [cursor] = drawn_cursor(ui, &id, col)[..] else { panic!("the cursor isn't drawn on one row") };
-        seen = (seen.0 || row.lift, seen.1 || !row.lift);
-        // The remark is under the cursor's row, and the view is lifted only when that is past the last row.
-        if !row.remark_on || row.remark_row as usize != cursor + 1 || row.lift != (cursor == 3) {
-            wrong = Some((cursor, row.remark_on, row.remark_row, row.lift));
+        seen.insert(cursor);
+        if !row.remark_on || row.remark_row as usize != cursor + 1 {
+            wrong = Some((cursor, row.remark_on, row.remark_row));
             break;
         }
     }
     stop.store(true, std::sync::atomic::Ordering::Relaxed);
     feeder.join().unwrap();
-    assert_eq!(wrong, None, "(cursor's row, remark shown, remark's row, lifted) disagree");
+    assert_eq!(wrong, None, "(the cursor's row, a remark shown, its row) disagree");
 }
 
 /// The rows whose pictures, as last drawn, have the cursor at column `col`.
@@ -6344,61 +6407,80 @@ fn drawn_cursor(ui: &Ui, id: &str, col: usize) -> Vec<usize> {
         .collect()
 }
 
-/// Typing past the right edge with a remark under the line, as bash draws it (readline writes a space and a
-/// carriage return once the last column is filled, so the cursor goes on at the start of the next row): the
-/// cursor is drawn on the row the terminal has it on, the remark under it, and the view lifted only when the
-/// cursor is on the last row.
+/// Where the rows of the terminal are on the screen, in rows from the top of its pane.
+fn rows_on_screen(ui: &Ui) -> Vec<f32> {
+    let top = ElementHandle::find_by_element_id(&ui.app, "Pane::view").next().unwrap().absolute_position().y;
+    ElementHandle::find_by_element_id(&ui.app, "Pane::row")
+        .map(|e| (e.absolute_position().y - top) / e.size().height)
+        .collect()
+}
+
+/// Typing past the right edge with a remark about the line, as bash draws it (readline writes a space and a
+/// carriage return once the last column is filled, so the cursor goes on at the start of the next row). On the
+/// screen every row stays in its place, with the cursor in its own, while the remark comes and goes under the line.
 #[test]
-fn a_remark_follows_a_line_typed_past_the_edge_at_the_bottom_and_never_moves_the_cursor_off_its_row() {
-    typed_past_the_edge(4, true);
+fn a_line_typed_past_the_edge_at_the_bottom_stays_in_its_place_on_the_screen_with_a_remark() {
+    typed_past_the_edge(true);
 }
 #[test]
-fn a_remark_follows_a_line_typed_past_the_edge_above_the_bottom_and_never_moves_the_cursor_off_its_row() {
-    typed_past_the_edge(8, false);
+fn a_line_typed_past_the_edge_above_the_bottom_stays_in_its_place_on_the_screen_with_a_remark() {
+    typed_past_the_edge(false);
 }
-fn typed_past_the_edge(rows: usize, at_bottom: bool) {
+fn typed_past_the_edge(at_bottom: bool) {
     use shellglow_core::assist::provider::{Kind, Reply};
-    {
-        let w = world();
-        let ui = &w.ui;
-        ui.core.change_setting("terminal.cursor_blink", shellglow_policy::Value::Bool(false)).unwrap();
-        let mut t = Played::new(&w, rows);
-        let fake = fake_app(ui);
-        fake.answer(|a| {
-            Ok(Reply::Text(match a.kind {
-                Kind::Remark => "ERROR: prose, not a command".into(),
-                Kind::Both => "NO_SUGGESTION\nERROR: prose, not a command".into(),
-                Kind::Complete => "NO_SUGGESTION".into(),
-            }))
-        });
-        let id = t.s.id.clone();
-        let cols = t.s.with(|x| x.size().cols);
-        let top = if at_bottom { rows - 1 } else { 0 };
-        let above = "x\r\n".repeat(top);
-        t.show(format!("{above}\x1b]133;A\x07$ \x1b]133;B\x07").as_bytes());
-        wait_for("the prompt", &|| t.s.with(|x| x.cursor()) == (2, top));
-        let mut typed = 2;
-        // One cell before the edge, at it, one and two past it, and two whole widths.
-        for end in [cols - 1, cols, cols + 1, cols + 2, 2 * cols] {
-            while typed < end {
-                assert_eq!(t.key("a"), b"a");
-                typed += 1;
-                // A full last column: readline moves on to the next row itself.
-                t.show(if typed.is_multiple_of(cols) { b"a \r" } else { b"a" });
-                let want = (typed % cols, (top + typed / cols).min(rows - 1));
-                wait_for("the echo", &|| t.s.with(|x| x.cursor()) == want);
-            }
-            let (col, row) = t.s.with(|x| x.cursor());
-            assert_eq!(col, end % cols, "typed up to {end}");
-            wait_for("the remark", &|| ui.core.assist_view(&id).remark.is_some());
-            ui.paint(&id);
-            let pane = ui.api().get_panes().iter().find(|p| p.id == id).unwrap();
-            assert_eq!(drawn_cursor(ui, &id, col), vec![row], "typed up to {end}");
-            assert!(pane.remark_on, "typed up to {end}");
-            assert_eq!(pane.remark_row as usize, row + 1, "typed up to {end}");
-            assert_eq!(pane.lift, row == rows - 1, "typed up to {end}");
-            assert_eq!(t.s.with(|x| x.size().rows), rows, "the terminal keeps its size");
+    let w = world();
+    let ui = &w.ui;
+    ui.app.window().set_size(slint::PhysicalSize::new(640, 400));
+    ui.core.change_setting("terminal.cursor_blink", shellglow_policy::Value::Bool(false)).unwrap();
+    let mut t = Played::new(&w, 24);
+    let fake = fake_app(ui);
+    fake.answer(|a| {
+        Ok(Reply::Text(match a.kind {
+            Kind::Remark => "ERROR: prose, not a command".into(),
+            Kind::Both => "NO_SUGGESTION\nERROR: prose, not a command".into(),
+            Kind::Complete => "NO_SUGGESTION".into(),
+        }))
+    });
+    let (s, id) = (t.s.clone(), t.s.id.clone());
+    // Laid out, the terminal has the size of its pane, less the row kept free.
+    rows_on_screen(ui);
+    let (cols, rows) = s.with(|x| (x.size().cols, x.size().rows));
+    assert!(rows > 5 && rows_on_screen(ui).len() == rows, "{cols} x {rows}");
+    let high = ElementHandle::find_by_element_id(&ui.app, "Pane::view").next().unwrap().size().height;
+    let top = if at_bottom { rows - 1 } else { 0 };
+    let above = "x\r\n".repeat(top);
+    t.show(format!("{above}\x1b]133;A\x07$ \x1b]133;B\x07").as_bytes());
+    wait_for("the prompt", &|| s.with(|x| x.cursor()) == (2, top));
+    let places: Vec<_> = (0..rows).map(|r| r as f32).collect();
+    // Every row on the screen is in its place, the cursor in its own. Gives the cursor's.
+    let look = |end: usize| {
+        ui.paint(&id);
+        let (col, row) = s.with(|x| x.cursor());
+        assert_eq!(drawn_cursor(ui, &id, col), [row], "typed up to {end}");
+        assert_eq!(rows_on_screen(ui), places, "typed up to {end}");
+        row
+    };
+    let mut typed = 2;
+    // One cell before the edge, at it, one and two past it, and two whole widths.
+    for end in [cols - 1, cols, cols + 1, cols + 2, 2 * cols] {
+        while typed < end {
+            assert_eq!(t.key("a"), b"a");
+            typed += 1;
+            // A full last column: readline moves on to the next row itself.
+            t.show(if typed.is_multiple_of(cols) { b"a \r" } else { b"a" });
+            let want = (typed % cols, (top + typed / cols).min(rows - 1));
+            wait_for("the echo", &|| s.with(|x| x.cursor()) == want);
+            look(typed);
         }
+        wait_for("the remark", &|| ui.core.assist_view(&id).remark.is_some());
+        let row = look(end);
+        let pane = ui.api().get_panes().iter().find(|p| p.id == id).unwrap();
+        assert!(pane.remark_on, "typed up to {end}");
+        // Under the line, and all of it to be seen.
+        assert_eq!(pane.remark_row as usize, row + 1, "typed up to {end}");
+        let foot = ((pane.remark_row + 1) * pane.cell_h) as f32 / ui.app.window().scale_factor();
+        assert!(foot <= high, "{foot} of {high}, typed up to {end}");
+        assert_eq!(s.with(|x| (x.size().cols, x.size().rows)), (cols, rows), "the terminal keeps its size");
     }
 }
 

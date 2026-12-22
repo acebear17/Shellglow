@@ -61,8 +61,6 @@ pub struct RemarkAt {
 pub struct View {
     pub ghost: Option<GhostAt>,
     pub remark: Option<RemarkAt>,
-    /// The remark is under the last row: the view moves up one row while it shows (the terminal's size stays).
-    pub lift: bool,
 }
 
 impl View {
@@ -98,32 +96,25 @@ impl Overlay {
         if self.ghost.is_none() && self.remark.is_none() {
             return v;
         }
-        let (rows, cols) = (t.size().rows, t.size().cols);
-        let Some(area) = t.input_area() else { return v };
-        let scrolled = t.offset() != 0;
+        // Nothing covers what the shell shows after the cursor or under its line (§4).
+        let Some(area) = t.input_area().filter(|a| a.after_blank && a.below_blank) else { return v };
         if let Some(g) = &self.ghost
-            && !scrolled
+            && t.offset() == 0
             && area.before == g.before
             && area.col == g.col
             && area.row == g.row
-            && area.after_blank
-            && area.below_blank
             // A narrower terminal since: it would run past the edge.
-            && fits_row(&g.text, g.col, cols)
+            && fits_row(&g.text, g.col, t.size().cols)
         {
             v.ghost = Some(GhostAt { text: g.text.clone(), col: g.col, row: g.row });
         }
         if let Some(s) = &self.remark
             && area.before == s.before
             && let Some(at) = t.cursor_view_row()
+            // Under the screen's last row there is only the one kept free.
+            && at + 1 < t.room()
         {
-            let row = at + 1;
-            if row < rows {
-                v.remark = Some(RemarkAt { remark: s.remark.clone(), row });
-            } else if !scrolled {
-                v.remark = Some(RemarkAt { remark: s.remark.clone(), row });
-                v.lift = true;
-            }
+            v.remark = Some(RemarkAt { remark: s.remark.clone(), row: at + 1 });
         }
         v
     }

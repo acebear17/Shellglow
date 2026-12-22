@@ -3,7 +3,7 @@
 //! (docs/dev/workspace-content.md). The protocols themselves are tested in the core; here a small VNC server
 //! that speaks just enough stands in for a remote computer.
 
-use super::{World, three_tabs, world};
+use super::{World, labelled, three_tabs, world};
 use crate::content::{Closing, Content, KeyPress};
 use crate::desk::{KIND, clock, copy_rect, pressed};
 use shellglow_core::desktop::keys::{Key, Pressed};
@@ -446,6 +446,24 @@ fn full_screen_shows_one_desktop_and_ends_when_a_terminal_comes_forward() {
     w.ui.toggle_fullscreen();
     assert!(!a.get_fullscreen());
     assert!(w.ui.content(&id).is_some());
+}
+
+/// What fills the screen says nothing about the size a terminal behind it will have.
+#[test]
+fn a_terminal_that_connects_again_behind_full_screen_keeps_its_size() {
+    let w = world();
+    three_tabs(&w);
+    let host = desktop_host(&w, "win", Protocol::Rdp, closed_port());
+    w.ui.pick_tab(0);
+    assert!(!labelled(&w.ui, "Terminals").is_empty(), "drawn once");
+    let term = w.ui.core.sessions().remove(0);
+    let size = || term.with(|t| (t.size().cols, t.size().rows));
+    let before = size();
+    open(&w, &host);
+    w.ui.content(&w.ui.active().unwrap()).unwrap().act(&w.ui, "fullscreen");
+    assert!(w.ui.api().get_fullscreen());
+    w.ui.session_event(&term.id, Notice::State(State::Connecting(String::new())));
+    assert_eq!(size(), before);
 }
 
 #[test]

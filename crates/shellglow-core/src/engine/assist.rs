@@ -131,8 +131,20 @@ impl Core {
             self.assist.clear_all();
         }
         for s in self.sessions() {
+            self.assist_fit(&s);
             s.assist_changed();
         }
+    }
+
+    /// Keep a terminal's last row free while remarks are on for its host, or give it back (ADR 0032 §5). Nobody
+    /// types in a view of a program's commands, so none shows there.
+    pub(super) fn assist_fit(&self, live: &Live) {
+        live.keep_row(|| {
+            self.assist.live.load(Ordering::Acquire)
+                && self.settings.bool("ai_assist.remarks")
+                && self.assist_host_on(&host_of(live))
+                && !live.is_view()
+        });
     }
 
     /// One line in the record of AI use. False when it couldn't be written: a request it is about must not go.
@@ -587,8 +599,8 @@ impl Core {
         }
     }
 
-    /// What a tab shows of Assist now. Nothing at all unless something was asked for. A pane that draws its rows
-    /// places [`Self::assist_overlay`] on the terminal it draws them from instead.
+    /// What a tab shows of Assist now. Nothing at all unless something was asked for. The window doesn't use this: it
+    /// places [`Self::assist_overlay`] on the terminal it draws its rows from.
     pub fn assist_view(&self, id: &str) -> View {
         match self.session(id) {
             Some(live) => {
@@ -894,7 +906,7 @@ impl Core {
             let s = completion(suggestion, &asking.input, device);
             // Nothing to add, an answer that isn't a completion, or a line the remark already says is wrong:
             // nothing shows, and nothing from before stays. (One that wouldn't fit before the row's end is
-            // kept but never shown: see `assist_view_of`.)
+            // kept but never shown: see `Overlay::place`.)
             let wrong = st
                 .remark
                 .as_ref()
