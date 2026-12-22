@@ -1,110 +1,87 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Change Directory Here: a folder beside a terminal, typed into that terminal and no other.
 
+use super::transfers::Moded;
 use super::{World, world};
-use shellglow_core::fs::{BoxFuture, Capabilities, Entry, EntryKind, FileSystem, VersionToken};
-use shellglow_core::live::{Held, HeldAs, State};
+use shellglow_core::fs::{Entry, EntryKind, FileSystem};
+use shellglow_core::live::{Live, State};
 use shellglow_core::model::Protocol;
-use shellglow_core::session::cd::{Outcome, Refused, Unwritable, Wait};
-use shellglow_core::session::{LinkEnd, ToRemote};
-use shellglow_core::{Error, Result};
+use shellglow_core::session::cd::{How, Outcome, QUIET, Refused, Wait};
+use shellglow_core::session::{LinkEnd, ToRemote, local::Program};
 use slint::Model;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-/// A server's files that are only names: these folders and files, and nothing else.
-struct Server {
-    folders: Vec<&'static str>,
-    files: Vec<&'static str>,
+/// A folder of its own for a test, with two folders in it, gone with it.
+struct Folder(PathBuf);
+impl Folder {
+    fn new() -> Self {
+        let dir = std::env::temp_dir().join(format!("sy-cd-{}", shellglow_core::model::new_id()));
+        for name in ["my logs", "data"] {
+            std::fs::create_dir_all(dir.join(name)).unwrap();
+        }
+        Self(dir)
+    }
+    fn path(&self) -> String {
+        self.0.to_string_lossy().replace('\\', "/")
+    }
 }
-fn entry(name: &str, kind: EntryKind) -> Entry {
-    Entry { name: name.into(), kind, size: 1, modified: None, mode: None, owner: None }
-}
-fn nothing<'a, T: Send + 'a>() -> BoxFuture<'a, Result<T>> {
-    Box::pin(async { Err(Error::Unsupported("not here".into())) })
-}
-impl FileSystem for Server {
-    fn label(&self) -> String {
-        "web".into()
-    }
-    fn home(&self) -> BoxFuture<'_, Result<String>> {
-        Box::pin(async { Ok("/".to_string()) })
-    }
-    fn list<'a>(&'a self, _: &'a str) -> BoxFuture<'a, Result<Vec<Entry>>> {
-        nothing()
-    }
-    fn stat<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<Entry>> {
-        Box::pin(async move {
-            let name = path.rsplit('/').next().unwrap_or_default();
-            if self.folders.contains(&path) {
-                Ok(entry(name, EntryKind::Folder))
-            } else if self.files.contains(&path) {
-                Ok(entry(name, EntryKind::File))
-            } else {
-                Err(Error::NotFound(path.to_string()))
-            }
-        })
-    }
-    fn read<'a>(&'a self, _: &'a str, _: u64, _: usize) -> BoxFuture<'a, Result<Vec<u8>>> {
-        nothing()
-    }
-    fn write<'a>(&'a self, _: &'a str, _: u64, _: &'a [u8]) -> BoxFuture<'a, Result<()>> {
-        nothing()
-    }
-    fn finish<'a>(&'a self, _: &'a str) -> BoxFuture<'a, Result<()>> {
-        nothing()
-    }
-    fn mkdir<'a>(&'a self, _: &'a str) -> BoxFuture<'a, Result<()>> {
-        nothing()
-    }
-    fn rename<'a>(&'a self, _: &'a str, _: &'a str) -> BoxFuture<'a, Result<()>> {
-        nothing()
-    }
-    fn remove<'a>(&'a self, _: &'a str, _: bool) -> BoxFuture<'a, Result<()>> {
-        nothing()
-    }
-    fn chmod<'a>(&'a self, _: &'a str, _: u32) -> BoxFuture<'a, Result<()>> {
-        nothing()
-    }
-    fn set_modified<'a>(&'a self, _: &'a str, _: i64) -> BoxFuture<'a, Result<()>> {
-        nothing()
-    }
-    fn capabilities(&self) -> Capabilities {
-        Capabilities::default()
-    }
-    fn version<'a>(&'a self, _: &'a str) -> BoxFuture<'a, Result<VersionToken>> {
-        nothing()
+impl Drop for Folder {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
     }
 }
 
-/// An SSH terminal whose server end the test holds, at a prompt its shell marks (OSC 133).
-fn terminal(w: &World, title: &str) -> (String, LinkEnd) {
+/// Wait until something is so, or fail.
+fn until(what: &str, mut so: impl FnMut() -> bool) {
+    let from = Instant::now();
+    while !so() {
+        assert!(from.elapsed() < Duration::from_secs(60), "never happened: {what}");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+/// An SSH terminal whose server end the test holds, at what looks like an empty prompt.
+fn terminal(w: &World, title: &str) -> (Arc<Live>, LinkEnd) {
     let _in = w._rt.enter();
     let (link, end) = shellglow_core::session::link();
     let s = w.ui.core.open_link_as(title, link, (80, 24), Protocol::Ssh);
-    let from = Instant::now();
-    while s.state() != State::Ready {
-        assert!(from.elapsed() < Duration::from_secs(10), "never connected");
-        std::thread::sleep(Duration::from_millis(2));
-    }
-    s.feed(b"\x1b]133;A\x07ana@web:~$ \x1b]133;B\x07");
+    until("connected", || s.state() == State::Ready);
+    s.feed(b"ana@web:~$ ");
     w.ui.show_session(&s);
-    (s.id.clone(), end)
+    (s, end)
+}
+/// What the server is sent next.
+fn arrives(end: &mut LinkEnd) -> String {
+    let mut got = None;
+    until("something is sent", || {
+        while let (None, Ok(m)) = (&got, end.rx.try_recv()) {
+            if let ToRemote::Data(d) = m {
+                got = Some(String::from_utf8(d).unwrap());
+            }
+        }
+        got.is_some()
+    });
+    got.unwrap()
 }
 
-/// The pane beside the terminal in front, showing `/srv` of the server.
-fn beside(w: &World) -> i32 {
+/// The pane beside the terminal in front, showing a folder.
+fn beside(w: &World, files: Arc<dyn FileSystem>, folder: &Folder) -> i32 {
     w.ui.api().set_page("terminal".into());
     let which = w.ui.which(2);
-    assert!(which > 3, "a pane beside the terminal");
+    let entry = |name: &str, kind| Entry {
+        name: name.into(),
+        kind,
+        size: 1,
+        modified: None,
+        mode: None,
+        owner: None,
+    };
     {
         let mut st = w.ui.state.borrow_mut();
         let s = st.sides.get_mut(&which).unwrap();
-        s.fs = Some(Arc::new(Server {
-            folders: vec!["/srv", "/srv/data", "/srv/my logs", "/srv/current"],
-            files: vec!["/srv/app.conf"],
-        }));
-        s.path = "/srv".into();
+        s.fs = Some(files);
+        s.path = folder.path();
         s.files = vec![
             entry("my logs", EntryKind::Folder),
             entry("app.conf", EntryKind::File),
@@ -116,186 +93,196 @@ fn beside(w: &World) -> i32 {
     w.ui.show_side(which);
     which
 }
-/// The row a name is shown at on a side.
-fn row(w: &World, which: i32, name: &str) -> i32 {
-    let st = w.ui.state.borrow();
-    let s = st.sides.get(&which).unwrap();
-    s.shown.iter().position(|i| s.files.get(*i).is_some_and(|f| f.name == name)).unwrap() as i32
-}
 fn choose(w: &World, which: i32, names: &[&str]) {
     for (n, name) in names.iter().enumerate() {
-        w.ui.file_pick(which, row(w, which, name), n > 0, false);
+        let row = {
+            let st = w.ui.state.borrow();
+            let s = st.sides.get(&which).unwrap();
+            s.shown.iter().position(|i| s.files.get(*i).is_some_and(|f| f.name == *name)).unwrap()
+        };
+        w.ui.file_pick(which, row as i32, n > 0, false);
     }
 }
 fn menu(w: &World, which: i32) -> Vec<String> {
     w.ui.file_menu(which);
     w.ui.api().get_menu().iter().map(|r| r.id.to_string()).collect()
 }
-/// What the server is sent within a while.
-fn arrived(end: &mut LinkEnd, wait: Duration) -> String {
-    let from = Instant::now();
-    let mut all = Vec::new();
-    loop {
-        while let Ok(m) = end.rx.try_recv() {
-            if let ToRemote::Data(d) = m {
-                all.extend(d);
-            }
-        }
-        if from.elapsed() >= wait {
-            return String::from_utf8_lossy(&all).into_owned();
-        }
-        std::thread::sleep(Duration::from_millis(5));
-    }
-}
-/// What the server is sent, once something is.
-fn first(end: &mut LinkEnd) -> String {
-    let from = Instant::now();
-    loop {
-        let got = arrived(end, Duration::from_millis(20));
-        if !got.is_empty() || from.elapsed() > Duration::from_secs(10) {
-            return got;
-        }
-    }
+/// The last message, what its button says, and what that is for.
+fn message(w: &World) -> (i32, String, String, String) {
+    let st = w.ui.state.borrow();
+    let (n, text, _, action, what) = st.toasts.last().unwrap();
+    (*n, text.clone(), action.clone(), what.clone())
 }
 
 #[test]
 fn it_is_offered_for_one_folder_beside_its_terminal_just_under_open() {
-    let w = world();
-    let (id, _end) = terminal(&w, "web");
-    let which = beside(&w);
+    let (w, folder) = (world(), Folder::new());
+    let (s, _end) = terminal(&w, "web");
+    let files: Arc<dyn FileSystem> = Moded::new(w.ui.core.local_files(), true);
+    let which = beside(&w, files.clone(), &folder);
+    let offered = |names: &[&str]| {
+        choose(&w, which, names);
+        menu(&w, which).contains(&"cd-here".to_string())
+    };
     choose(&w, which, &["my logs"]);
     let ids = menu(&w, which);
-    assert_eq!(ids.first().map(String::as_str), Some("open"));
-    assert_eq!(ids.get(1).map(String::as_str), Some("cd-here"), "{ids:?}");
+    assert_eq!(ids.iter().take(2).collect::<Vec<_>>(), ["open", "cd-here"]);
     let shown = w.ui.api().get_menu().row_data(1).unwrap();
-    assert_eq!(shown.title, "Change Directory Here");
-    assert_eq!(shown.icon, "terminal");
-    // Everything else as it is without it, in the same order.
-    let rest: Vec<String> = ids.iter().filter(|i| *i != "cd-here").cloned().collect();
-    w.ui.core.session(&id).unwrap().set_state(State::Retrying(3));
-    assert_eq!(rest, menu(&w, which));
-    assert!(rest.contains(&"download".to_string()) && rest.last().map(String::as_str) == Some("delete"));
-    w.ui.core.session(&id).unwrap().set_state(State::Ready);
-    // A link may lead to a folder: offered, and looked at once chosen.
-    choose(&w, which, &["current"]);
-    assert!(menu(&w, which).contains(&"cd-here".to_string()));
-    // Not for a file, nor for more than one folder.
-    choose(&w, which, &["app.conf"]);
-    assert!(!menu(&w, which).contains(&"cd-here".to_string()));
-    choose(&w, which, &["my logs", "data"]);
-    let two = menu(&w, which);
-    assert!(!two.contains(&"cd-here".to_string()) && two.first().map(String::as_str) == Some("open"));
-    // Not while the terminal isn't connected.
-    choose(&w, which, &["data"]);
-    w.ui.core.session(&id).unwrap().set_state(State::Retrying(3));
-    assert!(!menu(&w, which).contains(&"cd-here".to_string()));
-    w.ui.core.session(&id).unwrap().set_state(State::Ready);
-    assert!(menu(&w, which).contains(&"cd-here".to_string()));
-    // Nor for one that only shows.
-    let s = w.ui.core.session(&id).unwrap();
+    assert_eq!((shown.title.as_str(), shown.icon.as_str()), ("Change Directory Here", "terminal"));
+    // Not while the terminal isn't connected; everything else is as it was, in the same order.
+    s.set_state(State::Retrying(3));
+    let rest: Vec<String> = ids.into_iter().filter(|i| i != "cd-here").collect();
+    assert_eq!(menu(&w, which), rest);
+    assert_eq!(rest, ["open", "download", "rename", "mode", "new-folder", "delete"]);
+    s.set_state(State::Ready);
+    // A link may lead to a folder. A file doesn't, and two are too many.
+    assert!(offered(&["current"]) && offered(&["data"]));
+    assert!(!offered(&["app.conf"]) && !offered(&["my logs", "data"]));
+    // Nor is it for a terminal that only shows.
     s.read_only.store(true, std::sync::atomic::Ordering::Relaxed);
-    assert!(!menu(&w, which).contains(&"cd-here".to_string()));
+    assert!(!offered(&["data"]));
     s.read_only.store(false, std::sync::atomic::Ordering::Relaxed);
-    // The Files page's lists are nobody's terminal's.
+    assert!(offered(&["data"]));
+    // The Files page's lists are no terminal's.
     {
         let mut st = w.ui.state.borrow_mut();
-        let pane = st.sides.get(&which).unwrap();
-        let (fs, files) = (pane.fs.clone(), pane.files.clone());
+        let listed = st.sides.get(&which).unwrap().files.clone();
         let page = st.sides.entry(1).or_default();
-        (page.fs, page.files, page.path, page.busy) = (fs, files, "/srv".into(), false);
+        (page.fs, page.files, page.path, page.busy) = (Some(files), listed, folder.path(), false);
     }
     w.ui.show_side(1);
     choose(&w, 1, &["data"]);
-    assert!(!menu(&w, 1).contains(&"cd-here".to_string()));
+    let ids = menu(&w, 1);
+    assert!(ids.contains(&"open".to_string()) && !ids.contains(&"cd-here".to_string()));
 }
 
 #[test]
-fn it_types_into_its_own_terminal_alone_even_while_typing_goes_to_every_pane() {
-    let w = world();
-    let (_other, mut other_end) = terminal(&w, "db");
-    let (_id, mut end) = terminal(&w, "web");
-    let which = beside(&w);
+fn what_a_message_offers_to_type_goes_to_its_own_terminal_alone_and_is_not_run() {
+    let (w, folder) = (world(), Folder::new());
+    let (db, mut db_end) = terminal(&w, "db");
+    let (web, mut web_end) = terminal(&w, "web");
+    let which = beside(&w, Moded::new(w.ui.core.local_files(), true), &folder);
+    choose(&w, which, &["my logs"]);
+    let to = w.ui.cd_to(which).unwrap();
+    let looks = Outcome::Waits { why: Wait::Unsure { looks: true }, line: Some("cd '/my logs'".into()) };
+    w.ui.cd_done(to, How::Run, looks);
+    let (n, _, action, _) = message(&w);
+    assert_eq!(action, "Type it");
+    // By now another terminal is in front, and typing goes to every one of them.
+    w.ui.pick_tab(0);
     w.ui.api().set_broadcast(true);
-    choose(&w, which, &["my logs"]);
-    w.ui.side_action(which, "cd-here");
-    assert_eq!(first(&mut end), "cd '/srv/my logs'\r");
-    assert_eq!(arrived(&mut other_end, Duration::from_millis(300)), "", "never to another terminal");
-}
-
-#[test]
-fn nothing_is_typed_over_what_the_person_typed_nor_into_a_terminal_an_ai_program_holds() {
-    let w = world();
-    let (id, mut end) = terminal(&w, "web");
-    let which = beside(&w);
-    let s = w.ui.core.session(&id).unwrap();
-    choose(&w, which, &["data"]);
-    // Half a command of the person's.
-    assert!(s.send(b"rm -r".to_vec()));
-    s.feed(b"rm -r");
-    assert_eq!(first(&mut end), "rm -r");
-    w.ui.side_action(which, "cd-here");
-    assert_eq!(arrived(&mut end, Duration::from_millis(400)), "", "the line stays theirs");
-    // Sent; at a new prompt it goes.
-    assert!(s.send(b"\r".to_vec()));
-    s.feed(b"\r\n\x1b]133;C\x07\x1b]133;D;0\x07\x1b]133;A\x07ana@web:~$ \x1b]133;B\x07");
-    let _ = first(&mut end);
-    // A command runs.
-    assert!(s.send(b"sleep 9\r".to_vec()));
-    s.feed(b"sleep 9\r\n\x1b]133;C\x07");
-    let _ = first(&mut end);
-    w.ui.side_action(which, "cd-here");
-    assert_eq!(arrived(&mut end, Duration::from_millis(400)), "", "nothing into a running command");
-    s.feed(b"\x1b]133;D;0\x07\x1b]133;A\x07ana@web:~$ \x1b]133;B\x07");
-    // An AI program holds it.
-    let ai = Held { program: Some("claude".into()), name: "Claude".into(), kind: HeldAs::Shared };
-    assert!(s.hand_to(ai, false).is_ok());
-    w.ui.side_action(which, "cd-here");
-    assert_eq!(arrived(&mut end, Duration::from_millis(400)), "", "not the person's to type into now");
-    assert!(s.take_back().is_some());
-    w.ui.side_action(which, "cd-here");
-    assert_eq!(first(&mut end), "cd '/srv/data'\r");
-}
-
-#[test]
-fn what_it_says_when_nothing_was_typed_and_what_it_offers_instead() {
-    let w = world();
-    let (id, mut end) = terminal(&w, "web");
-    let which = beside(&w);
-    choose(&w, which, &["my logs"]);
-    let toasts =
-        |w: &World| w.ui.state.borrow().toasts.iter().map(|t| (t.1.clone(), t.3.clone())).collect::<Vec<_>>();
-    let line = Some("cd '/srv/my logs'".to_string());
-    let offer = |w: &World| w.ui.cd_offer(which).unwrap();
-    // A program runs: the line to copy, nothing typed.
-    w.ui.cd_done(offer(&w), Outcome::Waits { why: Wait::Busy, line: line.clone() });
-    assert_eq!(
-        toasts(&w).last().cloned(),
-        Some(("A command is still running in the terminal.".into(), "Copy command".into()))
-    );
-    // Nothing shows that it waits, though it looks like a prompt: typed for the person to look at, without Enter.
-    w.ui.cd_done(offer(&w), Outcome::Waits { why: Wait::Unsure { looks: true }, line: line.clone() });
-    assert_eq!(toasts(&w).last().map(|t| t.1.as_str()), Some("Type it"));
-    let n = w.ui.state.borrow().toasts.last().unwrap().0;
-    w.ui.core.session(&id).unwrap().feed(b"\x1b]133;D;0\x07\x1b]133;A\x07ana@web:~$ ");
+    assert_eq!(w.ui.active().as_ref(), Some(&db.id));
+    until("at rest", || web.quiet_for() > QUIET);
     w.ui.toast_action(n);
-    assert_eq!(first(&mut end), "cd '/srv/my logs'", "no Enter");
-    // What can't be done at all says so, and offers nothing.
-    for (refused, said) in [
-        (Refused::NotFolder, "my logs isn't a folder."),
+    let typed = arrives(&mut web_end);
+    assert!(typed.starts_with("cd ") && typed.contains("/my logs") && !typed.contains('\r'), "{typed:?}");
+    assert!(db.send(b"first".to_vec()));
+    assert_eq!(arrives(&mut db_end), "first");
+    // The message is gone, and its button does nothing more.
+    assert!(w.ui.state.borrow().toasts.iter().all(|t| t.0 != n));
+    assert!(w.ui.state.borrow().cd_offers.is_empty());
+}
+
+#[test]
+fn a_message_says_why_nothing_was_typed_and_offers_what_can_be_done_instead() {
+    let (w, folder) = (world(), Folder::new());
+    let (s, _end) = terminal(&w, "web");
+    let which = beside(&w, Moded::new(w.ui.core.local_files(), true), &folder);
+    choose(&w, which, &["my logs"]);
+    let done = |how, outcome| w.ui.cd_done(w.ui.cd_to(which).unwrap(), how, outcome);
+    let cant_tell = "Shellglow can't tell whether the terminal is waiting for a command.";
+    for (why, said, action) in [
         (
-            Refused::Unwritable(Unwritable::WindowsServer),
+            Wait::Typed,
+            "Something typed in the terminal hasn't been sent. Press Enter or Ctrl+C there first.",
+            "Copy command",
+        ),
+        (Wait::Busy, "A command is still running in the terminal.", "Copy command"),
+        (Wait::FullScreen, "A full-screen program is open in this terminal.", "Copy command"),
+        (Wait::Secret, "This terminal is asking for a password.", "Copy command"),
+        (Wait::Unsure { looks: false }, cant_tell, "Copy command"),
+        (Wait::Unsure { looks: true }, cant_tell, "Type it"),
+    ] {
+        done(How::Run, Outcome::Waits { why, line: Some("cd '/x'".into()) });
+        let (_, text, button, what) = message(&w);
+        assert_eq!((text.as_str(), button.as_str()), (said, action));
+        assert_eq!(what, if action == "Type it" { "cd:" } else { "copy:cd '/x'" });
+    }
+    // Typing it was what was offered: it isn't offered again.
+    done(How::Type, Outcome::Waits { why: Wait::Busy, line: Some("cd '/x'".into()) });
+    assert_eq!(message(&w).2, "Copy command");
+    // What can't be done at all is only said.
+    let nothing = |why| Outcome::Waits { why, line: None };
+    for (outcome, said) in [
+        (nothing(Wait::ReadOnly), "This terminal is read only: nothing can be typed there."),
+        (nothing(Wait::NotConnected), "This terminal isn't connected."),
+        (Outcome::Refused(Refused::NotFolder), "my logs isn't a folder."),
+        (
+            Outcome::Refused(Refused::WindowsServer),
             "Shellglow can't change folders in the shells of Windows servers.",
         ),
         (
-            Refused::Unwritable(Unwritable::Characters),
+            Outcome::Refused(Refused::Characters),
             "The name my logs can't be typed safely into this shell. Change to it there yourself.",
         ),
+        (Outcome::Refused(Refused::Elsewhere), "This terminal can't change to my logs."),
     ] {
-        w.ui.cd_done(offer(&w), Outcome::Refused(refused));
-        assert_eq!(toasts(&w).last().cloned(), Some((said.to_string(), String::new())));
+        done(How::Run, outcome);
+        let (_, text, button, _) = message(&w);
+        assert_eq!((text.as_str(), button.as_str()), (said, ""));
     }
-    // Done: the keyboard goes back to that terminal.
-    let before = w.ui.api().get_back_to_pane();
-    w.ui.cd_done(offer(&w), Outcome::Done);
-    assert_eq!(w.ui.api().get_back_to_pane(), before + 1);
+    // An AI program holds the terminal: said there, as when a key is typed.
+    let last = message(&w).0;
+    done(How::Run, nothing(Wait::Held));
+    assert_eq!(message(&w).0, last);
+    assert!(w.ui.state.borrow().views.get(&s.id).unwrap().kept.0);
+}
+
+#[test]
+fn the_keyboard_goes_back_to_the_terminal_unless_another_is_in_front_by_then() {
+    let (w, folder) = (world(), Folder::new());
+    let (_db, _db_end) = terminal(&w, "db");
+    let (_web, _web_end) = terminal(&w, "web");
+    let which = beside(&w, Moded::new(w.ui.core.local_files(), true), &folder);
+    choose(&w, which, &["data"]);
+    let to = w.ui.cd_to(which).unwrap();
+    let back = || w.ui.api().get_back_to_pane();
+    let before = back();
+    w.ui.cd_done(to.clone(), How::Run, Outcome::Done);
+    assert_eq!(back(), before + 1);
+    w.ui.pick_tab(0);
+    w.ui.cd_done(to, How::Run, Outcome::Done);
+    assert_eq!(back(), before + 1);
+}
+
+/// From the menu to the shell: one of this computer goes to the folder, and what comes next runs there.
+#[test]
+fn a_shell_of_this_computer_goes_to_the_folder_chosen_beside_it() {
+    let (w, folder) = (world(), Folder::new());
+    let shell = Program {
+        label: "here".into(),
+        path: if cfg!(windows) { "cmd.exe" } else { "sh" }.into(),
+        folder: Some(folder.path()),
+        ..Program::default()
+    };
+    let s = {
+        let _in = w._rt.enter();
+        w.ui.core.open_program(shell, (120, 24)).unwrap()
+    };
+    w.ui.show_session(&s);
+    let which = beside(&w, w.ui.core.local_files(), &folder);
+    choose(&w, which, &["my logs"]);
+    // Asked again while the shell still starts.
+    until("typed", || {
+        let typed = s.with(|t| t.all_text().replace(['\r', '\n'], "").contains("my logs"));
+        if !typed {
+            w.ui.side_action(which, "cd-here");
+            std::thread::sleep(QUIET);
+        }
+        typed
+    });
+    assert!(s.send(b"echo made > made.txt\r".to_vec()));
+    until("run there", || folder.0.join("my logs").join("made.txt").exists());
+    assert!(s.send(b"exit\r".to_vec()));
+    until("ended", || matches!(s.state(), State::Ended(_)));
 }

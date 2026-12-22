@@ -1461,10 +1461,6 @@ msgid "Change Directory Here"
 msgstr "Mudar o terminal para esta pasta"
 
 msgctxt "Words"
-msgid "The terminal isn't connected."
-msgstr "O terminal não está ligado."
-
-msgctxt "Words"
 msgid "{} isn't a folder."
 msgstr "{} não é uma pasta."
 
@@ -1481,28 +1477,16 @@ msgid "This terminal can't change to {}."
 msgstr "Este terminal não consegue mudar para {}."
 
 msgctxt "Words"
-msgid "Something is typed on the terminal's line. Send it or clear it, then try again."
-msgstr "Há algo escrito na linha do terminal. Envie-o ou apague-o e tente de novo."
+msgid "Something typed in the terminal hasn't been sent. Press Enter or Ctrl+C there first."
+msgstr "Há algo escrito no terminal que não foi enviado. Prima lá primeiro Enter ou Ctrl+C."
 
 msgctxt "Words"
 msgid "A command is still running in the terminal."
 msgstr "Ainda há um comando a correr no terminal."
 
 msgctxt "Words"
-msgid "A full-screen program is open in the terminal."
-msgstr "Há um programa de ecrã inteiro aberto no terminal."
-
-msgctxt "Words"
-msgid "The terminal is asking for a password."
-msgstr "O terminal está a pedir uma palavra-passe."
-
-msgctxt "Words"
 msgid "Shellglow can't tell whether the terminal is waiting for a command."
 msgstr "O Shellglow não consegue saber se o terminal está à espera de um comando."
-
-msgctxt "Words"
-msgid "This terminal only shows. Nothing can be typed there."
-msgstr "Este terminal só mostra. Não se pode escrever nele."
 
 msgctxt "Words"
 msgid "Type it"

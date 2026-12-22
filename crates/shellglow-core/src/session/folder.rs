@@ -2,6 +2,7 @@
 //! Which folder a shell of this computer is in (ADR 0065): the shells that can are asked to say it at each
 //! prompt, and on Linux the system is asked.
 
+use super::cd::Probe;
 use super::local::{GIT_BASH_ARGS, POWERSHELL_ARGS, Program};
 use crate::transfer::local::{native, told_folder};
 
@@ -114,23 +115,21 @@ pub(crate) struct Place {
     /// Where it was last found, at first where it starts.
     pub last: String,
     source: Source,
-    /// How it is told to change folder ([`super::cd`]).
-    pub(crate) shell: super::cd::Shell,
+    /// Its process, while it runs where the system can be asked about it.
+    process: Option<u32>,
 }
 
 impl Place {
     pub(crate) fn starting_in(folder: String) -> Self {
-        Self { last: folder, source: Source::Nobody, shell: super::cd::Shell::Unknown }
+        Self { last: folder, source: Source::Nobody, process: None }
     }
     /// The program runs as this process now, with this code if it was asked to say its folder.
     pub(crate) fn runs(&mut self, program: &Program, process: Option<u32>, code: Option<String>) {
-        self.shell = super::cd::Shell::named(&program.name(), cfg!(windows));
         // In a Flatpak the process is `flatpak-spawn`, in the sandbox: where the shell is, on the computer, only the
         // shell can say.
-        let moving = cfg!(target_os = "linux")
-            && !shellglow_osbind::host::sandboxed()
-            && MOVING.contains(&program.name().as_str());
-        self.source = match (process.filter(|_| moving), code) {
+        self.process = process.filter(|_| !shellglow_osbind::host::sandboxed());
+        let moving = cfg!(target_os = "linux") && MOVING.contains(&program.name().as_str());
+        self.source = match (self.process.filter(|_| moving), code) {
             (Some(process), _) => Source::System(process),
             (None, Some(code)) => Source::Shell(code),
             (None, None) if Asked::of(program).is_some() => Source::Nobody,
@@ -138,6 +137,7 @@ impl Place {
         };
     }
     pub(crate) fn ended(&mut self) {
+        self.process = None;
         if matches!(self.source, Source::System(_)) {
             self.source = Source::Nobody;
         }
@@ -166,6 +166,27 @@ impl Place {
     pub(crate) fn find(&self, told: Option<String>) -> Option<String> {
         self.now(told).map_or_else(|| Some(self.last.clone()), |f| existing(&f))
     }
+    /// What the system says of it now: which program it is, and whether something it started runs in front of it. On
+    /// Windows this goes through every program that runs, so it may take a moment.
+    pub(crate) fn probe(&self) -> Probe {
+        self.process.and_then(asked_of_the_system).unwrap_or_default()
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn asked_of_the_system(process: u32) -> Option<Probe> {
+    // The name in it need not be text.
+    let stat = std::fs::read(format!("/proc/{process}/stat")).ok()?;
+    Some(Probe::of_stat(&String::from_utf8_lossy(&stat)))
+}
+#[cfg(target_os = "macos")]
+fn asked_of_the_system(process: u32) -> Option<Probe> {
+    let p = shellglow_osbind::program_in_terminal(process)?;
+    Some(Probe::of_group(&p.name, p.group.into(), p.front.into()))
+}
+#[cfg(windows)]
+fn asked_of_the_system(process: u32) -> Option<Probe> {
+    Some(Probe::of_windows(&shellglow_osbind::running_programs().ok()?, process))
 }
 
 /// A folder of this computer, as Shellglow writes it, if it exists here. What can't be a folder of

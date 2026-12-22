@@ -1570,21 +1570,6 @@ export global Words {
         if (id == "delete") { return @tr("Delete"); }
         if (id == "paste") { return @tr("Paste"); }
         if (id == "open") { return @tr("Open"); }
-        // Change Directory Here: a folder beside a terminal, typed into that terminal (sides.rs).
-        if (id == "cd-here") { return @tr("Change Directory Here"); }
-        if (id == "cd-not-connected") { return @tr("The terminal isn't connected."); }
-        if (id == "cd-not-folder") { return @tr("{} isn't a folder.", a); }
-        if (id == "cd-windows-server") { return @tr("Shellglow can't change folders in the shells of Windows servers."); }
-        if (id == "cd-unwritable") { return @tr("The name {} can't be typed safely into this shell. Change to it there yourself.", a); }
-        if (id == "cd-unsupported") { return @tr("This terminal can't change to {}.", a); }
-        if (id == "cd-typed") { return @tr("Something is typed on the terminal's line. Send it or clear it, then try again."); }
-        if (id == "cd-busy") { return @tr("A command is still running in the terminal."); }
-        if (id == "cd-full-screen") { return @tr("A full-screen program is open in the terminal."); }
-        if (id == "cd-secret") { return @tr("The terminal is asking for a password."); }
-        if (id == "cd-unsure") { return @tr("Shellglow can't tell whether the terminal is waiting for a command."); }
-        if (id == "cd-read-only") { return @tr("This terminal only shows. Nothing can be typed there."); }
-        if (id == "cd-type") { return @tr("Type it"); }
-        if (id == "cd-copy") { return @tr("Copy command"); }
         if (id == "ok") { return @tr("OK"); }
         if (id == "stop-title") { return @tr("Close this tab?"); }
         if (id == "stop-text") { return @tr("Something is still connected in it."); }
@@ -1980,6 +1965,22 @@ export global Words {
         if (id == "update-busy") { return @tr("The update didn't install: another installation was running. Try again once it has finished."); }
         if (id == "update-failed") { return @tr("The update didn't install (the Windows installer stopped with code {}). You still have the version you had.", a); }
         if (id == "update-installed") { return @tr("Shellglow {} is installed. It opens as the new version the next time you start it.", a); }
+        return self.say-cd(id, a, b);
+    }
+
+    // Change Directory Here: a folder beside a terminal, typed into that terminal (sides.rs). A function of its own:
+    // the Rust made of one nests a level deeper with each of its lines, and rustc runs out of stack in a longer one.
+    pure function say-cd(id: string, a: string, b: string) -> string {
+        if (id == "cd-here") { return @tr("Change Directory Here"); }
+        if (id == "cd-not-folder") { return @tr("{} isn't a folder.", a); }
+        if (id == "cd-windows-server") { return @tr("Shellglow can't change folders in the shells of Windows servers."); }
+        if (id == "cd-unwritable") { return @tr("The name {} can't be typed safely into this shell. Change to it there yourself.", a); }
+        if (id == "cd-unsupported") { return @tr("This terminal can't change to {}.", a); }
+        if (id == "cd-typed") { return @tr("Something typed in the terminal hasn't been sent. Press Enter or Ctrl+C there first."); }
+        if (id == "cd-busy") { return @tr("A command is still running in the terminal."); }
+        if (id == "cd-unsure") { return @tr("Shellglow can't tell whether the terminal is waiting for a command."); }
+        if (id == "cd-type") { return @tr("Type it"); }
+        if (id == "cd-copy") { return @tr("Copy command"); }
         // What is said about how much AI programs do on their own has a file of its own.
         return AiWords.say(id, a, b);
     }

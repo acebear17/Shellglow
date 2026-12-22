@@ -26,6 +26,8 @@
 //!   requests go through Shellglow, and a click on the Dock icon or opening it again brings its window back (ADR 0067).
 //! - [`system_looks`]: whether the person asked the whole system for less motion and nothing see-through.
 //! - [`pointer_on_screen`]: where the pointer is while files from another program are dragged over a window.
+//! - On Windows, [`running_programs`], and on macOS, [`program_in_terminal`]: whether something a terminal's shell
+//!   started runs there.
 //! - On Windows, [`window_move_ended`]: a window carried by its title bar once may be carried again, even when
 //!   that move never began.
 //! - [`ContainedProgram`] on Windows and [`contained_start`] on Linux: the process a script runs in, shut in by
@@ -48,6 +50,7 @@ mod macos;
 #[cfg(target_os = "macos")]
 mod macos_app;
 mod pointer;
+mod programs;
 #[cfg(unix)]
 mod unix_group;
 #[cfg(unix)]
@@ -72,6 +75,11 @@ pub use looks::{SystemLooks, system_looks};
 #[cfg(target_os = "macos")]
 pub use macos_app::on_app_requests;
 pub use pointer::pointer_on_screen;
+pub use programs::RunningProgram;
+#[cfg(windows)]
+pub use programs::running_programs;
+#[cfg(target_os = "macos")]
+pub use programs::{ProgramInTerminal, program_in_terminal};
 #[cfg(unix)]
 pub use unix_group::{effective_uid, own_session, own_session_outliving, stop_group};
 #[cfg(unix)]

@@ -6,7 +6,7 @@
 use shellglow_core::Error;
 use shellglow_core::access::{Grant, Mode, Scope, SystemClock, Tool};
 use shellglow_core::engine::{Core, Event, NotRun, Parts};
-use shellglow_core::fs::EntryKind;
+use shellglow_core::fs::{EntryKind, FileSystem, join, parent};
 use shellglow_core::live::{Live, State};
 use shellglow_core::model::{
     Forward, ForwardKind, Group, Host, KnownHost, Macro, MacroStep, Options, Protocol, Snippet,
@@ -423,70 +423,138 @@ async fn the_shells_of_this_computer_are_followed() {
     }
 }
 
-/// Change Directory Here: each shell this computer has goes to a folder with a name a shell would read
-/// as code, in the shell that runs, and runs what comes next there. Never while a command runs.
+/// Wait until what takes a look of its own is so in a terminal, or fail with what it shows.
+async fn until_so(s: &Live, what: &str, mut so: impl AsyncFnMut() -> bool) {
+    for _ in 0..600 {
+        if so().await {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    panic!("never happened in {}: {what}: {}", s.title(), s.with(|t| t.all_text()));
+}
+
+/// Something that asks `Name: ` and makes a file called what it is told, as one of sh's kin runs it.
+const ASKS: &str = "printf \"Name: \"; read a; echo ok >$a.txt";
+
+/// Change Directory Here in a shell that just started: it goes to `folder`, one of `files`, and what comes next runs
+/// there. Nothing is typed into a line that was begun, nor into `asks`, what asks for a name as [`ASKS`] does: the
+/// shell itself, and a program it starts.
+async fn goes_to(w: &World, s: &Live, files: Arc<dyn FileSystem>, folder: &str, asks: [&str; 2]) {
+    use shellglow_core::session::cd::{How, Outcome, QUIET, Refused, Wait};
+    let change = async |to: &str, how| w.core.change_folder(&s.id, files.clone(), to, how).await;
+    let made = async |name: &str| files.stat(&join(folder, name)).await.is_ok();
+    let back = parent(folder);
+    until_so(s, "it rests at a prompt", async || match change(folder, How::Run).await.unwrap() {
+        Outcome::Done => true,
+        Outcome::Waits { why: Wait::Busy | Wait::Unsure { .. } | Wait::NotConnected, .. } => false,
+        other => panic!("{}: {other:?}", s.title()),
+    })
+    .await;
+    assert!(s.send(b"echo ok >begun.txt".to_vec()));
+    for how in [How::Run, How::Type] {
+        let r = change(&back, how).await.unwrap();
+        assert!(matches!(r, Outcome::Waits { why: Wait::Typed, line: Some(_) }), "{}: {r:?}", s.title());
+    }
+    assert!(s.send(b"\r".to_vec()));
+    until_so(s, "the line runs as it was begun", async || made("begun.txt").await).await;
+    for (ask, name) in asks.into_iter().zip(["ana", "eva"]) {
+        assert!(s.send(format!("{ask}\r").into_bytes()));
+        let waits = || s.with(|t| t.cursor_text().starts_with("Name:")) && s.quiet_for() > QUIET;
+        until_so(s, ask, async || waits()).await;
+        for how in [How::Run, How::Type] {
+            let r = change(&back, how).await.unwrap();
+            let left = matches!(
+                r,
+                Outcome::Waits { why: Wait::Busy | Wait::Unsure { looks: false }, line: Some(_) }
+            );
+            assert!(left, "{}: {ask}: {r:?}", s.title());
+        }
+        assert!(s.send(format!("{name}\r").into_bytes()));
+        until_so(s, "it is told the name alone", async || made(&format!("{name}.txt")).await).await;
+    }
+    let file = change(&join(folder, "begun.txt"), How::Run).await.unwrap();
+    assert_eq!(file, Outcome::Refused(Refused::NotFolder));
+    assert!(change(&join(folder, "gone"), How::Run).await.is_err());
+    assert!(s.send(b"exit\r".to_vec()));
+    until_so(s, "it ends", async || matches!(s.state(), State::Ended(_))).await;
+    let ended = change(&back, How::Run).await.unwrap();
+    assert_eq!(ended, Outcome::Waits { why: Wait::NotConnected, line: None });
+}
+
+/// Every shell this computer has, whether its folder is followed or not (ADR 0065).
 #[tokio::test(flavor = "multi_thread")]
 async fn the_shells_of_this_computer_change_folder_for_the_person() {
-    use shellglow_core::session::cd::{How, Outcome, Wait};
     use shellglow_core::session::local;
     let w = world().await;
     let root = w.root.to_string_lossy().replace('\\', "/");
-    // What Windows allows in a name, and what each shell would otherwise run, expand or end its quotes at.
-    let target = format!("{root}/a b é 日本 $(id) `x` & ; 'q' [1] {{c,d}} ~");
-    std::fs::create_dir(&target).unwrap();
-    let real = |f: &str| std::fs::canonicalize(f).unwrap();
-    let files = w.core.local_files();
-    let found = local::shells(&local::program_found);
-    let known = ["PowerShell 7", "PowerShell", "Command Prompt", "Git Bash", "Bash"];
-    for mut p in found.into_iter().filter(|p| known.contains(&p.label.as_str())) {
-        let name = p.label.clone();
-        p.folder = Some(root.clone());
-        p.env.push(("HOME".into(), root.clone()));
-        let s = w.core.open_program(p.clone(), (160, 30)).unwrap();
-        // Once the shell shows its first prompt.
-        let mut done = false;
-        for _ in 0..600 {
-            match w.core.change_folder(&s.id, files.clone(), &target, How::Run).await.unwrap() {
-                Outcome::Done => {
-                    done = true;
-                    break;
-                }
-                Outcome::Waits { why: Wait::Unsure { .. } | Wait::NotConnected, .. } => {
-                    tokio::time::sleep(Duration::from_millis(100)).await;
-                }
-                other => panic!("{name}: {other:?} {:?}", s.with(|t| t.all_text())),
+    // Command Prompt shows the lines of a batch file after its prompt, as if it waited there.
+    std::fs::write(w.root.join("ask.bat"), "set /p a=Name: \r\necho ok>%a%.txt\r\n").unwrap();
+    let sh = format!("sh -c '{ASKS}'");
+    let program = if cfg!(windows) { r"cmd /c ..\ask.bat" } else { &sh };
+    // Nobody's own startup files are read in this home, and Zsh has some, so it doesn't offer to write them.
+    std::fs::write(w.root.join(".zshrc"), "").unwrap();
+    let mut n = 0;
+    for follow in [true, false] {
+        w.core.settings.set("sftp.follow_terminal", shellglow_policy::Value::Bool(follow)).unwrap();
+        for mut p in local::shells(&local::program_found) {
+            let asks = match p.label.as_str() {
+                "Command Prompt" => [r"..\ask.bat", program],
+                "PowerShell 7" | "PowerShell" => [r#"echo ok >"$(Read-Host Name).txt""#, program],
+                "Fish" => ["read -P 'Name: ' a; echo ok >$a.txt", program],
+                "Git Bash" | "Bash" | "Zsh" | "sh" => [ASKS, &sh],
+                // WSL has files of its own.
+                _ => continue,
+            };
+            n += 1;
+            // What Windows allows in a name, and what each shell would otherwise run, expand or end its quotes at.
+            let folder = format!("{root}/{n} é 日本 $(id) `x` & ; 'q' [1] {{c,d}} ~");
+            // Where anyone may make one, a link to a folder.
+            #[cfg(unix)]
+            {
+                std::fs::create_dir(format!("{root}/{n}")).unwrap();
+                std::os::unix::fs::symlink(format!("{root}/{n}"), &folder).unwrap();
             }
+            #[cfg(not(unix))]
+            std::fs::create_dir(&folder).unwrap();
+            p.folder = Some(root.clone());
+            p.env.push(("HOME".into(), root.clone()));
+            let s = w.core.open_program(p, (160, 30)).unwrap();
+            goes_to(&w, &s, w.core.local_files(), &folder, asks).await;
+            w.core.close_session(&s.id);
         }
-        assert!(done, "{name} never showed a prompt: {:?}", s.with(|t| t.all_text()));
-        // Where the shell itself is, and what it runs next runs there.
-        let made = format!("{target}/made.txt");
-        let mut there = false;
-        for _ in 0..600 {
-            if w.core.session_folder(&s.id).await.is_some_and(|f| real(&f) == real(&target)) {
-                there = true;
-                break;
-            }
-            tokio::time::sleep(Duration::from_millis(100)).await;
-        }
-        assert!(there, "{name} didn't go: {:?}", s.with(|t| t.all_text()));
-        s.send(b"echo made > made.txt\r".to_vec());
-        until_in(2400, &name, || std::path::Path::new(&made).exists()).await;
-        // A command that runs: nothing is typed into it, nor after it.
-        let wait = if name == "Command Prompt" { "ping -n 4 127.0.0.1 >nul\r" } else { "sleep 3\r" };
-        s.send(wait.as_bytes().to_vec());
-        let r = w.core.change_folder(&s.id, files.clone(), &root, How::Run).await.unwrap();
-        assert!(matches!(r, Outcome::Waits { why: Wait::Busy | Wait::Unsure { .. }, .. }), "{name}: {r:?}");
-        // Not a folder.
-        let r = w.core.change_folder(&s.id, files.clone(), &made, How::Run).await.unwrap();
-        assert_eq!(r, Outcome::Refused(shellglow_core::session::cd::Refused::NotFolder), "{name}");
-        // Gone.
-        assert!(w.core.change_folder(&s.id, files.clone(), &format!("{root}/gone"), How::Run).await.is_err());
-        s.send(b"exit\r".to_vec());
-        until_in(2400, &name, || matches!(s.state(), State::Ended(_))).await;
-        assert!(w.core.session_folder(&s.id).await.is_some_and(|f| real(&f) == real(&target)), "{name}");
-        std::fs::remove_file(&made).unwrap();
-        w.core.close_session(&s.id);
     }
+    assert!(n > 0, "this computer has a shell");
+}
+
+/// The real OpenSSH server of the `openssh` CI job, as in `recorded.rs`: skipped where none is named.
+#[tokio::test(flavor = "multi_thread")]
+async fn against_a_real_openssh_server_a_terminal_changes_folder_for_the_person() {
+    let var = |k: &str| std::env::var(format!("SHELLGLOW_TEST_SSH_{k}")).ok().filter(|v| !v.is_empty());
+    let (Some(address), Some(port), Some(user), Some(password)) =
+        (var("HOST"), var("PORT"), var("USER"), var("PASSWORD"))
+    else {
+        assert!(
+            var("REQUIRED").is_none(),
+            "the openssh job must set SHELLGLOW_TEST_SSH_HOST, _PORT, _USER and _PASSWORD"
+        );
+        return;
+    };
+    let w = world().await;
+    trusting(&w.core);
+    let mut h = w.core.host(&w.host).unwrap();
+    h.address = address;
+    h.options.port = Some(port.parse().unwrap());
+    h.options.username = Some(user);
+    h.options.password = Some(w.core.keep_secret("openssh", Secret::new(password)).await.unwrap());
+    w.core.save_host(h).unwrap();
+    let s = open(&w).await;
+    let files = w.core.session_files(&s.id).await.unwrap();
+    let home = join(&files.home().await.unwrap(), &format!("cd-{}", shellglow_core::model::new_id()));
+    let folder = join(&home, "é 日本 $(id) `x` & ; 'q' \"q\" \\ * ? < > | ! %41 [1] {c,d} ~");
+    files.mkdir(&home).await.unwrap();
+    files.mkdir(&folder).await.unwrap();
+    goes_to(&w, &s, files, &folder, [ASKS, &format!("sh -c '{ASKS}'")]).await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
