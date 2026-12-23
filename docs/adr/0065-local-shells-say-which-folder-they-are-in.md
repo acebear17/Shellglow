@@ -94,10 +94,10 @@ folder, when the person asks for it:
    its history like anything the person types, and goes to that terminal alone, also while typing goes to several.
 2. **It runs only where the system and the screen both show that the shell waits for a command.** The system says that
    the shell the terminal was opened with alone reads what is typed: one that was started in it may be running a script.
-   The screen shows an empty prompt: that shell's standard one, one whose end it marks (OSC 133), or one that ends as
-   prompts do. For the last two, the terminal is also set as a line editor needs it: it hands on each key as it is and
-   shows none itself. Shells leave it otherwise for their own questions, whether for a line or for one key, except for a
-   few (`read -e` in Bash and yash, `vared` and `select` in Zsh, `read -n` in mksh after `stty -echo`). Such a
+   The screen shows an empty prompt: that shell's standard one, one whose start and end it marks (OSC 133), or one that
+   ends as prompts do. For the last two, the terminal is also set as a line editor needs it: it hands on each key as it
+   is and shows none itself. Shells leave it otherwise for their own questions, whether for a line or for one key, except
+   for a few (`read -e` in Bash and yash, `vared` and `select` in Zsh, `read -n` in mksh after `stty -echo`). Such a
    question can't be told from a prompt that looks the same, nor can one that is to the letter the shell's standard
    prompt: these get the command for an answer. Where the system doesn't say how it is set, as for Git Bash, a marked
    prompt counts as it is, and for the last the shell's request to have pastes marked counts instead. PowerShell,
