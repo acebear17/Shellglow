@@ -532,7 +532,10 @@ fn may_type(s: &Seen) -> Result<(), Wait> {
 /// What the shell marked as its prompt, and what comes after it on the line. Nothing may be shown where it is marked:
 /// that says nothing, as every line starts so.
 fn at_mark(area: &InputArea) -> Option<(&str, &str)> {
-    area.at_mark().filter(|(prompt, _)| !prompt.trim().is_empty())
+    let (prompt, typed) = area.at_mark()?;
+    // A row that the shell filled before its prompt is no part of it.
+    let prompt = prompt.get(area.filled..).unwrap_or(prompt);
+    (!prompt.trim().is_empty()).then_some((prompt, typed))
 }
 
 /// Whether the line is a prompt, nothing having been typed there: None when it isn't, and if so whether it counts as
@@ -1415,13 +1418,18 @@ mod tests {
             assert_eq!(ready(&s), Ok(()));
             assert_eq!(ready(&Seen { probe: Probe { edits: None, ..s.probe }, ..s }), Ok(()));
         }
-        // What is typed after it is seen, whoever put it there and wherever the cursor is.
-        for a in [marked("\u{279c}  ~ ", "git st"), InputArea { after_blank: false, ..empty() }] {
+        // What is typed after it is seen, whoever put it there and wherever the cursor is, also where it fills a row.
+        let long = InputArea { filled: 20, ..marked("\u{279c}  ~ ", "echo 'a         b") };
+        for a in [marked("\u{279c}  ~ ", "git st"), long, InputArea { after_blank: false, ..empty() }] {
             let s = seen(Kind::Posix, &a);
             assert_eq!((ready(&s), may_type(&s)), (Err(Wait::Typed), Err(Wait::Typed)));
             // Until it rests it may be what was sent just now.
             assert_eq!(ready(&Seen { quiet: Some(QUIET), ..s }), Err(Wait::Busy));
         }
+        // Before it the shell filled a row, as one that a wider window left. That is no part of it.
+        let left = "\u{276f}      ";
+        let a = InputArea { filled: left.len(), ..marked(&format!("{left}\u{276f} "), "") };
+        assert_eq!(ready(&seen(Kind::Posix, &a)), Ok(()));
         // More of it may be shown below.
         let a = InputArea { below_blank: false, ..empty() };
         assert_eq!(ready(&seen(Kind::Posix, &a)), Err(Wait::Unsure { looks: true }));
