@@ -102,7 +102,7 @@ pub fn over(o: Options, providers: shellglow_script::providers::Providers) -> Be
         history: o
             .data
             .as_ref()
-            .map_or_else(History::memory, |d| History::open(d.join("history.json")).unwrap()),
+            .map_or_else(History::memory, |d| History::open(d.join("history.jsonl")).unwrap()),
         audit: o.audit,
         scrub: Arc::new(NoScrub),
         forbidden: Forbidden(vec![folder.path("vault")]),

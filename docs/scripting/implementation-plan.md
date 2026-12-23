@@ -32,7 +32,7 @@
 ## Left to do
 
 1. **Schedules.** The app doesn't start the `Scheduler`, and has no screen to make a schedule. `scripts.allow_scheduled` decides it ahead of time.
-2. **Past runs.** `history.json` is written and pruned; nothing lists it.
+2. **Past runs.** `history.jsonl` is written and pruned; nothing lists it.
 3. **Open terminals.** A run can't be given a terminal that is already open, so `sessions.terminal` scripts have nothing to use, and `EventKind::TerminalControl` isn't shown.
 4. **Transfers.** The `FileTransfers` adapter over the transfer queue. Until then a script's copies go through its own SFTP channel: whole files up to 16 MiB, no resuming.
 5. **The engine's words.** Its messages (refusals, errors, what a permission means) are English and have to become translatable there. The app's own words around them are translated.

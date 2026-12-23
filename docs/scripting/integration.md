@@ -27,7 +27,7 @@ let engine = ScriptEngine::new(EngineParts {
     providers: CoreProviders::new(core.clone()).providers(interact, None),
     policy,
     approvals: ApprovalStore::open(dir.join("approvals.json"))?,
-    history: History::open(dir.join("history.json"))?,
+    history: History::open(dir.join("history.jsonl"))?,
     audit: ScriptAudit::new(Arc::new(FileSink::open(&dir.join("audit.jsonl"))?)),
     scrub: core.secrets.clone(),
     forbidden: Forbidden(vec![profile.clone(), vault_folder]),

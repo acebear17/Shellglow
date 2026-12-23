@@ -286,7 +286,7 @@ impl Shared {
             providers: CoreProviders::new(self.core.clone()).providers(bridge.clone(), None),
             policy: Arc::new(AppPolicy(self.core.settings.clone())),
             approvals: ApprovalStore::open(dir.join("approvals.json"))?,
-            history: History::open(dir.join("history.json"))?,
+            history: History::open(dir.join("history.jsonl"))?,
             audit: ScriptAudit::new(Arc::new(sink)),
             scrub: self.core.secrets.clone(),
             forbidden: Forbidden(forbidden),
