@@ -159,10 +159,10 @@ component Pane inherits Rectangle {
     in property <bool> finding;
     property <bool> wanted: root.free && (root.asked || !Api.find-open);
     property <bool> due: true;
-    // What was asked is over once something covers the pane, or once they go back to Find.
+    // What was asked is over once it is done, once something covers the pane, or once they go back to Find.
     changed wanted => { self.due = true; if (!self.wanted) { self.asked = false; } }
     changed finding => { if (self.finding) { self.asked = false; } }
-    Timer { interval: 60ms; running: root.due && root.wanted; triggered => { root.due = false; screen.focus(); } }
+    Timer { interval: 60ms; running: root.due && root.wanted; triggered => { root.due = false; root.asked = false; screen.focus(); } }
     property <int> handed-back: Api.back-to-pane;
     // At once, for the next key. The window takes the keyboard once a menu is gone (`Uncovered`), and then the timer
     // gives it back.

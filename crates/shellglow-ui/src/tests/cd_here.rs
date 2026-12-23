@@ -477,6 +477,17 @@ fn the_find_bar_gives_the_keyboard_back_once_it_is_closed() {
         w.ui.find_close();
         assert!(has_keyboard(&w, &web), "{open}");
     }
+    // And each time after that, also when nobody went back to the bar before it was closed.
+    w.ui.api().set_find_open(true);
+    w.ui.cd_send(w.ui.cd_to(which).unwrap(), How::Run);
+    for open in [false, true, false] {
+        if open {
+            w.ui.api().set_find_open(true);
+        } else {
+            w.ui.find_close();
+        }
+        assert_eq!(has_keyboard(&w, &web), !open);
+    }
 }
 
 /// Messages can be used beside one.
