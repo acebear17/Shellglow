@@ -4,6 +4,7 @@
 //! that speaks just enough stands in for a remote computer.
 
 use super::{World, labelled, three_tabs, world};
+use crate::Api;
 use crate::content::{Closing, Content, KeyPress};
 use crate::desk::{KIND, clock, copy_rect, pressed};
 use shellglow_core::desktop::keys::{Key, Pressed};
@@ -498,6 +499,27 @@ fn a_document_brought_forward_ends_full_screen() {
     assert_eq!((a.get_panes().row_count(), a.get_fullscreen()), (2, false));
     w.ui.toggle_fullscreen();
     assert!(!a.get_fullscreen());
+}
+
+/// As a terminal has, whichever dialog it was.
+#[test]
+fn a_desktop_has_the_keyboard_again_once_a_dialog_is_closed() {
+    let w = world();
+    let id = connected(&w, true);
+    let has_keyboard = || {
+        // What is new on the screen is made first; a moment later it takes the keyboard.
+        i_slint_backend_testing::mock_elapsed_time(Duration::ZERO);
+        assert_eq!(labelled(&w.ui, "Remote desktop lab").len(), 1);
+        i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(200));
+        w.ui.state.borrow().typing_in.as_ref() == Some(&id)
+    };
+    assert!(has_keyboard());
+    for show in [Api::set_palette_open, Api::set_share_open] {
+        show(&w.ui.api(), true);
+        assert!(!has_keyboard());
+        show(&w.ui.api(), false);
+        assert!(has_keyboard());
+    }
 }
 
 #[test]

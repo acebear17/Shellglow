@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Shellglow VERSION\n"
-"POT-Creation-Date: 2026-12-23 18:51+0000\n"
+"POT-Creation-Date: 2026-12-23 19:50+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -16422,7 +16422,7 @@ msgctxt "Pane"
 msgid "Type here too"
 msgstr ""
 
-#: ui\terminal.slint:69 ui\terminal.slint:226
+#: ui\terminal.slint:69 ui\terminal.slint:229
 msgctxt "Pane"
 msgid "Close"
 msgstr ""
@@ -16432,224 +16432,224 @@ msgctxt "Pane"
 msgid "Terminal {}"
 msgstr ""
 
-#: ui\terminal.slint:206
+#: ui\terminal.slint:209
 msgctxt "Pane"
 msgid "Older lines were let go to save memory"
 msgstr ""
 
-#: ui\terminal.slint:225
+#: ui\terminal.slint:228
 msgctxt "Pane"
 msgid "Connect again"
 msgstr ""
 
-#: ui\terminal.slint:266 ui\terminal.slint:343
+#: ui\terminal.slint:269 ui\terminal.slint:346
 msgctxt "Pane"
 msgid "Stop"
 msgstr ""
 
-#: ui\terminal.slint:351
+#: ui\terminal.slint:354
 msgctxt "Pane"
 msgid "AI program controls"
 msgstr ""
 
-#: ui\terminal.slint:362
+#: ui\terminal.slint:365
 msgctxt "Pane"
 msgid ""
 "A view, not a shell: it shows what the program runs. Nothing can be typed "
 "here."
 msgstr ""
 
-#: ui\terminal.slint:415
+#: ui\terminal.slint:418
 msgctxt "TerminalPage"
 msgid "Split right"
 msgstr ""
 
-#: ui\terminal.slint:416
+#: ui\terminal.slint:419
 msgctxt "TerminalPage"
 msgid "Split down"
 msgstr ""
 
-#: ui\terminal.slint:417
+#: ui\terminal.slint:420
 msgctxt "TerminalPage"
 msgid "Four panes"
 msgstr ""
 
-#: ui\terminal.slint:418
+#: ui\terminal.slint:421
 msgctxt "TerminalPage"
 msgid "Focus on one pane"
 msgstr ""
 
-#: ui\terminal.slint:419
+#: ui\terminal.slint:422
 msgctxt "TerminalPage"
 msgid "Type into all panes"
 msgstr ""
 
-#: ui\terminal.slint:421
+#: ui\terminal.slint:424
 msgctxt "TerminalPage"
 msgid "Record output"
 msgstr ""
 
-#: ui\terminal.slint:422
+#: ui\terminal.slint:425
 msgctxt "TerminalPage"
 msgid "Record a macro"
 msgstr ""
 
-#: ui\terminal.slint:423
+#: ui\terminal.slint:426
 msgctxt "TerminalPage"
 msgid "Find"
 msgstr ""
 
-#: ui\terminal.slint:427
+#: ui\terminal.slint:430
 msgctxt "TerminalPage"
 msgid "Back to now"
 msgstr ""
 
-#: ui\terminal.slint:442
+#: ui\terminal.slint:445
 msgctxt "TerminalPage"
 msgid "Find in this terminal"
 msgstr ""
 
-#: ui\terminal.slint:452
+#: ui\terminal.slint:455
 msgctxt "TerminalPage"
 msgid "Earlier"
 msgstr ""
 
-#: ui\terminal.slint:453
+#: ui\terminal.slint:456
 msgctxt "TerminalPage"
 msgid "Later"
 msgstr ""
 
-#: ui\terminal.slint:454
+#: ui\terminal.slint:457
 msgctxt "TerminalPage"
 msgid "Close"
 msgstr ""
 
-#: ui\terminal.slint:457
+#: ui\terminal.slint:460
 msgctxt "TerminalPage"
 msgid "Save workspace"
 msgstr ""
 
-#: ui\terminal.slint:468
+#: ui\terminal.slint:471
 msgctxt "TerminalPage"
 msgid "AI Assist"
 msgstr ""
 
-#: ui\terminal.slint:469
+#: ui\terminal.slint:472
 msgctxt "TerminalPage"
 msgid "On"
 msgstr ""
 
-#: ui\terminal.slint:469
+#: ui\terminal.slint:472
 msgctxt "TerminalPage"
 msgid "Off"
 msgstr ""
 
-#: ui\terminal.slint:470
+#: ui\terminal.slint:473
 msgctxt "TerminalPage"
 msgid "AI Assist is on: suggestions and remarks"
 msgstr ""
 
-#: ui\terminal.slint:470
+#: ui\terminal.slint:473
 msgctxt "TerminalPage"
 msgid "AI Assist: suggestions and remarks"
 msgstr ""
 
-#: ui\terminal.slint:473 ui\terminal.slint:608
+#: ui\terminal.slint:476 ui\terminal.slint:611
 msgctxt "TerminalPage"
 msgid "This computer's files"
 msgstr ""
 
-#: ui\terminal.slint:473
+#: ui\terminal.slint:476
 msgctxt "TerminalPage"
 msgid "Files on this host"
 msgstr ""
 
-#: ui\terminal.slint:495
+#: ui\terminal.slint:498
 msgctxt "TerminalPage"
 msgid "Divider between panes side by side"
 msgstr ""
 
-#: ui\terminal.slint:496
+#: ui\terminal.slint:499
 msgctxt "TerminalPage"
 msgid "Divider between panes one above the other"
 msgstr ""
 
-#: ui\terminal.slint:547
+#: ui\terminal.slint:550
 msgctxt "TerminalPage"
 msgid "Let go to show it beside these"
 msgstr ""
 
-#: ui\terminal.slint:551
+#: ui\terminal.slint:554
 msgctxt "TerminalPage"
 msgid "No terminal is open"
 msgstr ""
 
-#: ui\terminal.slint:552
+#: ui\terminal.slint:555
 msgctxt "TerminalPage"
 msgid "Connect to a host, or open a shell on this computer."
 msgstr ""
 
-#: ui\terminal.slint:553
+#: ui\terminal.slint:556
 msgctxt "TerminalPage"
 msgid "Hosts"
 msgstr ""
 
-#: ui\terminal.slint:554
+#: ui\terminal.slint:557
 msgctxt "TerminalPage"
 msgid "Local terminal"
 msgstr ""
 
-#: ui\terminal.slint:599
+#: ui\terminal.slint:602
 msgctxt "TerminalPage"
 msgid "Connecting…"
 msgstr ""
 
-#: ui\terminal.slint:600
+#: ui\terminal.slint:603
 msgctxt "TerminalPage"
 msgid "Not connected"
 msgstr ""
 
-#: ui\terminal.slint:601
+#: ui\terminal.slint:604
 msgctxt "TerminalPage"
 msgid "No files to show"
 msgstr ""
 
-#: ui\terminal.slint:603
+#: ui\terminal.slint:606
 msgctxt "TerminalPage"
 msgid "The server's files appear here once the terminal is connected."
 msgstr ""
 
-#: ui\terminal.slint:604
+#: ui\terminal.slint:607
 msgctxt "TerminalPage"
 msgid "The terminal's connection ended, and its files with it."
 msgstr ""
 
-#: ui\terminal.slint:605
+#: ui\terminal.slint:608
 msgctxt "TerminalPage"
 msgid "Connect over SSH and the server's files appear here."
 msgstr ""
 
-#: ui\terminal.slint:606
+#: ui\terminal.slint:609
 msgctxt "TerminalPage"
 msgid "Connect again"
 msgstr ""
 
-#: ui\terminal.slint:607
+#: ui\terminal.slint:610
 msgctxt "TerminalPage"
 msgid "Choose a host"
 msgstr ""
 
-#: ui\terminal.slint:629
+#: ui\terminal.slint:632
 msgctxt "TerminalPage"
 msgid "Follow terminal folder"
 msgstr ""
 
-#: ui\terminal.slint:654
+#: ui\terminal.slint:657
 msgctxt "TerminalPage"
 msgid "Drop to type its name"
 msgstr ""
 
-#: ui\terminal.slint:654
+#: ui\terminal.slint:657
 msgctxt "TerminalPage"
 msgid "Drop to copy here"
 msgstr ""
