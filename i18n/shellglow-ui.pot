@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Shellglow VERSION\n"
-"POT-Creation-Date: 2026-12-23 08:04+0000\n"
+"POT-Creation-Date: 2026-12-23 09:50+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -6287,363 +6287,363 @@ msgctxt "Overlays"
 msgid "Done"
 msgstr ""
 
-#: ui\app.slint:766
+#: ui\app.slint:777
 msgctxt "Overlays"
 msgid "Dismiss"
 msgstr ""
 
-#: ui\app.slint:793
+#: ui\app.slint:806
 msgctxt "Overlays"
 msgid "Terminal"
 msgstr ""
 
-#: ui\app.slint:794
+#: ui\app.slint:807
 msgctxt "Overlays"
 msgid "Own tab"
 msgstr ""
 
-#: ui\app.slint:794
+#: ui\app.slint:807
 msgctxt "Overlays"
 msgid "Own window"
 msgstr ""
 
-#: ui\app.slint:794
+#: ui\app.slint:807
 msgctxt "Overlays"
 msgid "Change places"
 msgstr ""
 
-#: ui\app.slint:794
+#: ui\app.slint:807
 msgctxt "Overlays"
 msgid "Drag to the tabs, or out of the window"
 msgstr ""
 
-#: ui\app.slint:804
+#: ui\app.slint:817
 msgctxt "UpdatePill"
 msgid "Downloading… {}%"
 msgstr ""
 
-#: ui\app.slint:805
+#: ui\app.slint:818
 msgctxt "UpdatePill"
 msgid "Updating… {}%"
 msgstr ""
 
-#: ui\app.slint:806
+#: ui\app.slint:819
 msgctxt "UpdatePill"
 msgid "Installing…"
 msgstr ""
 
-#: ui\app.slint:807
+#: ui\app.slint:820
 msgctxt "UpdatePill"
 msgid "Ready to update"
 msgstr ""
 
-#: ui\app.slint:808
+#: ui\app.slint:821
 msgctxt "UpdatePill"
 msgid "Update to {}"
 msgstr ""
 
-#: ui\app.slint:869
+#: ui\app.slint:882
 msgctxt "WindowButtons"
 msgid "Minimise"
 msgstr ""
 
-#: ui\app.slint:870
+#: ui\app.slint:883
 msgctxt "WindowButtons"
 msgid "Restore"
 msgstr ""
 
-#: ui\app.slint:870
+#: ui\app.slint:883
 msgctxt "WindowButtons"
 msgid "Maximise"
 msgstr ""
 
-#: ui\app.slint:871
+#: ui\app.slint:884
 msgctxt "WindowButtons"
 msgid "Close window"
 msgstr ""
 
-#: ui\app.slint:890
+#: ui\app.slint:903
 msgctxt "Minimised"
 msgid "Restore"
 msgstr ""
 
-#: ui\app.slint:935
+#: ui\app.slint:948
 msgctxt "Strip"
 msgid "New tab"
 msgstr ""
 
-#: ui\app.slint:1024
+#: ui\app.slint:1037
 msgctxt "TabWindow"
 msgid "Shellglow is locked"
 msgstr ""
 
-#: ui\app.slint:1027
+#: ui\app.slint:1040
 msgctxt "TabWindow"
 msgid "Show the main window"
 msgstr ""
 
-#: ui\app.slint:1037
+#: ui\app.slint:1050
 msgctxt "App"
 msgid "Shellglow for {}"
 msgstr ""
 
-#: ui\app.slint:1037
+#: ui\app.slint:1050
 msgctxt "App"
 msgid "Shellglow"
 msgstr ""
 
 #. What the lock screen explains under the field, also read out with it.
-#: ui\app.slint:1080
+#: ui\app.slint:1093
 msgctxt "App"
 msgid "Checking the vault…"
 msgstr ""
 
 #. What the lock screen explains under the field, also read out with it.
-#: ui\app.slint:1080
+#: ui\app.slint:1093
 msgctxt "App"
 msgid ""
 "The recovery code you were shown when the vault was made opens it here, with "
 "a new master password."
 msgstr ""
 
-#: ui\app.slint:1138
+#: ui\app.slint:1151
 msgctxt "App"
 msgid "Hosts"
 msgstr ""
 
-#: ui\app.slint:1139
+#: ui\app.slint:1152
 msgctxt "App"
 msgid "Terminals"
 msgstr ""
 
-#: ui\app.slint:1140
+#: ui\app.slint:1153
 msgctxt "App"
 msgid "Files"
 msgstr ""
 
-#: ui\app.slint:1141
+#: ui\app.slint:1154
 msgctxt "App"
 msgid "Forwarding"
 msgstr ""
 
-#: ui\app.slint:1142
+#: ui\app.slint:1155
 msgctxt "App"
 msgid "Snippets"
 msgstr ""
 
-#: ui\app.slint:1143
+#: ui\app.slint:1156
 msgctxt "App"
 msgid "Scripts"
 msgstr ""
 
-#: ui\app.slint:1144
+#: ui\app.slint:1157
 msgctxt "App"
 msgid "Keys"
 msgstr ""
 
-#: ui\app.slint:1145
+#: ui\app.slint:1158
 msgctxt "App"
 msgid "Logs"
 msgstr ""
 
-#: ui\app.slint:1146
+#: ui\app.slint:1159
 msgctxt "App"
 msgid "Tools"
 msgstr ""
 
-#: ui\app.slint:1147
+#: ui\app.slint:1160
 msgctxt "App"
 msgid "Local servers"
 msgstr ""
 
-#: ui\app.slint:1148
+#: ui\app.slint:1161
 msgctxt "App"
 msgid "Workspaces"
 msgstr ""
 
-#: ui\app.slint:1162
+#: ui\app.slint:1175
 msgctxt "App"
 msgid "Remove"
 msgstr ""
 
-#: ui\app.slint:1176
+#: ui\app.slint:1189
 msgctxt "App"
 msgid "AI access: on"
 msgstr ""
 
-#: ui\app.slint:1176
+#: ui\app.slint:1189
 msgctxt "App"
 msgid "AI access"
 msgstr ""
 
-#: ui\app.slint:1177
+#: ui\app.slint:1190
 msgctxt "App"
 msgid "Settings"
 msgstr ""
 
 #. Help on what is in view: here, or with F1 anywhere.
-#: ui\app.slint:1196
+#: ui\app.slint:1209
 msgctxt "App"
 msgid "Help ({})"
 msgstr ""
 
 #. Help on what is in view: here, or with F1 anywhere.
-#: ui\app.slint:1196
+#: ui\app.slint:1209
 msgctxt "App"
 msgid "Help"
 msgstr ""
 
-#: ui\app.slint:1205
+#: ui\app.slint:1218
 msgctxt "App"
 msgid "Command palette"
 msgstr ""
 
-#: ui\app.slint:1209
+#: ui\app.slint:1222
 msgctxt "App"
 msgid "Go to or run…"
 msgstr ""
 
-#: ui\app.slint:1276
+#: ui\app.slint:1289
 msgctxt "App"
 msgid "A host, a page, a snippet, or ssh user@host"
 msgstr ""
 
-#: ui\app.slint:1293
+#: ui\app.slint:1306
 msgctxt "App"
 msgid "Nothing found. Try another word, or ssh user@host to connect."
 msgstr ""
 
-#: ui\app.slint:1339
+#: ui\app.slint:1352
 msgctxt "App"
 msgid "Where are your hosts now?"
 msgstr ""
 
-#: ui\app.slint:1339
+#: ui\app.slint:1352
 msgctxt "App"
 msgid "What is in each column?"
 msgstr ""
 
-#: ui\app.slint:1339
+#: ui\app.slint:1352
 msgctxt "App"
 msgid "This is what was found"
 msgstr ""
 
-#: ui\app.slint:1353
+#: ui\app.slint:1366
 msgctxt "App"
 msgid "To refresh saved hosts, choose the same file again."
 msgstr ""
 
-#: ui\app.slint:1356
+#: ui\app.slint:1369
 msgctxt "App"
 msgid "Show changes"
 msgstr ""
 
-#: ui\app.slint:1356
+#: ui\app.slint:1369
 msgctxt "App"
 msgid "Effective OpenSSH settings"
 msgstr ""
 
-#: ui\app.slint:1388
+#: ui\app.slint:1401
 msgctxt "App"
 msgid "Only the address is needed. Leave out what you don't want to bring in."
 msgstr ""
 
-#: ui\app.slint:1389
+#: ui\app.slint:1402
 msgctxt "App"
 msgid "The first row names the columns"
 msgstr ""
 
-#: ui\app.slint:1406
+#: ui\app.slint:1419
 msgctxt "App"
 msgid "Passwords are never imported."
 msgstr ""
 
-#: ui\app.slint:1410 ui\app.slint:1939
+#: ui\app.slint:1423 ui\app.slint:1952
 msgctxt "App"
 msgid "Back"
 msgstr ""
 
-#: ui\app.slint:1412 ui\app.slint:1475 ui\app.slint:1561 ui\app.slint:1787
-#: ui\app.slint:1412 ui\app.slint:1475 ui\app.slint:1561 ui\app.slint:1787
+#: ui\app.slint:1425 ui\app.slint:1488 ui\app.slint:1574 ui\app.slint:1800
+#: ui\app.slint:1425 ui\app.slint:1488 ui\app.slint:1574 ui\app.slint:1800
 msgctxt "App"
 msgid "Cancel"
 msgstr ""
 
-#: ui\app.slint:1413
+#: ui\app.slint:1426
 msgctxt "App"
 msgid "Save an empty sheet"
 msgstr ""
 
 #. Beside the field itself, not its problem, however many lines that takes.
-#: ui\app.slint:1414 ui\app.slint:1451
+#: ui\app.slint:1427 ui\app.slint:1464
 msgctxt "App"
 msgid "Choose file"
 msgstr ""
 
-#: ui\app.slint:1415
+#: ui\app.slint:1428
 msgctxt "App"
 msgid "Read from this computer"
 msgstr ""
 
-#: ui\app.slint:1416
+#: ui\app.slint:1429
 msgctxt "App"
 msgid "Change columns"
 msgstr ""
 
-#: ui\app.slint:1417 ui\app.slint:1853 ui\app.slint:1904
+#: ui\app.slint:1430 ui\app.slint:1866 ui\app.slint:1917
 msgctxt "App"
 msgid "Continue"
 msgstr ""
 
-#: ui\app.slint:1425
+#: ui\app.slint:1438
 msgctxt "App"
 msgid "Connect Passbolt"
 msgstr ""
 
-#: ui\app.slint:1434
+#: ui\app.slint:1447
 msgctxt "App"
 msgid "Passbolt Cloud"
 msgstr ""
 
-#: ui\app.slint:1435 ui\app.slint:1510 ui\app.slint:1516
+#: ui\app.slint:1448 ui\app.slint:1523 ui\app.slint:1529
 msgctxt "App"
 msgid "Self-hosted"
 msgstr ""
 
-#: ui\app.slint:1438
+#: ui\app.slint:1451
 msgctxt "App"
 msgid "Your organisation sets this address."
 msgstr ""
 
-#: ui\app.slint:1440
+#: ui\app.slint:1453
 msgctxt "App"
 msgid ""
 "Your organisation's Passbolt address is the one you open in your browser."
 msgstr ""
 
-#: ui\app.slint:1441
+#: ui\app.slint:1454
 msgctxt "App"
 msgid "The address of your own Passbolt server."
 msgstr ""
 
 #. The first thing to type takes the keyboard: the key, if the address is set.
-#: ui\app.slint:1446 ui\app.slint:1527 ui\app.slint:1666
+#: ui\app.slint:1459 ui\app.slint:1540 ui\app.slint:1679
 msgctxt "App"
 msgid "Address"
 msgstr ""
 
-#: ui\app.slint:1449
+#: ui\app.slint:1462
 msgctxt "App"
 msgid ""
 "Private key: passbolt-recovery-kit.asc or passbolt_private.asc (either works)"
 msgstr ""
 
-#: ui\app.slint:1454
+#: ui\app.slint:1467
 msgctxt "App"
 msgid "Passphrase of that key"
 msgstr ""
 
-#: ui\app.slint:1465
+#: ui\app.slint:1478
 msgctxt "App"
 msgid ""
 "Shellglow keeps the key and its passphrase in its encrypted vault and signs "
@@ -6652,67 +6652,67 @@ msgid ""
 "aren't supported yet."
 msgstr ""
 
-#: ui\app.slint:1479 ui\app.slint:1565
+#: ui\app.slint:1492 ui\app.slint:1578
 msgctxt "App"
 msgid "Connecting…"
 msgstr ""
 
-#: ui\app.slint:1479 ui\app.slint:1565 ui\app.slint:1696
+#: ui\app.slint:1492 ui\app.slint:1578 ui\app.slint:1709
 msgctxt "App"
 msgid "Connect"
 msgstr ""
 
-#: ui\app.slint:1480 ui\app.slint:1566
+#: ui\app.slint:1493 ui\app.slint:1579
 msgctxt "App"
 msgid "Press again to stop."
 msgstr ""
 
-#: ui\app.slint:1493
+#: ui\app.slint:1506
 msgctxt "App"
 msgid "Connect Bitwarden"
 msgstr ""
 
-#: ui\app.slint:1508 ui\app.slint:1514
+#: ui\app.slint:1521 ui\app.slint:1527
 msgctxt "App"
 msgid "Bitwarden cloud (US)"
 msgstr ""
 
-#: ui\app.slint:1509 ui\app.slint:1515
+#: ui\app.slint:1522 ui\app.slint:1528
 msgctxt "App"
 msgid "Bitwarden cloud (EU)"
 msgstr ""
 
-#: ui\app.slint:1520
+#: ui\app.slint:1533
 msgctxt "App"
 msgid "The address of your own Bitwarden server."
 msgstr ""
 
-#: ui\app.slint:1521
+#: ui\app.slint:1534
 msgctxt "App"
 msgid "Your account at vault.bitwarden.eu."
 msgstr ""
 
-#: ui\app.slint:1521
+#: ui\app.slint:1534
 msgctxt "App"
 msgid "Your account at vault.bitwarden.com."
 msgstr ""
 
-#: ui\app.slint:1528
+#: ui\app.slint:1541
 msgctxt "App"
 msgid "API key: client_id"
 msgstr ""
 
-#: ui\app.slint:1529
+#: ui\app.slint:1542
 msgctxt "App"
 msgid "API key: client_secret"
 msgstr ""
 
-#: ui\app.slint:1531 ui\app.slint:1895
+#: ui\app.slint:1544 ui\app.slint:1908
 msgctxt "App"
 msgid "Master password"
 msgstr ""
 
-#: ui\app.slint:1543
+#: ui\app.slint:1556
 msgctxt "App"
 msgid ""
 "Your personal API key is in the web vault, under Account settings > Security "
@@ -6722,310 +6722,310 @@ msgid ""
 "only."
 msgstr ""
 
-#: ui\app.slint:1549
+#: ui\app.slint:1562
 msgctxt "App"
 msgid ""
 "If you also use bw yourself: connecting signs it out of any other account "
 "and points it at this server."
 msgstr ""
 
-#: ui\app.slint:1556 ui\app.slint:1559
+#: ui\app.slint:1569 ui\app.slint:1572
 msgctxt "App"
 msgid "Get the program"
 msgstr ""
 
-#: ui\app.slint:1581
+#: ui\app.slint:1594
 msgctxt "App"
 msgid "Install Proton Pass's program"
 msgstr ""
 
-#: ui\app.slint:1586
+#: ui\app.slint:1599
 msgctxt "App"
 msgid ""
 "Shellglow reads Proton Pass through Proton's own command-line program, pass-"
 "cli, which isn't installed on this computer, or isn't where Shellglow looks."
 msgstr ""
 
-#: ui\app.slint:1587
+#: ui\app.slint:1600
 msgctxt "App"
 msgid ""
 "Proton's installation page has the steps. This is its command for this "
 "computer:"
 msgstr ""
 
-#: ui\app.slint:1595
+#: ui\app.slint:1608
 msgctxt "App"
 msgid "Command"
 msgstr ""
 
-#: ui\app.slint:1606
+#: ui\app.slint:1619
 msgctxt "App"
 msgid ""
 "Install it for me runs that command in a new terminal tab. Shellglow checks "
 "again when it ends."
 msgstr ""
 
-#: ui\app.slint:1611
+#: ui\app.slint:1624
 msgctxt "App"
 msgid "Installation page"
 msgstr ""
 
-#: ui\app.slint:1612
+#: ui\app.slint:1625
 msgctxt "App"
 msgid "Copy the command"
 msgstr ""
 
-#: ui\app.slint:1618
+#: ui\app.slint:1631
 msgctxt "App"
 msgid "Close"
 msgstr ""
 
-#: ui\app.slint:1619
+#: ui\app.slint:1632
 msgctxt "App"
 msgid "Check again"
 msgstr ""
 
-#: ui\app.slint:1620
+#: ui\app.slint:1633
 msgctxt "App"
 msgid "Install it for me"
 msgstr ""
 
-#: ui\app.slint:1627
+#: ui\app.slint:1640
 msgctxt "App"
 msgid "DHCP reservations"
 msgstr ""
 
-#: ui\app.slint:1637
+#: ui\app.slint:1650
 msgctxt "App"
 msgid "These devices always get the same address."
 msgstr ""
 
-#: ui\app.slint:1645
+#: ui\app.slint:1658
 msgctxt "App"
 msgid "Could not read saved reservations."
 msgstr ""
 
-#: ui\app.slint:1646
+#: ui\app.slint:1659
 msgctxt "App"
 msgid "None yet."
 msgstr ""
 
-#: ui\app.slint:1658
+#: ui\app.slint:1671
 msgctxt "App"
 msgid "Remove {}"
 msgstr ""
 
-#: ui\app.slint:1665
+#: ui\app.slint:1678
 msgctxt "App"
 msgid "Hardware (MAC) address"
 msgstr ""
 
-#: ui\app.slint:1667
+#: ui\app.slint:1680
 msgctxt "App"
 msgid "Add"
 msgstr ""
 
-#: ui\app.slint:1669 ui\app.slint:1729
+#: ui\app.slint:1682 ui\app.slint:1742
 msgctxt "App"
 msgid "Done"
 msgstr ""
 
-#: ui\app.slint:1675
+#: ui\app.slint:1688
 msgctxt "App"
 msgid "Add an AI program"
 msgstr ""
 
-#: ui\app.slint:1680
+#: ui\app.slint:1693
 msgctxt "App"
 msgid "Each program gets a key of its own, so it can have rules of its own."
 msgstr ""
 
-#: ui\app.slint:1683
+#: ui\app.slint:1696
 msgctxt "App"
 msgid "No other AI program was found on this computer."
 msgstr ""
 
-#: ui\app.slint:1684
+#: ui\app.slint:1697
 msgctxt "App"
 msgid ""
 "Your organisation allows only some AI programs, so others aren't offered."
 msgstr ""
 
-#: ui\app.slint:1689
+#: ui\app.slint:1702
 msgctxt "App"
 msgid "Found on this computer"
 msgstr ""
 
-#: ui\app.slint:1703
+#: ui\app.slint:1716
 msgctxt "App"
 msgid "Assistants on the web"
 msgstr ""
 
-#: ui\app.slint:1704
+#: ui\app.slint:1717
 msgctxt "App"
 msgid ""
 "Only for assistants used in a web browser, through a tunnel you open. "
 "Programs on this computer connect above, without it."
 msgstr ""
 
-#: ui\app.slint:1710
+#: ui\app.slint:1723
 msgctxt "App"
 msgid "Turn on"
 msgstr ""
 
-#: ui\app.slint:1717
+#: ui\app.slint:1730
 msgctxt "App"
 msgid "Another program"
 msgstr ""
 
-#: ui\app.slint:1718
+#: ui\app.slint:1731
 msgctxt "App"
 msgid "For a program not listed: copy the command it should run"
 msgstr ""
 
-#: ui\app.slint:1724
+#: ui\app.slint:1737
 msgctxt "App"
 msgid "Copy command"
 msgstr ""
 
-#: ui\app.slint:1736
+#: ui\app.slint:1749
 msgctxt "App"
 msgid "Choose a folder"
 msgstr ""
 
-#: ui\app.slint:1736
+#: ui\app.slint:1749
 msgctxt "App"
 msgid "Choose a file"
 msgstr ""
 
-#: ui\app.slint:1751
+#: ui\app.slint:1764
 msgctxt "App"
 msgid "Keys for {}"
 msgstr ""
 
-#: ui\app.slint:1773 ui\app.slint:1779
+#: ui\app.slint:1786 ui\app.slint:1792
 msgctxt "App"
 msgid "Waiting for keys…"
 msgstr ""
 
-#: ui\app.slint:1788
+#: ui\app.slint:1801
 msgctxt "App"
 msgid "Try again"
 msgstr ""
 
-#: ui\app.slint:1790
+#: ui\app.slint:1803
 msgctxt "App"
 msgid "Replace"
 msgstr ""
 
-#: ui\app.slint:1790
+#: ui\app.slint:1803
 msgctxt "App"
 msgid "Save"
 msgstr ""
 
-#: ui\app.slint:1815
+#: ui\app.slint:1828
 msgctxt "App"
 msgid "A password manager keeps a login for this host."
 msgstr ""
 
-#: ui\app.slint:1815
+#: ui\app.slint:1828
 msgctxt "App"
 msgid "Your password managers keep logins for this host."
 msgstr ""
 
-#: ui\app.slint:1817
+#: ui\app.slint:1830
 msgctxt "App"
 msgid "Link this host to the login I pick"
 msgstr ""
 
-#: ui\app.slint:1817
+#: ui\app.slint:1830
 msgctxt "App"
 msgid ""
 "Next time it signs in with it by itself. Only where the password is kept is "
 "saved, never the password."
 msgstr ""
 
-#: ui\app.slint:1818
+#: ui\app.slint:1831
 msgctxt "App"
 msgid "Or type them:"
 msgstr ""
 
-#: ui\app.slint:1836
+#: ui\app.slint:1849
 msgctxt "App"
 msgid "Leave empty to sign in with a key"
 msgstr ""
 
-#: ui\app.slint:1846
+#: ui\app.slint:1859
 msgctxt "App"
 msgid "Remember this sign-in"
 msgstr ""
 
-#: ui\app.slint:1846
+#: ui\app.slint:1859
 msgctxt "App"
 msgid "The password is kept in Shellglow's encrypted vault."
 msgstr ""
 
-#: ui\app.slint:1852
+#: ui\app.slint:1865
 msgctxt "App"
 msgid "Only this time"
 msgstr ""
 
-#: ui\app.slint:1853
+#: ui\app.slint:1866
 msgctxt "App"
 msgid "Trust"
 msgstr ""
 
-#: ui\app.slint:1879
+#: ui\app.slint:1892
 msgctxt "App"
 msgid "Shellglow is locked"
 msgstr ""
 
-#: ui\app.slint:1895
+#: ui\app.slint:1908
 msgctxt "App"
 msgid "PIN"
 msgstr ""
 
-#: ui\app.slint:1895
+#: ui\app.slint:1908
 msgctxt "App"
 msgid "Recovery code"
 msgstr ""
 
-#: ui\app.slint:1895
+#: ui\app.slint:1908
 msgctxt "App"
 msgid "New master password"
 msgstr ""
 
-#: ui\app.slint:1895
+#: ui\app.slint:1908
 msgctxt "App"
 msgid "New master password again"
 msgstr ""
 
-#: ui\app.slint:1904
+#: ui\app.slint:1917
 msgctxt "App"
 msgid "Unlock"
 msgstr ""
 
-#: ui\app.slint:1931
+#: ui\app.slint:1944
 msgctxt "App"
 msgid "Use the master password"
 msgstr ""
 
-#: ui\app.slint:1935
+#: ui\app.slint:1948
 msgctxt "App"
 msgid "Forgot it? Use the recovery code"
 msgstr ""
 
-#: ui\app.slint:1943
+#: ui\app.slint:1956
 msgctxt "App"
 msgid "Unlock with your account"
 msgstr ""
 
-#: ui\app.slint:1947
+#: ui\app.slint:1960
 msgctxt "App"
 msgid "Continue without saved passwords"
 msgstr ""
 
-#: ui\app.slint:1952
+#: ui\app.slint:1965
 msgctxt "App"
 msgid "Quit Shellglow"
 msgstr ""
@@ -16422,7 +16422,7 @@ msgctxt "Pane"
 msgid "Type here too"
 msgstr ""
 
-#: ui\terminal.slint:69 ui\terminal.slint:221
+#: ui\terminal.slint:69 ui\terminal.slint:223
 msgctxt "Pane"
 msgid "Close"
 msgstr ""
@@ -16432,224 +16432,224 @@ msgctxt "Pane"
 msgid "Terminal {}"
 msgstr ""
 
-#: ui\terminal.slint:201
+#: ui\terminal.slint:203
 msgctxt "Pane"
 msgid "Older lines were let go to save memory"
 msgstr ""
 
-#: ui\terminal.slint:220
+#: ui\terminal.slint:222
 msgctxt "Pane"
 msgid "Connect again"
 msgstr ""
 
-#: ui\terminal.slint:261 ui\terminal.slint:338
+#: ui\terminal.slint:263 ui\terminal.slint:340
 msgctxt "Pane"
 msgid "Stop"
 msgstr ""
 
-#: ui\terminal.slint:346
+#: ui\terminal.slint:348
 msgctxt "Pane"
 msgid "AI program controls"
 msgstr ""
 
-#: ui\terminal.slint:357
+#: ui\terminal.slint:359
 msgctxt "Pane"
 msgid ""
 "A view, not a shell: it shows what the program runs. Nothing can be typed "
 "here."
 msgstr ""
 
-#: ui\terminal.slint:408
+#: ui\terminal.slint:410
 msgctxt "TerminalPage"
 msgid "Split right"
 msgstr ""
 
-#: ui\terminal.slint:409
+#: ui\terminal.slint:411
 msgctxt "TerminalPage"
 msgid "Split down"
 msgstr ""
 
-#: ui\terminal.slint:410
+#: ui\terminal.slint:412
 msgctxt "TerminalPage"
 msgid "Four panes"
 msgstr ""
 
-#: ui\terminal.slint:411
+#: ui\terminal.slint:413
 msgctxt "TerminalPage"
 msgid "Focus on one pane"
 msgstr ""
 
-#: ui\terminal.slint:412
+#: ui\terminal.slint:414
 msgctxt "TerminalPage"
 msgid "Type into all panes"
 msgstr ""
 
-#: ui\terminal.slint:414
+#: ui\terminal.slint:416
 msgctxt "TerminalPage"
 msgid "Record output"
 msgstr ""
 
-#: ui\terminal.slint:415
+#: ui\terminal.slint:417
 msgctxt "TerminalPage"
 msgid "Record a macro"
 msgstr ""
 
-#: ui\terminal.slint:416
+#: ui\terminal.slint:418
 msgctxt "TerminalPage"
 msgid "Find"
 msgstr ""
 
-#: ui\terminal.slint:420
+#: ui\terminal.slint:422
 msgctxt "TerminalPage"
 msgid "Back to now"
 msgstr ""
 
-#: ui\terminal.slint:434
+#: ui\terminal.slint:436
 msgctxt "TerminalPage"
 msgid "Find in this terminal"
 msgstr ""
 
-#: ui\terminal.slint:442
+#: ui\terminal.slint:444
 msgctxt "TerminalPage"
 msgid "Earlier"
 msgstr ""
 
-#: ui\terminal.slint:443
+#: ui\terminal.slint:445
 msgctxt "TerminalPage"
 msgid "Later"
 msgstr ""
 
-#: ui\terminal.slint:444
+#: ui\terminal.slint:446
 msgctxt "TerminalPage"
 msgid "Close"
 msgstr ""
 
-#: ui\terminal.slint:447
+#: ui\terminal.slint:449
 msgctxt "TerminalPage"
 msgid "Save workspace"
 msgstr ""
 
-#: ui\terminal.slint:458
+#: ui\terminal.slint:460
 msgctxt "TerminalPage"
 msgid "AI Assist"
 msgstr ""
 
-#: ui\terminal.slint:459
+#: ui\terminal.slint:461
 msgctxt "TerminalPage"
 msgid "On"
 msgstr ""
 
-#: ui\terminal.slint:459
+#: ui\terminal.slint:461
 msgctxt "TerminalPage"
 msgid "Off"
 msgstr ""
 
-#: ui\terminal.slint:460
+#: ui\terminal.slint:462
 msgctxt "TerminalPage"
 msgid "AI Assist is on: suggestions and remarks"
 msgstr ""
 
-#: ui\terminal.slint:460
+#: ui\terminal.slint:462
 msgctxt "TerminalPage"
 msgid "AI Assist: suggestions and remarks"
 msgstr ""
 
-#: ui\terminal.slint:463 ui\terminal.slint:598
+#: ui\terminal.slint:465 ui\terminal.slint:600
 msgctxt "TerminalPage"
 msgid "This computer's files"
 msgstr ""
 
-#: ui\terminal.slint:463
+#: ui\terminal.slint:465
 msgctxt "TerminalPage"
 msgid "Files on this host"
 msgstr ""
 
-#: ui\terminal.slint:485
+#: ui\terminal.slint:487
 msgctxt "TerminalPage"
 msgid "Divider between panes side by side"
 msgstr ""
 
-#: ui\terminal.slint:486
+#: ui\terminal.slint:488
 msgctxt "TerminalPage"
 msgid "Divider between panes one above the other"
 msgstr ""
 
-#: ui\terminal.slint:537
+#: ui\terminal.slint:539
 msgctxt "TerminalPage"
 msgid "Let go to show it beside these"
 msgstr ""
 
-#: ui\terminal.slint:541
+#: ui\terminal.slint:543
 msgctxt "TerminalPage"
 msgid "No terminal is open"
 msgstr ""
 
-#: ui\terminal.slint:542
+#: ui\terminal.slint:544
 msgctxt "TerminalPage"
 msgid "Connect to a host, or open a shell on this computer."
 msgstr ""
 
-#: ui\terminal.slint:543
+#: ui\terminal.slint:545
 msgctxt "TerminalPage"
 msgid "Hosts"
 msgstr ""
 
-#: ui\terminal.slint:544
+#: ui\terminal.slint:546
 msgctxt "TerminalPage"
 msgid "Local terminal"
 msgstr ""
 
-#: ui\terminal.slint:589
+#: ui\terminal.slint:591
 msgctxt "TerminalPage"
 msgid "Connecting…"
 msgstr ""
 
-#: ui\terminal.slint:590
+#: ui\terminal.slint:592
 msgctxt "TerminalPage"
 msgid "Not connected"
 msgstr ""
 
-#: ui\terminal.slint:591
+#: ui\terminal.slint:593
 msgctxt "TerminalPage"
 msgid "No files to show"
 msgstr ""
 
-#: ui\terminal.slint:593
+#: ui\terminal.slint:595
 msgctxt "TerminalPage"
 msgid "The server's files appear here once the terminal is connected."
 msgstr ""
 
-#: ui\terminal.slint:594
+#: ui\terminal.slint:596
 msgctxt "TerminalPage"
 msgid "The terminal's connection ended, and its files with it."
 msgstr ""
 
-#: ui\terminal.slint:595
+#: ui\terminal.slint:597
 msgctxt "TerminalPage"
 msgid "Connect over SSH and the server's files appear here."
 msgstr ""
 
-#: ui\terminal.slint:596
+#: ui\terminal.slint:598
 msgctxt "TerminalPage"
 msgid "Connect again"
 msgstr ""
 
-#: ui\terminal.slint:597
+#: ui\terminal.slint:599
 msgctxt "TerminalPage"
 msgid "Choose a host"
 msgstr ""
 
-#: ui\terminal.slint:619
+#: ui\terminal.slint:621
 msgctxt "TerminalPage"
 msgid "Follow terminal folder"
 msgstr ""
 
-#: ui\terminal.slint:644
+#: ui\terminal.slint:646
 msgctxt "TerminalPage"
 msgid "Drop to type its name"
 msgstr ""
 
-#: ui\terminal.slint:644
+#: ui\terminal.slint:646
 msgctxt "TerminalPage"
 msgid "Drop to copy here"
 msgstr ""

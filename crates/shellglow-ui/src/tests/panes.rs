@@ -237,3 +237,35 @@ fn escape_on_a_divider_gives_the_keyboard_to_the_terminal_in_front() {
     passes(200);
     assert_eq!(ui.state.borrow().typing_in, ui.active());
 }
+
+#[test]
+fn the_keyboard_is_given_back_to_no_other_pane() {
+    let w = three();
+    let ui = &w.ui;
+    let passes = |ms| i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(ms));
+    for (id, _) in places(ui) {
+        ui.pick_pane(&id);
+        passes(0);
+        assert_eq!(labelled(ui, SIDE_BY_SIDE).len(), 1);
+        passes(200);
+        ui.api().set_back_to_pane(ui.api().get_back_to_pane() + 1);
+        passes(0);
+        assert_eq!(ui.state.borrow().typing_in, Some(id));
+    }
+}
+
+#[test]
+fn find_opened_right_after_escape_on_a_divider_keeps_the_keyboard() {
+    let w = laid_out();
+    let ui = &w.ui;
+    let passes = |ms| i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(ms));
+    tab_to_the_divider(ui);
+    tap(ui, Key::Escape);
+    passes(0);
+    assert_eq!(ui.state.borrow().typing_in, ui.active());
+    ui.api().set_find_open(true);
+    passes(0);
+    assert!(!labelled(ui, "Find in this terminal").is_empty());
+    passes(200);
+    assert_eq!(ui.state.borrow().typing_in, None);
+}

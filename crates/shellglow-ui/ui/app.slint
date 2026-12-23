@@ -257,13 +257,13 @@ component Tab inherits Rectangle {
 component Gone inherits TouchArea {
     width: 0px;
     height: 0px;
-    out property <bool> waits: self.height > 0px;
-    Timer { interval: 500ms; running: root.waits; triggered => { root.height = 0px; } }
-    public function from(x: length, y: length, width: length, height: length) {
-        self.x = x;
-        self.y = y;
+    wait := Timer { interval: 500ms; running: root.height > 0px; triggered => { root.height = 0px; } }
+    public function from(at: Point, width: length, height: length) {
+        self.x = at.x;
+        self.y = at.y;
         self.width = width;
         self.height = height;
+        wait.restart();
     }
 }
 
@@ -312,7 +312,7 @@ component Overlays inherits Rectangle {
                     accessible-role: button;
                     accessible-label: m.title;
                     accessible-action-default => { Api.menu-open = false; Api.menu-pick(m.id); }
-                    mt := TouchArea { clicked => { menu-gone.from(card.x, card.y, card.width, card.height); Api.menu-open = false; Api.menu-pick(m.id); } }
+                    mt := TouchArea { clicked => { menu-gone.from(card.absolute-position, card.width, card.height); Api.menu-open = false; Api.menu-pick(m.id); } }
                     Icon { x: 9px; source: Icons.named(m.icon); tone: m.on ? Theme.bad : Theme.soft; size: 14px * Theme.scale; }
                     Label { x: 14px + 20px * Theme.scale; width: parent.width - self.x - (m.detail == "" ? 10px : 100px * Theme.scale); text: m.title; color: m.on ? Theme.bad : Theme.text; }
                     Label { x: parent.width - 90px * Theme.scale; width: 82px * Theme.scale; text: m.detail; color: Theme.faint; font-size: Theme.t-small; horizontal-alignment: right; }
@@ -727,16 +727,16 @@ component Overlays inherits Rectangle {
         }
     }
 
-    // Under the toasts: another one that moved there can be closed right after the first, but not do what it offers.
+    // Under the toasts: another one that moved there can be closed right after the first.
     toast-gone := Gone { }
     // Toasts: completion, warning, error. Each can be dismissed.
-    toasts := VerticalLayout {
+    VerticalLayout {
         x: root.width - self.width - 20px;
         y: root.height - self.preferred-height - 20px;
         width: min(360px * Theme.scale, root.width - 40px);
         height: self.preferred-height;
         spacing: Theme.s2;
-        for t in Api.toasts : Rectangle {
+        for t in Api.toasts : toast := Rectangle {
             height: max(44px * Theme.scale, tx.preferred-height + 20px);
             border-radius: Theme.r2;
             background: Theme.raised;
@@ -762,11 +762,24 @@ component Overlays inherits Rectangle {
                     }
                 }
                 tx := Label { text: t.text; wrap: word-wrap; horizontal-stretch: 1; }
-                if t.action != "" : VerticalLayout { alignment: center; Button { quiet: true; text: t.action; clicked => { if (!toast-gone.waits) { toast-gone.from(toasts.x, toasts.y, toasts.width, toasts.height); Api.toast-action(t.id); } } } }
-                VerticalLayout { alignment: center; IconButton { icon: Icons.close; tip: @tr("Dismiss"); clicked => { toast-gone.from(toasts.x, toasts.y, toasts.width, toasts.height); Api.toast-close(t.id); } } }
+                if t.action != "" : VerticalLayout {
+                    alignment: center;
+                    Button {
+                        quiet: true;
+                        text: t.action;
+                        clicked => {
+                            toast-gone.from(toast.absolute-position, toast.width, toast.height);
+                            toast-used.from(self.absolute-position, self.width, self.height);
+                            Api.toast-action(t.id);
+                        }
+                    }
+                }
+                VerticalLayout { alignment: center; IconButton { icon: Icons.close; tip: @tr("Dismiss"); clicked => { toast-gone.from(toast.absolute-position, toast.width, toast.height); Api.toast-close(t.id); } } }
             }
         }
     }
+    // Over them: another one that moved there may offer something too.
+    toast-used := Gone { }
 
     TipLayer { width: 100%; height: 100%; }
 

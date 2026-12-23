@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Change Directory Here: a folder beside a terminal, typed into that terminal and no other.
 
-use super::{World, click_again_at, click_at, labelled, world};
+use super::{World, click_again_at, click_at, controls, labelled, press, world};
 use crate::showcase::Shown;
 use i_slint_backend_testing::ElementHandle;
 use shellglow_core::assist::screen::QUIET;
@@ -248,6 +248,8 @@ fn an_offer_ends_with_its_message_and_does_nothing_while_the_window_is_locked() 
         assert_eq!(w.ui.state.borrow().cd_offers.len(), 1);
         message(&w).0
     };
+    w.ui.close_toast(offer());
+    assert!(w.ui.state.borrow().cd_offers.is_empty());
     offer();
     // Newer messages push it out.
     for _ in 0..4 {
@@ -365,27 +367,56 @@ fn the_second_click_of_a_double_one_on_a_message_is_not_for_what_was_under_it() 
     let (switch, before) = (area(&w, "Follow terminal folder"), follows());
     for button in ["Type it", "Dismiss"] {
         w.ui.cd_done(w.ui.cd_to(which).unwrap(), waits(Wait::Unsure { looks: true }));
-        let (x, y) = middle(switch, area(&w, button));
+        let there = area(&w, button);
+        let (_, y) = middle(switch, there);
+        // The mouse may move a little between the two, off the button.
+        let (x, beside) = (there[0] + 1.0, there[0] - 2.0);
         click_at(&w.ui, x, y);
         assert!(w.ui.state.borrow().toasts.is_empty(), "{button}");
-        click_again_at(&w.ui, x, y);
+        click_again_at(&w.ui, beside, y);
         assert_eq!(follows(), before, "{button}");
         // The next one is.
-        click_at(&w.ui, x, y);
+        click_at(&w.ui, beside, y);
         assert_eq!(follows(), !before, "{button}");
-        click_at(&w.ui, x, y);
+        click_at(&w.ui, beside, y);
     }
     // Nor does it do what another message that moved there offers. But several are closed one right after the other.
-    for (button, left) in [("Dismiss", 0), ("Type it", 1)] {
+    let two = || {
         for _ in 0..2 {
             w.ui.cd_done(w.ui.cd_to(which).unwrap(), waits(Wait::Unsure { looks: true }));
         }
-        let lower = at(labelled(&w.ui, button).last().unwrap());
-        let (x, y) = middle(lower, lower);
+    };
+    let on = |button: &str| {
+        let [upper, lower] = controls(&w.ui, button).try_into().ok().unwrap();
+        (at(&upper), at(&lower))
+    };
+    let left = || w.ui.state.borrow().toasts.len();
+    for (button, stay) in [("Dismiss", 0), ("Type it", 1)] {
+        two();
+        let (x, y) = middle(switch, on(button).1);
         click_at(&w.ui, x, y);
         click_again_at(&w.ui, x, y);
-        assert_eq!(w.ui.state.borrow().toasts.len(), left, "{button}");
+        assert_eq!(left(), stay, "{button}");
     }
+    // A screen reader uses that one at once, and so does a click where the other wasn't.
+    press(&w.ui, "Type it");
+    assert_eq!(left(), 0);
+    two();
+    let (upper, lower) = on("Type it");
+    let ((x, y), (then_x, then_y)) = (middle(upper, upper), middle(lower, lower));
+    click_at(&w.ui, x, y);
+    click_again_at(&w.ui, then_x, then_y);
+    assert_eq!(left(), 0);
+    // It is the last click that counts, however many were closed.
+    two();
+    let (x, y) = middle(switch, on("Dismiss").1);
+    let passes = |ms| i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(ms));
+    click_at(&w.ui, x, y);
+    passes(300);
+    click_again_at(&w.ui, x, y);
+    passes(200);
+    click_again_at(&w.ui, x, y);
+    assert_eq!((left(), follows()), (0, before));
 }
 
 #[test]
@@ -418,6 +449,29 @@ fn the_keyboard_goes_back_to_the_terminal_when_it_is_asked_for_and_not_once_it_i
     assert_eq!((given_back(&w), w.ui.active()), (before, Some(db.id.clone())));
     w.ui.cd_send(to, How::Type);
     assert_eq!((given_back(&w), w.ui.active()), (before + 1, Some(web.id.clone())));
+}
+
+#[test]
+fn the_find_bar_gives_the_keyboard_back_once_it_is_closed() {
+    let w = world();
+    let (web, _end) = terminal(&w, "web");
+    let which = beside(&w, server(), "/srv");
+    choose(&w, which, &["data"]);
+    // Also when it was asked for while the bar was open.
+    for open in [false, true] {
+        w.ui.api().set_find_open(open);
+        assert_eq!(has_keyboard(&w, &web), !open);
+        w.ui.cd_send(w.ui.cd_to(which).unwrap(), How::Run);
+        assert!(has_keyboard(&w, &web));
+        w.ui.api().set_find_open(true);
+        assert_eq!(has_keyboard(&w, &web), open);
+        let field = area(&w, "Find in this terminal");
+        let (x, y) = middle(field, field);
+        click_at(&w.ui, x, y);
+        assert!(!has_keyboard(&w, &web));
+        w.ui.find_close();
+        assert!(has_keyboard(&w, &web), "{open}");
+    }
 }
 
 /// The first one closes the menu, and the second falls on the file that lay under it.
