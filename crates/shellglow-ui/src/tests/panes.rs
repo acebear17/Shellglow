@@ -4,6 +4,7 @@
 use super::{World, click_again_at, labelled, world};
 use crate::ui::Ui;
 use shellglow_core::shortcuts::{Chord, Key as Bound};
+use shellglow_core::workspace::Toward;
 use slint::platform::{Key, WindowEvent};
 use slint::{ComponentHandle, Model};
 
@@ -133,10 +134,35 @@ fn a_pane_that_is_picked_while_only_one_is_shown_takes_its_place() {
     // From elsewhere in the window, or with the keys.
     ui.show_pane(&ids[0]);
     assert_eq!((shown(), ui.active()), (ids[..1].to_vec(), Some(ids[0].clone())));
-    ui.move_focus(shellglow_core::workspace::Toward::Right);
+    ui.move_focus(Toward::Right);
     assert_eq!((shown(), ui.active()), (ids[1..2].to_vec(), Some(ids[1].clone())));
     ui.toggle_focus_mode();
     assert_eq!(shown(), ids);
+}
+
+#[test]
+fn the_keyboard_goes_to_the_next_pane_though_the_find_bar_is_open() {
+    let w = three();
+    let ui = &w.ui;
+    let passes = |ms| i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(ms));
+    for (alone, to) in [(false, Toward::Left), (true, Toward::Right)] {
+        if alone {
+            ui.toggle_focus_mode();
+        }
+        // Looking at the tree makes the panes, as drawing them would.
+        assert_eq!(labelled(ui, SIDE_BY_SIDE).is_empty(), alone);
+        passes(200);
+        ui.api().set_find_open(true);
+        assert!(!labelled(ui, "Find in this terminal").is_empty());
+        passes(200);
+        let left = ui.active();
+        ui.move_focus(to);
+        passes(0);
+        assert!(labelled(ui, "Find in this terminal").is_empty());
+        passes(200);
+        assert_ne!(ui.active(), left);
+        assert_eq!(ui.state.borrow().typing_in, ui.active());
+    }
 }
 
 #[test]

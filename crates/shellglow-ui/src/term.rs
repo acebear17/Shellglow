@@ -2215,6 +2215,8 @@ impl Ui {
             st.tabs.get(st.at(self.win.get())).and_then(|t| t.layout.neighbour(&t.active, to))
         };
         if let Some(n) = next {
+            // As when another tab is picked: the bar looks in the pane that is left, and would keep the keyboard.
+            self.find_close();
             self.pick_pane(&n);
         }
     }
