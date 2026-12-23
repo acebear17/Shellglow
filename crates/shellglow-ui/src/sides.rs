@@ -1295,7 +1295,7 @@ impl Ui {
         if self.is_locked() {
             return;
         }
-        // The person looks at the line and sends it. By now another terminal may be in front, and would get their Enter.
+        // The person looks at the line and sends it. By now another terminal may be in front, and get their Enter.
         if how == cd::How::Type {
             self.show_pane(&to.session);
         }
@@ -1334,7 +1334,10 @@ impl Ui {
                 Wait::Unsure { .. } => "cd-unsure",
             },
         };
-        let words = self.say(words, &file_name(&to.folder), &to.folder);
+        // Somebody else's text. What can't be typed is written out: so it is seen, and breaks no line.
+        let written = |c: char| if c.is_control() { c.escape_default().to_string() } else { c.into() };
+        let folder: String = to.folder.chars().map(written).collect();
+        let words = self.say(words, &file_name(&folder), &folder);
         match outcome {
             // For the person to look at and send.
             Outcome::Waits { why: Wait::Unsure { looks: true }, .. } => {

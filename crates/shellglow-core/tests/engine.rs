@@ -483,7 +483,13 @@ async fn goes_to(w: &World, s: &Live, files: Arc<dyn FileSystem>, folder: &str, 
     let goes_on = || shown() != before && !s.with(|t| t.cursor_text().contains('(')) && s.quiet_for() > QUIET;
     until_so(s, "the rest of the command is asked for", async || goes_on()).await;
     for how in [How::Run, How::Type] {
-        let r = change(&back, how).await.unwrap();
+        let mut r = Outcome::Done;
+        // Some shells color what was typed a little later.
+        until_so(s, "it rests", async || {
+            r = change(&back, how).await.unwrap();
+            !matches!(r, Outcome::Waits { why: Wait::Busy, .. })
+        })
+        .await;
         let left = matches!(r, Outcome::Waits { why: Wait::Typed | Wait::Unsure { looks: false }, .. });
         assert!(left, "{}: {r:?}", s.title());
     }
@@ -584,6 +590,57 @@ async fn the_shells_of_this_computer_change_folder_for_the_person() {
         }
     }
     assert!(n > 0, "this computer has a shell");
+}
+
+/// With vi's keys a line editor may wait for commands of its own, and nothing shows it: the shell stays where it is
+/// then, and nothing else happens.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_line_editor_that_waits_for_its_own_commands_makes_nothing_of_a_folder_s_name() {
+    use shellglow_core::assist::screen::QUIET;
+    use shellglow_core::session::{
+        cd::{How, Outcome},
+        local,
+    };
+    let w = world().await;
+    let root = w.root.to_string_lossy().replace('\\', "/");
+    std::fs::write(w.root.join(".inputrc"), "set editing-mode vi\n").unwrap();
+    std::fs::write(w.root.join(".zshrc"), "bindkey -v\n").unwrap();
+    let mut n = 0;
+    for marked in [true, false] {
+        w.core.settings.set("terminal.bracketed_paste", shellglow_policy::Value::Bool(marked)).unwrap();
+        for mut p in local::shells(&local::program_found) {
+            // Zsh always takes a paste that is marked for text.
+            if !(matches!(&*p.label, "Bash" | "Git Bash") || p.label == "Zsh" && !marked) {
+                continue;
+            }
+            n += 1;
+            let from = w.root.join(n.to_string());
+            let folder = "x; mkdir made; '";
+            std::fs::create_dir_all(from.join(folder)).unwrap();
+            p.folder = Some(format!("{root}/{n}"));
+            p.env.push(("HOME".into(), root.clone()));
+            let s = w.core.open_program(p, (160, 30)).unwrap();
+            until_so(&s, "it rests at a prompt", async || {
+                s.quiet_for() > QUIET && s.with(|t| t.cursor_text().ends_with(['$', '#', '%']))
+            })
+            .await;
+            // The Enter ends a search, which leaves the editor waiting for a command, not the line.
+            assert!(s.send(b"\x1b/nothing\r".to_vec()));
+            let to = format!("{root}/{n}/{folder}");
+            until_so(&s, "the line is typed", async || {
+                w.core.change_folder(&s.id, w.core.local_files(), &to, How::Run).await.unwrap()
+                    == Outcome::Done
+            })
+            .await;
+            // The next line, whichever the editor waits for now: its command before text is `i`. Zsh drops the key that
+            // comes right after an Escape.
+            assert!(s.send(b"\x1bximkdir after\r".to_vec()));
+            until_so(&s, "it is where it was", async || from.join("after").exists()).await;
+            assert!(!from.join("made").exists(), "{}", s.title());
+            w.core.close_session(&s.id);
+        }
+    }
+    assert!(n > 0 || cfg!(windows), "this computer has Bash");
 }
 
 /// Only a folder of the terminal's own files is typed there, as the person's settings have a paste.

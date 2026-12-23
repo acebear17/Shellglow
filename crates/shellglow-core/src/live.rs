@@ -446,8 +446,12 @@ impl Live {
     /// Adds what is typed to the macro being recorded, if one is, with the time it was typed at.
     fn record(&self, add: impl FnOnce(&mut macros::Recorder, u64)) {
         if let Some(r) = lock(&self.macro_recorder).as_mut() {
-            add(r, u64::try_from(self.started.elapsed().as_millis()).unwrap_or(0));
+            add(r, self.now_ms());
         }
+    }
+    /// How long ago this was opened, in milliseconds: what is typed and shown is timed by it.
+    fn now_ms(&self) -> u64 {
+        u64::try_from(self.started.elapsed().as_millis()).unwrap_or(u64::MAX)
     }
     pub fn uptime(&self) -> Duration {
         self.started.elapsed()
@@ -632,7 +636,7 @@ impl Live {
                 if self.setting_up() {
                     return Sent::SettingUp;
                 }
-                if self.type_now(bytes) { Sent::Yes } else { Sent::NotConnected }
+                if self.type_now(bytes).is_ok() { Sent::Yes } else { Sent::NotConnected }
             }
             _ => Sent::NotTheirs,
         }
@@ -654,7 +658,7 @@ impl Live {
             return false;
         }
         let _hands = lock(&self.hands);
-        self.type_now(bytes)
+        self.type_now(bytes).is_ok()
     }
     /// Send what a person types, unless an AI program holds the terminal: looked at and sent in one step, like
     /// [`send_as`](Self::send_as), so nothing of theirs arrives after the terminal was handed over, and a line
@@ -664,7 +668,7 @@ impl Live {
         if h.held.is_some() {
             return None;
         }
-        Some(self.type_now(bytes))
+        Some(self.type_now(bytes).is_ok())
     }
     /// Say to the window that what a person typed was kept back because a program holds the terminal, not more
     /// often than is useful.
@@ -683,29 +687,30 @@ impl Live {
     }
     /// Send what whoever may type here types, the hands being held, and follow whether that leaves something on the
     /// line. Only Enter and Ctrl-C end a line for sure: what other keys clear depends on the shell and on where the
-    /// cursor is. False when it can't be sent now: then nothing has changed.
-    fn type_now(&self, bytes: Vec<u8>) -> bool {
+    /// cursor is. If it can't be sent now, the connection being full, or closed as when there is none, nothing changed.
+    fn type_now(&self, bytes: Vec<u8>) -> Result<(), mpsc::error::TrySendError<()>> {
         let out = lock(&self.out);
-        let Some(room) = out.as_ref().and_then(|tx| tx.try_reserve().ok()) else { return false };
+        let room = out.as_ref().ok_or(mpsc::error::TrySendError::Closed(()))?.try_reserve()?;
         let ends_line = matches!(bytes.last(), Some(b'\r' | b'\n' | 0x03));
         self.unsent.store(!ends_line, Ordering::Relaxed);
         // Ctrl-D, Ctrl-L and Ctrl-Z leave it as it was. What Fish brings back on Ctrl-Z, the screen shows.
         if !matches!(*bytes, [0x04 | 0x0c | 0x1a]) {
             self.on_line.store(!ends_line, Ordering::Relaxed);
         }
-        // What Enter starts may take its time to show anything; other keys some shells don't answer at all. Before it is
-        // sent, as the answer may come at once.
+        // What Enter starts may take its time to show anything; other keys some shells don't answer at all. Before it
+        // is sent, as the answer may come at once.
         if bytes.iter().any(|b| matches!(b, b'\r' | b'\n')) {
             self.answered.store(false, Ordering::Relaxed);
         }
         room.send(ToRemote::Data(bytes));
-        true
+        Ok(())
     }
 
-    /// Type for the person what takes the shell to a folder ([`Core::change_folder`](crate::engine::Core::change_folder)),
-    /// if what the terminal shows at this moment allows it. `probe` is what the system said of the shell, asked at
-    /// `asked`: it counts only while nothing was shown since, nor an Enter sent that is still to be answered. `marks`:
-    /// pastes may be marked. All of it is looked at and sent in one step, so nothing comes in between.
+    /// Type for the person what takes the shell to a folder
+    /// ([`Core::change_folder`](crate::engine::Core::change_folder)), if what the terminal shows at this moment allows
+    /// it. `probe` is what the system said of the shell, asked at `asked`: it counts only while nothing was shown since,
+    /// nor an Enter sent that is still to be answered. `marks`: pastes may be marked. All of it is looked at, sent and
+    /// recorded in one step, so nothing comes in between.
     pub(crate) fn change_folder(
         &self,
         to: &cd::Destination,
@@ -715,7 +720,8 @@ impl Live {
         marks: bool,
     ) -> cd::Outcome {
         let refused = |why| Err(cd::Outcome::Refused(why));
-        // The screen first, then the hands, as everything else that needs both takes them.
+        // The recorder, the screen, the hands: in this order, as everything else that holds two of them.
+        let mut recorder = lock(&self.macro_recorder);
         let typed = self.with(|t| {
             let hands = lock(&self.hands);
             if self.read_only.load(Ordering::Relaxed) {
@@ -741,9 +747,11 @@ impl Live {
                 marks_pastes: t.bracketed_paste(),
             };
             let bytes = cd::to_type(to, how, &seen, marks)?;
-            if !self.type_now(bytes.clone()) {
-                return refused(cd::Refused::NotConnected);
-            }
+            self.type_now(bytes.clone()).map_err(|e| match e {
+                // It has yet to take what was sent before.
+                mpsc::error::TrySendError::Full(()) => cd::waits(to, probe.shell, cd::Wait::Busy),
+                mpsc::error::TrySendError::Closed(()) => cd::Outcome::Refused(cd::Refused::NotConnected),
+            })?;
             // As with any key, the line it is typed on comes into view.
             t.scroll_to_bottom();
             Ok(bytes)
@@ -752,13 +760,13 @@ impl Live {
             Ok(bytes) => bytes,
             Err(outcome) => return outcome,
         };
-        // After the screen is let go, as in `send_unless_secret`. The line was empty: what the macro has since the last
-        // Enter was cleared there, or never shown, as a password isn't.
-        self.record(|r, ms| {
+        // The line was empty: what the macro has since the last Enter was cleared there, or never shown, as a password
+        // isn't.
+        if let Some(r) = recorder.as_mut() {
             r.drop_unseen("");
             r.set_hidden(false);
-            r.push(&String::from_utf8_lossy(&bytes), ms);
-        });
+            r.push(&String::from_utf8_lossy(&bytes), self.now_ms());
+        }
         cd::Outcome::Done
     }
 
@@ -867,8 +875,7 @@ impl Live {
             t.feed(bytes);
             self.weigh(&t);
             // With the terminal held, so whoever looks at it knows when it last changed.
-            let ms = u64::try_from(self.started.elapsed().as_millis()).unwrap_or(u64::MAX);
-            self.last_output.store(ms, Ordering::Relaxed);
+            self.last_output.store(self.now_ms(), Ordering::Relaxed);
             self.answered.store(true, Ordering::Relaxed);
             crate::terminal::collapse(t.take_events())
         };
@@ -1576,10 +1583,10 @@ mod tests {
         assert_eq!(change(&l, How::Run, None).await, waits(Wait::Unsure { looks: true }));
         assert_eq!((arrived(&mut end).as_str(), l.with(|t| t.offset())), ("", 3));
         assert_eq!(change(&l, How::Run, Some(true)).await, Outcome::Done);
-        assert_eq!((arrived(&mut end).as_str(), l.with(|t| t.offset())), ("cd '/x y'\r", 0));
+        assert_eq!((arrived(&mut end).as_str(), l.with(|t| t.offset())), ("cd /'x y'\r", 0));
         // Nothing more until the shell has answered.
         assert_eq!(change(&l, How::Run, Some(true)).await, waits(Wait::Busy));
-        l.feed(b"cd '/x y'\r\nana@web:/x y$ ");
+        l.feed(b"cd /'x y'\r\nana@web:/x y$ ");
         // Typed for the person to look at, it is on their line, and stays there.
         assert_eq!(change(&l, How::Type, None).await, Outcome::Done);
         l.feed(b"cd '/x y'");
@@ -1598,8 +1605,8 @@ mod tests {
         // A shell that asks for pastes to be marked gets it as one.
         l.feed(b"^C\r\n\x1b[?2004hana@web:~$ ");
         assert_eq!(change(&l, How::Run, Some(true)).await, Outcome::Done);
-        assert_eq!(arrived(&mut end), "\x03\x1b[200~cd '/x y'\x1b[201~\r");
-        // Some shells show nothing for keys that do nothing: Ctrl+C, Ctrl+Z, Backspace and Left where nothing was typed.
+        assert_eq!(arrived(&mut end), "\x03\x1b[200~cd /'x y'\x1b[201~\r");
+        // Some shells show nothing for keys that do nothing: Ctrl+C, Ctrl+Z, Backspace or Left where nothing was typed.
         for keys in ["\x03", "\x1a", "\x7f\x03", "\x1b[D\x03"] {
             assert!(l.send(vec![3]));
             l.feed(b"\r\nana@web:~$ ");
@@ -1665,7 +1672,7 @@ mod tests {
             assert_eq!(l.unfit_for_ai(), Some(UNSENT));
             let _ = arrived(&mut end);
             assert_eq!(change(&l, How::Run, Some(true)).await, Outcome::Done, "{key}");
-            assert_eq!(arrived(&mut end), "cd '/x y'\r");
+            assert_eq!(arrived(&mut end), "cd /'x y'\r");
         }
         l.close();
         let _ = job.await;
@@ -1673,16 +1680,16 @@ mod tests {
 
     #[tokio::test]
     async fn what_finds_the_way_full_was_never_typed() {
-        use cd::{How, Outcome, Refused};
+        use cd::{How, Outcome, Wait};
         let (l, _, mut end, job) = connected().await;
         while l.send(b"\r".to_vec()) {}
         l.feed(b"\r\n$ ");
         assert!(!l.send(b"rm -r ".to_vec()));
-        assert_eq!(change(&l, How::Run, Some(true)).await, Outcome::Refused(Refused::NotConnected));
+        assert_eq!(change(&l, How::Run, Some(true)).await, waits(Wait::Busy), "it is connected");
         // Room again: the line is as empty as it was.
         assert!(!arrived(&mut end).contains("cd"));
         assert_eq!(change(&l, How::Run, Some(true)).await, Outcome::Done);
-        assert_eq!(arrived(&mut end), "cd '/x y'\r");
+        assert_eq!(arrived(&mut end), "cd /'x y'\r");
         l.close();
         let _ = job.await;
     }
@@ -1747,7 +1754,7 @@ mod tests {
         assert_eq!(change(&l, How::Run, Some(true)).await, waits(Wait::Busy));
         l.feed(b"\r\n$ ");
         assert_eq!(change(&l, How::Run, Some(true)).await, Outcome::Done);
-        assert_eq!(arrived(&mut end), "\x03cd '/x y'\r");
+        assert_eq!(arrived(&mut end), "\x03cd /'x y'\r");
         l.close();
         let _ = job.await;
     }
@@ -1775,21 +1782,57 @@ mod tests {
         }
     }
 
+    /// Record what is typed, without the pauses.
+    fn record_macro(l: &Live) {
+        let options = macros::RecorderOptions { shortest_wait_ms: u64::MAX, ..Default::default() };
+        *lock(&l.macro_recorder) = Some(macros::Recorder::new(options));
+    }
+
     #[tokio::test]
     async fn a_macro_that_is_recorded_changes_folder_too() {
         let (l, _, _end, job) = connected().await;
         // A prompt that the shell marks can end in anything.
         for (question, prompt) in [("Code: ", "$ "), ("Password: ", "\x1b]133;A\x07~/src \x1b]133;B\x07")] {
-            let options = macros::RecorderOptions { shortest_wait_ms: u64::MAX, ..Default::default() };
-            *lock(&l.macro_recorder) = Some(macros::Recorder::new(options));
+            record_macro(&l);
             // An answer that isn't shown is not part of it, here once the question is given up.
             l.feed(format!("\r\n{question}").as_bytes());
             assert!(l.send(b"hunter2".to_vec()) && l.send(vec![3]));
             l.feed(format!("^C\r\n{prompt}").as_bytes());
             assert_eq!(change(&l, cd::How::Run, Some(true)).await, cd::Outcome::Done);
             let recorded = lock(&l.macro_recorder).take().unwrap().finish();
-            assert_eq!(recorded.steps, [crate::model::MacroStep::Type { text: "cd '/x y'\r".into() }]);
+            assert_eq!(recorded.steps, [crate::model::MacroStep::Type { text: "cd /'x y'\r".into() }]);
         }
+        l.close();
+        let _ = job.await;
+    }
+
+    #[tokio::test]
+    async fn what_is_typed_next_is_recorded_after_a_folder_change() {
+        let (l, _, mut end, job) = connected().await;
+        record_macro(&l);
+        l.feed(b"$ ");
+        while l.quiet_for() <= QUIET {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        std::thread::scope(|threads| {
+            // Both wait for the screen, the person's keys behind the change.
+            l.with(|_| {
+                threads.spawn(|| change_since(&l, cd::How::Run, Some(true), Instant::now()));
+                let from = Instant::now();
+                while l.macro_recorder.try_lock().is_ok() {
+                    assert!(
+                        from.elapsed() < Duration::from_secs(10),
+                        "it would be recorded in a step of its own"
+                    );
+                    std::thread::yield_now();
+                }
+                threads.spawn(|| l.send(b"ls".to_vec()));
+            });
+        });
+        assert_eq!(arrived(&mut end), "cd /'x y'\rls");
+        let recorded = lock(&l.macro_recorder).take().unwrap().finish();
+        let steps = ["cd /'x y'\r", "ls"].map(|text| crate::model::MacroStep::Type { text: text.into() });
+        assert_eq!(recorded.steps, steps);
         l.close();
         let _ = job.await;
     }

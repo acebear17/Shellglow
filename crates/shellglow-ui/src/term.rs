@@ -2080,20 +2080,26 @@ impl Ui {
         self.refresh_panes();
     }
     pub fn pick_pane(&self, id: &str) {
-        let old = {
+        let whole = self.api().get_fullscreen();
+        let picked = {
             let mut st = self.state.borrow_mut();
             let i = st.at(self.win.get());
             match st.tabs.get_mut(i) {
-                Some(t) if t.active != id => Some(std::mem::replace(&mut t.active, id.into())),
+                Some(t) if t.active != id => {
+                    Some((std::mem::replace(&mut t.active, id.into()), t.focus_mode || whole))
+                }
                 _ => None,
             }
         };
-        if let Some(old) = old {
-            self.paint(&old);
-            self.paint(id);
-            self.refresh_tabs();
-            self.refresh_meters();
+        let Some((old, alone)) = picked else { return };
+        self.refresh_tabs();
+        if alone {
+            // It takes the place of the one that was shown.
+            return self.refresh_panes();
         }
+        self.paint(&old);
+        self.paint(id);
+        self.refresh_meters();
     }
     pub fn move_focus(&self, to: Toward) {
         let next = {

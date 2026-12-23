@@ -449,6 +449,21 @@ fn full_screen_shows_one_desktop_and_ends_when_a_terminal_comes_forward() {
 }
 
 #[test]
+fn another_pane_brought_forward_in_full_screen_takes_its_place() {
+    let w = world();
+    let id = open(&w, &desktop_host(&w, "win", Protocol::Rdp, closed_port()));
+    {
+        let _in = w._rt.enter();
+        w.ui.split(true);
+    }
+    w.ui.content(&w.ui.active().unwrap()).unwrap().act(&w.ui, "fullscreen");
+    w.ui.show_pane(&id);
+    let a = w.ui.api();
+    let shown: Vec<String> = a.get_panes().iter().map(|p| p.id.to_string()).collect();
+    assert_eq!((shown, a.get_fullscreen()), (vec![id], true));
+}
+
+#[test]
 fn the_palette_offers_a_desktop_s_own_actions_only_while_it_is_in_front() {
     let w = world();
     let host = desktop_host(&w, "win", Protocol::Rdp, closed_port());

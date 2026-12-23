@@ -123,6 +123,23 @@ fn nothing_is_resized_while_only_one_pane_is_shown() {
 }
 
 #[test]
+fn a_pane_that_is_picked_while_only_one_is_shown_takes_its_place() {
+    let w = three();
+    let ui = &w.ui;
+    let ids: Vec<String> = places(ui).into_iter().map(|(id, _)| id).collect();
+    let shown = || places(ui).into_iter().map(|(id, _)| id).collect::<Vec<_>>();
+    ui.toggle_focus_mode();
+    assert_eq!(shown(), ids[2..]);
+    // From elsewhere in the window, or with the keys.
+    ui.show_pane(&ids[0]);
+    assert_eq!((shown(), ui.active()), (ids[..1].to_vec(), Some(ids[0].clone())));
+    ui.move_focus(shellglow_core::workspace::Toward::Right);
+    assert_eq!((shown(), ui.active()), (ids[1..2].to_vec(), Some(ids[1].clone())));
+    ui.toggle_focus_mode();
+    assert_eq!(shown(), ids);
+}
+
+#[test]
 fn the_palette_the_menu_and_keys_of_ones_own_resize_too() {
     let w = three();
     let ui = &w.ui;

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Change Directory Here: a folder beside a terminal, typed into that terminal and no other.
 
-use super::{World, labelled, world};
+use super::{World, click_at, labelled, world};
 use crate::showcase::Shown;
 use shellglow_core::assist::screen::QUIET;
 use shellglow_core::fs::{Entry, EntryKind, FileSystem};
@@ -33,18 +33,18 @@ fn terminal(w: &World, title: &str) -> (Arc<Live>, LinkEnd) {
     w.ui.show_session(&s);
     (s, end)
 }
-/// What the server is sent next.
+/// Everything the server is sent, once it is sent something.
 fn arrives(end: &mut LinkEnd) -> String {
-    let mut got = None;
+    let mut got = String::new();
     until("something is sent", || {
-        while let (None, Ok(m)) = (&got, end.rx.try_recv()) {
+        while let Ok(m) = end.rx.try_recv() {
             if let ToRemote::Data(d) = m {
-                got = Some(String::from_utf8(d).unwrap());
+                got.push_str(std::str::from_utf8(&d).unwrap());
             }
         }
-        got.is_some()
+        !got.is_empty()
     });
-    got.unwrap()
+    got
 }
 
 /// The pane beside the terminal in front, showing a folder at `path` of these files.
@@ -176,8 +176,11 @@ fn what_a_message_offers_to_type_goes_to_its_own_terminal_alone_and_is_not_run()
     assert_eq!(arrives(&mut web_end), "cd '/srv/my logs'");
     // It comes to the front: the person looks at the line there, and their Enter goes to it.
     assert_eq!((w.ui.active(), w.ui.api().get_page().as_str()), (Some(web.id.clone()), "terminal"));
-    assert!(db.send(b"first".to_vec()));
-    assert_eq!(arrives(&mut db_end), "first");
+    // Nothing else was sent, to neither: what they type comes next.
+    for (s, end) in [(&web, &mut web_end), (&db, &mut db_end)] {
+        assert!(s.send(b"first".to_vec()));
+        assert_eq!(arrives(end), "first");
+    }
     // The message is gone, and its button does nothing more.
     assert!(w.ui.state.borrow().toasts.iter().all(|t| t.0 != n));
     assert!(w.ui.state.borrow().cd_offers.is_empty());
@@ -197,10 +200,13 @@ fn what_is_typed_from_another_window_brings_the_terminal_s_own_forward() {
     w.ui.detach_tab(&tab, None);
     let other = w.ui.win_of(&db.id);
     assert_eq!((other != 0, w.ui.win_of(&web.id)), (true, 0));
-    // As one that isn't in front.
-    w.ui.app.window().set_minimized(true);
+    // As one that was left in the tray, or put away.
+    let main = w.ui.app.window();
+    main.show().unwrap();
+    main.set_minimized(true);
+    main.hide().unwrap();
     w.ui.within(other, || w.ui.cd_send(to, How::Type));
-    assert!(!w.ui.app.window().is_minimized());
+    assert!(main.is_visible() && !main.is_minimized());
     assert_eq!(arrives(&mut web_end), "cd '/srv/data'");
 }
 
@@ -280,6 +286,12 @@ fn a_message_says_why_nothing_was_typed_and_offers_what_can_be_done_instead() {
     ] {
         assert_eq!(said(Outcome::Refused(why)), (text.into(), String::new(), String::new()));
     }
+    // Such a name is no more than a name in what is said of it.
+    beside(&w, server(), "/srv/a\nThe folder was changed.\u{1}");
+    choose(&w, which, &["my logs"]);
+    let written =
+        r"The path /srv/a\nThe folder was changed.\u{1}/my logs can't be typed safely into this shell.";
+    assert!(said(Outcome::Refused(Refused::Characters)).0.starts_with(written));
     beside(&w, w.ui.core.local_files(), "//server/share");
     choose(&w, which, &["my logs"]);
     let network = "Shellglow can't change to network folders without a drive letter.";
@@ -289,6 +301,38 @@ fn a_message_says_why_nothing_was_typed_and_offers_what_can_be_done_instead() {
     said(Outcome::Refused(Refused::Held));
     assert_eq!(message(&w).0, last);
     assert!(w.ui.state.borrow().views.get(&s.id).unwrap().kept.0);
+}
+
+/// Messages come up over the foot of the pane.
+#[test]
+fn a_click_on_a_message_beside_its_buttons_is_not_for_what_lies_under_it() {
+    let w = world();
+    let (_s, _end) = terminal(&w, "web");
+    let which = beside(&w, server(), "/srv");
+    choose(&w, which, &["data"]);
+    w.ui.toggle_dock();
+    // Its left and top, right and bottom.
+    let area = |label: &str| {
+        let e = labelled(&w.ui, label).remove(0);
+        let (at, size) = (e.absolute_position(), e.size());
+        [at.x, at.y, at.x + size.width, at.y + size.height]
+    };
+    let follows = || w.ui.core.settings.bool("sftp.follow_terminal");
+    let (switch, before) = (area("Follow terminal folder"), follows());
+    w.ui.cd_done(w.ui.cd_to(which).unwrap(), waits(Wait::Busy));
+    let (n, text, button, _) = message(&w);
+    let (over, button) = (area(&text), area(&button));
+    // Where it is over the switch, left of its buttons.
+    let (left, top) = (switch[0].max(over[0]), switch[1].max(over[1]));
+    let (right, bottom) = (switch[2].min(button[0]), switch[3].min(over[3]));
+    assert!(left < right && top < bottom, "{switch:?} {over:?} {button:?}");
+    let (x, y) = ((left + right) / 2.0, (top + bottom) / 2.0);
+    click_at(&w.ui, x, y);
+    assert_eq!((follows(), message(&w).0), (before, n));
+    // Once it is gone the switch is there again.
+    w.ui.close_toast(n);
+    click_at(&w.ui, x, y);
+    assert_eq!(follows(), !before);
 }
 
 #[test]

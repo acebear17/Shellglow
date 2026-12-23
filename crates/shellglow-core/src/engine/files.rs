@@ -265,9 +265,12 @@ mod tests {
         let files = Arc::new(MemFs::new("web"));
         files.put("/srv/a", b"", 0);
         let until = async |so: &dyn Fn() -> bool| {
-            while !so() {
-                tokio::time::sleep(Duration::from_millis(5)).await;
-            }
+            let soon = async {
+                while !so() {
+                    tokio::time::sleep(Duration::from_millis(5)).await;
+                }
+            };
+            tokio::time::timeout(Duration::from_secs(60), soon).await.expect("it never happened");
         };
         until(&|| live.state() == State::Ready).await;
         live.feed(b"$ ");
@@ -284,8 +287,10 @@ mod tests {
                 until(&|| live.quiet_for() > QUIET).await;
                 go_on.notify_one();
             };
-            let (came, ()) =
-                tokio::join!(core.change_folder(&live.id, files.clone(), "/srv", How::Run), meanwhile);
+            let change = core.change_folder(&live.id, files.clone(), "/srv", How::Run);
+            let both = async { tokio::join!(change, meanwhile) };
+            let both = tokio::time::timeout(Duration::from_secs(60), both).await;
+            let (came, ()) = both.expect("the folder is looked at");
             assert_eq!(came.unwrap(), Outcome::Waits { why, line: Some("cd '/srv'".into()) }, "{shown:?}");
         }
         live.close();

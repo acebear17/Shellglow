@@ -727,6 +727,8 @@ component Overlays inherits Rectangle {
             accessible-role: text;
             accessible-label: t.text;
             accessible-live-region: polite;
+            // A click beside its buttons isn't for what lies under it.
+            TouchArea { }
             Rectangle { x: 0; width: 4px; background: t.kind == 2 ? Theme.bad : t.kind == 1 ? Theme.warn : Theme.good; }
             HorizontalLayout {
                 padding-left: Theme.s4;

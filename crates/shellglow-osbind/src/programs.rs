@@ -46,9 +46,15 @@ pub fn stat_line(line: &str) -> Option<(TerminalProgram, i64, i64)> {
 
 #[cfg(target_os = "linux")]
 fn in_terminal(started: u32) -> io::Result<Vec<TerminalProgram>> {
+    listed(std::path::Path::new("/proc"), started)
+}
+
+/// The same, from what `proc` holds.
+#[cfg(target_os = "linux")]
+fn listed(proc: &std::path::Path, started: u32) -> io::Result<Vec<TerminalProgram>> {
     // The name in it need not be text.
     let stat = |id: &str| {
-        let line = std::fs::read(format!("/proc/{id}/stat"))?;
+        let line = std::fs::read(proc.join(id).join("stat"))?;
         stat_line(&String::from_utf8_lossy(&line))
             .ok_or_else(|| io::Error::other("what it says can't be read"))
     };
@@ -59,7 +65,7 @@ fn in_terminal(started: u32) -> io::Result<Vec<TerminalProgram>> {
         return Ok(Vec::new());
     }
     let mut found = Vec::new();
-    for entry in std::fs::read_dir("/proc")? {
+    for entry in std::fs::read_dir(proc)? {
         let name = entry?.file_name();
         let Some(id) = name.to_str().filter(|n| n.bytes().all(|b| b.is_ascii_digit())) else { continue };
         match stat(id) {
@@ -151,6 +157,30 @@ mod tests {
         ] {
             assert_eq!(stat_line(no), None, "{no:?}");
         }
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn linux_names_the_group_that_the_terminal_listens_to_unless_it_may_hide_one() {
+        let proc = std::env::temp_dir().join(format!("sy-proc-{}", std::process::id()));
+        let write = |id: &str, stat: &str| {
+            std::fs::create_dir_all(proc.join(id)).unwrap();
+            std::fs::write(proc.join(id).join("stat"), stat).unwrap();
+        };
+        write("50", "50 (zsh) S 9 50 50 34816 51 0");
+        write("51", "51 (less) S 50 51 50 34816 51 0");
+        write("52", "52 (sleep) S 50 52 50 34816 51 0");
+        // Group 0 is of those that have ended.
+        write("60", "60 (sh) S 9 60 60 34817 0 0");
+        write("61", "61 (sh) Z 60 60 60 34817 0 0");
+        // Everybody's first program isn't shown: others may not be either.
+        assert!(listed(&proc, 50).is_err());
+        write("1", "1 (init) S 0 1 1 0 -1 0");
+        write("self", "");
+        let less = TerminalProgram { id: 51, parent: 50, file: "less".into() };
+        assert_eq!(listed(&proc, 50).unwrap(), [less]);
+        assert_eq!(listed(&proc, 60).unwrap(), []);
+        std::fs::remove_dir_all(proc).unwrap();
     }
 
     #[cfg(target_os = "macos")]

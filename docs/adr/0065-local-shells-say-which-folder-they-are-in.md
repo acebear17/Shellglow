@@ -95,24 +95,27 @@ folder, when the person asks for it:
 2. **It runs only where the system and the screen both show that the shell waits for a command.** The system says that
    the shell the terminal was opened with alone reads what is typed: one that was started in it may be running a script.
    The screen shows an empty prompt: that shell's standard one, one it marks (OSC 133), or one that ends as prompts do.
-   For the last, the terminal is also set as a line editor needs it: it hands on each key as it is and shows none
+   For the last two, the terminal is also set as a line editor needs it: it hands on each key as it is and shows none
    itself. Shells leave it otherwise for their own questions, whether for a line or for one key, unless they are told to
    ask with that editor (`read -e` in Bash, `vared` in Zsh). Such a question can't be told from a prompt that looks the
    same, nor can one that is to the letter the shell's standard prompt: these get the command for an answer. Where the
-   system doesn't say how it is set, as for Git Bash, the shell's request to have pastes marked counts instead.
-   PowerShell, Command Prompt and Ksh ask with the editor that reads their commands, so there only the first two prompts
-   count.
+   system doesn't say how it is set, as for Git Bash, a marked prompt counts as it is, and for the last the shell's
+   request to have pastes marked counts instead. PowerShell, Command Prompt and Ksh ask with the editor that reads their
+   commands, so there only the first two prompts count.
 3. **What the person typed is never typed over.** It counts until they press Enter or Ctrl+C, whatever the terminal
    shows, as anything can draw over it. When the command isn't run, a message says why. Where the line looks like an
-   empty prompt and no other program is known to read it, the message offers to type the command without its Enter,
-   otherwise to copy it.
+   empty prompt, and the system doesn't say that another program reads it instead of a shell, the message offers to type
+   the command without its Enter. In most other cases it offers to copy it.
 4. **Which programs read in a terminal is asked of the system, never of the terminal.** On Linux that is `/proc`, for a
    server with one command that only reads, over the connection it has. On macOS the system has calls for it. On
    Windows each running program is asked which program runs its console. Microsoft's headers have that question
    (`ProcessOwnerInformation`) but don't describe it, so its answer counts only while it names a program that Shellglow
    itself started. Where nothing can be told, as in the Flatpak or on servers without `/proc`, nothing runs by itself.
-5. **A folder's name is only ever text to the shell.** Each kind of shell gets it in its own quotes, with the letters
-   beyond ASCII as numbers where shells read bytes. What can't be written that way is refused. So are network paths, which
+5. **A folder's name is only ever text to the shell.** Each kind of shell gets it in its own quotes, or with every
+   character but the plainest by its number: where shells read bytes and a letter is beyond ASCII, and where no quotes
+   hold it. A line editor with vi's keys may wait for commands of its own instead of text, and nothing shows which. So
+   for sh and its kin the quotes begin after the first `/`: that starts a search there, which takes the rest of the
+   line, and the shell stays where it is. A name that can't be written this way is refused. So are network paths, which
    would sign in to whichever computer they name, and the shells of Windows servers, which can't be told apart.
 
 | Option for Windows | Why not |
