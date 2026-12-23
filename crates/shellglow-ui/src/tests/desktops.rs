@@ -481,6 +481,25 @@ fn another_pane_brought_forward_in_full_screen_takes_its_place() {
     assert_eq!((shown, a.get_fullscreen()), (vec![id], true));
 }
 
+/// It has no more of a way out of full screen than a terminal.
+#[test]
+fn a_document_brought_forward_ends_full_screen() {
+    let w = world();
+    let id = open(&w, &desktop_host(&w, "win", Protocol::Rdp, closed_port()));
+    let a = w.ui.api();
+    let tab = a.get_tabs().row_data(0).unwrap().id;
+    w.ui.new_document();
+    let document = w.ui.active().unwrap();
+    w.ui.tab_into(&tab);
+    assert_eq!(w.ui.active(), Some(id), "beside it now, and in front");
+    w.ui.toggle_fullscreen();
+    assert!(a.get_fullscreen());
+    w.ui.show_pane(&document);
+    assert_eq!((a.get_panes().row_count(), a.get_fullscreen()), (2, false));
+    w.ui.toggle_fullscreen();
+    assert!(!a.get_fullscreen());
+}
+
 #[test]
 fn the_palette_offers_a_desktop_s_own_actions_only_while_it_is_in_front() {
     let w = world();
