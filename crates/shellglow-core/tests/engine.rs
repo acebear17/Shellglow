@@ -664,21 +664,21 @@ async fn the_shells_of_this_computer_are_followed() {
             }
             false
         };
-        // Typed only once it listens: something is on the screen.
-        until_in(2400, &name, || s.with(|t| !t.all_text().trim().is_empty())).await;
+        let shown = || s.with(|t| t.all_text());
+        // Typed only once it listens.
+        prompt_after(&s, "").await;
         assert!(in_folder(&root).await, "{name} starts elsewhere: {:?}", s.folder());
+        let mut before = shown();
         // Not typed in full: without a UTF-8 locale, or in one burst to PowerShell on Linux, a shell misreads the é.
         s.send(b"cd in*\r".to_vec());
-        assert!(
-            in_folder(&inside).await,
-            "{name} isn't followed: {:?} {:?}",
-            s.folder(),
-            s.with(|t| t.all_text())
-        );
+        assert!(in_folder(&inside).await, "{name} isn't followed: {:?} {:?}", s.folder(), shown());
+        prompt_after(&s, &before).await;
+        before = shown();
         // Nothing shown in the terminal moves it, as a server someone went on to from there could try.
         let show = if name == "Command Prompt" { "type ..\\spoof.txt" } else { "cat ../spoof.txt" };
         s.send(format!("{show}\r").into_bytes());
-        until_in(2400, &name, || s.with(|t| t.all_text().contains("shown"))).await;
+        prompt_after(&s, &before).await;
+        assert!(shown().contains("shown"), "{name}: {}", shown());
         assert!(in_folder(&inside).await, "{name}");
         assert_eq!(s.folder().map(|f| real(&f)), Some(real(&inside)), "{name}");
         // It stays there once the shell has ended.
