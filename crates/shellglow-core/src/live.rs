@@ -765,18 +765,14 @@ impl Live {
             })?;
             // As with any key, the line it is typed on comes into view.
             t.scroll_to_bottom();
-            Ok(kept)
+            Ok((kept, t.cursor_line()))
         });
-        let kept = match kept {
-            Ok(kept) => kept,
+        let (kept, line) = match kept {
+            Ok(typed) => typed,
             Err(outcome) => return outcome,
         };
-        // The line was empty: text that the macro has since the last Enter was cleared there, or never shown, as a
-        // password isn't.
         if let Some(r) = recorder.as_mut() {
-            r.forget_cleared();
-            r.set_hidden(false);
-            r.push(&kept, self.now_ms());
+            r.type_on_empty(&kept, self.now_ms(), &line);
         }
         cd::Outcome::Done
     }
@@ -795,9 +791,7 @@ impl Live {
         let recording = recorder.is_some();
         // Nothing typed into a hidden question is ever recorded.
         let hidden = recording && self.asks_secret();
-        // A paste can hold its Enter, and more than one line.
-        let enter = bytes.iter().any(|b| matches!(b, b'\r' | b'\n'));
-        let line = if recording && enter { self.with(|t| t.cursor_line()) } else { CursorLine::default() };
+        let line = if recording { self.with(|t| t.cursor_line()) } else { CursorLine::default() };
         // Looked at once more in the step that sends: the terminal may have been handed over meanwhile. What
         // was kept back is not recorded either.
         let typed = if recording { bytes.clone() } else { Vec::new() };
@@ -2006,15 +2000,28 @@ mod tests {
     #[tokio::test]
     async fn an_answer_that_isn_t_shown_isn_t_recorded_though_its_question_holds_its_first_letters() {
         let (l, _, _end, job) = connected().await;
-        // It takes two rows, and nothing in it says that the answer is secret.
-        l.feed(b"\r\nTo open the door of the hunters' lodge, write what its keeper told you last week, then Enter> ");
-        let enter: [fn(&Live) -> bool; 2] =
-            [|l| l.send(b"\r".to_vec()), |l| l.send_unless_secret(b"\r") == Some(true)];
-        for enter in enter {
+        let ways: [fn(&Live, u8) -> bool; 2] =
+            [|l, key| l.send(vec![key]), |l, key| l.send_unless_secret(&[key]) == Some(true)];
+        for (question, send) in [
+            // It takes two rows, and nothing in it says that the answer is secret.
+            "To open the door of the hunters' lodge, write what its keeper told you last week, then Enter> ",
+            "What do hunters say? ",
+        ]
+        .into_iter()
+        .flat_map(|q| ways.map(|send| (q, send)))
+        {
             record_macro(&l);
-            assert!("hunter2".bytes().all(|key| l.send(vec![key])));
-            assert!(enter(&l));
-            assert_eq!(lock(&l.macro_recorder).take().unwrap().finish().steps, []);
+            // It is asked a second time.
+            for _ in 0..2 {
+                l.feed(format!("\r\n{question}").as_bytes());
+                assert!(b"hunter2\r".iter().all(|key| send(&l, *key)));
+            }
+            l.feed(b"\r\n$ ");
+            assert!(send(&l, b'w'));
+            l.feed(b"w");
+            assert!(send(&l, b'\r'));
+            let recorded = lock(&l.macro_recorder).take().unwrap().finish();
+            assert_eq!(recorded.steps, [crate::model::MacroStep::Type { text: "w\r".into() }], "{question}");
         }
         l.close();
         let _ = job.await;

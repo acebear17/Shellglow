@@ -1008,7 +1008,6 @@ async fn a_macro_keeps_a_line_that_goes_on_in_further_rows() {
     let w = world().await;
     let root = w.root.to_string_lossy().replace('\\', "/");
     std::fs::write(w.root.join(".zshrc"), "").unwrap();
-    let line = "echo one two three four five six seven eight nine ten eleven twelve thirteen fourteen";
     let mut n = 0;
     for mut p in every_shell(&root) {
         // WSL has files of its own, and mksh shows only a part of such a line.
@@ -1017,14 +1016,22 @@ async fn a_macro_keeps_a_line_that_goes_on_in_further_rows() {
         }
         n += 1;
         p.folder = Some(root.clone());
-        let s = w.core.open_program(p, (40, 30)).unwrap();
+        let s = w.core.open_program(p, (100, 30)).unwrap();
         prompt_after(&s, "").await;
+        // Its first row ends in a blank, where Fish breaks a line itself, and the last one ends in the middle.
+        let first = 99 - s.with(|t| t.input_area().unwrap_or_default().col);
+        let line = format!("{} {}", "x".repeat(first.max(1)), "y".repeat(150));
         w.core.record_macro(&s.id, true).unwrap();
-        assert!(line.bytes().all(|key| s.send(vec![key])));
-        until_so(&s, "it is shown", async || s.with(|t| t.cursor_line().before.ends_with(line))).await;
+        assert!(line.as_bytes().chunks(8).all(|keys| s.send(keys.to_vec())));
+        until_so(&s, "it is shown", async || s.with(|t| t.cursor_line().before.ends_with(&line))).await;
         assert!(s.send(b"\r".to_vec()));
         let made = w.core.record_macro(&s.id, false).unwrap().unwrap();
-        assert_eq!(made.steps, [MacroStep::Type { text: format!("{line}\r") }], "{}", s.title());
+        // On a slow computer there is a pause before the Enter.
+        let typed = made.steps.iter().filter_map(|step| match step {
+            MacroStep::Type { text } => Some(text.as_str()),
+            _ => None,
+        });
+        assert_eq!(typed.collect::<String>(), format!("{line}\r"), "{}", s.title());
         w.core.close_session(&s.id);
     }
     assert!(n > 0, "this computer has a shell");

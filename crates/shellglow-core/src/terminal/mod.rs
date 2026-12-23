@@ -18,6 +18,7 @@ use alacritty_terminal::term::search::RegexSearch;
 use alacritty_terminal::term::{Config, Osc52, Term, TermDamage, TermMode};
 use alacritty_terminal::vte::ansi::{CursorShape, CursorStyle, Handler, Processor};
 use archive::{Archive, Packer};
+use std::ops::Range;
 use std::sync::{Arc, Mutex};
 
 /// Something the program in the terminal asked for.
@@ -274,10 +275,12 @@ pub struct InputArea {
 /// The line the cursor is on, for whether what was typed shows there.
 #[derive(Clone, Debug, Default)]
 pub struct CursorLine {
-    /// The cursor's row.
-    pub row: String,
-    /// What is before the cursor, with the rows before its own that wrap into it.
+    /// Which row the cursor is in, counted from the oldest one that is kept.
+    pub at: usize,
+    /// What is before the cursor, with the rows that run on into that one.
     pub before: String,
+    /// What is after the cursor in its row.
+    pub after: String,
 }
 
 impl InputArea {
@@ -937,13 +940,7 @@ impl Terminal {
         let (mut s, mut filled) = (String::new(), 0);
         while l <= cursor_line {
             let end = if l == cursor_line { cursor.column.0.min(self.size.cols) } else { self.size.cols };
-            let r = self.row(l);
-            for c in 0..end {
-                let cell = &r[Column(c)];
-                if !cell.flags.intersects(Flags::WIDE_CHAR_SPACER | Flags::LEADING_WIDE_CHAR_SPACER) {
-                    s.push(cell.c);
-                }
-            }
+            self.push_cells(l, 0..end, &mut s);
             if l < cursor_line && self.filled(l) {
                 filled = s.len();
             }
@@ -1365,9 +1362,24 @@ impl Terminal {
         s.truncate(s.trim_end().len());
         s
     }
-    /// The cursor's row and, apart from it, all that is before the cursor.
+    /// The line typed at. A row that is full runs on into the next one, also where it isn't marked as wrapped: some
+    /// line editors break a long line themselves.
     pub fn cursor_line(&self) -> CursorLine {
-        CursorLine { row: self.cursor_text(), before: self.text_before_cursor().0 }
+        let cursor = self.term.grid().cursor.point;
+        let (line, col) = (cursor.line, cursor.column.0.min(self.size.cols));
+        let oldest = self.oldest();
+        let mut l = line;
+        while l > oldest && (line - l).0 < 64 && (self.wraps(l - 1) || !self.filled(l - 1)) {
+            l -= 1;
+        }
+        let (mut before, mut after) = (String::new(), String::new());
+        while l < line {
+            self.push_row(l, &mut before);
+            l += 1;
+        }
+        self.push_cells(line, 0..col, &mut before);
+        self.push_cells(line, col..self.size.cols, &mut after);
+        CursorLine { at: (line - oldest).0 as usize, before, after }
     }
     fn line_text(&self, line: Line) -> String {
         let mut s = String::with_capacity(self.size.cols);
@@ -1377,8 +1389,12 @@ impl Terminal {
     }
     /// A row's characters, one for each cell a character starts in (as the renderer counts them).
     fn push_row(&self, line: Line, s: &mut String) {
+        self.push_cells(line, 0..self.size.cols, s);
+    }
+    /// The same of some of its columns.
+    fn push_cells(&self, line: Line, cols: Range<usize>, s: &mut String) {
         let r = self.row(line);
-        for c in 0..self.size.cols {
+        for c in cols {
             let cell = &r[Column(c)];
             if !cell.flags.intersects(Flags::WIDE_CHAR_SPACER | Flags::LEADING_WIDE_CHAR_SPACER) {
                 s.push(cell.c);
@@ -1865,6 +1881,27 @@ mod tests {
         ] {
             assert_eq!(after(other), (false, false), "{other}");
         }
+    }
+
+    #[test]
+    fn the_line_typed_at_goes_on_from_rows_that_are_full() {
+        let x39 = "x".repeat(39);
+        for (above, joined) in [
+            // Marked as wrapped, broken by a line editor, and the same where a blank or a wide letter was next.
+            (format!("{x39}yz"), format!("{x39}yz")),
+            (format!("{}   yz", "x".repeat(37)), format!("{}   yz", "x".repeat(37))),
+            (format!("{x39}y\r\nz"), format!("{x39}yz")),
+            (format!("{x39}\r\nz"), format!("{x39} z")),
+            (format!("{x39}\u{65e5}z"), format!("{x39}\u{65e5}z")),
+            // A line that ends before the edge.
+            (format!("{}\r\nz", "x".repeat(38)), "z".into()),
+        ] {
+            let x = t(&format!("one\r\n{above} & more\x1b[7D"));
+            let line = x.cursor_line();
+            assert_eq!((line.at, line.before, line.after.trim_end()), (2, joined, " & more"), "{above:?}");
+        }
+        // Rows are counted from the oldest one that is kept.
+        assert_eq!(t(&"one\r\n".repeat(30)).cursor_line().at, 30);
     }
 
     /// A session can end anywhere, and the next one starts on the same screen.
