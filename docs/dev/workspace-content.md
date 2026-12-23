@@ -43,6 +43,7 @@ Every method has a default except identity, `fill` and `close`. Implement what y
 | | `revision(ui)` | A number that is another one once anything it holds was changed. An answer to lose its changes holds for the changes that were there when it was given (an update asks again about what was typed since). |
 | Drawing | `fill(ui, row)` | Put what your kind shows into the pane's row. The generic fields are already filled. |
 | | `resized(ui, w, h, scale)` | The pane's body has this size (logical units, and device pixels per unit). |
+| | `fills_screen()` | `true`: it may fill the screen, as its own toolbar has the way back out of that. |
 | | `paint(ui)` | Bring it up to date. Only called while the pane can be seen and the app is not locked. |
 | | `notice(ui, notice)` | An engine `Event::Session(id, notice)` for your id. |
 | Keyboard, pointer | `focus(ui, has)` | Focus acquired or released. |
@@ -79,7 +80,8 @@ Every method has a default except identity, `fill` and `close`. Implement what y
 - **Workspaces**: "Save workspace" and "restore what was open" call `save()`; opening calls the `Restore`
   function your kind registered. A pane that isn't saved is taken out of the saved layout.
 - **Full screen**: `ui.toggle_fullscreen()` shows only the pane in front, without the rail, the tab strip and
-  the bar (`Api.fullscreen`). It ends by itself when a terminal comes to the front.
+  the bar (`Api.fullscreen`), if that is a content whose `fills_screen()` says so. It ends by itself when anything
+  else comes to the front.
 - **Toolbar**: the bar's terminal-only tools (broadcast, recording, macros, find, Assist, the files dock) are
   hidden while a content is in front (`Api.pane-kind != ""`). Your own toolbar is part of your Slint component.
 - **Menus**: `ui.menu_rows(&format!("content:{id}"), rows)` opens a menu whose pick arrives in `act(ui, row_id)`.
@@ -98,7 +100,7 @@ These are the only changes to shared types. All are additive.
 | `shellglow_core::workspace::SavedPane` | `kind: String` (empty = terminal) and `data: BTreeMap<String, String>`, both skipped when empty, so older workspaces read and write unchanged. |
 | `shellglow_core::live::Notice` | `Clipboard` variant. |
 | `shellglow_core::shortcuts::Scope` | `Desktop` variant: actions a key-capturing content answers itself. `Document` variant: a document's own actions (`editor.save`…), in the area `Area::Editor`. |
-| `Content` (`content.rs`) | `takes_text`, `save_then`, `revision`, and `Closing::Unsaved`, each with a default that changes nothing for other kinds. |
+| `Content` (`content.rs`) | `takes_text`, `save_then`, `revision`, and `Closing::Unsaved`, each with a default that changes nothing for other kinds. `fills_screen`, which a kind says yes to if it has the way back out of full screen. |
 | `PaneRow` (`ui/api.slint`) | `kind: string` (empty = terminal), `desk: DeskData` and `doc: DocData`. A new kind adds its own struct field the same way. |
 | `Api` (`ui/api.slint`) | `pane-kind`, `fullscreen`, `content-key`, `content-pointer`, `content-wheel`, `content-action`. |
 | `ui/terminal.slint` | The panes loop picks the component by `p.kind`. |

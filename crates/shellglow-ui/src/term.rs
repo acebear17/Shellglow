@@ -1494,8 +1494,8 @@ impl Ui {
     }
     /// Lay the tab's panes out again.
     pub fn refresh_panes(&self) {
-        // Full screen is for a desktop: anything else in front ends it.
-        if self.api().get_fullscreen() && !self.desktop_in_front() {
+        // Full screen is for what has the way back out of it: anything else in front ends it.
+        if self.api().get_fullscreen() && !self.may_fill_screen() {
             self.set_fullscreen(false);
         }
         let whole = self.api().get_fullscreen();
@@ -1707,14 +1707,14 @@ impl Ui {
 
     // ---- full screen, and the keyboard given back ----
 
-    /// Only a remote desktop may fill the screen: its toolbar alone has the way back out.
-    fn desktop_in_front(&self) -> bool {
-        self.active().and_then(|id| self.content(&id)).is_some_and(|c| c.kind() == crate::desk::KIND)
+    /// Whether what is in front may fill the screen. A terminal has no way back out of that.
+    fn may_fill_screen(&self) -> bool {
+        self.active().and_then(|id| self.content(&id)).is_some_and(|c| c.fills_screen())
     }
     /// What is in front fills the screen, or stops filling it.
     pub fn toggle_fullscreen(&self) {
         let on = !self.api().get_fullscreen();
-        if on && !self.desktop_in_front() {
+        if on && !self.may_fill_screen() {
             return;
         }
         self.set_fullscreen(on);
@@ -2205,7 +2205,7 @@ impl Ui {
         let Some((old, alone)) = picked else { return };
         self.refresh_tabs();
         if alone {
-            // It takes the place of the one that was shown; all but a desktop end full screen instead.
+            // It takes the place of the one that was shown, or ends full screen.
             return self.refresh_panes();
         }
         self.paint(&old);
