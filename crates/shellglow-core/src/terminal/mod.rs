@@ -984,9 +984,16 @@ impl Terminal {
             }
             _ => None,
         };
-        // Marked where nothing is shown it says nothing: the prompt comes after it, and may take more lines.
-        let marked = matches!(&self.mark, ShellMark::Input { prompt } if !prompt.trim().is_empty());
-        let lower = self.input_row.is_some_and(|row| self.line_start(line) > row);
+        let next = match &self.mark {
+            ShellMark::Input { prompt } if !prompt.trim().is_empty() => {
+                let lower = self.input_row.is_some_and(|row| self.cursor_start() > row);
+                self.entered || self.osc.line_broke.unwrap_or(lower)
+            }
+            // Only its start is marked, or its end before anything is shown, and it may take more lines. PowerShell
+            // shows its next one without a line break on Linux and macOS, so that may still be taken for this one.
+            ShellMark::Prompt | ShellMark::Input { .. } => self.entered && self.osc.line_broke == Some(true),
+            _ => false,
+        };
         // After the cursor on its row, and on the rows its line wraps into.
         let (mut after_blank, mut after_at_edge) = (true, false);
         let mut l = line;
@@ -1026,7 +1033,7 @@ impl Terminal {
             after_blank,
             after_at_edge,
             below_blank,
-            goes_on: self.further || (marked && (self.entered || self.osc.line_broke.unwrap_or(lower))),
+            goes_on: self.further || next,
         })
     }
 
@@ -1723,10 +1730,14 @@ mod tests {
             ("<A>one\r\n<A;k=s>$ ", "\r\n<A;k=s>$ "),
             // Windows' console shows its whole screen again before the Enter is answered.
             ("<A>$ ", "\x1b[Hout\r\n$ if a\r\n<P;k=s>$ "),
+            // Only its start is marked, or both are before it.
+            ("<A>$ ", "\r\n$ "),
+            ("<A>one\r\n$ ", "\r\n$ "),
+            ("<A><B>one\r\n$ ", "\r\n$ "),
         ] {
-            // Where no end is marked, only the Enter before it tells.
+            // Where the end isn't marked, only the Enter before it tells.
             let enter = |x: &mut Terminal| {
-                if !first.contains("<B>") {
+                if !first.contains("$ <B>") {
                     x.after_enter();
                 }
             };
@@ -1743,7 +1754,7 @@ mod tests {
                 assert!(goes_on(&x), "{further:?}");
             }
             // The command runs or is given up.
-            for next in ["\r\n<C>", "$ ", "\r\n<D;0>", "$ ", first] {
+            for next in ["\r\n<C>", "$ ", "\r\n<D;0>", "$ ", "\r\n", first] {
                 feed(&mut x, next);
                 assert!(!goes_on(&x), "{further:?} {next:?}");
             }
@@ -1783,6 +1794,11 @@ mod tests {
             feed(&mut x, "\x1b[3;1H<A>$ <B>");
             assert!(!goes_on(&x), "{sent_before}");
         }
+        // Its next prompt comes the same way, though only the start may be marked.
+        let mut x = t(&marks("<A>$ "));
+        x.after_enter();
+        feed(&mut x, "\x1b[2;1H<A>$ ");
+        assert!(!goes_on(&x));
         // What is typed may take more rows by itself. Both marks come before a prompt that takes two lines.
         for shown in [&*format!("<A>$ <B>{}", "a".repeat(50)), "<A><B>one\r\n$ "] {
             assert!(!goes_on(&t(&marks(shown))), "{shown:?}");
