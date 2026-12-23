@@ -597,6 +597,19 @@ fn the_second_click_of_a_double_one_in_the_menu_leaves_the_keyboard_in_the_termi
     click_again_at(&w.ui, x + 20.0, y);
     assert!(!has_keyboard(&w, &web));
     assert!(w.ui.cd_to(which).is_none());
+    // Nor does it press the button of an older message, which that of the line has just moved there.
+    choose(&w, which, &["data"]);
+    let said = || w.ui.cd_done(w.ui.cd_to(which).unwrap(), waits(Wait::Unsure { looks: true }));
+    (0..3).for_each(|_| said());
+    let button = at(&controls(&w.ui, "Type it")[0]);
+    w.ui.close_toast(message(&w).0);
+    let ((left, top), there) = (w.ui.pointer.get(), line());
+    w.ui.pointer.set((left + button[0] - there[0], top + button[1] - there[1]));
+    let (x, y) = middle(button, line());
+    click_at(&w.ui, x, y);
+    said();
+    click_again_at(&w.ui, x, y);
+    assert_eq!(w.ui.state.borrow().toasts.len(), 3);
 }
 
 /// It would send what is begun there, or answer a question.

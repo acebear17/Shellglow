@@ -272,7 +272,6 @@ component Overlays inherits Rectangle {
     // Another page: what was pointed at may be gone.
     property <string> page: Api.page;
     changed page => { Tip.text = ""; }
-    menu-gone := Gone { }
     if Api.menu-open : Rectangle {
         TouchArea { clicked => { Api.menu-open = false; } pointer-event(e) => { if (e.kind == PointerEventKind.down) { Api.menu-open = false; } } }
         chooser := FocusScope {
@@ -315,7 +314,7 @@ component Overlays inherits Rectangle {
                     accessible-action-default => { Api.menu-open = false; Api.menu-pick(m.id); }
                     mt := TouchArea {
                         clicked => {
-                            menu-gone.from({ x: self.absolute-position.x + self.mouse-x, y: self.absolute-position.y + self.mouse-y }, 0px, 0px);
+                            used.from({ x: self.absolute-position.x + self.mouse-x, y: self.absolute-position.y + self.mouse-y }, 0px, 0px);
                             Api.menu-open = false;
                             Api.menu-pick(m.id);
                         }
@@ -774,15 +773,15 @@ component Overlays inherits Rectangle {
                     Button {
                         quiet: true;
                         text: t.action;
-                        clicked => { toast-used.from(self.absolute-position, self.width, self.height); Api.toast-action(t.id); }
+                        clicked => { used.from(self.absolute-position, self.width, self.height); Api.toast-action(t.id); }
                     }
                 }
                 VerticalLayout { alignment: center; IconButton { icon: Icons.close; tip: @tr("Dismiss"); clicked => { toast-gone.from(self.absolute-position, self.width, self.height); Api.toast-close(t.id); } } }
             }
         }
     }
-    // Over them: another one that moved there may offer something too.
-    toast-used := Gone { }
+    // Over them, for a line of the menu too: one that moved there may offer something.
+    used := Gone { }
 
     TipLayer { width: 100%; height: 100%; }
 
