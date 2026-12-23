@@ -829,7 +829,7 @@ async fn the_shells_of_this_computer_change_folder_for_the_person() {
             asks.push((program, "eva\r"));
             n += 1;
             // What Windows allows in a name, and what each shell would otherwise run, expand or end its quotes at.
-            let folder = format!("{root}/{n} é 日本 $(id) `x` & ; 'q' [1] {{c,d}} ~");
+            let folder = format!("{root}/{n} é 日本 $(id) `x` & ; 'q' “q” [1] {{c,d}} ~");
             // Where anyone may make one, a link to a folder.
             #[cfg(unix)]
             {
