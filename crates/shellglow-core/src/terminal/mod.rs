@@ -215,11 +215,15 @@ struct Osc {
     over: bool,
     titles: usize,
     /// What the sequence just finished was, when the place it ended at counts: a shell mark (OSC 133 A, B, C or
-    /// D, but `s` where the prompt for a further line starts, and `r` where a right prompt does), `J` for clearing
-    /// the scrollback (CSI 3 J), `c` for a full reset (ESC c).
+    /// D, but `s` where the prompt for a further line starts), `J` for clearing the scrollback (CSI 3 J), `c` for a
+    /// full reset (ESC c).
     new_mark: Option<u8>,
     /// Those marks in the bytes given back, each with where in them it ended, so the cursor can be read there.
     marks: Vec<(usize, u8)>,
+    /// The last of the shell's marks is where typing starts (133;B).
+    typing: bool,
+    /// A right prompt started since, and didn't end.
+    right: bool,
     /// Whether the cursor went on by a line break since typing could start (133;B). Not if it was put in the top left
     /// corner first: so Windows' console starts when it shows the whole screen again, line by line. That holds until
     /// Enter is sent.
@@ -480,7 +484,7 @@ impl Osc {
         {
             out.push(TermEvent::FolderWithCode { code: code.into(), folder: p.replace('\\', "/") });
         } else if let Some(r) = s.strip_prefix("133;D") {
-            self.new_mark = Some(b'D');
+            self.marked(b'D');
             out.push(TermEvent::CommandDone(
                 r.strip_prefix(';').and_then(|c| c.split(';').next()?.parse().ok()),
             ));
@@ -489,16 +493,13 @@ impl Osc {
             // may say which kind (ADR 0065).
             let (mark, options) = r.split_once(';').unwrap_or((r, ""));
             let kind = options.split(';').find_map(|o| o.strip_prefix("k="));
-            self.new_mark = match (mark, kind) {
-                ("A" | "P", Some("s" | "c")) => Some(b's'),
-                ("A" | "P", Some("r")) => Some(b'r'),
-                ("A" | "P", _) => Some(b'A'),
-                ("B", _) => Some(b'B'),
-                ("C", _) => Some(b'C'),
-                _ => None,
-            };
-            if mark == "B" {
-                self.line_broke = None;
+            match (mark, kind) {
+                ("A" | "P", Some("s" | "c")) => self.marked(b's'),
+                ("A" | "P", Some("r")) => self.right = self.typing,
+                ("A" | "P", _) => self.marked(b'A'),
+                ("B", _) => self.marked(b'B'),
+                ("C", _) => self.marked(b'C'),
+                _ => {}
             }
         } else if let Some(r) = s.strip_prefix("9;4;") {
             let mut it = r.split(';');
@@ -506,6 +507,19 @@ impl Osc {
             let percent = it.next().and_then(|x| x.parse::<u8>().ok()).unwrap_or(0).min(100);
             out.push(TermEvent::Progress(state, percent));
         }
+    }
+
+    /// The shell marked this place, one of those [`new_mark`](Self::new_mark) tells apart.
+    fn marked(&mut self, mark: u8) {
+        // Where a right prompt ends no typing starts. Nushell shows its own first, and marks one end for both.
+        if std::mem::take(&mut self.right) && mark == b'B' {
+            return;
+        }
+        self.typing = mark == b'B';
+        if self.typing {
+            self.line_broke = None;
+        }
+        self.new_mark = Some(mark);
     }
 }
 
@@ -570,8 +584,6 @@ pub struct Terminal {
     further: bool,
     /// Enter was sent since the shell marked where its prompt starts.
     entered: bool,
-    /// By the same marks a right prompt started after typing could, and didn't end.
-    right: bool,
     /// The oldest lines, kept compactly, in front of the grid's history (ADR 0059).
     archive: Archive,
     /// How far the view is scrolled back beyond the grid's history.
@@ -635,7 +647,6 @@ impl Terminal {
             in_command: false,
             further: false,
             entered: false,
-            right: false,
             archive: Archive::new(size.cols),
             back: 0,
             pick: None,
@@ -698,14 +709,6 @@ impl Terminal {
             from = at;
             if matches!(m, b'J' | b'c') {
                 self.wiped(m);
-                continue;
-            }
-            if m == b'r' {
-                self.right = matches!(self.mark, ShellMark::Input { .. });
-                continue;
-            }
-            // Where a right prompt ends no typing starts. Nushell shows its own first, and marks one end for both.
-            if std::mem::take(&mut self.right) && m == b'B' {
                 continue;
             }
             if m == b'B' && self.holding() {
@@ -1250,7 +1253,7 @@ impl Terminal {
     fn forget_marks(&mut self) {
         self.osc = Osc::default();
         self.mark = ShellMark::None;
-        (self.in_command, self.further, self.entered, self.right) = (false, false, false, false);
+        (self.in_command, self.further, self.entered) = (false, false, false);
     }
     /// Another session starts here, after one that may have ended anywhere: in a line being typed, in a full-screen
     /// program, within a sequence. It finds a terminal as a new one is, under what is shown: a shell takes it that
@@ -1661,6 +1664,8 @@ mod tests {
             // It isn't marked, and nothing else tells it from the first.
             ("<A>$ <B>", "\r\n$ "),
             ("<A>$ <B>", "\n\r\x1b[1m$ "),
+            // Of its two prompts only the right one is, with an end of its own. So is that of the first.
+            ("<A>$ <B>\x1b[30C<P;k=r>web<B>\x1b[33D", "\r\n$ \x1b[30C<P;k=r>web<B>\x1b[33D"),
             // PowerShell on Windows puts the cursor back on the line whenever it shows what is typed there, in the top
             // row too.
             ("<A>$ <B>", "\x1b[1;3Hif a\r\n$ "),
@@ -1739,9 +1744,11 @@ mod tests {
             assert_eq!(at_mark(&x), Some(("web$ ".into(), "ls".into())), "{shown:?}");
             x.feed(marks("\r\n<C>").as_bytes());
             assert_eq!(x.shell_mark(), &ShellMark::Running, "{shown:?}");
-            // The next prompt has its own end.
-            x.feed(marks("<D><A>db$ <B>").as_bytes());
-            assert_eq!(at_mark(&x), Some(("db$ ".into(), String::new())), "{shown:?}");
+            // The next prompt has its own end, with a right prompt and without.
+            for (next, prompt) in [(shown, "web$ "), ("<A>db$ <B>", "db$ ")] {
+                x.feed(marks(&format!("<D>\r\n{next}")).as_bytes());
+                assert_eq!(at_mark(&x), Some((prompt.into(), String::new())), "{shown:?}");
+            }
             // And so has one after a session that ended in a right prompt.
             x.feed(marks("<P;k=r>").as_bytes());
             x.reset();

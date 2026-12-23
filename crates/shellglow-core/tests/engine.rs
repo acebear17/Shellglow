@@ -907,7 +907,7 @@ async fn a_shell_s_marks_tell_its_prompt_from_a_further_line_of_a_command() {
             };
             let [one, more, right] =
                 [("A", "$ "), (further, "$ "), ("P;k=r", "web>")].map(|(m, t)| marked(m, t));
-            format!("PS1=$'{one}'\nPS2=$'{more}'\nRPS1=$'{right}'\n")
+            format!("PS1=$'{one}'\nPS2=$'{more}'\nRPS1=$'{right}'\nRPS2=$'{right}'\n")
         };
         std::fs::write(w.root.join(".bash_profile"), prompts(r"\[", r"\]")).unwrap();
         std::fs::write(w.root.join(".zshrc"), prompts("%{", "%}")).unwrap();
