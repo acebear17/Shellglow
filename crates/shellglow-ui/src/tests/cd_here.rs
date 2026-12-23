@@ -316,10 +316,9 @@ fn a_message_says_why_nothing_was_typed_and_offers_what_can_be_done_instead() {
         assert_eq!(said(Outcome::Refused(why)), (text.into(), String::new(), String::new()));
     }
     // Such a name is no more than a name in what is said of it.
-    beside(&w, server(), "/srv/a\nThe folder was changed.\u{1}");
+    beside(&w, server(), "/srv/a\nThe folder\u{2028}was changed.\u{1}");
     choose(&w, which, &["my logs"]);
-    let written =
-        r"The path /srv/a\nThe folder was changed.\u{1}/my logs can't be typed safely into this shell.";
+    let written = r"The path /srv/a\nThe folder\u{2028}was changed.\u{1}/my logs can't be typed safely into this shell.";
     assert!(said(Outcome::Refused(Refused::Characters)).0.starts_with(written));
     beside(&w, w.ui.core.local_files(), "//server/share");
     choose(&w, which, &["my logs"]);
@@ -440,6 +439,12 @@ fn the_keyboard_goes_back_to_the_terminal_when_it_is_asked_for_and_not_once_it_i
         w.ui.api().set_palette_open(open);
     }
     assert!(!has_keyboard(&w, &web));
+    // Earlier commands that were offered for the line as it was are gone, and don't hold it back.
+    let offered = |list: &[&str]| w.ui.api().set_suggestions(crate::ui::strings(list.iter().copied()));
+    offered(&["ls -l"]);
+    w.ui.cd_send(to.clone(), How::Run);
+    assert!(has_keyboard(&w, &web));
+    assert_eq!(w.ui.api().get_suggestions().row_count(), 0);
     let before = given_back(&w);
     w.ui.cd_done(to.clone(), Outcome::Done);
     assert_eq!(given_back(&w), before, "the person may be typing somewhere else by now");
@@ -471,6 +476,30 @@ fn the_find_bar_gives_the_keyboard_back_once_it_is_closed() {
         assert!(!has_keyboard(&w, &web));
         w.ui.find_close();
         assert!(has_keyboard(&w, &web), "{open}");
+    }
+}
+
+/// Messages can be used beside one.
+#[test]
+fn a_dialog_keeps_the_keyboard_whatever_a_message_types_in_the_terminal() {
+    let w = world();
+    let (web, _end) = terminal(&w, "web");
+    let which = beside(&w, server(), "/srv");
+    choose(&w, which, &["data"]);
+    let conflict = |open| crate::EditConflictData { open, ..Default::default() };
+    let dialogs: [(&str, &dyn Fn(bool)); 3] = [
+        ("a file that changed", &|open| w.ui.api().set_edit_conflict(conflict(open))),
+        ("a script's form", &|open| w.ui.api().set_script_form_open(open)),
+        ("Proton Pass", &|open| w.ui.api().set_pass_install_open(open)),
+    ];
+    assert!(has_keyboard(&w, &web));
+    for (name, show) in dialogs {
+        show(true);
+        assert!(!has_keyboard(&w, &web), "{name}");
+        w.ui.cd_send(w.ui.cd_to(which).unwrap(), How::Type);
+        assert!(!has_keyboard(&w, &web), "{name}");
+        show(false);
+        assert!(has_keyboard(&w, &web), "{name}");
     }
 }
 

@@ -152,14 +152,17 @@ component Pane inherits Rectangle {
     // The pane in front takes the keyboard when it comes forward, or when what covered it is gone. Never while
     // something else is open, and never from a field the person is typing in unless they ask for it: with Escape on a
     // divider, with "Back to now", or by having a command typed here.
-    property <bool> free: root.data.active && Api.page == "terminal" && !Api.locked && !Api.palette-open && !Api.prompt-open && !Api.paste-open && !Api.picker-open && Api.import-step == 0 && !Api.update-open && !Api.passbolt-open && !Api.bitwarden-open && !Api.reservations-open && !Api.ai-add-open && !Api.asking && !Api.menu-open && !Api.sheet-open && !Api.share-open && !Api.raise-open && !Api.ai-full-open && Api.suggestions.length == 0;
+    property <bool> free: root.data.active && Api.page == "terminal" && !Api.locked && !Api.palette-open && !Api.prompt-open && !Api.paste-open && !Api.picker-open && Api.import-step == 0 && !Api.update-open && !Api.passbolt-open && !Api.bitwarden-open && !Api.reservations-open && !Api.ai-add-open && !Api.asking && !Api.menu-open && !Api.sheet-open && !Api.share-open && !Api.raise-open && !Api.ai-full-open && !Api.edit-conflict.open && !Api.script-form-open && !Api.pass-install-open && Api.suggestions.length == 0;
     // They asked for it while Find was open. Find that is opened after they asked keeps the keyboard as ever.
     property <bool> asked;
+    // Whether they are typing in Find.
+    in property <bool> finding;
     property <bool> wanted: root.free && (root.asked || !Api.find-open);
     property <bool> due: true;
-    // What was asked is over once something covers the pane.
+    // What was asked is over once something covers the pane, or once they go back to Find.
     changed wanted => { self.due = true; if (!self.wanted) { self.asked = false; } }
-    Timer { interval: 60ms; running: root.due && root.wanted; triggered => { root.due = false; root.asked = false; screen.focus(); } }
+    changed finding => { if (self.finding) { self.asked = false; } }
+    Timer { interval: 60ms; running: root.due && root.wanted; triggered => { root.due = false; screen.focus(); } }
     property <int> handed-back: Api.back-to-pane;
     // At once, for the next key. The window takes the keyboard once a menu is gone (`Uncovered`), and then the timer
     // gives it back.
@@ -378,6 +381,8 @@ export component TerminalPage inherits Rectangle {
     property <bool> files-off: Api.sftp-off && !Api.dock-here;
     // Beside a shell of this computer, what is dropped goes to the terminal.
     property <bool> drop-on-dock: Api.dock-open && !Api.dock-here;
+    // Whether the find bar has the keyboard.
+    property <bool> finding;
     // The room around the panes, and between them.
     pure function gap(alone: bool) -> length { alone ? 0px : 6px }
     // A pane's length one way: its share of what the panes have together, less its half of the gaps beside it.
@@ -439,6 +444,7 @@ export component TerminalPage inherits Rectangle {
                         accepted => { Api.find-step(true); }
                         key(e) => { if (e.text == Key.Escape) { Api.find-close(); return true; } false }
                         init => { self.grab(); }
+                        changed has-focus => { root.finding = self.has-focus; }
                     }
                     Label { text: Api.find-count; color: Theme.soft; font-size: Theme.t-small; }
                     IconButton { size: 32px * Theme.scale; icon: Icons.up; tip: @tr("Earlier"); clicked => { Api.find-step(true); } }
@@ -508,7 +514,7 @@ export component TerminalPage inherits Rectangle {
             y: area.gap + p.y * area.ih + (p.y > 0 ? area.gap / 2 : 0px);
             width: root.part(area.width, p.x, p.w, area.gap);
             height: root.part(area.height, p.y, p.h, area.gap);
-            if p.kind == "" : Pane { width: 100%; height: 100%; data: p; alone: Api.panes.length == 1; }
+            if p.kind == "" : Pane { width: 100%; height: 100%; data: p; alone: Api.panes.length == 1; finding: root.finding; }
             if p.kind == "desktop" : DeskPane { width: 100%; height: 100%; data: p; alone: Api.panes.length == 1; }
             if p.kind == "document" : DocPane { width: 100%; height: 100%; data: p; alone: Api.panes.length == 1; }
         }

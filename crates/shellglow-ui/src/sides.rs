@@ -8,6 +8,7 @@ use shellglow_core::fs::{EntryKind, FileSystem, join, parent};
 use shellglow_core::model::{Host, Id, Protocol};
 use shellglow_core::monitor::human;
 use shellglow_core::session::cd;
+use shellglow_core::terminal::paste::is_line_end;
 use shellglow_core::transfer::document::ConflictDetection;
 use shellglow_core::transfer::policy::Operation;
 use shellglow_core::transfer::queue::{
@@ -1304,6 +1305,8 @@ impl Ui {
         self.within(self.win_of(&to.session), || {
             if self.active().as_ref() == Some(&to.session) {
                 let a = self.api();
+                // Earlier commands were offered for the line as it was, and keep the keyboard while they show.
+                a.set_suggestions(strings(Vec::<String>::new()));
                 a.set_back_to_pane(a.get_back_to_pane().wrapping_add(1));
             }
         });
@@ -1336,7 +1339,8 @@ impl Ui {
             },
         };
         // Somebody else's text. What can't be typed is written out: so it is seen, and breaks no line.
-        let written = |c: char| if c.is_control() { c.escape_default().to_string() } else { c.into() };
+        let untyped = |c: char| c.is_control() || is_line_end(c);
+        let written = |c: char| if untyped(c) { c.escape_default().to_string() } else { c.into() };
         let folder: String = to.folder.chars().map(written).collect();
         let words = self.say(words, &file_name(&folder), &folder);
         match outcome {

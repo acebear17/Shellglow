@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Resizing split panes without the pointer (#82): the shortcuts, the palette, the menu and the dividers.
 
-use super::{World, labelled, world};
+use super::{World, click_again_at, labelled, world};
 use crate::ui::Ui;
 use shellglow_core::shortcuts::{Chord, Key as Bound};
 use slint::platform::{Key, WindowEvent};
@@ -266,6 +266,23 @@ fn find_opened_right_after_escape_on_a_divider_keeps_the_keyboard() {
     ui.api().set_find_open(true);
     passes(0);
     assert!(!labelled(ui, "Find in this terminal").is_empty());
+    passes(200);
+    assert_eq!(ui.state.borrow().typing_in, None);
+}
+
+#[test]
+fn a_click_in_the_find_bar_right_after_escape_on_a_divider_takes_the_keyboard_there() {
+    let w = laid_out();
+    let ui = &w.ui;
+    let passes = |ms| i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(ms));
+    ui.api().set_find_open(true);
+    tab_to_the_divider(ui);
+    let field = labelled(ui, "Find in this terminal").remove(0);
+    let (at, size) = (field.absolute_position(), field.size());
+    tap(ui, Key::Escape);
+    passes(0);
+    assert_eq!(ui.state.borrow().typing_in, ui.active());
+    click_again_at(ui, at.x + size.width / 2.0, at.y + size.height / 2.0);
     passes(200);
     assert_eq!(ui.state.borrow().typing_in, None);
 }
