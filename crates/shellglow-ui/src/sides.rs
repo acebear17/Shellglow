@@ -1317,7 +1317,8 @@ impl Ui {
     pub(crate) fn cd_done(&self, to: CdTo, outcome: cd::Outcome) {
         use cd::{Outcome, Refused, Wait};
         let words = match &outcome {
-            Outcome::Done => return,
+            // Its newest line is in view again, also when the shell shows nothing there.
+            Outcome::Done => return self.paint(&to.session),
             Outcome::Refused(why) => match why {
                 Refused::NotFolder => "cd-not-folder",
                 Refused::Elsewhere if to.fs.is_this_computer() => "cd-network",

@@ -224,11 +224,16 @@ fn escape_on_a_divider_gives_the_keyboard_to_the_terminal_in_front() {
     let ui = &w.ui;
     // With the find bar open, a terminal doesn't take the keyboard by itself.
     ui.api().set_find_open(true);
-    let passes = || i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(200));
+    let passes = |ms| i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(ms));
     tab_to_the_divider(ui);
-    passes();
+    passes(200);
     assert_eq!(ui.state.borrow().typing_in, None);
+    let sizes = front(ui);
     tap(ui, Key::Escape);
-    passes();
+    // At once: the next key isn't for the divider any more.
+    passes(0);
+    tap(ui, Key::RightArrow);
+    assert_eq!(front(ui), sizes);
+    passes(200);
     assert_eq!(ui.state.borrow().typing_in, ui.active());
 }

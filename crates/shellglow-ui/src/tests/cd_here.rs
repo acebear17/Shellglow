@@ -3,13 +3,15 @@
 
 use super::{World, click_again_at, click_at, labelled, world};
 use crate::showcase::Shown;
+use i_slint_backend_testing::ElementHandle;
 use shellglow_core::assist::screen::QUIET;
 use shellglow_core::fs::{Entry, EntryKind, FileSystem};
 use shellglow_core::live::{Live, State};
 use shellglow_core::model::Protocol;
 use shellglow_core::session::cd::{How, Outcome, Refused, Wait};
 use shellglow_core::session::{LinkEnd, ToRemote, local::Program};
-use slint::{ComponentHandle, Model};
+use slint::platform::{Key, WindowEvent};
+use slint::{ComponentHandle, Model, SharedString};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
@@ -111,20 +113,22 @@ fn waits(why: Wait) -> Outcome {
 fn given_back(w: &World) -> i32 {
     w.ui.api().get_back_to_pane()
 }
-/// Whether this terminal, the one in front, has the keyboard a moment from now, with the panes made as drawing them
-/// would.
+/// Whether this terminal, the one in front, has the keyboard a moment from now. As in the app, what changed is noticed
+/// first, then what is due is made (looking for something does that, as drawing would), and then time goes by.
 fn has_keyboard(w: &World, s: &Live) -> bool {
-    assert_eq!(labelled(&w.ui, &format!("Terminal {}", s.title())).len(), 1);
-    // What changed is noticed first, and only then the time it waits begins.
     i_slint_backend_testing::mock_elapsed_time(Duration::ZERO);
+    assert_eq!(labelled(&w.ui, &format!("Terminal {}", s.title())).len(), 1);
     i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(200));
     w.ui.state.borrow().typing_in.as_ref() == Some(&s.id)
 }
 /// Where something is in the window: its left and top, right and bottom.
-fn area(w: &World, label: &str) -> [f32; 4] {
-    let e = labelled(&w.ui, label).remove(0);
+fn at(e: &ElementHandle) -> [f32; 4] {
     let (at, size) = (e.absolute_position(), e.size());
     [at.x, at.y, at.x + size.width, at.y + size.height]
+}
+/// The same of the first that is called this.
+fn area(w: &World, label: &str) -> [f32; 4] {
+    at(&labelled(&w.ui, label)[0])
 }
 /// The middle of what two areas have in common.
 fn middle(a: [f32; 4], b: [f32; 4]) -> (f32, f32) {
@@ -371,6 +375,17 @@ fn the_second_click_of_a_double_one_on_a_message_is_not_for_what_was_under_it() 
         assert_eq!(follows(), !before, "{button}");
         click_at(&w.ui, x, y);
     }
+    // Nor does it do what another message that moved there offers. But several are closed one right after the other.
+    for (button, left) in [("Dismiss", 0), ("Type it", 1)] {
+        for _ in 0..2 {
+            w.ui.cd_done(w.ui.cd_to(which).unwrap(), waits(Wait::Unsure { looks: true }));
+        }
+        let lower = at(labelled(&w.ui, button).last().unwrap());
+        let (x, y) = middle(lower, lower);
+        click_at(&w.ui, x, y);
+        click_again_at(&w.ui, x, y);
+        assert_eq!(w.ui.state.borrow().toasts.len(), left, "{button}");
+    }
 }
 
 #[test]
@@ -387,6 +402,13 @@ fn the_keyboard_goes_back_to_the_terminal_when_it_is_asked_for_and_not_once_it_i
     assert!(!has_keyboard(&w, &web));
     labelled(&w.ui, "Change Directory Here").remove(0).invoke_accessible_default_action();
     assert!(has_keyboard(&w, &web));
+    // It is over once something covers the terminal: what comes after that keeps the keyboard.
+    w.ui.cd_send(to.clone(), How::Run);
+    for open in [true, false] {
+        i_slint_backend_testing::mock_elapsed_time(Duration::ZERO);
+        w.ui.api().set_palette_open(open);
+    }
+    assert!(!has_keyboard(&w, &web));
     let before = given_back(&w);
     w.ui.cd_done(to.clone(), Outcome::Done);
     assert_eq!(given_back(&w), before, "the person may be typing somewhere else by now");
@@ -398,12 +420,62 @@ fn the_keyboard_goes_back_to_the_terminal_when_it_is_asked_for_and_not_once_it_i
     assert_eq!((given_back(&w), w.ui.active()), (before + 1, Some(web.id.clone())));
 }
 
+/// The first one closes the menu, and the second falls on the file that lay under it.
+#[test]
+fn the_second_click_of_a_double_one_in_the_menu_leaves_the_keyboard_in_the_terminal() {
+    let w = world();
+    let (web, _end) = terminal(&w, "web");
+    let which = beside(&w, server(), "/srv");
+    choose(&w, which, &["data"]);
+    w.ui.toggle_dock();
+    let line = || {
+        w.ui.file_menu(which);
+        area(&w, "Change Directory Here")
+    };
+    // Opened where the line lies over another file.
+    let (file, there) = (area(&w, "app.conf"), line());
+    w.ui.pointer.set((file[0] - there[0], file[1] - there[1]));
+    let (x, y) = middle(file, line());
+    click_at(&w.ui, x, y);
+    click_again_at(&w.ui, x, y);
+    assert!(has_keyboard(&w, &web));
+    assert!(w.ui.cd_to(which).is_some(), "the folder is still the chosen one");
+    // The next one is for the file.
+    click_at(&w.ui, x, y);
+    assert!(!has_keyboard(&w, &web));
+    assert!(w.ui.cd_to(which).is_none());
+}
+
+/// It would send what is begun there, or answer a question.
+#[test]
+fn an_enter_that_chose_the_line_and_is_still_held_is_not_for_the_terminal() {
+    let w = world();
+    let (web, mut end) = terminal(&w, "web");
+    let which = beside(&w, server(), "/srv");
+    choose(&w, which, &["data"]);
+    w.ui.file_menu(which);
+    assert!(!has_keyboard(&w, &web));
+    let press = |key: SharedString| w.ui.app.window().dispatch_event(WindowEvent::KeyPressed { text: key });
+    let still =
+        |key: SharedString| w.ui.app.window().dispatch_event(WindowEvent::KeyPressRepeated { text: key });
+    for key in [Key::DownArrow, Key::DownArrow, Key::Return] {
+        press(key.into());
+    }
+    assert!(has_keyboard(&w, &web));
+    still(Key::Return.into());
+    // One that is pressed there is, however long it is held.
+    press("l".into());
+    still("l".into());
+    assert_eq!(arrives(&mut end), "ll");
+}
+
 /// It goes back there when a line is typed, as with any key, by which time the person may be typing in a field.
 #[test]
 fn a_terminal_that_goes_back_to_its_newest_output_leaves_the_keyboard_where_it_is() {
     let w = world();
     let (web, _end) = terminal(&w, "web");
-    beside(&w, server(), "/srv");
+    let which = beside(&w, server(), "/srv");
+    choose(&w, which, &["data"]);
     w.ui.toggle_dock();
     web.feed(&b"more\r\n".repeat(60));
     assert!(has_keyboard(&w, &web));
@@ -416,8 +488,11 @@ fn a_terminal_that_goes_back_to_its_newest_output_leaves_the_keyboard_where_it_i
     let (x, y) = middle(field, field);
     click_at(&w.ui, x, y);
     assert!(!has_keyboard(&w, &web));
+    assert_eq!(w.ui.api().get_back_pane(), web.id.as_str());
     web.with(|t| t.scroll_to_bottom());
-    w.ui.paint(&web.id);
+    // Which is shown at once, whether or not the shell answers the line.
+    w.ui.cd_done(w.ui.cd_to(which).unwrap(), Outcome::Done);
+    assert_eq!(w.ui.api().get_back_pane(), "");
     assert!(!has_keyboard(&w, &web), "it was taken from the field");
     // The button for going back there is there for typing on.
     looks_back();

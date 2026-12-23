@@ -125,11 +125,15 @@ component Pane inherits Rectangle {
         accessible-description: !root.data.ai.on ? root.data.assist-text
             : (root.data.ai.view ? Words.say("ai-view-tab-plain", root.data.ai.program, "") : Words.say("ai-held-tab-plain", root.data.ai.program, ""))
                 + (root.data.assist-text != "" ? " " + root.data.assist-text : "");
+        // A key that was down before the keyboard came here, such as the Enter that chose a menu's line, isn't for it.
+        property <bool> held-over;
         key-pressed(e) => {
+            if (e.repeat && self.held-over) { return accept; }
+            self.held-over = false;
             if (Api.key(root.data.id, e.text, e.modifiers.control, e.modifiers.alt, e.modifiers.shift, e.modifiers.meta)) { return accept; }
             reject
         }
-        focus-changed-event => { Api.focus-changed(root.data.id, self.has-focus); }
+        focus-changed-event => { self.held-over = self.has-focus; Api.focus-changed(root.data.id, self.has-focus); }
         touch := TouchArea {
             mouse-cursor: MouseCursor.text;
             pointer-event(e) => {
@@ -152,10 +156,12 @@ component Pane inherits Rectangle {
     property <bool> asked;
     property <bool> wanted: root.free && (root.asked || !Api.find-open);
     property <bool> due: true;
-    changed wanted => { self.due = true; }
+    // What was asked is over once something covers the pane.
+    changed wanted => { self.due = true; if (!self.wanted) { self.asked = false; } }
     Timer { interval: 60ms; running: root.due && root.wanted; triggered => { root.due = false; root.asked = false; screen.focus(); } }
     property <int> handed-back: Api.back-to-pane;
-    changed handed-back => { if (root.free) { root.asked = true; root.due = true; } }
+    // At once, for the next key, and then again: once a menu is gone, the window takes the keyboard (`Uncovered`).
+    changed handed-back => { if (root.free) { root.asked = true; root.due = true; screen.focus(); } }
 
     // Scrollback: a thin bar, only when there is something above.
     if data.history > 0 : bar := Rectangle {

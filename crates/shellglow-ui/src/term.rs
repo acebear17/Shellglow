@@ -2202,7 +2202,7 @@ impl Ui {
         let Some((old, alone)) = picked else { return };
         self.refresh_tabs();
         if alone {
-            // It takes the place of the one that was shown.
+            // It takes the place of the one that was shown; a terminal ends full screen instead.
             return self.refresh_panes();
         }
         self.paint(&old);

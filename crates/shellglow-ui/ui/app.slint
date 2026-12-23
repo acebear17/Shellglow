@@ -252,10 +252,26 @@ component Tab inherits Rectangle {
     if root.front : Rectangle { y: parent.height - 2px; height: 2px; x: Theme.s2; width: parent.width - 16px; background: Theme.accent; border-radius: 1px; }
 }
 
+// Where something was that went away when it was clicked. For half a second it takes the clicks there: the second one of
+// a double click isn't for what is there now.
+component Gone inherits TouchArea {
+    width: 0px;
+    height: 0px;
+    out property <bool> waits: self.height > 0px;
+    Timer { interval: 500ms; running: root.waits; triggered => { root.height = 0px; } }
+    public function from(x: length, y: length, width: length, height: length) {
+        self.x = x;
+        self.y = y;
+        self.width = width;
+        self.height = height;
+    }
+}
+
 component Overlays inherits Rectangle {
     // Another page: what was pointed at may be gone.
     property <string> page: Api.page;
     changed page => { Tip.text = ""; }
+    menu-gone := Gone { }
     if Api.menu-open : Rectangle {
         TouchArea { clicked => { Api.menu-open = false; } pointer-event(e) => { if (e.kind == PointerEventKind.down) { Api.menu-open = false; } } }
         chooser := FocusScope {
@@ -269,7 +285,7 @@ component Overlays inherits Rectangle {
                 reject
             }
         }
-        Rectangle {
+        card := Rectangle {
             width: 250px * Theme.scale;
             // A menu taller than the window scrolls inside it.
             property <length> full: Api.menu.length * 32px * Theme.scale + 10px;
@@ -296,7 +312,7 @@ component Overlays inherits Rectangle {
                     accessible-role: button;
                     accessible-label: m.title;
                     accessible-action-default => { Api.menu-open = false; Api.menu-pick(m.id); }
-                    mt := TouchArea { clicked => { Api.menu-open = false; Api.menu-pick(m.id); } }
+                    mt := TouchArea { clicked => { menu-gone.from(card.x, card.y, card.width, card.height); Api.menu-open = false; Api.menu-pick(m.id); } }
                     Icon { x: 9px; source: Icons.named(m.icon); tone: m.on ? Theme.bad : Theme.soft; size: 14px * Theme.scale; }
                     Label { x: 14px + 20px * Theme.scale; width: parent.width - self.x - (m.detail == "" ? 10px : 100px * Theme.scale); text: m.title; color: m.on ? Theme.bad : Theme.text; }
                     Label { x: parent.width - 90px * Theme.scale; width: 82px * Theme.scale; text: m.detail; color: Theme.faint; font-size: Theme.t-small; horizontal-alignment: right; }
@@ -711,14 +727,8 @@ component Overlays inherits Rectangle {
         }
     }
 
-    // Where the toasts were when a button of one was pressed: the second click of a double one isn't for what is there.
-    was := TouchArea {
-        x: toasts.x;
-        y: root.height - self.height - 20px;
-        width: toasts.width;
-        height: 0px;
-    }
-    Timer { interval: 500ms; running: was.height > 0px; triggered => { was.height = 0px; } }
+    // Under the toasts: another one that moved there can be closed right after the first, but not do what it offers.
+    toast-gone := Gone { }
     // Toasts: completion, warning, error. Each can be dismissed.
     toasts := VerticalLayout {
         x: root.width - self.width - 20px;
@@ -752,8 +762,8 @@ component Overlays inherits Rectangle {
                     }
                 }
                 tx := Label { text: t.text; wrap: word-wrap; horizontal-stretch: 1; }
-                if t.action != "" : VerticalLayout { alignment: center; Button { quiet: true; text: t.action; clicked => { was.height = toasts.height; Api.toast-action(t.id); } } }
-                VerticalLayout { alignment: center; IconButton { icon: Icons.close; tip: @tr("Dismiss"); clicked => { was.height = toasts.height; Api.toast-close(t.id); } } }
+                if t.action != "" : VerticalLayout { alignment: center; Button { quiet: true; text: t.action; clicked => { if (!toast-gone.waits) { toast-gone.from(toasts.x, toasts.y, toasts.width, toasts.height); Api.toast-action(t.id); } } } }
+                VerticalLayout { alignment: center; IconButton { icon: Icons.close; tip: @tr("Dismiss"); clicked => { toast-gone.from(toasts.x, toasts.y, toasts.width, toasts.height); Api.toast-close(t.id); } } }
             }
         }
     }
