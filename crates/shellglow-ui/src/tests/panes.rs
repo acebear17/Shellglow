@@ -140,11 +140,15 @@ fn a_pane_that_is_picked_while_only_one_is_shown_takes_its_place() {
     assert_eq!(shown(), ids);
 }
 
+/// Let some time pass, in milliseconds.
+fn passes(ms: u64) {
+    i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(ms));
+}
+
 #[test]
 fn the_keyboard_goes_to_the_next_pane_though_the_find_bar_is_open() {
     let w = three();
     let ui = &w.ui;
-    let passes = |ms| i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(ms));
     for (alone, to) in [(false, Toward::Left), (true, Toward::Right)] {
         if alone {
             ui.toggle_focus_mode();
@@ -250,7 +254,6 @@ fn escape_on_a_divider_gives_the_keyboard_to_the_terminal_in_front() {
     let ui = &w.ui;
     // With the find bar open, a terminal doesn't take the keyboard by itself.
     ui.api().set_find_open(true);
-    let passes = |ms| i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(ms));
     tab_to_the_divider(ui);
     passes(200);
     assert_eq!(ui.state.borrow().typing_in, None);
@@ -268,7 +271,6 @@ fn escape_on_a_divider_gives_the_keyboard_to_the_terminal_in_front() {
 fn the_keyboard_is_given_back_to_no_other_pane() {
     let w = three();
     let ui = &w.ui;
-    let passes = |ms| i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(ms));
     for (id, _) in places(ui) {
         ui.pick_pane(&id);
         passes(0);
@@ -284,7 +286,6 @@ fn the_keyboard_is_given_back_to_no_other_pane() {
 fn find_opened_right_after_escape_on_a_divider_keeps_the_keyboard() {
     let w = laid_out();
     let ui = &w.ui;
-    let passes = |ms| i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(ms));
     tab_to_the_divider(ui);
     tap(ui, Key::Escape);
     passes(0);
@@ -300,7 +301,6 @@ fn find_opened_right_after_escape_on_a_divider_keeps_the_keyboard() {
 fn a_click_in_the_find_bar_right_after_escape_on_a_divider_takes_the_keyboard_there() {
     let w = laid_out();
     let ui = &w.ui;
-    let passes = |ms| i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(ms));
     ui.api().set_find_open(true);
     tab_to_the_divider(ui);
     let field = labelled(ui, "Find in this terminal").remove(0);
