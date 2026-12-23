@@ -451,6 +451,8 @@ export global Api {
 
     // search inside a terminal
     in-out property <bool> find-open;
+    // Goes up each time Find is asked for. Its field takes the keyboard then, also when it is open already.
+    in property <int> find-turn;
     in-out property <string> find-text;
     in property <string> find-count;
     callback find(string);
@@ -1002,13 +1004,15 @@ export global Api {
 
     // Something over the window holds the keyboard, out of the reach of the window's own keys: a dialog, the
     // palette, a menu, the host sheet. What had the keyboard goes with it; once none is left, the window takes
-    // the keyboard back (`Uncovered`). A dialog added over the window belongs here.
-    out property <bool> covered: self.palette-open || self.prompt-open || self.paste-open || self.update-open
+    // the keyboard back (`Uncovered`). A dialog added over the window belongs here: in the first list if it is a
+    // page's own, out of sight once that page is left, and else in the second.
+    out property <bool> covered: self.covered-anywhere || self.forward-open || self.snippet-open || self.run-review-open
+        || self.macro-open || self.key-making || self.identity-adding;
+    out property <bool> covered-anywhere: self.palette-open || self.prompt-open || self.paste-open || self.update-open
         || self.import-step > 0 || self.passbolt-open || self.bitwarden-open || self.pass-install-open
         || self.reservations-open || self.ai-add-open || self.picker-open || self.recording != "" || self.asking
-        || self.menu-open || self.sheet-open || self.forward-open || self.snippet-open || self.run-review-open
-        || self.macro-open || self.key-making || self.identity-adding || self.edit-conflict.open
-        || self.script-form-open || self.share-open || self.raise-open || self.ai-full-open;
+        || self.menu-open || self.sheet-open || self.edit-conflict.open || self.script-form-open
+        || self.share-open || self.raise-open || self.ai-full-open;
     // The Keys page's own two dialogs: a new key, a new sign-in.
     in-out property <bool> key-making;
     in-out property <bool> identity-adding;

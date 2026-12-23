@@ -10,8 +10,8 @@ use shellglow_core::live::{Live, State};
 use shellglow_core::model::Protocol;
 use shellglow_core::session::cd::{How, Outcome, Refused, Wait};
 use shellglow_core::session::{LinkEnd, ToRemote, local::Program};
-use slint::platform::{Key, WindowEvent};
-use slint::{ComponentHandle, Model, SharedString};
+use slint::platform::{Key, PointerEventButton, WindowEvent};
+use slint::{ComponentHandle, LogicalPosition, Model, SharedString};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
@@ -490,6 +490,53 @@ fn the_find_bar_gives_the_keyboard_back_once_it_is_closed() {
         }
         assert_eq!(has_keyboard(&w, &web), !open);
     }
+}
+
+/// The bar stays open while the terminal has the keyboard. What is typed for it would go to the shell.
+#[test]
+fn the_find_bar_has_the_keyboard_each_time_it_is_asked_for() {
+    let w = world();
+    let (web, mut end) = terminal(&w, "web");
+    let which = beside(&w, server(), "/srv");
+    choose(&w, which, &["data"]);
+    let send = |event| w.ui.app.window().dispatch_event(event);
+    let ways: [(&str, &dyn Fn()); 4] = [
+        ("its keys", &|| assert!(w.ui.run_action("terminal.find"))),
+        ("its button", &|| press(&w.ui, "Find")),
+        ("the terminal's menu", &|| {
+            let others = labelled(&w.ui, "Find").len();
+            let (x, y) = middle(area(&w, "Terminal web"), area(&w, "Terminal web"));
+            let (position, button) = (LogicalPosition::new(x, y), PointerEventButton::Right);
+            send(WindowEvent::PointerPressed { position, button });
+            send(WindowEvent::PointerReleased { position, button });
+            assert!(w.ui.api().get_menu_open() && !has_keyboard(&w, &web));
+            labelled(&w.ui, "Find").remove(others).invoke_accessible_default_action();
+            assert!(!w.ui.api().get_menu_open());
+        }),
+        ("the palette", &|| {
+            w.ui.api().set_palette_open(true);
+            assert!(!has_keyboard(&w, &web));
+            w.ui.palette_search("find");
+            let line = w.ui.api().get_palette().iter().position(|p| p.id == "do:find").unwrap();
+            w.ui.palette_run(line as i32);
+        }),
+    ];
+    let types = |key: &str| send(WindowEvent::KeyPressed { text: key.into() });
+    for (n, (name, ask)) in ways.into_iter().enumerate() {
+        // The bar is closed the first time, and open the second.
+        for _ in 0..2 {
+            w.ui.cd_send(w.ui.cd_to(which).unwrap(), How::Run);
+            assert!(has_keyboard(&w, &web), "{name}");
+            ask();
+            assert!(!has_keyboard(&w, &web), "{name}");
+            types(&n.to_string());
+            assert_eq!(w.ui.api().get_find_text(), n.to_string().as_str(), "{name}");
+        }
+        w.ui.find_close();
+    }
+    assert!(has_keyboard(&w, &web));
+    types("l");
+    assert_eq!(arrives(&mut end), "l");
 }
 
 /// Messages can be used beside one.

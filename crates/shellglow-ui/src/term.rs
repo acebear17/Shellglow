@@ -2933,7 +2933,7 @@ impl Ui {
                 s.with(|t| t.select_all());
                 self.paint(&id);
             }
-            "find" => self.api().set_find_open(true),
+            "find" => self.find_open(),
             "clear" => {
                 s.with(|t| t.clear_scrollback());
                 self.paint(&id);
@@ -3172,6 +3172,11 @@ impl Ui {
             self.api().set_find_count(format!("{at}/{n}").into());
             self.paint(&id);
         }
+    }
+    pub fn find_open(&self) {
+        let a = self.api();
+        a.set_find_open(true);
+        a.set_find_turn(a.get_find_turn().wrapping_add(1));
     }
     pub fn find_close(&self) {
         if !self.api().get_find_open() {

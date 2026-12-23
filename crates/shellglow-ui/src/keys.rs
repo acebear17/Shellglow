@@ -303,7 +303,6 @@ impl Ui {
 
     /// Do what an action does. False when there was nothing for it to do, so the keys go on.
     pub fn run_action(self: &Rc<Self>, id: &str) -> bool {
-        let a = self.api();
         match id {
             "app.palette" => self.in_main(|| {
                 let a = self.api();
@@ -344,7 +343,7 @@ impl Ui {
             "panes.bigger" => return self.grow_pane(1.0),
             "panes.smaller" => return self.grow_pane(-1.0),
             "panes.even" => return self.even_panes(),
-            "terminal.find" => a.set_find_open(true),
+            "terminal.find" => self.find_open(),
             "terminal.bigger" => self.zoom(1),
             "terminal.smaller" => self.zoom(-1),
             "terminal.copy" => self.term_action("copy"),
