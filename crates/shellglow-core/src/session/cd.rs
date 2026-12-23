@@ -4,8 +4,9 @@
 //!
 //! A folder's name is somebody else's text, and a shell reads what is typed as a command. So a name only ever goes in
 //! written so that the shell reads it as plain text, and one that can't be isn't typed at all. A line runs only when
-//! the system says that the shell alone reads what is typed, and the terminal shows its empty prompt and not a
-//! question that looks the same. What it shows is never enough by itself: anything can show a prompt there.
+//! the system says that the shell alone reads what is typed, and the terminal shows what looks like its empty prompt.
+//! What it shows is never enough by itself: anything can show a prompt there. Nothing tells a question from a prompt
+//! that looks the same where the shell itself asks it with the line editor for its commands (ADR 0065).
 
 use super::ssh::Output;
 use crate::assist::screen::{QUIET, prompt_end};
@@ -142,11 +143,10 @@ fn line(shell: Kind, reader: Reader, to: &Destination) -> Result<String, Refused
         // Off Windows too it takes a backslash for a `/`, `::` for the end of the name of what holds the folder, and
         // `*` and `?` for any letters, even with `-LiteralPath`.
         Kind::PowerShell if !windows && (path.contains(['\\', '*', '?']) || path.contains("::")) => None,
-        // PowerShell 5 can't write a character by its number, but it is only on Windows.
         Kind::PowerShell if sure => {
-            let quoted = if plain { powershell_quoted(&own) } else { None };
-            quoted.or_else(|| (!windows).then(|| by_numbers(shell, path)))
+            Some(if plain { powershell_quoted(&own) } else { by_numbers(shell, path) })
         }
+        // Its own numbers are a command to others. It reads sh's too, but with a program that Windows doesn't have.
         Kind::PowerShell => quoted().or_else(|| (!windows).then(|| by_numbers(Kind::Unknown, path))),
         // Inside double quotes it still reads a variable and, where it is turned on, !…!; others read more.
         Kind::CommandPrompt => {
@@ -194,8 +194,8 @@ fn many_dots(part: &str) -> bool {
 /// With every character but the plainest by its number, as this shell writes one: `$'…'` isn't in all of sh's kin, but
 /// `printf` is. A `-` isn't plain, as what starts with it is an option.
 ///
-/// One that isn't known is most likely of sh's kin. Any other makes an error of that or goes elsewhere; none runs what is
-/// in the name.
+/// One that isn't known is most likely of sh's kin. Any other, Fish before 3.4 too, makes an error of that or goes
+/// elsewhere; none runs what is in the name.
 fn by_numbers(shell: Kind, path: &str) -> String {
     let (open, close) = match shell {
         Kind::PowerShell | Kind::Nushell | Kind::Elvish => ("\"", "\""),
@@ -238,16 +238,26 @@ fn fish_quoted(path: &str) -> String {
     out
 }
 
-/// In the quotes that the name has none of, if there are any. PowerShell takes several characters for each kind.
+/// In single quotes if the name has none, or else in double ones, with those it has by their numbers. PowerShell takes
+/// several characters for each kind.
 ///
 /// PowerShell itself would read a doubled one as part of the name. But it never asks for pastes to be marked: its line
 /// editor gets the line key by key, and many have it add the second quote of a pair by itself.
-fn powershell_quoted(path: &str) -> Option<String> {
-    if !path.contains(['\'', '\u{2018}', '\u{2019}', '\u{201a}', '\u{201b}']) {
-        return Some(format!("'{path}'"));
+fn powershell_quoted(path: &str) -> String {
+    if !path.contains(|c| matches!(c, '\'' | '\u{2018}'..='\u{201b}')) {
+        return format!("'{path}'");
     }
-    let read = path.contains(['"', '\u{201c}', '\u{201d}', '\u{201e}']);
-    (!read).then(|| format!("\"{}\"", path.replace('`', "``").replace('$', "`$")))
+    let mut out = String::from("\"");
+    for c in path.chars() {
+        match c {
+            '`' | '$' => out.extend(['`', c]),
+            // PowerShell 5 has no `` `u{…} ``.
+            '"' | '\u{201c}'..='\u{201e}' => out.push_str(&format!("$([char]{})", u32::from(c))),
+            _ => out.push(c),
+        }
+    }
+    out.push('"');
+    out
 }
 
 /// In quotes that all the usual shells read as plain text for this name (sh and its kin, Fish, csh and tcsh,
@@ -320,8 +330,8 @@ pub(crate) struct Probe {
 /// line `/proc` has of its shell, whether the terminal is set as a line editor needs it (`edits`, or `asks`), and the
 /// lines of the programs it listens to, except those that have ended (`Z`). Before each line `grep` puts the file it is
 /// from. Nothing where the programs of other accounts are hidden, as one of them could be. For `sh`, whichever shell
-/// the account has.
-pub(crate) const ASK_SERVER: &str = "exec sh -c 'exec 2>/dev/null; [ -r /proc/1/stat ] || exit; \
+/// the account has, and without the account's language, in which `grep` leaves out a name that isn't text.
+pub(crate) const ASK_SERVER: &str = "exec sh -c 'exec 2>/dev/null; export LC_ALL=C; [ -r /proc/1/stat ] || exit; \
     grep \") [A-Za-z] $PPID [^)]*$\" /proc/[0-9]*/stat | while read -r own; do \
     set -- ${own##*\\) }; [ $5 = 0 ] && continue; printf \"%s\\n\" \"$own\"; \
     t=$(stty -a </dev/pts/$(($5 % 256 + $5 / 1048576 * 256))); case $t in *-icanon*-echo\\ *) \
@@ -405,7 +415,7 @@ pub(crate) struct Seen<'a> {
     pub setting_up: bool,
     /// Something was typed on the line since it was last sent or cleared, whatever is shown there.
     pub typed: bool,
-    /// How long nothing was shown. None while nothing was since Enter was last sent.
+    /// How long nothing was shown. None while nothing was since Enter was last sent, or while what came is held back.
     pub quiet: Option<Duration>,
     /// How long ago the system was asked for `probe`.
     pub asked: Duration,
@@ -485,13 +495,14 @@ fn at_mark(area: &InputArea) -> Option<(&str, &str)> {
     area.at_mark().filter(|(prompt, _)| !prompt.trim().is_empty())
 }
 
-/// Whether the line is a prompt, nothing having been typed there: None when it isn't, and if so whether it is sure to
-/// be the shell's, not a question that a command of the shell's own asks (`read -p 'Name> '`), which the system knows
-/// nothing of.
+/// Whether the line is a prompt, nothing having been typed there: None when it isn't, and if so whether it counts as
+/// the shell's. A question that a command of the shell's own asks (`read -p 'Name> '`), which the system knows nothing
+/// of, doesn't, unless it is asked with the line editor for commands (`read -e`) and looks the same.
 fn empty_prompt(s: &Seen, area: &InputArea) -> Option<bool> {
     if let Some((prompt, _)) = at_mark(area) {
         // Anything can send the mark, but not have a line editor wait. What is shown below may be more of the line.
-        return (!goes_on(prompt)).then_some(s.probe.edits != Some(false) && area.below_blank);
+        let sure = s.probe.edits != Some(false) && area.below_blank && !of_another(s.probe.shell, prompt);
+        return (!goes_on(prompt)).then_some(sure);
     }
     // The shell marks where typing starts, and that isn't here: this may be the rest of a command.
     let marked = matches!(s.mark, ShellMark::Input { prompt } if !prompt.trim().is_empty());
@@ -510,11 +521,18 @@ fn empty_prompt(s: &Seen, area: &InputArea) -> Option<bool> {
     Some(match s.probe.shell {
         // Their own questions are asked by the same line editor.
         Kind::PowerShell | Kind::CommandPrompt | Kind::Ksh => false,
-        Kind::Fish if prompt == "read> " => false,
-        // Theirs are not, unless they are told to (`read -e`). Without a word of the system's, only a line editor asks
-        // for pastes to be marked.
+        // So are Fish's. From version 4 on it marks where a prompt starts, and when a command runs.
+        Kind::Fish if *s.mark != ShellMark::Prompt => false,
+        // Those of others are not, unless they are told to (`read -e`). Without a word of the system's, only a line
+        // editor asks for pastes to be marked.
         _ => s.probe.edits.unwrap_or(s.marks_pastes),
     })
+}
+
+/// Whether PowerShell says that what is typed goes to another computer or program, whose prompt it shows after its
+/// name: `[web]: PS C:\>` once `Enter-PSSession` went there, for one. To the system it reads that alone all the same.
+fn of_another(shell: Kind, prompt: &str) -> bool {
+    shell == Kind::PowerShell && prompt.starts_with('[') && prompt.contains("]: ")
 }
 
 /// Whether the line is, to the letter, the prompt that a shell shows as long as nobody gives it another.
@@ -522,6 +540,12 @@ fn own_prompt(shell: Kind, line: &str) -> bool {
     let folder = match shell {
         Kind::CommandPrompt => line.strip_suffix('>').filter(|folder| on_drive(folder)),
         Kind::PowerShell => line.strip_prefix("PS ").and_then(|l| l.strip_suffix("> ")),
+        // `ana@web ~/src> `, and with a `#` for root.
+        Kind::Fish => {
+            let (who, rest) = line.split_once(' ').unwrap_or_default();
+            let folder = rest.strip_suffix("> ").or_else(|| rest.strip_suffix("# "));
+            folder.filter(|folder| who.contains('@') && folder.starts_with(['~', '/']))
+        }
         Kind::Posix | Kind::Ksh | Kind::GitBash => return matches!(line, "$ " | "# "),
         Kind::Csh => return matches!(line, "> " | "% " | "# "),
         // Theirs say more than a sign.
@@ -588,6 +612,9 @@ mod tests {
             ("zsh", Kind::Bash),
             ("sh", Kind::Posix),
             ("mksh", Kind::Posix),
+            ("dash", Kind::Posix),
+            ("ash", Kind::Posix),
+            ("yash", Kind::Posix),
             ("ksh", Kind::Ksh),
             ("ksh93", Kind::Ksh),
             ("fish", Kind::Fish),
@@ -738,13 +765,14 @@ mod tests {
             let line = format!("Set-Location -LiteralPath 'C:\\x{q}; ni $a` #'");
             assert_eq!(l(&format!("C:/x{q}; ni $a` #")), Ok(line));
         }
-        // Both kinds: only by their numbers, which Windows PowerShell can't read.
-        for (one, other) in single.iter().flat_map(|one| double.map(|other| (one, other))) {
-            assert_eq!(l(&format!("C:/{one}{other}")), Err(Refused::Characters));
+        // Both kinds: the double ones by their numbers.
+        for (one, (other, number)) in
+            single.iter().flat_map(|one| double.iter().zip([34, 8220, 8221, 8222]).map(move |o| (one, o)))
+        {
+            let line = format!("Set-Location -LiteralPath \"C:\\{one}$([char]{number}); ni `$a`` #\"");
+            assert_eq!(l(&format!("C:/{one}{other}; ni $a` #")), Ok(line));
         }
         assert_eq!(l("/it's $x"), Ok("Set-Location -LiteralPath \"/it's `$x\"".into()));
-        let numbers = "Set-Location -LiteralPath \"/it`u{27}s `u{22}x`u{22}\"";
-        assert_eq!(l("/it's \"x\""), Ok(numbers.into()));
     }
 
     #[test]
@@ -778,6 +806,9 @@ mod tests {
             ("/home/ana/John's files", "\"/home/ana/John's files\""),
             // Single quotes are none to Command Prompt.
             ("C:/R&D/a^b", "\"C:/R&D/a^b\""),
+            ("/srv/a|b", "\"/srv/a|b\""),
+            ("/srv/a<b", "\"/srv/a<b\""),
+            ("/srv/a>b", "\"/srv/a>b\""),
             ("/srv/..a/b..", "'/srv/..a/b..'"),
             ("/srv/100% x", "'/srv/100% x'"),
         ] {
@@ -827,7 +858,7 @@ mod tests {
                 let plain = |c: char| c.is_ascii_alphanumeric() || " /:._\\{}".contains(c);
                 assert!(name.chars().all(plain), "{shell:?} {name}");
             }
-            // Windows PowerShell has no way to write those.
+            // What Windows PowerShell could read is a command to others.
             let no = no.replacen('/', "C:/", 1);
             assert_eq!(perhaps(Kind::PowerShell, &no), Err(Refused::Characters), "{no}");
         }
@@ -1005,6 +1036,8 @@ mod tests {
             (Kind::Csh, "% "),
             (Kind::Nushell, "~> "),
             (Kind::Fish, "ana@web ~> "),
+            (Kind::Fish, "ana@web ~/C# Projects (main)> "),
+            (Kind::Fish, "root@web /etc [1]# "),
             (Kind::PowerShell, r"PS C:\Users\ana> "),
             (Kind::PowerShell, r"PS D:\C# Projects> "),
             (Kind::PowerShell, "PS /home/ana> "),
@@ -1034,7 +1067,6 @@ mod tests {
         for (shell, questions) in [
             (Kind::Posix, any),
             (Kind::Bash, bash),
-            (Kind::Fish, any),
             (Kind::GitBash, any),
             (Kind::Csh, any),
             (Kind::Nushell, any),
@@ -1061,7 +1093,11 @@ mod tests {
             (Kind::CommandPrompt, "Name> "),
             (Kind::CommandPrompt, r"C:\Users\ana> "),
             (Kind::Ksh, "Name> "),
+            (Kind::Fish, "Name> "),
             (Kind::Fish, "read> "),
+            (Kind::Fish, "ana@web which folder> "),
+            (Kind::Fish, "Copy ~/src> "),
+            (Kind::Fish, "~/src \u{276f} "),
         ] {
             let a = area(question);
             for (edits, marks_pastes) in [(Some(true), true), (None, true), (None, false)] {
@@ -1070,7 +1106,12 @@ mod tests {
                 assert_eq!((ready(&s), may_type(&s)), (looks, Ok(())), "{shell:?} {question}");
             }
         }
-        // The shell marked that a command runs. Fish marks what that asks as a prompt too; another may not mark the end.
+        // Fish marks its prompt from version 4 on. While the terminal isn't set for its editor, something else asks.
+        let a = area("~/src \u{276f} ");
+        let s = Seen { mark: &ShellMark::Prompt, ..seen(Kind::Fish, &a) };
+        assert_eq!(ready(&s), Ok(()));
+        assert_eq!(ready(&Seen { probe: Probe { edits: Some(false), ..s.probe }, ..s }), looks);
+        // By the marks a command runs. Fish marks what that asks as a prompt too; another may not mark its end.
         let marked = marked("Name> ", "");
         for (area, mark) in [
             (area("$ "), ShellMark::Running),
@@ -1103,6 +1144,7 @@ mod tests {
             (Kind::Posix, "$ echo a > "),
             (Kind::PowerShell, r"PS C:\> rm x"),
             (Kind::PowerShell, r"PS C:\x> Name> "),
+            (Kind::Fish, "ana@web ~> Name> "),
             // The rest of a command is asked for, or a choice.
             (Kind::Posix, "> "),
             (Kind::Posix, "quote> "),
@@ -1170,6 +1212,18 @@ mod tests {
         // More of it may be shown below.
         let a = InputArea { below_blank: false, ..empty() };
         assert_eq!(ready(&seen(Kind::Posix, &a)), Err(Wait::Unsure { looks: true }));
+        // PowerShell says itself that another computer or program reads what is typed.
+        for (shell, prompt, is) in [
+            (Kind::PowerShell, r"[web]: PS C:\> ", Err(Wait::Unsure { looks: true })),
+            (Kind::PowerShell, "[Process:4242]: \u{276f} ", Err(Wait::Unsure { looks: true })),
+            (Kind::PowerShell, "[12:30] ~ ", Ok(())),
+            (Kind::PowerShell, "~ [main]: ", Ok(())),
+            (Kind::Bash, "[web]: ~ ", Ok(())),
+        ] {
+            let a = marked(prompt, "");
+            let s = seen(shell, &a);
+            assert_eq!((ready(&s), may_type(&s)), (is, Ok(())), "{shell:?} {prompt}");
+        }
         // Anything can send the mark: by itself it runs nothing.
         let a = marked("$ ", "");
         let s = seen(Kind::Posix, &a);
@@ -1256,9 +1310,13 @@ mod tests {
         let zsh = program(20, 9, "zsh");
         assert_eq!(of(std::slice::from_ref(&zsh)), (Kind::Bash, Some(true)));
         // A shell that was started in it, which may run a script, or what gives one a terminal of its own.
-        for (other, shell) in
-            [("fish", Kind::Fish), ("bash", Kind::Bash), ("sudo", Kind::Unknown), ("su", Kind::Unknown)]
-        {
+        for (other, shell) in [
+            ("fish", Kind::Fish),
+            ("bash", Kind::Bash),
+            ("sudo", Kind::Unknown),
+            ("su", Kind::Unknown),
+            ("script", Kind::Unknown),
+        ] {
             assert_eq!(of(&[program(21, 20, other)]), (shell, None), "{other}");
         }
         for other in ["sleep", "python3", "ssh", "tmux: client", ""] {
@@ -1346,25 +1404,28 @@ mod tests {
     #[test]
     fn a_server_that_may_hide_programs_says_nothing() {
         let proc = std::env::temp_dir().join(format!("sy-proc-{}", crate::model::new_id()));
-        let program = |id: u32, name: &str, parent: u32, front: u32| {
+        let program = |id: u32, name: &[u8], parent: u32, front: u32| {
             std::fs::create_dir_all(proc.join(id.to_string())).unwrap();
             // A terminal that this computer doesn't have, so nothing says how it is set.
-            let stat = format!("{id} ({name}) S {parent} {id} 50 1083392 {front} 4194560 0 0\n");
+            let rest = format!(") S {parent} {id} 50 1083392 {front} 4194560 0 0\n");
+            let stat = [format!("{id} (").as_bytes(), name, rest.as_bytes()].concat();
             std::fs::write(proc.join(format!("{id}/stat")), stat).unwrap();
         };
         let asked = || {
             let folder = proc.to_str().unwrap();
             let ask = ["-c", &ASK_SERVER.replace("/proc", folder)];
-            let said = std::process::Command::new("sh").args(ask).output().unwrap().stdout;
-            let stdout = String::from_utf8(said).unwrap().replace(folder, "/proc").into_bytes();
+            let mut sh = std::process::Command::new("sh");
+            let said = sh.args(ask).env("LC_ALL", "C.UTF-8").output().unwrap().stdout;
+            let stdout = String::from_utf8_lossy(&said).replace(folder, "/proc").into_bytes();
             Probe::of_server(&Output { stdout, ..Output::default() })
         };
         // Its shell was started by what asks, as on a connection.
-        program(50, "bash", std::process::id(), 51);
-        program(51, "less", 50, 51);
+        program(50, b"bash", std::process::id(), 51);
+        // Its name was cut in the middle of a letter, as the system does.
+        program(51, b"menu-f\xc3\xbcr-g\xc3\xa4st\xc3", 50, 51);
         assert_eq!(asked(), Probe::default());
         // The first program is everybody's: one that is shown hides no other.
-        program(1, "init", 0, 0);
+        program(1, b"init", 0, 0);
         assert_eq!(asked(), Probe { shell: Kind::Unknown, alone: Some(false), edits: None });
         std::fs::remove_dir_all(proc).unwrap();
     }

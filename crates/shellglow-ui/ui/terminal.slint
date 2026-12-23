@@ -147,7 +147,7 @@ component Pane inherits Rectangle {
     }
     // The pane in front takes the keyboard when it comes forward, or when what covered it is gone. Never while
     // something else is open, and never from a field the person is typing in unless they ask for it: with Escape on a
-    // divider, or by having a command typed here.
+    // divider, with "Back to now", or by having a command typed here.
     property <bool> free: root.data.active && Api.page == "terminal" && !Api.locked && !Api.palette-open && !Api.prompt-open && !Api.paste-open && !Api.picker-open && Api.import-step == 0 && !Api.update-open && !Api.passbolt-open && !Api.bitwarden-open && !Api.reservations-open && !Api.ai-add-open && !Api.asking && !Api.menu-open && !Api.sheet-open && !Api.share-open && !Api.raise-open && !Api.ai-full-open && Api.suggestions.length == 0;
     property <bool> asked;
     property <bool> wanted: root.free && (root.asked || !Api.find-open);
@@ -195,10 +195,6 @@ component Pane inherits Rectangle {
             Label { text: @tr("Older lines were let go to save memory"); overflow: elide; }
         }
     }
-    // "Back to now" lives in the bar above, so it never hides a line of output. Once back at the newest
-    // output, the keyboard comes back here from that button.
-    property <bool> back: data.offset > 0;
-    changed back => { if (!self.back && root.wanted) { screen.focus(); } }
     // What the connection is doing, when it isn't simply working.
     if data.state != 1 : Rectangle {
         x: (root.width - self.width) / 2;
@@ -415,7 +411,7 @@ export component TerminalPage inherits Rectangle {
             // Shown while the terminal with the keyboard is scrolled back. Up here it covers no output.
             if Api.back-pane != "" : Rectangle {
                 width: jump.min-width + 10px * Theme.scale;
-                jump := Button { x: Theme.s-wide * Theme.scale; width: self.min-width; height: Theme.h2; text: @tr("Back to now"); icon: Icons.down; clicked => { Api.scroll-to(Api.back-pane, 0); } }
+                jump := Button { x: Theme.s-wide * Theme.scale; width: self.min-width; height: Theme.h2; text: @tr("Back to now"); icon: Icons.down; clicked => { Api.scroll-to(Api.back-pane, 0); Api.back-to-pane += 1; } }
             }
             Rectangle { horizontal-stretch: 1; }
             if Api.find-open && root.terminal-tools : Rectangle {

@@ -711,8 +711,16 @@ component Overlays inherits Rectangle {
         }
     }
 
+    // Where the toasts were when a button of one was pressed: the second click of a double one isn't for what is there.
+    was := TouchArea {
+        x: toasts.x;
+        y: root.height - self.height - 20px;
+        width: toasts.width;
+        height: 0px;
+    }
+    Timer { interval: 500ms; running: was.height > 0px; triggered => { was.height = 0px; } }
     // Toasts: completion, warning, error. Each can be dismissed.
-    VerticalLayout {
+    toasts := VerticalLayout {
         x: root.width - self.width - 20px;
         y: root.height - self.preferred-height - 20px;
         width: min(360px * Theme.scale, root.width - 40px);
@@ -744,8 +752,8 @@ component Overlays inherits Rectangle {
                     }
                 }
                 tx := Label { text: t.text; wrap: word-wrap; horizontal-stretch: 1; }
-                if t.action != "" : VerticalLayout { alignment: center; Button { quiet: true; text: t.action; clicked => { Api.toast-action(t.id); } } }
-                VerticalLayout { alignment: center; IconButton { icon: Icons.close; tip: @tr("Dismiss"); clicked => { Api.toast-close(t.id); } } }
+                if t.action != "" : VerticalLayout { alignment: center; Button { quiet: true; text: t.action; clicked => { was.height = toasts.height; Api.toast-action(t.id); } } }
+                VerticalLayout { alignment: center; IconButton { icon: Icons.close; tip: @tr("Dismiss"); clicked => { was.height = toasts.height; Api.toast-close(t.id); } } }
             }
         }
     }

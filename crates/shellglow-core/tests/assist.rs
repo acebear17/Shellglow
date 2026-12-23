@@ -332,6 +332,46 @@ async fn without_marks_a_quiet_known_prompt_counts() {
     assert_eq!(w.wait_ghost().await, "tus");
 }
 
+/// The next prompt may show the folder, as after a `cd` of the person's own.
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread")]
+async fn a_prompt_is_learned_anew_once_its_shell_was_taken_to_a_folder() {
+    use shellglow_core::assist::screen::QUIET;
+    use shellglow_core::session::{
+        cd::{How, Outcome},
+        local,
+    };
+    let mut w = world().await;
+    let bash = local::shells(&local::program_found).into_iter().find(|p| p.label == "Bash");
+    let mut bash = bash.expect("this computer has Bash");
+    bash.args = ["--norc", "--noprofile"].map(Into::into).into();
+    bash.env = [("PS1", r"\w> "), ("HISTFILE", "")].map(|(k, v)| (k.into(), v.into())).into();
+    bash.folder = Some("/usr".into());
+    w.live = w.core.open_program(bash, (60, 10)).unwrap();
+    let shows = async |prompt: &str, times: usize| {
+        until(|| w.live.quiet_for() > QUIET && w.screen().matches(prompt).count() == times).await;
+    };
+    shows("/usr>", 1).await;
+    // It is learned with the first key.
+    w.key(Key::Text("x".into()), PLAIN);
+    assert!(w.live.send(vec![3]));
+    shows("/usr>", 2).await;
+    // Off until the shell is there, so nothing looks at the line before that.
+    w.core.set_assist_host("local", false).unwrap();
+    let went = w.core.change_folder(&w.live.id, w.core.local_files(), "/usr/bin", How::Run).await;
+    assert_eq!(went.unwrap(), Outcome::Done);
+    shows("/usr/bin>", 1).await;
+    w.core.set_assist_host("local", true).unwrap();
+    let mut line = String::from("/usr/bin> ");
+    for c in "git sta".chars() {
+        w.key(Key::Text(c.into()), PLAIN);
+        line.push(c);
+        until(|| w.live.with(|t| t.cursor_text()) == line.trim_end()).await;
+    }
+    assert_eq!(w.wait_ghost().await, "tus");
+    w.core.close_session(&w.live.id);
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn input_the_shell_doesnt_show_never_reaches_the_app() {
     // A password question: nothing is asked while it is answered.

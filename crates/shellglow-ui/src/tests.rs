@@ -1845,10 +1845,14 @@ fn click_beside(ui: &Ui) {
     click_at(ui, w / win.scale_factor() * 0.9, h / win.scale_factor() / 2.0);
 }
 fn click_at(ui: &Ui, x: f32, y: f32) {
-    use slint::LogicalPosition;
-    use slint::platform::{PointerEventButton as B, WindowEvent as E};
     // Not the second click of a double-click.
     i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_secs(1));
+    click_again_at(ui, x, y);
+}
+/// A click right after the last one.
+fn click_again_at(ui: &Ui, x: f32, y: f32) {
+    use slint::LogicalPosition;
+    use slint::platform::{PointerEventButton as B, WindowEvent as E};
     let win = ui.app.window();
     let at = LogicalPosition::new(x, y);
     win.dispatch_event(E::PointerMoved { position: at });

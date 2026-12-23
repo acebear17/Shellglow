@@ -1379,12 +1379,11 @@ impl Ui {
                 .map(|i| (i, st.tabs.get(i).map_or(0, |t| t.win)))
         };
         let Some((i, win)) = found else { return };
-        // `pick_tab` brings only the other windows forward.
-        if win == 0 {
-            self.in_main(|| self.pick_tab(i));
-        } else {
-            self.pick_tab(i);
+        // `pick_tab` brings only the other windows forward. This one may be in the tray.
+        if win == 0 && self.win.get() != 0 {
+            self.show_main();
         }
+        self.pick_tab(i);
         self.within(win, || self.pick_pane(id));
     }
 

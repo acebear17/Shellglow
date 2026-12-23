@@ -614,10 +614,10 @@ impl Ui {
             f(w.global::<Api>());
         }
     }
-    /// Work in the main window, bringing it forward when another one asked, from the tray too.
+    /// Work in the main window, bringing it forward when another one asked.
     pub fn in_main<T>(&self, f: impl FnOnce() -> T) -> T {
         if self.win.get() != 0 {
-            self.show_main();
+            crate::raise(self.app.window());
         }
         self.within(0, f)
     }

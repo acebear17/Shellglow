@@ -10,7 +10,7 @@ pub struct TerminalProgram {
     /// The program that started it, which may have ended since.
     pub parent: u32,
     /// Its file: on Windows with the whole path, or empty where the system keeps another account's to itself; elsewhere
-    /// only the first 15 letters of its name.
+    /// only the first 15 bytes of its name.
     pub file: String,
 }
 
@@ -20,7 +20,8 @@ pub struct TerminalProgram {
 ///
 /// # Errors
 /// When the system doesn't say, or might hide one of them. On Windows also when its console isn't one that this program
-/// opened.
+/// opened. But one that Windows keeps to itself, as it may another account's, is only left out there, unless a program
+/// that was found started it.
 pub fn programs_in_terminal(started: u32) -> io::Result<Vec<TerminalProgram>> {
     in_terminal(started)
 }

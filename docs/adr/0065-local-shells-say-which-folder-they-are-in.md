@@ -100,8 +100,12 @@ folder, when the person asks for it:
    ask with that editor (`read -e` in Bash, `vared` in Zsh). Such a question can't be told from a prompt that looks the
    same, nor can one that is to the letter the shell's standard prompt: these get the command for an answer. Where the
    system doesn't say how it is set, as for Git Bash, a marked prompt counts as it is, and for the last the shell's
-   request to have pastes marked counts instead. PowerShell, Command Prompt and Ksh ask with the editor that reads their
-   commands, so there only the first two prompts count.
+   request to have pastes marked counts instead. PowerShell, Command Prompt, Ksh and Fish ask with the editor that reads
+   their commands, so there only the first two prompts count. Fish marks its own from version 4 on, and its questions
+   too: its marks also say when a command runs that may ask, but not that a start file or a key's binding does.
+   PowerShell can also hand what is typed to another computer or program (`Enter-PSSession`, `Enter-PSHostProcess`),
+   and reads it alone all the same. Only the name in brackets that it puts before the other's prompt says so, and there
+   the command is only offered.
 3. **What the person typed is never typed over.** It counts until they press Enter or Ctrl+C, whatever the terminal
    shows, as anything can draw over it. When the command isn't run, a message says why. Where the line looks like an
    empty prompt, and the system doesn't say that another program reads it instead of a shell, the message offers to type

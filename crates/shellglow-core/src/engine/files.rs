@@ -7,6 +7,7 @@ use crate::live::{Live, State, lock};
 use crate::model::{Host, Protocol};
 use crate::secret::Secret;
 use crate::session::{Answer, Question, cd};
+use crate::terminal::input::{Key, Mods};
 use crate::transfer::{azure, ftp, gcs, local::LocalFs, net as tnet, s3, sftp::Sftp, webdav};
 use crate::{Error, Result, hosts};
 use std::sync::{Arc, OnceLock};
@@ -227,7 +228,12 @@ impl Core {
         // Last, so that what the system says still holds when the line is typed.
         let probe = probe(&live).await;
         let marks = self.settings.bool("terminal.bracketed_paste");
-        Ok(live.change_folder(&to, how, probe, asked, marks))
+        let outcome = live.change_folder(&to, how, probe, asked, marks);
+        if outcome == Outcome::Done && how == cd::How::Run {
+            // As after the person's own Enter, Assist learns the prompt anew: it may show the folder.
+            self.assist_typed(session, &Key::Enter, Mods::default());
+        }
+        Ok(outcome)
     }
     async fn need_password(&self, have: Option<Secret>, user: &str, host: &str) -> Result<Secret> {
         if let Some(p) = have {

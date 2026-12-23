@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Change Directory Here: a folder beside a terminal, typed into that terminal and no other.
 
-use super::{World, click_at, labelled, world};
+use super::{World, click_again_at, click_at, labelled, world};
 use crate::showcase::Shown;
 use shellglow_core::assist::screen::QUIET;
 use shellglow_core::fs::{Entry, EntryKind, FileSystem};
@@ -111,6 +111,27 @@ fn waits(why: Wait) -> Outcome {
 fn given_back(w: &World) -> i32 {
     w.ui.api().get_back_to_pane()
 }
+/// Whether this terminal, the one in front, has the keyboard a moment from now, with the panes made as drawing them
+/// would.
+fn has_keyboard(w: &World, s: &Live) -> bool {
+    assert_eq!(labelled(&w.ui, &format!("Terminal {}", s.title())).len(), 1);
+    // What changed is noticed first, and only then the time it waits begins.
+    i_slint_backend_testing::mock_elapsed_time(Duration::ZERO);
+    i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(200));
+    w.ui.state.borrow().typing_in.as_ref() == Some(&s.id)
+}
+/// Where something is in the window: its left and top, right and bottom.
+fn area(w: &World, label: &str) -> [f32; 4] {
+    let e = labelled(&w.ui, label).remove(0);
+    let (at, size) = (e.absolute_position(), e.size());
+    [at.x, at.y, at.x + size.width, at.y + size.height]
+}
+/// The middle of what two areas have in common.
+fn middle(a: [f32; 4], b: [f32; 4]) -> (f32, f32) {
+    let (left, top, right, bottom) = (a[0].max(b[0]), a[1].max(b[1]), a[2].min(b[2]), a[3].min(b[3]));
+    assert!(left < right && top < bottom, "{a:?} and {b:?} have nothing in common");
+    ((left + right) / 2.0, (top + bottom) / 2.0)
+}
 
 #[test]
 fn it_is_offered_for_one_folder_beside_its_terminal_just_under_open() {
@@ -205,8 +226,10 @@ fn what_is_typed_from_another_window_brings_the_terminal_s_own_forward() {
     main.show().unwrap();
     main.set_minimized(true);
     main.hide().unwrap();
+    let before = given_back(&w);
     w.ui.within(other, || w.ui.cd_send(to, How::Type));
     assert!(main.is_visible() && !main.is_minimized());
+    assert_eq!(given_back(&w), before + 1, "their Enter is for the line");
     assert_eq!(arrives(&mut web_end), "cd '/srv/data'");
 }
 
@@ -311,28 +334,43 @@ fn a_click_on_a_message_beside_its_buttons_is_not_for_what_lies_under_it() {
     let which = beside(&w, server(), "/srv");
     choose(&w, which, &["data"]);
     w.ui.toggle_dock();
-    // Its left and top, right and bottom.
-    let area = |label: &str| {
-        let e = labelled(&w.ui, label).remove(0);
-        let (at, size) = (e.absolute_position(), e.size());
-        [at.x, at.y, at.x + size.width, at.y + size.height]
-    };
     let follows = || w.ui.core.settings.bool("sftp.follow_terminal");
-    let (switch, before) = (area("Follow terminal folder"), follows());
+    let (switch, before) = (area(&w, "Follow terminal folder"), follows());
     w.ui.cd_done(w.ui.cd_to(which).unwrap(), waits(Wait::Busy));
     let (n, text, button, _) = message(&w);
-    let (over, button) = (area(&text), area(&button));
     // Where it is over the switch, left of its buttons.
-    let (left, top) = (switch[0].max(over[0]), switch[1].max(over[1]));
-    let (right, bottom) = (switch[2].min(button[0]), switch[3].min(over[3]));
-    assert!(left < right && top < bottom, "{switch:?} {over:?} {button:?}");
-    let (x, y) = ((left + right) / 2.0, (top + bottom) / 2.0);
+    let over = area(&w, &text);
+    let (x, y) = middle(switch, [over[0], over[1], area(&w, &button)[0], over[3]]);
     click_at(&w.ui, x, y);
     assert_eq!((follows(), message(&w).0), (before, n));
     // Once it is gone the switch is there again.
     w.ui.close_toast(n);
     click_at(&w.ui, x, y);
     assert_eq!(follows(), !before);
+}
+
+/// The message goes with the first one.
+#[test]
+fn the_second_click_of_a_double_one_on_a_message_is_not_for_what_was_under_it() {
+    let w = world();
+    let (_s, _end) = terminal(&w, "web");
+    let which = beside(&w, server(), "/srv");
+    choose(&w, which, &["data"]);
+    w.ui.toggle_dock();
+    let follows = || w.ui.core.settings.bool("sftp.follow_terminal");
+    let (switch, before) = (area(&w, "Follow terminal folder"), follows());
+    for button in ["Type it", "Dismiss"] {
+        w.ui.cd_done(w.ui.cd_to(which).unwrap(), waits(Wait::Unsure { looks: true }));
+        let (x, y) = middle(switch, area(&w, button));
+        click_at(&w.ui, x, y);
+        assert!(w.ui.state.borrow().toasts.is_empty(), "{button}");
+        click_again_at(&w.ui, x, y);
+        assert_eq!(follows(), before, "{button}");
+        // The next one is.
+        click_at(&w.ui, x, y);
+        assert_eq!(follows(), !before, "{button}");
+        click_at(&w.ui, x, y);
+    }
 }
 
 #[test]
@@ -343,19 +381,12 @@ fn the_keyboard_goes_back_to_the_terminal_when_it_is_asked_for_and_not_once_it_i
     let which = beside(&w, server(), "/srv");
     choose(&w, which, &["data"]);
     let to = w.ui.cd_to(which).unwrap();
-    // After a moment, with the panes made as drawing them would.
-    let has_keyboard = || {
-        assert_eq!(labelled(&w.ui, "Terminal web").len(), 1);
-        i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(200));
-        w.ui.state.borrow().typing_in.as_ref() == Some(&web.id)
-    };
     // The find bar keeps it until then, and the window takes it once the menu closes.
     w.ui.api().set_find_open(true);
     w.ui.file_menu(which);
-    assert!(!has_keyboard());
+    assert!(!has_keyboard(&w, &web));
     labelled(&w.ui, "Change Directory Here").remove(0).invoke_accessible_default_action();
-    i_slint_backend_testing::mock_elapsed_time(Duration::ZERO);
-    assert!(has_keyboard());
+    assert!(has_keyboard(&w, &web));
     let before = given_back(&w);
     w.ui.cd_done(to.clone(), Outcome::Done);
     assert_eq!(given_back(&w), before, "the person may be typing somewhere else by now");
@@ -365,6 +396,34 @@ fn the_keyboard_goes_back_to_the_terminal_when_it_is_asked_for_and_not_once_it_i
     assert_eq!((given_back(&w), w.ui.active()), (before, Some(db.id.clone())));
     w.ui.cd_send(to, How::Type);
     assert_eq!((given_back(&w), w.ui.active()), (before + 1, Some(web.id.clone())));
+}
+
+/// It goes back there when a line is typed, as with any key, by which time the person may be typing in a field.
+#[test]
+fn a_terminal_that_goes_back_to_its_newest_output_leaves_the_keyboard_where_it_is() {
+    let w = world();
+    let (web, _end) = terminal(&w, "web");
+    beside(&w, server(), "/srv");
+    w.ui.toggle_dock();
+    web.feed(&b"more\r\n".repeat(60));
+    assert!(has_keyboard(&w, &web));
+    let looks_back = || {
+        web.with(|t| t.scroll(3));
+        w.ui.paint(&web.id);
+    };
+    looks_back();
+    let field = area(&w, "Filter");
+    let (x, y) = middle(field, field);
+    click_at(&w.ui, x, y);
+    assert!(!has_keyboard(&w, &web));
+    web.with(|t| t.scroll_to_bottom());
+    w.ui.paint(&web.id);
+    assert!(!has_keyboard(&w, &web), "it was taken from the field");
+    // The button for going back there is there for typing on.
+    looks_back();
+    labelled(&w.ui, "Back to now").remove(0).invoke_accessible_default_action();
+    w.ui.paint(&web.id);
+    assert_eq!((has_keyboard(&w, &web), web.with(|t| t.offset())), (true, 0));
 }
 
 /// A folder of its own for a test, with a folder in it, gone with it.
