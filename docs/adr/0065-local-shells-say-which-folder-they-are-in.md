@@ -135,7 +135,8 @@ folder, when the person asks for it:
    others take the marks for keys, and a program that was cut off may have left them on. A name that can't be written
    this way is refused, and so is one with a control character or anything else that ends a line. So are paths that name
    another computer (`//server/share`), as a shell that went there would sign in to it, and the shells of Windows
-   servers, which can't be told apart.
+   servers, which can't be told apart. In sh, Dash, mksh, yash and BusyBox's ash so is a line of more than 1022
+   characters: BusyBox's line editor keeps no more, and then waits in an open quote.
 
 | Option for Windows | Why not |
 |---|---|

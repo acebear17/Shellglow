@@ -76,7 +76,7 @@ pub enum Refused {
     /// It is on a Windows server, whose shell may be Command Prompt or PowerShell: they need different lines.
     WindowsServer,
     /// Its name has characters that this shell, or any other while a macro is recorded, would read otherwise than as
-    /// part of a name, or that can't be typed.
+    /// part of a name, or that can't be typed. Or the line would be longer than this shell may read.
     Characters,
     /// An AI program holds the terminal.
     Held,
@@ -184,7 +184,12 @@ fn line(shell: Kind, reader: Reader, to: &Destination) -> Result<String, Refused
         Kind::CommandPrompt => " cd /d",
         _ => "cd",
     };
-    Ok(format!("{command} {}", name.ok_or(Refused::Characters)?))
+    let line = format!("{command} {}", name.ok_or(Refused::Characters)?);
+    // BusyBox's line editor keeps this many characters, and what is left of a longer line ends in an open quote.
+    if shell == Kind::Posix && line.len() > 1022 {
+        return Err(Refused::Characters);
+    }
+    Ok(line)
 }
 
 /// Whether Command Prompt would read a variable in it, in any quotes: `%…%`. One `%` alone is text.
@@ -754,6 +759,21 @@ mod tests {
         assert_eq!(perhaps(Kind::PowerShell, "C:/é"), Err(Refused::Characters));
         assert_eq!(perhaps(Kind::CommandPrompt, "C:/é"), Err(Refused::Characters));
         assert_eq!(perhaps(Kind::Nushell, "C:/é"), Ok(r#"cd "C:/\u{e9}""#.into()));
+    }
+
+    #[test]
+    fn a_line_that_a_shell_may_cut_off_is_refused() {
+        let length = |shell, letter: &str, times| {
+            to(shell, &format!("/{}", letter.repeat(times))).map(|line| line.len())
+        };
+        assert_eq!(length(Kind::Posix, "a", 1015), Ok(1022));
+        assert_eq!(length(Kind::Posix, "a", 1016), Err(Refused::Characters));
+        // By its number a byte takes four.
+        assert_eq!(length(Kind::Posix, "é", 125), Ok(1019));
+        assert_eq!(length(Kind::Posix, "é", 126), Err(Refused::Characters));
+        for shell in UNIX.iter().filter(|shell| **shell != Kind::Posix) {
+            assert!(length(*shell, "é", 1000).is_ok(), "{shell:?}");
+        }
     }
 
     #[test]
