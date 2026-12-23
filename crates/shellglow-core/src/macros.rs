@@ -22,7 +22,7 @@ const ERASING: [char; 4] = ['\x08', '\x15', '\x17', '\x7f'];
 
 #[derive(Clone, Copy, Debug)]
 pub struct RecorderOptions {
-    /// Shorter pauses are left out, but not after a key that can end a program.
+    /// Shorter pauses are left out. After a key that can end a program, only those of less than 50 ms are.
     pub shortest_wait_ms: u64,
     /// Longer pauses are cut to this.
     pub longest_wait_ms: u64,
