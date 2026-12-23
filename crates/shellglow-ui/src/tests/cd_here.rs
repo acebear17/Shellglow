@@ -571,6 +571,12 @@ fn a_dialog_keeps_the_keyboard_whatever_a_message_types_in_the_terminal() {
         show(false);
         assert!(has_keyboard(&w, &web), "{name}");
     }
+    // One that was left open on a page of its own is out of sight.
+    w.ui.go("forwards");
+    w.ui.api().set_forward_open(true);
+    assert!(labelled(&w.ui, "Terminal web").is_empty());
+    w.ui.pick_tab(0);
+    assert!(has_keyboard(&w, &web));
 }
 
 /// The first one closes the menu, and the second falls on the file that lay under it.

@@ -520,6 +520,12 @@ fn a_desktop_has_the_keyboard_again_once_a_dialog_is_closed() {
         show(&w.ui.api(), false);
         assert!(has_keyboard());
     }
+    // One that was left open on a page of its own is out of sight.
+    w.ui.go("forwards");
+    w.ui.api().set_forward_open(true);
+    assert!(labelled(&w.ui, "Remote desktop lab").is_empty());
+    w.ui.pick_tab(0);
+    assert!(has_keyboard());
 }
 
 #[test]
