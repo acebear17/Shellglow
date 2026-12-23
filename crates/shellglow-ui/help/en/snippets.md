@@ -149,7 +149,7 @@ A macro remembers what you typed in a terminal so Shellglow can type it again la
 2. Type your commands as usual.
 3. Press **Record a macro** again to stop. A message says **Macro saved as** followed by its name.
 
-The name is the first command you typed (shortened if it's long). Each line up to Enter becomes one step, and pauses of more than a second are kept as waits (at most 30 seconds each). Letters you deleted with Backspace are left out.
+The name is the first command you typed (shortened if it's long). Each line up to Enter becomes one step, and pauses of more than a second are kept as waits (at most 30 seconds each). After a key that can end a program, such as **Ctrl+C**, a shorter pause is kept too. Letters you deleted with Backspace are left out.
 
 Passwords are never recorded: anything typed while the terminal hides your typing, or that didn't appear on the screen, is dropped.
 

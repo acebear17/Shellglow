@@ -149,7 +149,7 @@ Uma macro guarda o que escreveu num terminal para que o Shellglow o possa escrev
 2. Escreva os seus comandos como de costume.
 3. Prima **Gravar uma macro** outra vez para parar. Uma mensagem diz **Macro guardada como** seguido do nome.
 
-O nome é o primeiro comando que escreveu (encurtado, se for longo). Cada linha até ao Enter passa a ser um passo, e as pausas de mais de um segundo são guardadas como esperas (no máximo 30 segundos cada). As letras que apagou com a tecla de retrocesso ficam de fora.
+O nome é o primeiro comando que escreveu (encurtado, se for longo). Cada linha até ao Enter passa a ser um passo, e as pausas de mais de um segundo são guardadas como esperas (no máximo 30 segundos cada). Depois de uma tecla que pode terminar um programa, como **Ctrl+C**, também é guardada uma pausa mais curta. As letras que apagou com a tecla de retrocesso ficam de fora.
 
 As palavras-passe nunca são gravadas: o que escrever enquanto o terminal esconde a escrita, ou o que não apareceu no ecrã, é descartado.
 

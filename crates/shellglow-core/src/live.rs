@@ -1898,9 +1898,10 @@ mod tests {
     async fn a_macro_that_is_recorded_changes_folder_too() {
         let (l, _, _end, job) = connected().await;
         // A prompt that the shell marks can end in anything.
-        for (question, prompt, before) in
-            [("Code: ", "$ ", "\x03"), ("Password: ", "\x1b]133;A\x07~/src \x1b]133;B\x07", "")]
-        {
+        for (question, prompt, kept) in [
+            ("Code: ", "$ ", &["\x03", "cd '/x y'\r"][..]),
+            ("Password: ", "\x1b]133;A\x07~/src \x1b]133;B\x07", &["cd '/x y'\r"]),
+        ] {
             record_macro(&l);
             // An answer that isn't shown is not part of it, here once the question is given up. A line may be cleared
             // first. The key that gives it up is, unless it is for a password.
@@ -1908,10 +1909,13 @@ mod tests {
             assert!(l.send(b"\x15hunter2".to_vec()) && l.send(vec![3]));
             l.feed(format!("^C\r\n{prompt}").as_bytes());
             assert_eq!(change(&l, cd::How::Run, Some(true)).await, cd::Outcome::Done);
-            // As any shell reads it.
+            // As any shell reads it, and after a pause, which alone parts it from that key.
             let recorded = lock(&l.macro_recorder).take().unwrap().finish();
-            let text = format!("{before}cd '/x y'\r");
-            assert_eq!(recorded.steps, [crate::model::MacroStep::Type { text }]);
+            let typed = recorded.steps.iter().filter_map(|step| match step {
+                crate::model::MacroStep::Type { text } => Some(text.as_str()),
+                _ => None,
+            });
+            assert_eq!(typed.collect::<Vec<_>>(), kept);
         }
         l.close();
         let _ = job.await;

@@ -12,12 +12,14 @@ use tokio::sync::mpsc::Receiver;
 use zeroize::Zeroizing;
 
 const VARIABLES: [&str; 3] = ["${HOST}", "${USER}", "${DATE}"];
+/// Keys that can end or stop a program: Ctrl+C, Ctrl+D, Ctrl+Z and Ctrl+\.
+const ENDING: [char; 4] = ['\x03', '\x04', '\x1a', '\x1c'];
 
 // ---- Recording ----
 
 #[derive(Clone, Copy, Debug)]
 pub struct RecorderOptions {
-    /// Shorter pauses are left out.
+    /// Shorter pauses are left out, but not after a key that can end a program.
     pub shortest_wait_ms: u64,
     /// Longer pauses are cut to this.
     pub longest_wait_ms: u64,
@@ -145,7 +147,11 @@ impl Recorder {
         }
         let pause = self.last.map_or(0, |last| at_ms.saturating_sub(last));
         self.last = Some(at_ms);
-        if pause >= self.options.shortest_wait_ms.max(1) {
+        // Sent together with such a key, what comes next would go to the program that ends, or be lost with it. A key
+        // that is held down comes again faster than this.
+        let ended = matches!(self.steps.last(), Some(MacroStep::Type { text }) if text.ends_with(ENDING));
+        let shortest = if ended { 50 } else { self.options.shortest_wait_ms.max(1) };
+        if pause >= shortest {
             // To the nearest tenth of a second: nobody needs more.
             let ms = (pause.min(self.options.longest_wait_ms) + 50) / 100 * 100;
             self.steps.push(MacroStep::Wait { ms });
@@ -759,6 +765,19 @@ mod tests {
                 typed("c\r")
             ]
         );
+    }
+
+    #[test]
+    fn a_short_pause_is_kept_after_a_key_that_can_end_a_program() {
+        let wait = |ms| MacroStep::Wait { ms };
+        for end in ["\x03", "\x04", "\x1a", "\x1c"] {
+            let steps = record(&[("cat\r", 0), (end, 400), ("ls\r", 620), ("id\r", 900)]);
+            assert_eq!(steps, [typed("cat\r"), typed(end), wait(200), typed("ls\r"), typed("id\r")]);
+            // The next one may be for what the first gave back to.
+            assert_eq!(record(&[(end, 0), ("\x04", 50)]), [typed(end), wait(100), typed("\x04")]);
+            assert_eq!(record(&[(end, 0), (end, 33), (end, 66)]), [typed(&end.repeat(3))], "held down");
+        }
+        assert_eq!(record(&[("\x0c", 0), ("ls", 900)]), [typed("\x0cls")]);
     }
 
     #[test]

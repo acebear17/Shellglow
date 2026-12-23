@@ -937,6 +937,69 @@ async fn a_shell_s_marks_tell_its_prompt_from_a_further_line_of_a_command() {
     assert!(n > 0, "this computer has one of them");
 }
 
+/// A macro that ended a program before it changed folder does both when it is played: what comes after the key that
+/// ends a program isn't lost.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_macro_ends_a_program_and_then_changes_folder() {
+    use shellglow_core::assist::screen::QUIET;
+    use shellglow_core::session::cd::{How, Outcome};
+    // Nothing says where another process is there.
+    if cfg!(target_os = "macos") {
+        return;
+    }
+    let w = world().await;
+    let root = w.root.to_string_lossy().replace('\\', "/");
+    std::fs::write(w.root.join(".zshrc"), "").unwrap();
+    let real = |f: &str| std::fs::canonicalize(f).unwrap();
+    let mut n = 0;
+    for mut p in every_shell(&root) {
+        let reads = match p.label.as_str() {
+            "Command Prompt" => "set /p \"a=Reads:\"",
+            "PowerShell 7" | "PowerShell" => "Read-Host Reads",
+            "Git Bash" | "Bash" | "Zsh" | "Fish" => "printf Reads:; cat",
+            // WSL has files of its own, and the others show their prompt right after the `^C`, on the same line.
+            _ => continue,
+        };
+        n += 1;
+        let folder = format!("{root}/{n}");
+        std::fs::create_dir(&folder).unwrap();
+        p.folder = Some(root.clone());
+        let s = w.core.open_program(p, (160, 30)).unwrap();
+        let shown = || s.with(|t| t.all_text());
+        let there = async |to: &str| w.core.session_folder(&s.id).await.is_some_and(|f| real(&f) == real(to));
+        let goes = async |to: &str| {
+            let mut before = String::new();
+            until_so(&s, "it rests at a prompt", async || {
+                before = shown();
+                let r = w.core.change_folder(&s.id, w.core.local_files(), to, How::Run).await;
+                r.unwrap() == Outcome::Done
+            })
+            .await;
+            prompt_after(&s, &before).await;
+            until_so(&s, "it goes there", async || there(to).await).await;
+        };
+        let runs = async || {
+            assert!(s.send(format!("{reads}\r").into_bytes()));
+            let waits = || s.with(|t| t.cursor_text() == "Reads:") && s.quiet_for() > QUIET;
+            until_so(&s, "it reads", async || waits()).await;
+        };
+        goes(&root).await;
+        runs().await;
+        w.core.record_macro(&s.id, true).unwrap();
+        let before = shown();
+        assert!(s.send(vec![3]));
+        prompt_after(&s, &before).await;
+        goes(&folder).await;
+        let made = w.core.record_macro(&s.id, false).unwrap().unwrap();
+        goes(&root).await;
+        runs().await;
+        w.core.play_macro(&w.core.store.put(&made).unwrap(), &s.id).await.unwrap();
+        until_so(&s, "the macro takes it there", async || there(&folder).await).await;
+        w.core.close_session(&s.id);
+    }
+    assert!(n > 0, "this computer has a shell");
+}
+
 /// With vi's keys a line editor may wait for commands of its own, and nothing shows it: the shell stays where it is
 /// then, and nothing else happens.
 #[tokio::test(flavor = "multi_thread")]
