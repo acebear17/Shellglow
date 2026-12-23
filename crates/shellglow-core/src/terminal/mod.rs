@@ -267,7 +267,7 @@ pub struct InputArea {
     /// Nothing is shown on the screen's rows under the cursor's line.
     pub below_blank: bool,
     /// By the shell's marks this is a further line of a command, whatever its prompt looks like: that is marked as one
-    /// for such a line, or it isn't marked and an Enter or a line break came after the one that is.
+    /// for such a line, or it isn't marked, and after the one that is came an Enter, a line break or a lower row.
     pub goes_on: bool,
 }
 
@@ -599,6 +599,8 @@ pub struct Terminal {
     further: bool,
     /// Enter was sent since the shell marked where its prompt starts.
     entered: bool,
+    /// The row where it last marked that typing starts, unless the screen got another size since.
+    input_row: Option<Line>,
     /// The oldest lines, kept compactly, in front of the grid's history (ADR 0059).
     archive: Archive,
     /// How far the view is scrolled back beyond the grid's history.
@@ -662,6 +664,7 @@ impl Terminal {
             in_command: false,
             further: false,
             entered: false,
+            input_row: None,
             archive: Archive::new(size.cols),
             back: 0,
             pick: None,
@@ -726,9 +729,12 @@ impl Terminal {
                 self.wiped(m);
                 continue;
             }
-            if m == b'B' && self.holding() {
-                // The prompt is held back too: the cursor is after it only once it is shown.
-                self.show_held();
+            if m == b'B' {
+                if self.holding() {
+                    // The prompt is held back too: the cursor is after it only once it is shown.
+                    self.show_held();
+                }
+                self.input_row = Some(self.term.grid().cursor.point.line);
             }
             if m == b'A' {
                 self.entered = false;
@@ -979,6 +985,7 @@ impl Terminal {
         };
         // Marked where nothing is shown it says nothing: the prompt comes after it, and may take more lines.
         let marked = matches!(&self.mark, ShellMark::Input { prompt } if !prompt.trim().is_empty());
+        let lower = self.input_row.is_some_and(|row| self.line_start(line) > row);
         // After the cursor on its row, and on the rows its line wraps into.
         let (mut after_blank, mut after_at_edge) = (true, false);
         let mut l = line;
@@ -1018,7 +1025,7 @@ impl Terminal {
             after_blank,
             after_at_edge,
             below_blank,
-            goes_on: self.further || (marked && (self.entered || self.osc.line_broke == Some(true))),
+            goes_on: self.further || (marked && (self.entered || self.osc.line_broke.unwrap_or(lower))),
         })
     }
 
@@ -1122,6 +1129,7 @@ impl Terminal {
                 self.pick = None;
             }
             self.size = s;
+            self.input_row = None;
             self.term.resize(s);
             self.archive.resize(s.cols);
             self.settle();
@@ -1744,7 +1752,7 @@ mod tests {
         }
         // Windows' console shows its whole screen again, once the window has another size: first it goes to its top.
         let again = "\x1b[?25l\x1b[Hone\x1b[K\r\n$ \x1b[K\r\n\x1b[K\r\n\x1b[K\x1b[2;3H\x1b[?25h";
-        let mut x = t(&marks("one\r\n<A>$ <B>"));
+        let mut x = t(&marks("<A>$ <B>"));
         feed(&mut x, again);
         let a = x.input_area().unwrap_or_default();
         assert_eq!((a.at_mark(), a.goes_on), (Some(("$ ", "")), false));
@@ -1755,16 +1763,23 @@ mod tests {
             x.after_enter();
             assert!(goes_on(&x), "{more:?}");
         }
-        // PowerShell on Linux and macOS puts the cursor on the next row without one: there the Enter tells.
-        let mut x = t(&marks("<A>$ <B>if a"));
-        x.after_enter();
-        feed(&mut x, "\x1b[2;1H$ ");
-        assert!(goes_on(&x));
-        x.after_enter();
-        feed(&mut x, "\x1b[3;1H<A>$ <B>");
-        assert!(!goes_on(&x));
-        // Both marks come before a prompt that takes two lines.
-        assert!(!goes_on(&t(&marks("<A><B>one\r\n$ "))));
+        // PowerShell on Linux and macOS puts the cursor on the next row without one: there the Enter tells, or that row
+        // if it was sent before the prompt was shown.
+        for sent_before in [false, true] {
+            let mut x = t(&marks("<A>$ <B>if a"));
+            if !sent_before {
+                x.after_enter();
+            }
+            feed(&mut x, "\x1b[2;1H$ ");
+            assert!(goes_on(&x), "{sent_before}");
+            x.after_enter();
+            feed(&mut x, "\x1b[3;1H<A>$ <B>");
+            assert!(!goes_on(&x), "{sent_before}");
+        }
+        // What is typed may take more rows by itself. Both marks come before a prompt that takes two lines.
+        for shown in [&*format!("<A>$ <B>{}", "a".repeat(50)), "<A><B>one\r\n$ "] {
+            assert!(!goes_on(&t(&marks(shown))), "{shown:?}");
+        }
     }
 
     #[test]
@@ -1781,6 +1796,10 @@ mod tests {
             feed(&mut x, again);
             assert!(!goes_on(&x), "{console:?}");
         }
+        // A higher window has room for lines from before, and the prompt goes down with them.
+        let mut x = t(&marks(&format!("{}{first}", "out\r\n".repeat(9))));
+        x.resize(40, 9);
+        assert!(!goes_on(&x));
         // After Enter it is another one, also where the cursor goes down without a line break.
         x.after_enter();
         for shown in ["if a\x1b[1B\x1b[1G<P;k=s>$ <B>", again] {

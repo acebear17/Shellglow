@@ -901,6 +901,7 @@ async fn the_shells_of_this_computer_change_folder_for_the_person() {
 /// there. The prompt stays one when the window gets another size, and beside a right prompt.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_shell_s_marks_tell_its_prompt_from_a_further_line_of_a_command() {
+    use shellglow_core::assist::screen::QUIET;
     use shellglow_core::session::cd::{How, Outcome};
     let w = world().await;
     let root = w.root.to_string_lossy().replace('\\', "/");
@@ -941,8 +942,22 @@ async fn a_shell_s_marks_tell_its_prompt_from_a_further_line_of_a_command() {
             let folder = format!("{root}/{n}");
             std::fs::create_dir(&folder).unwrap();
             p.folder = Some(root.clone());
+            let ahead = further.is_empty() && p.label != "Command Prompt";
             let s = w.core.open_program(p, (160, 30)).unwrap();
             prompt_after(&s, "").await;
+            if ahead {
+                // A command is begun and sent before the prompt it is typed at is shown: another one still runs.
+                assert!(s.send(b"sleep 1\r(\r".to_vec()));
+                let begun = || s.with(|t| t.all_text().contains("$ ("));
+                let at_line = || s.with(|t| t.input_area().is_some_and(|a| a.before == "$ "));
+                let goes_on = || begun() && at_line() && s.quiet_for() > QUIET;
+                until_so(&s, "the rest of the command is asked for", async || goes_on()).await;
+                let left = w.core.change_folder(&s.id, w.core.local_files(), &root, How::Run).await;
+                assert!(matches!(left, Ok(Outcome::Waits { .. })), "{}: {left:?}", s.title());
+                let before = s.with(|t| t.all_text());
+                assert!(s.send(vec![3]));
+                prompt_after(&s, &before).await;
+            }
             // The screen has the new size at once, and the shell shows its prompt for it a moment later.
             s.resize(120, 20);
             let mut before = String::new();
