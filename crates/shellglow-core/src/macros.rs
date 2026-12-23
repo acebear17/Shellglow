@@ -44,14 +44,23 @@ pub struct Recorder {
     /// When the last input came.
     last: Option<u64>,
     hidden: bool,
-    /// What was before the cursor when typing began after the last Enter: empty if that isn't known or no longer there,
-    /// and none until then.
+    /// The line of the last Enter: what was before the cursor when typing began there, and at the Enter.
+    entered: (String, String),
+    /// What was before the cursor when typing began after that, less what was erased of it since: empty if that isn't
+    /// known, and none until then.
     prompt: Option<String>,
 }
 
 impl Recorder {
     pub fn new(options: RecorderOptions) -> Self {
-        Self { options, steps: Vec::new(), last: None, hidden: false, prompt: None }
+        Self {
+            options,
+            steps: Vec::new(),
+            last: None,
+            hidden: false,
+            entered: Default::default(),
+            prompt: None,
+        }
     }
 
     /// While the terminal hides what is typed (a password), nothing is recorded.
@@ -67,10 +76,11 @@ impl Recorder {
         // Plain letters up to the first key that does something else. The last ones may not be drawn yet.
         let start: String = typed.chars().take_while(|c| !c.is_control()).take(4).collect();
         let start = start.trim();
-        // A question may hold the first letters of its answer, so only what the line got since typing began counts, or
-        // all of it where that can't be told, as when the prompt was drawn anew. A line that ends in all that was typed
+        // A question may hold the first letters of its answer, so only what the line got since typing began counts. All
+        // of it does where that can't be told, as when the prompt was drawn anew, and for up to three letters: these
+        // may not be drawn yet, and many a question names them, such as "[y/N]". A line that ends in all that was typed
         // shows it, though the same stood there before: its erasing may have been missed.
-        let prompt = self.prompt.as_deref().unwrap_or_default();
+        let prompt = self.prompt.as_deref().filter(|_| typed.chars().count() > 3).unwrap_or_default();
         let new = format!("{}{}", line.before.strip_prefix(prompt).unwrap_or(&line.before), line.after);
         if start.is_empty() || new.contains(start) || line.before.ends_with(typed) {
             return false;
@@ -87,9 +97,15 @@ impl Recorder {
     pub fn type_chunk(&mut self, chunk: &str, at_ms: u64, line: &CursorLine, hidden: bool) {
         self.set_hidden(hidden);
         let prompt = self.prompt.get_or_insert_with(|| line.before.clone());
-        // It was erased, or it was the line of the last Enter, which hadn't been answered yet.
-        if !line.before.starts_with(&**prompt) {
-            prompt.clear();
+        let (last, entered) = &self.entered;
+        if *prompt != line.before && !entered.is_empty() && prompt.starts_with(entered) {
+            // That was the line of the last Enter, which hadn't been answered yet. The next one has the same prompt, or
+            // another, and then all of it counts.
+            prompt.clone_from(last);
+        }
+        if prompt.starts_with(&line.before) {
+            // What was erased of it may be typed again.
+            prompt.clone_from(&line.before);
         }
         for (n, piece) in lines(chunk).enumerate() {
             let text = piece.trim_end_matches(['\r', '\n']);
@@ -109,7 +125,7 @@ impl Recorder {
             }
             self.push(piece, at_ms);
         }
-        self.sent(chunk);
+        self.sent(chunk, line);
     }
 
     /// Add what was typed on a line that had only its prompt: what there is since the last Enter was cleared there, or
@@ -119,12 +135,13 @@ impl Recorder {
         self.set_hidden(false);
         self.prompt = Some(line.before.clone());
         self.push(text, at_ms);
-        self.sent(text);
+        self.sent(text, line);
     }
 
     /// After an Enter typing begins anew, on a line that isn't known yet if more was sent with it.
-    fn sent(&mut self, text: &str) {
+    fn sent(&mut self, text: &str, line: &CursorLine) {
         if let Some((_, more)) = text.rsplit_once(['\r', '\n']) {
+            self.entered = (self.prompt.take().unwrap_or_default(), line.before.clone());
             self.prompt = (!more.is_empty()).then(String::new);
         }
     }
@@ -777,6 +794,10 @@ mod tests {
             ("hunter2", lodge, "Code of the hunters' lodge> *******", "", false),
             ("\x15hunter2", lodge, lodge, "", false),
             ("\x7f\x08\x17hunter2", lodge, lodge, "", false),
+            // A short one counts as shown where the question names it: it may only not be drawn yet.
+            ("y", "Go on? [y/N] ", "Go on? [y/N] ", "", true),
+            ("yes", "Go on (yes/no)? ", "Go on (yes/no)? ", "", true),
+            ("hunt", lodge, lodge, "", false),
         ] {
             let mut r = Recorder::new(RecorderOptions::default());
             let last = CursorLine { after: after.into(), ..line(before) };
@@ -798,13 +819,19 @@ mod tests {
             // The same again, before anything came of the first.
             ("ls", "$ ls"),
             ("\r", "$ ls"),
-            // One that begins the same, with its first key before that. It is completed.
+            // One that begins the same, with its first key before that. It is completed. The last letter of the other
+            // wasn't drawn yet at its Enter.
             ("echo foo", "$ "),
-            ("\r", "$ echo foo"),
+            ("\r", "$ echo fo"),
             ("e", "$ echo foo"),
             ("cho rea", "$ e"),
             ("\t", "$ echo rea"),
             ("\r", "$ echo readme.md "),
+            // One that goes on like the last. Nothing came of its keys until all but the Enter were typed.
+            ("ls", "$ "),
+            ("\r", "$ ls"),
+            ("ls no\t", "$ ls"),
+            ("\r", "$ ls notes.txt "),
             // A question that holds the first letters of its answer, which isn't shown, is asked again: in a row that
             // looks the same, and right after the first.
             ("hunter1", "Hunters' code (hunt...): "),
@@ -813,9 +840,21 @@ mod tests {
             ("\r", "Hunters' code (hunt...): "),
             ("hunter3", "Hunters' code (hunt...): Again (hunt...): "),
             ("\r", "Hunters' code (hunt...): Again (hunt...): "),
-            // More than a line in one go, and the rest of the last.
-            ("cd /srv\rls", "$ "),
-            ("\r", "/srv$ ls"),
+            // One Backspace too many, and the question loses its last sign. The same when it is asked again.
+            ("x\x7f\x7f", "The hunters' lodge> "),
+            ("hunter4", "The hunters' lodge>"),
+            ("\r", "The hunters' lodge>"),
+            ("x\x7f\x7f", "The hunters' lodge> "),
+            ("hunter5", "The hunters' lodge>"),
+            ("\r", "The hunters' lodge>"),
+            // Asked again after an Enter alone, it shows stars for its answer.
+            ("\r", "The hunters' lodge> "),
+            ("hunter6", "The hunters' lodge> "),
+            ("\r", "The hunters' lodge> *******"),
+            // More than a line in one go, and the rest of the last. The first changes the prompt.
+            ("cd /srv\rls no", "$ "),
+            ("\t", "/srv$ ls no"),
+            ("\r", "/srv$ ls notes.txt "),
             ("id\rcat fi", "/srv$ "),
             ("\t", "/srv$ cat fi"),
             ("\r", "/srv$ cat file "),
@@ -824,6 +863,10 @@ mod tests {
             ("gi", "/srv$ "),
             ("t sta\t", "/srv$ gi"),
             ("\r", "/srv$ git status "),
+            // The prompt is drawn anew.
+            ("cat fi", "/srv$ "),
+            ("\t", "/srv (main)$ cat fi"),
+            ("\r", "/srv (main)$ cat file "),
         ] {
             r.type_chunk(text, 0, &line(before), false);
         }
@@ -832,11 +875,15 @@ mod tests {
             "ls\r",
             "echo foo\r",
             "echo rea\t\r",
-            "cd /srv\r",
             "ls\r",
+            "ls no\t\r",
+            "\r",
+            "cd /srv\r",
+            "ls no\t\r",
             "id\r",
             "cat fi\t\r",
             "\x15git sta\t\r",
+            "cat fi\t\r",
         ];
         assert_eq!(r.steps(), kept.map(typed));
         // One was typed for the person, who goes on with it and sends it. Git Bash may have lost its first blank.
