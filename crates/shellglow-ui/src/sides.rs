@@ -1337,7 +1337,7 @@ impl Ui {
         let words = self.say(words, &file_name(&to.folder), &to.folder);
         match outcome {
             // For the person to look at and send.
-            Outcome::Waits { why: Wait::Unsure { looks: true }, line: Some(_) } => {
+            Outcome::Waits { why: Wait::Unsure { looks: true }, .. } => {
                 let n = self.toast_with(&words, 1, &self.say("cd-type", "", ""), "cd:");
                 self.state.borrow_mut().cd_offers.insert(n, to);
             }

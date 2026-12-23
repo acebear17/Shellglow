@@ -95,10 +95,13 @@ folder, when the person asks for it:
 2. **It runs only where the system and the screen both show that the shell waits for a command.** The system says that
    the shell the terminal was opened with alone reads what is typed: one that was started in it may be running a script.
    The screen shows an empty prompt: that shell's standard one, one it marks (OSC 133), or one that ends as prompts do.
-   For the last, the terminal is also set as a line editor needs it: it hands on each key and shows none itself. Shells
-   leave it otherwise for their own questions, whether for a line or for one key. Where the system doesn't say how it is
-   set, as for Git Bash, the shell's request to have pastes marked counts instead. PowerShell, Command Prompt and Ksh ask
-   with the editor that reads their commands, so there only the first two prompts count.
+   For the last, the terminal is also set as a line editor needs it: it hands on each key as it is and shows none
+   itself. Shells leave it otherwise for their own questions, whether for a line or for one key, unless they are told to
+   ask with that editor (`read -e` in Bash, `vared` in Zsh). Such a question can't be told from a prompt that looks the
+   same, nor can one that is to the letter the shell's standard prompt: these get the command for an answer. Where the
+   system doesn't say how it is set, as for Git Bash, the shell's request to have pastes marked counts instead.
+   PowerShell, Command Prompt and Ksh ask with the editor that reads their commands, so there only the first two prompts
+   count.
 3. **What the person typed is never typed over.** It counts until they press Enter or Ctrl+C, whatever the terminal
    shows, as anything can draw over it. When the command isn't run, a message says why. Where the line looks like an
    empty prompt and no other program is known to read it, the message offers to type the command without its Enter,

@@ -19,8 +19,19 @@ fn with_clipboard<T>(
     }
     f(kept.as_mut()?).ok()
 }
+#[cfg(not(test))]
 pub fn set_clipboard(text: &str) -> bool {
     with_clipboard(|c| c.set_text(text)).is_some()
+}
+#[cfg(test)]
+thread_local! {
+    /// What a test copied last: the clipboard belongs to whoever runs it.
+    pub static COPIED: std::cell::RefCell<String> = std::cell::RefCell::default();
+}
+#[cfg(test)]
+pub fn set_clipboard(text: &str) -> bool {
+    COPIED.set(text.into());
+    true
 }
 /// Copy something that opens a door (an address with a key in it): kept out of the system's clipboard history
 /// and its cloud sync, and taken off the clipboard after a while if it is still there.

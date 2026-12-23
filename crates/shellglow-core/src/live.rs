@@ -181,7 +181,7 @@ pub struct Live {
     unsent: AtomicBool,
     /// The same for changing its folder, which looks at the line too: so keys that put nothing there don't count.
     on_line: AtomicBool,
-    /// Whether anything was shown since something was last sent, or since it was connected.
+    /// Whether anything was shown since Enter was last sent, or since it was connected.
     answered: AtomicBool,
     /// When the person was last told that their typing was kept back.
     kept_at: Mutex<Option<Instant>>,
@@ -689,12 +689,13 @@ impl Live {
         let Some(room) = out.as_ref().and_then(|tx| tx.try_reserve().ok()) else { return false };
         let ends_line = matches!(bytes.last(), Some(b'\r' | b'\n' | 0x03));
         self.unsent.store(!ends_line, Ordering::Relaxed);
-        // Ctrl-D, Ctrl-L and Ctrl-Z put nothing there: it is as it was.
+        // Ctrl-D, Ctrl-L and Ctrl-Z leave it as it was. What Fish brings back on Ctrl-Z, the screen shows.
         if !matches!(*bytes, [0x04 | 0x0c | 0x1a]) {
             self.on_line.store(!ends_line, Ordering::Relaxed);
         }
-        // Before it is sent: the answer to it may come at once. To Ctrl-C at an empty prompt some shells give none.
-        if *bytes != [0x03] {
+        // What Enter starts may take its time to show anything; other keys some shells don't answer at all. Before it is
+        // sent, as the answer may come at once.
+        if bytes.iter().any(|b| matches!(b, b'\r' | b'\n')) {
             self.answered.store(false, Ordering::Relaxed);
         }
         room.send(ToRemote::Data(bytes));
@@ -703,7 +704,7 @@ impl Live {
 
     /// Type for the person what takes the shell to a folder ([`Core::change_folder`](crate::engine::Core::change_folder)),
     /// if what the terminal shows at this moment allows it. `probe` is what the system said of the shell, asked at
-    /// `asked`: it counts only while nothing was shown since, nor anything sent that is still to be answered. `marks`:
+    /// `asked`: it counts only while nothing was shown since, nor an Enter sent that is still to be answered. `marks`:
     /// pastes may be marked. All of it is looked at and sent in one step, so nothing comes in between.
     pub(crate) fn change_folder(
         &self,
@@ -1598,10 +1599,13 @@ mod tests {
         l.feed(b"^C\r\n\x1b[?2004hana@web:~$ ");
         assert_eq!(change(&l, How::Run, Some(true)).await, Outcome::Done);
         assert_eq!(arrived(&mut end), "\x03\x1b[200~cd '/x y'\x1b[201~\r");
-        // Some shells show nothing for Ctrl+C where nothing was typed.
-        l.feed(b"\r\nana@web:~$ ");
-        assert!(l.send(vec![3]));
-        assert_eq!(change(&l, How::Type, Some(true)).await, Outcome::Done);
+        // Some shells show nothing for keys that do nothing: Ctrl+C, Ctrl+Z, Backspace and Left where nothing was typed.
+        for keys in ["\x03", "\x1a", "\x7f\x03", "\x1b[D\x03"] {
+            assert!(l.send(vec![3]));
+            l.feed(b"\r\nana@web:~$ ");
+            assert!(l.send(keys.into()));
+            assert_eq!(change(&l, How::Type, Some(true)).await, Outcome::Done, "{keys:?}");
+        }
         l.close();
         let _ = job.await;
     }
@@ -1621,14 +1625,16 @@ mod tests {
         assert_eq!(change_since(&l, How::Run, Some(true), asked), waits(Wait::Busy));
         assert_eq!(change(&l, How::Type, Some(false)).await, waits(Wait::Busy));
         assert_eq!(change_since(&l, How::Run, Some(true), asked), waits(Wait::Busy));
-        // The person started one, which shows nothing, not even once they press Ctrl+C.
-        let asked = Instant::now();
-        for keys in ["python3\r", "\x03"] {
-            assert!(l.send(keys.into()));
+        // The person started one, which shows nothing, not even once they press Ctrl+C. The Enter may be in what they
+        // pasted.
+        for sent in [&["python3\r"][..], &["python3\r", "\x03"], &["python3\nx", "\x03"]] {
+            l.feed(b"\r\n$ ");
+            let asked = Instant::now();
+            assert!(sent.iter().all(|keys| l.send((*keys).into())));
             assert_eq!(change_since(&l, How::Run, Some(true), asked), waits(Wait::Busy));
             assert_eq!(change(&l, How::Run, Some(true)).await, waits(Wait::Busy));
+            assert_eq!(arrived(&mut end), sent.concat());
         }
-        assert_eq!(arrived(&mut end), "python3\r\x03");
         l.close();
         let _ = job.await;
     }
@@ -1648,7 +1654,7 @@ mod tests {
             }
             assert!(l.send(vec![3]));
         }
-        // These keys put nothing on the line, and take nothing from it.
+        // These keys leave it as it was.
         for key in [0x04, 0x0c, 0x1a] {
             assert!(l.send(b"rm -r ".to_vec()) && l.send(vec![key]));
             l.feed(b"\r\n$ ");

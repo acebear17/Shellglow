@@ -343,7 +343,12 @@ impl Started {
         {
             let terminal = self.terminal.upgrade()?;
             let settings = crate::live::lock(&terminal).get_termios()?;
-            Some(settings.local_flags.bits() & (libc::ICANON | libc::ECHO) == 0)
+            let (input, local) = (settings.input_flags.bits(), settings.local_flags.bits());
+            // A question for one key that isn't shown changes no more than that. A line editor also gets Enter as it is, or
+            // the keys that are the terminal's own otherwise.
+            let enter = input & libc::ICRNL == 0 || input & libc::INLCR != 0;
+            let more = enter || local & (libc::ISIG | libc::IEXTEN) != libc::ISIG | libc::IEXTEN;
+            Some(local & (libc::ICANON | libc::ECHO) == 0 && more)
         }
         #[cfg(windows)]
         None

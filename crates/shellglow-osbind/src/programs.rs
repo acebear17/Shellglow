@@ -9,8 +9,8 @@ pub struct TerminalProgram {
     pub id: u32,
     /// The program that started it, which may have ended since.
     pub parent: u32,
-    /// Its file: on Windows with the whole path, elsewhere only the first letters of its name (15 on Linux). Empty
-    /// for another account's where the system keeps that to itself.
+    /// Its file: on Windows with the whole path, or empty where the system keeps another account's to itself; elsewhere
+    /// only the first 15 letters of its name.
     pub file: String,
 }
 
@@ -28,8 +28,8 @@ pub fn programs_in_terminal(started: u32) -> io::Result<Vec<TerminalProgram>> {
 #[cfg(windows)]
 use crate::windows::programs::in_terminal;
 
-/// What a line of Linux's `/proc/…/stat` says: a program, its group, and the group that its terminal listens to (0 or
-/// less when it has none). None for any other text.
+/// What a line of Linux's `/proc/…/stat` says: a program, its group (0 once it has ended), and the group that its
+/// terminal listens to (0 or less when it has none). None for any other text.
 #[must_use]
 pub fn stat_line(line: &str) -> Option<(TerminalProgram, i64, i64)> {
     // id (name) state parent group session terminal listens-to …; the name may hold spaces and brackets.
@@ -37,6 +37,8 @@ pub fn stat_line(line: &str) -> Option<(TerminalProgram, i64, i64)> {
     let (id, name) = start.split_once(" (")?;
     let mut numbers = rest.split_whitespace().skip(1).map_while(|n| n.parse::<i64>().ok());
     let (parent, group, front) = (numbers.next()?, numbers.next()?, numbers.nth(2)?);
+    // A zombie: it reads nothing any more, but whoever started it hasn't asked yet how it ended.
+    let group = if rest.starts_with('Z') { 0 } else { group };
     let program =
         TerminalProgram { id: id.parse().ok()?, parent: parent.try_into().ok()?, file: name.to_string() };
     Some((program, group, front))
@@ -73,7 +75,9 @@ fn in_terminal(started: u32) -> io::Result<Vec<TerminalProgram>> {
 
 #[cfg(target_os = "macos")]
 fn in_terminal(started: u32) -> io::Result<Vec<TerminalProgram>> {
-    let front = info(started.try_into().map_err(io::Error::other)?)?.e_tpgid;
+    let started = started.try_into().map_err(io::Error::other)?;
+    // SAFETY: the answer to this is a `proc_bsdinfo`: integers and arrays of integers, which may all be zero.
+    let front = unsafe { info::<libc::proc_bsdinfo>(started, libc::PROC_PIDTBSDINFO) }?.e_tpgid;
     if front == 0 {
         return Ok(Vec::new());
     }
@@ -87,29 +91,37 @@ fn in_terminal(started: u32) -> io::Result<Vec<TerminalProgram>> {
     let listed = usize::try_from(count).ok().filter(|n| *n < ids.len()).and_then(|n| ids.get(..n));
     let mut found = Vec::new();
     for id in listed.ok_or_else(|| io::Error::other("too many programs in one group"))? {
-        let (parent, file) = match info(*id) {
-            Ok(info) => {
-                let name = info.pbi_comm.iter().map(|c| c.cast_unsigned()).take_while(|b| *b != 0);
-                (info.pbi_ppid, String::from_utf8_lossy(&name.collect::<Vec<u8>>()).into_owned())
-            }
+        match program(*id) {
+            Ok(program) => found.push(program),
             // It has ended since.
-            Err(e) if e.raw_os_error() == Some(libc::ESRCH) => continue,
-            // It is another account's.
-            Err(_) => (0, String::new()),
-        };
-        found.push(TerminalProgram { id: id.cast_unsigned(), parent, file });
+            Err(e) if e.raw_os_error() == Some(libc::ESRCH) => {}
+            Err(e) => return Err(e),
+        }
     }
     Ok(found)
 }
 
-/// What macOS says of the program with this id.
+/// The program with this id, another account's too: only the short form is given for those.
 #[cfg(target_os = "macos")]
-fn info(id: libc::pid_t) -> io::Result<libc::proc_bsdinfo> {
-    let size = size_of::<libc::proc_bsdinfo>().try_into().map_err(io::Error::other)?;
-    // SAFETY: proc_bsdinfo is integers and arrays of integers, so all zeros is one of its values.
-    let mut info: libc::proc_bsdinfo = unsafe { std::mem::zeroed() };
+fn program(id: libc::pid_t) -> io::Result<TerminalProgram> {
+    // SAFETY: the answer to this is a `proc_bsdshortinfo`: integers and arrays of integers, which may all be zero.
+    let info = unsafe { info::<libc::proc_bsdshortinfo>(id, libc::PROC_PIDT_SHORTBSDINFO) }?;
+    let name = info.pbsi_comm.iter().map(|c| c.cast_unsigned()).take_while(|b| *b != 0);
+    let file = String::from_utf8_lossy(&name.collect::<Vec<u8>>()).into_owned();
+    Ok(TerminalProgram { id: info.pbsi_pid, parent: info.pbsi_ppid, file })
+}
+
+/// What macOS answers to `what` about a program.
+///
+/// # Safety
+/// `T` is what it answers that with, and all zeros is one of its values.
+#[cfg(target_os = "macos")]
+unsafe fn info<T>(id: libc::pid_t, what: libc::c_int) -> io::Result<T> {
+    let size = size_of::<T>().try_into().map_err(io::Error::other)?;
+    // SAFETY: the caller says that all zeros is one of its values.
+    let mut info: T = unsafe { std::mem::zeroed() };
     // SAFETY: `info` is owned here and lives for the call, which writes no more than the size given: its own.
-    let written = unsafe { libc::proc_pidinfo(id, libc::PROC_PIDTBSDINFO, 0, (&raw mut info).cast(), size) };
+    let written = unsafe { libc::proc_pidinfo(id, what, 0, (&raw mut info).cast(), size) };
     if written == size { Ok(info) } else { Err(io::Error::last_os_error()) }
 }
 
@@ -126,6 +138,9 @@ mod tests {
         // A name with spaces and brackets, and a program without a terminal.
         let odd = stat_line("7 (my (odd) S 1 sh) R 5 8 7 0 -1 0").unwrap();
         assert_eq!(odd, (program(7, 5, "my (odd) S 1 sh"), 8, -1));
+        // One that has ended is in no group any more.
+        let ended = stat_line("9 (fish) Z 4242 4242 4242 34816 4242 4194560 0 0").unwrap();
+        assert_eq!(ended, (program(9, 4242, "fish"), 0, 4242));
         for no in [
             "",
             "7 (sh)",
@@ -136,6 +151,13 @@ mod tests {
         ] {
             assert_eq!(stat_line(no), None, "{no:?}");
         }
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_program_of_another_account_has_its_name_too() {
+        // The first one of the system, which is root's.
+        assert_eq!(program(1).unwrap().file, "launchd");
     }
 
     /// What it says of a real terminal is tested where one is opened, in `shellglow-core`.

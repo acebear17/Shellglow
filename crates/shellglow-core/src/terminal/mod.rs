@@ -246,6 +246,9 @@ pub struct InputArea {
     pub col: usize,
     /// The text from where the cursor's line starts (wrapped rows joined) up to the cursor.
     pub before: String,
+    /// How much of `before` are rows up to the last that a shell may have filled with blanks, so that its prompt starts
+    /// on the next, in bytes. What a person types may end a row like that too.
+    pub filled: usize,
     /// Where in `before` the shell said what is typed starts (133;B), in characters.
     pub input_at: Option<usize>,
     /// Nothing is shown after the cursor on its line, nor on rows it wraps into.
@@ -261,6 +264,10 @@ impl InputArea {
     pub fn at_mark(&self) -> Option<(&str, &str)> {
         let at = self.before.char_indices().nth(self.input_at?).map_or(self.before.len(), |(i, _)| i);
         self.before.split_at_checked(at)
+    }
+    /// Whether the line ends at the cursor: only a shell's right prompt may be shown after it.
+    pub fn ends_at_cursor(&self) -> bool {
+        self.after_blank || self.after_at_edge
     }
 }
 
@@ -665,7 +672,7 @@ impl Terminal {
             }
             self.mark = match m {
                 b'A' => ShellMark::Prompt,
-                b'B' => ShellMark::Input { prompt: self.text_before_cursor() },
+                b'B' => ShellMark::Input { prompt: self.text_before_cursor().0 },
                 b'C' => ShellMark::Running,
                 _ => ShellMark::Done,
             };
@@ -847,13 +854,13 @@ impl Terminal {
         self.in_command
     }
 
-    /// The text of the cursor's line, wrapped rows joined, from its start up to the cursor (blanks kept). A row that a
-    /// shell filled isn't part of it.
-    fn text_before_cursor(&self) -> String {
+    /// The text of the cursor's line, wrapped rows joined, from its start up to the cursor (blanks kept), and how much
+    /// of it are rows up to the last [`filled`](InputArea::filled) one.
+    fn text_before_cursor(&self) -> (String, usize) {
         let cursor = self.term.grid().cursor.point;
         let cursor_line = cursor.line.min(Line(self.size.rows as i32 - 1));
         let mut l = self.line_start(cursor_line);
-        let mut s = String::new();
+        let (mut s, mut filled) = (String::new(), 0);
         while l <= cursor_line {
             let end = if l == cursor_line { cursor.column.0.min(self.size.cols) } else { self.size.cols };
             let r = self.row(l);
@@ -864,15 +871,15 @@ impl Terminal {
                 }
             }
             if l < cursor_line && self.filled(l) {
-                s.clear();
+                filled = s.len();
             }
             l += 1;
         }
-        s
+        (s, filled)
     }
-    /// Whether a shell filled this row up to the edge with blanks, so that its prompt starts on the next: after output
-    /// without an end of line, or before a right prompt that a narrower window has no room for. Zsh marks such output
-    /// with an inverse `%` (`#` for root), which may leave no room for blanks.
+    /// Whether a shell may have filled this row up to the edge with blanks, so that its prompt starts on the next: after
+    /// output without an end of line, or before a right prompt that a narrower window has no room for. Zsh marks such
+    /// output with an inverse `%` (`#` for root), which may leave no room for blanks.
     fn filled(&self, line: Line) -> bool {
         let row = self.row(line);
         // Where a wide character didn't fit, the last column was left free for typed text.
@@ -893,7 +900,7 @@ impl Terminal {
         let cursor = self.term.grid().cursor.point;
         let row = cursor.line.0.clamp(0, self.size.rows as i32 - 1);
         let line = Line(row);
-        let before = self.text_before_cursor();
+        let (before, filled) = self.text_before_cursor();
         let input_at = match &self.mark {
             ShellMark::Input { prompt } if before.starts_with(prompt.as_str()) => {
                 Some(prompt.chars().count())
@@ -909,10 +916,10 @@ impl Terminal {
             let mut shown = (first_col..self.size.cols).filter(|c| !matches!(r[Column(*c)].c, ' ' | '\0'));
             if let Some(first) = shown.next() {
                 after_blank = false;
-                // Zsh leaves the last column free.
+                // Zsh leaves the last column free, and a right prompt may end in blanks of its own or a wide character.
                 after_at_edge = l == line
                     && first > cursor.column.0 + 1
-                    && shown.next_back().unwrap_or(first) + 2 >= self.size.cols;
+                    && shown.next_back().unwrap_or(first) + 4 >= self.size.cols;
                 break;
             }
             if !self.wraps(l) || l.0 >= self.size.rows as i32 - 1 {
@@ -934,6 +941,7 @@ impl Terminal {
             row: row as usize,
             col: cursor.column.0,
             before,
+            filled,
             input_at,
             after_blank,
             after_at_edge,
@@ -1536,7 +1544,8 @@ mod tests {
 
     #[test]
     fn what_a_shell_shows_before_and_after_its_prompt_is_not_part_of_it() {
-        let before = |x: &Terminal| x.input_area().unwrap_or_default().before;
+        let whole = |x: &Terminal| x.input_area().unwrap_or_default().before;
+        let before = |x: &Terminal| whole(x)[x.input_area().unwrap_or_default().filled..].to_string();
         // Output without an end of line: a mark, and blanks up to the edge, so the prompt starts on the next row.
         let zsh = |mark: &str| format!("\x1b[1m\x1b[7m{mark}\x1b[27m\x1b[1m\x1b[0m");
         for (output, mark, own) in [
@@ -1570,14 +1579,18 @@ mod tests {
             assert_eq!(before(&t(&typed)), typed);
         }
         assert_eq!(before(&t(&format!("{x39}\x1b[7mx\x1b[myz"))), format!("{x39}xyz"));
+        // Nothing tells such a row from one where blanks were typed at the edge, so it is still there.
+        let typed = format!("web% {}  y", "x".repeat(33));
+        assert_eq!((whole(&t(&typed)), before(&t(&typed))), (typed, "y".into()));
         let after = |shown: &str| {
             let a = t(&format!("web% \x1b7{shown}\x1b8")).input_area().unwrap_or_default();
             (a.after_blank, a.after_at_edge && a.below_blank)
         };
         assert_eq!(after(""), (true, false));
-        // Its right prompt leaves the last column free; Fish's doesn't.
-        for right in ["\x1b[35G~/src", "\x1b[36G~/src"] {
-            assert_eq!(after(right), (false, true));
+        // Its right prompt leaves the last column free; Fish's doesn't. Some end in coloured blanks or a wide character.
+        for right in ["\x1b[35G~/src", "\x1b[36G~/src", "\x1b[33G~/src\x1b[44m  \x1b[m", "\x1b[36G~/\u{65e5}"]
+        {
+            assert_eq!(after(right), (false, true), "{right}");
         }
         // A suggestion right after the cursor, however long, text that ends before the edge or goes on below, and text
         // at the edge of the row that the line goes on in.
@@ -1612,7 +1625,7 @@ mod tests {
             x.feed(b"q\t\x1b[31mq\r\nq\r\nq\r\nq\r\nq\r\nq\x1b8q");
             let rows = -(x.history() as i32)..x.size.rows as i32;
             let cells: Vec<Vec<Cell>> = rows.map(|l| x.row(Line(l))[..].to_vec()).collect();
-            (cells, x.term.colors()[1], x.term.cursor_style(), x.cursor())
+            (cells, x.term.colors()[1], x.term.cursor_style(), x.cursor(), x.take_events())
         };
         let new = look(&mut t("old\r\n"));
         for left in [
@@ -1626,6 +1639,7 @@ mod tests {
             "\x1b[2;4r\x1b[2H",
             "\x1b[3;3H\x1b7\x1b[2H",
             "\x1b]2;half a ti",
+            "\x1b]7;file://h/hal",
             full,
         ] {
             let mut x = t(&format!("old\r\n{left}"));

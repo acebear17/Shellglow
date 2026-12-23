@@ -9,7 +9,7 @@ use shellglow_core::live::{Live, State};
 use shellglow_core::model::Protocol;
 use shellglow_core::session::cd::{How, Outcome, Refused, Wait};
 use shellglow_core::session::{LinkEnd, ToRemote, local::Program};
-use slint::Model;
+use slint::{ComponentHandle, Model};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
@@ -183,6 +183,27 @@ fn what_a_message_offers_to_type_goes_to_its_own_terminal_alone_and_is_not_run()
     assert!(w.ui.state.borrow().cd_offers.is_empty());
 }
 
+/// Messages are in every window.
+#[test]
+fn what_is_typed_from_another_window_brings_the_terminal_s_own_forward() {
+    let w = world();
+    let (db, _db_end) = terminal(&w, "db");
+    let (web, mut web_end) = terminal(&w, "web");
+    let which = beside(&w, server(), "/srv");
+    choose(&w, which, &["data"]);
+    let to = w.ui.cd_to(which).unwrap();
+    until("at rest", || web.quiet_for() > QUIET);
+    let tab = w.ui.state.borrow().tabs.first().unwrap().id.clone();
+    w.ui.detach_tab(&tab, None);
+    let other = w.ui.win_of(&db.id);
+    assert_eq!((other != 0, w.ui.win_of(&web.id)), (true, 0));
+    // As one that isn't in front.
+    w.ui.app.window().set_minimized(true);
+    w.ui.within(other, || w.ui.cd_send(to, How::Type));
+    assert!(!w.ui.app.window().is_minimized());
+    assert_eq!(arrives(&mut web_end), "cd '/srv/data'");
+}
+
 #[test]
 fn an_offer_ends_with_its_message_and_does_nothing_while_the_window_is_locked() {
     let w = world();
@@ -238,9 +259,14 @@ fn a_message_says_why_nothing_was_typed_and_offers_what_can_be_done_instead() {
         (Wait::Unsure { looks: true }, cant_tell, "Type it", "cd:"),
     ] {
         assert_eq!(said(waits(why)), (text.into(), button.into(), what.into()));
-        // A name that can't be typed there can't be copied for it either.
-        assert_eq!(said(Outcome::Waits { why, line: None }), (text.into(), String::new(), String::new()));
+        // Without a line for any shell there is nothing to copy.
+        let (button, what) = if what == "cd:" { (button, what) } else { ("", "") };
+        let no_line = Outcome::Waits { why, line: None };
+        assert_eq!(said(no_line), (text.into(), button.into(), what.into()));
     }
+    said(waits(Wait::Busy));
+    w.ui.toast_action(message(&w).0);
+    assert_eq!((crate::outside::COPIED.take(), message(&w).1), ("cd '/x'".into(), "Copied".into()));
     // What can't be done at all is only said.
     let unwritable =
         "The path /srv/my logs can't be typed safely into this shell. Change to it there yourself.";

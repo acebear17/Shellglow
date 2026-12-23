@@ -1210,7 +1210,7 @@ msgstr "Ouvrir"
 
 msgctxt "Words"
 msgid "Change Directory Here"
-msgstr "Placer le terminal dans ce dossier"
+msgstr "Aller ici dans le terminal"
 
 msgctxt "Words"
 msgid "{} isn't a folder."

@@ -141,11 +141,11 @@ fn line(shell: Kind, reader: Reader, to: &Destination) -> Result<String, Refused
             // PowerShell 5 can't write a character by its number, but it is only on Windows.
             quoted.or_else(|| (!windows).then(|| powershell_numbered(path)))
         }
-        // Inside double quotes it still reads %…% and, where it is turned on, !…!; others read more.
+        // Inside double quotes it still reads a variable and, where it is turned on, !…!; others read more.
         Kind::CommandPrompt => {
             let read =
-                |c| matches!(c, '%' | '!' | '"') || !sure && matches!(c, '$' | '`' | '\u{201c}'..='\u{201e}');
-            (plain && !path.contains(read)).then(|| format!("\"{own}\""))
+                |c| matches!(c, '!' | '"') || !sure && matches!(c, '$' | '`' | '\u{201c}'..='\u{201e}');
+            (plain && !has_variable(path) && !path.contains(read)).then(|| format!("\"{own}\""))
         }
         Kind::Posix | Kind::Ksh | Kind::GitBash if sure && plain => Some(shell_quote(path)),
         Kind::Fish if sure => Some(fish_quoted(path)),
@@ -161,6 +161,11 @@ fn line(shell: Kind, reader: Reader, to: &Destination) -> Result<String, Refused
         _ => "cd",
     };
     Ok(format!("{command} {}", name.ok_or(Refused::Characters)?))
+}
+
+/// Whether Command Prompt would read a variable in it, in any quotes: `%…%`. One `%` alone is text.
+fn has_variable(path: &str) -> bool {
+    path.matches('%').count() > 1
 }
 
 /// As what the shell's own `printf` makes of it, every byte but the plainest by its number: `$'…'` isn't in all of
@@ -227,11 +232,11 @@ fn powershell_numbered(path: &str) -> String {
 /// In quotes that all the usual shells read as plain text for this name (sh and its kin, Fish, csh and tcsh,
 /// PowerShell, Nushell, Elvish and Command Prompt), if there are any.
 fn quoted_for_all(path: &str) -> Option<String> {
-    // Read in any quotes by one or the other: an escape, `!` by csh, `%` by Command Prompt, PowerShell's own quotes, and
-    // a folder of dots by Nushell, for which `...` is two up.
-    let read = |c| matches!(c, '\\' | '!' | '%' | '\u{2018}'..='\u{201e}');
+    // Read in any quotes by one or the other: an escape, `!` by csh, PowerShell's own quotes, a variable by Command
+    // Prompt, and a folder of dots by Nushell, for which `...` is two up.
+    let read = |c| matches!(c, '\\' | '!' | '\u{2018}'..='\u{201e}');
     let dots = |part: &str| part.len() > 2 && part.bytes().all(|b| b == b'.');
-    if path.contains(read) || path.split('/').any(dots) {
+    if path.contains(read) || has_variable(path) || path.split('/').any(dots) {
         return None;
     }
     // To Command Prompt single quotes are none, and these mean something outside of quotes.
@@ -274,7 +279,8 @@ pub enum Wait {
     FullScreen,
     /// It asks for a password.
     Secret,
-    /// Nothing shows that the shell waits for a command. `looks`: its line looks like an empty prompt.
+    /// Nothing shows that the shell waits for a command. `looks`: its line looks like an empty prompt, and the command
+    /// can be typed there for the person to look at.
     Unsure { looks: bool },
 }
 
@@ -285,20 +291,22 @@ pub(crate) struct Probe {
     /// Whether it alone reads what is typed. None when that isn't known.
     pub alone: Option<bool>,
     /// Whether the terminal is set as a line editor needs it: it hands on each key, and shows none itself. A question
-    /// for a whole line needs neither, one for a single key only the first. None when that isn't known.
+    /// for a whole line needs neither. One for a single key may need both, but leaves what the keys mean as it was, which
+    /// no line editor does. None when that isn't known.
     pub edits: Option<bool>,
 }
 
 /// What a server is asked for [`Probe::of_server`]. For each terminal of the connection the question comes over: the
 /// line `/proc` has of its shell, whether the terminal is set as a line editor needs it (`edits`, or `asks`), and the
-/// lines of the programs it listens to. Nothing where the programs of other accounts are hidden, as one of them could
-/// be. For `sh`, whichever shell the account has.
+/// lines of the programs it listens to, except those that have ended (`Z`). Before each line `grep` puts the file it is
+/// from. Nothing where the programs of other accounts are hidden, as one of them could be. For `sh`, whichever shell the
+/// account has.
 pub(crate) const ASK_SERVER: &str = "exec sh -c 'exec 2>/dev/null; [ -r /proc/1/stat ] || exit; \
-    grep -h \") [A-Za-z] $PPID [^)]*$\" /proc/[0-9]*/stat | while read -r own; do \
-    set -- ${own##*) }; [ $5 = 0 ] && continue; printf \"%s\\n\" \"$own\"; \
-    case $(stty -a </dev/pts/$(($5 % 256 + $5 / 1048576 * 256))) in \
-    *-icanon*-echo\\ *) echo edits;; *icanon*) echo asks;; esac; \
-    grep -h \") [A-Za-z] [0-9]* $6 [^)]*$\" /proc/[0-9]*/stat; done'";
+    grep \") [A-Za-z] $PPID [^)]*$\" /proc/[0-9]*/stat | while read -r own; do \
+    set -- ${own##*\\) }; [ $5 = 0 ] && continue; printf \"%s\\n\" \"$own\"; \
+    t=$(stty -a </dev/pts/$(($5 % 256 + $5 / 1048576 * 256))); case $t in *-icanon*-echo\\ *) \
+    case $t in *-icrnl*|*\\ inlcr*|*-isig*|*-iexten*) echo edits;; *) echo asks;; esac;; *icanon*) echo asks;; esac; \
+    grep \") [A-Ya-z] [0-9]* $6 [^)]*$\" /proc/[0-9]*/stat; done'";
 
 impl Probe {
     /// From the programs that read what is typed in a terminal, `own` being the one it was opened with.
@@ -328,17 +336,23 @@ impl Probe {
             return Self::default();
         }
         let answer = String::from_utf8_lossy(&said.stdout);
+        // A name can hold anything, a line break too, and what comes after that is a line here. But no program chooses
+        // the file it is in.
+        let program = |line: &str| {
+            let (file, stat) = line.split_once(':')?;
+            let (program, ..) = stat_line(stat)?;
+            (file == format!("/proc/{}/stat", program.id)).then_some(program)
+        };
         let mut lines = answer.lines();
         // What the account's start files print comes first.
-        let Some((own, ..)) = lines.find_map(stat_line) else { return Self::default() };
+        let Some(own) = lines.find_map(program) else { return Self::default() };
         let (mut reading, mut edits) = (Vec::new(), None);
         for line in lines {
-            match (line, stat_line(line)) {
+            match (line, program(line)) {
                 ("edits", _) => edits = Some(true),
                 ("asks", _) => edits = Some(false),
-                (_, Some((p, ..))) if p.parent != own.parent || p.id == own.id => reading.push(p),
-                // Another terminal of the connection: which one was meant isn't known. Or what is left of a program
-                // whose name holds a line break.
+                (_, Some(p)) if p.parent != own.parent || p.id == own.id => reading.push(p),
+                // Another terminal of the connection: which one was meant isn't known. Or a name with a line break.
                 _ => return Self::default(),
             }
         }
@@ -371,7 +385,7 @@ pub(crate) struct Seen<'a> {
     pub setting_up: bool,
     /// Something was typed on the line since it was last sent or cleared, whatever is shown there.
     pub typed: bool,
-    /// How long nothing was shown. None while nothing was since something was last sent.
+    /// How long nothing was shown. None while nothing was since Enter was last sent.
     pub quiet: Option<Duration>,
     /// How long ago the system was asked for `probe`.
     pub asked: Duration,
@@ -382,17 +396,21 @@ pub(crate) struct Seen<'a> {
 /// What to type now to take the shell to a folder, or what came of it instead. `marks`: a paste may be marked.
 pub(crate) fn to_type(to: &Destination, how: How, seen: &Seen, marks: bool) -> Result<Vec<u8>, Outcome> {
     let line = |reader| line(seen.probe.shell, reader, to);
+    let typed = line(if seen.probe.alone == Some(true) { Reader::Shell } else { Reader::Unsure });
     let may = match how {
         How::Run => ready(seen),
         How::Type => may_type(seen),
     };
     if let Err(why) = may {
+        // What can be copied isn't always what can be typed, nor the other way round.
+        let why = match why {
+            Wait::Unsure { looks } => Wait::Unsure { looks: looks && typed.is_ok() },
+            why => why,
+        };
         return Err(Outcome::Waits { why, line: line(Reader::Later).ok() });
     }
-    let reader = if seen.probe.alone == Some(true) { Reader::Shell } else { Reader::Unsure };
-    let line = line(reader).map_err(Outcome::Refused)?;
     // As a paste where that is asked for: no line editor then helps with its quotes or completes a word.
-    let mut bytes = paste::encode(&line, marks && seen.marks_pastes);
+    let mut bytes = paste::encode(&typed.map_err(Outcome::Refused)?, marks && seen.marks_pastes);
     if how == How::Run {
         bytes.push(b'\r');
     }
@@ -408,7 +426,8 @@ fn ready(s: &Seen) -> Result<(), Wait> {
     if s.setting_up || s.probe.alone == Some(false) {
         return Err(Wait::Busy);
     }
-    if s.typed || area.at_mark().is_some_and(|(_, typed)| !typed.trim().is_empty()) {
+    let on_it = |(_, typed): (&str, &str)| !typed.trim().is_empty() || !area.ends_at_cursor();
+    if s.typed || area.at_mark().is_some_and(on_it) {
         return Err(Wait::Typed);
     }
     // What is shown has settled, and is what the system was asked about.
@@ -437,16 +456,15 @@ fn may_type(s: &Seen) -> Result<(), Wait> {
 /// nothing of.
 fn empty_prompt(s: &Seen, area: &InputArea) -> Option<bool> {
     if let Some((prompt, _)) = area.at_mark() {
-        // Anything can send the mark, but not have a line editor wait.
-        return (!goes_on(prompt)).then_some(s.probe.edits != Some(false));
+        // Anything can send the mark, but not have a line editor wait. What is shown below may be more of the line.
+        return (!goes_on(prompt)).then_some(s.probe.edits != Some(false) && area.below_blank);
     }
-    // What some shells show after the cursor by themselves is a right prompt, at the window's edge.
-    let clear = (area.after_blank || area.after_at_edge) && area.below_blank;
     // The shell marks where typing starts, and that isn't here: this may be the rest of a command.
-    if !clear || matches!(s.mark, ShellMark::Input { .. }) {
+    if !area.ends_at_cursor() || !area.below_blank || matches!(s.mark, ShellMark::Input { .. }) {
         return None;
     }
-    let before = area.before.as_str();
+    // Nothing was typed, so a row that ends in blanks is one that the shell filled, before its prompt.
+    let before = area.before.get(area.filled..).unwrap_or_default();
     if own_prompt(s.probe.shell, before) {
         return Some(true);
     }
@@ -650,6 +668,7 @@ mod tests {
         let l = |f: &str| to(Kind::CommandPrompt, f);
         assert_eq!(l("D:/My Files/a&b|c^d(e)$f`"), Ok(r#"cd /d "D:\My Files\a&b|c^d(e)$f`""#.into()));
         assert_eq!(l("C:/"), Ok(r#"cd /d "C:\""#.into()));
+        assert_eq!(l("C:/100% x"), Ok(r#"cd /d "C:\100% x""#.into()));
         assert_eq!(l("C:/100%PATH%"), Err(Refused::Characters));
         assert_eq!(l("C:/wow!"), Err(Refused::Characters));
     }
@@ -665,6 +684,7 @@ mod tests {
             // Single quotes are none to Command Prompt.
             ("C:/R&D/a^b", "\"C:/R&D/a^b\""),
             ("/srv/..a/b..", "'/srv/..a/b..'"),
+            ("/srv/100% x", "'/srv/100% x'"),
         ] {
             assert_eq!(every(path), Ok(format!("cd {quoted}")));
             for shell in [Kind::Posix, Kind::Ksh, Kind::Fish, Kind::GitBash, Kind::Other] {
@@ -680,7 +700,7 @@ mod tests {
             "/x/it's $HOME",
             "/x/a\\b",
             "/x/wow!",
-            "/x/100%",
+            "/x/%PATH%",
             "/x/a \"b\" & c",
             "/x/'; id; '\"",
             "/x/'`id`",
@@ -825,6 +845,15 @@ mod tests {
         let no = folder("/x/wow!");
         let tcsh = Seen { probe: Probe { shell: Kind::Other, ..busy.probe }, ..busy };
         assert_eq!(to_type(&no, How::Run, &tcsh, true), Err(waits(None)));
+        // One that can be copied but not typed there, and the other way round.
+        let shell = seen(Kind::PowerShell, &a);
+        let started = Seen { probe: Probe { alone: None, edits: None, ..shell.probe }, ..shell };
+        let copy = Some("Set-Location -LiteralPath 'C:/é'".into());
+        for (to, seen, looks, line) in [("C:/é", started, false, copy), ("/é", shell, true, None)] {
+            let waits = Outcome::Waits { why: Wait::Unsure { looks }, line };
+            assert_eq!(to_type(&folder(to), How::Run, &seen, true), Err(waits), "{to}");
+            assert_eq!(to_type(&folder(to), How::Type, &seen, true).is_ok(), looks, "{to}");
+        }
         // Who will read that isn't known, though the shell is now.
         let typed = Seen { typed: true, ..seen(Kind::Fish, &a) };
         let any = Some(r#"cd "$(printf '/x\134\047\073 id \043')""#.into());
@@ -892,6 +921,7 @@ mod tests {
             (Kind::PowerShell, "~\u{276f} "),
             (Kind::PowerShell, r"[web]: PS C:\Users\ana> "),
             (Kind::PowerShell, r"PS C:\>> "),
+            (Kind::PowerShell, "PS > "),
             (Kind::CommandPrompt, "Name> "),
             (Kind::Ksh, "Name> "),
             (Kind::Fish, "read> "),
@@ -931,7 +961,7 @@ mod tests {
     #[test]
     fn a_line_that_is_not_an_empty_prompt_is_left_alone() {
         for (shell, before) in [
-            // Text a tool put there: the person sent nothing after their last Enter.
+            // Text the shell or a tool put there, as what `!!` stands for: the person sent nothing after their Enter.
             (Kind::Posix, "ana@web:~$ rm -r "),
             (Kind::Posix, "$ echo a > "),
             (Kind::PowerShell, r"PS C:\> rm x"),
@@ -979,21 +1009,30 @@ mod tests {
             // A shell's right prompt is at the window's edge.
             let a = InputArea { after_blank: false, after_at_edge: true, ..area(before) };
             assert_eq!(ready(&seen(shell, &a)), Ok(()));
+            // Before its prompt it filled a row, which may show anything.
+            let shown = "Total: 5 % ";
+            let a = InputArea { filled: shown.len(), ..area(&format!("{shown}{before}")) };
+            assert_eq!(ready(&seen(shell, &a)), Ok(()));
         }
     }
 
     #[test]
     fn a_prompt_the_shell_marks_can_look_like_anything() {
-        for after_at_edge in [false, true] {
-            let a = InputArea { after_blank: false, after_at_edge, ..marked("\u{279c}  ~ ", "") };
+        let empty = || marked("\u{279c}  ~ ", "");
+        // With a right prompt or without.
+        for a in [empty(), InputArea { after_blank: false, after_at_edge: true, ..empty() }] {
             let s = seen(Kind::Posix, &a);
             assert_eq!(ready(&s), Ok(()));
             assert_eq!(ready(&Seen { probe: Probe { edits: None, ..s.probe }, ..s }), Ok(()));
         }
-        // What is typed after it is seen, whoever put it there.
-        let a = marked("\u{279c}  ~ ", "git st");
-        assert_eq!(ready(&seen(Kind::Posix, &a)), Err(Wait::Typed));
-        assert_eq!(may_type(&seen(Kind::Posix, &a)), Err(Wait::Typed));
+        // What is typed after it is seen, whoever put it there and wherever the cursor is.
+        for a in [marked("\u{279c}  ~ ", "git st"), InputArea { after_blank: false, ..empty() }] {
+            let s = seen(Kind::Posix, &a);
+            assert_eq!((ready(&s), may_type(&s)), (Err(Wait::Typed), Err(Wait::Typed)));
+        }
+        // More of it may be shown below.
+        let a = InputArea { below_blank: false, ..empty() };
+        assert_eq!(ready(&seen(Kind::Posix, &a)), Err(Wait::Unsure { looks: true }));
         // Anything can send the mark: by itself it runs nothing.
         let a = marked("$ ", "");
         let s = seen(Kind::Posix, &a);
@@ -1106,7 +1145,7 @@ mod tests {
     #[test]
     fn a_server_says_what_reads_in_the_terminal_of_the_connection() {
         let line = |id: u32, name: &str, parent: u32, group: u32, front: u32| {
-            format!("{id} ({name}) S {parent} {group} 4242 34816 {front} 4194560 0 0\n")
+            format!("/proc/{id}/stat:{id} ({name}) S {parent} {group} 4242 34816 {front} 4194560 0 0\n")
         };
         let bash = |front| line(4242, "bash", 4200, 4242, front);
         let is = |shell, alone, edits| Probe { shell, alone, edits };
@@ -1129,10 +1168,16 @@ mod tests {
         // Two terminals on one connection: which one is meant isn't known.
         let zsh = line(4300, "zsh", 4200, 4300, 4300);
         assert_eq!(of(&format!("{idle}{zsh}{zsh}")), Probe::default());
-        // Something reads along with the shell, and a line break in its name leaves only the end of it here.
-        for end in ["b", "edits", "(b"] {
-            let half = format!("{end}) S 4242 4242 4242 34816 4242 4194560 0 0\n");
-            for all in [format!("{idle}{half}"), format!("{0}edits\n{half}{0}", bash(4242))] {
+        // A line break in a program's name leaves only the end of it here, whether it reads along with the shell or
+        // alone. That can be made to look like the shell's own line, but not the file it is from.
+        for end in ["b", "edits", "(b", "4242 (bash", "/proc/4242/stat:4242 (bash"] {
+            let half =
+                |front| format!("/proc/5000/stat:{end}) S 4242 {front} 4242 34816 {front} 4194560 0 0\n");
+            for all in [
+                format!("{idle}{}", half(4242)),
+                format!("{0}edits\n{1}{0}", bash(4242), half(4242)),
+                format!("{}edits\n{}", bash(5000), half(5000)),
+            ] {
                 assert_eq!(of(&all), Probe::default(), "{end}");
             }
         }

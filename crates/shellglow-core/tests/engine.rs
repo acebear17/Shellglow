@@ -437,8 +437,9 @@ async fn until_so(s: &Live, what: &str, mut so: impl AsyncFnMut() -> bool) {
 /// Something that asks with what could be a prompt and makes a file called what it is told, as one of sh's kin runs it.
 const ASKS: &str = "printf \"Name> \"; read a; echo ok >$a.txt";
 
-/// The same with one key, in Bash.
+/// The same with one key, in Bash, and with one that isn't shown.
 const ASKS_KEY: &str = "read -n 1 -p \"Name> \" a; echo ok >$a.txt";
+const ASKS_HIDDEN: &str = "read -s -n 1 -p \"Name> \" a; echo ok >$a.txt";
 
 /// Change Directory Here in a shell that just started: it goes to `folder`, one of `files`, and what comes next runs
 /// there. Nothing is typed into a line that was begun or a command that goes on over more of them, nor run while one of
@@ -549,8 +550,12 @@ async fn the_shells_of_this_computer_change_folder_for_the_person() {
                     ("read a; echo ok >$a.txt", "ana\r"),
                     ("read -P 'Name> ' a; echo ok >$a.txt", "kim\r"),
                 ],
-                "Git Bash" | "Bash" => vec![(ASKS, "ana\r"), (ASKS_KEY, "k")],
-                "Zsh" => vec![(ASKS, "ana\r"), ("read -k 1 '?Name> ' a; echo ok >$a.txt", "k")],
+                "Git Bash" | "Bash" => vec![(ASKS, "ana\r"), (ASKS_KEY, "k"), (ASKS_HIDDEN, "s")],
+                "Zsh" => vec![
+                    (ASKS, "ana\r"),
+                    ("read -k 1 '?Name> ' a; echo ok >$a.txt", "k"),
+                    ("read -s -k 1 '?Name> ' a; echo ok >$a.txt", "s"),
+                ],
                 "sh" | "dash" | "ash" | "ksh" | "ksh93" | "mksh" | "yash" => vec![(ASKS, "ana\r")],
                 // WSL has files of its own, and what others ask with isn't known here.
                 _ => continue,
@@ -644,8 +649,14 @@ async fn against_a_real_openssh_server_a_terminal_changes_folder_for_the_person(
     let folder = join(&home, "é 日本 $(id) `x` & ; 'q' \"q\" \\ * ? < > | ! %41 [1] {c,d} ~");
     files.mkdir(&home).await.unwrap();
     files.mkdir(&folder).await.unwrap();
-    let asks = [(ASKS, "ana\r"), (ASKS_KEY, "k"), (&*format!("sh -c '{ASKS}'"), "eva\r")];
-    goes_to(&w, &s, files, &folder, &asks).await;
+    // Of its name `/proc` has a line that reads like the shell's, and it has its terminal set as a line editor does.
+    let named = r#"printf "\n$PPID (sh" >/proc/$$/comm; stty -icanon -echo -iexten"#;
+    let named = format!("sh -c '{named}; {ASKS}; stty sane'");
+    let started = format!("sh -c '{ASKS}'");
+    let asks =
+        [(ASKS, "ana\r"), (ASKS_KEY, "k"), (ASKS_HIDDEN, "s"), (&*started, "eva\r"), (&*named, "kim\r")];
+    goes_to(&w, &s, files.clone(), &folder, &asks).await;
+    files.remove(&home, true).await.unwrap();
 }
 
 #[tokio::test(flavor = "multi_thread")]

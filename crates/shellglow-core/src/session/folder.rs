@@ -381,22 +381,29 @@ mod tests {
         let shell = if cfg!(windows) { Kind::CommandPrompt } else { Kind::Posix };
         let at_rest = |p: Probe| p.shell == shell && p.alone == Some(true) && p.edits.is_some() == cfg!(unix);
         until("at rest", &at_rest).await;
-        // Whether a line editor may wait is as the program in front has the terminal set. Not every program of Windows
-        // ends at Ctrl+C: it can be started so that it doesn't.
-        let runs: &[(&str, &str, Probe)] = if cfg!(windows) {
-            &[("cmd\r", "exit\r", Probe { shell, alone: None, edits: None })]
+        // Whether a line editor may wait is as the program in front has the terminal set.
+        let runs = if cfg!(windows) {
+            vec![("cmd\r".to_owned(), "exit\r", Probe { shell, alone: None, edits: None })]
         } else {
-            let front = |edits| Probe { shell: Kind::Unknown, alone: Some(false), edits: Some(edits) };
-            &[
-                ("(stty -icanon -echo; exec sleep 99)\r", "\x03", front(true)),
-                // As for a question that one key answers.
-                ("(stty -icanon echo; exec sleep 99)\r", "\x03", front(false)),
-                ("(stty icanon -echo; exec sleep 99)\r", "\x03", front(false)),
+            let set = |flags, edits| {
+                let start = format!("(stty {flags}; exec dd bs=1 count=1)\r");
+                (start, "\r", Probe { shell: Kind::Unknown, alone: Some(false), edits: Some(edits) })
+            };
+            // The shell leaves it as it was set last, so each of these changes the answer by what it names.
+            vec![
+                set("-icanon -echo -iexten", true),
+                // As for a question for one key that isn't shown.
+                set("iexten", false),
+                set("-isig", true),
+                set("echo", false),
+                set("-echo isig inlcr", true),
+                set("icanon", false),
+                set("-icanon -inlcr -icrnl", true),
             ]
         };
         for (start, end, is) in runs {
             assert!(live.send(start.as_bytes().to_vec()));
-            until(start, &|p| p == *is).await;
+            until(&start, &|p| p == is).await;
             assert!(live.send(end.as_bytes().to_vec()));
             until("at rest again", &at_rest).await;
         }
