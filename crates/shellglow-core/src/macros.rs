@@ -120,15 +120,15 @@ impl Recorder {
         }
     }
 
-    /// Forget the line typed since the last Enter, as it was cleared. Ctrl+C stays, and so do Ctrl+D, Ctrl+L and Ctrl+Z
-    /// where nothing was typed before them: they may have ended or stopped a program.
+    /// Forget the line typed since the last Enter, as it was cleared. What may have ended or stopped a program stays:
+    /// Ctrl+C, and the others of [`ENDING`] where nothing was typed before them. So does Ctrl+L there.
     pub(crate) fn forget_cleared(&mut self) {
         let from = self.since_enter();
         let mut begun = false;
         for s in self.steps.iter_mut().skip(from) {
             if let MacroStep::Type { text } = s {
                 let keys = text.chars().filter(|c| {
-                    let key = *c == '\x03' || (!begun && matches!(c, '\x04' | '\x0c' | '\x1a'));
+                    let key = *c == '\x03' || (!begun && (*c == '\x0c' || ENDING.contains(c)));
                     begun = !key;
                     key
                 });
@@ -711,8 +711,9 @@ mod tests {
             ("\x15hunter2", ""),
             ("\x04", "\x04"),
             ("\x1a\x0cls\x03\x04", "\x1a\x0c\x03\x04"),
+            ("\x1c\x03", "\x1c\x03"),
             // In a line that was begun they do something else.
-            ("ls\x04\x0c\x1a\x03", "\x03"),
+            ("ls\x04\x0c\x1a\x1c\x03", "\x03"),
         ] {
             // At once, or with a pause before each.
             for pause in [0, 2000] {
