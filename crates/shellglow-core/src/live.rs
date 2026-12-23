@@ -179,8 +179,8 @@ pub struct Live {
     hands: Mutex<Hands>,
     /// Whether the person typed something on the line that they haven't sent yet, as far as that can be followed.
     unsent: AtomicBool,
-    /// The same for changing its folder, which looks at the line too: so Ctrl-D, Ctrl-L and Ctrl-Z, which put nothing
-    /// there, don't count.
+    /// The same for changing its folder, which looks at the line too: so Ctrl-D, Ctrl-L and Ctrl-Z don't count. What a
+    /// shell puts there for one of them, it shows.
     on_line: AtomicBool,
     /// Whether anything was shown since Enter was last sent, or since it was connected.
     answered: AtomicBool,
@@ -704,7 +704,8 @@ impl Live {
         let room = out.as_ref().ok_or(mpsc::error::TrySendError::Closed(()))?.try_reserve()?;
         let ends_line = matches!(bytes.last(), Some(b'\r' | b'\n' | 0x03));
         self.unsent.store(!ends_line, Ordering::Relaxed);
-        // Ctrl-D, Ctrl-L and Ctrl-Z leave it as it was. What Fish brings back on Ctrl-Z, the screen shows.
+        // For these most shells put nothing there. The screen shows the character that Ksh and mksh put there for
+        // Ctrl-Z and dash for Ctrl-L, and what Fish brings back on Ctrl-Z.
         if !matches!(*bytes, [0x04 | 0x0c | 0x1a]) {
             self.on_line.store(!ends_line, Ordering::Relaxed);
         }
