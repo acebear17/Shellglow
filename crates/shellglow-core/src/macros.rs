@@ -98,9 +98,13 @@ impl Recorder {
         self.set_hidden(hidden);
         let prompt = self.prompt.get_or_insert_with(|| line.before.clone());
         let (last, entered) = &self.entered;
-        if *prompt != line.before && !entered.is_empty() && prompt.starts_with(entered) {
-            // That was the line of the last Enter, which hadn't been answered yet. The next one has the same prompt, or
-            // another, and then all of it counts.
+        // Whether that can be the line of the last Enter, not answered yet. If it had more on it by then, and still
+        // has, that is part of the answer: another question in the same row, for one.
+        let unanswered = !entered.is_empty()
+            && prompt.starts_with(entered)
+            && (prompt == entered || !line.before.starts_with(&**prompt));
+        if unanswered && *prompt != line.before {
+            // The next line has the same prompt, or another, and then all of it counts.
             prompt.clone_from(last);
         }
         if prompt.starts_with(&line.before) {
@@ -114,8 +118,7 @@ impl Recorder {
                 true
             } else if n == 0 {
                 let typed = self.typed_since_enter();
-                let shown = format!("{}{}", line.before, line.after);
-                !self.drop_unseen(line) && (text.is_empty() || at_shell_prompt(&shown, &typed))
+                !self.drop_unseen(line) && (text.is_empty() || at_shell_prompt(line, &typed))
             } else {
                 text.is_empty()
             };
@@ -273,11 +276,14 @@ fn lines(chunk: &str) -> impl Iterator<Item = &str> {
     })
 }
 
-/// Whether `line`, before what was `typed` on it, ends like a shell's prompt rather than a question.
-fn at_shell_prompt(line: &str, typed: &str) -> bool {
-    let line = line.trim_end();
-    let typed = typed.trim_end();
-    let before = if typed.is_empty() { line } else { line.strip_suffix(typed).unwrap_or(line) };
+/// Whether `line`, before what was `typed` on it, ends like a shell's prompt rather than a question. That may say after
+/// the cursor what it asks for.
+fn at_shell_prompt(line: &CursorLine, typed: &str) -> bool {
+    let shown = format!("{}{}", line.before, line.after);
+    let typed = Some(typed.trim_end()).filter(|typed| !typed.is_empty());
+    let before = typed.and_then(|typed| shown.trim_end().strip_suffix(typed));
+    // Unless what was typed ends the line, the prompt is in the cursor's row. A full one above it may be a frame's.
+    let before = before.unwrap_or_else(|| shown.get(line.row..).unwrap_or_default());
     before.trim_end().ends_with(['$', '#', '>', '%', '❯', '➜', '»'])
 }
 
@@ -814,6 +820,9 @@ mod tests {
         let mut r = Recorder::new(RecorderOptions::default());
         // What is typed, and what was before the cursor then.
         for (text, before) in [
+            // Before the first Enter: one Backspace too many, and the question loses its last sign.
+            ("x\x7f\x7fhunter0", "The hunters' lodge> "),
+            ("\r", "The hunters' lodge>"),
             ("ls", "$ "),
             ("\r", "$ ls"),
             // The same again, before anything came of the first.
@@ -840,6 +849,9 @@ mod tests {
             ("\r", "Hunters' code (hunt...): "),
             ("hunter3", "Hunters' code (hunt...): Again (hunt...): "),
             ("\r", "Hunters' code (hunt...): Again (hunt...): "),
+            // There it may show stars, too.
+            ("hunter3", "Hunters' code (hunt...): Again (hunt...): Again (hunt...): "),
+            ("\r", "Hunters' code (hunt...): Again (hunt...): Again (hunt...): *******"),
             // One Backspace too many, and the question loses its last sign. The same when it is asked again.
             ("x\x7f\x7f", "The hunters' lodge> "),
             ("hunter4", "The hunters' lodge>"),
@@ -847,9 +859,14 @@ mod tests {
             ("x\x7f\x7f", "The hunters' lodge> "),
             ("hunter5", "The hunters' lodge>"),
             ("\r", "The hunters' lodge>"),
+            // An answer that is shown, and then one that begins the same, of which nothing is.
+            ("hunter6", "Name: "),
+            ("\r", "Name: hunter6"),
+            ("hunter61", "Name: hunter6"),
+            ("\r", "Name: hunter6"),
             // Asked again after an Enter alone, it shows stars for its answer.
             ("\r", "The hunters' lodge> "),
-            ("hunter6", "The hunters' lodge> "),
+            ("hunter7", "The hunters' lodge> "),
             ("\r", "The hunters' lodge> *******"),
             // More than a line in one go, and the rest of the last. The first changes the prompt.
             ("cd /srv\rls no", "$ "),
@@ -877,6 +894,7 @@ mod tests {
             "echo rea\t\r",
             "ls\r",
             "ls no\t\r",
+            "hunter6\r",
             "\r",
             "cd /srv\r",
             "ls no\t\r",
@@ -1011,10 +1029,17 @@ mod tests {
         // Nor is this one: it says after the cursor what it asks for.
         let asks = CursorLine { after: "Paste your key here".into(), ..line("> ") };
         r.type_chunk("hunter2\r", 25, &asks, false);
+        // Nor is an empty row under one that is full, such as a frame's, whichever key came first.
+        let frame = CursorLine { row: 4, ..line("####") };
+        for key in ["", "\x15"] {
+            r.type_chunk(key, 26, &frame, false);
+            r.type_chunk("hunter2\r", 27, &frame, false);
+        }
         // Pasted lines after the first never showed anywhere.
         r.type_chunk("id\rhunter2\r", 30, &line("ana@web:~$ "), false);
+        // What is typed may go on in another row.
         r.type_chunk("u", 40, &line("ana@web:~$ "), false);
-        r.type_chunk("ptime\r\n", 50, &line("ana@web:~$ u"), false);
+        r.type_chunk("ptime\r\n", 50, &CursorLine { row: 11, ..line("ana@web:~$ u") }, false);
         r.type_chunk("\r", 60, &line("ana@web:~$ "), false);
         r.type_chunk("hunter2\r", 70, &line(""), true);
         let steps = [typed("sudo ls\r"), typed("id\r"), typed("uptime\r"), typed("\n"), typed("\r")];

@@ -276,6 +276,8 @@ pub struct InputArea {
 pub struct CursorLine {
     /// What is before the cursor, with the rows that run on into that one.
     pub before: String,
+    /// Where in `before` the cursor's own row starts, in bytes.
+    pub row: usize,
     /// What is after the cursor in its row.
     pub after: String,
 }
@@ -1398,9 +1400,10 @@ impl Terminal {
             self.push_row(l, &mut before);
             l += 1;
         }
+        let row = before.len();
         self.push_cells(line, 0..col, &mut before);
         self.push_cells(line, col..self.size.cols, &mut after);
-        CursorLine { before, after }
+        CursorLine { before, row, after }
     }
     fn line_text(&self, line: Line) -> String {
         let mut s = String::with_capacity(self.size.cols);
@@ -2004,6 +2007,8 @@ mod tests {
         ] {
             let x = t(&format!("one\r\n{above} & more\x1b[7D"));
             let line = x.cursor_line();
+            let row = format!("{}{}", &line.before[line.row..], line.after);
+            assert_eq!(row.trim_end(), x.cursor_text(), "{above:?}");
             assert_eq!((line.before, line.after.trim_end()), (joined, " & more"), "{above:?}");
         }
     }
