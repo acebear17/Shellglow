@@ -347,7 +347,7 @@ impl Renderer {
             Some(_) if moved || overlay.bold_is_bright != self.last_overlay.bold_is_bright => {
                 (0..rows).collect()
             }
-            Some(d) => d.into_iter().map(|r| r + offset).filter(|r| *r < rows).collect(),
+            Some(d) => d,
         };
         if overlay != self.last_overlay || cursor_row != self.last_cursor {
             list.extend(self.last_cursor.filter(|r| *r < rows));
@@ -675,6 +675,20 @@ mod tests {
         let row = d.first().unwrap();
         assert_eq!(row.rgb.len(), row.width as usize * row.height as usize * 3);
         assert!(row.rgb.chunks(3).any(|p| p != [0x15, 0x17, 0x1c]));
+    }
+    #[test]
+    fn a_row_changed_while_scrolled_back_is_drawn_where_it_shows() {
+        let (mut t, mut r) = setup(20, 8);
+        for _ in 0..12 {
+            t.feed(b"text\r\n");
+        }
+        // The cursor is on the fourth row, which shows as the sixth from two rows back.
+        t.feed(b"\x1b[4;5H");
+        t.scroll(2);
+        r.paint(&mut t, ON);
+        t.feed(b"x");
+        let d = r.paint(&mut t, ON);
+        assert_eq!((t.offset(), d.iter().map(|x| x.row).collect::<Vec<_>>()), (2, vec![5]));
     }
     #[test]
     fn scrolling_redraws_everything_and_wide_text_fits() {

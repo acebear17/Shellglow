@@ -208,7 +208,7 @@ Les transferts apparaissent en bas du volet. Quand il n'y a aucun fichier à aff
 
 ## Reconnexion {#terminal-reconnect}
 
-Quand une connexion ne fonctionne pas simplement, une note en bas du volet indique ce qui se passe, comme **Connexion…** ou la raison de la fin de la session.
+Quand une connexion ne fonctionne pas simplement, une note en bas du volet indique ce qui se passe, comme **Connexion…** ou la raison de la fin de la session. Après la reconnexion, la nouvelle session commence sur sa propre ligne, sous ce que le terminal affiche. Avec un port série, le texte reprend là où il s'était arrêté.
 
 #### Quand la liaison est coupée
 

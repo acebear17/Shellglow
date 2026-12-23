@@ -2,7 +2,7 @@
 import "../../../assets/fonts/JetBrainsMono-Regular.ttf";
 import { Palette } from "std-widgets.slint";
 import { Theme, Look } from "theme.slint";
-import { Api, Words, TabRow, HostForm } from "api.slint";
+import { Api, Words, TabRow, HostForm, Room } from "api.slint";
 import { Icons } from "icons.slint";
 import { Button, IconButton, Field, Choice, Toggle, Label, Icon, Dialog, Line, Tip, TipLayer, Hit, Spinner, Keys, Dot, Ghost, Status, Roving, Uncovered } from "widgets.slint";
 import { HostsPage, HostSheet } from "hosts.slint";
@@ -942,6 +942,8 @@ export component TabWindow inherits Window {
     init => { Api.win-width = self.width; Api.win-height = self.height; }
     changed width => { Api.win-width = self.width; Tip.text = ""; }
     changed height => { Api.win-height = self.height; Tip.text = ""; }
+    // The room a terminal has in this window, before its pane is there (`TerminalPage.room`).
+    public pure function room(x: float, y: float, w: float, h: float, load: bool, held: bool) -> Room { terminals.room(x, y, w, h, load, held) }
     forward-focus: keys;
     // Locking hides what had the keyboard: it comes here, so Enter still brings up the main window.
     property <bool> locked: Api.locked;
@@ -981,7 +983,7 @@ export component TabWindow inherits Window {
             Rectangle {
                 visible: !Api.locked;
                 vertical-stretch: 1;
-                TerminalPage { width: 100%; height: 100%; }
+                terminals := TerminalPage { width: 100%; height: 100%; }
                 // An AI program waits for an answer: asked in every window, so it is seen wherever the person is.
                 if Api.approvals.length > 0 : AskBanner {
                     x: (parent.width - self.width) / 2;
@@ -1034,6 +1036,8 @@ export component App inherits Window {
     init => { Api.win-width = self.width; Api.win-height = self.height; }
     changed width => { Api.win-width = self.width; Tip.text = ""; }
     changed height => { Api.win-height = self.height; Tip.text = ""; }
+    // The room a terminal has in this window, before its pane is there (`TerminalPage.room`).
+    public pure function room(x: float, y: float, w: float, h: float, load: bool, held: bool) -> Room { terminals.room(x, y, w, h, load, held) }
     // What the system asks for (1 light, 2 dark, 0 not known), followed as it changes: the desktop portal on
     // Linux may answer after the window is up.
     out property <int> system-look: Palette.color-scheme == ColorScheme.light ? 1 : Palette.color-scheme == ColorScheme.dark ? 2 : 0;
@@ -1195,7 +1199,7 @@ export component App inherits Window {
                     vertical-stretch: 1;
                     clip: true;
                     if Api.page == "hosts" : HostsPage { width: 100%; height: 100%; }
-                    TerminalPage { width: 100%; height: 100%; visible: Api.page == "terminal"; }
+                    terminals := TerminalPage { width: 100%; height: 100%; visible: Api.page == "terminal"; }
                     if Api.page == "files" : FilesPage { width: 100%; height: 100%; }
                     if Api.page == "forwards" : ForwardsPage { width: 100%; height: 100%; }
                     if Api.page == "snippets" : SnippetsPage { width: 100%; height: 100%; }

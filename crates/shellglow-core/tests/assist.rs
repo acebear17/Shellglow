@@ -169,6 +169,17 @@ impl World {
     fn screen(&self) -> String {
         self.live.with(|t| t.all_text())
     }
+    fn rows(&self) -> usize {
+        self.live.with(|t| t.size().rows)
+    }
+    /// The rows the program is told it has next.
+    async fn told(&mut self) -> usize {
+        until(|| !self.end.rx.is_empty()).await;
+        match self.end.rx.try_recv().unwrap() {
+            ToRemote::Resize { cols: 40, rows } => rows.into(),
+            other => panic!("not a size: {other:?}"),
+        }
+    }
 }
 
 const PLAIN: Mods = Mods { shift: false, alt: false, ctrl: false };
@@ -855,19 +866,80 @@ async fn a_failed_command_gets_a_remark_at_the_next_prompt() {
     let texts: Vec<&str> = asked.iter().map(|a| a.text.as_str()).collect();
     let a = asked.iter().find(|a| a.text.contains("Exit code: 1")).unwrap_or_else(|| panic!("{texts:#?}"));
     assert!(a.text.contains("Last command: false"), "{texts:#?}");
-    // A remark under the last row lifts the view by one; the terminal keeps its size.
+}
+
+/// A remark goes under the line typed at, which never moves: under the terminal's last row, one is kept free for it.
+/// Nothing the shell shows is covered.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_remark_never_moves_the_line_typed_at_and_never_covers_text() {
     let mut w = world().await;
-    w.fake.answer(|a| {
-        Ok(Reply::Text(if a.kind == Kind::Remark { "check this".into() } else { String::new() }))
-    });
-    w.show("\r\n\r\n\r\n\r\n\r\n").await;
     w.show(PROMPT).await;
-    w.type_text("ls -la").await;
-    until(|| w.core.assist_view(&w.live.id).remark.is_some()).await;
-    let v = w.core.assist_view(&w.live.id);
-    assert!(v.lift);
-    assert_eq!(v.remark.map(|r| r.row), Some(6));
-    assert_eq!(w.live.with(|t| t.size().rows), 6);
+    // 11 cells of prompt and 35 of text: two of the rows of 40.
+    let typed = format!("grpe {}", "x".repeat(30));
+    w.type_text(&typed).await;
+    let remark = |w: &World| w.core.assist_view(&w.live.id).remark.map(|r| r.row);
+    until(|| remark(&w).is_some()).await;
+    // The shell draws the same line again, from this row on: the last time on the last two of the screen.
+    assert_eq!(w.rows(), 5);
+    let from = |row: usize| format!("\x1b[2J\x1b[{}Hana@web:~$ {typed}", row + 1);
+    for (row, under) in [(0, 2), (2, 4), (3, 5)] {
+        w.show(&from(row)).await;
+        assert_eq!(remark(&w), Some(under), "drawn from row {row}");
+    }
+    // Scrolled back, it is still under its line.
+    w.show(&from(0)).await;
+    w.live.with(|t| t.scroll(1));
+    assert_eq!((w.live.with(|t| t.offset()), remark(&w)), (1, Some(3)));
+    w.live.with(|t| t.scroll(-1));
+    // The cursor back in a longer line that starts with the same text, then a list under the line.
+    for more in [format!("{}\x1b[A", "x".repeat(40)), "\x1b[s\r\nx.txt\x1b[u".into()] {
+        w.show(&(from(0) + &more)).await;
+        assert_eq!(remark(&w), None, "{more:?}");
+    }
+    // Room for no more than the line and its remark, for less than the line, and for one row, which the line keeps.
+    w.show(&from(3)).await;
+    for (room, under) in [(3, Some(2)), (2, Some(1)), (1, None)] {
+        w.live.resize(40, room);
+        assert_eq!((remark(&w), w.rows()), (under, (room - 1).max(1)), "room for {room}");
+    }
+}
+
+/// A terminal with remarks on for its host is a row shorter than the room it has. It has all of it at once when they
+/// go off, whichever way, and its program is told each time (ADR 0032 §5).
+#[tokio::test(flavor = "multi_thread")]
+async fn a_terminal_keeps_a_row_free_only_while_remarks_are_on_there() {
+    /// What is done, how, and the rows after it.
+    type Step = (&'static str, fn(&Core), usize);
+    fn set(c: &Core, key: &str, value: Value) {
+        c.change_setting(key, value).unwrap();
+    }
+    let mut w = world().await;
+    assert_eq!((w.rows(), w.told().await), (5, 5), "opened with room for 6");
+    let steps: [Step; 9] = [
+        ("suggestions alone", |c| set(c, "ai_assist.remarks", Value::Bool(false)), 6),
+        ("remarks again", |c| set(c, "ai_assist.remarks", Value::Bool(true)), 5),
+        ("off for its host", |c| c.set_assist_host("local", false).unwrap(), 6),
+        ("on for its host", |c| c.set_assist_host("local", true).unwrap(), 5),
+        ("no app", |c| set(c, "ai_assist.provider", Value::Str("none".into())), 6),
+        ("the app again", |c| set(c, "ai_assist.provider", Value::Str(CLAUDE_CODE.into())), 5),
+        ("off", |c| set(c, "ai_assist.enabled", Value::Bool(false)), 6),
+        ("on", |c| set(c, "ai_assist.enabled", Value::Bool(true)), 5),
+        ("the kill switch", |c| c.stop_ai().unwrap(), 6),
+    ];
+    for (what, change, rows) in steps {
+        change(&w.core);
+        assert_eq!((w.rows(), w.told().await), (rows, rows), "{what}");
+    }
+    // Typing in several panes hides what Assist shows, and is no reason to change a terminal's size.
+    let mut w = world().await;
+    assert_eq!(w.told().await, 5);
+    w.core.assist_broadcasting(true);
+    assert_eq!(w.rows(), 5);
+    // A bigger pane, while they are on and once they are off.
+    w.live.resize(40, 9);
+    assert_eq!((w.rows(), w.told().await), (8, 8));
+    w.core.set_assist_host("local", false).unwrap();
+    assert_eq!((w.rows(), w.told().await), (9, 9));
 }
 
 /// An app that takes both in one request: one request a line, and both parts of its answer show.

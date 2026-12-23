@@ -149,34 +149,34 @@ pub fn telnet(stream: AnyStream, term: &str, cols: u16, rows: u16) -> Link {
     l
 }
 
-/// Start an rlogin session: names first, then plain bytes with a window-size message.
+/// Start an rlogin session: names first, then plain bytes with a window-size message. `size`, the columns and rows,
+/// is read once the server has agreed.
 pub async fn rlogin(
     mut stream: AnyStream,
     local_user: &str,
     user: &str,
     term: &str,
-    cols: u16,
-    rows: u16,
+    size: impl Fn() -> (u16, u16),
 ) -> Result<Link> {
     let hello = format!("\0{local_user}\0{user}\0{term}/38400\0");
     stream.write_all(hello.as_bytes()).await?;
     if stream.read_u8().await? != 0 {
         return Err(Error::Connect("the rlogin server refused".into()));
     }
-    let size = move |c: u16, r: u16| {
+    let window = |(c, r): (u16, u16)| {
         let mut v = vec![0xff, 0xff, b's', b's'];
         for n in [r, c, 0, 0] {
             v.extend_from_slice(&n.to_be_bytes());
         }
         v
     };
-    stream.write_all(&size(cols, rows)).await?;
+    stream.write_all(&window(size())).await?;
     let (l, end) = link();
     tokio::spawn(async move {
         pump(stream, end, move |m| match m {
             In::Read(b) => (b, Vec::new()),
             In::Typed(b) => (Vec::new(), b),
-            In::Size(c, r) => (Vec::new(), size(c, r)),
+            In::Size(c, r) => (Vec::new(), window((c, r))),
         })
         .await;
     });
@@ -310,7 +310,7 @@ mod tests {
     #[tokio::test]
     async fn rlogin_introduces_itself() {
         let (a, mut b) = tokio::io::duplex(256);
-        let job = tokio::spawn(async move { rlogin(Box::new(a), "me", "root", "xterm", 80, 24).await });
+        let job = tokio::spawn(async move { rlogin(Box::new(a), "me", "root", "xterm", || (80, 24)).await });
         let mut hello = [0u8; 21];
         b.read_exact(&mut hello).await.unwrap();
         assert_eq!(&hello, b" me root xterm/38400 ");

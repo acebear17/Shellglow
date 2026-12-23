@@ -16,7 +16,7 @@ use alacritty_terminal::index::{Column, Line, Point};
 use alacritty_terminal::term::cell::{Cell, Flags};
 use alacritty_terminal::term::search::RegexSearch;
 use alacritty_terminal::term::{Config, Osc52, Term, TermDamage, TermMode};
-use alacritty_terminal::vte::ansi::{CursorShape, CursorStyle, Processor};
+use alacritty_terminal::vte::ansi::{CursorShape, CursorStyle, Handler, Processor};
 use archive::{Archive, Packer};
 use std::sync::{Arc, Mutex};
 
@@ -528,6 +528,9 @@ pub struct Terminal {
     queue: Arc<Mutex<Vec<AEvent>>>,
     osc: Osc,
     size: Size,
+    /// The rows there is room for: one more than the screen has while the last is kept free of it.
+    room: usize,
+    keeps_row: bool,
     cell_px: (u16, u16),
     options: TermOptions,
     /// The match the search is on.
@@ -592,6 +595,8 @@ impl Terminal {
             queue,
             osc: Osc::default(),
             size,
+            room: size.rows,
+            keeps_row: false,
             cell_px: (8, 16),
             options,
             focus: None,
@@ -685,7 +690,8 @@ impl Terminal {
         self.unseen = true;
     }
 
-    fn holding(&self) -> bool {
+    /// Whether what came is held back, as part of an update that isn't whole yet.
+    pub(crate) fn holding(&self) -> bool {
         self.parser.sync_timeout().sync_timeout().is_some()
     }
     fn show_held(&mut self) {
@@ -877,9 +883,9 @@ impl Terminal {
         }
         (s, filled)
     }
-    /// Whether a shell may have filled this row up to the edge with blanks, so that its prompt starts on the next: after
-    /// output without an end of line, or before a right prompt that a narrower window has no room for. Zsh marks such
-    /// output with an inverse `%` (`#` for root), which may leave no room for blanks.
+    /// Whether a shell may have filled this row up to the edge with blanks, so that its prompt starts on the next:
+    /// after output without an end of line, or before a right prompt that a narrower window has no room for. Zsh marks
+    /// such output with an inverse `%` (`#` for root), which may leave no room for blanks.
     fn filled(&self, line: Line) -> bool {
         let row = self.row(line);
         // Where a wide character didn't fit, the last column was left free for typed text.
@@ -1025,8 +1031,24 @@ impl Terminal {
     pub fn size(&self) -> Size {
         self.size
     }
+    /// The rows there is room for.
+    pub fn room(&self) -> usize {
+        self.room
+    }
+    /// Fit the screen to this room.
     pub fn resize(&mut self, cols: usize, rows: usize) {
-        let s = Size { cols: cols.max(2), rows: rows.max(1) };
+        self.room = rows.max(1);
+        self.fit(cols);
+    }
+    /// Make the screen a row shorter than there is room for, so that a remark fits under its last row (ADR 0032 §5),
+    /// or give that row back. Where there is room for one row only, the screen has it.
+    pub fn keep_row(&mut self, keep: bool) {
+        self.keeps_row = keep;
+        self.fit(self.size.cols);
+    }
+    fn fit(&mut self, cols: usize) {
+        let kept = usize::from(self.keeps_row && self.room > 1);
+        let s = Size { cols: cols.max(2), rows: self.room - kept };
         if s != self.size {
             let anchor = self.top_anchor();
             if s.cols != self.size.cols {
@@ -1159,7 +1181,11 @@ impl Terminal {
     }
     /// Forget everything, as if just opened.
     pub fn reset(&mut self) {
-        self.start_over();
+        self.parser = Processor::new();
+        self.osc = Osc::default();
+        self.mark = ShellMark::None;
+        self.in_command = false;
+        self.term = Term::new(Self::config(&self.options), &self.size, Proxy(self.queue.clone()));
         self.pick = None;
         self.wipe = None;
         self.was_alt = false;
@@ -1167,32 +1193,37 @@ impl Terminal {
         self.settle();
         self.search_clear();
     }
-
-    /// What the last connection left is over once there is a new one: its full screen, and all it switched on. The text
-    /// stays, with what is selected in it, and the new one's comes after it.
-    pub fn connected_anew(&mut self) {
-        self.show_held();
+    /// Another session starts here, after one that may have ended anywhere: in a line being typed, in a full-screen
+    /// program, within a sequence. It finds a terminal as a new one is, under what is shown: a shell takes it that
+    /// its prompt starts in the first column, and where it doesn't, goes to the wrong row once a line wraps. True
+    /// when anything is shown.
+    pub fn begin_again(&mut self) -> bool {
+        if self.holding() {
+            self.show_held();
+        }
         if self.alt_screen() {
             self.term.swap_alt();
         }
-        let mut last = self.start_over();
-        self.term.selection = last.selection.take();
-        let grid = self.term.grid_mut();
-        std::mem::swap(grid, last.grid_mut());
-        // How it wrote goes with it.
-        grid.cursor.template = Cell::default();
-        grid.cursor.charsets = Default::default();
-        grid.saved_cursor = Default::default();
-        self.settle();
-    }
-    /// Puts a screen as it is when a terminal opens in the place of this one, and gives that back.
-    fn start_over(&mut self) -> Term<Proxy> {
+        let mut new = Term::new(Self::config(&self.options), &self.size, Proxy(self.queue.clone()));
+        std::mem::swap(new.grid_mut(), self.term.grid_mut());
+        new.selection = self.term.selection.take();
+        let was = std::mem::take(&mut new.grid_mut().cursor).point.line.0;
+        new.grid_mut().saved_cursor = Default::default();
+        self.term = new;
         self.parser = Processor::new();
         self.osc = Osc::default();
         self.mark = ShellMark::None;
         self.in_command = false;
-        let new = Term::new(Self::config(&self.options), &self.size, Proxy(self.queue.clone()));
-        std::mem::replace(&mut self.term, new)
+        let rows = self.size.rows as i32;
+        let last = (0..rows).rev().find(|l| !self.line_text(Line(*l)).is_empty());
+        let next = last.map_or(0, |l| l + 1).max(was);
+        self.term.goto(next, 0);
+        if next == rows {
+            self.term.linefeed();
+        }
+        self.settle();
+        self.force_full = true;
+        last.is_some() || self.history() > 0
     }
 
     pub fn mode(&self) -> TermMode {
@@ -1206,6 +1237,12 @@ impl Terminal {
     }
     pub fn wants_mouse(&self) -> bool {
         self.mode().intersects(TermMode::MOUSE_MODE)
+    }
+    /// The mouse report a program asked for; nothing when it asked for none. Past the last row or column, as on the
+    /// row kept free, the pointer is reported on that one: a program knows no others.
+    pub fn mouse(&self, m: input::Mouse, col: usize, row: usize, mods: input::Mods) -> Vec<u8> {
+        let (col, row) = (col.min(self.size.cols - 1), row.min(self.size.rows - 1));
+        input::encode_mouse(m, col, row, mods, self.mode())
     }
 
     fn bottom_right(&self) -> Point {
@@ -1379,6 +1416,10 @@ impl Terminal {
 
     /// The link at a cell: one the program marked (OSC 8), or an address in the text.
     pub fn link_at(&self, col: usize, row: usize) -> Option<Link> {
+        // The row kept free under the screen has none.
+        if row >= self.size.rows {
+            return None;
+        }
         let p = self.at(col, row);
         let line = self.row(p.line);
         if let Some(h) = line[p.column].hyperlink() {
@@ -1405,7 +1446,7 @@ impl Terminal {
             .map(|(_, t)| Link { target: t, disguised: false })
     }
 
-    /// Rows that changed since the last call; `None` means all of them.
+    /// The rows of the view that changed since the last call; `None` means all of them.
     fn take_damage(&mut self) -> Option<Vec<usize>> {
         let full = std::mem::take(&mut self.force_full);
         let rows = match self.term.damage() {
@@ -1535,8 +1576,9 @@ mod tests {
         assert_eq!((x.shell_mark(), x.in_command()), (&ShellMark::Prompt, true));
         x.feed(b"ana\r\n\x1b]133;D;0\x07\x1b]133;A\x07~> ");
         assert_eq!((x.shell_mark(), x.in_command()), (&ShellMark::Prompt, false));
-        for over in [Terminal::reset, Terminal::connected_anew] {
-            x.feed(b"\x1b]133;C\x07");
+        let begins_again = |x: &mut Terminal| assert!(x.begin_again());
+        for over in [Terminal::reset, begins_again] {
+            x.feed(b"\x1b]133;C\x07$ ");
             over(&mut x);
             assert_eq!((x.shell_mark(), x.in_command()), (&ShellMark::None, false));
         }
@@ -1587,7 +1629,7 @@ mod tests {
             (a.after_blank, a.after_at_edge && a.below_blank)
         };
         assert_eq!(after(""), (true, false));
-        // Its right prompt leaves the last column free; Fish's doesn't. Some end in coloured blanks or a wide character.
+        // Its right prompt leaves the last column free; Fish's doesn't. Some end in coloured blanks or a wide letter.
         for right in ["\x1b[35G~/src", "\x1b[36G~/src", "\x1b[33G~/src\x1b[44m  \x1b[m", "\x1b[36G~/\u{65e5}"]
         {
             assert_eq!(after(right), (false, true), "{right}");
@@ -1602,55 +1644,91 @@ mod tests {
         }
     }
 
+    /// A session can end anywhere, and the next one starts on the same screen.
     #[test]
-    fn a_new_connection_keeps_the_text_and_nothing_the_last_one_switched_on() {
-        let full = "\x1b[?1049h";
-        // Each alone: the mouse is reported in one way at a time.
-        for on in [
-            "[?1h", "[?6h", "[?7l", "[?25l", "[?1000h", "[?1002h", "[?1003h", "[?1004h", "[?1005h",
-            "[?1006h", "[?1007l", "[?2004h", "[4h", "[20h", "[>1u", "[=1u", "=",
-        ] {
-            for screen in ["", full] {
-                let mut x = t(&format!("{screen}\x1b{on}"));
-                assert_ne!(x.mode(), t(screen).mode(), "{on}");
-                x.connected_anew();
-                assert_eq!(x.mode(), t("").mode(), "{on}");
-                // The next full-screen program finds nothing of it either.
-                x.feed(full.as_bytes());
-                assert_eq!(x.mode(), t(full).mode(), "{on}");
-            }
-        }
-        // What comes next looks and moves as in a new terminal, after the text there was.
-        let look = |x: &mut Terminal| {
-            x.feed(b"q\t\x1b[31mq\r\nq\r\nq\r\nq\r\nq\r\nq\x1b8q");
-            let rows = -(x.history() as i32)..x.size.rows as i32;
-            let cells: Vec<Vec<Cell>> = rows.map(|l| x.row(Line(l))[..].to_vec()).collect();
-            (cells, x.term.colors()[1], x.term.cursor_style(), x.cursor(), x.take_events())
+    fn a_session_that_begins_again_finds_a_new_terminal_under_what_is_shown() {
+        // As a shell draws it: a prompt, a line typed over the edge, and changed on one of its first rows.
+        let next = format!("$ {}\x1b[3A\x1b[9D\x1b[Kq\tq", "0123456789".repeat(19));
+        let screen = |x: &Terminal| {
+            let g = x.term.grid();
+            let rows: Vec<_> = (0..5).map(|l| g[Line(l)].clone()).collect();
+            let looks = (x.term.cursor_style(), x.term.colors()[1], x.shell_mark().clone());
+            (rows, g.cursor.clone(), g.saved_cursor.clone(), x.mode(), looks)
         };
-        let new = look(&mut t("old\r\n"));
-        for left in [
-            "\x1b[1;7;44m",
-            "\x1b]8;;https://example.com\x07",
-            "\x1b]4;1;#010203\x07",
-            "\x1b[5 q",
-            "\x1b(0",
-            "\x1b)0\x0e",
-            "\x1b[3g",
-            "\x1b[2;4r\x1b[2H",
-            "\x1b[3;3H\x1b7\x1b[2H",
-            "\x1b]2;half a ti",
-            "\x1b]7;file://h/hal",
-            full,
-        ] {
-            let mut x = t(&format!("old\r\n{left}"));
-            x.connected_anew();
-            assert_eq!(look(&mut x), new, "{left:?}");
+        let mut new = t("");
+        new.feed(next.as_bytes());
+        let typed = format!("\x1b]133;A\x07$ \x1b]133;B\x07{}", "x".repeat(45));
+        let left: [&[u8]; 20] = [
+            // The cursor at the end of that line, in it, and on its first row.
+            b"",
+            b"\x1b[5D",
+            b"\x1b[A",
+            // What a program set: no wrapping, part of the screen to scroll and to count in, typing that pushes on.
+            b"\x1b[?7l",
+            b"\x1b[2;3r",
+            b"\x1b[2;3r\x1b[?6h",
+            b"\x1b[4h",
+            b"\x1b[20h",
+            // Its colours and letters, and the cursor's looks.
+            b"\x1b[7;41m",
+            b"\x1b(0",
+            b"\x1b)0\x0e",
+            b"\x1b[?25l\x1b[5 q",
+            b"\x1b]4;1;#123456\x07\x1b[3g\x1b7",
+            // What it wanted to hear of keys, pastes and the mouse.
+            b"\x1b[?1h\x1b=\x1b[>1u\x1b[?2004h",
+            b"\x1b[?1000h\x1b[?1003h\x1b[?1006h\x1b[?1004h\x1b[?1007l",
+            // A screen of its own, and one it was still drawing.
+            b"\x1b[?1049h\x1b[Hone\r\ntwo\r\nthree\r\nfour\r\nfive\x1b[>5u",
+            b"\x1b[?2026h held",
+            // The middle of a sequence, of a title and of a letter.
+            b"\x1b[12",
+            b"\x1b]2;half a ti",
+            b"\xe2\x82",
+        ];
+        for left in left {
+            let mut x = t(&typed);
+            x.feed(left);
+            let what = String::from_utf8_lossy(left);
+            assert!(x.begin_again(), "{what:?}");
+            assert_eq!(x.cursor(), (0, 2), "{what:?}");
+            x.feed(next.as_bytes());
+            assert_eq!(screen(&x), screen(&new), "{what:?}");
+            assert!(x.all_text().starts_with("$ xxxxx"), "{what:?}");
+            assert!(x.all_text().ends_with(&format!("\n{}", new.all_text())), "{what:?}");
         }
-        // What was held back is part of the text, and what is selected in that stays so.
-        let mut x = t("old\r\n\x1b[?2026hheld");
-        x.select_start(0, 0, false, SelectKind::Word);
-        x.connected_anew();
-        assert_eq!((x.row_text(1), x.selected_text()), ("held".into(), Some("old".into())));
+        // What it was still drawing is shown, and what comes next is no part of a message it broke off.
+        let mut x = t("\x1b[?2026hlate");
+        x.begin_again();
+        assert_eq!(x.row_text(0), "late");
+        let mut x = t("\x1b]7;file://h/etc");
+        x.begin_again();
+        x.take_events();
+        x.feed(b"\x07");
+        assert_eq!(x.take_events(), [TermEvent::Bell]);
+        // The first one, on a screen nothing was shown on.
+        let mut x = t("");
+        assert!(!x.begin_again());
+        x.feed(next.as_bytes());
+        assert_eq!((screen(&x), x.history()), (screen(&new), new.history()));
+    }
+    #[test]
+    fn a_session_begins_again_on_the_next_row_and_no_further() {
+        // After a line that was ended, right there.
+        let mut x = t("$ exit\r\nlogout\r\n");
+        x.begin_again();
+        assert_eq!((x.cursor(), x.history()), ((0, 2), 0));
+        // On the last row, what is shown moves up by one.
+        let mut x = t("1\r\n2\r\n3\r\n4\r\n$ ls");
+        x.begin_again();
+        assert_eq!((x.cursor(), x.history(), x.row_text(3)), ((0, 4), 1, "$ ls".into()));
+        // But not what is being looked at further back.
+        x.feed(b"$ \r\n$ \r\n$ vi");
+        x.scroll(2);
+        let shown = |x: &Terminal| (0..5).map(|r| x.row_text(r)).collect::<Vec<_>>();
+        let before = shown(&x);
+        x.begin_again();
+        assert_eq!(shown(&x), before);
     }
 
     #[test]
@@ -1737,6 +1815,30 @@ mod tests {
         x.resize(20, 7);
         let after = x.offset() as f64 / x.history() as f64;
         assert!((before - after).abs() < 0.01, "{before} then {after}");
+    }
+    #[test]
+    fn a_row_kept_free_is_no_part_of_the_screen_and_comes_back_with_what_it_had() {
+        use input::{Mods, Mouse};
+        let mut x = t("\x1b[?1000h\x1b[?1006hhttps://a.example\x1b[5;1Hhttps://b.example");
+        let rows = |x: &Terminal| (0..5).map(|r| x.row_text(r)).collect::<Vec<_>>();
+        let before = rows(&x);
+        x.keep_row(true);
+        assert_eq!((x.size().rows, x.room(), x.cursor()), (4, 5, (17, 3)));
+        assert_eq!(x.link_at(2, 3).unwrap().target, "https://b.example");
+        assert!(x.link_at(2, 4).is_none());
+        // A program hears of no row or column it does not have.
+        let press = |x: &Terminal, col, row| x.mouse(Mouse::Press(0), col, row, Mods::default());
+        assert_eq!(press(&x, 2, 3), b"\x1b[<0;3;4M");
+        assert_eq!(press(&x, 2, 4), b"\x1b[<0;3;4M");
+        assert_eq!(press(&x, 99, 99), b"\x1b[<0;40;4M");
+        x.keep_row(false);
+        assert_eq!((x.size().rows, x.cursor(), rows(&x)), (5, (17, 4), before));
+        // It follows the room there is. Where that is one row, the screen has it.
+        x.keep_row(true);
+        for (room, rows) in [(9, 8), (2, 1), (1, 1), (3, 2)] {
+            x.resize(40, room);
+            assert_eq!((x.size().rows, x.room()), (rows, room));
+        }
     }
     #[test]
     fn the_last_lines_start_where_a_wrapped_line_begins() {

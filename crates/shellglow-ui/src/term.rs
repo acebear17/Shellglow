@@ -7,19 +7,22 @@ use crate::ui::{Ui, model, strings, with_ui};
 use crate::{DividerRow, MeterRow, PaneRow, PlainRow, TabRow};
 use shellglow_core::hosts;
 use shellglow_core::live::{Live, Notice, State as LiveState, lock};
-use shellglow_core::model::{Id, Options};
+use shellglow_core::model::{Id, Options, Protocol};
 use shellglow_core::monitor::{self, Level};
-use shellglow_core::terminal::input::{Key, KeyOptions, Mods, Mouse, encode_key, encode_mouse};
+use shellglow_core::terminal::input::{Key, KeyOptions, Mods, Mouse, encode_key};
 use shellglow_core::terminal::paste::{self, Checks, Concern};
 use shellglow_core::terminal::render::{Overlay, Renderer};
 use shellglow_core::terminal::{SelectKind, TermEvent, theme};
-use shellglow_core::workspace::{Node, SavedPane, SavedTab, Split, Toward, Workspace, grid};
+use shellglow_core::workspace::{Area, Node, SavedPane, SavedTab, Split, Toward, Workspace, grid};
 use slint::{ComponentHandle, Image, Model, ModelRc, Rgb8Pixel, SharedPixelBuffer, VecModel};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 /// What is done once every document that was to be saved has been ([`Ui::ask_unsaved`]).
 type AfterAll = Box<dyn FnOnce(&Rc<Ui>)>;
+
+/// The place of a pane that is alone in its tab, or shown alone.
+const WHOLE: Area = Area { x: 0.0, y: 0.0, w: 1.0, h: 1.0 };
 
 pub struct Tab {
     pub id: String,
@@ -72,7 +75,7 @@ pub struct PaneView {
 }
 
 impl Ui {
-    fn scale(&self) -> f32 {
+    pub(crate) fn scale(&self) -> f32 {
         use slint::ComponentHandle;
         match self.wins.borrow().get(&self.win.get()) {
             Some(w) => w.window().scale_factor(),
@@ -159,10 +162,80 @@ impl Ui {
 
     // ---- opening ----
 
+    /// The size a terminal has at this place among the panes of the window worked in, before its pane is there.
+    /// `load`: with the strip of a server's load under the panes; `held`: with an AI program's in its pane. None
+    /// where it has no room, or while a remote desktop fills the screen, which says nothing about the window after.
+    fn size_at(&self, o: &Options, load: bool, held: bool, at: Area) -> Option<(usize, usize)> {
+        let room = match self.wins.borrow().get(&self.win.get()) {
+            Some(w) => w.invoke_room(at.x, at.y, at.w, at.h, load, held),
+            None => self.app.invoke_room(at.x, at.y, at.w, at.h, load, held),
+        };
+        if room.w < 20.0 || room.h < 20.0 || self.api().get_fullscreen() {
+            return None;
+        }
+        let k = self.scale();
+        self.renderer_of(o).map(|r| r.fit(room.w * k, room.h * k))
+    }
+    /// The size to open a terminal with that gets the keyboard at this place. It has it from the start: a shell may
+    /// read its width only as a line begins (FreeBSD's `sh` does), and would go on wrapping its first line by the
+    /// one it was opened with, whatever it is told next.
+    fn first_size(&self, o: &Options, protocol: Protocol, at: Area) -> (usize, usize) {
+        // Where it can't be known, the pane says it once it can.
+        self.size_at(o, self.shows_load(o, protocol), false, at).unwrap_or((100, 30))
+    }
+    fn host_size(&self, id: &str, at: Area) -> (usize, usize) {
+        let h = self.core.host(id).unwrap_or_default();
+        self.first_size(&hosts::effective(&h, &self.core.groups()), h.protocol, at)
+    }
+    fn shell_size(&self, at: Area) -> (usize, usize) {
+        self.first_size(&Options::default(), Protocol::Shell, at)
+    }
+    /// The size of a program of this computer in a new tab.
+    pub fn new_size(&self) -> (usize, usize) {
+        self.within(0, || self.shell_size(WHOLE))
+    }
+    /// Tell the terminals of the tab this pane is in the sizes they have in its window, or will have once it is in
+    /// front: some were opened, or connect again, before their place was known.
+    fn fit_tab(&self, pane: &str) {
+        let (win, active, places) = {
+            let st = self.state.borrow();
+            let Some(t) = st.tabs.iter().find(|t| holds(&t.layout, pane)) else { return };
+            let alone = t.focus_mode.then_some(t.active.as_str());
+            (
+                t.win,
+                t.active.clone(),
+                t.layout.panes().into_iter().map(|p| (place_of(&t.layout, alone, &p), p)).collect::<Vec<_>>(),
+            )
+        };
+        let load = self.core.session(&active).is_some_and(|s| self.has_load(&s));
+        for (at, pane) in places {
+            // A view of what an AI program runs has no shell to tell.
+            if let Some(s) = self.core.session(&pane).filter(|s| !s.is_view()) {
+                let o = self.options_of(&s).unwrap_or_default();
+                if let Some(size) = self.within(win, || self.size_at(&o, load, s.held().is_some(), at)) {
+                    s.resize(size.0, size.1);
+                }
+            }
+        }
+    }
+    /// The same for the tabs behind in the window worked in that are still connecting, whose shells are yet to be
+    /// told a size.
+    fn fit_waiting(&self) {
+        for s in self.core.sessions() {
+            if matches!(s.state(), LiveState::Connecting(_))
+                && self.pane_win(&s.id) == Some(self.win.get())
+                && !self.laid_out(&s.id)
+            {
+                self.fit_tab(&s.id);
+            }
+        }
+    }
+
     /// `front`: the new tab comes to the front, as a tab the person opened does. Otherwise it is added behind
     /// what they are looking at, and nothing they are doing is disturbed.
     fn add_tab(self: &Rc<Self>, s: &Live, front: bool) {
-        let Some(v) = self.view_for(s) else {
+        // It comes in the main window, whichever it is opened from.
+        let Some(v) = self.within(0, || self.view_for(s)) else {
             self.core.close_session(&s.id);
             return;
         };
@@ -248,7 +321,8 @@ impl Ui {
         });
     }
     pub fn open_in_tab(self: &Rc<Self>, host: &str) {
-        match self.core.open_host(host, (100, 30)) {
+        let size = self.within(0, || self.host_size(host, WHOLE));
+        match self.core.open_host(host, size) {
             Ok(s) => self.add_tab(&s, true),
             Err(e) => self.toast_error(&e),
         }
@@ -262,6 +336,7 @@ impl Ui {
     pub fn session_opened(self: &Rc<Self>, s: &Live) {
         let behind = s.held().is_some() && !self.core.settings.bool("ai_terminals.focus_new");
         self.add_tab(s, !behind);
+        self.fit_tab(&s.id);
     }
     /// A new tab starts where every connection starts: the hosts.
     pub fn new_tab(self: &Rc<Self>) {
@@ -308,7 +383,7 @@ impl Ui {
         }
     }
     fn open_shell_choice(self: &Rc<Self>, choice: &str) {
-        match self.core.open_shell(choice, None, (100, 30)) {
+        match self.core.open_shell(choice, None, self.new_size()) {
             Ok(s) => {
                 self.core.remember_shell(&s.title());
                 self.add_tab(&s, true);
@@ -1430,8 +1505,7 @@ impl Ui {
             match st.tabs.get(st.at(self.win.get())) {
                 None => (Vec::new(), Vec::new(), false),
                 Some(t) if t.focus_mode || whole => {
-                    let all = shellglow_core::workspace::Area { x: 0.0, y: 0.0, w: 1.0, h: 1.0 };
-                    (vec![(t.active.clone(), all)], Vec::new(), t.focus_mode)
+                    (vec![(t.active.clone(), WHOLE)], Vec::new(), t.focus_mode)
                 }
                 Some(t) => {
                     let (p, d) = t.layout.layout();
@@ -1439,8 +1513,9 @@ impl Ui {
                 }
             }
         };
-        let rows: Vec<PaneRow> = list.iter().filter_map(|(id, a)| self.pane_row(id, *a)).collect();
         let a = self.api();
+        a.set_laid(a.get_laid().wrapping_add(1));
+        let rows: Vec<PaneRow> = list.iter().filter_map(|(id, a)| self.pane_row(id, *a)).collect();
         a.set_focus_mode(focus);
         a.set_panes(model(rows));
         let d = dividers
@@ -1470,7 +1545,7 @@ impl Ui {
         self.refresh_meters();
     }
     /// The row of a pane that isn't a terminal: what every pane has, then what its kind adds.
-    fn content_row(&self, c: &dyn Content, a: shellglow_core::workspace::Area) -> PaneRow {
+    fn content_row(&self, c: &dyn Content, a: Area) -> PaneRow {
         let state = c.state();
         let text = match &state {
             LiveState::Connecting(_) => self.say("connecting", "", ""),
@@ -1484,6 +1559,7 @@ impl Ui {
             st.tabs.get(st.at(self.win.get())).is_some_and(|t| t.active == c.id())
         };
         let mut row = PaneRow {
+            laid: self.api().get_laid(),
             kind: c.kind().into(),
             id: c.id().into(),
             title: c.title(self).into(),
@@ -1500,7 +1576,7 @@ impl Ui {
         c.fill(self, &mut row);
         row
     }
-    fn pane_row(&self, id: &str, a: shellglow_core::workspace::Area) -> Option<PaneRow> {
+    fn pane_row(&self, id: &str, a: Area) -> Option<PaneRow> {
         if let Some(c) = self.content(id) {
             return Some(self.content_row(&*c, a));
         }
@@ -1520,6 +1596,7 @@ impl Ui {
         };
         let ai = self.ai_bar(&s, v.kept.0);
         Some(PaneRow {
+            laid: self.api().get_laid(),
             kind: "".into(),
             desk: crate::DeskData::default(),
             doc: crate::DocData::default(),
@@ -1553,7 +1630,6 @@ impl Ui {
             remark_row: v.assist.view.remark.as_ref().map_or(0, |r| r.row as i32),
             remark_level: v.assist.level(),
             remark_on: v.assist.view.remark.is_some(),
-            lift: v.assist.view.lift,
             assist_text: v.assist.view.description().into(),
             ai,
         })
@@ -1567,7 +1643,7 @@ impl Ui {
         for i in 0..panes.row_count() {
             let Some(old) = panes.row_data(i) else { continue };
             if old.id == id {
-                let a = shellglow_core::workspace::Area { x: old.x, y: old.y, w: old.w, h: old.h };
+                let a = Area { x: old.x, y: old.y, w: old.w, h: old.h };
                 if let Some(new) = self.pane_row(id, a) {
                     let same = new.state == old.state
                         && new.kind == old.kind
@@ -1594,7 +1670,6 @@ impl Ui {
                         && new.remark == old.remark
                         && new.remark_row == old.remark_row
                         && new.remark_level == old.remark_level
-                        && new.lift == old.lift
                         && new.assist_text == old.assist_text
                         && new.ai == old.ai;
                     if !same {
@@ -1655,11 +1730,21 @@ impl Ui {
         let a = self.api();
         a.set_desk_release(a.get_desk_release().wrapping_add(1));
     }
+    /// A pane in the window says how big it is. When the panes are laid out anew, those from before are still there
+    /// for a moment, and longer the one a key was pressed in: they measure themselves among the new ones, which is
+    /// the size of none.
+    pub fn pane_measured(&self, id: &str, laid: i32, w: f32, h: f32) {
+        if laid == self.api().get_laid() {
+            self.pane_resized(id, w, h);
+        }
+    }
     pub fn pane_resized(&self, id: &str, w: f32, h: f32) {
         // The window it has left may still be closing its pane.
         if w < 20.0 || h < 20.0 || self.win.get() != self.win_of(id) {
             return;
         }
+        // What changes the size of a pane in front changes those behind it.
+        self.fit_waiting();
         let k = self.scale();
         if let Some(c) = self.content(id) {
             c.resized(self, w, h, k);
@@ -1695,13 +1780,17 @@ impl Ui {
             cursor_on: !self.core.settings.bool("terminal.cursor_blink") || self.blink.get(),
             bold_is_bright: self.core.settings.bool("terminal.bold_is_bright"),
         };
+        // Assist's suggestion and remark are placed on the terminal the rows are drawn from, in the same hold of
+        // it: output arriving between the two would put them a row off from the line they are about.
+        let assist = self.core.assist_overlay(id);
         {
             let mut st = self.state.borrow_mut();
             let Some(v) = st.views.get_mut(id) else { return };
             v.queued = false;
             v.last_paint = Instant::now();
             s.painting();
-            let (n, rows) = s.with(|t| (t.size().rows, v.renderer.paint(t, on)));
+            let (n, rows, view) = s.with(|t| (t.size().rows, v.renderer.paint(t, on), assist.place(t)));
+            v.assist.update(view, &mut v.renderer);
             let images = rows.into_iter().map(|r| {
                 let b = SharedPixelBuffer::<Rgb8Pixel>::clone_from_slice(&r.rgb, r.width, r.height);
                 (r.row, Image::from_rgb8(b))
@@ -1721,7 +1810,6 @@ impl Ui {
                 v.rows.set_vec(all);
             }
         }
-        self.assist_draw(id);
         // Already in its window.
         self.touch_here(id);
     }
@@ -1729,12 +1817,15 @@ impl Ui {
         self.within(self.win_of(id), || self.visible_here(id))
     }
     fn visible_here(&self, id: &str) -> bool {
+        self.api().get_page() == "terminal" && self.laid_out(id)
+    }
+    /// Whether this pane is one the window worked in has in front, be it with another page over it: then it says its
+    /// size itself.
+    fn laid_out(&self, id: &str) -> bool {
         let st = self.state.borrow();
-        self.api().get_page() == "terminal"
-            && st
-                .tabs
-                .get(st.at(self.win.get()))
-                .is_some_and(|t| if t.focus_mode { t.active == id } else { holds(&t.layout, id) })
+        st.tabs
+            .get(st.at(self.win.get()))
+            .is_some_and(|t| if t.focus_mode { t.active == id } else { holds(&t.layout, id) })
     }
     /// Paint soon: at once when quiet, at most once a frame during a flood.
     fn paint_soon(self: &Rc<Self>, id: &str) {
@@ -1805,6 +1896,10 @@ impl Ui {
                 }
             }
             Notice::State(s) => {
+                // One that connects again behind may have another size by now than when it was last drawn.
+                if matches!(s, LiveState::Connecting(_)) && !self.laid_out(id) {
+                    self.fit_tab(id);
+                }
                 if s == LiveState::Ready
                     && let Some(v) = self.state.borrow_mut().views.get_mut(id)
                 {
@@ -1931,6 +2026,11 @@ impl Ui {
     // ---- splitting ----
 
     pub fn split(self: &Rc<Self>, columns: bool) {
+        self.split_for(columns, |layout| layout);
+    }
+    /// The same, when the tab's layout, in which the new pane is `""`, is then to be changed like this: the terminal
+    /// is opened with the size it has there.
+    fn split_for(self: &Rc<Self>, columns: bool, then: impl FnOnce(Node) -> Node) {
         let Some(id) = self.active() else { return self.new_tab() };
         if let Some(c) = self.content(&id) {
             // Another of the same beside it, when its kind can be two.
@@ -1957,14 +2057,24 @@ impl Ui {
             return self.refresh_panes();
         }
         let Some(s) = self.core.session(&id) else { return };
+        let dir = if columns { Split::Columns } else { Split::Rows };
+        // Where the new one will be.
+        let at = {
+            let st = self.state.borrow();
+            st.tabs.get(st.at(self.win.get())).map_or(WHOLE, |t| {
+                let mut layout = t.layout.clone();
+                layout.split(&id, "", dir);
+                place_of(&then(layout), None, "")
+            })
+        };
         let new = match &s.host {
-            Some(h) => self.core.open_host(h, (80, 24)),
+            Some(h) => self.core.open_host(h, self.host_size(h, at)),
             None => {
                 let pane = self.core.saved_terminal(&id);
                 self.core.open_shell(
                     pane.as_ref().and_then(|p| p.shell.as_deref()).unwrap_or(""),
                     None,
-                    (80, 24),
+                    self.shell_size(at),
                 )
             }
         };
@@ -1980,7 +2090,6 @@ impl Ui {
             let mut st = self.state.borrow_mut();
             st.views.insert(new.id.clone(), v);
             let i = st.at(self.win.get());
-            let dir = if columns { Split::Columns } else { Split::Rows };
             st.tabs.get_mut(i).is_some_and(|t| {
                 t.focus_mode = false;
                 let ok = t.layout.split(&id, &new.id, dir);
@@ -2005,7 +2114,7 @@ impl Ui {
                 st.tabs.get(st.at(self.win.get())).map_or(0, |t| t.layout.panes().len())
             };
             if (1..4).contains(&n) {
-                self.split(true);
+                self.split_for(true, four);
             }
         }
         {
@@ -2488,9 +2597,7 @@ impl Ui {
         let v = st.views.get(id)?;
         let k = self.scale();
         let (cw, ch) = v.renderer.cell();
-        // While a remark under the last row shows, the view is moved up one row.
-        let lift = if v.assist.view.lift { ch as f32 } else { 0.0 };
-        let (px, py) = ((x * k).max(0.0), (y * k + lift).max(0.0));
+        let (px, py) = ((x * k).max(0.0), (y * k).max(0.0));
         let col = (px / cw as f32) as usize;
         Some((col, (py / ch as f32) as usize, px - (col * cw) as f32 > cw as f32 / 2.0))
     }
@@ -2529,7 +2636,7 @@ impl Ui {
             {
                 v.dragging = kind == 0;
             }
-            let b = s.with(|t| encode_mouse(m, col, row, mods, t.mode()));
+            let b = s.with(|t| t.mouse(m, col, row, mods));
             s.send(b);
             return;
         }
@@ -2682,7 +2789,7 @@ impl Ui {
         if !shift && s.with(|t| t.wants_mouse()) {
             if let Some((col, row, _)) = self.cell_at(id, x, y) {
                 let m = if up { Mouse::WheelUp } else { Mouse::WheelDown };
-                let b = s.with(|t| encode_mouse(m, col, row, Mods::default(), t.mode()));
+                let b = s.with(|t| t.mouse(m, col, row, Mods::default()));
                 s.send(b);
             }
             return;
@@ -3087,16 +3194,20 @@ impl Ui {
         crate::ui::with_ui(|ui| ui.refresh_dock());
         self.refresh_load();
     }
+    /// Whether a terminal with these options has a strip with its server's load under it.
+    fn shows_load(&self, o: &Options, protocol: Protocol) -> bool {
+        protocol == Protocol::Ssh && o.monitoring.unwrap_or_else(|| self.core.settings.bool("ssh.monitoring"))
+    }
+    /// Whether that strip is there while this terminal has the keyboard.
+    fn has_load(&self, s: &Live) -> bool {
+        let o = self.options_of(s).unwrap_or_default();
+        self.shows_load(&o, s.protocol) || !lock(&s.samples).is_empty()
+    }
     /// The server's load beside the terminal in front: a new sample changes only this.
     pub fn refresh_load(&self) {
         let a = self.api();
         let s = self.active().and_then(|id| self.core.session(&id));
-        let wanted = s.as_ref().is_some_and(|s| {
-            let own = self.options_of(s).and_then(|o| o.monitoring);
-            s.protocol == shellglow_core::model::Protocol::Ssh
-                && own.unwrap_or_else(|| self.core.settings.bool("ssh.monitoring"))
-                || !lock(&s.samples).is_empty()
-        });
+        let wanted = s.as_ref().is_some_and(|s| self.has_load(s));
         a.set_meters_shown(wanted);
         let Some(s) = s.filter(|_| wanted) else { return };
         let v = lock(&s.samples);
@@ -3246,13 +3357,14 @@ impl Ui {
         let mut windows = std::collections::BTreeMap::new();
         for t in w.tabs {
             let mut active_pane = None;
+            let alone = t.active.as_deref().filter(|_| t.focus_mode);
             let layout = t.layout.reopen(&mut |pane| {
                 let restored = t
                     .panes
                     .iter()
                     .find(|p| p.id == pane)
                     .ok_or_else(|| shellglow_core::Error::NotFound(pane.into()))
-                    .and_then(|p| self.reopen_workspace_pane(p));
+                    .and_then(|p| self.reopen_workspace_pane(p, place_of(&t.layout, alone, pane)));
                 match restored {
                     Ok(id) => {
                         if t.active.as_deref() == Some(pane) {
@@ -3306,6 +3418,9 @@ impl Ui {
                         windows.insert(t.window, win);
                     }
                 }
+                // In a window of its own, or with a pane of it left out, its panes aren't the size they were opened
+                // with.
+                self.fit_tab(&tab);
                 if t.selected || !selected.contains_key(&win) {
                     selected.insert(win, tab);
                 }
@@ -3326,7 +3441,7 @@ impl Ui {
         self.refresh_tabs();
         self.refresh_panes();
     }
-    fn reopen_workspace_pane(self: &Rc<Self>, p: &SavedPane) -> shellglow_core::Result<Id> {
+    fn reopen_workspace_pane(self: &Rc<Self>, p: &SavedPane, at: Area) -> shellglow_core::Result<Id> {
         if let Some(host) = &p.host
             && self.core.workspace_host(host).is_none()
         {
@@ -3339,9 +3454,9 @@ impl Ui {
                 .ok_or_else(|| shellglow_core::Error::Unsupported(p.kind.clone()));
         }
         let session = match (&p.host, &p.shell) {
-            (Some(h), None) => self.core.open_host(h, (80, 24))?,
+            (Some(h), None) => self.core.open_host(h, self.host_size(h, at))?,
             (None, Some(choice)) if choice != "local" => {
-                self.core.open_shell(choice, p.folder.as_deref(), (80, 24))?
+                self.core.open_shell(choice, p.folder.as_deref(), self.shell_size(at))?
             }
             _ => return Err(shellglow_core::Error::Invalid(self.say("workspace-shell-unknown", "", ""))),
         };
@@ -3379,6 +3494,24 @@ const RESIZE_STEP: f32 = 0.05;
 /// A divider's path as the window names it (`"01"`).
 fn divider_path(path: &str) -> Vec<u8> {
     path.bytes().map(|b| b.saturating_sub(b'0')).collect()
+}
+
+/// Where a pane is in its tab; `alone` is the one that is shown by itself.
+fn place_of(layout: &Node, alone: Option<&str>, id: &str) -> Area {
+    if alone == Some(id) {
+        return WHOLE;
+    }
+    layout.layout().0.into_iter().find(|(p, _)| p == id).map_or(WHOLE, |(_, at)| at)
+}
+
+/// Four panes, with those still missing after the new one (`""`): each is split off from the one before.
+fn four(layout: Node) -> Node {
+    let mut panes = layout.panes();
+    let next = panes.iter().position(|p| p.is_empty()).map_or(panes.len(), |new| new + 1);
+    while panes.len() < 4 {
+        panes.insert(next, Id::new());
+    }
+    grid(&panes).unwrap_or(layout)
 }
 
 fn holds(node: &shellglow_core::workspace::Node, id: &str) -> bool {

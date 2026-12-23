@@ -208,7 +208,7 @@ Transfers appear at the bottom of the pane. When there are no files to show, the
 
 ## Reconnecting {#terminal-reconnect}
 
-When a connection is not simply working, a note at the bottom of the pane says what is happening, such as **Connecting…** or why the session ended.
+When a connection is not simply working, a note at the bottom of the pane says what is happening, such as **Connecting…** or why the session ended. When it connects again, the new session starts on a line of its own, under what the terminal shows. With a serial port, the text goes on where it stopped.
 
 #### When the line drops
 
