@@ -566,8 +566,8 @@ fn empty_prompt(s: &Seen, area: &InputArea) -> Option<bool> {
         Kind::PowerShell | Kind::CommandPrompt | Kind::Ksh | Kind::Nushell => false,
         // And while Fish does. From version 4 on it marks where a prompt starts, and when a command runs.
         Kind::Fish if *s.mark != ShellMark::Prompt => false,
-        // Not while others do, but for a few (`read -e` in Bash, `vared` and `select` in Zsh). Without a word of the
-        // system's, only a line editor asks for pastes to be marked.
+        // Not while others do, but for a few (`read -e` in Bash and yash, `vared` and `select` in Zsh). Without a
+        // word of the system's, only a line editor asks for pastes to be marked.
         _ => s.probe.edits.unwrap_or(s.shell_marks_pastes()),
     })
 }

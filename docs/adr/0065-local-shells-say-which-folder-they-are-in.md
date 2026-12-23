@@ -97,12 +97,13 @@ folder, when the person asks for it:
    The screen shows an empty prompt: that shell's standard one, one it marks (OSC 133), or one that ends as prompts do.
    For the last two, the terminal is also set as a line editor needs it: it hands on each key as it is and shows none
    itself. Shells leave it otherwise for their own questions, whether for a line or for one key, except for a few
-   (`read -e` in Bash, `vared` and `select` in Zsh). Such a question can't be told from a prompt that looks the same,
-   nor can one that is to the letter the shell's standard prompt: these get the command for an answer. Where the system
-   doesn't say how it is set, as for Git Bash, a marked prompt counts as it is, and for the last the shell's request to
-   have pastes marked counts instead. PowerShell, Command Prompt, Ksh, Nushell and Fish leave it set as for a command
-   whenever they ask, so there only the first two prompts count. The standard one may have the names of environments
-   before it, such as Python's, but not in Ksh or in a shell without a line editor, where a question can look the same.
+   (`read -e` in Bash and yash, `vared` and `select` in Zsh). Such a question can't be told from a prompt that looks
+   the same, nor can one that is to the letter the shell's standard prompt: these get the command for an answer. Where
+   the system doesn't say how it is set, as for Git Bash, a marked prompt counts as it is, and for the last the shell's
+   request to have pastes marked counts instead. PowerShell, Command Prompt, Ksh, Nushell and Fish leave it set as for a
+   command whenever they ask, so there only the first two prompts count. The standard one may have the names of
+   environments before it, such as Python's, but not in Ksh or in a shell without a line editor, where a question can
+   look the same.
    A prompt for a further line of a command doesn't count. It is known by its usual text (`>`, `quote>`), by its own
    mark (`k=s`) or, where only the first prompt is marked, by the line break after that one. Where a shell marks none,
    one that a person gave it can't be told if it ends as prompts do, nor can any of theirs that is marked just like the
@@ -137,7 +138,10 @@ folder, when the person asks for it:
    another computer (`//server/share`), as a shell that went there would sign in to it, and the shells of Windows
    servers, which can't be told apart. So is a line that a line editor may cut off, as the shell then waits in an
    open quote: one of more than 1022 characters in sh, Dash, mksh, yash and BusyBox's ash, as many as BusyBox's keeps,
-   and one of more than 767 in Ksh, whose editor keeps 1021 with vi's keys, its prompt among them.
+   and one of more than 767 in Ksh, whose editor keeps 1021 with vi's keys, its prompt among them. The person can also
+   write the pane's path themselves. Where one on a server goes up (`..`) or starts in their home folder, the server
+   says which folder that is, and the line names that one: a shell takes a `..` back from the text alone, also after a
+   link to somewhere else.
 
 | Option for Windows | Why not |
 |---|---|

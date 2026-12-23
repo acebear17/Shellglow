@@ -1094,6 +1094,7 @@ async fn a_folder_is_typed_only_into_the_terminal_whose_files_it_is_one_of() {
     let w = world().await;
     trusting(&w.core);
     let here = w.root.to_string_lossy().replace('\\', "/");
+    std::fs::create_dir(w.root.join("srv/made")).unwrap();
     let s = open(&w).await;
     let files = w.core.session_files(&s.id).await.unwrap();
     let mut echo = s.watch_output();
@@ -1110,18 +1111,27 @@ async fn a_folder_is_typed_only_into_the_terminal_whose_files_it_is_one_of() {
     // This server doesn't say what reads in the terminal, so nothing runs by itself.
     let r = w.core.change_folder(&s.id, files.clone(), "/", How::Run).await.unwrap();
     assert!(matches!(r, Outcome::Waits { why: Wait::Unsure { looks: true }, .. }), "{r:?}");
-    assert_eq!(w.core.change_folder(&s.id, files, "/", How::Type).await.unwrap(), Outcome::Done);
-    let (typed, mut text) = ("\x1b[200~cd '/'\x1b[201~", String::new());
-    while text.len() < typed.len() {
-        let more = tokio::time::timeout(Duration::from_secs(20), echo.recv()).await;
-        text.push_str(&more.expect("the server sends back what it gets").unwrap());
+    // The server says where a path leads that goes up or starts in the person's home folder.
+    for (path, folder) in [("/", "/"), ("made", "/made"), ("/made/../made", "/made")] {
+        let r = w.core.change_folder(&s.id, files.clone(), path, How::Type).await.unwrap();
+        assert_eq!(r, Outcome::Done, "{path}");
+        assert!(s.send(vec![3]));
+        let (typed, mut text) = (format!("\x1b[200~cd '{folder}'\x1b[201~\x03"), String::new());
+        while text.len() < typed.len() {
+            let more = tokio::time::timeout(Duration::from_secs(20), echo.recv()).await;
+            text.push_str(&more.expect("the server sends back what it gets").unwrap());
+        }
+        assert_eq!(text, typed);
+        until("it is shown", || s.with(|t| t.cursor_text().contains(folder))).await;
+        s.feed(b"\r\n$ ");
+        until("it rests", || s.quiet_for() > QUIET).await;
     }
-    assert_eq!(text, typed);
 }
 
 /// The real OpenSSH server of the `openssh` CI job, as in `recorded.rs`: skipped where none is named.
 #[tokio::test(flavor = "multi_thread")]
 async fn against_a_real_openssh_server_a_terminal_changes_folder_for_the_person() {
+    use shellglow_core::session::cd::{How, Outcome};
     let var = |k: &str| std::env::var(format!("SHELLGLOW_TEST_SSH_{k}")).ok().filter(|v| !v.is_empty());
     let (Some(address), Some(port), Some(user), Some(password)) =
         (var("HOST"), var("PORT"), var("USER"), var("PASSWORD"))
@@ -1142,10 +1152,31 @@ async fn against_a_real_openssh_server_a_terminal_changes_folder_for_the_person(
     w.core.save_host(h).unwrap();
     let s = open(&w).await;
     let files = w.core.session_files(&s.id).await.unwrap();
-    let home = join(&files.home().await.unwrap(), &format!("cd-{}", shellglow_core::model::new_id()));
+    let name = format!("cd-{}", shellglow_core::model::new_id());
+    let home = join(&files.home().await.unwrap(), &name);
     let folder = join(&home, "é 日本 $(id) `x` & ; 'q' \"q\" \\ * ? < > | ! %41 [1] {c,d} ~");
     files.mkdir(&home).await.unwrap();
     files.mkdir(&folder).await.unwrap();
+    // A path that goes up after a link leads where the link does, though a shell would go by its text. And one may
+    // start in the person's home folder.
+    for made in ["a", "a/b", "a/c", "c"] {
+        files.mkdir(&join(&home, made)).await.unwrap();
+    }
+    prompt_after(&s, "").await;
+    assert!(s.send(format!("ln -s a/b {home}/l\r").into_bytes()));
+    until_so(&s, "the link is there", async || files.stat(&join(&home, "l")).await.is_ok()).await;
+    for (path, leads) in [(join(&home, "l/../c"), "a/c"), (join(&name, "a"), "a")] {
+        let mut before = String::new();
+        until_so(&s, "it rests at a prompt", async || {
+            before = s.with(|t| t.all_text());
+            w.core.change_folder(&s.id, files.clone(), &path, How::Run).await.unwrap() == Outcome::Done
+        })
+        .await;
+        prompt_after(&s, &before).await;
+        assert!(s.send(b"echo ok >there.txt\r".to_vec()));
+        let there = join(&join(&home, leads), "there.txt");
+        until_so(&s, "it is there", async || files.stat(&there).await.is_ok()).await;
+    }
     // Of its name `/proc` has a line that reads like the shell's, and it has its terminal set as a line editor does.
     let named = r#"printf "\n$PPID (sh" >/proc/$$/comm; stty -icanon -echo -iexten"#;
     let named = format!("sh -c '{named}; {ASKS}; stty sane'");
