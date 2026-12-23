@@ -378,12 +378,15 @@ mod tests {
             }
             panic!("never {what}: {:?} {:?}", place.probe(), live.with(|t| t.all_text()));
         };
-        let shell = if cfg!(windows) { Kind::CommandPrompt } else { Kind::Posix };
-        let at_rest = |p: Probe| p.shell == shell && p.alone == Some(true) && p.edits.is_some() == cfg!(unix);
+        // On macOS `sh` starts another shell, mostly Bash.
+        let shells: &[Kind] = if cfg!(windows) { &[Kind::CommandPrompt] } else { &[Kind::Posix, Kind::Bash] };
+        let at_rest =
+            |p: Probe| shells.contains(&p.shell) && p.alone == Some(true) && p.edits.is_some() == cfg!(unix);
         until("at rest", &at_rest).await;
+        let one_of_two = Probe { shell: Kind::CommandPrompt, alone: None, edits: None };
         // Whether a line editor may wait is as the program in front has the terminal set.
         let runs = if cfg!(windows) {
-            vec![("cmd\r".to_owned(), "exit\r", Probe { shell, alone: None, edits: None })]
+            vec![("cmd\r".to_owned(), "exit\r", one_of_two)]
         } else {
             let set = |flags, edits| {
                 let start = format!("(stty {flags}; exec dd bs=1 count=1)\r");
@@ -417,7 +420,7 @@ mod tests {
                 all.iter().any(|p| all.iter().all(|other| other.id != p.parent) && p.id != own)
             };
             until("a program whose parent has ended", &orphan).await;
-            assert_eq!(place.probe(), Probe { shell, alone: None, edits: None });
+            assert_eq!(place.probe(), one_of_two);
         }
         place.ended();
         assert_eq!(place.probe(), Probe::default());

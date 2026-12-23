@@ -294,6 +294,8 @@ mod tests {
             assert_eq!(came.unwrap(), Outcome::Waits { why, line: Some("cd '/srv'".into()) }, "{shown:?}");
         }
         live.close();
+        // Until then its database is open, and Windows deletes no open file.
+        drop(core);
         let _ = std::fs::remove_dir_all(dir);
     }
 }
