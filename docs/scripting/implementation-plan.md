@@ -8,7 +8,7 @@
 | Sandboxed Lua 5.4, limits, stops that can't be caught | `vm/`, `limits.rs` | `tests/sandbox.rs` |
 | The same in a worker process | `worker.rs`, `bin/worker.rs` | `tests/worker.rs`, `tests/hostile_worker.rs` |
 | Broker, capabilities, scopes, approvals | `broker.rs`, `permissions.rs` | `tests/engine.rs`, `tests/local_files.rs` |
-| Executions, events, history, audit record | `execution.rs`, `events.rs`, `history.rs`, `audit.rs` | `tests/engine.rs`, `tests/library.rs` |
+| Executions, events, history, audit record | `execution.rs`, `events.rs`, `history.rs`, `audit.rs` | `tests/engine.rs`, `tests/library.rs`, `tests/history.rs` |
 | Library, modules, versions, presets, signatures | `registry.rs`, `modules.rs`, `signing.rs` | `tests/library.rs`, `tests/signing.rs` |
 | Schedules | `scheduler.rs`, `zone.rs` | `tests/scheduler.rs` |
 | The Lua API, its reference, annotations and editor catalogue | `vm/`, `api.txt`, `documentation.rs` | `tests/api.rs`, `tests/documentation.rs` |

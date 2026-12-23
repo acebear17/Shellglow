@@ -75,8 +75,8 @@ impl History {
         Self { path: None, kept: Mutex::new(Kept::new(Vec::new(), true)) }
     }
 
-    /// Of a damaged file a copy is set aside, and what can be read is kept. One that is there but can't be read
-    /// is an error, since starting empty would replace it.
+    /// Damaged lines are set aside and the others kept. A file that is there but can't be read is an error, since
+    /// starting empty would replace it.
     pub fn open(path: PathBuf) -> Result<Self> {
         let (entries, intact) = read_lines(&path)?;
         let mut kept = Kept::new(entries, intact);
@@ -191,7 +191,7 @@ fn oldest_kept(days: u64, now_ms: i64) -> Option<i64> {
     (days > 0).then(|| now_ms.saturating_sub(age))
 }
 
-/// When the first of `entries`, which are in order, finished. Without any, a time nothing is older than.
+/// When the first of `entries`, which are in order, finished. Without any, a time that is never too old.
 fn first_finish(entries: &[HistoryEntry]) -> i64 {
     entries.first().map_or(i64::MAX, |e| e.finished_at)
 }
@@ -212,7 +212,8 @@ fn append(path: &Path, line: &[u8]) -> std::io::Result<()> {
     file.sync_data()
 }
 
-/// The executions in a file, and whether all of it could be read. Nothing there is an empty one.
+/// The executions in a file, and whether that was all it held. Nothing there is an empty one. Lines that can't be
+/// read are set aside.
 fn read_lines(path: &Path) -> Result<(Vec<HistoryEntry>, bool)> {
     let bytes = match std::fs::read(path) {
         Ok(b) => b,
@@ -222,14 +223,21 @@ fn read_lines(path: &Path) -> Result<(Vec<HistoryEntry>, bool)> {
     let mut lines: Vec<&[u8]> = bytes.split(|b| *b == b'\n').collect();
     // After the last line end comes nothing, or what a crash left of a line.
     let rest = lines.pop().unwrap_or_default();
-    let mut entries: Vec<HistoryEntry> =
-        lines.iter().filter_map(|l| serde_json::from_slice(l).ok()).collect();
-    let mut damaged = entries.len() < lines.len();
-    entries.extend(serde_json::from_slice::<HistoryEntry>(rest).ok());
-    // Without a line that can be read there is no telling how much was lost.
-    damaged |= entries.is_empty() && !rest.is_empty();
-    if damaged {
-        std::fs::copy(path, path.with_extension("jsonl.damaged"))?;
+    let (mut entries, mut unreadable) = (Vec::new(), Vec::new());
+    for line in lines {
+        match serde_json::from_slice(line) {
+            Ok(e) => entries.push(e),
+            Err(_) => unreadable.extend([line, b"\n"].concat()),
+        }
     }
-    Ok((entries, !damaged && rest.is_empty()))
+    match serde_json::from_slice(rest) {
+        Ok(e) => entries.push(e),
+        // Without a line that can be read there is no telling how much was lost.
+        Err(_) if entries.is_empty() => unreadable.extend(rest),
+        Err(_) => {}
+    }
+    if !unreadable.is_empty() {
+        write_atomic(&path.with_extension("jsonl.damaged"), &unreadable)?;
+    }
+    Ok((entries, unreadable.is_empty() && rest.is_empty()))
 }

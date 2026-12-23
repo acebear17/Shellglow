@@ -149,7 +149,7 @@ fn half_a_line_after_a_crash_is_left_out_and_the_next_one_stands_alone() {
     assert_eq!(ids(&h), ["run-1", "run-0"]);
     h.add(entry(2, NOW), 30).unwrap();
     assert_eq!(read(&path), whole.clone() + &lines(&[entry(2, NOW)]));
-    assert!(!dir.path("history.jsonl.damaged").exists(), "nothing was lost that is worth a copy");
+    assert!(!dir.path("history.jsonl.damaged").exists(), "half a line is not worth keeping");
 
     // Only the line's end is missing.
     std::fs::write(&path, whole.trim_end()).unwrap();
@@ -159,14 +159,13 @@ fn half_a_line_after_a_crash_is_left_out_and_the_next_one_stands_alone() {
 }
 
 #[test]
-fn a_damaged_file_is_set_aside_and_what_can_be_read_stays() {
+fn damaged_lines_are_set_aside_and_the_others_stay() {
     let dir = Folder::new();
     let path = dir.path("history.jsonl");
-    let damaged = lines(&[entry(0, NOW)]) + "{}\n" + &lines(&[entry(1, NOW + 1)]);
-    std::fs::write(&path, &damaged).unwrap();
+    std::fs::write(&path, lines(&[entry(0, NOW)]) + "{}\n" + &lines(&[entry(1, NOW + 1)])).unwrap();
     let h = History::open(path.clone()).unwrap();
     assert_eq!(ids(&h), ["run-1", "run-0"]);
-    assert_eq!(read(&dir.path("history.jsonl.damaged")), damaged);
+    assert_eq!(read(&dir.path("history.jsonl.damaged")), "{}\n");
     h.prune(30, NOW).unwrap();
     assert_eq!(read(&path), lines(&[entry(0, NOW), entry(1, NOW + 1)]));
 
@@ -208,7 +207,7 @@ fn runs_that_finish_together_are_each_written_once() {
 }
 
 #[test]
-fn a_clock_that_was_wrong_for_a_moment_costs_no_runs() {
+fn a_run_from_a_clock_that_was_ahead_does_not_drop_the_later_ones() {
     let dir = Folder::new();
     let path = dir.path("history.jsonl");
     let h = History::open(path.clone()).unwrap();
