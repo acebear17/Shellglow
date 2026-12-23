@@ -178,9 +178,14 @@ mod tests {
         assert!(listed(&proc, 50).is_err());
         write("1", "1 (init) S 0 1 1 0 -1 0");
         write("self", "");
-        let less = TerminalProgram { id: 51, parent: 50, file: "less".into() };
-        assert_eq!(listed(&proc, 50).unwrap(), [less]);
+        let less = [TerminalProgram { id: 51, parent: 50, file: "less".into() }];
+        assert_eq!(listed(&proc, 50).unwrap(), less);
         assert_eq!(listed(&proc, 60).unwrap(), []);
+        // One that has ended since reads nothing, but one that says something else may.
+        std::fs::create_dir(proc.join("53")).unwrap();
+        assert_eq!(listed(&proc, 50).unwrap(), less);
+        write("54", "?");
+        assert!(listed(&proc, 50).is_err());
         std::fs::remove_dir_all(proc).unwrap();
     }
 
