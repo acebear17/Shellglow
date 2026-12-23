@@ -774,11 +774,7 @@ component Overlays inherits Rectangle {
                     Button {
                         quiet: true;
                         text: t.action;
-                        clicked => {
-                            toast-gone.from(self.absolute-position, self.width, self.height);
-                            toast-used.from(self.absolute-position, self.width, self.height);
-                            Api.toast-action(t.id);
-                        }
+                        clicked => { toast-used.from(self.absolute-position, self.width, self.height); Api.toast-action(t.id); }
                     }
                 }
                 VerticalLayout { alignment: center; IconButton { icon: Icons.close; tip: @tr("Dismiss"); clicked => { toast-gone.from(self.absolute-position, self.width, self.height); Api.toast-close(t.id); } } }
