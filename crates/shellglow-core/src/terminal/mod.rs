@@ -215,8 +215,8 @@ struct Osc {
     over: bool,
     titles: usize,
     /// What the sequence just finished was, when the place it ended at counts: a shell mark (OSC 133 A, B, C or
-    /// D, but `s` where the prompt for a further line starts), `J` for clearing the scrollback (CSI 3 J), `c` for a
-    /// full reset (ESC c).
+    /// D, but `s` where the prompt for a further line starts, or `p` if that may be the one it had already), `J` for
+    /// clearing the scrollback (CSI 3 J), `c` for a full reset (ESC c).
     new_mark: Option<u8>,
     /// Those marks in the bytes given back, each with where in them it ended, so the cursor can be read there.
     marks: Vec<(usize, u8)>,
@@ -494,6 +494,9 @@ impl Osc {
             let (mark, options) = r.split_once(';').unwrap_or((r, ""));
             let kind = options.split(';').find_map(|o| o.strip_prefix("k="));
             match (mark, kind) {
+                // Without a line break before it this may be the same one: for a new size of the window, Bash shows the
+                // last line of its prompt again.
+                ("P", Some("s" | "c")) if self.line_broke != Some(true) => self.marked(b'p'),
                 ("A" | "P", Some("s" | "c")) => self.marked(b's'),
                 ("A" | "P", Some("r")) => self.right = self.typing,
                 ("A" | "P", _) => self.marked(b'A'),
@@ -721,11 +724,12 @@ impl Terminal {
             self.further = match m {
                 // The first prompt's own further lines are marked like that too, and its end may not be marked.
                 b's' => self.further || self.entered || self.mark != ShellMark::Prompt,
+                b'p' => self.further || self.entered,
                 b'B' => self.further,
                 _ => false,
             };
             self.mark = match m {
-                b'A' | b's' => ShellMark::Prompt,
+                b'A' | b's' | b'p' => ShellMark::Prompt,
                 b'B' => ShellMark::Input { prompt: self.text_before_cursor().0 },
                 b'C' => ShellMark::Running,
                 _ => ShellMark::Done,
@@ -1723,6 +1727,35 @@ mod tests {
         }
         // Both marks come before a prompt that takes two lines.
         assert!(!goes_on(&t(&marks("<A><B>one\r\n$ "))));
+    }
+
+    #[test]
+    fn a_prompt_that_is_shown_again_stays_what_it_was() {
+        let goes_on = |x: &Terminal| x.input_area().unwrap_or_default().goes_on;
+        let feed = |x: &mut Terminal, s: &str| x.feed(marks(s).as_bytes());
+        // For a new size of the window Bash shows only the last line of its prompt again, which Ghostty's script marks
+        // like one for a further line of a command.
+        let (first, again) = ("<A>one\r\n<P;k=s>$ <B>", "\r\x1b[K\r<P;k=s>$ <B>");
+        let mut x = t(&marks(first));
+        // Windows' console shows its whole screen again before that.
+        for console in ["", "\x1b[?25l\x1b[Hone\x1b[K\r\n$ \x1b[K\r\n\x1b[K\x1b[2;3H\x1b[?25h"] {
+            feed(&mut x, console);
+            feed(&mut x, again);
+            assert!(!goes_on(&x), "{console:?}");
+        }
+        // After Enter it is another one, also where the cursor goes down without a line break.
+        x.after_enter();
+        for shown in ["if a\x1b[1B\x1b[1G<P;k=s>$ <B>", again] {
+            feed(&mut x, shown);
+            assert!(goes_on(&x), "{shown:?}");
+        }
+        // And so it is after a line break, if Enter was sent before the first one was shown.
+        feed(&mut x, &format!("\r\n<D>{first}"));
+        assert!(!goes_on(&x));
+        for shown in ["if a\r\n<P;k=s>$ <B>", again] {
+            feed(&mut x, shown);
+            assert!(goes_on(&x), "{shown:?}");
+        }
     }
 
     #[test]

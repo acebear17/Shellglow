@@ -907,6 +907,8 @@ async fn a_shell_s_marks_tell_its_prompt_from_a_further_line_of_a_command() {
             };
             let [one, more, right] =
                 [("A", "$ "), (further, "$ "), ("P;k=r", "web>")].map(|(m, t)| marked(m, t));
+            // Ghostty's script marks the second line of the first prompt like that too.
+            let one = if further == "P;k=s" { format!(r"{}one\n{more}", mark("A")) } else { one };
             format!("PS1=$'{one}'\nPS2=$'{more}'\nRPS1=$'{right}'\nRPS2=$'{right}'\n")
         };
         std::fs::write(w.root.join(".bash_profile"), prompts(r"\[", r"\]")).unwrap();
