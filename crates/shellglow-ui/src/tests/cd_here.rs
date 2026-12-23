@@ -462,33 +462,39 @@ fn the_find_bar_gives_the_keyboard_back_once_it_is_closed() {
     let (web, _end) = terminal(&w, "web");
     let which = beside(&w, server(), "/srv");
     choose(&w, which, &["data"]);
-    // Also when it was asked for while the bar was open.
-    for open in [false, true] {
+    w.ui.toggle_dock();
+    let find = "Find in this terminal";
+    // Also when it was asked for while the bar was open, and when a field beside the terminal has it by then.
+    for (open, field) in [(false, find), (true, find), (true, "Filter")] {
         w.ui.api().set_find_open(open);
         assert_eq!(has_keyboard(&w, &web), !open);
         w.ui.cd_send(w.ui.cd_to(which).unwrap(), How::Run);
         assert!(has_keyboard(&w, &web));
         w.ui.api().set_find_open(true);
         assert_eq!(has_keyboard(&w, &web), open);
-        let field = area(&w, "Find in this terminal");
-        let (x, y) = middle(field, field);
+        let (x, y) = middle(area(&w, field), area(&w, field));
         click_at(&w.ui, x, y);
         assert!(!has_keyboard(&w, &web));
         w.ui.find_close();
-        assert!(has_keyboard(&w, &web), "{open}");
+        assert!(has_keyboard(&w, &web), "{open} {field}");
     }
-    // And each time after that, also when nobody went back to the bar before it was closed.
+    // And each time after that, also when nobody went back to the bar before it was closed, and after the terminal was
+    // asked for while it was closed.
     w.ui.api().set_find_open(true);
     assert!(!has_keyboard(&w, &web));
     w.ui.cd_send(w.ui.cd_to(which).unwrap(), How::Run);
     assert!(has_keyboard(&w, &web));
-    for open in [false, true, false] {
+    for open in [false, true, false, true, false] {
         if open {
             w.ui.api().set_find_open(true);
         } else {
             w.ui.find_close();
         }
         assert_eq!(has_keyboard(&w, &web), !open);
+        if !open {
+            w.ui.cd_send(w.ui.cd_to(which).unwrap(), How::Run);
+            assert!(has_keyboard(&w, &web));
+        }
     }
 }
 
