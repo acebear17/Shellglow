@@ -118,14 +118,17 @@ folder, when the person asks for it:
    itself started. Where nothing can be told, as in the Flatpak or on servers without `/proc`, nothing runs by itself.
 5. **A folder's name is only ever text to the shell.** Each kind of shell gets it in its own quotes, or with every
    character but the plainest by its number: where shells read bytes and a letter is beyond ASCII, and where no quotes
-   hold it. A line editor with vi's keys may wait for commands of its own instead of text, and nothing shows which. The
-   shell is to stay where it is then. So for sh and its kin the quotes begin after the first `/`, which starts a search
-   there that takes the rest of the line. Every name has them, as a search for a plain one would bring back an older
-   command. In Ksh `cd` starts text there instead, and so do some drives' letters in Git Bash: the rest is then read as
-   a path, and ends in a `/`, as only a folder's can. The line goes in as a marked paste only in shells that ask for
-   that themselves: the others take the marks for keys, and a program that was cut off may have left them on. A name
-   that can't be written this way is refused. So are paths that name another computer (`//server/share`), as a shell
-   that went there would sign in to it, and the shells of Windows servers, which can't be told apart.
+   hold it. Where another shell may read the line, the name goes in as all of them read it alike: one may have been
+   started inside the first, or the person may paste the line somewhere else. A macro that is being recorded keeps it
+   like that too, as it may be played in another. A line editor with vi's keys may wait for commands of its own instead
+   of text, and nothing shows which. The shell is to stay where it is then. So where sh or one of its kin alone reads
+   the line, the quotes begin after the first `/`, which starts a search there that takes the rest of the line. Every
+   name has them, as a search for a plain one would bring back an older command. In Ksh `cd` starts text there instead,
+   and so do some drives' letters in Git Bash: the rest is then read as a path, and ends in a `/`, as only a folder's
+   can. The line goes in as a marked paste only in shells that ask for that themselves: the others take the marks for
+   keys, and a program that was cut off may have left them on. A name that can't be written this way is refused. So are
+   paths that name another computer (`//server/share`), as a shell that went there would sign in to it, and the shells
+   of Windows servers, which can't be told apart.
 
 | Option for Windows | Why not |
 |---|---|

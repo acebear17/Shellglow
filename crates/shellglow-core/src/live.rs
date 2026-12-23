@@ -727,7 +727,7 @@ impl Live {
         let refused = |why| Err(cd::Outcome::Refused(why));
         // The recorder, the screen, the hands: in this order, as everything else that holds two of them.
         let mut recorder = lock(&self.macro_recorder);
-        let typed = self.with(|t| {
+        let kept = self.with(|t| {
             let hands = lock(&self.hands);
             if self.read_only.load(Ordering::Relaxed) {
                 return refused(cd::Refused::ReadOnly);
@@ -750,19 +750,20 @@ impl Live {
                 typed: self.on_line.load(Ordering::Relaxed),
                 quiet: counts.then(|| self.quiet_for()),
                 marks_pastes: t.bracketed_paste(),
+                recorded: recorder.is_some(),
             };
-            let bytes = cd::to_type(to, how, &seen)?;
-            self.type_now(bytes.clone()).map_err(|e| match e {
+            let (typed, kept) = cd::to_type(to, how, &seen)?;
+            self.type_now(typed).map_err(|e| match e {
                 // It has yet to take what was sent before.
                 mpsc::error::TrySendError::Full(()) => cd::waits(to, probe.shell, cd::Wait::Busy),
                 mpsc::error::TrySendError::Closed(()) => cd::Outcome::Refused(cd::Refused::NotConnected),
             })?;
             // As with any key, the line it is typed on comes into view.
             t.scroll_to_bottom();
-            Ok(bytes)
+            Ok(kept)
         });
-        let bytes = match typed {
-            Ok(bytes) => bytes,
+        let kept = match kept {
+            Ok(kept) => kept,
             Err(outcome) => return outcome,
         };
         // The line was empty: what the macro has since the last Enter was cleared there, or never shown, as a password
@@ -770,7 +771,7 @@ impl Live {
         if let Some(r) = recorder.as_mut() {
             r.forget_since_enter();
             r.set_hidden(false);
-            r.push(&String::from_utf8_lossy(&bytes), self.now_ms());
+            r.push(&kept, self.now_ms());
         }
         cd::Outcome::Done
     }
@@ -1863,8 +1864,9 @@ mod tests {
             assert!(l.send(b"\x15hunter2".to_vec()) && l.send(vec![3]));
             l.feed(format!("^C\r\n{prompt}").as_bytes());
             assert_eq!(change(&l, cd::How::Run, Some(true)).await, cd::Outcome::Done);
+            // As any shell reads it.
             let recorded = lock(&l.macro_recorder).take().unwrap().finish();
-            assert_eq!(recorded.steps, [crate::model::MacroStep::Type { text: "cd /'x y/'\r".into() }]);
+            assert_eq!(recorded.steps, [crate::model::MacroStep::Type { text: "cd '/x y'\r".into() }]);
         }
         l.close();
         let _ = job.await;
@@ -1893,8 +1895,24 @@ mod tests {
         });
         assert_eq!(arrived(&mut end), "cd /'x y/'\rls");
         let recorded = lock(&l.macro_recorder).take().unwrap().finish();
-        let steps = ["cd /'x y/'\r", "ls"].map(|text| crate::model::MacroStep::Type { text: text.into() });
+        let steps = ["cd '/x y'\r", "ls"].map(|text| crate::model::MacroStep::Type { text: text.into() });
         assert_eq!(recorded.steps, steps);
+        l.close();
+        let _ = job.await;
+    }
+
+    #[tokio::test]
+    async fn what_the_person_changes_on_a_line_that_was_typed_for_them_is_recorded_too() {
+        let (l, _, mut end, job) = connected().await;
+        record_macro(&l);
+        l.feed(b"\x1b[?2004h$ ");
+        assert_eq!(change(&l, cd::How::Type, Some(true)).await, cd::Outcome::Done);
+        assert!(l.send(b"\x7f/'".to_vec()));
+        l.feed(b"cd '/x y/'");
+        assert!(l.send(b"\r".to_vec()));
+        assert_eq!(arrived(&mut end), "\x1b[200~cd '/x y'\x1b[201~\x7f/'\r");
+        let recorded = lock(&l.macro_recorder).take().unwrap().finish();
+        assert_eq!(recorded.steps, [crate::model::MacroStep::Type { text: "cd '/x y/'\r".into() }]);
         l.close();
         let _ = job.await;
     }

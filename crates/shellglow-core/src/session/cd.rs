@@ -75,7 +75,8 @@ pub enum Refused {
     Elsewhere,
     /// It is on a Windows server, whose shell may be Command Prompt or PowerShell: they need different lines.
     WindowsServer,
-    /// Its name has characters that this shell would read otherwise than as part of a name, or that can't be typed.
+    /// Its name has characters that this shell, or any other while a macro is recorded, would read otherwise than as
+    /// part of a name, or that can't be typed.
     Characters,
     /// An AI program holds the terminal.
     Held,
@@ -121,7 +122,7 @@ enum Reader {
     Shell,
     /// That shell, or something that was started in it.
     Unsure,
-    /// Whatever the person pastes it into: it is only offered to them.
+    /// Any shell the person takes it to later: it is offered to them, or a macro keeps it.
     Later,
 }
 
@@ -333,10 +334,11 @@ pub(crate) struct Probe {
 /// line `/proc` has of its shell, whether the terminal is set as a line editor needs it (`edits`, or `asks`), and the
 /// lines of the programs it listens to, except those that have ended (`Z`). Before each line `grep` puts the file it is
 /// from. Nothing where the programs of other accounts are hidden, as one of them could be. For `sh`, whichever shell
-/// the account has, and without the account's language, in which `grep` leaves out a name that isn't text.
+/// the account has, and without the account's language, in which `grep` leaves out a name that isn't text. A name can
+/// hold anything, a line break too, so `sh` itself takes only numbers from a line.
 pub(crate) const ASK_SERVER: &str = "exec sh -c 'exec 2>/dev/null; export LC_ALL=C; [ -r /proc/1/stat ] || exit; \
-    grep \") [A-Za-z] $PPID [^)]*$\" /proc/[0-9]*/stat | while read -r own; do \
-    set -- ${own##*\\) }; [ $5 = 0 ] && continue; printf \"%s\\n\" \"$own\"; \
+    n=\"[0-9][0-9]*\"; grep \") [A-Za-z] $PPID $n $n [1-9][0-9]* $n [-0-9 ]*$\" /proc/[0-9]*/stat | \
+    while read -r own; do set -- ${own##*\\) }; printf \"%s\\n\" \"$own\"; \
     t=$(stty -a </dev/pts/$(($5 % 256 + $5 / 1048576 * 256))); case $t in *-icanon*-echo\\ *) \
     case $t in *-icrnl*|*\\ inlcr*|*-isig*|*-iexten*) echo edits;; *) echo asks;; esac;; *icanon*) echo asks;; esac; \
     grep \") [A-Ya-z] [0-9]* $6 [^)]*$\" /proc/[0-9]*/stat; done'";
@@ -421,6 +423,8 @@ pub(crate) struct Seen<'a> {
     pub quiet: Option<Duration>,
     /// Pastes are asked to be marked, by the shell or by what ran in it before ([`Seen::shell_marks_pastes`]).
     pub marks_pastes: bool,
+    /// A macro is being recorded, which can be played in any shell.
+    pub recorded: bool,
 }
 
 impl Seen<'_> {
@@ -438,10 +442,17 @@ pub(crate) fn waits(to: &Destination, shell: Kind, why: Wait) -> Outcome {
     Outcome::Waits { why, line: line(shell, Reader::Later, to).ok() }
 }
 
-/// What to type now to take the shell to a folder, or what came of it instead.
-pub(crate) fn to_type(to: &Destination, how: How, seen: &Seen) -> Result<Vec<u8>, Outcome> {
-    let reader = if seen.probe.alone == Some(true) { Reader::Shell } else { Reader::Unsure };
-    let typed = line(seen.probe.shell, reader, to);
+/// What to type now to take the shell to a folder, and what a macro that is being recorded keeps of it, or what came
+/// of it instead.
+pub(crate) fn to_type(to: &Destination, how: How, seen: &Seen) -> Result<(Vec<u8>, String), Outcome> {
+    let alone = seen.probe.alone == Some(true);
+    let line = |reader| line(seen.probe.shell, if alone { reader } else { Reader::Unsure }, to);
+    let lines = match how {
+        _ if !seen.recorded => line(Reader::Shell).map(|typed| (typed, String::new())),
+        How::Run => line(Reader::Shell).and_then(|typed| Ok((typed, line(Reader::Later)?))),
+        // The person may change it before they send it, and those keys are kept too: so it is typed as it is kept.
+        How::Type => line(Reader::Later).map(|kept| (kept.clone(), kept)),
+    };
     let may = match how {
         How::Run => ready(seen),
         How::Type => may_type(seen),
@@ -449,17 +460,19 @@ pub(crate) fn to_type(to: &Destination, how: How, seen: &Seen) -> Result<Vec<u8>
     if let Err(why) = may {
         // What can be copied isn't always what can be typed, nor the other way round.
         let why = match why {
-            Wait::Unsure { looks } => Wait::Unsure { looks: looks && typed.is_ok() },
+            Wait::Unsure { looks } => Wait::Unsure { looks: looks && lines.is_ok() },
             why => why,
         };
         return Err(waits(to, seen.probe.shell, why));
     }
+    let (typed, mut kept) = lines.map_err(Outcome::Refused)?;
     // As a paste where the shell asks for that: no line editor then helps with its quotes or completes a word.
-    let mut bytes = paste::encode(&typed.map_err(Outcome::Refused)?, seen.shell_marks_pastes());
+    let mut typed = paste::encode(&typed, seen.shell_marks_pastes());
     if how == How::Run {
-        bytes.push(b'\r');
+        typed.push(b'\r');
+        kept.push('\r');
     }
-    Ok(bytes)
+    Ok((typed, kept))
 }
 
 /// Whether a line may be typed and run now: only at an empty prompt of a shell that alone reads what is typed.
@@ -986,18 +999,24 @@ mod tests {
             typed: false,
             quiet: Some(Duration::from_secs(1)),
             marks_pastes: false,
+            recorded: false,
         }
+    }
+
+    /// What is typed, where that is possible.
+    fn typed(to: &Destination, how: How, seen: &Seen) -> String {
+        String::from_utf8(to_type(to, how, seen).unwrap().0).unwrap()
     }
 
     #[test]
     fn a_line_is_typed_as_a_paste_where_the_shell_asks_for_that_and_runs_only_with_its_enter() {
         let (to, a) = (folder("/x y"), area("$ "));
         let s = seen(Kind::Bash, &a);
-        assert_eq!(to_type(&to, How::Run, &s).unwrap(), b"cd /'x y/'\r");
-        assert_eq!(to_type(&to, How::Type, &s).unwrap(), b"cd /'x y/'");
+        assert_eq!(typed(&to, How::Run, &s), "cd /'x y/'\r");
+        assert_eq!(typed(&to, How::Type, &s), "cd /'x y/'");
         let marks = Seen { marks_pastes: true, ..s };
-        assert_eq!(to_type(&to, How::Run, &marks).unwrap(), b"\x1b[200~cd /'x y/'\x1b[201~\r");
-        assert_eq!(to_type(&to, How::Type, &marks).unwrap(), b"\x1b[200~cd /'x y/'\x1b[201~");
+        assert_eq!(typed(&to, How::Run, &marks), "\x1b[200~cd /'x y/'\x1b[201~\r");
+        assert_eq!(typed(&to, How::Type, &marks), "\x1b[200~cd /'x y/'\x1b[201~");
         // Not in a shell that never does, whatever asked for it there.
         for (shell, prompt) in [
             (Kind::Posix, "$ "),
@@ -1007,15 +1026,52 @@ mod tests {
             (Kind::CommandPrompt, r"C:\>"),
         ] {
             let a = area(prompt);
-            let typed =
-                |marks_pastes| to_type(&to, How::Run, &Seen { marks_pastes, ..seen(shell, &a) }).unwrap();
-            assert_eq!(typed(true), typed(false), "{shell:?}");
+            let run = |marks_pastes| typed(&to, How::Run, &Seen { marks_pastes, ..seen(shell, &a) });
+            assert_eq!(run(true), run(false), "{shell:?}");
         }
         // As the shell itself would have it, only where no other can read it.
         let quote = folder("/x'y");
         let unsure = Seen { probe: Probe { alone: None, ..s.probe }, ..s };
-        assert_eq!(to_type(&quote, How::Type, &s).unwrap(), br"cd /'x'\''y/'");
-        assert_eq!(to_type(&quote, How::Type, &unsure).unwrap(), b"cd \"/x'y\"");
+        assert_eq!(typed(&quote, How::Type, &s), r"cd /'x'\''y/'");
+        assert_eq!(typed(&quote, How::Type, &unsure), "cd \"/x'y\"");
+    }
+
+    /// It can be played in another kind of shell than the one it was recorded in, and not all of those know marks.
+    #[test]
+    fn a_line_that_a_macro_keeps_is_for_any_shell() {
+        let a = area("$ ");
+        for (shell, windows) in UNIX.iter().map(|s| (*s, false)).chain(WINDOWS.iter().map(|s| (*s, true))) {
+            for name in ["my files", "it's", "é", "$(id)", "(id)", "a\\b", "x!"] {
+                let to = folder(&format!("{}/{name}", if windows { "C:" } else { "/srv" }));
+                let alone = Seen { recorded: true, ..seen(shell, &a) };
+                // What was started in the shell may read this one now.
+                let started = Seen { probe: Probe { alone: None, ..alone.probe }, ..alone };
+                for (seen, reader) in [(alone, Reader::Later), (started, Reader::Unsure)] {
+                    let both = line(shell, reader, &to).map(|l| (l.clone().into_bytes(), l));
+                    let typed = to_type(&to, How::Type, &seen);
+                    assert_eq!(typed, both.map_err(Outcome::Refused), "{shell:?} {name} {reader:?}");
+                }
+            }
+        }
+        // What runs at once is typed as its own shell reads it best.
+        let bash = Seen { recorded: true, marks_pastes: true, ..seen(Kind::Bash, &a) };
+        let (typed, kept) = to_type(&folder("/x y"), How::Run, &bash).unwrap();
+        assert_eq!((&*typed, &*kept), (&b"\x1b[200~cd /'x y/'\x1b[201~\r"[..], "cd '/x y'\r"));
+        // A name that others would read otherwise isn't typed at all.
+        let (wow, a) = (folder("C:/wow!"), area(r"PS C:\> "));
+        let pwsh = seen(Kind::PowerShell, &a);
+        for how in [How::Run, How::Type] {
+            assert!(to_type(&wow, how, &pwsh).is_ok());
+            let refused = Err(Outcome::Refused(Refused::Characters));
+            assert_eq!(to_type(&wow, how, &Seen { recorded: true, ..pwsh }), refused);
+        }
+        // Nor offered to be typed, where it isn't sure that it is a prompt.
+        let a = area("wow> ");
+        for (recorded, looks) in [(false, true), (true, false)] {
+            let waits = Outcome::Waits { why: Wait::Unsure { looks }, line: None };
+            let unsure = Seen { recorded, ..seen(Kind::PowerShell, &a) };
+            assert_eq!(to_type(&wow, How::Run, &unsure), Err(waits));
+        }
     }
 
     #[test]
@@ -1433,34 +1489,70 @@ mod tests {
         }
     }
 
-    /// What it is asked, against a made-up `/proc`.
+    /// A made-up `/proc`, for what a server is asked.
     #[cfg(target_os = "linux")]
-    #[test]
-    fn a_server_that_may_hide_programs_says_nothing() {
-        let proc = std::env::temp_dir().join(format!("sy-proc-{}", crate::model::new_id()));
-        let program = |id: u32, name: &[u8], parent: u32, front: u32| {
-            std::fs::create_dir_all(proc.join(id.to_string())).unwrap();
-            // A terminal that this computer doesn't have, so nothing says how it is set.
-            let rest = format!(") S {parent} {id} 50 1083392 {front} 4194560 0 0\n");
-            let stat = [format!("{id} (").as_bytes(), name, rest.as_bytes()].concat();
-            std::fs::write(proc.join(format!("{id}/stat")), stat).unwrap();
-        };
-        let asked = || {
-            let folder = proc.to_str().unwrap();
+    struct Proc(std::path::PathBuf);
+
+    #[cfg(target_os = "linux")]
+    impl Proc {
+        fn new() -> Self {
+            Self(std::env::temp_dir().join(format!("sy-proc-{}", crate::model::new_id())))
+        }
+        /// A program in a terminal that this computer doesn't have, so nothing says how it is set.
+        fn program(&self, id: u32, name: &[u8], parent: u32, front: u32) {
+            self.write(id, name, &format!("{parent} {id} 50 1083392 {front} 4194560 0 0"));
+        }
+        fn write(&self, id: u32, name: &[u8], rest: &str) {
+            std::fs::create_dir_all(self.0.join(id.to_string())).unwrap();
+            let stat = [format!("{id} (").as_bytes(), name, format!(") S {rest}\n").as_bytes()].concat();
+            std::fs::write(self.0.join(format!("{id}/stat")), stat).unwrap();
+        }
+        fn asked(&self) -> Output {
+            let folder = self.0.to_str().unwrap();
             let ask = ["-c", &ASK_SERVER.replace("/proc", folder)];
             let mut sh = std::process::Command::new("sh");
             let said = sh.args(ask).env("LC_ALL", "C.UTF-8").output().unwrap().stdout;
             let stdout = String::from_utf8_lossy(&said).replace(folder, "/proc").into_bytes();
-            Probe::of_server(&Output { stdout, ..Output::default() })
-        };
+            Output { stdout, ..Output::default() }
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    impl Drop for Proc {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_server_that_may_hide_programs_says_nothing() {
+        let proc = Proc::new();
         // Its shell was started by what asks, as on a connection.
-        program(50, b"bash", std::process::id(), 51);
+        proc.program(50, b"bash", std::process::id(), 51);
         // Its name was cut in the middle of a letter, as the system does.
-        program(51, b"menu-f\xc3\xbcr-g\xc3\xa4st\xc3", 50, 51);
-        assert_eq!(asked(), Probe::default());
+        proc.program(51, b"menu-f\xc3\xbcr-g\xc3\xa4st\xc3", 50, 51);
+        assert_eq!(Probe::of_server(&proc.asked()), Probe::default());
         // The first program is everybody's: one that is shown hides no other.
-        program(1, b"init", 0, 0);
-        assert_eq!(asked(), Probe { shell: Kind::Unknown, alone: Some(false), edits: None });
-        std::fs::remove_dir_all(proc).unwrap();
+        proc.program(1, b"init", 0, 0);
+        let is = Probe { shell: Kind::Unknown, alone: Some(false), edits: None };
+        assert_eq!(Probe::of_server(&proc.asked()), is);
+    }
+
+    /// A program's name can hold a line break, and what comes after it look like the line of a shell.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn what_a_program_calls_itself_is_no_shell_to_a_server() {
+        let (proc, me) = (Proc::new(), std::process::id());
+        proc.program(1, b"init", 0, 0);
+        proc.program(50, b"bash", me, 50);
+        // What asks belongs to the connection too, but to no terminal.
+        proc.write(55, b"sh", &format!("{me} 55 55 0 0 4194560 0 0"));
+        let said = proc.asked();
+        assert_eq!(Probe::of_server(&said), Probe { shell: Kind::Bash, alone: Some(true), edits: None });
+        for rest in ["", "*", "1 1 1", "1  1 1 1 ", "1 1 x 1 ", "1 1 1 x ", "1 1 1 1 *"] {
+            proc.program(60, format!("\n) S {me} {rest}\n").as_bytes(), 1, 60);
+            assert_eq!(proc.asked().stdout, said.stdout, "{rest:?}");
+        }
     }
 }

@@ -716,14 +716,24 @@ async fn prompt_after(s: &Live, before: &str) {
     until_so(s, "its prompt is back", async || back() && at_prompt()).await;
 }
 
-/// The shells of this computer, with those that are only listed for somebody who has one for their own.
-fn every_shell() -> Vec<shellglow_core::session::local::Program> {
+/// The shells of this computer, with those that are only listed for somebody who has one for their own. Wherever
+/// somebody keeps their start files and history, these have `home` for it.
+fn every_shell(home: &str) -> Vec<shellglow_core::session::local::Program> {
     use shellglow_core::session::local::{Program, program_found, shells};
     let mut all = shells(&program_found);
     for name in ["ksh", "mksh", "yash"] {
         if cfg!(unix) && all.iter().all(|p| p.label != name) && program_found(name) {
             all.push(Program { label: name.into(), path: name.into(), ..Program::default() });
         }
+    }
+    for p in &mut all {
+        for folder in ["HOME", "ZDOTDIR", "XDG_CONFIG_HOME", "XDG_DATA_HOME"] {
+            p.env.push((folder.into(), home.into()));
+        }
+        for (file, name) in [("INPUTRC", ".inputrc"), ("ENV", ".shrc")] {
+            p.env.push((file.into(), format!("{home}/{name}")));
+        }
+        p.env.push(("HISTFILE".into(), String::new()));
     }
     all
 }
@@ -820,13 +830,13 @@ async fn the_shells_of_this_computer_change_folder_for_the_person() {
     // Command Prompt shows the lines of a batch file after its prompt, as if it waited there.
     std::fs::write(w.root.join("ask.bat"), "set /p \"a=Name> \"\r\necho ok>%a%.txt\r\n").unwrap();
     let sh = format!("sh -c '{ASKS}'");
-    // Nobody's own startup files are read in this home, and Zsh has some, so it doesn't offer to write them. Those of
-    // Windows' own shells are elsewhere: this needs the prompt they come with, or one that is marked.
+    // Zsh has a start file, so it doesn't offer to write one. Those of Windows' own shells are somebody's: this needs
+    // the prompt they come with, or one that is marked.
     std::fs::write(w.root.join(".zshrc"), "").unwrap();
     let mut n = 0;
     for follow in [true, false] {
         w.core.settings.set("sftp.follow_terminal", shellglow_policy::Value::Bool(follow)).unwrap();
-        for mut p in every_shell() {
+        for mut p in every_shell(&root) {
             let mut asks = match p.label.as_str() {
                 "Command Prompt" => vec![(r"..\ask.bat", "ana\r")],
                 "PowerShell 7" | "PowerShell" => {
@@ -861,7 +871,6 @@ async fn the_shells_of_this_computer_change_folder_for_the_person() {
             #[cfg(not(unix))]
             std::fs::create_dir(&folder).unwrap();
             p.folder = Some(root.clone());
-            p.env.push(("HOME".into(), root.clone()));
             let marks_pastes = ["Bash", "Git Bash", "Zsh", "Fish"].contains(&p.label.as_str());
             let s = w.core.open_program(p, (160, 30)).unwrap();
             if !marks_pastes && follow {
@@ -884,7 +893,7 @@ async fn a_line_editor_that_waits_for_its_own_commands_makes_nothing_of_a_folder
     use shellglow_core::session::cd::{How, Outcome};
     let w = world().await;
     let root = w.root.to_string_lossy().replace('\\', "/");
-    for file in [".mkshrc", ".yashrc"] {
+    for file in [".shrc", ".yashrc"] {
         std::fs::write(w.root.join(file), "set -o vi\n").unwrap();
     }
     // It leaves pastes unmarked, as Zsh takes a marked one for text all the same.
@@ -894,7 +903,7 @@ async fn a_line_editor_that_waits_for_its_own_commands_makes_nothing_of_a_folder
     for marks in ["on", "off"] {
         let inputrc = format!("set editing-mode vi\nset enable-bracketed-paste {marks}\n");
         std::fs::write(w.root.join(".inputrc"), inputrc).unwrap();
-        for mut p in every_shell() {
+        for mut p in every_shell(&root) {
             let bash = matches!(&*p.label, "Bash" | "Git Bash");
             if !(bash || marks == "off" && matches!(&*p.label, "Zsh" | "ksh" | "mksh" | "yash")) {
                 continue;
@@ -902,7 +911,6 @@ async fn a_line_editor_that_waits_for_its_own_commands_makes_nothing_of_a_folder
             n += 1;
             let from = w.root.join(n.to_string());
             p.folder = Some(format!("{root}/{n}"));
-            p.env.extend([("HOME".into(), root.clone()), ("EDITOR".into(), "vi".into())]);
             std::fs::create_dir(&from).unwrap();
             let s = w.core.open_program(p, (160, 30)).unwrap();
             prompt_after(&s, "").await;
