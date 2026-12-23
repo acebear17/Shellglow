@@ -1538,8 +1538,12 @@ async fn macros_record_and_play_and_logs_keep_output() {
     until("echo", || s.with(|t| t.all_text()).contains("uptime")).await;
     s.send(b"\r".to_vec());
     s.send(b"hunter2\r".to_vec());
+    // It goes on in the next row, and is stopped before its Enter.
+    s.send(format!("echo {}", "x".repeat(100)).into_bytes());
+    until("echo of all rows", || s.with(|t| t.question_text()).ends_with(&"x".repeat(100))).await;
     let m = w.core.record_macro(&s.id, false).unwrap().unwrap();
     assert!(m.steps.iter().any(|x| matches!(x, MacroStep::Type { text } if text.contains("uptime"))));
+    assert!(m.steps.iter().any(|x| matches!(x, MacroStep::Type { text } if text.contains("echo x"))));
     assert!(!m.steps.iter().any(|x| matches!(x, MacroStep::Type { text } if text.contains("hunter2"))));
     let steps = vec![
         MacroStep::Type { text: "marco".into() },

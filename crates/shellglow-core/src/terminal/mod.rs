@@ -1340,7 +1340,8 @@ impl Terminal {
     pub fn cursor_text(&self) -> String {
         self.line_text(self.term.grid().cursor.point.line)
     }
-    /// The same with the rows before it that it wraps over: in a narrow window a question takes several.
+    /// The same with the rows before it that it wraps over: in a narrow window a question takes several, and so does
+    /// what is typed.
     pub fn question_text(&self) -> String {
         let end = self.term.grid().cursor.point.line;
         let oldest = self.oldest();

@@ -440,8 +440,8 @@ impl Live {
         }
         let mut recorder = lock(&self.macro_recorder);
         let (line, sent) = self.with(|t| {
-            let line = t.cursor_text();
-            (!secret_question(&t.question_text())).then(|| (line, self.send_person(bytes.to_vec())))
+            let line = t.question_text();
+            (!secret_question(&line)).then(|| (line, self.send_person(bytes.to_vec())))
         })?;
         let Some(sent) = sent else {
             drop(recorder);
@@ -797,7 +797,7 @@ impl Live {
         let hidden = recording && self.asks_secret();
         // A paste can hold its Enter, and more than one line.
         let enter = bytes.iter().any(|b| matches!(b, b'\r' | b'\n'));
-        let line = if recording && enter { self.with(|t| t.cursor_text()) } else { String::new() };
+        let line = if recording && enter { self.with(|t| t.question_text()) } else { String::new() };
         // Looked at once more in the step that sends: the terminal may have been handed over meanwhile. What
         // was kept back is not recorded either.
         let typed = if recording { bytes.clone() } else { Vec::new() };
@@ -1984,15 +1984,21 @@ mod tests {
     #[tokio::test]
     async fn what_the_person_changes_on_a_line_that_was_typed_for_them_is_recorded_too() {
         let (l, _, mut end, job) = connected().await;
-        record_macro(&l);
-        l.feed(b"\x1b[?2004h$ ");
-        assert_eq!(change(&l, cd::How::Type, Some(true)).await, cd::Outcome::Done);
-        assert!(l.send(b"\x7f/'".to_vec()));
-        l.feed(b"cd '/x y/'");
-        assert!(l.send(b"\r".to_vec()));
-        assert_eq!(arrived(&mut end), "\x1b[200~cd '/x y'\x1b[201~\x7f/'\r");
-        let recorded = lock(&l.macro_recorder).take().unwrap().finish();
-        assert_eq!(recorded.steps, [crate::model::MacroStep::Type { text: "cd '/x y/'\r".into() }]);
+        l.feed(b"\x1b[?2004h");
+        let enter: [fn(&Live) -> bool; 2] =
+            [|l| l.send(b"\r".to_vec()), |l| l.send_unless_secret(b"\r") == Some(true)];
+        // Also where the line goes on in the next row.
+        for (folder, enter) in ["~", &"/srv".repeat(18)].into_iter().flat_map(|f| enter.map(|e| (f, e))) {
+            record_macro(&l);
+            l.feed(format!("\r\n{folder}$ ").as_bytes());
+            assert_eq!(change(&l, cd::How::Type, Some(true)).await, cd::Outcome::Done);
+            assert!(l.send(b"\x7f/'".to_vec()));
+            l.feed(b"cd '/x y/'");
+            assert!(enter(&l));
+            assert_eq!(arrived(&mut end), "\x1b[200~cd '/x y'\x1b[201~\x7f/'\r");
+            let recorded = lock(&l.macro_recorder).take().unwrap().finish();
+            assert_eq!(recorded.steps, [crate::model::MacroStep::Type { text: "cd '/x y/'\r".into() }]);
+        }
         l.close();
         let _ = job.await;
     }
