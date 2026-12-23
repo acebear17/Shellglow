@@ -47,7 +47,10 @@ export struct DocData { view: int, busy: bool, note: string, place: string, side
 // kind: what the pane shows. Empty for a terminal; otherwise the kind its content registered
 // (docs/dev/workspace-content.md), whose own data is in the struct of its name: desk for "desktop", doc for
 // "document".
-export struct PaneRow { kind: string, desk: DeskData, doc: DocData, id: string, title: string, x: float, y: float, w: float, h: float, rows: [image], cell-h: int, state: int, state-text: string, active: bool, chosen: bool, offset: int, history: int, cut: bool, lines: int, read-only: bool, recording: bool, ground: color, can-retry: bool, cell-w: int, ghost: image, ghost-col: int, ghost-row: int, ghost-on: bool, remark: image, remark-row: int, remark-level: int, remark-on: bool, lift: bool, assist-text: string, ai: AiBarData }
+// laid: which laying out of the panes it is from.
+export struct PaneRow { laid: int, kind: string, desk: DeskData, doc: DocData, id: string, title: string, x: float, y: float, w: float, h: float, rows: [image], cell-h: int, state: int, state-text: string, active: bool, chosen: bool, offset: int, history: int, cut: bool, lines: int, read-only: bool, recording: bool, ground: color, can-retry: bool, cell-w: int, ghost: image, ghost-col: int, ghost-row: int, ghost-on: bool, remark: image, remark-row: int, remark-level: int, remark-on: bool, assist-text: string, ai: AiBarData }
+// The room a pane has for its rows of text.
+export struct Room { w: length, h: length }
 export struct DividerRow { path: string, columns: bool, x: float, y: float, w: float, h: float, at: float }
 export struct ServerRow { id: string, title: string, note: string, address: string, running: bool, enabled: bool, locked: bool, folder: bool, password: bool, dhcp: bool, writes: bool, list: bool, port: string, reach: string, reach-warn: bool, fingerprint: string }
 // state: 0 left, 1 connected, 2 answered, 3 not answered, 4 heard
@@ -322,6 +325,8 @@ export global Api {
     // tabs and panes
     in property <[TabRow]> tabs;
     in property <[PaneRow]> panes;
+    // Goes up when the panes are laid out anew.
+    in property <int> laid;
     in property <[DividerRow]> dividers;
     in property <[MeterRow]> meters;
     in property <bool> meters-shown;
@@ -408,7 +413,8 @@ export global Api {
     callback toggle-macro();
     in property <bool> macro-on;
     callback reconnect(string);
-    callback pane-resized(string, length, length);
+    // How big a pane is: the pane, the laying out it is from, its width and its height.
+    callback pane-resized(string, int, length, length);
     // A key typed into a terminal: its pane, its text, then Ctrl, Alt, Shift and Meta as the toolkit gives them.
     callback key(string, string, bool, bool, bool, bool) -> bool;
     // macOS only: the system's app menu, whose About, Settings and Quit (Command-Q) are Shellglow's own, so quitting

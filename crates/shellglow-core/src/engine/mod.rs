@@ -1364,6 +1364,7 @@ impl Core {
         l.read_only.store(o.read_only.unwrap_or(false), Ordering::Relaxed);
         l.count_in(&self.scrollback);
         lock(&self.sessions).push(l.clone());
+        self.assist_fit(&l);
         l
     }
 
@@ -1653,15 +1654,10 @@ impl Core {
 
     /// Start a program of this computer in this tab. A shell is asked to say its folder when what shows its files
     /// is to follow it (ADR 0065); `follow` is what its host says about that.
-    fn start_here(
-        &self,
-        live: &Live,
-        p: &Program,
-        follow: Option<bool>,
-        (cols, rows): (u16, u16),
-    ) -> Result<Link> {
+    fn start_here(&self, live: &Live, p: &Program, follow: Option<bool>) -> Result<Link> {
         let code = ai::random_hex(16).filter(|_| self.decided(follow, "sftp.follow_terminal"));
         let asked = code.as_ref().and_then(|code| folder::asked(p, code));
+        let (cols, rows) = live.size_to_ask();
         let (link, process) = local::start(asked.as_ref().unwrap_or(p), cols, rows)?;
         if let Some(place) = lock(&live.place).as_mut() {
             place.runs(p, process, code.filter(|_| asked.is_some()));
@@ -1670,16 +1666,18 @@ impl Core {
     }
 
     async fn connect(&self, live: &Live, source: &Source, again: bool) -> Result<Link> {
-        let size = live.with(|t| t.size());
-        let (cols, rows) = (size.cols as u16, size.rows as u16);
         let h = match source {
-            Source::Program(p) => return self.start_here(live, p, None, (cols, rows)),
+            Source::Program(p) => return self.start_here(live, p, None),
             Source::Host(id) => self.host(id).ok_or_else(|| Error::NotFound("that host".into()))?,
         };
         let o = hosts::effective(&h, &self.groups());
         let term = o.term.clone().unwrap_or_else(|| "xterm-256color".into());
         let port = o.port.unwrap_or(h.protocol.default_port());
         let user = o.username.clone().unwrap_or_default();
+        let open = |p: &Program| {
+            let (cols, rows) = live.size_to_ask();
+            local::open(p, cols, rows)
+        };
         match h.protocol {
             Protocol::Ssh => {
                 let mut t = self.target(&h, 0).await?;
@@ -1709,12 +1707,10 @@ impl Core {
                 }
                 let req = ShellRequest {
                     term,
-                    cols,
-                    rows,
                     env: o.env.clone().unwrap_or_default().into_iter().collect(),
                     command: o.command.clone().filter(|c| !c.trim().is_empty()),
                 };
-                let link = c.shell(&req).await?;
+                let link = c.shell(&req, || live.size_to_ask()).await?;
                 *lock(&live.ssh) = Some(c);
                 Ok(link)
             }
@@ -1722,18 +1718,17 @@ impl Core {
                 let work = async {
                     let stream = self.reach(&h, &o, port).await?;
                     if h.protocol == Protocol::Telnet {
+                        let (cols, rows) = live.size_to_ask();
                         return Ok(plain::telnet(stream, &term, cols, rows));
                     }
-                    plain::rlogin(stream, &user, &user, &term, cols, rows).await
+                    plain::rlogin(stream, &user, &user, &term, || live.size_to_ask()).await
                 };
                 self.in_time(work, &live.id, &h.address, CONNECT_TIMEOUT).await
             }
             Protocol::Serial => serial::open(&h.serial.clone().unwrap_or_default()),
-            Protocol::Mosh => local::open(&local::mosh(&user, &h.address, port)?, cols, rows),
-            Protocol::Wsl => local::open(&local::wsl(&h.address, &user), cols, rows),
-            Protocol::Shell => {
-                self.start_here(live, &self.local_program(&h, &o), o.follow_folder, (cols, rows))
-            }
+            Protocol::Mosh => open(&local::mosh(&user, &h.address, port)?),
+            Protocol::Wsl => open(&local::wsl(&h.address, &user)),
+            Protocol::Shell => self.start_here(live, &self.local_program(&h, &o), o.follow_folder),
             p => Err(Error::Unsupported(format!("{} doesn't open in a terminal", p.id()))),
         }
     }

@@ -200,7 +200,7 @@ As transferências aparecem no fundo do painel. Quando não há ficheiros para m
 
 ## Ligar de novo {#terminal-reconnect}
 
-Quando uma ligação não está simplesmente a funcionar, uma nota no fundo do painel diz o que se passa, como **A ligar…** ou porque terminou a sessão.
+Quando uma ligação não está simplesmente a funcionar, uma nota no fundo do painel diz o que se passa, como **A ligar…** ou porque terminou a sessão. Quando volta a ligar, a nova sessão começa numa linha própria, por baixo do que o terminal mostra. Com uma porta série, o texto continua onde parou.
 
 #### Quando a ligação cai
 

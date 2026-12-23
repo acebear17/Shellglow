@@ -667,8 +667,6 @@ pub struct Ran {
 #[derive(Clone, Debug)]
 pub struct ShellRequest {
     pub term: String,
-    pub cols: u16,
-    pub rows: u16,
     pub env: Vec<(String, String)>,
     pub command: Option<String>,
 }
@@ -1171,12 +1169,13 @@ impl Ssh {
         pending.0.take().ok_or(Error::Cancelled)
     }
 
-    /// Open a terminal (a login shell, or one command).
-    pub async fn shell(&self, req: &ShellRequest) -> Result<Link> {
+    /// Open a terminal (a login shell, or one command). `size`, its columns and rows, is read as the server is
+    /// asked for it: opening the channel and finding an X server come first, and take their time.
+    pub async fn shell(&self, req: &ShellRequest, size: impl Fn() -> (u16, u16) + Send) -> Result<Link> {
         let ch = self.session_channel().await?;
         let (mut r, w): (ChannelReadHalf, ChannelWriteHalf<client::Msg>) = ch.split();
         let guard = CloseOnDrop(Some(w), self.clone());
-        let x11_asked = self.set_up(guard.writer()?, req).await?;
+        let x11_asked = self.set_up(guard.writer()?, req, size).await?;
         let Some(w) = guard.keep() else { return Err(Error::Cancelled) };
         let (l, mut end) = link();
         let keep = self.clone();
@@ -1240,7 +1239,12 @@ impl Ssh {
 
     /// Everything a terminal needs before it starts. True when the server was asked to forward X11, and is to
     /// answer on the channel.
-    async fn set_up(&self, ch: &ChannelWriteHalf<client::Msg>, req: &ShellRequest) -> Result<bool> {
+    async fn set_up(
+        &self,
+        ch: &ChannelWriteHalf<client::Msg>,
+        req: &ShellRequest,
+        size: impl Fn() -> (u16, u16) + Send,
+    ) -> Result<bool> {
         let mut x11_asked = false;
         for (k, v) in &req.env {
             let _ = ch.set_env(false, k.as_str(), v.as_str()).await;
@@ -1282,7 +1286,8 @@ impl Ssh {
                 );
             }
         }
-        ch.request_pty(false, &req.term, u32::from(req.cols), u32::from(req.rows), 0, 0, &[]).await?;
+        let (cols, rows) = size();
+        ch.request_pty(false, &req.term, u32::from(cols), u32::from(rows), 0, 0, &[]).await?;
         match &req.command {
             Some(c) => ch.exec(false, c.as_bytes()).await?,
             None => ch.request_shell(false).await?,
@@ -2750,8 +2755,8 @@ mod tests {
             x11: local.clone(),
         };
         let ssh = connect(&target, &env).await.unwrap();
-        let shell = ShellRequest { term: "xterm".into(), cols: 80, rows: 24, env: Vec::new(), command: None };
-        let _link = ssh.shell(&shell).await.unwrap();
+        let shell = ShellRequest { term: "xterm".into(), env: Vec::new(), command: None };
+        let _link = ssh.shell(&shell, || (80, 24)).await.unwrap();
         let wait = Duration::from_millis(700);
         let program = tokio::time::timeout(wait, programs.recv()).await.ok().flatten();
         // Windows takes a while to say no to a port nobody listens on.

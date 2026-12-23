@@ -6,15 +6,16 @@
 use shellglow_core::Error;
 use shellglow_core::access::{Grant, Mode, Scope, SystemClock, Tool};
 use shellglow_core::engine::{Core, Event, NotRun, Parts};
-use shellglow_core::fs::EntryKind;
-use shellglow_core::live::{Live, State};
+use shellglow_core::fs::{BoxFuture, EntryKind};
+use shellglow_core::live::{Live, RESIZE_SETTLE, State};
 use shellglow_core::model::{
     Forward, ForwardKind, Group, Host, KnownHost, Macro, MacroStep, Options, Protocol, Snippet,
 };
 use shellglow_core::secret::Secret;
 use shellglow_core::secrets::MemoryKeychain;
 use shellglow_core::servers::{self, EchoShell, ServerConfig, ServerGuard, ServerHandle, ServerKind};
-use shellglow_core::session::{Answer, Question, net::Tcp};
+use shellglow_core::session::net::{AnyStream, Dialer, Tcp};
+use shellglow_core::session::{Answer, Question};
 use shellglow_core::store::Store;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -64,6 +65,15 @@ async fn world() -> World {
 }
 
 async fn world_with_clock(clock: Arc<dyn shellglow_core::access::Clock>) -> World {
+    world_over(clock, Arc::new(EchoShell), Arc::new(Tcp::default())).await
+}
+
+/// A world whose server opens this shell and is reached over this network.
+async fn world_over(
+    clock: Arc<dyn shellglow_core::access::Clock>,
+    shell: Arc<dyn servers::Shell>,
+    dialer: Arc<dyn Dialer>,
+) -> World {
     let root = std::env::temp_dir().join(format!("sy-engine-{}", shellglow_core::model::new_id()));
     std::fs::create_dir_all(root.join("srv")).unwrap();
     std::fs::write(root.join("srv/hello.txt"), "hello there").unwrap();
@@ -71,7 +81,7 @@ async fn world_with_clock(clock: Arc<dyn shellglow_core::access::Clock>) -> Worl
     cfg.user = Some("ana".into());
     cfg.password = Some(Secret::new(PASSWORD));
     cfg.read_only = false;
-    cfg.shell = Some(Arc::new(EchoShell));
+    cfg.shell = Some(shell);
     let server = servers::start(cfg, ServerGuard::loopback_only()).await.unwrap();
     let events: Arc<Mutex<Vec<Event>>> = Arc::default();
     let e2 = events.clone();
@@ -81,7 +91,7 @@ async fn world_with_clock(clock: Arc<dyn shellglow_core::access::Clock>) -> Worl
         keychain: Arc::new(MemoryKeychain::new()),
         vault: shellglow_core::secrets::VaultPlace::pretend(root.join("vault")),
         runner: Arc::new(shellglow_core::secrets::NoRunner),
-        dialer: Arc::new(Tcp::default()),
+        dialer,
         clock,
         profile: root.join("profile"),
         claims: None,
@@ -179,6 +189,261 @@ async fn a_session_connects_echoes_and_remembers_the_server() {
     until("ended", || matches!(s.state(), State::Ended(_))).await;
     w.core.shut_down().await;
     w.server.stop().await;
+}
+
+/// An echo shell that keeps the size it was opened with, then every one it is told.
+#[derive(Clone, Default)]
+struct Sizes(Arc<Mutex<Vec<(u16, u16)>>>);
+
+impl Sizes {
+    fn told(&self) -> Vec<(u16, u16)> {
+        self.0.lock().unwrap().clone()
+    }
+}
+
+impl servers::Shell for Sizes {
+    fn open(&self, request: servers::ShellRequest) -> shellglow_core::Result<servers::ShellIo> {
+        self.0.lock().unwrap().extend(request.terminal);
+        let told = self.0.clone();
+        let echo = EchoShell.open(request)?;
+        let resize = Box::new(move |cols, rows| told.lock().unwrap().push((cols, rows)));
+        Ok(servers::ShellIo { resize, ..echo })
+    }
+}
+
+/// The real network, each connection only once it is let through.
+struct Gate {
+    asked: tokio::sync::Semaphore,
+    open: tokio::sync::Semaphore,
+}
+
+impl Gate {
+    fn new() -> Arc<Self> {
+        Arc::new(Self { asked: tokio::sync::Semaphore::new(0), open: tokio::sync::Semaphore::new(0) })
+    }
+    /// Until a connection is asked for: connecting has begun, and goes no further by itself.
+    async fn asked(&self) {
+        let asked = tokio::time::timeout(Duration::from_secs(10), self.asked.acquire()).await;
+        asked.expect("nothing was connected to").unwrap().forget();
+    }
+    fn let_through(&self) {
+        self.open.add_permits(1);
+    }
+    /// What has to wait for that.
+    async fn pass(&self) {
+        self.asked.add_permits(1);
+        self.open.acquire().await.unwrap().forget();
+    }
+}
+
+impl Dialer for Gate {
+    fn dial<'a>(&'a self, host: &'a str, port: u16) -> BoxFuture<'a, shellglow_core::Result<AnyStream>> {
+        Box::pin(async move {
+            self.pass().await;
+            Tcp::default().dial(host, port).await
+        })
+    }
+}
+
+/// The window lays a terminal out while its server is still being signed in to. A shell that reads the width only
+/// before each line would keep the old one for the whole of its first line.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_server_is_asked_for_the_size_the_terminal_has_once_signed_in() {
+    let shell = Sizes::default();
+    let clock = Arc::new(SystemClock::new());
+    let w = world_over(clock, Arc::new(shell.clone()), Arc::new(Tcp::default())).await;
+    let mut h = w.core.host(&w.host).unwrap();
+    h.options.password = None;
+    w.core.save_host(h).unwrap();
+    let s = w.core.open_host(&w.host, (100, 30)).unwrap();
+    until("the question about the server", || !w.core.questions().is_empty()).await;
+    s.resize(103, 31);
+    w.core.answer(w.core.questions().remove(0).id, Answer::Trust);
+    let q = sign_in_question(&w.core).await;
+    s.resize(105, 32);
+    w.core.answer(q.id, Answer::Text(vec![Secret::new("ana"), Secret::new(PASSWORD)]));
+    until("the shell", || !shell.told().is_empty()).await;
+    assert_eq!(shell.told()[0], (105, 32), "the size the shell was opened with");
+    // It isn't told that one again, only the next.
+    tokio::time::sleep(RESIZE_SETTLE * 4).await;
+    s.resize(90, 20);
+    until("the next size", || shell.told().len() > 1).await;
+    assert_eq!(shell.told(), [(105, 32), (90, 20)]);
+}
+
+/// The row kept free for Assist's remarks (ADR 0032 §5) is left out of the size asked for, not taken away after.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_server_is_asked_for_a_terminal_without_the_row_kept_free_for_remarks() {
+    use shellglow_core::assist::provider::{CLAUDE_CODE, Fake, Providers};
+    use shellglow_policy::Value;
+    let shell = Sizes::default();
+    let clock = Arc::new(SystemClock::new());
+    let w = world_over(clock, Arc::new(shell.clone()), Arc::new(Tcp::default())).await;
+    trusting(&w.core);
+    w.core.set_assist_providers(Providers::default().with(Fake::new(CLAUDE_CODE)));
+    w.core.change_setting("ai_assist.provider", Value::Str(CLAUDE_CODE.into())).unwrap();
+    w.core.set_assist_host(&w.host, true).unwrap();
+    w.core.assist_turn_on(true).unwrap();
+    let s = w.core.open_host(&w.host, (105, 32)).unwrap();
+    until("the shell", || !shell.told().is_empty()).await;
+    tokio::time::sleep(RESIZE_SETTLE * 4).await;
+    assert_eq!(shell.told(), [(105, 31)]);
+    w.core.set_assist_host(&w.host, false).unwrap();
+    until("the next size", || shell.told().len() > 1).await;
+    assert_eq!((shell.told(), s.state()), (vec![(105, 31), (105, 32)], State::Ready));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn connecting_again_asks_for_the_size_the_terminal_has_by_then() {
+    let (shell, gate) = (Sizes::default(), Gate::new());
+    let w = world_over(Arc::new(SystemClock::new()), Arc::new(shell.clone()), gate.clone()).await;
+    trusting(&w.core);
+    let s = w.core.open_host(&w.host, (105, 32)).unwrap();
+    gate.asked().await;
+    gate.let_through();
+    until("ready", || s.state() == State::Ready).await;
+    until("the shell", || !shell.told().is_empty()).await;
+    assert!(s.send(vec![4]));
+    until("the end of the shell", || matches!(s.state(), State::Ended(_))).await;
+    w.core.reconnect(&s.id).unwrap();
+    gate.asked().await;
+    s.resize(90, 20);
+    gate.let_through();
+    until("the second shell", || shell.told().len() > 1).await;
+    tokio::time::sleep(RESIZE_SETTLE * 4).await;
+    assert_eq!(shell.told(), [(105, 32), (90, 20)]);
+}
+
+/// An SSH server that opens a channel only once it is let through, and keeps the size it is asked for a terminal of,
+/// then every one it is told.
+struct SlowChannel {
+    gate: Arc<Gate>,
+    told: Arc<Mutex<Vec<(u32, u32)>>>,
+}
+
+impl russh::server::Handler for SlowChannel {
+    type Error = russh::Error;
+    async fn auth_password(&mut self, _: &str, _: &str) -> Result<russh::server::Auth, Self::Error> {
+        Ok(russh::server::Auth::Accept)
+    }
+    async fn channel_open_session(
+        &mut self,
+        _: russh::Channel<russh::server::Msg>,
+        reply: russh::server::ChannelOpenHandle,
+        _: &mut russh::server::Session,
+    ) -> Result<(), Self::Error> {
+        self.gate.pass().await;
+        reply.accept().await;
+        Ok(())
+    }
+    async fn pty_request(
+        &mut self,
+        _: russh::ChannelId,
+        _: &str,
+        cols: u32,
+        rows: u32,
+        _: u32,
+        _: u32,
+        _: &[(russh::Pty, u32)],
+        _: &mut russh::server::Session,
+    ) -> Result<(), Self::Error> {
+        self.told.lock().unwrap().push((cols, rows));
+        Ok(())
+    }
+    async fn window_change_request(
+        &mut self,
+        _: russh::ChannelId,
+        cols: u32,
+        rows: u32,
+        _: u32,
+        _: u32,
+        _: &mut russh::server::Session,
+    ) -> Result<(), Self::Error> {
+        self.told.lock().unwrap().push((cols, rows));
+        Ok(())
+    }
+}
+
+/// Opening the channel takes a round trip of its own once signed in, and an X server is looked for after that.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_size_that_changes_while_the_channel_opens_is_the_one_asked_for() {
+    use russh::keys::ssh_key::private::Ed25519Keypair;
+    let config = Arc::new(russh::server::Config {
+        keys: vec![russh::keys::PrivateKey::from(Ed25519Keypair::from_seed(&[7; 32]))],
+        ..Default::default()
+    });
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let (gate, told) = (Gate::new(), Arc::<Mutex<Vec<(u32, u32)>>>::default());
+    let handler = SlowChannel { gate: gate.clone(), told: told.clone() };
+    tokio::spawn(async move {
+        let (stream, _) = listener.accept().await.unwrap();
+        let _ = russh::server::run_stream(config, stream, handler).await.unwrap().await;
+    });
+    let w = world().await;
+    trusting(&w.core);
+    let mut h = w.core.host(&w.host).unwrap();
+    h.options.port = Some(port);
+    // Its system is known, so nothing else is asked of the server.
+    h.os = "linux".into();
+    w.core.save_host(h).unwrap();
+    let s = w.core.open_host(&w.host, (100, 30)).unwrap();
+    gate.asked().await;
+    s.resize(105, 32);
+    gate.let_through();
+    until("the size", || !told.lock().unwrap().is_empty()).await;
+    tokio::time::sleep(RESIZE_SETTLE * 4).await;
+    assert_eq!(*told.lock().unwrap(), [(105, 32)]);
+}
+
+/// A terminal over one of the old protocols, to a server that is only a socket here.
+fn open_plain(w: &World, protocol: Protocol, server: &tokio::net::TcpListener) -> Arc<Live> {
+    let options = Options {
+        port: Some(server.local_addr().unwrap().port()),
+        username: Some("ana".into()),
+        ..Options::default()
+    };
+    let host = Host { address: "127.0.0.1".into(), protocol, options, ..Host::default() };
+    w.core.open_host(&w.core.save_host(host).unwrap(), (100, 30)).unwrap()
+}
+
+/// Exactly this is heard next: a size isn't said twice.
+async fn hears(stream: &mut tokio::net::TcpStream, expected: &[u8]) {
+    let mut said = vec![0; expected.len()];
+    stream.read_exact(&mut said).await.unwrap();
+    assert_eq!(said, expected);
+    let more = tokio::time::timeout(RESIZE_SETTLE * 4, stream.read_u8()).await;
+    assert!(more.is_err(), "{more:?}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn telnet_says_the_size_the_terminal_has_once_connected() {
+    let gate = Gate::new();
+    let w = world_over(Arc::new(SystemClock::new()), Arc::new(EchoShell), gate.clone()).await;
+    let server = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let s = open_plain(&w, Protocol::Telnet, &server);
+    gate.asked().await;
+    s.resize(105, 32);
+    gate.let_through();
+    let (mut stream, _) = server.accept().await.unwrap();
+    // Asked for the window's size: yes, and it is this many columns and rows.
+    stream.write_all(&[255, 253, 31]).await.unwrap();
+    hears(&mut stream, &[255, 251, 31, 255, 250, 31, 0, 105, 0, 32, 255, 240]).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn rlogin_says_the_size_the_terminal_has_once_the_server_agrees() {
+    let w = world().await;
+    let server = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let s = open_plain(&w, Protocol::Rlogin, &server);
+    let (mut stream, _) = server.accept().await.unwrap();
+    let mut hello = [0; 30];
+    stream.read_exact(&mut hello).await.unwrap();
+    assert_eq!(&hello, b"\0ana\0ana\0xterm-256color/38400\0");
+    s.resize(105, 32);
+    stream.write_all(&[0]).await.unwrap();
+    // Rows, then columns.
+    hears(&mut stream, &[255, 255, b's', b's', 0, 32, 0, 105, 0, 0, 0, 0]).await;
 }
 
 #[tokio::test(flavor = "multi_thread")]

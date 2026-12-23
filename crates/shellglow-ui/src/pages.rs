@@ -1911,7 +1911,7 @@ impl Ui {
         let Some(p) = self.pass_install_program() else {
             return self.toast(&self.say("pass-install-no-shell", "", ""), 2);
         };
-        let s = match self.core.open_program(p, (100, 30)) {
+        let s = match self.core.open_program(p, self.new_size()) {
             Ok(s) => s,
             Err(e) => return self.toast_error(&e),
         };

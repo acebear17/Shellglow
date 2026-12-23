@@ -523,15 +523,6 @@ impl Ui {
         });
     }
 
-    /// Draw Assist over a pane, if what it shows changed; the pane's row is brought up to date after.
-    pub(crate) fn assist_draw(&self, id: &str) {
-        let view = self.core.assist_view(id);
-        let mut st = self.state.borrow_mut();
-        if let Some(v) = st.views.get_mut(id) {
-            v.assist.update(view, &mut v.renderer);
-        }
-    }
-
     /// A click at a view row: on a remark, it closes it.
     pub(crate) fn assist_clicked(&self, id: &str, row: usize) -> bool {
         let on_remark = self
