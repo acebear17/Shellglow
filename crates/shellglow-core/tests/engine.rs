@@ -904,6 +904,10 @@ async fn a_shell_s_marks_tell_its_prompt_from_a_further_line_of_a_command() {
     use shellglow_core::session::cd::{How, Outcome};
     let w = world().await;
     let root = w.root.to_string_lossy().replace('\\', "/");
+    std::fs::create_dir(w.root.join("powershell")).unwrap();
+    let profile =
+        "function prompt { \"`e]133;A`a$ `e]133;B`a\" }\nSet-PSReadLineOption -ContinuationPrompt '$ '\n";
+    std::fs::write(w.root.join("powershell/profile.ps1"), profile).unwrap();
     let mut n = 0;
     // The third leaves it unmarked. The last marks where a prompt starts, but not where it ends.
     for (further, end) in [("A;k=s", "B"), ("P;k=s", "B"), ("", "B"), ("A;k=s", "")] {
@@ -925,8 +929,11 @@ async fn a_shell_s_marks_tell_its_prompt_from_a_further_line_of_a_command() {
         std::fs::write(w.root.join(".bash_profile"), prompts(r"\[", r"\]")).unwrap();
         std::fs::write(w.root.join(".zshrc"), prompts("%{", "%}")).unwrap();
         for mut p in every_shell(&root) {
-            if !matches!(&*p.label, "Bash" | "Git Bash" | "Zsh" | "Command Prompt") {
-                continue;
+            match &*p.label {
+                "Bash" | "Git Bash" | "Zsh" | "Command Prompt" => {}
+                // On Windows its start file has a place of its own.
+                "PowerShell" if cfg!(unix) && further.is_empty() => {}
+                _ => continue,
             }
             // Command Prompt's own.
             p.env.push(("PROMPT".into(), r"$E]133;A$E\$P$G$E]133;B$E\".into()));

@@ -226,8 +226,7 @@ struct Osc {
     /// A right prompt started since, and didn't end.
     right: bool,
     /// Whether the cursor went on by a line break since typing could start (133;B). Not if it was put in the top left
-    /// corner first: so Windows' console starts when it shows the whole screen again, line by line. That holds until
-    /// Enter is sent.
+    /// corner first: so Windows' console starts when it shows the whole screen again, line by line.
     line_broke: Option<bool>,
 }
 
@@ -734,8 +733,7 @@ impl Terminal {
             self.further = match m {
                 // The first prompt's own further lines are marked like that too, and its end may not be marked.
                 b's' => self.further || self.entered || self.mark != ShellMark::Prompt,
-                b'p' => self.further || self.entered,
-                b'B' => self.further,
+                b'p' | b'B' => self.further,
                 _ => false,
             };
             self.mark = match m {
@@ -922,11 +920,10 @@ impl Terminal {
     pub fn in_command(&self) -> bool {
         self.in_command
     }
-    /// Enter was sent since anything was shown: a line break is the command's again, not one of a screen shown again,
-    /// and so is a prompt that is marked as one for a further line.
+    /// Enter was sent since anything was shown: until the shell marks where another prompt starts, what looks like one
+    /// is for a further line of the command.
     pub(crate) fn after_enter(&mut self) {
         self.entered = true;
-        self.osc.line_broke = self.osc.line_broke.filter(|broke| *broke);
     }
 
     /// The text of the cursor's line, wrapped rows joined, from its start up to the cursor (blanks kept), and how much
@@ -1017,7 +1014,7 @@ impl Terminal {
             after_blank,
             after_at_edge,
             below_blank,
-            goes_on: self.further || (marked && self.osc.line_broke == Some(true)),
+            goes_on: self.further || (marked && (self.entered || self.osc.line_broke == Some(true))),
         })
     }
 
@@ -1752,6 +1749,13 @@ mod tests {
             x.after_enter();
             assert!(goes_on(&x), "{more:?}");
         }
+        // PowerShell on Linux and macOS puts the cursor on the next row without one: there the Enter tells.
+        let mut x = t(&marks("<A>$ <B>if a"));
+        x.after_enter();
+        feed(&mut x, "\x1b[2;1H$ ");
+        assert!(goes_on(&x));
+        feed(&mut x, "\r\n<A>$ <B>");
+        assert!(!goes_on(&x));
         // Both marks come before a prompt that takes two lines.
         assert!(!goes_on(&t(&marks("<A><B>one\r\n$ "))));
     }
