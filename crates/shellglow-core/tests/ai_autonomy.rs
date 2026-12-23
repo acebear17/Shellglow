@@ -158,15 +158,18 @@ async fn world_with(policy: Policy, before: impl FnOnce(&Store)) -> World {
     let core = core_over(&root, policy, &events);
     core.create_vault(&Secret::new(VAULT)).unwrap();
     let password = core.keep_secret("ana", Secret::new(PASSWORD)).await.unwrap();
+    // Its system is known and it isn't monitored: the app itself runs nothing there that would be counted.
     let host = core
         .save_host(Host {
             label: "test".into(),
             address: "127.0.0.1".into(),
+            os: "debian".into(),
             options: Options {
                 port: Some(server.addr().port()),
                 username: Some("ana".into()),
                 password: Some(password),
                 agent_auth: Some(false),
+                monitoring: Some(false),
                 ..Options::default()
             },
             ..Host::default()
