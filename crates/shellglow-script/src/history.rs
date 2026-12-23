@@ -75,13 +75,14 @@ impl History {
         Self { path: None, kept: Mutex::new(Kept::new(Vec::new(), true)) }
     }
 
-    /// Damaged lines are set aside and the others kept. A file that is there but can't be read is an error, since
-    /// starting empty would replace it.
+    /// Damaged lines are set aside, but for one a crash cut short, and the others kept. A file that is there but
+    /// can't be read is an error, since starting empty would replace it.
     pub fn open(path: PathBuf) -> Result<Self> {
         let (entries, intact) = read_lines(&path)?;
         let mut kept = Kept::new(entries, intact);
         // The file may hold more than the list does. How old they may be is up to `prune`.
-        kept.trim(Some(i64::MIN));
+        let extra = kept.entries.len().saturating_sub(MAX_KEPT);
+        kept.entries.drain(..extra);
         Ok(Self { path: Some(path), kept: Mutex::new(kept) })
     }
 
@@ -212,8 +213,8 @@ fn append(path: &Path, line: &[u8]) -> std::io::Result<()> {
     file.sync_data()
 }
 
-/// The executions in a file, and whether that was all it held. Nothing there is an empty one. Lines that can't be
-/// read are set aside.
+/// The executions in a file, and whether that was all it held. Nothing there is an empty one. What can't be read
+/// is set aside, but for a last line that was only begun.
 fn read_lines(path: &Path) -> Result<(Vec<HistoryEntry>, bool)> {
     let bytes = match std::fs::read(path) {
         Ok(b) => b,
@@ -232,9 +233,8 @@ fn read_lines(path: &Path) -> Result<(Vec<HistoryEntry>, bool)> {
     }
     match serde_json::from_slice(rest) {
         Ok(e) => entries.push(e),
-        // Without a line that can be read there is no telling how much was lost.
-        Err(_) if entries.is_empty() => unreadable.extend(rest),
-        Err(_) => {}
+        Err(_) if rest.starts_with(b"{") => {}
+        Err(_) => unreadable.extend(rest),
     }
     if !unreadable.is_empty() {
         write_atomic(&path.with_extension("jsonl.damaged"), &unreadable)?;

@@ -151,6 +151,11 @@ fn half_a_line_after_a_crash_is_left_out_and_the_next_one_stands_alone() {
     assert_eq!(read(&path), whole.clone() + &lines(&[entry(2, NOW)]));
     assert!(!dir.path("history.jsonl.damaged").exists(), "half a line is not worth keeping");
 
+    // The first line of all was cut short.
+    std::fs::write(&path, "{\"execution_id\":\"ru").unwrap();
+    assert!(ids(&History::open(path.clone()).unwrap()).is_empty());
+    assert!(!dir.path("history.jsonl.damaged").exists());
+
     // Only the line's end is missing.
     std::fs::write(&path, whole.trim_end()).unwrap();
     let h = History::open(path.clone()).unwrap();
@@ -173,6 +178,14 @@ fn damaged_lines_are_set_aside_and_the_others_stay() {
     std::fs::write(&path, [0; 64]).unwrap();
     assert!(ids(&History::open(path).unwrap()).is_empty());
     assert_eq!(read(&dir.path("history.jsonl.damaged")), "\0".repeat(64));
+}
+
+#[test]
+fn a_history_that_cannot_be_read_is_an_error_and_not_an_empty_one() {
+    let dir = Folder::new();
+    let path = dir.path("history.jsonl");
+    std::fs::create_dir(&path).unwrap();
+    assert!(History::open(path).is_err());
 }
 
 #[test]
@@ -214,7 +227,7 @@ fn a_run_from_a_clock_that_was_ahead_does_not_drop_the_later_ones() {
     h.add(entry(0, NOW), 30).unwrap();
     h.add(entry(1, NOW + 1000 * DAY), 30).unwrap();
     h.add(entry(2, NOW + 1), 30).unwrap();
-    assert_eq!(ids(&h).len(), 2, "the runs before the clock was right again are gone, no later ones");
+    assert_eq!(ids(&h).len(), 2, "only the run before the clock went ahead is gone");
     h.add(entry(3, NOW + 2), 30).unwrap();
     assert_eq!(ids(&h), ["run-1", "run-3", "run-2"]);
     assert_eq!(ids(&History::open(path).unwrap()), ids(&h));
