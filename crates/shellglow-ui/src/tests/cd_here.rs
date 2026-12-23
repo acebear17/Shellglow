@@ -374,10 +374,11 @@ fn the_second_click_of_a_double_one_on_a_message_is_not_for_what_was_under_it() 
         assert!(w.ui.state.borrow().toasts.is_empty(), "{button}");
         click_again_at(&w.ui, beside, y);
         assert_eq!(follows(), before, "{button}");
-        // The next one is.
-        click_at(&w.ui, beside, y);
+        // One further away is at once, and so is the next one there.
+        click_again_at(&w.ui, there[0] - 20.0, y);
         assert_eq!(follows(), !before, "{button}");
         click_at(&w.ui, beside, y);
+        assert_eq!(follows(), before, "{button}");
     }
     // Nor does it do what another message that moved there offers. But several are closed one right after the other.
     let two = || {
@@ -592,8 +593,8 @@ fn the_second_click_of_a_double_one_in_the_menu_leaves_the_keyboard_in_the_termi
     click_again_at(&w.ui, x, y);
     assert!(has_keyboard(&w, &web));
     assert!(w.ui.cd_to(which).is_some(), "the folder is still the chosen one");
-    // The next one is for the file.
-    click_at(&w.ui, x, y);
+    // One beside it is for the file.
+    click_again_at(&w.ui, x + 20.0, y);
     assert!(!has_keyboard(&w, &web));
     assert!(w.ui.cd_to(which).is_none());
 }
