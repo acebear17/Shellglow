@@ -174,6 +174,12 @@ fn damaged_lines_are_set_aside_and_the_others_stay() {
     h.prune(30, NOW).unwrap();
     assert_eq!(read(&path), lines(&[entry(0, NOW), entry(1, NOW + 1)]));
 
+    // The last line is whole but no run, and only its end is missing.
+    std::fs::remove_file(dir.path("history.jsonl.damaged")).unwrap();
+    std::fs::write(&path, lines(&[entry(0, NOW)]) + "{}").unwrap();
+    assert_eq!(ids(&History::open(path.clone()).unwrap()), ["run-0"]);
+    assert_eq!(read(&dir.path("history.jsonl.damaged")), "{}");
+
     // Not one line in it, as when a disk lost the content.
     std::fs::write(&path, [0; 64]).unwrap();
     assert!(ids(&History::open(path).unwrap()).is_empty());

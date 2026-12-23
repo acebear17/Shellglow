@@ -233,7 +233,7 @@ fn read_lines(path: &Path) -> Result<(Vec<HistoryEntry>, bool)> {
     }
     match serde_json::from_slice(rest) {
         Ok(e) => entries.push(e),
-        Err(_) if rest.starts_with(b"{") => {}
+        Err(e) if e.is_eof() => {}
         Err(_) => unreadable.extend(rest),
     }
     if !unreadable.is_empty() {
