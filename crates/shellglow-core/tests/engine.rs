@@ -951,9 +951,12 @@ async fn a_shell_s_marks_tell_its_prompt_from_a_further_line_of_a_command() {
                 let begun = || s.with(|t| t.all_text().contains("$ ("));
                 let at_line = || s.with(|t| t.input_area().is_some_and(|a| a.before == "$ "));
                 let goes_on = || begun() && at_line() && s.quiet_for() > QUIET;
-                until_so(&s, "the rest of the command is asked for", async || goes_on()).await;
-                let left = w.core.change_folder(&s.id, w.core.local_files(), &root, How::Run).await;
-                assert!(matches!(left, Ok(Outcome::Waits { .. })), "{}: {left:?}", s.title());
+                for (cols, rows) in [(160, 30), (140, 25)] {
+                    s.resize(cols, rows);
+                    until_so(&s, "the rest of the command is asked for", async || goes_on()).await;
+                    let left = w.core.change_folder(&s.id, w.core.local_files(), &root, How::Run).await;
+                    assert!(matches!(left, Ok(Outcome::Waits { .. })), "{} {cols}: {left:?}", s.title());
+                }
                 let before = s.with(|t| t.all_text());
                 assert!(s.send(vec![3]));
                 prompt_after(&s, &before).await;

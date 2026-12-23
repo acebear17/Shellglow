@@ -599,7 +599,8 @@ pub struct Terminal {
     further: bool,
     /// Enter was sent since the shell marked where its prompt starts.
     entered: bool,
-    /// The row where it last marked that typing starts, unless the screen got another size since.
+    /// The row where it last marked that typing starts. Once the screen got another size, one that tells the same:
+    /// whether the cursor's line is lower than it.
     input_row: Option<Line>,
     /// The oldest lines, kept compactly, in front of the grid's history (ADR 0059).
     archive: Archive,
@@ -1125,14 +1126,16 @@ impl Terminal {
         let s = Size { cols: cols.max(2), rows: self.room - kept };
         if s != self.size {
             let anchor = self.top_anchor();
+            // A full-screen program has a cursor of its own.
+            let lower = self.input_row.filter(|_| !self.alt_screen()).map(|row| self.cursor_start() > row);
             if s.cols != self.size.cols {
                 self.pick = None;
             }
             self.size = s;
-            self.input_row = None;
             self.term.resize(s);
             self.archive.resize(s.cols);
             self.settle();
+            self.input_row = lower.map(|lower| self.cursor_start() - i32::from(lower));
             match anchor {
                 Some(a) => self.restore_top(a),
                 // At the bottom, it stays at the bottom: a resize is not a reason to look back.
@@ -1160,6 +1163,10 @@ impl Terminal {
             walked += 1;
         }
         line
+    }
+    /// Where the cursor's line begins.
+    fn cursor_start(&self) -> Line {
+        self.line_start(self.term.grid().cursor.point.line)
     }
     /// Which text is at the top of the view while scrolled back: how many lines above the cursor's line it is,
     /// and how far into its line, in characters. Far back, only how far back in proportion, so a resize never
@@ -1832,6 +1839,40 @@ mod tests {
             feed(&mut x, two);
             assert!(!goes_on(&x), "{before:?}");
         }
+    }
+
+    /// PowerShell on Linux and macOS goes there without a line break: only the lower row tells it if Enter was sent
+    /// before the prompt was shown.
+    #[test]
+    fn a_further_line_stays_one_when_the_screen_gets_another_size() {
+        let goes_on = |x: &Terminal| x.input_area().unwrap_or_default().goes_on;
+        // In the middle of the screen, under lines that a higher one has room for.
+        let prompt = marks(&format!("{}\x1b[3;1H\x1b[J<A>$ <B>if a", "out\r\n".repeat(9)));
+        // The last leaves room for three letters in a row.
+        for (cols, rows) in [(40, 9), (40, 4), (3, 5)] {
+            // Before that line is shown, or after.
+            for before in [true, false] {
+                let mut x = t(&prompt);
+                if before {
+                    x.resize(cols, rows);
+                    assert!(!goes_on(&x), "{cols} {rows}");
+                }
+                x.feed(b"\x1b[1E$ ");
+                if !before {
+                    assert!(goes_on(&x));
+                    x.resize(cols, rows);
+                }
+                assert!(goes_on(&x), "{cols} {rows} {before}");
+                x.feed(marks("^C\r\n<A>$ <B>").as_bytes());
+                assert!(!goes_on(&x), "{cols} {rows} {before}");
+            }
+        }
+        // The cursor of a full-screen program says nothing of it.
+        let mut x = t(&prompt);
+        x.feed(b"\x1b[?1049h\x1b[5;1H");
+        x.resize(40, 9);
+        x.feed(b"\x1b[?1049l");
+        assert!(!goes_on(&x));
     }
 
     #[test]
