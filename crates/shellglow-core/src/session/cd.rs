@@ -137,8 +137,9 @@ enum Reader {
 /// offered there, or kept in a macro, has the characters themselves.
 fn line(shell: Kind, reader: Reader, to: &Destination) -> Result<String, Refused> {
     let (path, windows) = (to.0.as_str(), on_drive(&to.0));
-    let own = if windows { path.replace('/', "\\") } else { path.to_string() };
     let sure = reader == Reader::Shell;
+    // As Windows writes it, for its own shells alone: to others `\"`, as after a drive, is a quote within the name.
+    let own = if windows && sure { path.replace('/', "\\") } else { path.to_string() };
     let plain = path.is_ascii() || (windows && shell != Kind::GitBash && reader != Reader::Unsure);
     let quoted = || if plain { quoted_for_all(path) } else { None };
     let name = match shell {
@@ -150,10 +151,11 @@ fn line(shell: Kind, reader: Reader, to: &Destination) -> Result<String, Refused
         }
         // Its own numbers are a command to others. It reads sh's too, but with a program that Windows doesn't have.
         Kind::PowerShell => quoted().or_else(|| (!windows).then(|| by_numbers(Kind::Unknown, path))),
-        // Inside double quotes it still reads a variable and, where it is turned on, !…!; others read more.
+        // Inside double quotes it still reads a variable and, where it is turned on, !…!. Others read more there, and a
+        // `#` is for those whose keys are vi's (see below).
         Kind::CommandPrompt => {
             let read =
-                |c| matches!(c, '!' | '"') || !sure && matches!(c, '$' | '`' | '\u{201c}'..='\u{201e}');
+                |c| matches!(c, '!' | '"') || !sure && matches!(c, '#' | '$' | '`' | '\u{201c}'..='\u{201e}');
             (plain && !has_variable(path) && !path.contains(read)).then(|| format!("\"{own}\""))
         }
         Kind::Posix | Kind::Bash | Kind::Ksh | Kind::GitBash | Kind::Fish if sure => {
@@ -901,7 +903,9 @@ mod tests {
             }
         }
         assert_eq!(every("/srv/a*b?"), Ok("cd '/srv/a*b?'".into()));
-        assert_eq!(perhaps(Kind::CommandPrompt, "C:/R&D/it's"), Ok(r#" cd /d "C:\R&D\it's""#.into()));
+        assert_eq!(perhaps(Kind::CommandPrompt, "C:/R&D/it's"), Ok(r#" cd /d "C:/R&D/it's""#.into()));
+        // To others a backslash before the last quote would make that a part of the name.
+        assert_eq!(perhaps(Kind::CommandPrompt, "D:/"), Ok(r#" cd /d "D:/""#.into()));
         // No quotes do for these, so all but the plainest goes by its number.
         for no in [
             "/x/it's $HOME",
@@ -940,8 +944,8 @@ mod tests {
             let no = no.replacen('/', "C:/", 1);
             assert_eq!(perhaps(Kind::PowerShell, &no), Err(Refused::Characters), "{no}");
         }
-        // What Command Prompt takes for a name in double quotes others don't.
-        for no in ["C:/$(id)", "C:/`id`", "C:/\u{201d}; id; \u{201d}"] {
+        // What Command Prompt takes for a name in double quotes others don't: a `#` only where their keys are vi's.
+        for no in ["C:/$(id)", "C:/`id`", "C:/\u{201d}; id; \u{201d}", "C:/C# x"] {
             assert!(to(Kind::CommandPrompt, no).is_ok(), "{no}");
             for reader in [Reader::Unsure, Reader::Later] {
                 let line = line(Kind::CommandPrompt, reader, &folder(no));
@@ -973,7 +977,7 @@ mod tests {
         }
         let copied = |shell, path| line(shell, Reader::Later, &folder(path)).unwrap();
         assert_eq!(copied(Kind::PowerShell, "C:/é's"), "Set-Location -LiteralPath \"C:/é's\"");
-        assert_eq!(copied(Kind::CommandPrompt, "C:/é"), r#" cd /d "C:\é""#);
+        assert_eq!(copied(Kind::CommandPrompt, "C:/é"), r#" cd /d "C:/é""#);
         assert_eq!(copied(Kind::GitBash, "C:/é"), r#"cd "$(printf 'C:/\303\251')""#);
         assert_eq!(copied(Kind::Nushell, "C:/é"), "cd 'C:/é'");
     }
