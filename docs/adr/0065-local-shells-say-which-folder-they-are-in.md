@@ -105,11 +105,12 @@ folder, when the person asks for it:
    before it, such as Python's, but not in Ksh or in a shell without a line editor, where a question can look the same.
    A prompt for a further line of a command doesn't count. It is known by its usual text (`>`, `quote>`), by its own
    mark (`k=s`) or, where only the first prompt is marked, by the line break after that one. Where a shell marks none,
-   one that a person gave it can't be told if it ends as prompts do. Nushell marks its own unless it is told not to, and
-   Fish from version 4 on. Fish marks its questions too: its marks also say when a command runs that may ask, but not
-   that a start file or a key's binding does. PowerShell can also hand what is typed to another computer or program
-   (`Enter-PSSession`, `Enter-PSHostProcess`), and reads it alone all the same. Only the name in brackets that it puts
-   before the other's prompt says so, and there the command is only offered.
+   one that a person gave it can't be told if it ends as prompts do, nor can any of theirs that is marked just like the
+   first prompt. Nushell marks its own unless it is told not to, and Fish from version 4 on. Fish marks its questions
+   too: its marks also say when a command runs that may ask, but not that a start file or a key's binding does.
+   PowerShell can also hand what is typed to another computer or program (`Enter-PSSession`, `Enter-PSHostProcess`), and
+   reads it alone all the same. Only the name in brackets that it puts before the other's prompt says so, and there the
+   command is only offered.
 3. **What the person typed is never typed over.** It counts until they press Enter or Ctrl+C, whatever the terminal
    shows, as anything can draw over it. When the command isn't run, a message says why. Where the line looks like an
    empty prompt, and the system doesn't say that another program reads it instead of a shell, the message offers to type

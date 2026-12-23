@@ -109,14 +109,33 @@ impl Recorder {
         Zeroizing::new(typed.collect())
     }
 
-    /// Forget all since the last Enter, whatever it was.
-    pub(crate) fn forget_since_enter(&mut self) {
+    fn forget_since_enter(&mut self) {
         let from = self.since_enter();
         for s in self.steps.drain(from..) {
             if let MacroStep::Type { mut text } = s {
                 zeroize::Zeroize::zeroize(&mut text);
             }
         }
+    }
+
+    /// Forget the line typed since the last Enter, as it was cleared. Ctrl+C stays, and so do Ctrl+D, Ctrl+L and Ctrl+Z
+    /// where nothing was typed before them: they may have ended or stopped a program.
+    pub(crate) fn forget_cleared(&mut self) {
+        let from = self.since_enter();
+        let mut begun = false;
+        for s in self.steps.iter_mut().skip(from) {
+            if let MacroStep::Type { text } = s {
+                let keys = text.chars().filter(|c| {
+                    let key = *c == '\x03' || (!begun && matches!(c, '\x04' | '\x0c' | '\x1a'));
+                    begun = !key;
+                    key
+                });
+                let kept = keys.collect();
+                zeroize::Zeroize::zeroize(text);
+                *text = kept;
+            }
+        }
+        self.steps.retain(|s| !matches!(s, MacroStep::Type { text } if text.is_empty()));
     }
 
     /// Add typed text. `at_ms` is a steadily growing clock.
@@ -677,6 +696,34 @@ mod tests {
         // Keys that type nothing are left alone.
         r.push("\u{1b}[A", 99_000);
         assert!(!r.drop_unseen(""));
+    }
+
+    #[test]
+    fn a_line_that_was_cleared_is_forgotten_but_not_what_may_have_ended_a_program() {
+        for (keys, kept) in [
+            ("hunter2\x03", "\x03"),
+            ("\x15hunter2", ""),
+            ("\x04", "\x04"),
+            ("\x1a\x0cls\x03\x04", "\x1a\x0c\x03\x04"),
+            // In a line that was begun they do something else.
+            ("ls\x04\x0c\x1a\x03", "\x03"),
+        ] {
+            // At once, or with a pause before each.
+            for pause in [0, 2000] {
+                let mut r = Recorder::new(RecorderOptions::default());
+                r.push("cat\r", 0);
+                for (n, key) in (1..).zip(keys.chars()) {
+                    r.push(&key.to_string(), n * pause);
+                }
+                r.forget_cleared();
+                assert_eq!(
+                    (r.typed_since_enter().as_str(), &r.steps()[0]),
+                    (kept, &typed("cat\r")),
+                    "{keys:?}"
+                );
+                assert!(!r.steps().contains(&typed("")), "{keys:?}");
+            }
+        }
     }
     use std::sync::{Arc, Mutex};
     use tokio::sync::mpsc::channel;

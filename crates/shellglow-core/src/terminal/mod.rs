@@ -220,8 +220,9 @@ struct Osc {
     new_mark: Option<u8>,
     /// Those marks in the bytes given back, each with where in them it ended, so the cursor can be read there.
     marks: Vec<(usize, u8)>,
-    /// Whether the cursor went on by a line break since typing could start (133;B). Not if it was put in the top row
-    /// first: so Windows' console starts when it shows the whole screen again, line by line.
+    /// Whether the cursor went on by a line break since typing could start (133;B). Not if it was put in the top left
+    /// corner first: so Windows' console starts when it shows the whole screen again, line by line. That holds until
+    /// Enter is sent.
     line_broke: Option<bool>,
 }
 
@@ -401,7 +402,7 @@ impl Osc {
                     self.titles = self.titles.saturating_sub(1);
                 } else if b == b'J' && plain && first == 3 {
                     self.new_mark = Some(b'J');
-                } else if matches!(b, b'H' | b'f') && plain && first <= 1 {
+                } else if b == b'H' && !started {
                     self.line_broke.get_or_insert(false);
                 }
                 return Pass::Keep;
@@ -567,6 +568,8 @@ pub struct Terminal {
     in_command: bool,
     /// By the same marks the prompt is one for a further line of a command.
     further: bool,
+    /// Enter was sent since the shell marked where its prompt starts.
+    entered: bool,
     /// By the same marks a right prompt started after typing could, and didn't end.
     right: bool,
     /// The oldest lines, kept compactly, in front of the grid's history (ADR 0059).
@@ -631,6 +634,7 @@ impl Terminal {
             mark: ShellMark::None,
             in_command: false,
             further: false,
+            entered: false,
             right: false,
             archive: Archive::new(size.cols),
             back: 0,
@@ -708,9 +712,12 @@ impl Terminal {
                 // The prompt is held back too: the cursor is after it only once it is shown.
                 self.show_held();
             }
+            if m == b'A' {
+                self.entered = false;
+            }
             self.further = match m {
-                // The first prompt's own further lines are marked like that too.
-                b's' => self.further || self.mark != ShellMark::Prompt,
+                // The first prompt's own further lines are marked like that too, and its end may not be marked.
+                b's' => self.further || self.entered || self.mark != ShellMark::Prompt,
                 b'B' => self.further,
                 _ => false,
             };
@@ -897,6 +904,12 @@ impl Terminal {
     /// Whether by the same marks a command runs. It may have marked a prompt since: that of a question it asks.
     pub fn in_command(&self) -> bool {
         self.in_command
+    }
+    /// Enter was sent since anything was shown: a line break is the command's again, not one of a screen shown again,
+    /// and so is a prompt that is marked as one for a further line.
+    pub(crate) fn after_enter(&mut self) {
+        self.entered = true;
+        self.osc.line_broke = self.osc.line_broke.filter(|broke| *broke);
     }
 
     /// The text of the cursor's line, wrapped rows joined, from its start up to the cursor (blanks kept), and how much
@@ -1237,7 +1250,7 @@ impl Terminal {
     fn forget_marks(&mut self) {
         self.osc = Osc::default();
         self.mark = ShellMark::None;
-        (self.in_command, self.further, self.right) = (false, false, false);
+        (self.in_command, self.further, self.entered, self.right) = (false, false, false, false);
     }
     /// Another session starts here, after one that may have ended anywhere: in a line being typed, in a full-screen
     /// program, within a sequence. It finds a terminal as a new one is, under what is shown: a shell takes it that
@@ -1638,27 +1651,37 @@ mod tests {
         let goes_on = |x: &Terminal| x.input_area().unwrap_or_default().goes_on;
         let feed = |x: &mut Terminal, s: &str| x.feed(marks(s).as_bytes());
         for (first, further) in [
-            // The scripts of WezTerm, and of iTerm2 and kitty.
+            // The scripts of WezTerm and of iTerm2, and of kitty, which marks no end.
             ("<A;cl=m;aid=1><P;k=i>$ <B>", "\r\n<P;k=s>$ <B>"),
             ("<A>$ <B>", "\r\n<A;k=s>$ <B>"),
+            ("<A>$ ", "\r\n<A;k=s>$ "),
             ("<A;k=i>$ <B>", "\r\n<P;cl=m;k=c>$ <B>"),
             // Nushell goes there without a line break. Here its prompt takes two lines.
             ("<A;k=i;click_events=1>$ <B>", "\x1b[1B\x1b[1G<A;k=s>one\r\n<A;k=s>$ <B>"),
             // It isn't marked, and nothing else tells it from the first.
             ("<A>$ <B>", "\r\n$ "),
             ("<A>$ <B>", "\n\r\x1b[1m$ "),
-            // PowerShell on Windows puts the cursor back on the line whenever it shows what is typed there.
-            ("<A>$ <B>", "\x1b[2;3Hif a\r\n$ "),
+            // PowerShell on Windows puts the cursor back on the line whenever it shows what is typed there, in the top
+            // row too.
+            ("<A>$ <B>", "\x1b[1;3Hif a\r\n$ "),
             // This puts the cursor nowhere.
             ("<A>$ <B>", "\x1b[?1H\r\n$ "),
             // The first one takes two lines, each marked.
             ("<A>one\r\n<P;k=s>$ <B>", "\r\n<P;k=s>$ <B>"),
+            ("<A>one\r\n<A;k=s>$ ", "\r\n<A;k=s>$ "),
         ] {
+            // Where no end is marked, only the Enter before it tells.
+            let enter = |x: &mut Terminal| {
+                if !first.contains("<B>") {
+                    x.after_enter();
+                }
+            };
             let mut x = t(&marks(&format!("out\r\n{first}")));
             assert!(!goes_on(&x), "{first:?}");
             feed(&mut x, "if a");
             assert!(!goes_on(&x), "{first:?}");
             for _ in 0..2 {
+                enter(&mut x);
                 feed(&mut x, further);
                 let a = x.input_area().unwrap_or_default();
                 assert_eq!((a.before.as_str(), a.goes_on), ("$ ", true), "{further:?}");
@@ -1672,6 +1695,7 @@ mod tests {
             }
             for over in [Terminal::reset, |x: &mut Terminal| assert!(x.begin_again())] {
                 feed(&mut x, first);
+                enter(&mut x);
                 feed(&mut x, further);
                 assert!(goes_on(&x), "{further:?}");
                 over(&mut x);
@@ -1680,14 +1704,17 @@ mod tests {
             }
         }
         // Windows' console shows its whole screen again, once the window has another size: first it goes to its top.
-        for top in ["\x1b[H", "\x1b[1;1H", "\x1b[1;1f"] {
-            let mut x = t(&marks("one\r\n<A>$ <B>"));
-            feed(
-                &mut x,
-                &format!("\x1b[?25l{top}one\x1b[K\r\n$ \x1b[K\r\n\x1b[K\r\n\x1b[K\x1b[2;3H\x1b[?25h"),
-            );
-            let a = x.input_area().unwrap_or_default();
-            assert_eq!((a.at_mark(), a.goes_on), (Some(("$ ", "")), false), "{top:?}");
+        let again = "\x1b[?25l\x1b[Hone\x1b[K\r\n$ \x1b[K\r\n\x1b[K\r\n\x1b[K\x1b[2;3H\x1b[?25h";
+        let mut x = t(&marks("one\r\n<A>$ <B>"));
+        feed(&mut x, again);
+        let a = x.input_area().unwrap_or_default();
+        assert_eq!((a.at_mark(), a.goes_on), (Some(("$ ", "")), false));
+        // The command goes on after that. Then it does so on a screen that is shown again, too.
+        x.after_enter();
+        for more in ["if a\r\n$ ", again] {
+            feed(&mut x, more);
+            x.after_enter();
+            assert!(goes_on(&x), "{more:?}");
         }
         // Both marks come before a prompt that takes two lines.
         assert!(!goes_on(&t(&marks("<A><B>one\r\n$ "))));

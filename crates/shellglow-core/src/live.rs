@@ -448,7 +448,9 @@ impl Live {
             self.tell_kept();
             return Some(false);
         };
-        self.record(&mut recorder, bytes, &line, false);
+        if sent {
+            self.record(&mut recorder, bytes, &line, false);
+        }
         Some(sent)
     }
     /// Adds what is typed to the macro being recorded, if one is. The recorder is held from before it is sent, so that
@@ -769,10 +771,10 @@ impl Live {
             Ok(kept) => kept,
             Err(outcome) => return outcome,
         };
-        // The line was empty: what the macro has since the last Enter was cleared there, or never shown, as a password
-        // isn't.
+        // The line was empty: text that the macro has since the last Enter was cleared there, or never shown, as a
+        // password isn't.
         if let Some(r) = recorder.as_mut() {
-            r.forget_since_enter();
+            r.forget_cleared();
             r.set_hidden(false);
             r.push(&kept, self.now_ms());
         }
@@ -804,7 +806,9 @@ impl Live {
             self.tell_kept();
             return false;
         };
-        self.record(&mut recorder, &typed, &line, hidden);
+        if sent {
+            self.record(&mut recorder, &typed, &line, hidden);
+        }
         sent
     }
     /// Send bytes the terminal itself answers with. Nothing is sent but here and in [`Self::type_now`], and only from
@@ -900,12 +904,14 @@ impl Live {
     /// Show bytes, as if they had arrived.
     pub fn feed(&self, bytes: &[u8]) {
         let events = {
+            // Held for all of this, so whoever looks at it knows when it last changed.
             let mut t = lock(&self.term);
+            if !self.answered.swap(true, Ordering::Relaxed) {
+                t.after_enter();
+            }
             t.feed(bytes);
             self.weigh(&t);
-            // With the terminal held, so whoever looks at it knows when it last changed.
             self.last_output.store(self.now_ms(), Ordering::Relaxed);
-            self.answered.store(true, Ordering::Relaxed);
             crate::terminal::collapse(t.take_events())
         };
         for e in events {
@@ -1849,6 +1855,30 @@ mod tests {
         let _ = job.await;
     }
 
+    /// Windows' console shows its whole screen again once the window has another size. The line breaks in that aren't
+    /// the command's, but the one after its Enter is.
+    #[tokio::test]
+    async fn a_command_that_goes_on_is_known_after_the_screen_was_shown_again() {
+        let (l, _, mut end, job) = connected().await;
+        // It may come in pieces.
+        let pieces =
+            ["\r\n\x1b]133;A\x07$ \x1b]133;B\x07", "\x1b[Hone\x1b[K", "\r\n$ \x1b[K\r\n\x1b[K\x1b[2;3H"];
+        let prompt = || pieces.iter().for_each(|piece| l.feed(piece.as_bytes()));
+        prompt();
+        assert_eq!(change(&l, cd::How::Run, Some(true)).await, cd::Outcome::Done);
+        prompt();
+        assert!(l.send(b"if a\r".to_vec()));
+        for shown in ["if a\r\n$ ", "\r\x1b[K$ "] {
+            l.feed(shown.as_bytes());
+            for how in [cd::How::Run, cd::How::Type] {
+                assert_eq!(change(&l, how, Some(true)).await, waits(cd::Wait::Unsure { looks: false }));
+            }
+        }
+        assert_eq!(arrived(&mut end), "cd /'x y/'\rif a\r");
+        l.close();
+        let _ = job.await;
+    }
+
     /// Record what is typed, without the pauses.
     fn record_macro(l: &Live) {
         let options = macros::RecorderOptions { shortest_wait_ms: u64::MAX, ..Default::default() };
@@ -1868,17 +1898,20 @@ mod tests {
     async fn a_macro_that_is_recorded_changes_folder_too() {
         let (l, _, _end, job) = connected().await;
         // A prompt that the shell marks can end in anything.
-        for (question, prompt) in [("Code: ", "$ "), ("Password: ", "\x1b]133;A\x07~/src \x1b]133;B\x07")] {
+        for (question, prompt, before) in
+            [("Code: ", "$ ", "\x03"), ("Password: ", "\x1b]133;A\x07~/src \x1b]133;B\x07", "")]
+        {
             record_macro(&l);
             // An answer that isn't shown is not part of it, here once the question is given up. A line may be cleared
-            // first.
+            // first. The key that gives it up is, unless it is for a password.
             l.feed(format!("\r\n{question}").as_bytes());
             assert!(l.send(b"\x15hunter2".to_vec()) && l.send(vec![3]));
             l.feed(format!("^C\r\n{prompt}").as_bytes());
             assert_eq!(change(&l, cd::How::Run, Some(true)).await, cd::Outcome::Done);
             // As any shell reads it.
             let recorded = lock(&l.macro_recorder).take().unwrap().finish();
-            assert_eq!(recorded.steps, [crate::model::MacroStep::Type { text: "cd '/x y'\r".into() }]);
+            let text = format!("{before}cd '/x y'\r");
+            assert_eq!(recorded.steps, [crate::model::MacroStep::Type { text }]);
         }
         l.close();
         let _ = job.await;
@@ -1931,6 +1964,17 @@ mod tests {
         );
         l.close();
         let _ = job.await;
+    }
+
+    #[test]
+    fn what_could_not_be_sent_is_not_recorded() {
+        let (l, _) = live();
+        record_macro(&l);
+        // Its prompt is still shown, but nothing is connected.
+        l.feed(b"$ ");
+        assert!(!l.send(b"ls\r".to_vec()));
+        assert_eq!(l.send_unless_secret(b"ls\r"), Some(false));
+        assert_eq!(lock(&l.macro_recorder).take().unwrap().finish().steps, []);
     }
 
     #[tokio::test]

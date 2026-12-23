@@ -470,6 +470,11 @@ pub(crate) fn to_type(to: &Destination, how: How, seen: &Seen) -> Result<(Vec<u8
     let (typed, mut kept) = lines.map_err(Outcome::Refused)?;
     // As a paste where the shell asks for that: no line editor then helps with its quotes or completes a word.
     let mut typed = paste::encode(&typed, seen.shell_marks_pastes());
+    if seen.probe.shell == Kind::GitBash {
+        // What Git Bash runs on may drop the first key that comes after the window got another size: so it is a blank.
+        typed.insert(0, b' ');
+        kept.insert(0, ' ');
+    }
     if how == How::Run {
         typed.push(b'\r');
         kept.push('\r');
@@ -530,7 +535,7 @@ fn empty_prompt(s: &Seen, area: &InputArea) -> Option<bool> {
     if let Some((prompt, _)) = at_mark(area) {
         // Anything can send the mark, but not have a line editor wait. What is shown below may be more of the line.
         let sure = s.probe.edits != Some(false) && area.below_blank && !of_another(s.probe.shell, prompt);
-        return (!goes_on(prompt)).then_some(sure);
+        return (!goes_on(s.probe.shell, prompt)).then_some(sure);
     }
     // The shell marks where typing starts, and that isn't here: this may be the rest of a command.
     let marked = matches!(s.mark, ShellMark::Input { prompt } if !prompt.trim().is_empty());
@@ -543,7 +548,7 @@ fn empty_prompt(s: &Seen, area: &InputArea) -> Option<bool> {
         return Some(true);
     }
     let (prompt, rest) = before.split_at_checked(prompt_end(before, false)?)?;
-    if !rest.trim().is_empty() || goes_on(prompt) {
+    if !rest.trim().is_empty() || goes_on(s.probe.shell, prompt) {
         return None;
     }
     Some(match s.probe.shell {
@@ -573,6 +578,11 @@ fn after_environments(mut line: &str) -> Option<&str> {
 
 /// Whether the line is, to the letter, the prompt that a shell shows as long as nobody gives it another.
 fn own_prompt(shell: Kind, line: &str) -> bool {
+    let line = match shell {
+        // With vi's keys it says first that they type text now.
+        Kind::Fish => line.strip_prefix("[I] ").unwrap_or(line),
+        _ => line,
+    };
     let prompt = after_environments(line).unwrap_or_default();
     let folder = match shell {
         Kind::Posix | Kind::Ksh | Kind::GitBash => return matches!(line, "$ " | "# "),
@@ -602,14 +612,15 @@ const ZSH_OPEN: &str = "always array bquote brace braceparam case cmdand cmdor c
 
 /// Whether a prompt asks for the rest of a command: `>` in sh and its kin, `>>` in PowerShell, what is open and `>`
 /// in Zsh (`for then>`), or its `?#` for a choice. People's own are mostly made of the same (`… for ❯`, `->`).
-fn goes_on(prompt: &str) -> bool {
+fn goes_on(shell: Kind, prompt: &str) -> bool {
     let prompt = prompt.trim();
     let open = |word: &str| {
         ZSH_OPEN.split(' ').any(|open| open == word) || word.chars().all(|c| "….->❯".contains(c))
     };
     match prompt.strip_suffix(['>', '❯']) {
-        // Alone it is what many have for a prompt.
-        Some(rest) => prompt != "❯" && rest.split_whitespace().all(open),
+        // Alone the second is what many have for a prompt, and the first is the one tcsh comes with.
+        Some("") => prompt == ">" && shell != Kind::Csh,
+        Some(rest) => rest.split_whitespace().all(open),
         None => prompt == "?#",
     }
 }
@@ -1047,6 +1058,9 @@ mod tests {
             let run = |marks_pastes| typed(&to, How::Run, &Seen { marks_pastes, ..seen(shell, &a) });
             assert_eq!(run(true), run(false), "{shell:?}");
         }
+        // A blank first, in case the first key is dropped.
+        let git = Seen { marks_pastes: true, ..seen(Kind::GitBash, &a) };
+        assert_eq!(typed(&to, How::Run, &git), " \x1b[200~cd /'x y/'\x1b[201~\r");
         // As the shell itself would have it, only where no other can read it.
         let quote = folder("/x'y");
         let unsure = Seen { probe: Probe { alone: None, ..s.probe }, ..s };
@@ -1064,8 +1078,10 @@ mod tests {
                 let alone = Seen { recorded: true, ..seen(shell, &a) };
                 // What was started in the shell may read this one now.
                 let started = Seen { probe: Probe { alone: None, ..alone.probe }, ..alone };
+                let blank = if shell == Kind::GitBash { " " } else { "" };
                 for (seen, reader) in [(alone, Reader::Later), (started, Reader::Unsure)] {
-                    let both = line(shell, reader, &to).map(|l| (l.clone().into_bytes(), l));
+                    let kept = line(shell, reader, &to).map(|l| format!("{blank}{l}"));
+                    let both = kept.map(|l| (l.clone().into_bytes(), l));
                     let typed = to_type(&to, How::Type, &seen);
                     assert_eq!(typed, both.map_err(Outcome::Refused), "{shell:?} {name} {reader:?}");
                 }
@@ -1153,6 +1169,9 @@ mod tests {
             (Kind::Fish, "(web) ana@web ~/src> "),
             (Kind::PowerShell, r"(web) (base) PS C:\src> "),
             (Kind::CommandPrompt, r"(base) C:\src>"),
+            // With vi's keys.
+            (Kind::Fish, "[I] ana@web ~> "),
+            (Kind::Fish, "[I] (web) root@web ~/src# "),
         ] {
             let a = area(prompt);
             let s = seen(shell, &a);
@@ -1163,6 +1182,21 @@ mod tests {
             assert_eq!(may_type(&unknown), Ok(()), "{prompt}");
             let busy = Seen { probe: Probe { alone: Some(false), ..s.probe }, ..s };
             assert_eq!((ready(&busy), may_type(&busy)), (Err(Wait::Busy), Err(Wait::Busy)), "{prompt}");
+        }
+        // The one a shell comes with will do where it has no line editor, or nothing says so.
+        for (shell, prompt) in [
+            (Kind::Posix, "$ "),
+            (Kind::GitBash, "# "),
+            (Kind::Csh, "% "),
+            (Kind::Csh, "> "),
+            (Kind::Fish, "ana@web ~> "),
+        ] {
+            let a = area(prompt);
+            let s = seen(shell, &a);
+            for edits in [Some(false), None] {
+                let s = Seen { probe: Probe { edits, ..s.probe }, ..s };
+                assert_eq!(ready(&s), Ok(()), "{shell:?} {prompt} {edits:?}");
+            }
         }
     }
 
@@ -1215,6 +1249,7 @@ mod tests {
             (Kind::Nushell, "~/src \u{276f} "),
             (Kind::Fish, "Name> "),
             (Kind::Fish, "read> "),
+            (Kind::Fish, "[I] read> "),
             (Kind::Fish, "ana@web which folder> "),
             (Kind::Fish, "Copy ~/src> "),
             (Kind::Fish, "~/src \u{276f} "),
@@ -1377,6 +1412,7 @@ mod tests {
         }
         let a = marked("> ", "");
         assert_eq!(ready(&seen(Kind::Posix, &a)), Err(Wait::Unsure { looks: false }));
+        assert_eq!(ready(&seen(Kind::Csh, &a)), Ok(()));
         // Marked where nothing is shown it says nothing, as every line starts so: neither that this one is the prompt
         // of a shell that waits, nor that its prompt was typed.
         let mark = ShellMark::Input { prompt: " ".into() };

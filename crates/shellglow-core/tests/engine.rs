@@ -894,12 +894,16 @@ async fn a_shell_s_marks_tell_its_prompt_from_a_further_line_of_a_command() {
     let w = world().await;
     let root = w.root.to_string_lossy().replace('\\', "/");
     let mut n = 0;
-    // The last leaves it unmarked.
-    for further in ["A;k=s", "P;k=s", ""] {
+    // The third leaves it unmarked. The last marks where a prompt starts, but not where it ends.
+    for (further, end) in [("A;k=s", "B"), ("P;k=s", "B"), ("", "B"), ("A;k=s", "")] {
         let prompts = |open: &str, close: &str| {
-            let marked = |mark: &str, text: &str| match mark {
+            let mark = |mark: &str| match mark {
+                "" => String::new(),
+                _ => format!(r"{open}\e]133;{mark}\a{close}"),
+            };
+            let marked = |start: &str, text: &str| match start {
                 "" => text.to_string(),
-                _ => format!(r"{open}\e]133;{mark}\a{close}{text}{open}\e]133;B\a{close}"),
+                _ => format!("{}{text}{}", mark(start), mark(end)),
             };
             let [one, more, right] =
                 [("A", "$ "), (further, "$ "), ("P;k=r", "web>")].map(|(m, t)| marked(m, t));
