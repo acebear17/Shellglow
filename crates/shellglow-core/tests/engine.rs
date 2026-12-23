@@ -847,6 +847,13 @@ async fn the_shells_of_this_computer_change_folder_for_the_person() {
     let mut n = 0;
     for follow in [true, false] {
         w.core.settings.set("sftp.follow_terminal", shellglow_policy::Value::Bool(follow)).unwrap();
+        if !follow {
+            // As people have Fish mark where its prompt starts, for tools that go from one to the next. It says nothing
+            // of its questions.
+            let marks = "function marks --on-event fish_prompt; printf '\\e]133;A\\a'; end\n";
+            std::fs::create_dir_all(w.root.join("fish")).unwrap();
+            std::fs::write(w.root.join("fish/config.fish"), marks).unwrap();
+        }
         for mut p in every_shell(&root) {
             let mut asks = match p.label.as_str() {
                 "Command Prompt" => vec![(r"..\ask.bat", "ana\r")],

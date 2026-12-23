@@ -108,9 +108,10 @@ folder, when the person asks for it:
    mark (`k=s`) or, where only the first prompt is marked, by an Enter, a line break or a lower row after that one.
    Where a shell marks none, one that a person gave it can't be told if it ends as prompts do, nor can any of theirs
    that is marked just like the first prompt. Nushell marks its own unless it is told not to. Fish marks where its
-   prompt starts from version 4 on, so one that ends as prompts do counts there, and where it ends from 4.3 on. It marks
-   its questions too: its marks also say when a command runs that may ask, but not that a start file or a key's binding
-   does.
+   prompt starts from version 4 on, so one that ends as prompts do counts there, and where it ends from 4.3 on. Its own
+   mark says that it takes clicks there; one that a person added to an older version doesn't, and doesn't count. It
+   marks its questions too: its marks also say when a command runs that may ask, but not that a start file or a key's
+   binding does.
    PowerShell can also hand what is typed to another computer or program (`Enter-PSSession`, `Enter-PSHostProcess`), and
    reads it alone all the same. Only the name in brackets that it puts before the other's prompt says so, and there the
    command is only offered.

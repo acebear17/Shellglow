@@ -223,6 +223,8 @@ struct Osc {
     marks: Vec<(usize, u8)>,
     /// The last of the shell's marks.
     last: Option<u8>,
+    /// The last mark of where a prompt starts says how to tell the shell of a click there.
+    clicks: bool,
     /// A right prompt started since, and didn't end.
     right: bool,
     /// Whether the cursor went on by a line break since typing could start (133;B) or Enter was sent. Not if it was put
@@ -236,8 +238,8 @@ pub enum ShellMark {
     /// The shell sent no mark yet.
     #[default]
     None,
-    /// A prompt is being drawn (133;A).
-    Prompt,
+    /// A prompt is being drawn (133;A). `clicks`: its mark says how to tell the shell of a click there.
+    Prompt { clicks: bool },
     /// What is typed starts here (133;B), after this prompt text on its line. Kept as text, not as a row, so
     /// it still holds when the screen scrolls under a long command.
     Input { prompt: String },
@@ -504,6 +506,9 @@ impl Osc {
             // may say which kind (ADR 0065).
             let (mark, options) = r.split_once(';').unwrap_or((r, ""));
             let kind = options.split(';').find_map(|o| o.strip_prefix("k="));
+            if matches!(mark, "A" | "P") && kind != Some("r") {
+                self.clicks = options.split(';').any(|o| matches!(o, "special_key=1" | "click_events=1"));
+            }
             // Without a line break before it this may be the same one: for a new size of the window a shell shows its
             // prompt again, Bash its last line alone, and Git Bash only once the next key comes.
             let same = self.line_broke != Some(true);
@@ -744,12 +749,12 @@ impl Terminal {
             }
             self.further = match m {
                 // The first prompt's own further lines are marked like that too, and its end may not be marked.
-                b's' => self.further || self.entered || self.mark != ShellMark::Prompt,
+                b's' => self.further || self.entered || !matches!(self.mark, ShellMark::Prompt { .. }),
                 b'p' | b'B' => self.further,
                 _ => false,
             };
             self.mark = match m {
-                b'A' | b's' | b'p' => ShellMark::Prompt,
+                b'A' | b's' | b'p' => ShellMark::Prompt { clicks: self.osc.clicks },
                 b'B' => ShellMark::Input { prompt: self.text_before_cursor().0 },
                 b'C' => ShellMark::Running,
                 _ => ShellMark::Done,
@@ -993,7 +998,9 @@ impl Terminal {
             }
             // Only its start is marked, or its end before anything is shown, and it may take more lines. PowerShell
             // shows its next one without a line break on Linux and macOS, so that may still be taken for this one.
-            ShellMark::Prompt | ShellMark::Input { .. } => self.entered && self.osc.line_broke == Some(true),
+            ShellMark::Prompt { .. } | ShellMark::Input { .. } => {
+                self.entered && self.osc.line_broke == Some(true)
+            }
             _ => false,
         };
         // After the cursor on its row, and on the rows its line wraps into.
@@ -1689,10 +1696,11 @@ mod tests {
     #[test]
     fn only_its_own_mark_ends_a_command() {
         // A command of Fish's own marks what it asks as Fish marks its prompt.
+        let prompt = ShellMark::Prompt { clicks: false };
         let mut x = t("\x1b]133;A\x07~> read\r\n\x1b]133;C\x07\x1b]133;A\x07Name> ");
-        assert_eq!((x.shell_mark(), x.in_command()), (&ShellMark::Prompt, true));
+        assert_eq!((x.shell_mark(), x.in_command()), (&prompt, true));
         x.feed(b"ana\r\n\x1b]133;D;0\x07\x1b]133;A\x07~> ");
-        assert_eq!((x.shell_mark(), x.in_command()), (&ShellMark::Prompt, false));
+        assert_eq!((x.shell_mark(), x.in_command()), (&prompt, false));
         let begins_again = |x: &mut Terminal| assert!(x.begin_again());
         for over in [Terminal::reset, begins_again] {
             x.feed(b"\x1b]133;C\x07$ ");
@@ -1704,6 +1712,24 @@ mod tests {
     /// Text with shell marks (OSC 133) written as `<A>`.
     fn marks(s: &str) -> String {
         s.replace('<', "\x1b]133;").replace('>', "\x07")
+    }
+
+    #[test]
+    fn the_mark_of_a_prompt_says_whether_the_shell_takes_clicks_there() {
+        for (shown, clicks) in [
+            // Fish 4.0, and from 4.1 on.
+            ("<A;special_key=1>~> ", true),
+            ("<A;click_events=1>~> ", true),
+            ("<P;k=i;click_events=1>~> ", true),
+            ("<A>~> ", false),
+            ("<A;aid=1;click_events=0>~> ", false),
+            // The last one counts, but not that of a right prompt.
+            ("<A;click_events=1>~> \r\n<A>~> ", false),
+            ("<A>~> \r\n<A;click_events=1>~> ", true),
+            ("<A;click_events=1>~> <P;k=r>web", true),
+        ] {
+            assert_eq!(t(&marks(shown)).shell_mark(), &ShellMark::Prompt { clicks }, "{shown:?}");
+        }
     }
 
     #[test]

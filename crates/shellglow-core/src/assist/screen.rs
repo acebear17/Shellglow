@@ -145,7 +145,7 @@ pub fn read(
     let area = area.ok_or(Quiet::FullScreen)?;
     let split = match mark {
         ShellMark::Input { .. } => area.at_mark().ok_or(Quiet::NotAtPrompt)?.0.len(),
-        ShellMark::Prompt | ShellMark::Running => return Err(Quiet::NotAtPrompt),
+        ShellMark::Prompt { .. } | ShellMark::Running => return Err(Quiet::NotAtPrompt),
         ShellMark::None | ShellMark::Done => {
             let at = prompt_end(&area.before, device).filter(|_| quiet).ok_or(Quiet::NotAtPrompt)?;
             let prompt = area.before.get(..at).unwrap_or_default();

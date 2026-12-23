@@ -568,8 +568,9 @@ fn empty_prompt(s: &Seen, area: &InputArea) -> Option<bool> {
     Some(match s.probe.shell {
         // The terminal is set the same while they ask a question of their own.
         Kind::PowerShell | Kind::CommandPrompt | Kind::Ksh | Kind::Nushell => false,
-        // And while Fish does. From version 4 on it marks where a prompt starts, and when a command runs.
-        Kind::Fish if *s.mark != ShellMark::Prompt => false,
+        // And while Fish does. From version 4 on it marks where a prompt starts, saying that it takes clicks there, and
+        // when a command runs. An older one marks only what a person has it mark, often no more than the start.
+        Kind::Fish if *s.mark != ShellMark::Prompt { clicks: true } => false,
         // Not while others do, but for a few (`read -e` in Bash and yash, `vared` and `select` in Zsh, `read -n`
         // in mksh after `stty -echo`). Without a word of the system's, only a line editor asks for pastes to be marked.
         _ => s.probe.edits.unwrap_or(s.shell_marks_pastes()),
@@ -1296,14 +1297,16 @@ mod tests {
         }
         // Fish marks its prompt from version 4 on. While the terminal isn't set for its editor, something else asks.
         let a = area("~/src \u{276f} ");
-        let s = Seen { mark: &ShellMark::Prompt, ..seen(Kind::Fish, &a) };
+        let s = Seen { mark: &ShellMark::Prompt { clicks: true }, ..seen(Kind::Fish, &a) };
         assert_eq!(ready(&s), Ok(()));
         assert_eq!(ready(&Seen { probe: Probe { edits: Some(false), ..s.probe }, ..s }), looks);
+        // An older one marks only what a person has it mark: that may not say when a command runs, which may ask.
+        assert_eq!(ready(&Seen { mark: &ShellMark::Prompt { clicks: false }, ..s }), looks);
         // By the marks a command runs. Fish marks what that asks as a prompt too; another may not mark its end.
         let marked = marked("Name> ", "");
         for (area, mark) in [
             (area("$ "), ShellMark::Running),
-            (area("Name> "), ShellMark::Prompt),
+            (area("Name> "), ShellMark::Prompt { clicks: true }),
             (marked, ShellMark::Input { prompt: "Name> ".into() }),
         ] {
             for (shell, in_command) in [(Kind::Fish, true), (Kind::Posix, true), (Kind::Fish, false)] {

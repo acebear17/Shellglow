@@ -1802,7 +1802,7 @@ mod tests {
             }
         }
         // The same, marked as a prompt by the one shell that is known to mark the end of every command.
-        l.feed(b"\r\n\x1b]133;A\x07Name> ");
+        l.feed(b"\r\n\x1b]133;A;click_events=1\x07Name> ");
         rests(&l).await;
         let asks = change_in(cd::Kind::Fish, &l, How::Run, Some(true), Instant::now());
         assert_eq!(asks, waits(Wait::Unsure { looks: true }));
