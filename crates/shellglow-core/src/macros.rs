@@ -44,8 +44,8 @@ pub struct Recorder {
     /// When the last input came.
     last: Option<u64>,
     hidden: bool,
-    /// What was before the cursor when typing began after the last Enter, less what was erased of it since: empty if
-    /// that isn't known, and none until then.
+    /// What was before the cursor when typing began after the last Enter: empty if that isn't known or no longer there,
+    /// and none until then.
     prompt: Option<String>,
 }
 
@@ -87,9 +87,9 @@ impl Recorder {
     pub fn type_chunk(&mut self, chunk: &str, at_ms: u64, line: &CursorLine, hidden: bool) {
         self.set_hidden(hidden);
         let prompt = self.prompt.get_or_insert_with(|| line.before.clone());
-        // What was erased of it may be typed again.
-        if prompt.starts_with(&line.before) {
-            prompt.clone_from(&line.before);
+        // It was erased, or it was the line of the last Enter, which hadn't been answered yet.
+        if !line.before.starts_with(&**prompt) {
+            prompt.clear();
         }
         for (n, piece) in lines(chunk).enumerate() {
             let text = piece.trim_end_matches(['\r', '\n']);
@@ -798,6 +798,13 @@ mod tests {
             // The same again, before anything came of the first.
             ("ls", "$ ls"),
             ("\r", "$ ls"),
+            // One that begins the same, with its first key before that. It is completed.
+            ("echo foo", "$ "),
+            ("\r", "$ echo foo"),
+            ("e", "$ echo foo"),
+            ("cho rea", "$ e"),
+            ("\t", "$ echo rea"),
+            ("\r", "$ echo readme.md "),
             // A question that holds the first letters of its answer, which isn't shown, is asked again: in a row that
             // looks the same, and right after the first.
             ("hunter1", "Hunters' code (hunt...): "),
@@ -820,7 +827,17 @@ mod tests {
         ] {
             r.type_chunk(text, 0, &line(before), false);
         }
-        let kept = ["ls\r", "ls\r", "cd /srv\r", "ls\r", "id\r", "cat fi\t\r", "\x15git sta\t\r"];
+        let kept = [
+            "ls\r",
+            "ls\r",
+            "echo foo\r",
+            "echo rea\t\r",
+            "cd /srv\r",
+            "ls\r",
+            "id\r",
+            "cat fi\t\r",
+            "\x15git sta\t\r",
+        ];
         assert_eq!(r.steps(), kept.map(typed));
         // One was typed for the person, who goes on with it and sends it. Git Bash may have lost its first blank.
         let mut r = Recorder::new(RecorderOptions::default());
