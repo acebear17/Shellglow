@@ -11,7 +11,7 @@ use crate::session::cd;
 use crate::session::folder::Place;
 use crate::session::ssh::Ssh;
 use crate::session::{FromRemote, Link, ToRemote};
-use crate::terminal::{TermEvent, TermOptions, Terminal};
+use crate::terminal::{CursorLine, TermEvent, TermOptions, Terminal};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
@@ -440,8 +440,8 @@ impl Live {
         }
         let mut recorder = lock(&self.macro_recorder);
         let (line, sent) = self.with(|t| {
-            let line = t.question_text();
-            (!secret_question(&line)).then(|| (line, self.send_person(bytes.to_vec())))
+            let line = t.cursor_line();
+            (!secret_question(&t.question_text())).then(|| (line, self.send_person(bytes.to_vec())))
         })?;
         let Some(sent) = sent else {
             drop(recorder);
@@ -455,7 +455,7 @@ impl Live {
     }
     /// Adds what is typed to the macro being recorded, if one is. The recorder is held from before it is sent, so that
     /// what is sent after it is recorded after it too.
-    fn record(&self, recorder: &mut Option<macros::Recorder>, bytes: &[u8], line: &str, hidden: bool) {
+    fn record(&self, recorder: &mut Option<macros::Recorder>, bytes: &[u8], line: &CursorLine, hidden: bool) {
         if let Some(r) = recorder {
             r.type_chunk(&String::from_utf8_lossy(bytes), self.now_ms(), line, hidden);
         }
@@ -797,7 +797,7 @@ impl Live {
         let hidden = recording && self.asks_secret();
         // A paste can hold its Enter, and more than one line.
         let enter = bytes.iter().any(|b| matches!(b, b'\r' | b'\n'));
-        let line = if recording && enter { self.with(|t| t.question_text()) } else { String::new() };
+        let line = if recording && enter { self.with(|t| t.cursor_line()) } else { CursorLine::default() };
         // Looked at once more in the step that sends: the terminal may have been handed over meanwhile. What
         // was kept back is not recorded either.
         let typed = if recording { bytes.clone() } else { Vec::new() };
@@ -1998,6 +1998,23 @@ mod tests {
             assert_eq!(arrived(&mut end), "\x1b[200~cd '/x y'\x1b[201~\x7f/'\r");
             let recorded = lock(&l.macro_recorder).take().unwrap().finish();
             assert_eq!(recorded.steps, [crate::model::MacroStep::Type { text: "cd '/x y/'\r".into() }]);
+        }
+        l.close();
+        let _ = job.await;
+    }
+
+    #[tokio::test]
+    async fn an_answer_that_isn_t_shown_isn_t_recorded_though_its_question_holds_its_first_letters() {
+        let (l, _, _end, job) = connected().await;
+        // It takes two rows, and nothing in it says that the answer is secret.
+        l.feed(b"\r\nTo open the door of the hunters' lodge, write what its keeper told you last week, then Enter> ");
+        let enter: [fn(&Live) -> bool; 2] =
+            [|l| l.send(b"\r".to_vec()), |l| l.send_unless_secret(b"\r") == Some(true)];
+        for enter in enter {
+            record_macro(&l);
+            assert!("hunter2".bytes().all(|key| l.send(vec![key])));
+            assert!(enter(&l));
+            assert_eq!(lock(&l.macro_recorder).take().unwrap().finish().steps, []);
         }
         l.close();
         let _ = job.await;

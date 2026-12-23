@@ -3,6 +3,7 @@
 
 use crate::fs::BoxFuture;
 use crate::model::{Id, Macro, MacroStep, new_id};
+use crate::terminal::CursorLine;
 use crate::tools::Cancel;
 use crate::{Error, Result};
 use serde::{Deserialize, Serialize};
@@ -55,11 +56,18 @@ impl Recorder {
 
     /// What was typed since the last Enter doesn't show on the line it was typed on: it was a password,
     /// whatever the question said, so it is forgotten. Returns whether that was so.
-    pub fn drop_unseen(&mut self, line: &str) -> bool {
+    pub fn drop_unseen(&mut self, line: &CursorLine) -> bool {
         let typed = self.typed_since_enter();
         // Plain letters up to the first key that does something else. The last ones may not be drawn yet.
-        let start: String = typed.chars().take_while(|c| !c.is_control()).take(4).collect();
-        if start.trim().is_empty() || line.contains(start.trim_end()) {
+        let start = typed.split(char::is_control).next().unwrap_or_default();
+        let first: String = start.chars().take(4).collect();
+        // The rows before the cursor's may be a question that holds the first letters of its answer. So with those rows
+        // all that is shown from there up to the cursor must be what was typed.
+        let ends = |n| start.get(..n).is_some_and(|shown| line.before.ends_with(shown));
+        if first.trim().is_empty()
+            || line.row.contains(first.trim_end())
+            || (first.len()..=start.len()).any(ends)
+        {
             return false;
         }
         self.forget_since_enter();
@@ -71,7 +79,7 @@ impl Recorder {
     /// was typed before must show on the line, and text sent together with its Enter never showed at all,
     /// so it is kept only at a shell prompt. Further lines in the same chunk answer something nobody saw
     /// yet, so they and everything after them are left out.
-    pub fn type_chunk(&mut self, chunk: &str, at_ms: u64, line: &str, hidden: bool) {
+    pub fn type_chunk(&mut self, chunk: &str, at_ms: u64, line: &CursorLine, hidden: bool) {
         self.set_hidden(hidden);
         for (n, piece) in lines(chunk).enumerate() {
             let text = piece.trim_end_matches(['\r', '\n']);
@@ -80,7 +88,7 @@ impl Recorder {
                 true
             } else if n == 0 {
                 let typed = self.typed_since_enter();
-                !self.drop_unseen(line) && (text.is_empty() || at_shell_prompt(line, &typed))
+                !self.drop_unseen(line) && (text.is_empty() || at_shell_prompt(&line.row, &typed))
             } else {
                 text.is_empty()
             };
@@ -692,20 +700,53 @@ pub fn import_json(text: &str, taken: &HashSet<Id>) -> Result<Vec<Macro>> {
 mod tests {
     use super::*;
 
+    /// A line that takes this row alone, with the cursor at its end.
+    fn row(text: &str) -> CursorLine {
+        CursorLine { row: text.trim_end().into(), before: text.into() }
+    }
+
     #[test]
     fn what_never_showed_on_screen_is_forgotten() {
         let mut r = Recorder::new(RecorderOptions::default());
         r.push("ls", 0);
-        assert!(!r.drop_unseen("ana@web:~$ ls"));
+        assert!(!r.drop_unseen(&row("ana@web:~$ ls")));
         r.push("\r", 10);
         for (i, c) in "hunter2".chars().enumerate() {
             r.push(&c.to_string(), 2000 * (i as u64 + 1));
         }
-        assert!(r.drop_unseen("[sudo] senha para ana:"));
+        assert!(r.drop_unseen(&row("[sudo] senha para ana:")));
         assert_eq!(r.steps(), [MacroStep::Type { text: "ls\r".into() }]);
         // Keys that type nothing are left alone.
         r.push("\u{1b}[A", 99_000);
-        assert!(!r.drop_unseen(""));
+        assert!(!r.drop_unseen(&row("")));
+    }
+
+    #[test]
+    fn of_a_line_that_takes_more_rows_only_what_was_typed_there_counts() {
+        let cd = "cd '/srv/my logs/of last year'";
+        for (typed, above, row, after, shows) in [
+            // All of it, some letters not drawn yet, and one that the shell suggests more for.
+            (cd, "ana@web:~$ cd '/srv/my l", "ogs/of last year'", "", true),
+            (cd, "ana@web:~$ cd '/srv/my l", "ogs/of last y", "", true),
+            (cd, "ana@web:~$ cd '/srv/my l", "ogs/of last year'", " && ls", true),
+            // Only its end is in the next row, or only its first letter in the one before.
+            ("ls", "ana@web:/srv/a/b/c/d$ l", "s", "", true),
+            // In the cursor's own row its first letters are enough, as when the shell completed the rest.
+            ("cd /sr\t", "", "ana@web:~$ cd /srv/", "", true),
+            // An answer that isn't shown, to a question that holds its first letters, all of them, or ends in one.
+            ("hunter2", "The code of the hunters' lodge, wh", "ich doesn't show> ", "", false),
+            ("hunt", "The code of the hunters' lodge, wh", "ich doesn't show> ", "", false),
+            ("hunter2", "The code of the lodge, the one th", "at starts with h", "", false),
+        ] {
+            let mut r = Recorder::new(RecorderOptions::default());
+            r.push(typed, 0);
+            let line = CursorLine {
+                row: format!("{row}{after}").trim_end().into(),
+                before: format!("{above}{row}"),
+            };
+            assert_eq!(r.drop_unseen(&line), !shows, "{typed:?} {row:?}");
+            assert_eq!(r.steps().is_empty(), !shows, "{typed:?} {row:?}");
+        }
     }
 
     #[test]
@@ -813,16 +854,16 @@ mod tests {
     #[test]
     fn a_password_sent_with_its_enter_is_never_recorded() {
         let mut r = Recorder::new(RecorderOptions::default());
-        r.type_chunk("sudo ls\r", 0, "ana@web:~$ ", false);
+        r.type_chunk("sudo ls\r", 0, &row("ana@web:~$ "), false);
         // Pasted together with its Enter: it never showed, and this is no shell prompt.
-        r.type_chunk("hunter2\r", 10, "[sudo] senha para ana: ", false);
-        r.type_chunk("x\r\r", 20, "Enter code: ", false);
+        r.type_chunk("hunter2\r", 10, &row("[sudo] senha para ana: "), false);
+        r.type_chunk("x\r\r", 20, &row("Enter code: "), false);
         // Pasted lines after the first never showed anywhere.
-        r.type_chunk("id\rhunter2\r", 30, "ana@web:~$ ", false);
-        r.type_chunk("u", 40, "ana@web:~$ ", false);
-        r.type_chunk("ptime\r\n", 50, "ana@web:~$ u", false);
-        r.type_chunk("\r", 60, "ana@web:~$ ", false);
-        r.type_chunk("hunter2\r", 70, "", true);
+        r.type_chunk("id\rhunter2\r", 30, &row("ana@web:~$ "), false);
+        r.type_chunk("u", 40, &row("ana@web:~$ "), false);
+        r.type_chunk("ptime\r\n", 50, &row("ana@web:~$ u"), false);
+        r.type_chunk("\r", 60, &row("ana@web:~$ "), false);
+        r.type_chunk("hunter2\r", 70, &row(""), true);
         let steps = [typed("sudo ls\r"), typed("id\r"), typed("uptime\r"), typed("\n"), typed("\r")];
         assert_eq!(r.steps(), steps);
     }

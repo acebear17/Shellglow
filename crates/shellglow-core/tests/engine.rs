@@ -1002,6 +1002,34 @@ async fn a_macro_ends_a_program_and_then_changes_folder() {
     assert!(n > 0, "this computer has a shell");
 }
 
+/// A macro keeps a line that takes several rows as it was typed.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_macro_keeps_a_line_that_goes_on_in_further_rows() {
+    let w = world().await;
+    let root = w.root.to_string_lossy().replace('\\', "/");
+    std::fs::write(w.root.join(".zshrc"), "").unwrap();
+    let line = "echo one two three four five six seven eight nine ten eleven twelve thirteen fourteen";
+    let mut n = 0;
+    for mut p in every_shell(&root) {
+        // WSL has files of its own, and mksh shows only a part of such a line.
+        if matches!(&*p.label, "WSL" | "mksh") {
+            continue;
+        }
+        n += 1;
+        p.folder = Some(root.clone());
+        let s = w.core.open_program(p, (40, 30)).unwrap();
+        prompt_after(&s, "").await;
+        w.core.record_macro(&s.id, true).unwrap();
+        assert!(line.bytes().all(|key| s.send(vec![key])));
+        until_so(&s, "it is shown", async || s.with(|t| t.cursor_line().before.ends_with(line))).await;
+        assert!(s.send(b"\r".to_vec()));
+        let made = w.core.record_macro(&s.id, false).unwrap().unwrap();
+        assert_eq!(made.steps, [MacroStep::Type { text: format!("{line}\r") }], "{}", s.title());
+        w.core.close_session(&s.id);
+    }
+    assert!(n > 0, "this computer has a shell");
+}
+
 /// With vi's keys a line editor may wait for commands of its own, and nothing shows it: the shell stays where it is
 /// then, and nothing else happens.
 #[tokio::test(flavor = "multi_thread")]

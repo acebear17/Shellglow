@@ -271,6 +271,15 @@ pub struct InputArea {
     pub goes_on: bool,
 }
 
+/// The line the cursor is on, for whether what was typed shows there.
+#[derive(Clone, Debug, Default)]
+pub struct CursorLine {
+    /// The cursor's row.
+    pub row: String,
+    /// What is before the cursor, with the rows before its own that wrap into it.
+    pub before: String,
+}
+
 impl InputArea {
     /// The prompt and what is typed after it, where the shell marked its end.
     pub fn at_mark(&self) -> Option<(&str, &str)> {
@@ -1340,8 +1349,7 @@ impl Terminal {
     pub fn cursor_text(&self) -> String {
         self.line_text(self.term.grid().cursor.point.line)
     }
-    /// The same with the rows before it that it wraps over: in a narrow window a question takes several, and so does
-    /// what is typed.
+    /// The same with the rows before it that it wraps over: in a narrow window a question takes several.
     pub fn question_text(&self) -> String {
         let end = self.term.grid().cursor.point.line;
         let oldest = self.oldest();
@@ -1356,6 +1364,10 @@ impl Terminal {
         }
         s.truncate(s.trim_end().len());
         s
+    }
+    /// The cursor's row and, apart from it, all that is before the cursor.
+    pub fn cursor_line(&self) -> CursorLine {
+        CursorLine { row: self.cursor_text(), before: self.text_before_cursor().0 }
     }
     fn line_text(&self, line: Line) -> String {
         let mut s = String::with_capacity(self.size.cols);
@@ -1841,8 +1853,8 @@ mod tests {
         {
             assert_eq!(after(right), (false, true), "{right}");
         }
-        // A suggestion right after the cursor or one blank on, up to the edge, text that ends before the edge or goes on
-        // below, and text at the edge of the row that the line goes on in.
+        // A suggestion right after the cursor or one blank on, up to the edge, text that ends before the edge or goes
+        // on below, and text at the edge of the row that the line goes on in.
         let next_row = format!("{}\x1b[35G~/src", " ".repeat(36));
         for other in [
             "ls -l /srv/files/of/ana/and/others/",
