@@ -185,11 +185,14 @@ fn line(shell: Kind, reader: Reader, to: &Destination) -> Result<String, Refused
         _ => "cd",
     };
     let line = format!("{command} {}", name.ok_or(Refused::Characters)?);
-    // BusyBox's line editor keeps this many characters, and what is left of a longer line ends in an open quote.
-    if shell == Kind::Posix && line.len() > 1022 {
-        return Err(Refused::Characters);
+    // What is left of a longer line than a line editor keeps ends in an open quote.
+    match shell {
+        // As many as BusyBox's keeps.
+        Kind::Posix if line.len() > 1022 => Err(Refused::Characters),
+        // Ksh's keeps 1021 with vi's keys, and up to 254 of them are the prompt's.
+        Kind::Ksh if line.len() > 767 => Err(Refused::Characters),
+        _ => Ok(line),
     }
-    Ok(line)
 }
 
 /// Whether Command Prompt would read a variable in it, in any quotes: `%…%`. One `%` alone is text.
@@ -766,12 +769,14 @@ mod tests {
         let length = |shell, letter: &str, times| {
             to(shell, &format!("/{}", letter.repeat(times))).map(|line| line.len())
         };
-        assert_eq!(length(Kind::Posix, "a", 1015), Ok(1022));
-        assert_eq!(length(Kind::Posix, "a", 1016), Err(Refused::Characters));
+        for (shell, most) in [(Kind::Posix, 1022), (Kind::Ksh, 767)] {
+            assert_eq!(length(shell, "a", most - 7), Ok(most));
+            assert_eq!(length(shell, "a", most - 6), Err(Refused::Characters), "{shell:?}");
+        }
         // By its number a byte takes four.
         assert_eq!(length(Kind::Posix, "é", 125), Ok(1019));
         assert_eq!(length(Kind::Posix, "é", 126), Err(Refused::Characters));
-        for shell in UNIX.iter().filter(|shell| **shell != Kind::Posix) {
+        for shell in UNIX.iter().filter(|shell| !matches!(shell, Kind::Posix | Kind::Ksh)) {
             assert!(length(*shell, "é", 1000).is_ok(), "{shell:?}");
         }
     }
