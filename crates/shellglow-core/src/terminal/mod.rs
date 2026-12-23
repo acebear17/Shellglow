@@ -268,15 +268,13 @@ pub struct InputArea {
     /// Nothing is shown on the screen's rows under the cursor's line.
     pub below_blank: bool,
     /// By the shell's marks this is a further line of a command, whatever its prompt looks like: that is marked as one
-    /// for such a line, or it isn't marked and a line break came after the one that is.
+    /// for such a line, or it isn't marked and an Enter or a line break came after the one that is.
     pub goes_on: bool,
 }
 
 /// The line the cursor is on, for whether what was typed shows there.
 #[derive(Clone, Debug, Default)]
 pub struct CursorLine {
-    /// Which row the cursor is in, counted from the oldest one that is kept.
-    pub at: usize,
     /// What is before the cursor, with the rows that run on into that one.
     pub before: String,
     /// What is after the cursor in its row.
@@ -1141,10 +1139,14 @@ impl Terminal {
         self.row(line)[last].flags.contains(Flags::WRAPLINE)
     }
     /// Where the line through `line` begins (stops at the oldest kept row, or [`ANCHOR_WALK`] rows up).
-    fn line_start(&self, mut line: Line) -> Line {
+    fn line_start(&self, line: Line) -> Line {
+        self.start_where(line, |row| self.wraps(row))
+    }
+    /// The same, given which rows go on in the row below them.
+    fn start_where(&self, mut line: Line, goes_on: impl Fn(Line) -> bool) -> Line {
         let oldest = self.oldest();
         let mut walked = 0;
-        while line > oldest && walked < ANCHOR_WALK && self.wraps(line - 1) {
+        while line > oldest && walked < ANCHOR_WALK && goes_on(line - 1) {
             line -= 1;
             walked += 1;
         }
@@ -1367,11 +1369,7 @@ impl Terminal {
     pub fn cursor_line(&self) -> CursorLine {
         let cursor = self.term.grid().cursor.point;
         let (line, col) = (cursor.line, cursor.column.0.min(self.size.cols));
-        let oldest = self.oldest();
-        let mut l = line;
-        while l > oldest && (line - l).0 < 64 && (self.wraps(l - 1) || !self.filled(l - 1)) {
-            l -= 1;
-        }
+        let mut l = self.start_where(line, |row| self.wraps(row) || !self.filled(row));
         let (mut before, mut after) = (String::new(), String::new());
         while l < line {
             self.push_row(l, &mut before);
@@ -1379,7 +1377,7 @@ impl Terminal {
         }
         self.push_cells(line, 0..col, &mut before);
         self.push_cells(line, col..self.size.cols, &mut after);
-        CursorLine { at: (line - oldest).0 as usize, before, after }
+        CursorLine { before, after }
     }
     fn line_text(&self, line: Line) -> String {
         let mut s = String::with_capacity(self.size.cols);
@@ -1893,15 +1891,15 @@ mod tests {
             (format!("{x39}y\r\nz"), format!("{x39}yz")),
             (format!("{x39}\r\nz"), format!("{x39} z")),
             (format!("{x39}\u{65e5}z"), format!("{x39}\u{65e5}z")),
+            // Far more rows than the screen has.
+            ("x".repeat(4000), "x".repeat(4000)),
             // A line that ends before the edge.
             (format!("{}\r\nz", "x".repeat(38)), "z".into()),
         ] {
             let x = t(&format!("one\r\n{above} & more\x1b[7D"));
             let line = x.cursor_line();
-            assert_eq!((line.at, line.before, line.after.trim_end()), (2, joined, " & more"), "{above:?}");
+            assert_eq!((line.before, line.after.trim_end()), (joined, " & more"), "{above:?}");
         }
-        // Rows are counted from the oldest one that is kept.
-        assert_eq!(t(&"one\r\n".repeat(30)).cursor_line().at, 30);
     }
 
     /// A session can end anywhere, and the next one starts on the same screen.

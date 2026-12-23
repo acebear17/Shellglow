@@ -44,15 +44,14 @@ pub struct Recorder {
     /// When the last input came.
     last: Option<u64>,
     hidden: bool,
-    /// The line the last Enter was sent on, as it was then.
-    entered: Option<CursorLine>,
-    /// What was before the cursor when typing began after that: empty if that isn't known, and none until then.
+    /// What was before the cursor when typing began after the last Enter, less what was erased of it since: empty if
+    /// that isn't known, and none until then.
     prompt: Option<String>,
 }
 
 impl Recorder {
     pub fn new(options: RecorderOptions) -> Self {
-        Self { options, steps: Vec::new(), last: None, hidden: false, entered: None, prompt: None }
+        Self { options, steps: Vec::new(), last: None, hidden: false, prompt: None }
     }
 
     /// While the terminal hides what is typed (a password), nothing is recorded.
@@ -64,14 +63,16 @@ impl Recorder {
     /// whatever the question said, so it is forgotten. Returns whether that was so.
     pub fn drop_unseen(&mut self, line: &CursorLine) -> bool {
         let typed = self.typed_since_enter();
+        let typed = typed.trim_start_matches(ERASING);
         // Plain letters up to the first key that does something else. The last ones may not be drawn yet.
-        let typed = typed.trim_start_matches(ERASING).chars();
-        let start: String = typed.take_while(|c| !c.is_control()).take(4).collect();
+        let start: String = typed.chars().take_while(|c| !c.is_control()).take(4).collect();
+        let start = start.trim();
         // A question may hold the first letters of its answer, so only what the line got since typing began counts, or
-        // all of it where that can't be told, as when the prompt was drawn anew.
+        // all of it where that can't be told, as when the prompt was drawn anew. A line that ends in all that was typed
+        // shows it, though the same stood there before: its erasing may have been missed.
         let prompt = self.prompt.as_deref().unwrap_or_default();
-        let new = line.before.strip_prefix(prompt).unwrap_or(&line.before);
-        if start.trim().is_empty() || format!("{new}{}", line.after).contains(start.trim_end()) {
+        let new = format!("{}{}", line.before.strip_prefix(prompt).unwrap_or(&line.before), line.after);
+        if start.is_empty() || new.contains(start) || line.before.ends_with(typed) {
             return false;
         }
         self.forget_since_enter();
@@ -85,11 +86,11 @@ impl Recorder {
     /// yet, so they and everything after them are left out.
     pub fn type_chunk(&mut self, chunk: &str, at_ms: u64, line: &CursorLine, hidden: bool) {
         self.set_hidden(hidden);
-        self.prompt.get_or_insert_with(|| {
-            // Before anything came of the last Enter, what is on the line is still what that one sent.
-            let old = |e: &CursorLine| e.at == line.at && line.before.starts_with(&e.before);
-            if self.entered.as_ref().is_some_and(old) { String::new() } else { line.before.clone() }
-        });
+        let prompt = self.prompt.get_or_insert_with(|| line.before.clone());
+        // What was erased of it may be typed again.
+        if prompt.starts_with(&line.before) {
+            prompt.clone_from(&line.before);
+        }
         for (n, piece) in lines(chunk).enumerate() {
             let text = piece.trim_end_matches(['\r', '\n']);
             let keep = if text.len() == piece.len() {
@@ -97,7 +98,8 @@ impl Recorder {
                 true
             } else if n == 0 {
                 let typed = self.typed_since_enter();
-                !self.drop_unseen(line) && (text.is_empty() || at_shell_prompt(&line.before, &typed))
+                let shown = format!("{}{}", line.before, line.after);
+                !self.drop_unseen(line) && (text.is_empty() || at_shell_prompt(&shown, &typed))
             } else {
                 text.is_empty()
             };
@@ -107,7 +109,7 @@ impl Recorder {
             }
             self.push(piece, at_ms);
         }
-        self.sent(chunk, line);
+        self.sent(chunk);
     }
 
     /// Add what was typed on a line that had only its prompt: what there is since the last Enter was cleared there, or
@@ -117,13 +119,12 @@ impl Recorder {
         self.set_hidden(false);
         self.prompt = Some(line.before.clone());
         self.push(text, at_ms);
-        self.sent(text, line);
+        self.sent(text);
     }
 
     /// After an Enter typing begins anew, on a line that isn't known yet if more was sent with it.
-    fn sent(&mut self, text: &str, line: &CursorLine) {
+    fn sent(&mut self, text: &str) {
         if let Some((_, more)) = text.rsplit_once(['\r', '\n']) {
-            self.entered = Some(line.clone());
             self.prompt = (!more.is_empty()).then(String::new);
         }
     }
@@ -763,11 +764,14 @@ mod tests {
             // The cursor was moved back to its start.
             ("ls -l\x1b[H", home, home, "ls -l", true),
             // The prompt was drawn anew meanwhile, or wasn't there yet when typing began.
-            ("ls", home, "ana@web:~ (main)$ ls", "", true),
-            ("ls", "", "ana@web:~$ ls", "", true),
+            ("cd '/srv/m\t", home, "ana@web:~ (main)$ cd '/srv/my logs/", "", true),
+            ("cd '/srv/m\t", "", "ana@web:~$ cd '/srv/my logs/", "", true),
             // What was there before was erased first.
             ("\x15ls", "ana@web:~$ id", "ana@web:~$ ls", "", true),
             ("\x7f\x7fls", "ana@web:~$ id", "ana@web:~$ ls", "", true),
+            // It began like what was typed then.
+            ("\x15git status", "$ git", "$ git status", "", true),
+            ("\x7f3-rc1", "Version: v1.2.3", "Version: v1.2.3-rc1", "", true),
             // An answer that isn't shown, or only as stars, to a question that holds its first letters.
             ("hunter2", lodge, lodge, "", false),
             ("hunter2", lodge, "Code of the hunters' lodge> *******", "", false),
@@ -787,40 +791,48 @@ mod tests {
     #[test]
     fn after_each_enter_typing_begins_on_another_line() {
         let mut r = Recorder::new(RecorderOptions::default());
-        for (text, at, before) in [
-            ("ls", 7, "$ "),
-            ("\r", 7, "$ ls"),
+        // What is typed, and what was before the cursor then.
+        for (text, before) in [
+            ("ls", "$ "),
+            ("\r", "$ ls"),
             // The same again, before anything came of the first.
-            ("ls", 7, "$ ls"),
-            ("\r", 7, "$ ls"),
-            // A question that holds the first letters of its answer, which isn't shown, is asked a second time.
-            ("hunter1", 8, "Hunters' code (hunt...): "),
-            ("\r", 8, "Hunters' code (hunt...): "),
-            ("hunter2", 9, "Hunters' code (hunt...): "),
-            ("\r", 9, "Hunters' code (hunt...): "),
-            // More than a line in one go, and the rest of the second.
-            ("cd /srv\rls", 10, "$ "),
-            ("\r", 11, "$ ls"),
-            ("id\rls", 12, "$ "),
-            (" -l", 13, "$ ls"),
-            ("\r", 13, "$ ls -l"),
-            // No more rows are kept, so the next line has the same number.
-            ("hunter3", 13, "Hunters' code (hunt...): "),
-            ("\r", 13, "Hunters' code (hunt...): "),
+            ("ls", "$ ls"),
+            ("\r", "$ ls"),
+            // A question that holds the first letters of its answer, which isn't shown, is asked again: in a row that
+            // looks the same, and right after the first.
+            ("hunter1", "Hunters' code (hunt...): "),
+            ("\r", "Hunters' code (hunt...): "),
+            ("hunter2", "Hunters' code (hunt...): "),
+            ("\r", "Hunters' code (hunt...): "),
+            ("hunter3", "Hunters' code (hunt...): Again (hunt...): "),
+            ("\r", "Hunters' code (hunt...): Again (hunt...): "),
+            // More than a line in one go, and the rest of the last.
+            ("cd /srv\rls", "$ "),
+            ("\r", "/srv$ ls"),
+            ("id\rcat fi", "/srv$ "),
+            ("\t", "/srv$ cat fi"),
+            ("\r", "/srv$ cat file "),
+            // What was there is erased, and typed again and completed.
+            ("\x15", "/srv$ git"),
+            ("gi", "/srv$ "),
+            ("t sta\t", "/srv$ gi"),
+            ("\r", "/srv$ git status "),
         ] {
-            r.type_chunk(text, 0, &CursorLine { at, ..line(before) }, false);
+            r.type_chunk(text, 0, &line(before), false);
         }
-        assert_eq!(r.steps(), ["ls\r", "ls\r", "cd /srv\r", "ls\r", "id\r", "ls -l\r"].map(typed));
-        // One was typed for the person, who sends it once it is shown.
+        let kept = ["ls\r", "ls\r", "cd /srv\r", "ls\r", "id\r", "cat fi\t\r", "\x15git sta\t\r"];
+        assert_eq!(r.steps(), kept.map(typed));
+        // One was typed for the person, who goes on with it and sends it. Git Bash may have lost its first blank.
         let mut r = Recorder::new(RecorderOptions::default());
-        r.type_on_empty("cd '/x y'", 0, &line("$ "));
-        r.type_chunk("\r", 0, &line("$ cd '/x y'"), false);
+        r.type_on_empty(" cd '/x y'", 0, &line("$ "));
+        r.type_chunk("/s\t", 0, &line("$ cd '/x y'"), false);
+        r.type_chunk("\r", 0, &line("$ cd '/x y'/sub/"), false);
         // One had its Enter, and that question comes right after it.
-        r.type_on_empty("cd '/x y'\r", 0, &line("$ "));
+        r.type_on_empty(" cd '/x y'\r", 0, &line("$ "));
         for text in ["hunter2", "\r"] {
             r.type_chunk(text, 0, &line("Hunters' code (hunt...): "), false);
         }
-        assert_eq!(r.steps(), ["cd '/x y'\r"; 2].map(typed));
+        assert_eq!(r.steps(), [" cd '/x y'/s\t\r", " cd '/x y'\r"].map(typed));
     }
 
     #[test]
@@ -932,12 +944,13 @@ mod tests {
         // Pasted together with its Enter: it never showed, and this is no shell prompt.
         r.type_chunk("hunter2\r", 10, &line("[sudo] senha para ana: "), false);
         r.type_chunk("x\r\r", 20, &line("Enter code: "), false);
+        // Nor is this one: it says after the cursor what it asks for.
+        let asks = CursorLine { after: "Paste your key here".into(), ..line("> ") };
+        r.type_chunk("hunter2\r", 25, &asks, false);
         // Pasted lines after the first never showed anywhere.
         r.type_chunk("id\rhunter2\r", 30, &line("ana@web:~$ "), false);
         r.type_chunk("u", 40, &line("ana@web:~$ "), false);
-        // The shell shows the time at the right edge.
-        let timed = CursorLine { after: "     12:00".into(), ..line("ana@web:~$ u") };
-        r.type_chunk("ptime\r\n", 50, &timed, false);
+        r.type_chunk("ptime\r\n", 50, &line("ana@web:~$ u"), false);
         r.type_chunk("\r", 60, &line("ana@web:~$ "), false);
         r.type_chunk("hunter2\r", 70, &line(""), true);
         let steps = [typed("sudo ls\r"), typed("id\r"), typed("uptime\r"), typed("\n"), typed("\r")];

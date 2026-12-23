@@ -2011,9 +2011,9 @@ mod tests {
         .flat_map(|q| ways.map(|send| (q, send)))
         {
             record_macro(&l);
-            // It is asked a second time.
-            for _ in 0..2 {
-                l.feed(format!("\r\n{question}").as_bytes());
+            // It is asked again: in the next row, right after the first, and in place of it.
+            for start in ["\r\n", "\r\n", "", "\r\x1b[K"] {
+                l.feed(format!("{start}{question}").as_bytes());
                 assert!(b"hunter2\r".iter().all(|key| send(&l, *key)));
             }
             l.feed(b"\r\n$ ");
