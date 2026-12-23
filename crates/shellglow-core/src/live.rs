@@ -179,7 +179,8 @@ pub struct Live {
     hands: Mutex<Hands>,
     /// Whether the person typed something on the line that they haven't sent yet, as far as that can be followed.
     unsent: AtomicBool,
-    /// The same for changing its folder, which looks at the line too: so keys that put nothing there don't count.
+    /// The same for changing its folder, which looks at the line too: so Ctrl-D, Ctrl-L and Ctrl-Z, which put nothing
+    /// there, don't count.
     on_line: AtomicBool,
     /// Whether anything was shown since Enter was last sent, or since it was connected.
     answered: AtomicBool,
@@ -437,21 +438,23 @@ impl Live {
         if self.read_only.load(Ordering::Relaxed) || bytes.is_empty() {
             return Some(false);
         }
+        let mut recorder = lock(&self.macro_recorder);
         let (line, sent) = self.with(|t| {
             let line = t.cursor_text();
             (!secret_question(&t.question_text())).then(|| (line, self.send_person(bytes.to_vec())))
         })?;
         let Some(sent) = sent else {
+            drop(recorder);
             self.tell_kept();
             return Some(false);
         };
-        // After the screen is let go: whoever stops a recording holds these two the other way round.
-        self.record(bytes, &line, false);
+        self.record(&mut recorder, bytes, &line, false);
         Some(sent)
     }
-    /// Adds what is typed to the macro being recorded, if one is.
-    fn record(&self, bytes: &[u8], line: &str, hidden: bool) {
-        if let Some(r) = lock(&self.macro_recorder).as_mut() {
+    /// Adds what is typed to the macro being recorded, if one is. The recorder is held from before it is sent, so that
+    /// what is sent after it is recorded after it too.
+    fn record(&self, recorder: &mut Option<macros::Recorder>, bytes: &[u8], line: &str, hidden: bool) {
+        if let Some(r) = recorder {
             r.type_chunk(&String::from_utf8_lossy(bytes), self.now_ms(), line, hidden);
         }
     }
@@ -786,8 +789,9 @@ impl Live {
             self.tell_kept();
             return false;
         }
+        let mut recorder = lock(&self.macro_recorder);
+        let recording = recorder.is_some();
         // Nothing typed into a hidden question is ever recorded.
-        let recording = lock(&self.macro_recorder).is_some();
         let hidden = recording && self.asks_secret();
         // A paste can hold its Enter, and more than one line.
         let enter = bytes.iter().any(|b| matches!(b, b'\r' | b'\n'));
@@ -796,12 +800,11 @@ impl Live {
         // was kept back is not recorded either.
         let typed = if recording { bytes.clone() } else { Vec::new() };
         let Some(sent) = self.send_person(bytes) else {
+            drop(recorder);
             self.tell_kept();
             return false;
         };
-        if recording {
-            self.record(&typed, &line, hidden);
-        }
+        self.record(&mut recorder, &typed, &line, hidden);
         sent
     }
     /// Send bytes the terminal itself answers with. Nothing is sent but here and in [`Self::type_now`], and only from
@@ -1851,6 +1854,15 @@ mod tests {
         let options = macros::RecorderOptions { shortest_wait_ms: u64::MAX, ..Default::default() };
         *lock(&l.macro_recorder) = Some(macros::Recorder::new(options));
     }
+    /// Until what is being sent waits for the screen. It is to have the recorder by then.
+    fn waits_with_the_recorder(l: &Live) {
+        let from = Instant::now();
+        while l.waiting.load(Ordering::Acquire) == 0 {
+            assert!(from.elapsed() < Duration::from_secs(10), "it doesn't look at the screen");
+            std::thread::yield_now();
+        }
+        assert!(l.macro_recorder.try_lock().is_err(), "it would be recorded in a step of its own");
+    }
 
     #[tokio::test]
     async fn a_macro_that_is_recorded_changes_folder_too() {
@@ -1882,14 +1894,7 @@ mod tests {
             // Both wait for the screen, the person's keys behind the change.
             l.with(|_| {
                 threads.spawn(|| change_since(&l, cd::How::Run, Some(true), Instant::now()));
-                let from = Instant::now();
-                while l.macro_recorder.try_lock().is_ok() {
-                    assert!(
-                        from.elapsed() < Duration::from_secs(10),
-                        "it would be recorded in a step of its own"
-                    );
-                    std::thread::yield_now();
-                }
+                waits_with_the_recorder(&l);
                 threads.spawn(|| l.send(b"ls".to_vec()));
             });
         });
@@ -1897,6 +1902,33 @@ mod tests {
         let recorded = lock(&l.macro_recorder).take().unwrap().finish();
         let steps = ["cd '/x y'\r", "ls"].map(|text| crate::model::MacroStep::Type { text: text.into() });
         assert_eq!(recorded.steps, steps);
+        l.close();
+        let _ = job.await;
+    }
+
+    #[tokio::test]
+    async fn what_is_typed_is_recorded_before_what_is_sent_after_it() {
+        let (l, _, mut end, job) = connected().await;
+        record_macro(&l);
+        l.feed(b"$ ");
+        let ways: [fn(&Live) -> bool; 2] =
+            [|l| l.send(b"ls\r".to_vec()), |l| l.send_unless_secret(b"ls\r") == Some(true)];
+        for send in ways {
+            std::thread::scope(|threads| {
+                let typed = l.with(|_| {
+                    let typed = threads.spawn(|| send(&l));
+                    waits_with_the_recorder(&l);
+                    typed
+                });
+                assert!(typed.join().unwrap());
+            });
+        }
+        assert_eq!(arrived(&mut end), "ls\rls\r");
+        let recorded = lock(&l.macro_recorder).take().unwrap().finish();
+        assert_eq!(
+            recorded.steps,
+            ["ls\r"; 2].map(|text| crate::model::MacroStep::Type { text: text.into() })
+        );
         l.close();
         let _ = job.await;
     }

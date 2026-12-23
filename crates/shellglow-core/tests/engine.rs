@@ -886,6 +886,53 @@ async fn the_shells_of_this_computer_change_folder_for_the_person() {
     assert!(n > 0, "this computer has a shell");
 }
 
+/// Where a shell marks its prompts (OSC 133), a further line of a command is known by that, though it shows the same
+/// there. The prompt stays one when the window gets another size, and beside a right prompt.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_shell_s_marks_tell_its_prompt_from_a_further_line_of_a_command() {
+    use shellglow_core::session::cd::{How, Outcome};
+    let w = world().await;
+    let root = w.root.to_string_lossy().replace('\\', "/");
+    let mut n = 0;
+    // The last leaves it unmarked.
+    for further in ["A;k=s", "P;k=s", ""] {
+        let prompts = |open: &str, close: &str| {
+            let marked = |mark: &str, text: &str| match mark {
+                "" => text.to_string(),
+                _ => format!(r"{open}\e]133;{mark}\a{close}{text}{open}\e]133;B\a{close}"),
+            };
+            let [one, more, right] =
+                [("A", "$ "), (further, "$ "), ("P;k=r", "web>")].map(|(m, t)| marked(m, t));
+            format!("PS1=$'{one}'\nPS2=$'{more}'\nRPS1=$'{right}'\n")
+        };
+        std::fs::write(w.root.join(".bash_profile"), prompts(r"\[", r"\]")).unwrap();
+        std::fs::write(w.root.join(".zshrc"), prompts("%{", "%}")).unwrap();
+        for mut p in every_shell(&root) {
+            if !matches!(&*p.label, "Bash" | "Git Bash" | "Zsh" | "Command Prompt") {
+                continue;
+            }
+            // Command Prompt's own.
+            p.env.push(("PROMPT".into(), r"$E]133;A$E\$P$G$E]133;B$E\".into()));
+            n += 1;
+            let folder = format!("{root}/{n}");
+            std::fs::create_dir(&folder).unwrap();
+            p.folder = Some(root.clone());
+            let s = w.core.open_program(p, (160, 30)).unwrap();
+            prompt_after(&s, "").await;
+            // The screen has the new size at once, and the shell shows its prompt for it a moment later.
+            s.resize(120, 20);
+            until_so(&s, "it is at its prompt in the new size", async || {
+                let here = w.core.change_folder(&s.id, w.core.local_files(), &root, How::Run).await;
+                here.unwrap() == Outcome::Done
+            })
+            .await;
+            goes_to(&w, &s, w.core.local_files(), &folder, &[]).await;
+            w.core.close_session(&s.id);
+        }
+    }
+    assert!(n > 0, "this computer has one of them");
+}
+
 /// With vi's keys a line editor may wait for commands of its own, and nothing shows it: the shell stays where it is
 /// then, and nothing else happens.
 #[tokio::test(flavor = "multi_thread")]

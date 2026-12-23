@@ -95,7 +95,7 @@ impl Destination {
     /// The folder at `path`, as the file pane writes it: of this computer (`here`), or of a server. Nothing is looked
     /// at.
     pub fn new(path: &str, here: bool) -> Result<Self, Refused> {
-        if path.chars().any(char::is_control) {
+        if path.chars().any(|c| c.is_control() || paste::is_line_end(c)) {
             return Err(Refused::Characters);
         }
         if !here && on_drive(path.trim_start_matches('/')) {
@@ -122,7 +122,8 @@ enum Reader {
     Shell,
     /// That shell, or something that was started in it.
     Unsure,
-    /// Any shell the person takes it to later: it is offered to them, or a macro keeps it.
+    /// Any shell the person takes it to later: it is offered to them, or a macro keeps it. The command is still the
+    /// first shell's, and another may not know it.
     Later,
 }
 
@@ -132,7 +133,8 @@ enum Reader {
 /// A terminal of Windows hands a shell the characters that were typed. Elsewhere a shell gets their bytes, and which
 /// characters they are, or whether they are keys of its line editor's, depends on the locale it was started with. So a
 /// name with others than ASCII's is typed there with their numbers. Nor is it typed as it is where a shell of Windows
-/// may have started one of those (`wsl`, `ssh`).
+/// may have started one of those (`wsl`, `ssh`). Windows' own shells know no such numbers that others read too: what is
+/// offered there, or kept in a macro, has the characters themselves.
 fn line(shell: Kind, reader: Reader, to: &Destination) -> Result<String, Refused> {
     let (path, windows) = (to.0.as_str(), on_drive(&to.0));
     let own = if windows { path.replace('/', "\\") } else { path.to_string() };
@@ -522,6 +524,9 @@ fn at_mark(area: &InputArea) -> Option<(&str, &str)> {
 /// the shell's. A question that a command of the shell's own asks (`read -p 'Name> '`), which the system knows nothing
 /// of, doesn't, unless it is asked with the line editor for commands (`read -e`) and looks the same.
 fn empty_prompt(s: &Seen, area: &InputArea) -> Option<bool> {
+    if area.goes_on {
+        return None;
+    }
     if let Some((prompt, _)) = at_mark(area) {
         // Anything can send the mark, but not have a line editor wait. What is shown below may be more of the line.
         let sure = s.probe.edits != Some(false) && area.below_blank && !of_another(s.probe.shell, prompt);
@@ -558,27 +563,32 @@ fn of_another(shell: Kind, prompt: &str) -> bool {
     shell == Kind::PowerShell && prompt.starts_with('[') && prompt.contains("]: ")
 }
 
+/// What follows the names of the environments that are on, as Python's: each stands in brackets before the prompt.
+fn after_environments(mut line: &str) -> Option<&str> {
+    while line.starts_with('(') {
+        line = line.split_once(") ")?.1;
+    }
+    Some(line)
+}
+
 /// Whether the line is, to the letter, the prompt that a shell shows as long as nobody gives it another.
 fn own_prompt(shell: Kind, line: &str) -> bool {
+    let prompt = after_environments(line).unwrap_or_default();
     let folder = match shell {
         Kind::Posix | Kind::Ksh | Kind::GitBash => return matches!(line, "$ " | "# "),
         Kind::Csh => return matches!(line, "> " | "% " | "# "),
         // Theirs say more than a sign.
         Kind::Bash | Kind::Elvish | Kind::Unknown => return false,
-        // Each environment that is on, as one of Python's, has its name before it.
-        _ if line.starts_with('(') => {
-            return line.split_once(") ").is_some_and(|(_, prompt)| own_prompt(shell, prompt));
-        }
-        Kind::CommandPrompt => line.strip_suffix('>').filter(|folder| on_drive(folder)),
-        Kind::PowerShell => line.strip_prefix("PS ").and_then(|l| l.strip_suffix("> ")),
+        Kind::CommandPrompt => prompt.strip_suffix('>').filter(|folder| on_drive(folder)),
+        Kind::PowerShell => prompt.strip_prefix("PS ").and_then(|l| l.strip_suffix("> ")),
         // `ana@web ~/src> `, and with a `#` for root.
         Kind::Fish => {
-            let (who, rest) = line.split_once(' ').unwrap_or_default();
+            let (who, rest) = prompt.split_once(' ').unwrap_or_default();
             let folder = rest.strip_suffix("> ").or_else(|| rest.strip_suffix("# "));
             folder.filter(|folder| who.contains('@') && folder.starts_with(['~', '/']))
         }
         Kind::Nushell => {
-            line.strip_suffix("> ").filter(|folder| folder.starts_with(['~', '/']) || on_drive(folder))
+            prompt.strip_suffix("> ").filter(|folder| folder.starts_with(['~', '/']) || on_drive(folder))
         }
     };
     // What stands after a prompt may end as one does.
@@ -960,8 +970,16 @@ mod tests {
 
     #[test]
     fn nothing_that_can_end_the_line_is_typed() {
-        for no in ["/tmp/a\nrm -rf ~", "/tmp/a\rb", "/tmp/\x1b[200~", "/tmp/\x03", "/tmp/\u{9b}x", "C:/a\tb"]
-        {
+        for no in [
+            "/tmp/a\nrm -rf ~",
+            "/tmp/a\rb",
+            "/tmp/\x1b[200~",
+            "/tmp/\x03",
+            "/tmp/\u{9b}x",
+            "C:/a\tb",
+            "/tmp/a\u{2028}b",
+            "C:/a\u{2029}b",
+        ] {
             for here in [true, false] {
                 assert_eq!(Destination::new(no, here), Err(Refused::Characters), "{no:?}");
             }
@@ -1148,6 +1166,14 @@ mod tests {
         }
     }
 
+    #[test]
+    fn any_number_of_environments_may_be_on() {
+        let names = "(web) ".repeat(200_000);
+        for (prompt, is) in [("ana@web ~> ", true), ("(ana@web ~> ", false)] {
+            assert_eq!(own_prompt(Kind::Fish, &format!("{names}{prompt}")), is, "{prompt}");
+        }
+    }
+
     /// A command of the shell's own asks: to the system nothing but the shell runs.
     #[test]
     fn a_question_of_the_shell_itself_is_not_taken_for_its_prompt() {
@@ -1286,6 +1312,25 @@ mod tests {
             let shown = "Total: 5 % ";
             let a = InputArea { filled: shown.len(), ..area(&format!("{shown}{before}")) };
             assert_eq!(ready(&seen(shell, &a)), Ok(()));
+        }
+    }
+
+    #[test]
+    fn a_further_line_of_a_command_is_left_alone_whatever_its_prompt() {
+        for (shell, prompt) in [
+            (Kind::Posix, "$ "),
+            (Kind::Bash, "~/src \u{276f} "),
+            (Kind::GitBash, "$ "),
+            (Kind::Nushell, "~> "),
+            (Kind::PowerShell, r"PS C:\Users\ana> "),
+        ] {
+            for a in [area(prompt), marked(prompt, "")] {
+                assert_eq!(ready(&seen(shell, &a)), Ok(()), "{shell:?} {prompt}");
+                let a = InputArea { goes_on: true, ..a };
+                let s = seen(shell, &a);
+                let left = Err(Wait::Unsure { looks: false });
+                assert_eq!((ready(&s), may_type(&s)), (left, left), "{shell:?} {prompt}");
+            }
         }
     }
 
