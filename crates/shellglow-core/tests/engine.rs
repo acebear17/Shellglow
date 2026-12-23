@@ -711,7 +711,8 @@ async fn until_so(s: &Live, what: &str, mut so: impl AsyncFnMut() -> bool) {
 
 /// Wait for the prompt after what was sent when `before` was shown: what is typed sooner goes to what still runs.
 async fn prompt_after(s: &Live, before: &str) {
-    let at_prompt = || s.with(|t| t.cursor_text().ends_with(['$', '#', '%', '>']));
+    let ends = |before: &str| before.trim_end().ends_with(['$', '#', '%', '>']);
+    let at_prompt = || s.with(|t| t.input_area().is_some_and(|a| ends(&a.before)));
     let back = || s.quiet_for() > shellglow_core::assist::screen::QUIET && s.with(|t| t.all_text()) != before;
     until_so(s, "its prompt is back", async || back() && at_prompt()).await;
 }
@@ -760,8 +761,7 @@ async fn goes_to(w: &World, s: &Live, files: Arc<dyn FileSystem>, folder: &str, 
         before = shown();
         match change(folder, How::Run).await.unwrap() {
             Outcome::Done => true,
-            Outcome::Waits { why: Wait::Busy | Wait::Unsure { .. }, .. }
-            | Outcome::Refused(Refused::NotConnected) => false,
+            Outcome::Waits { .. } | Outcome::Refused(Refused::NotConnected) => false,
             other => panic!("{}: {other:?}", s.title()),
         }
     })

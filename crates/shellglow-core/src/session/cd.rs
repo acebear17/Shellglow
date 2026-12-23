@@ -490,11 +490,11 @@ fn ready(s: &Seen) -> Result<(), Wait> {
     let sign = |typed: &str| s.probe.shell == Kind::Nushell && matches!(typed, "> " | ": ");
     let on_it =
         |(_, typed): (&str, &str)| !(typed.trim().is_empty() || sign(typed)) || !area.ends_at_cursor();
-    if s.typed || at_mark(area).is_some_and(on_it) {
-        return Err(Wait::Typed);
-    }
     // What is shown has settled, and is what the system was asked about.
     let resting = s.quiet.is_some_and(|quiet| quiet > QUIET);
+    if s.typed || (resting && at_mark(area).is_some_and(on_it)) {
+        return Err(Wait::Typed);
+    }
     // Fish marks what its own `read` shows as a prompt too, but only Fish is known to mark the end of every command.
     let running = *s.mark == ShellMark::Running || (s.in_command && s.probe.shell == Kind::Fish);
     match empty_prompt(s, area).filter(|_| resting) {
@@ -1347,6 +1347,8 @@ mod tests {
         for a in [marked("\u{279c}  ~ ", "git st"), InputArea { after_blank: false, ..empty() }] {
             let s = seen(Kind::Posix, &a);
             assert_eq!((ready(&s), may_type(&s)), (Err(Wait::Typed), Err(Wait::Typed)));
+            // Until it rests it may be what was sent just now.
+            assert_eq!(ready(&Seen { quiet: Some(QUIET), ..s }), Err(Wait::Busy));
         }
         // More of it may be shown below.
         let a = InputArea { below_blank: false, ..empty() };
