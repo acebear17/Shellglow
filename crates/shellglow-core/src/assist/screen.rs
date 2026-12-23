@@ -27,7 +27,8 @@ pub struct Line {
     pub input: String,
 }
 
-/// Output must have stopped this long for a line to be a prompt, when the shell sends no marks.
+/// Output must have stopped this long for a line to be a prompt: for Assist when the shell sends no marks, for changing
+/// its folder (`session::cd`) always.
 pub const QUIET: Duration = Duration::from_millis(150);
 
 /// How prompts end, when the shell sends no marks.

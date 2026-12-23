@@ -446,13 +446,13 @@ impl Live {
             return Some(false);
         };
         // After the screen is let go: whoever stops a recording holds these two the other way round.
-        self.record(|r, ms| r.type_chunk(&String::from_utf8_lossy(bytes), ms, &line, false));
+        self.record(bytes, &line, false);
         Some(sent)
     }
-    /// Adds what is typed to the macro being recorded, if one is, with the time it was typed at.
-    fn record(&self, add: impl FnOnce(&mut macros::Recorder, u64)) {
+    /// Adds what is typed to the macro being recorded, if one is.
+    fn record(&self, bytes: &[u8], line: &str, hidden: bool) {
         if let Some(r) = lock(&self.macro_recorder).as_mut() {
-            add(r, self.now_ms());
+            r.type_chunk(&String::from_utf8_lossy(bytes), self.now_ms(), line, hidden);
         }
     }
     /// How long ago this was opened, in milliseconds: what is typed and shown is timed by it.
@@ -715,15 +715,14 @@ impl Live {
     /// Type for the person what takes the shell to a folder
     /// ([`Core::change_folder`](crate::engine::Core::change_folder)), if what the terminal shows at this moment allows
     /// it. `probe` is what the system said of the shell, asked at `asked`: it counts only while nothing was shown
-    /// since, nor an Enter sent that is still to be answered. `marks`: pastes may be marked. All of it is looked at,
-    /// sent and recorded in one step, so nothing comes in between.
+    /// since, nor an Enter sent that is still to be answered. All of it is looked at, sent and recorded in one step, so
+    /// nothing comes in between.
     pub(crate) fn change_folder(
         &self,
         to: &cd::Destination,
         how: cd::How,
         probe: cd::Probe,
         asked: Instant,
-        marks: bool,
     ) -> cd::Outcome {
         let refused = |why| Err(cd::Outcome::Refused(why));
         // The recorder, the screen, the hands: in this order, as everything else that holds two of them.
@@ -736,8 +735,10 @@ impl Live {
             if hands.held.is_some() {
                 return refused(cd::Refused::Held);
             }
-            // Before how long ago the question was: the time between the two then never hides what was shown since.
-            let quiet = (self.answered.load(Ordering::Relaxed) && !t.holding()).then(|| self.quiet_for());
+            // Output is timed in whole milliseconds: what came in the same one may have come after the question.
+            let as_asked =
+                u128::from(self.last_output.load(Ordering::Relaxed)) < (asked - self.started).as_millis();
+            let counts = as_asked && self.answered.load(Ordering::Relaxed) && !t.holding();
             let area = t.input_area();
             let seen = cd::Seen {
                 probe,
@@ -747,12 +748,10 @@ impl Live {
                 secret: secret_question(&t.question_text()),
                 setting_up: self.setting_up(),
                 typed: self.on_line.load(Ordering::Relaxed),
-                quiet,
-                // When output came is kept in whole milliseconds, so one more is allowed for.
-                asked: asked.elapsed() + Duration::from_millis(1),
+                quiet: counts.then(|| self.quiet_for()),
                 marks_pastes: t.bracketed_paste(),
             };
-            let bytes = cd::to_type(to, how, &seen, marks)?;
+            let bytes = cd::to_type(to, how, &seen)?;
             self.type_now(bytes.clone()).map_err(|e| match e {
                 // It has yet to take what was sent before.
                 mpsc::error::TrySendError::Full(()) => cd::waits(to, probe.shell, cd::Wait::Busy),
@@ -769,7 +768,7 @@ impl Live {
         // The line was empty: what the macro has since the last Enter was cleared there, or never shown, as a password
         // isn't.
         if let Some(r) = recorder.as_mut() {
-            r.drop_unseen("");
+            r.forget_since_enter();
             r.set_hidden(false);
             r.push(&String::from_utf8_lossy(&bytes), self.now_ms());
         }
@@ -800,7 +799,7 @@ impl Live {
             return false;
         };
         if recording {
-            self.record(|r, ms| r.type_chunk(&String::from_utf8_lossy(&typed), ms, &line, hidden));
+            self.record(&typed, &line, hidden);
         }
         sent
     }
@@ -1622,7 +1621,7 @@ mod tests {
         asked: Instant,
     ) -> cd::Outcome {
         let probe = cd::Probe { shell, alone, edits: Some(true) };
-        l.change_folder(&cd::Destination::new("/x y", false).unwrap(), how, probe, asked, true)
+        l.change_folder(&cd::Destination::new("/x y", false).unwrap(), how, probe, asked)
     }
     /// The same in Bash.
     fn change_since(l: &Live, how: cd::How, alone: Option<bool>, asked: Instant) -> cd::Outcome {
@@ -1659,10 +1658,10 @@ mod tests {
         assert_eq!(change(&l, How::Run, None).await, waits(Wait::Unsure { looks: true }));
         assert_eq!((arrived(&mut end).as_str(), l.with(|t| t.offset())), ("", 3));
         assert_eq!(change(&l, How::Run, Some(true)).await, Outcome::Done);
-        assert_eq!((arrived(&mut end).as_str(), l.with(|t| t.offset())), ("cd /'x y'\r", 0));
+        assert_eq!((arrived(&mut end).as_str(), l.with(|t| t.offset())), ("cd /'x y/'\r", 0));
         // Nothing more until the shell has answered.
         assert_eq!(change(&l, How::Run, Some(true)).await, waits(Wait::Busy));
-        l.feed(b"cd /'x y'\r\nana@web:/x y$ ");
+        l.feed(b"cd /'x y/'\r\nana@web:/x y$ ");
         // Typed for the person to look at, it is on their line, and stays there.
         assert_eq!(change(&l, How::Type, None).await, Outcome::Done);
         l.feed(b"cd '/x y'");
@@ -1681,7 +1680,7 @@ mod tests {
         // A shell that asks for pastes to be marked gets it as one.
         l.feed(b"^C\r\n\x1b[?2004hana@web:~$ ");
         assert_eq!(change(&l, How::Run, Some(true)).await, Outcome::Done);
-        assert_eq!(arrived(&mut end), "\x03\x1b[200~cd /'x y'\x1b[201~\r");
+        assert_eq!(arrived(&mut end), "\x03\x1b[200~cd /'x y/'\x1b[201~\r");
         // Some shells show nothing for keys that do nothing: Ctrl+C, Ctrl+Z, Backspace or Left where nothing was typed.
         for keys in ["\x03", "\x1a", "\x7f\x03", "\x1b[D\x03"] {
             assert!(l.send(vec![3]));
@@ -1702,7 +1701,12 @@ mod tests {
         use cd::{How, Outcome, Wait};
         let (l, _, mut end, job) = connected().await;
         l.feed(b"$ ");
-        assert_eq!(change(&l, How::Type, Some(true)).await, Outcome::Done);
+        rests(&l).await;
+        // Shown in the same millisecond, it may have come after.
+        let shown = l.started + Duration::from_millis(l.last_output.load(Ordering::Relaxed));
+        assert_eq!(change_since(&l, How::Type, Some(true), shown), waits(Wait::Busy));
+        let after = shown + Duration::from_millis(1);
+        assert_eq!(change_since(&l, How::Type, Some(true), after), Outcome::Done);
         assert!(l.send(vec![3]));
         l.feed(b"^C\r\n$ ");
         let _ = arrived(&mut end);
@@ -1752,7 +1756,7 @@ mod tests {
             assert_eq!(l.unfit_for_ai(), Some(UNSENT));
             let _ = arrived(&mut end);
             assert_eq!(change(&l, How::Run, Some(true)).await, Outcome::Done, "{key}");
-            assert_eq!(arrived(&mut end), "cd /'x y'\r");
+            assert_eq!(arrived(&mut end), "cd /'x y/'\r");
         }
         l.close();
         let _ = job.await;
@@ -1769,7 +1773,7 @@ mod tests {
         // Room again: the line is as empty as it was.
         assert!(!arrived(&mut end).contains("cd"));
         assert_eq!(change(&l, How::Run, Some(true)).await, Outcome::Done);
-        assert_eq!(arrived(&mut end), "cd /'x y'\r");
+        assert_eq!(arrived(&mut end), "cd /'x y/'\r");
         l.close();
         let _ = job.await;
     }
@@ -1836,7 +1840,7 @@ mod tests {
         assert_eq!(change(&l, How::Run, Some(true)).await, waits(Wait::Busy));
         l.feed(b"$ ");
         assert_eq!(change(&l, How::Run, Some(true)).await, Outcome::Done);
-        assert_eq!(arrived(&mut end), "\x03cd /'x y'\r");
+        assert_eq!(arrived(&mut end), "\x03cd /'x y/'\r");
         l.close();
         let _ = job.await;
     }
@@ -1853,13 +1857,14 @@ mod tests {
         // A prompt that the shell marks can end in anything.
         for (question, prompt) in [("Code: ", "$ "), ("Password: ", "\x1b]133;A\x07~/src \x1b]133;B\x07")] {
             record_macro(&l);
-            // An answer that isn't shown is not part of it, here once the question is given up.
+            // An answer that isn't shown is not part of it, here once the question is given up. A line may be cleared
+            // first.
             l.feed(format!("\r\n{question}").as_bytes());
-            assert!(l.send(b"hunter2".to_vec()) && l.send(vec![3]));
+            assert!(l.send(b"\x15hunter2".to_vec()) && l.send(vec![3]));
             l.feed(format!("^C\r\n{prompt}").as_bytes());
             assert_eq!(change(&l, cd::How::Run, Some(true)).await, cd::Outcome::Done);
             let recorded = lock(&l.macro_recorder).take().unwrap().finish();
-            assert_eq!(recorded.steps, [crate::model::MacroStep::Type { text: "cd /'x y'\r".into() }]);
+            assert_eq!(recorded.steps, [crate::model::MacroStep::Type { text: "cd /'x y/'\r".into() }]);
         }
         l.close();
         let _ = job.await;
@@ -1886,9 +1891,9 @@ mod tests {
                 threads.spawn(|| l.send(b"ls".to_vec()));
             });
         });
-        assert_eq!(arrived(&mut end), "cd /'x y'\rls");
+        assert_eq!(arrived(&mut end), "cd /'x y/'\rls");
         let recorded = lock(&l.macro_recorder).take().unwrap().finish();
-        let steps = ["cd /'x y'\r", "ls"].map(|text| crate::model::MacroStep::Type { text: text.into() });
+        let steps = ["cd /'x y/'\r", "ls"].map(|text| crate::model::MacroStep::Type { text: text.into() });
         assert_eq!(recorded.steps, steps);
         l.close();
         let _ = job.await;

@@ -227,8 +227,7 @@ impl Core {
         }
         // Last, so that what the system says still holds when the line is typed.
         let probe = probe(&live).await;
-        let marks = self.settings.bool("terminal.bracketed_paste");
-        let outcome = live.change_folder(&to, how, probe, asked, marks);
+        let outcome = live.change_folder(&to, how, probe, asked);
         if outcome == Outcome::Done && how == cd::How::Run {
             // As after the person's own Enter, Assist learns the prompt anew: it may show the folder.
             self.assist_typed(session, &Key::Enter, Mods::default());

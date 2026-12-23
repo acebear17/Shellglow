@@ -221,7 +221,7 @@ struct Osc {
     marks: Vec<(usize, u8)>,
 }
 
-/// Where the shell says it is, by its OSC 133 marks: what Assist needs to know (ADR 0032 §4).
+/// Where the shell says it is, by its OSC 133 marks: for Assist (ADR 0032 §4) and for changing its folder (ADR 0065).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum ShellMark {
     /// The shell sent no mark yet.
@@ -238,7 +238,7 @@ pub enum ShellMark {
     Done,
 }
 
-/// The line being typed at, as Assist reads it (ADR 0032 §4).
+/// The line being typed at, as Assist (ADR 0032 §4) and changing its folder (ADR 0065) read it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct InputArea {
     /// The cursor's row on the screen and its column.
@@ -897,8 +897,8 @@ impl Terminal {
         })
     }
 
-    /// The line being typed at, for Assist: what is before the cursor, where the shell said typing starts, and
-    /// whether anything is shown after the cursor or under its line. None on the alternate screen.
+    /// The line being typed at: what is before the cursor, where the shell said typing starts, and whether anything is
+    /// shown after the cursor or under its line. None on the alternate screen.
     pub fn input_area(&self) -> Option<InputArea> {
         if self.alt_screen() {
             return None;
@@ -1634,12 +1634,16 @@ mod tests {
         {
             assert_eq!(after(right), (false, true), "{right}");
         }
-        // A suggestion right after the cursor, however long, text that ends before the edge or goes on below, and text
-        // at the edge of the row that the line goes on in.
+        // A suggestion right after the cursor or one blank on, up to the edge, text that ends before the edge or goes on
+        // below, and text at the edge of the row that the line goes on in.
         let next_row = format!("{}\x1b[35G~/src", " ".repeat(36));
-        for other in
-            ["ls -l /srv/files/of/ana/and/others/", "\x1b[20Glater", "\x1b[35G~/src and more", &next_row]
-        {
+        for other in [
+            "ls -l /srv/files/of/ana/and/others/",
+            " ls -l /srv/files/of/ana/and/others",
+            "\x1b[20Glater",
+            "\x1b[35G~/src and more",
+            &next_row,
+        ] {
             assert_eq!(after(other), (false, false), "{other}");
         }
     }

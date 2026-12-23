@@ -109,7 +109,8 @@ impl Recorder {
         Zeroizing::new(typed.collect())
     }
 
-    fn forget_since_enter(&mut self) {
+    /// Forget all since the last Enter, whatever it was.
+    pub(crate) fn forget_since_enter(&mut self) {
         let from = self.since_enter();
         for s in self.steps.drain(from..) {
             if let MacroStep::Type { mut text } = s {

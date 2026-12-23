@@ -95,17 +95,18 @@ folder, when the person asks for it:
 2. **It runs only where the system and the screen both show that the shell waits for a command.** The system says that
    the shell the terminal was opened with alone reads what is typed: one that was started in it may be running a script.
    The screen shows an empty prompt: that shell's standard one, one it marks (OSC 133), or one that ends as prompts do.
-   For the last two, the terminal is also set as a line editor needs it: it hands on each key as it is and shows none
-   itself. Shells leave it otherwise for their own questions, whether for a line or for one key, unless they are told to
-   ask with that editor (`read -e` in Bash, `vared` in Zsh). Such a question can't be told from a prompt that looks the
-   same, nor can one that is to the letter the shell's standard prompt: these get the command for an answer. Where the
-   system doesn't say how it is set, as for Git Bash, a marked prompt counts as it is, and for the last the shell's
-   request to have pastes marked counts instead. PowerShell, Command Prompt, Ksh and Fish ask with the editor that reads
-   their commands, so there only the first two prompts count. Fish marks its own from version 4 on, and its questions
-   too: its marks also say when a command runs that may ask, but not that a start file or a key's binding does.
-   PowerShell can also hand what is typed to another computer or program (`Enter-PSSession`, `Enter-PSHostProcess`),
-   and reads it alone all the same. Only the name in brackets that it puts before the other's prompt says so, and there
-   the command is only offered.
+   The standard one may have the names of environments before it, such as Python's. For the last two, the terminal is
+   also set as a line editor needs it: it hands on each key as it is and shows none itself. Shells leave it otherwise
+   for their own questions, whether for a line or for one key, except for a few (`read -e` in Bash, `vared` and
+   `select` in Zsh). Such a question can't be told from a prompt that looks the same, nor can one that is to the letter
+   the shell's standard prompt: these get the command for an answer. Where the system doesn't say how it is set, as for
+   Git Bash, a marked prompt counts as it is, and for the last the shell's request to have pastes marked counts instead.
+   PowerShell, Command Prompt, Ksh, Nushell and Fish leave it set as for a command whenever they ask, so there only the
+   first two prompts count. Nushell marks its own unless it is told not to, and Fish from version 4 on. Fish marks its
+   questions too: its marks also say when a command runs that may ask, but not that a start file or a key's binding
+   does. PowerShell can also hand what is typed to another computer or program (`Enter-PSSession`,
+   `Enter-PSHostProcess`), and reads it alone all the same. Only the name in brackets that it puts before the other's
+   prompt says so, and there the command is only offered.
 3. **What the person typed is never typed over.** It counts until they press Enter or Ctrl+C, whatever the terminal
    shows, as anything can draw over it. When the command isn't run, a message says why. Where the line looks like an
    empty prompt, and the system doesn't say that another program reads it instead of a shell, the message offers to type
@@ -117,10 +118,14 @@ folder, when the person asks for it:
    itself started. Where nothing can be told, as in the Flatpak or on servers without `/proc`, nothing runs by itself.
 5. **A folder's name is only ever text to the shell.** Each kind of shell gets it in its own quotes, or with every
    character but the plainest by its number: where shells read bytes and a letter is beyond ASCII, and where no quotes
-   hold it. A line editor with vi's keys may wait for commands of its own instead of text, and nothing shows which. So
-   for sh and its kin the quotes begin after the first `/`: that starts a search there, which takes the rest of the
-   line, and the shell stays where it is. A name that can't be written this way is refused. So are network paths, which
-   would sign in to whichever computer they name, and the shells of Windows servers, which can't be told apart.
+   hold it. A line editor with vi's keys may wait for commands of its own instead of text, and nothing shows which. The
+   shell is to stay where it is then. So for sh and its kin the quotes begin after the first `/`, which starts a search
+   there that takes the rest of the line. Every name has them, as a search for a plain one would bring back an older
+   command. In Ksh `cd` starts text there instead, and so do some drives' letters in Git Bash: the rest is then read as
+   a path, and ends in a `/`, as only a folder's can. The line goes in as a marked paste only in shells that ask for
+   that themselves: the others take the marks for keys, and a program that was cut off may have left them on. A name
+   that can't be written this way is refused. So are paths that name another computer (`//server/share`), as a shell
+   that went there would sign in to it, and the shells of Windows servers, which can't be told apart.
 
 | Option for Windows | Why not |
 |---|---|

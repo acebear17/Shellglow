@@ -342,25 +342,29 @@ async fn a_prompt_is_learned_anew_once_its_shell_was_taken_to_a_folder() {
         local,
     };
     let mut w = world().await;
+    // Without remarks no row is kept for them: a shell shows its line again whenever that comes or goes.
+    w.core.change_setting("ai_assist.remarks", Value::Bool(false)).unwrap();
     let bash = local::shells(&local::program_found).into_iter().find(|p| p.label == "Bash");
     let mut bash = bash.expect("this computer has Bash");
     bash.args = ["--norc", "--noprofile"].map(Into::into).into();
     bash.env = [("PS1", r"\w> "), ("HISTFILE", "")].map(|(k, v)| (k.into(), v.into())).into();
     bash.folder = Some("/usr".into());
     w.live = w.core.open_program(bash, (60, 10)).unwrap();
-    let shows = async |prompt: &str, times: usize| {
-        until(|| w.live.quiet_for() > QUIET && w.screen().matches(prompt).count() == times).await;
+    // What is sent before the shell waits again may be lost.
+    let rests = async |line: &str| {
+        until(|| w.live.quiet_for() > QUIET && w.live.with(|t| t.cursor_text()) == line).await;
     };
-    shows("/usr>", 1).await;
+    rests("/usr>").await;
     // It is learned with the first key.
     w.key(Key::Text("x".into()), PLAIN);
+    rests("/usr> x").await;
     assert!(w.live.send(vec![3]));
-    shows("/usr>", 2).await;
+    rests("/usr>").await;
     // Off until the shell is there, so nothing looks at the line before that.
     w.core.set_assist_host("local", false).unwrap();
     let went = w.core.change_folder(&w.live.id, w.core.local_files(), "/usr/bin", How::Run).await;
     assert_eq!(went.unwrap(), Outcome::Done);
-    shows("/usr/bin>", 1).await;
+    rests("/usr/bin>").await;
     w.core.set_assist_host("local", true).unwrap();
     let mut line = String::from("/usr/bin> ");
     for c in "git sta".chars() {
