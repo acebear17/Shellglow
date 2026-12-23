@@ -523,10 +523,11 @@ fn the_find_bar_has_the_keyboard_each_time_it_is_asked_for() {
     ];
     let types = |key: &str| send(WindowEvent::KeyPressed { text: key.into() });
     for (n, (name, ask)) in ways.into_iter().enumerate() {
-        // The bar is closed the first time, and open the second.
-        for _ in 0..2 {
+        // The bar is closed the first time, and open after that. The last time it is asked for right away.
+        for at_once in [false, false, true] {
             w.ui.cd_send(w.ui.cd_to(which).unwrap(), How::Run);
-            assert!(has_keyboard(&w, &web), "{name}");
+            i_slint_backend_testing::mock_elapsed_time(Duration::ZERO);
+            assert!(at_once || has_keyboard(&w, &web), "{name}");
             ask();
             assert!(!has_keyboard(&w, &web), "{name}");
             types(&n.to_string());

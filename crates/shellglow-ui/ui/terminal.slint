@@ -444,7 +444,8 @@ export component TerminalPage inherits Rectangle {
                         edited(t) => { Api.find(t); }
                         accepted => { Api.find-step(true); }
                         key(e) => { if (e.text == Key.Escape) { Api.find-close(); return true; } false }
-                        init => { self.grab(); }
+                        // That it has the keyboard from the start isn't told as a change.
+                        init => { self.grab(); root.finding = true; }
                         changed has-focus => { root.finding = self.has-focus; }
                     }
                     Label { text: Api.find-count; color: Theme.soft; font-size: Theme.t-small; }
