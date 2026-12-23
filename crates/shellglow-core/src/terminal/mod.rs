@@ -216,17 +216,17 @@ struct Osc {
     over: bool,
     titles: usize,
     /// What the sequence just finished was, when the place it ended at counts: a shell mark (OSC 133 A, B, C or
-    /// D, but `s` where the prompt for a further line starts, or `p` if that may be the one it had already), `J` for
-    /// clearing the scrollback (CSI 3 J), `c` for a full reset (ESC c).
+    /// D, but `s` where the prompt for a further line starts, and `p` where a prompt may be the one it had already),
+    /// `J` for clearing the scrollback (CSI 3 J), `c` for a full reset (ESC c).
     new_mark: Option<u8>,
     /// Those marks in the bytes given back, each with where in them it ended, so the cursor can be read there.
     marks: Vec<(usize, u8)>,
-    /// The last of the shell's marks is where typing starts (133;B).
-    typing: bool,
+    /// The last of the shell's marks.
+    last: Option<u8>,
     /// A right prompt started since, and didn't end.
     right: bool,
-    /// Whether the cursor went on by a line break since typing could start (133;B). Not if it was put in the top left
-    /// corner first: so Windows' console starts when it shows the whole screen again, line by line.
+    /// Whether the cursor went on by a line break since typing could start (133;B) or Enter was sent. Not if it was put
+    /// in the top left corner first: so Windows' console starts when it shows the whole screen again, line by line.
     line_broke: Option<bool>,
 }
 
@@ -502,12 +502,15 @@ impl Osc {
             // may say which kind (ADR 0065).
             let (mark, options) = r.split_once(';').unwrap_or((r, ""));
             let kind = options.split(';').find_map(|o| o.strip_prefix("k="));
+            // Without a line break before it this may be the same one: for a new size of the window a shell shows its
+            // prompt again, Bash its last line alone, and Git Bash only once the next key comes.
+            let same = self.line_broke != Some(true);
             match (mark, kind) {
-                // Without a line break before it this may be the same one: for a new size of the window, Bash shows the
-                // last line of its prompt again.
-                ("P", Some("s" | "c")) if self.line_broke != Some(true) => self.marked(b'p'),
+                ("P", Some("s" | "c")) if same && self.last == Some(b'B') => self.marked(b'p'),
                 ("A" | "P", Some("s" | "c")) => self.marked(b's'),
-                ("A" | "P", Some("r")) => self.right = self.typing,
+                ("A" | "P", Some("r")) => self.right = self.last == Some(b'B'),
+                // After a marked end this counts as the next one: PowerShell shows that without a line break.
+                ("A" | "P", _) if same && matches!(self.last, Some(b'A' | b's' | b'p')) => self.marked(b'p'),
                 ("A" | "P", _) => self.marked(b'A'),
                 ("B", _) => self.marked(b'B'),
                 ("C", _) => self.marked(b'C'),
@@ -527,10 +530,10 @@ impl Osc {
         if std::mem::take(&mut self.right) && mark == b'B' {
             return;
         }
-        self.typing = mark == b'B';
-        if self.typing {
+        if mark == b'B' {
             self.line_broke = None;
         }
+        self.last = Some(mark);
         self.new_mark = Some(mark);
     }
 }
@@ -924,6 +927,7 @@ impl Terminal {
     /// is for a further line of the command.
     pub(crate) fn after_enter(&mut self) {
         self.entered = true;
+        self.osc.line_broke = None;
     }
 
     /// The text of the cursor's line, wrapped rows joined, from its start up to the cursor (blanks kept), and how much
@@ -1702,6 +1706,8 @@ mod tests {
             // The first one takes two lines, each marked.
             ("<A>one\r\n<P;k=s>$ <B>", "\r\n<P;k=s>$ <B>"),
             ("<A>one\r\n<A;k=s>$ ", "\r\n<A;k=s>$ "),
+            // Windows' console shows its whole screen again before the Enter is answered.
+            ("<A>$ ", "\x1b[Hout\r\n$ if a\r\n<P;k=s>$ "),
         ] {
             // Where no end is marked, only the Enter before it tells.
             let enter = |x: &mut Terminal| {
@@ -1754,7 +1760,8 @@ mod tests {
         x.after_enter();
         feed(&mut x, "\x1b[2;1H$ ");
         assert!(goes_on(&x));
-        feed(&mut x, "\r\n<A>$ <B>");
+        x.after_enter();
+        feed(&mut x, "\x1b[3;1H<A>$ <B>");
         assert!(!goes_on(&x));
         // Both marks come before a prompt that takes two lines.
         assert!(!goes_on(&t(&marks("<A><B>one\r\n$ "))));
@@ -1786,6 +1793,25 @@ mod tests {
         for shown in ["if a\r\n<P;k=s>$ <B>", again] {
             feed(&mut x, shown);
             assert!(goes_on(&x), "{shown:?}");
+        }
+        // Where no end is marked only the Enter tells, and a shell may show its prompt again before it answers that.
+        let (one, two) = ("<A>$ ", "<A>one\r\n<A;k=s>$ ");
+        let (one_again, two_again) = (format!("\r\x1b[J{one}"), format!("\r\x1b[1A\x1b[J{two}"));
+        for (first, again) in [(one, one_again.repeat(2)), (two, two_again)] {
+            let mut x = t(&marks(&format!("out\r\n{first}")));
+            x.after_enter();
+            feed(&mut x, &format!("{again}if a\r\n<A;k=s>$ "));
+            assert!(goes_on(&x), "{first:?}");
+            // The command is given up.
+            feed(&mut x, &format!("^C\r\n{first}"));
+            assert!(!goes_on(&x), "{first:?}");
+        }
+        // What a session shows first counts as the answer to an Enter, and a command may show nothing (`read -s`).
+        for before in ["", "<A>$ read -s a\r\n<C>"] {
+            let mut x = t(&marks(before));
+            x.after_enter();
+            feed(&mut x, two);
+            assert!(!goes_on(&x), "{before:?}");
         }
     }
 
