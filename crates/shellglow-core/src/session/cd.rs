@@ -337,8 +337,8 @@ pub(crate) struct Probe {
     /// Whether it alone reads what is typed. None when that isn't known.
     pub alone: Option<bool>,
     /// Whether the terminal is set as a line editor needs it: it hands on each key, and shows none itself. A question
-    /// for a whole line needs neither. One for a single key may need both, but leaves what the keys mean as it was,
-    /// which no line editor does. None when that isn't known.
+    /// for a whole line needs neither. One for a single key may need both, but, except in mksh, leaves what the keys
+    /// mean as it was, which no line editor does. None when that isn't known.
     pub edits: Option<bool>,
 }
 
@@ -537,9 +537,10 @@ fn at_mark(area: &InputArea) -> Option<(&str, &str)> {
 
 /// Whether the line is a prompt, nothing having been typed there: None when it isn't, and if so whether it counts as
 /// the shell's. A question that a command of the shell's own asks (`read -p 'Name> '`), which the system knows nothing
-/// of, doesn't, unless it is asked with the line editor for commands (`read -e`) and looks the same.
+/// of, doesn't, unless the terminal is set for it as for a command (`read -e`) and it looks the same.
 fn empty_prompt(s: &Seen, area: &InputArea) -> Option<bool> {
-    if area.goes_on {
+    // Fish clears what it showed under its prompt and goes back up there. A further line of its own begins with blanks.
+    if area.goes_on && s.probe.shell != Kind::Fish {
         return None;
     }
     if let Some((prompt, _)) = at_mark(area) {
@@ -566,8 +567,8 @@ fn empty_prompt(s: &Seen, area: &InputArea) -> Option<bool> {
         Kind::PowerShell | Kind::CommandPrompt | Kind::Ksh | Kind::Nushell => false,
         // And while Fish does. From version 4 on it marks where a prompt starts, and when a command runs.
         Kind::Fish if *s.mark != ShellMark::Prompt => false,
-        // Not while others do, but for a few (`read -e` in Bash and yash, `vared` and `select` in Zsh). Without a
-        // word of the system's, only a line editor asks for pastes to be marked.
+        // Not while others do, but for a few (`read -e` in Bash and yash, `vared` and `select` in Zsh, `read -n`
+        // in mksh after `stty -echo`). Without a word of the system's, only a line editor asks for pastes to be marked.
         _ => s.probe.edits.unwrap_or(s.shell_marks_pastes()),
     })
 }
@@ -1395,6 +1396,13 @@ mod tests {
                 let left = Err(Wait::Unsure { looks: false });
                 assert_eq!((ready(&s), may_type(&s)), (left, left), "{shell:?} {prompt}");
             }
+        }
+        // Fish gave a command up, or cleared a list of what a word can be. In a further line there is no prompt.
+        let prompt = "ana@web ~> ";
+        let mark = ShellMark::Input { prompt: prompt.into() };
+        for (a, is) in [(marked(prompt, ""), Ok(())), (area("      "), Err(Wait::Unsure { looks: false }))] {
+            let a = InputArea { goes_on: true, ..a };
+            assert_eq!(ready(&Seen { mark: &mark, ..seen(Kind::Fish, &a) }), is, "{a:?}");
         }
     }
 

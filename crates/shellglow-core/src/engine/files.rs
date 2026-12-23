@@ -216,8 +216,9 @@ impl Core {
         if live.state() != State::Ready {
             return Ok(Outcome::Refused(Refused::NotConnected));
         }
-        // The person can write a path that goes up (`..`) or starts in their home folder. Only the server knows where
-        // that leads: a shell takes a `..` back from the text alone, also after a link to somewhere else.
+        // The person can write a path that goes up (`..`), which this computer's files don't take, or starts in their
+        // home folder. Only the server knows where that leads: a shell takes a `..` back from the text alone, also
+        // after a link to somewhere else.
         let real;
         let folder = if here || folder.starts_with('/') && !folder.split('/').any(|part| part == "..") {
             folder

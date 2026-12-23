@@ -756,12 +756,37 @@ async fn goes_to(w: &World, s: &Live, files: Arc<dyn FileSystem>, folder: &str, 
     let made = async |name: &str| files.stat(&join(folder, name)).await.is_ok();
     let back = parent(folder);
     let shown = || s.with(|t| t.all_text());
+    prompt_after(s, "").await;
+    let before = shown();
+    assert!(s.send(b"(\r".to_vec()));
+    let goes_on = || shown() != before && !s.with(|t| t.cursor_text().contains('(')) && s.quiet_for() > QUIET;
+    until_so(s, "the rest of the command is asked for", async || goes_on()).await;
+    for how in [How::Run, How::Type] {
+        let mut r = Outcome::Done;
+        // Some shells color what was typed a little later.
+        until_so(s, "it rests", async || {
+            r = change(folder, how).await.unwrap();
+            !matches!(r, Outcome::Waits { why: Wait::Busy, .. })
+        })
+        .await;
+        let left = matches!(r, Outcome::Waits { why: Wait::Typed | Wait::Unsure { looks: false }, .. });
+        assert!(left, "{}: {r:?}", s.title());
+    }
+    let before = shown();
+    assert!(s.send(vec![3]));
+    prompt_after(s, &before).await;
+    // Given up, the line is empty again. A prompt that comes right after the `^C` isn't known as one.
+    if s.with(|t| t.cursor_text().contains("^C")) {
+        let before = shown();
+        assert!(s.send(b"\r".to_vec()));
+        prompt_after(s, &before).await;
+    }
     let mut before = String::new();
     until_so(s, "it rests at a prompt", async || {
         before = shown();
         match change(folder, How::Run).await.unwrap() {
             Outcome::Done => true,
-            Outcome::Waits { .. } | Outcome::Refused(Refused::NotConnected) => false,
+            Outcome::Waits { .. } => false,
             other => panic!("{}: {other:?}", s.title()),
         }
     })
@@ -775,24 +800,6 @@ async fn goes_to(w: &World, s: &Live, files: Arc<dyn FileSystem>, folder: &str, 
     let before = shown();
     assert!(s.send(b"\r".to_vec()));
     until_so(s, "the line runs as it was begun", async || made("begun.txt").await).await;
-    prompt_after(s, &before).await;
-    let before = shown();
-    assert!(s.send(b"(\r".to_vec()));
-    let goes_on = || shown() != before && !s.with(|t| t.cursor_text().contains('(')) && s.quiet_for() > QUIET;
-    until_so(s, "the rest of the command is asked for", async || goes_on()).await;
-    for how in [How::Run, How::Type] {
-        let mut r = Outcome::Done;
-        // Some shells color what was typed a little later.
-        until_so(s, "it rests", async || {
-            r = change(&back, how).await.unwrap();
-            !matches!(r, Outcome::Waits { why: Wait::Busy, .. })
-        })
-        .await;
-        let left = matches!(r, Outcome::Waits { why: Wait::Typed | Wait::Unsure { looks: false }, .. });
-        assert!(left, "{}: {r:?}", s.title());
-    }
-    let before = shown();
-    assert!(s.send(vec![3]));
     prompt_after(s, &before).await;
     for (ask, answer) in asks {
         assert!(s.send(format!("{ask}\r").into_bytes()));
@@ -811,6 +818,10 @@ async fn goes_to(w: &World, s: &Live, files: Arc<dyn FileSystem>, folder: &str, 
     let file = change(&join(folder, "begun.txt"), How::Run).await.unwrap();
     assert_eq!(file, Outcome::Refused(Refused::NotFolder));
     assert!(change(&join(folder, "gone"), How::Run).await.is_err());
+    // Of a path that goes up only a server says where it leads.
+    if s.is_here() {
+        assert!(change(&format!("{folder}/.."), How::Run).await.is_err());
+    }
     // A path on the network isn't even looked at: that would sign in to the computer it names. Only this computer's own
     // files have none where it isn't Windows.
     if cfg!(windows) || !s.is_here() {
@@ -927,11 +938,14 @@ async fn a_shell_s_marks_tell_its_prompt_from_a_further_line_of_a_command() {
             prompt_after(&s, "").await;
             // The screen has the new size at once, and the shell shows its prompt for it a moment later.
             s.resize(120, 20);
+            let mut before = String::new();
             until_so(&s, "it is at its prompt in the new size", async || {
+                before = s.with(|t| t.all_text());
                 let here = w.core.change_folder(&s.id, w.core.local_files(), &root, How::Run).await;
                 here.unwrap() == Outcome::Done
             })
             .await;
+            prompt_after(&s, &before).await;
             goes_to(&w, &s, w.core.local_files(), &folder, &[]).await;
             w.core.close_session(&s.id);
         }
