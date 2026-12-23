@@ -609,6 +609,10 @@ fn an_enter_that_chose_the_line_and_is_still_held_is_not_for_the_terminal() {
     }
     assert!(has_keyboard(&w, &web));
     still(Key::Return.into());
+    // It goes on while Shift is pressed.
+    press(Key::Shift.into());
+    still(Key::Return.into());
+    w.ui.app.window().dispatch_event(WindowEvent::KeyReleased { text: Key::Shift.into() });
     // One that is pressed there is, however long it is held.
     press("l".into());
     still("l".into());
