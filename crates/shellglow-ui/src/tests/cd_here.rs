@@ -500,10 +500,12 @@ fn a_dialog_keeps_the_keyboard_whatever_a_message_types_in_the_terminal() {
     let which = beside(&w, server(), "/srv");
     choose(&w, which, &["data"]);
     let conflict = |open| crate::EditConflictData { open, ..Default::default() };
-    let dialogs: [(&str, &dyn Fn(bool)); 3] = [
+    let keys = |open| if open { w.ui.shortcut_record("app.palette") } else { w.ui.shortcut_cancel() };
+    let dialogs: [(&str, &dyn Fn(bool)); 4] = [
         ("a file that changed", &|open| w.ui.api().set_edit_conflict(conflict(open))),
         ("a script's form", &|open| w.ui.api().set_script_form_open(open)),
         ("Proton Pass", &|open| w.ui.api().set_pass_install_open(open)),
+        ("a shortcut's keys", &keys),
     ];
     assert!(has_keyboard(&w, &web));
     for (name, show) in dialogs {

@@ -152,7 +152,7 @@ component Pane inherits Rectangle {
     // The pane in front takes the keyboard when it comes forward, or when what covered it is gone. Never while
     // something else is open, and never from a field the person is typing in unless they ask for it: with Escape on a
     // divider, with "Back to now", or by having a command typed here.
-    property <bool> free: root.data.active && Api.page == "terminal" && !Api.locked && !Api.palette-open && !Api.prompt-open && !Api.paste-open && !Api.picker-open && Api.import-step == 0 && !Api.update-open && !Api.passbolt-open && !Api.bitwarden-open && !Api.reservations-open && !Api.ai-add-open && !Api.asking && !Api.menu-open && !Api.sheet-open && !Api.share-open && !Api.raise-open && !Api.ai-full-open && !Api.edit-conflict.open && !Api.script-form-open && !Api.pass-install-open && Api.suggestions.length == 0;
+    property <bool> free: root.data.active && Api.page == "terminal" && !Api.locked && !Api.palette-open && !Api.prompt-open && !Api.paste-open && !Api.picker-open && Api.import-step == 0 && !Api.update-open && !Api.passbolt-open && !Api.bitwarden-open && !Api.reservations-open && !Api.ai-add-open && !Api.asking && !Api.menu-open && !Api.sheet-open && !Api.share-open && !Api.raise-open && !Api.ai-full-open && !Api.edit-conflict.open && !Api.script-form-open && !Api.pass-install-open && Api.recording == "" && Api.suggestions.length == 0;
     // They asked for it while Find was open. Find that is opened after they asked keeps the keyboard as ever.
     property <bool> asked;
     // Whether they are typing in Find.
