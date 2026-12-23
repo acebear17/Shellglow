@@ -904,6 +904,47 @@ async fn the_shells_of_this_computer_change_folder_for_the_person() {
     assert!(n > 0, "this computer has a shell");
 }
 
+/// A folder that the shell may not enter: it says so itself and stays where it is, and the terminal goes on.
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread")]
+async fn a_shell_that_may_not_enter_a_folder_stays_where_it_is() {
+    use shellglow_core::session::cd::{How, Outcome};
+    use std::os::unix::fs::PermissionsExt;
+    let w = world().await;
+    let root = w.root.to_string_lossy().into_owned();
+    let shut = format!("{root}/shut");
+    std::fs::create_dir(&shut).unwrap();
+    // It may still be listed, so it is taken away with the rest.
+    std::fs::set_permissions(&shut, std::fs::Permissions::from_mode(0o600)).unwrap();
+    if std::fs::metadata(format!("{shut}/.")).is_ok() {
+        println!("skipped: this account may enter every folder");
+        return;
+    }
+    std::fs::write(w.root.join(".zshrc"), "").unwrap();
+    let mut n = 0;
+    for mut p in every_shell(&root) {
+        // PowerShell says that it is there, and then can do nothing in it.
+        if p.label == "PowerShell" {
+            continue;
+        }
+        n += 1;
+        p.folder = Some(root.clone());
+        let s = w.core.open_program(p, (160, 30)).unwrap();
+        let mut before = String::new();
+        until_so(&s, "it rests at a prompt", async || {
+            before = s.with(|t| t.all_text());
+            let r = w.core.change_folder(&s.id, w.core.local_files(), &shut, How::Run).await;
+            r.unwrap() == Outcome::Done
+        })
+        .await;
+        prompt_after(&s, &before).await;
+        assert!(s.send(format!("echo ok >{n}.txt\r").into_bytes()));
+        until_so(&s, "it is where it was", async || w.root.join(format!("{n}.txt")).exists()).await;
+        w.core.close_session(&s.id);
+    }
+    assert!(n > 0, "this computer has a shell");
+}
+
 /// Where a shell marks its prompts (OSC 133), a further line of a command is known by that, though it shows the same
 /// there. The prompt stays one when the window gets another size, and beside a right prompt.
 #[tokio::test(flavor = "multi_thread")]
