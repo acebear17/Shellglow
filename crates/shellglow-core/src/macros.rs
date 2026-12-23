@@ -120,17 +120,21 @@ impl Recorder {
         }
     }
 
-    /// Forget the line typed since the last Enter, as it was cleared. What may have ended or stopped a program stays:
-    /// Ctrl+C, and the others of [`ENDING`] where nothing was typed before them. So does Ctrl+L there.
+    /// Forget the line typed since the last Enter, as it was cleared. What may have ended or stopped a program stays
+    /// ([`ENDING`]), and so does Ctrl+L. In a line that was begun, that and Ctrl+D do something else, and go with it.
     pub(crate) fn forget_cleared(&mut self) {
         let from = self.since_enter();
         let mut begun = false;
         for s in self.steps.iter_mut().skip(from) {
             if let MacroStep::Type { text } = s {
                 let keys = text.chars().filter(|c| {
-                    let key = *c == '\x03' || (!begun && (*c == '\x0c' || ENDING.contains(c)));
-                    begun = !key;
-                    key
+                    begun = match c {
+                        '\x03' => false,
+                        '\x04' | '\x0c' | '\x1a' | '\x1c' => begun,
+                        _ => true,
+                    };
+                    // These two stop or end a program whatever was typed before them.
+                    !begun || matches!(c, '\x1a' | '\x1c')
                 });
                 let kept = keys.collect();
                 zeroize::Zeroize::zeroize(text);
@@ -711,9 +715,11 @@ mod tests {
             ("\x15hunter2", ""),
             ("\x04", "\x04"),
             ("\x1a\x0cls\x03\x04", "\x1a\x0c\x03\x04"),
-            ("\x1c\x03", "\x1c\x03"),
-            // In a line that was begun they do something else.
-            ("ls\x04\x0c\x1a\x1c\x03", "\x03"),
+            ("\x1c\x0c\x03", "\x1c\x0c\x03"),
+            // `less` took the letter for a command, and was stopped.
+            ("j\x1a\x03", "\x1a\x03"),
+            // A line that was begun may still be there after Ctrl+Z and Ctrl+\.
+            ("ls\x04\x1a\x0c\x1c\x04\x03", "\x1a\x1c\x03"),
         ] {
             // At once, or with a pause before each.
             for pause in [0, 2000] {
