@@ -173,10 +173,10 @@ fn line(shell: Kind, reader: Reader, to: &Destination) -> Result<String, Refused
             let folder = format!("{rest}/");
             let name = match shell {
                 _ if rest.is_empty() => String::new(),
-                Kind::Fish => fish_quoted(&folder),
                 // A blank stands outside of the quotes, so the name is one word in an open one too: after `msg='` the
                 // second would be a command.
                 _ if plain && !has_sign => format!("'{}'", folder.replace(' ', r"'\ '")),
+                Kind::Fish => fish_quoted(&folder),
                 _ => by_numbers(shell, reader, &folder),
             };
             Some(format!("{start}{name}"))
@@ -222,8 +222,8 @@ fn many_dots(part: &str) -> bool {
 /// With every character but the plainest by its number, as this shell writes one. A `-` isn't plain, as what starts
 /// with it is an option, nor is a blank, as in an open quote a word ends there.
 ///
-/// `$'…'` stays text where a command that goes on hands it to a shell again, as `ssh web "` does. But not all of sh's
-/// kin know it, and all have `printf`.
+/// `$'…'` stays text where a quote that is still open goes to a shell again, as that of `ssh web "` does. But not all
+/// of sh's kin know it, and all have `printf`.
 ///
 /// One that isn't known is most likely of sh's kin. Any other, Fish before 3.4 too, makes an error of that or goes
 /// elsewhere; none runs what is in the name.
@@ -249,11 +249,12 @@ fn by_numbers(shell: Kind, reader: Reader, path: &str) -> String {
     out
 }
 
-/// In single quotes, with what goes by its number outside of them, byte by byte.
+/// In single quotes, with what goes by its number outside of them, byte by byte. So does a blank, as in an open quote a
+/// word ends there.
 fn fish_quoted(path: &str) -> String {
     let mut out = String::from("'");
     for c in path.chars() {
-        if c.is_ascii() && !SIGNS.contains(c) {
+        if c.is_ascii() && c != ' ' && !SIGNS.contains(c) {
             out.push(c);
             continue;
         }
@@ -750,7 +751,7 @@ mod tests {
             ("/srv/my files", r"cd /'srv/my'\ 'files/'"),
             ("/tmp/ *?[x]  a,b~^=%+@- ", r"cd /'tmp/'\ '*?[x]'\ ''\ 'a,b~^=%+@-'\ '/'"),
         ] {
-            for shell in [Kind::Posix, Kind::Bash, Kind::Ksh] {
+            for shell in [Kind::Posix, Kind::Bash, Kind::Ksh, Kind::Fish] {
                 assert_eq!(to(shell, folder), Ok(line.into()), "{shell:?}");
             }
         }
@@ -774,7 +775,7 @@ mod tests {
                 (Kind::Bash, bash.clone()),
                 (Kind::Ksh, bash.clone()),
                 (Kind::GitBash, bash),
-                (Kind::Fish, format!("cd /'a'\\X{sign:02x}' b/'")),
+                (Kind::Fish, format!("cd /'a'\\X{sign:02x}''\\X20'b/'")),
                 (Kind::Csh, format!("cd \"`printf '/a\\{sign:03o}\\040b'`\"")),
                 (Kind::Nushell, format!("cd \"/a\\u{{{sign:x}}}\\u{{20}}b\"")),
                 (Kind::Elvish, format!("cd \"/a\\U{sign:08x}\\U00000020b\"")),
@@ -783,7 +784,9 @@ mod tests {
             }
         }
         // A blank alone would make words.
-        assert_eq!(to(Kind::Bash, "/a b"), Ok(r"cd /'a'\ 'b/'".into()));
+        for shell in [Kind::Bash, Kind::Fish] {
+            assert_eq!(to(shell, "/a b"), Ok(r"cd /'a'\ 'b/'".into()), "{shell:?}");
+        }
         assert_eq!(to(Kind::Nushell, "/a b"), Ok(r#"cd "/a\u{20}b""#.into()));
         assert_eq!(perhaps(Kind::Nushell, "/a b"), Ok("cd '/a b'".into()));
     }
@@ -847,10 +850,8 @@ mod tests {
 
     #[test]
     fn fish_gets_what_it_reads_in_single_quotes_outside_of_them() {
-        assert_eq!(to(Kind::Fish, "/tmp/a\\'b c"), Ok(r"cd /'tmp/a'\X5c''\X27'b c/'".into()));
+        assert_eq!(to(Kind::Fish, "/tmp/a\\'b c"), Ok(r"cd /'tmp/a'\X5c''\X27'b'\X20'c/'".into()));
         assert_eq!(to(Kind::Fish, "/tmp/x\\"), Ok(r"cd /'tmp/x'\X5c'/'".into()));
-        assert_eq!(to(Kind::Fish, "/tmp/*?[x] a,b~^=%+@-"), Ok("cd /'tmp/*?[x] a,b~^=%+@-/'".into()));
-        assert_eq!(to(Kind::Fish, "/"), Ok("cd /".into()));
     }
 
     /// A shell with vi's keys may take the first letters for commands, and nothing shows that.
