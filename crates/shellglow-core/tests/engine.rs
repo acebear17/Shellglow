@@ -1109,16 +1109,40 @@ async fn a_folder_s_name_is_text_also_in_a_command_that_goes_on() {
     for file in [".zshrc", ".yashrc"] {
         std::fs::write(w.root.join(file), "").unwrap();
     }
+    // Folders, the commands that are begun before the shell is to go there, and what ends those.
+    let signs = "$(mkdir${IFS}a) '; mkdir b; ' mkdir c `mkdir d` (mkdir e) #";
+    let kin = [
+        ("x mkdir a", "msg='a", "'"),
+        (signs, "msg='a", "'"),
+        (signs, "msg=\"a", "\""),
+        (signs, ": `:", "`"),
+        // These run what they get, and only some shells can write a name so that it stays one there.
+        (signs, "env \"A=a", "\" true"),
+        (signs, "sh -c \": a", "\""),
+    ];
+    let signs = "$(mkdir a) '; mkdir b; ' (mkdir c) #";
+    let powershell = [(signs, "echo 'a", "'"), (signs, "echo \"a", "\"")];
     let mut n = 0;
     for mut p in every_shell(&root) {
-        let posix = ["Bash", "Git Bash", "Zsh", "sh", "dash", "ash", "ksh", "ksh93", "mksh", "yash"];
-        if !posix.contains(&&*p.label) {
-            continue;
-        }
+        // How further lines are asked for just like the first one.
+        let (alike, begun) = match &*p.label {
+            "Bash" | "Git Bash" | "Zsh" | "ksh" | "ksh93" => ("PS2='$ '", &kin[..]),
+            "sh" | "dash" | "ash" | "mksh" | "yash" => ("PS2='$ '", &kin[..4]),
+            // Somebody's own prompt counts there only where it is marked.
+            "PowerShell 7" | "PowerShell" => (
+                "$p = \"{0}]133;A{1}web> {0}]133;B{1}\" -f [char]27, [char]7; function prompt { $p }; \
+                 Set-PSReadLineOption -ContinuationPrompt $p",
+                &powershell[..],
+            ),
+            _ => continue,
+        };
         n += 1;
         let from = w.root.join(n.to_string());
-        let to = format!("{root}/{n}/'; mkdir made; '$(mkdir made) `mkdir made` (mkdir made) #");
-        std::fs::create_dir_all(&to).unwrap();
+        for (name, ..) in begun {
+            std::fs::create_dir_all(from.join(name)).unwrap();
+        }
+        let there = || std::fs::read_dir(&from).unwrap().count();
+        let before = there();
         p.folder = Some(format!("{root}/{n}"));
         let s = w.core.open_program(p, (160, 30)).unwrap();
         let sends = async |keys: &str| {
@@ -1127,9 +1151,10 @@ async fn a_folder_s_name_is_text_also_in_a_command_that_goes_on() {
             prompt_after(&s, &before).await;
         };
         prompt_after(&s, "").await;
-        sends("PS2='$ '\r").await;
-        for quote in ["'", "\"", "`"] {
-            sends(&format!(": {quote}:\r")).await;
+        sends(&format!("{alike}\r")).await;
+        for (name, begin, end) in begun {
+            let to = format!("{root}/{n}/{name}");
+            sends(&format!("{begin}\r")).await;
             let mut before = String::new();
             until_so(&s, "the line is typed", async || {
                 before = s.with(|t| t.all_text());
@@ -1138,12 +1163,12 @@ async fn a_folder_s_name_is_text_also_in_a_command_that_goes_on() {
             })
             .await;
             prompt_after(&s, &before).await;
-            // The person ends the quote.
-            sends(&format!("{quote}\r")).await;
+            // The person goes on with their command.
+            sends(&format!("{end}\r")).await;
         }
         assert!(s.send(b"echo ok >after\r".to_vec()));
         until_so(&s, "it is where it was", async || from.join("after").exists()).await;
-        assert!(!from.join("made").exists(), "{}", s.title());
+        assert_eq!(there(), before + 1, "{}: {}", s.title(), s.with(|t| t.all_text()));
         w.core.close_session(&s.id);
     }
     assert!(n > 0, "this computer has one of them");

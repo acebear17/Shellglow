@@ -143,15 +143,19 @@ fn line(shell: Kind, reader: Reader, to: &Destination) -> Result<String, Refused
     let own = if windows && sure { path.replace('/', "\\") } else { path.to_string() };
     let plain = path.is_ascii() || (windows && shell != Kind::GitBash && reader != Reader::Unsure);
     let quoted = || if plain { quoted_for_all(path) } else { None };
+    // With vi's keys any shell may take the first letters for commands, and nothing shows that. What is left of the
+    // line then ends in an open quote, and waits: unless a `#` before it starts a comment.
+    let signs = if sure { SIGNS } else { "#" };
+    let has_sign = path.contains(|c| signs.contains(c));
     let name = match shell {
         // Off Windows too it takes a backslash for a `/`, `::` for the end of the name of what holds the folder, and
         // `*` and `?` for any letters, even with `-LiteralPath`.
         Kind::PowerShell if !windows && (path.contains(['\\', '*', '?']) || path.contains("::")) => None,
         Kind::PowerShell if sure => {
-            Some(if plain { powershell_quoted(&own) } else { by_numbers(shell, path) })
+            Some(if plain { powershell_quoted(&own) } else { by_numbers(shell, reader, path) })
         }
         // Its own numbers are a command to others. It reads sh's too, but with a program that Windows doesn't have.
-        Kind::PowerShell => quoted().or_else(|| (!windows).then(|| by_numbers(Kind::Unknown, path))),
+        Kind::PowerShell => quoted().or_else(|| (!windows).then(|| by_numbers(Kind::Unknown, reader, path))),
         // Inside double quotes it still reads a variable and, where it is turned on, !…!. Others read more there, and a
         // `#` is for those whose keys are vi's (see below).
         Kind::CommandPrompt => {
@@ -167,22 +171,21 @@ fn line(shell: Kind, reader: Reader, to: &Destination) -> Result<String, Refused
             // Such quotes are for this shell alone, as Nushell reads them otherwise.
             let (start, rest) = path.split_at(path.find('/').map_or(0, |slash| slash + 1));
             let folder = format!("{rest}/");
-            // What does more outside of quotes than make words goes by its number. So nothing of the name runs even
-            // where the line comes into a quote that is still open: its own first one can end that.
-            let read = |c: char| r#"'"`$\;&|<>()!#"#.contains(c);
             let name = match shell {
                 _ if rest.is_empty() => String::new(),
                 Kind::Fish => fish_quoted(&folder),
-                _ if plain && !folder.contains(read) => format!("'{folder}'"),
-                _ => by_numbers(shell, &folder),
+                // A blank stands outside of the quotes, so the name is one word in an open one too: after `msg='` the
+                // second would be a command.
+                _ if plain && !has_sign => format!("'{}'", folder.replace(' ', r"'\ '")),
+                _ => by_numbers(shell, reader, &folder),
             };
             Some(format!("{start}{name}"))
         }
         // It takes these for folders further up in any quotes, and by their numbers too.
         Kind::Nushell if path.split('/').any(many_dots) => None,
-        // With vi's keys any of them may take the first letters for commands, and nothing shows that. What is left of
-        // the line then ends in an open quote, and waits: unless a `#` before it starts a comment.
-        _ => quoted().filter(|_| !path.contains('#')).or_else(|| Some(by_numbers(shell, path))),
+        // There too a word would end at the blank in an open quote, and only its number keeps it from that.
+        Kind::Nushell if sure && path.contains(' ') => Some(by_numbers(shell, reader, path)),
+        _ => quoted().filter(|_| !has_sign).or_else(|| Some(by_numbers(shell, reader, path))),
     };
     let command = match shell {
         Kind::PowerShell => "Set-Location -LiteralPath",
@@ -201,6 +204,11 @@ fn line(shell: Kind, reader: Reader, to: &Destination) -> Result<String, Refused
     }
 }
 
+/// What does more outside of quotes than make words, in one shell or another. In a line that runs by itself it goes by
+/// its number, though quotes hold it too: should the line come into a command that goes on, its own first quote can end
+/// one that is still open. PowerShell has a way of its own ([`powershell_quoted`]).
+const SIGNS: &str = r#"'"`$\;&|<>(){}!#"#;
+
 /// Whether Command Prompt would read a variable in it, in any quotes: `%…%`. One `%` alone is text.
 fn has_variable(path: &str) -> bool {
     path.matches('%').count() > 1
@@ -211,22 +219,26 @@ fn many_dots(part: &str) -> bool {
     part.len() > 2 && part.bytes().all(|b| b == b'.')
 }
 
-/// With every character but the plainest by its number, as this shell writes one: `$'…'` isn't in all of sh's kin, but
-/// `printf` is. A `-` isn't plain, as what starts with it is an option.
+/// With every character but the plainest by its number, as this shell writes one. A `-` isn't plain, as what starts
+/// with it is an option, nor is a blank, as in an open quote a word ends there.
+///
+/// `$'…'` stays text where a command that goes on hands it to a shell again, as `ssh web "` does. But not all of sh's
+/// kin know it, and all have `printf`.
 ///
 /// One that isn't known is most likely of sh's kin. Any other, Fish before 3.4 too, makes an error of that or goes
 /// elsewhere; none runs what is in the name.
-fn by_numbers(shell: Kind, path: &str) -> String {
+fn by_numbers(shell: Kind, reader: Reader, path: &str) -> String {
     let (open, close) = match shell {
         Kind::PowerShell | Kind::Nushell | Kind::Elvish => ("\"", "\""),
         Kind::Csh => ("\"`printf '", "'`\""),
+        Kind::Bash | Kind::Ksh | Kind::GitBash if reader == Reader::Shell => ("$'", "'"),
         _ => ("\"$(printf '", "')\""),
     };
     let mut out = String::from(open);
     for c in path.chars() {
         let number = u32::from(c);
         match shell {
-            _ if c.is_ascii_alphanumeric() || " /:._".contains(c) => out.push(c),
+            _ if c.is_ascii_alphanumeric() || "/:._".contains(c) => out.push(c),
             Kind::PowerShell => out.push_str(&format!("`u{{{number:x}}}")),
             Kind::Nushell => out.push_str(&format!("\\u{{{number:x}}}")),
             Kind::Elvish => out.push_str(&format!("\\U{number:08x}")),
@@ -237,42 +249,42 @@ fn by_numbers(shell: Kind, path: &str) -> String {
     out
 }
 
-/// In single quotes, where Fish still reads a backslash; a byte by its number goes outside them. A `#` too, as for any
-/// shell whose keys may be vi's: older versions have no search there.
+/// In single quotes, with what goes by its number outside of them, byte by byte.
 fn fish_quoted(path: &str) -> String {
     let mut out = String::from("'");
     for c in path.chars() {
-        match c {
-            '\\' | '\'' => out.extend(['\\', c]),
-            _ if c.is_ascii() && c != '#' => out.push(c),
-            _ => {
-                out.push('\'');
-                for b in c.encode_utf8(&mut [0; 4]).bytes() {
-                    out.push_str(&format!("\\X{b:02x}"));
-                }
-                out.push('\'');
-            }
+        if c.is_ascii() && !SIGNS.contains(c) {
+            out.push(c);
+            continue;
         }
+        out.push('\'');
+        for b in c.encode_utf8(&mut [0; 4]).bytes() {
+            out.push_str(&format!("\\X{b:02x}"));
+        }
+        out.push('\'');
     }
     out.push('\'');
     out
 }
 
-/// In single quotes if the name has none, or else in double ones, with those it has by their numbers. PowerShell takes
-/// several characters for each kind.
+/// In single quotes, if the name has none and nothing that does more outside of quotes than make words (see [`SIGNS`]).
+/// Or else in double ones, with a `` ` `` before that, which PowerShell reads alike in and outside of them. It takes
+/// several characters for each kind of quote.
 ///
-/// PowerShell itself would read a doubled one as part of the name. But it never asks for pastes to be marked: its line
-/// editor gets the line key by key, and many have it add the second quote of a pair by itself.
+/// A `|` goes by its number, as after `--%` it ends what is only text there, whatever stands before it. So do double
+/// quotes: PowerShell itself would read a doubled one as part of the name, but it never asks for pastes to be marked.
+/// Its line editor gets the line key by key, and many have it add the second quote of a pair by itself.
 fn powershell_quoted(path: &str) -> String {
-    if !path.contains(|c| matches!(c, '\'' | '\u{2018}'..='\u{201b}')) {
+    let signs = "`$;&|<>(){}#";
+    if !path.contains(|c| matches!(c, '\'' | '\u{2018}'..='\u{201b}') || signs.contains(c)) {
         return format!("'{path}'");
     }
     let mut out = String::from("\"");
     for c in path.chars() {
         match c {
-            '`' | '$' => out.extend(['`', c]),
             // PowerShell 5 has no `` `u{…} ``.
-            '"' | '\u{201c}'..='\u{201e}' => out.push_str(&format!("$([char]{})", u32::from(c))),
+            '|' | '"' | '\u{201c}'..='\u{201e}' => out.push_str(&format!("$([char]{})", u32::from(c))),
+            _ if signs.contains(c) => out.extend(['`', c]),
             _ => out.push(c),
         }
     }
@@ -732,63 +744,74 @@ mod tests {
 
     #[test]
     fn posix_shells_get_the_name_as_one_word() {
-        let l = |f: &str| {
-            assert_eq!(to(Kind::Bash, f), to(Kind::Posix, f));
-            assert_eq!(to(Kind::Ksh, f), to(Kind::Posix, f));
-            to(Kind::Posix, f)
-        };
-        assert_eq!(l("/var/log"), Ok("cd /'var/log/'".into()));
-        assert_eq!(l("/"), Ok("cd /".into()));
-        assert_eq!(l("/srv/my files"), Ok("cd /'srv/my files/'".into()));
-        assert_eq!(l("/tmp/*?[x] {a,b}~^=%+@-"), Ok("cd /'tmp/*?[x] {a,b}~^=%+@-/'".into()));
-        assert_eq!(l("/tmp/John's"), Ok(r#"cd /"$(printf 'tmp/John\047s/')""#.into()));
+        for (folder, line) in [
+            ("/var/log", "cd /'var/log/'"),
+            ("/", "cd /"),
+            ("/srv/my files", r"cd /'srv/my'\ 'files/'"),
+            ("/tmp/ *?[x]  a,b~^=%+@- ", r"cd /'tmp/'\ '*?[x]'\ ''\ 'a,b~^=%+@-'\ '/'"),
+        ] {
+            for shell in [Kind::Posix, Kind::Bash, Kind::Ksh] {
+                assert_eq!(to(shell, folder), Ok(line.into()), "{shell:?}");
+            }
+        }
         // Those of Windows read its own paths.
-        assert_eq!(to(Kind::GitBash, "C:/my files"), Ok("cd C:/'my files/'".into()));
+        assert_eq!(to(Kind::GitBash, "C:/my files"), Ok(r"cd C:/'my'\ 'files/'".into()));
         assert_eq!(
             to(Kind::GitBash, "C:/Program Files (x86)"),
-            Ok(r#"cd C:/"$(printf 'Program Files \050x86\051/')""#.into())
+            Ok(r"cd C:/$'Program\040Files\040\050x86\051/'".into())
         );
         assert_eq!(to(Kind::GitBash, "E:/"), Ok("cd E:/".into()));
     }
 
     /// The line may be a further one of a command, where nothing tells: then its own first quote can end one.
     #[test]
-    fn posix_shells_get_a_name_that_is_text_in_and_out_of_quotes() {
-        for sign in r#"'"`$\;&|<>()!#"#.chars() {
-            for name in [format!("a{sign}b"), format!("{sign} b"), format!("a {sign}"), format!("é{sign}")] {
-                for shell in [Kind::Posix, Kind::Bash, Kind::Ksh, Kind::GitBash] {
-                    let line = to(shell, &format!("/{name}")).unwrap();
-                    let name =
-                        line.strip_prefix("cd /\"$(printf '").and_then(|l| l.strip_suffix("')\"")).unwrap();
-                    let plain = |c: char| c.is_ascii_alphanumeric() || r" /\".contains(c);
-                    assert!(name.chars().all(plain), "{shell:?} {line}");
-                }
+    fn a_shell_gets_a_name_that_is_text_in_and_out_of_quotes() {
+        for sign in r#"'"`$\;&|<>(){}!#"#.bytes() {
+            let folder = format!("/a{} b", char::from(sign));
+            let bash = format!("cd /$'a\\{sign:03o}\\040b/'");
+            for (shell, line) in [
+                (Kind::Posix, format!("cd /\"$(printf 'a\\{sign:03o}\\040b/')\"")),
+                (Kind::Bash, bash.clone()),
+                (Kind::Ksh, bash.clone()),
+                (Kind::GitBash, bash),
+                (Kind::Fish, format!("cd /'a'\\X{sign:02x}' b/'")),
+                (Kind::Csh, format!("cd \"`printf '/a\\{sign:03o}\\040b'`\"")),
+                (Kind::Nushell, format!("cd \"/a\\u{{{sign:x}}}\\u{{20}}b\"")),
+                (Kind::Elvish, format!("cd \"/a\\U{sign:08x}\\U00000020b\"")),
+            ] {
+                assert_eq!(to(shell, &folder), Ok(line), "{shell:?}");
             }
         }
+        // A blank alone would make words.
+        assert_eq!(to(Kind::Bash, "/a b"), Ok(r"cd /'a'\ 'b/'".into()));
+        assert_eq!(to(Kind::Nushell, "/a b"), Ok(r#"cd "/a\u{20}b""#.into()));
+        assert_eq!(perhaps(Kind::Nushell, "/a b"), Ok("cd '/a b'".into()));
     }
 
     #[test]
     fn a_name_beyond_ascii_is_written_in_ascii_where_a_shell_reads_bytes() {
         assert_eq!(
             to(Kind::Posix, "/home/ana/Área de trabalho"),
-            Ok(r#"cd /"$(printf 'home/ana/\303\201rea de trabalho/')""#.into())
+            Ok(r#"cd /"$(printf 'home/ana/\303\201rea\040de\040trabalho/')""#.into())
         );
+        for shell in [Kind::Bash, Kind::Ksh] {
+            assert_eq!(to(shell, "/é x"), Ok(r"cd /$'\303\251\040x/'".into()));
+            // Another that was started in it may not know that form.
+            assert_eq!(perhaps(shell, "/é x"), Ok(r#"cd "$(printf '/\303\251\040x')""#.into()));
+        }
         // What `printf` or the shell would read otherwise goes by its number too: an option, a pattern, an escape.
         assert_eq!(
             to(Kind::Posix, "/-é/100% 'a' $b !c \\n"),
-            Ok(r#"cd /"$(printf '\055\303\251/100\045 \047a\047 \044b \041c \134n/')""#.into())
+            Ok(r#"cd /"$(printf '\055\303\251/100\045\040\047a\047\040\044b\040\041c\040\134n/')""#.into())
         );
-        assert_eq!(
-            to(Kind::GitBash, "C:/Users/ana/Música"),
-            Ok(r#"cd C:/"$(printf 'Users/ana/M\303\272sica/')""#.into())
-        );
+        assert_eq!(to(Kind::GitBash, "C:/Users/ana/Música"), Ok(r"cd C:/$'Users/ana/M\303\272sica/'".into()));
         assert_eq!(
             to(Kind::Fish, "/é's/日本"),
-            Ok(r"cd /''\Xc3\Xa9'\'s/'\Xe6\X97\Xa5''\Xe6\X9c\Xac'/'".into())
+            Ok(r"cd /''\Xc3\Xa9''\X27's/'\Xe6\X97\Xa5''\Xe6\X9c\Xac'/'".into())
         );
         assert_eq!(
             to(Kind::PowerShell, "/é/😀 \"$a\""),
-            Ok("Set-Location -LiteralPath \"/`u{e9}/`u{1f600} `u{22}`u{24}a`u{22}\"".into())
+            Ok("Set-Location -LiteralPath \"/`u{e9}/`u{1f600}`u{20}`u{22}`u{24}a`u{22}\"".into())
         );
         assert_eq!(to(Kind::Csh, "/é's"), Ok(r#"cd "`printf '/\303\251\047s'`""#.into()));
         assert_eq!(to(Kind::Nushell, "/é's"), Ok(r#"cd "/\u{e9}\u{27}s""#.into()));
@@ -823,9 +846,10 @@ mod tests {
     }
 
     #[test]
-    fn fish_reads_backslashes_in_single_quotes() {
-        assert_eq!(to(Kind::Fish, "/tmp/a\\'b c"), Ok(r"cd /'tmp/a\\\'b c/'".into()));
-        assert_eq!(to(Kind::Fish, "/tmp/x\\"), Ok(r"cd /'tmp/x\\/'".into()));
+    fn fish_gets_what_it_reads_in_single_quotes_outside_of_them() {
+        assert_eq!(to(Kind::Fish, "/tmp/a\\'b c"), Ok(r"cd /'tmp/a'\X5c''\X27'b c/'".into()));
+        assert_eq!(to(Kind::Fish, "/tmp/x\\"), Ok(r"cd /'tmp/x'\X5c'/'".into()));
+        assert_eq!(to(Kind::Fish, "/tmp/*?[x] a,b~^=%+@-"), Ok("cd /'tmp/*?[x] a,b~^=%+@-/'".into()));
         assert_eq!(to(Kind::Fish, "/"), Ok("cd /".into()));
     }
 
@@ -840,7 +864,8 @@ mod tests {
         {
             for (shell, name) in shells.iter().flat_map(|s| names.map(|name| (*s, name))) {
                 let line = to(shell, &format!("{root}{name}")).unwrap();
-                assert_eq!(line.split(['\'', '"']).next(), Some(&*format!("cd {root}")), "{shell:?} {line}");
+                let quoted = line.strip_prefix(&format!("cd {root}")).unwrap();
+                assert!(quoted.trim_start_matches('$').starts_with(['\'', '"']), "{shell:?} {line}");
                 assert!(line.ends_with("/'") || line.ends_with("/')\""), "{shell:?} {line}");
             }
         }
@@ -861,9 +886,7 @@ mod tests {
         let l = |f: &str| to(Kind::PowerShell, f);
         assert_eq!(l("C:/Users/ana"), Ok(r"Set-Location -LiteralPath 'C:\Users\ana'".into()));
         assert_eq!(l("D:/"), Ok(r"Set-Location -LiteralPath 'D:\'".into()));
-        // Variables and the like stay names.
-        assert_eq!(l("C:/[x]$(id)`"), Ok(r"Set-Location -LiteralPath 'C:\[x]$(id)`'".into()));
-        assert_eq!(l("/var/$x \"y\""), Ok("Set-Location -LiteralPath '/var/$x \"y\"'".into()));
+        assert_eq!(l("C:/web/@types [x]!,~"), Ok(r"Set-Location -LiteralPath 'C:\web\@types [x]!,~'".into()));
         for no in ["/var/a\\b", "/var/a::b", "/var/a*b", "/var/a?b/c", "/é/a\\b", "/é::b", "/é/*"] {
             assert_eq!(l(no), Err(Refused::Characters), "{no}");
             assert_eq!(perhaps(Kind::PowerShell, no), Err(Refused::Characters), "{no}");
@@ -877,21 +900,32 @@ mod tests {
         let single = ["'", "\u{2018}", "\u{2019}", "\u{201a}", "\u{201b}"];
         let double = ["\"", "\u{201c}", "\u{201d}", "\u{201e}"];
         for q in single {
-            let line = format!("Set-Location -LiteralPath \"C:\\x{q}; ni `$a`` #\"");
-            assert_eq!(l(&format!("C:/x{q}; ni $a` #")), Ok(line));
+            let line = format!("Set-Location -LiteralPath \"C:\\x{q}\"");
+            assert_eq!(l(&format!("C:/x{q}")), Ok(line));
         }
         for q in double {
-            let line = format!("Set-Location -LiteralPath 'C:\\x{q}; ni $a` #'");
-            assert_eq!(l(&format!("C:/x{q}; ni $a` #")), Ok(line));
+            let line = format!("Set-Location -LiteralPath 'C:\\x{q}'");
+            assert_eq!(l(&format!("C:/x{q}")), Ok(line));
         }
         // Both kinds: the double ones by their numbers.
         for (one, (other, number)) in
             single.iter().flat_map(|one| double.iter().zip([34, 8220, 8221, 8222]).map(move |o| (one, o)))
         {
-            let line = format!("Set-Location -LiteralPath \"C:\\{one}$([char]{number}); ni `$a`` #\"");
-            assert_eq!(l(&format!("C:/{one}{other}; ni $a` #")), Ok(line));
+            let line = format!("Set-Location -LiteralPath \"C:\\{one}$([char]{number})\"");
+            assert_eq!(l(&format!("C:/{one}{other}")), Ok(line));
         }
-        assert_eq!(l("/it's $x"), Ok("Set-Location -LiteralPath \"/it's `$x\"".into()));
+    }
+
+    /// As for the others, but a `` ` `` does for most of them.
+    #[test]
+    fn powershell_gets_a_name_that_is_text_in_and_out_of_quotes() {
+        let l = |f: &str| to(Kind::PowerShell, f);
+        for sign in "`$;&<>(){}#".chars() {
+            assert_eq!(l(&format!("/a{sign} b")), Ok(format!("Set-Location -LiteralPath \"/a`{sign} b\"")));
+        }
+        assert_eq!(l("/a| b"), Ok("Set-Location -LiteralPath \"/a$([char]124) b\"".into()));
+        let line = r#"Set-Location -LiteralPath "C:\Program Files `(x86`)""#;
+        assert_eq!(l("C:/Program Files (x86)"), Ok(line.into()));
     }
 
     #[test]
@@ -1109,11 +1143,11 @@ mod tests {
     fn a_line_is_typed_as_a_paste_where_the_shell_asks_for_that_and_runs_only_with_its_enter() {
         let (to, a) = (folder("/x y"), area("$ "));
         let s = seen(Kind::Bash, &a);
-        assert_eq!(typed(&to, How::Run, &s), "cd /'x y/'\r");
-        assert_eq!(typed(&to, How::Type, &s), "cd /'x y/'");
+        assert_eq!(typed(&to, How::Run, &s), "cd /'x'\\ 'y/'\r");
+        assert_eq!(typed(&to, How::Type, &s), "cd /'x'\\ 'y/'");
         let marks = Seen { marks_pastes: true, ..s };
-        assert_eq!(typed(&to, How::Run, &marks), "\x1b[200~cd /'x y/'\x1b[201~\r");
-        assert_eq!(typed(&to, How::Type, &marks), "\x1b[200~cd /'x y/'\x1b[201~");
+        assert_eq!(typed(&to, How::Run, &marks), "\x1b[200~cd /'x'\\ 'y/'\x1b[201~\r");
+        assert_eq!(typed(&to, How::Type, &marks), "\x1b[200~cd /'x'\\ 'y/'\x1b[201~");
         // Not in a shell that never does, whatever asked for it there.
         for (shell, prompt) in [
             (Kind::Posix, "$ "),
@@ -1128,11 +1162,11 @@ mod tests {
         }
         // A blank first, in case the first key is dropped.
         let git = Seen { marks_pastes: true, ..seen(Kind::GitBash, &a) };
-        assert_eq!(typed(&to, How::Run, &git), " \x1b[200~cd /'x y/'\x1b[201~\r");
+        assert_eq!(typed(&to, How::Run, &git), " \x1b[200~cd /'x'\\ 'y/'\x1b[201~\r");
         // As the shell itself would have it, only where no other can read it.
         let quote = folder("/x'y");
         let unsure = Seen { probe: Probe { alone: None, ..s.probe }, ..s };
-        assert_eq!(typed(&quote, How::Type, &s), r#"cd /"$(printf 'x\047y/')""#);
+        assert_eq!(typed(&quote, How::Type, &s), r"cd /$'x\047y/'");
         assert_eq!(typed(&quote, How::Type, &unsure), "cd \"/x'y\"");
     }
 
@@ -1158,7 +1192,7 @@ mod tests {
         // What runs at once is typed as its own shell reads it best.
         let bash = Seen { recorded: true, marks_pastes: true, ..seen(Kind::Bash, &a) };
         let (typed, kept) = to_type(&folder("/x y"), How::Run, &bash).unwrap();
-        assert_eq!((&*typed, &*kept), (&b"\x1b[200~cd /'x y/'\x1b[201~\r"[..], "cd '/x y'\r"));
+        assert_eq!((&*typed, &*kept), (&b"\x1b[200~cd /'x'\\ 'y/'\x1b[201~\r"[..], "cd '/x y'\r"));
         // A name that others would read otherwise isn't typed at all.
         let (wow, a) = (folder("C:/wow!"), area(r"PS C:\> "));
         let pwsh = seen(Kind::PowerShell, &a);
@@ -1196,7 +1230,7 @@ mod tests {
         }
         // Who will read that isn't known, though the shell is now.
         let typed = Seen { typed: true, ..seen(Kind::Fish, &a) };
-        let any = Some(r#"cd "$(printf '/x\134\047\073 id \043')""#.into());
+        let any = Some(r#"cd "$(printf '/x\134\047\073\040id\040\043')""#.into());
         assert_eq!(
             to_type(&folder(r"/x\'; id #"), How::Run, &typed),
             Err(Outcome::Waits { why: Wait::Typed, line: any })
@@ -1217,6 +1251,7 @@ mod tests {
             (Kind::Bash, "$ "),
             (Kind::Bash, "~/src \u{276f} "),
             (Kind::Bash, "\u{276f} "),
+            (Kind::Bash, "\u{2514}> "),
             // A folder or a computer has the name of something Zsh says is open.
             (Kind::Bash, "/math> "),
             (Kind::Bash, "~/math> "),
@@ -1251,7 +1286,6 @@ mod tests {
             let s = seen(shell, &a);
             assert_eq!(ready(&s), Ok(()), "{prompt}");
             // Without the system's word it may be anything that shows the same: typed for the person, never run.
-            (Kind::Bash, "\u{2514}> "),
             let unknown = Seen { probe: Probe { alone: None, ..s.probe }, ..s };
             assert_eq!(ready(&unknown), Err(Wait::Unsure { looks: true }), "{prompt}");
             assert_eq!(may_type(&unknown), Ok(()), "{prompt}");
@@ -1388,6 +1422,7 @@ mod tests {
             (Kind::Bash, "ana@web ~/src ?# "),
             (Kind::Bash, "`-elif-then> "),
             (Kind::Bash, "\u{2588}\u{2593}\u{2592}\u{2591}> "),
+            (Kind::Bash, " |> "),
             (Kind::Bash, "[for then]> "),
             (Kind::Bash, "web while \u{2026}\u{276f} "),
             // And behind what the line editor says of its keys.
@@ -1422,7 +1457,6 @@ mod tests {
                 assert_eq!((ready(&s), may_type(&s)), (Err(why), Err(why)), "{before:?}");
             }
         }
-            (Kind::Bash, " |> "),
         for (shell, before) in [(Kind::Posix, "$ "), (Kind::CommandPrompt, r"C:\>")] {
             // Something is shown after the prompt or under it.
             for a in [
@@ -1477,6 +1511,15 @@ mod tests {
             assert_eq!(ready(&seen(shell, &after(area(prompt)))), is, "{shell:?}");
             assert_eq!(ready(&seen(shell, &after(marked(prompt, "")))), Ok(()), "{shell:?}");
         }
+        // Or by the last row of a prompt of several that is right under another: the first prompt has its other rows
+        // there. One of a single row is under the last command, if that showed nothing.
+        for (prompt, last_row) in
+            [("\u{2514}> ", true), ("\u{2570}\u{2500}\u{276f} ", true), ("$ ", false), ("ana@web:~$ ", false)]
+        {
+            let a = InputArea { after_same: true, ..area(prompt) };
+            let is = if last_row { Err(Wait::Unsure { looks: false }) } else { Ok(()) };
+            assert_eq!(ready(&seen(Kind::Bash, &a)), is, "{prompt}");
+        }
         // Fish gave a command up, or cleared a list of what a word can be. In a further line there is no prompt.
         let prompt = "ana@web ~> ";
         let mark = ShellMark::Input { prompt: prompt.into() };
@@ -1511,15 +1554,6 @@ mod tests {
         let a = InputArea { below_blank: false, ..empty() };
         assert_eq!(ready(&seen(Kind::Posix, &a)), Err(Wait::Unsure { looks: true }));
         // PowerShell says itself that another computer or program reads what is typed.
-        // Or by the last row of a prompt of several that is right under another: the first prompt has its other rows
-        // there. One of a single row is under the last command, if that showed nothing.
-        for (prompt, last_row) in
-            [("\u{2514}> ", true), ("\u{2570}\u{2500}\u{276f} ", true), ("$ ", false), ("ana@web:~$ ", false)]
-        {
-            let a = InputArea { after_same: true, ..area(prompt) };
-            let is = if last_row { Err(Wait::Unsure { looks: false }) } else { Ok(()) };
-            assert_eq!(ready(&seen(Kind::Bash, &a)), is, "{prompt}");
-        }
         for (shell, prompt, is) in [
             (Kind::PowerShell, r"[web]: PS C:\> ", Err(Wait::Unsure { looks: true })),
             (Kind::PowerShell, "[Process:4242]: \u{276f} ", Err(Wait::Unsure { looks: true })),
@@ -1673,6 +1707,7 @@ mod tests {
         assert_eq!(of(&idle), is(Kind::Bash, Some(true), Some(true)));
         // What is missing could be another program.
         assert_eq!(Probe::of_server(&Output { truncated: true, ..said(&idle) }), Probe::default());
+        assert_eq!(Probe::of_server(&Output { code: None, ..said(&idle) }), Probe::default());
         let asks = format!("{0}asks\n{0}", bash(4242));
         assert_eq!(of(&asks), is(Kind::Bash, Some(true), Some(false)));
         // Its terminal can't be asked how it is set.
@@ -1707,7 +1742,6 @@ mod tests {
     #[cfg(target_os = "linux")]
     struct Proc(std::path::PathBuf);
 
-        assert_eq!(Probe::of_server(&Output { code: None, ..said(&idle) }), Probe::default());
     #[cfg(target_os = "linux")]
     impl Proc {
         fn new() -> Self {

@@ -128,15 +128,19 @@ folder, when the person asks for it:
    (`ProcessOwnerInformation`) but don't describe it, so its answer counts only while it names a program that Shellglow
    itself started. Where nothing can be told, as in the Flatpak or on servers without `/proc`, nothing runs by itself.
 5. **A folder's name is only ever text to the shell.** Each kind of shell gets it in its own quotes, or with every
-   character but the plainest by its number (in Fish that character alone and each `#`): where shells read bytes and a
-   letter is beyond ASCII, where no quotes hold it and, for sh and its kin, where it has a sign that does more outside
-   of quotes than make words. So nothing of it runs even if the line comes into a quote that is still open. Another
-   shell may read the line, as one may have been started inside the first, or the person may paste it somewhere else.
-   Where that can be, the name goes in quotes that all of them read alike or, where there are none, by its numbers as
-   the first shell reads them: another makes an error of those or goes elsewhere, but runs nothing of the name. A macro
-   that is being recorded keeps it like that too. Another shell that it is played in may not know the command, as with
-   anything else that was typed. On Windows, PowerShell and Command Prompt know no numbers that other shells read too:
-   what is copied there or kept in a macro has letters beyond ASCII as they are, for shells that read UTF-8. A line
+   character but the plainest by its number (in Fish those characters alone): where shells read bytes and a letter is
+   beyond ASCII, and where no quotes hold it. In a line that runs by itself it is text even if that line comes into a
+   quote that is still open. So what does more outside of quotes than make words goes by its number there too.
+   PowerShell gets a `` ` `` before most of that instead. In sh and its kin a blank stands behind a backslash, and in
+   Nushell it has its number, as after `msg='` a second word would be a command. Bash, Zsh and Ksh have a form for
+   numbers (`$'…'`) that stays text however often it is read. sh's smaller kin, csh and PowerShell have none: there part
+   of a name can still run if the command that was begun runs what it gets, as `env "A=`, `ssh web "` and `sh <<EOF` do.
+   Another shell may read the line, as one may have been started inside the first, or the person may paste it somewhere
+   else. Where that can be, the name goes in quotes that all of them read alike or, where there are none, by its numbers
+   as the first shell reads them: another makes an error of those or goes elsewhere, but runs nothing of the name. A
+   macro that is being recorded keeps it like that too. Another shell that it is played in may not know the command, as
+   with anything else that was typed. On Windows, PowerShell and Command Prompt know no numbers that other shells read
+   too: what is copied there or kept in a macro has letters beyond ASCII as they are, for shells that read UTF-8. A line
    editor with vi's keys may wait for commands of its own instead of text, and nothing shows which. The shell is to stay
    where it is then. So where sh or one of its kin alone reads the line, the quotes begin after the first `/`, which
    starts a search there that takes the rest of the line. Every name has them, as a search for a plain one would bring

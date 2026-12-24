@@ -1663,10 +1663,10 @@ mod tests {
         assert_eq!(change(&l, How::Run, None).await, waits(Wait::Unsure { looks: true }));
         assert_eq!((arrived(&mut end).as_str(), l.with(|t| t.offset())), ("", 3));
         assert_eq!(change(&l, How::Run, Some(true)).await, Outcome::Done);
-        assert_eq!((arrived(&mut end).as_str(), l.with(|t| t.offset())), ("cd /'x y/'\r", 0));
+        assert_eq!((arrived(&mut end).as_str(), l.with(|t| t.offset())), ("cd /'x'\\ 'y/'\r", 0));
         // Nothing more until the shell has answered.
         assert_eq!(change(&l, How::Run, Some(true)).await, waits(Wait::Busy));
-        l.feed(b"cd /'x y/'\r\nana@web:/x y$ ");
+        l.feed(b"cd /'x'\\ 'y/'\r\nana@web:/x y$ ");
         // Typed for the person to look at, it is on their line, and stays there.
         assert_eq!(change(&l, How::Type, None).await, Outcome::Done);
         l.feed(b"cd '/x y'");
@@ -1685,7 +1685,7 @@ mod tests {
         // A shell that asks for pastes to be marked gets it as one.
         l.feed(b"^C\r\n\x1b[?2004hana@web:~$ ");
         assert_eq!(change(&l, How::Run, Some(true)).await, Outcome::Done);
-        assert_eq!(arrived(&mut end), "\x03\x1b[200~cd /'x y/'\x1b[201~\r");
+        assert_eq!(arrived(&mut end), "\x03\x1b[200~cd /'x'\\ 'y/'\x1b[201~\r");
         // Some shells show nothing for keys that do nothing: Ctrl+C, Ctrl+Z, Backspace or Left where nothing was typed.
         for keys in ["\x03", "\x1a", "\x7f\x03", "\x1b[D\x03"] {
             assert!(l.send(vec![3]));
@@ -1761,7 +1761,7 @@ mod tests {
             assert_eq!(l.unfit_for_ai(), Some(UNSENT));
             let _ = arrived(&mut end);
             assert_eq!(change(&l, How::Run, Some(true)).await, Outcome::Done, "{key}");
-            assert_eq!(arrived(&mut end), "cd /'x y/'\r");
+            assert_eq!(arrived(&mut end), "cd /'x'\\ 'y/'\r");
         }
         l.close();
         let _ = job.await;
@@ -1778,7 +1778,7 @@ mod tests {
         // Room again: the line is as empty as it was.
         assert!(!arrived(&mut end).contains("cd"));
         assert_eq!(change(&l, How::Run, Some(true)).await, Outcome::Done);
-        assert_eq!(arrived(&mut end), "cd /'x y/'\r");
+        assert_eq!(arrived(&mut end), "cd /'x'\\ 'y/'\r");
         l.close();
         let _ = job.await;
     }
@@ -1845,7 +1845,7 @@ mod tests {
         assert_eq!(change(&l, How::Run, Some(true)).await, waits(Wait::Busy));
         l.feed(b"$ ");
         assert_eq!(change(&l, How::Run, Some(true)).await, Outcome::Done);
-        assert_eq!(arrived(&mut end), "\x03cd /'x y/'\r");
+        assert_eq!(arrived(&mut end), "\x03cd /'x'\\ 'y/'\r");
         l.close();
         let _ = job.await;
     }
@@ -1869,7 +1869,7 @@ mod tests {
                 assert_eq!(change(&l, how, Some(true)).await, waits(cd::Wait::Unsure { looks: false }));
             }
         }
-        assert_eq!(arrived(&mut end), "cd /'x y/'\rif a\r");
+        assert_eq!(arrived(&mut end), "cd /'x'\\ 'y/'\rif a\r");
         l.close();
         let _ = job.await;
     }
@@ -1930,7 +1930,7 @@ mod tests {
                 threads.spawn(|| l.send(b"ls".to_vec()));
             });
         });
-        assert_eq!(arrived(&mut end), "cd /'x y/'\rls");
+        assert_eq!(arrived(&mut end), "cd /'x'\\ 'y/'\rls");
         let recorded = lock(&l.macro_recorder).take().unwrap().finish();
         let steps = ["cd '/x y'\r", "ls"].map(|text| crate::model::MacroStep::Type { text: text.into() });
         assert_eq!(recorded.steps, steps);
