@@ -294,7 +294,8 @@ warning: not updating lockfile due to dry run
                 self.assertEqual(status, expected)
                 if not expected:
                     for words in ("| `b` | 3.0.0 | 4.0.0 | `=3.0.0` |", "| `a` | 1.0.0 | 1.1.0 |", "`far` 0.1.0 → 0.1.1",
-                                  "It would also add `b` 4.0.0 beside 3.0.0.\n"):
+                                  "It would also add `b` 4.0.0 beside 3.0.0.\n",
+                                  "<summary>1 that no crate names itself, <code>cargo update</code> would take</summary>"):
                         self.assertIn(words, said)
                 else:
                     self.assertIn("::error title=Newer versions", said)

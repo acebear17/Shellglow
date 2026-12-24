@@ -177,7 +177,7 @@ def report_outdated(lock: str, wanted: dict[str, set[str]]) -> int:
     now = locked(lock)
     if beside := [f"`{name}` {new} beside {versions(now[name])}" for name, new in added if name in now]:
         print(f"\nIt would also add {', '.join(beside)}.")
-    for what, found in (("held back by other packages", held), ("`cargo update` would take", waiting)):
+    for what, found in (("held back by other packages", held), ("<code>cargo update</code> would take", waiting)):
         others = [f"`{name}` {old} → {new}" for name, old, new in found if (name, old) not in ours]
         if others:
             print(f"\n<details><summary>{len(others)} that no crate names itself, {what}</summary>\n\n"
