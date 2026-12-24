@@ -284,6 +284,10 @@ impl World {
         let events = self.events.lock().unwrap();
         events.iter().filter(|e| matches!(e, Event::Opened(id) if id == session)).count()
     }
+    fn closed(&self, session: &str) -> usize {
+        let events = self.events.lock().unwrap();
+        events.iter().filter(|e| matches!(e, Event::Closed(id) if id == session)).count()
+    }
     fn record(&self) -> Vec<AuditEntry> {
         self.core.gate().unwrap().audit().query(&Default::default()).unwrap()
     }
@@ -1575,8 +1579,7 @@ async fn a_view_stays_under_a_command_and_closes_once_nothing_has_run_in_it_for_
         gate.cancel(id);
     }
     assert!(job.await.unwrap().is_err());
-    until("the view closed by itself", || view.is_closed()).await;
-    assert!(w.views().is_empty());
-    let events = w.events.lock().unwrap();
-    assert!(events.iter().any(|e| matches!(e, Event::Closed(id) if *id == view.id)));
+    // That is told last, once the view is closed and gone from the list.
+    until("the view closed by itself", || w.closed(&view.id) == 1).await;
+    assert!(view.is_closed() && w.views().is_empty());
 }
