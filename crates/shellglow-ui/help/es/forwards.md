@@ -22,11 +22,11 @@ También puedes crear redirecciones al conectarte: la conexión rápida entiende
 
 ## Redirección local {#forwards-local}
 
-Elige **Local: abrir aquí un servicio lejano** cuando un servicio es accesible desde el servidor pero no desde tu equipo.
+Elige **Local: abre aquí un servicio remoto** cuando un servicio es accesible desde el servidor pero no desde tu equipo.
 
 Por ejemplo, una base de datos en **db.internal**, puerto 5432, solo es accesible desde el servidor **web**:
 
-1. Elige **Nueva regla**, y luego **Local: abrir aquí un servicio lejano**.
+1. Elige **Nueva regla**, y luego **Local: abre aquí un servicio remoto**.
 2. En **A través de**, elige **web**.
 3. En **Dirección en este equipo**, deja la dirección vacía y escribe un **Puerto** libre, como 5432 o 15432.
 4. En **Va a**, escribe **db.internal** y su **Puerto**, 5432.
@@ -40,11 +40,11 @@ Cuando **Dirección en este equipo** está vacía, solo este equipo puede usar l
 
 ## Redirección remota {#forwards-remote}
 
-Elige **Remota: abrir aquí un servicio hacia el otro extremo** para hacer lo contrario: dejar que el servidor llegue a un servicio de tu lado.
+Elige **Remoto: abre aquí un servicio hacia el otro lado** para hacer lo contrario: dejar que el servidor llegue a un servicio de tu lado.
 
 Por ejemplo, para que el servidor **web** llegue a un sitio web de prueba que se ejecuta en tu equipo, en el puerto 3000:
 
-1. Elige **Nueva regla**, y luego **Remota: abrir aquí un servicio hacia el otro extremo**.
+1. Elige **Nueva regla**, y luego **Remoto: abre aquí un servicio hacia el otro lado**.
 2. En **A través de**, elige **web**.
 3. En **Dirección en el servidor**, deja la dirección vacía y escribe el **Puerto** en el que debe escuchar el servidor, como 8080. Un puerto 0 deja que el servidor elija uno.
 4. En **Va a**, escribe **localhost** y **3000**.
@@ -58,9 +58,9 @@ Con **Dirección en el servidor** vacía, el puerto solo está abierto para el p
 
 ## Redirección dinámica {#forwards-dynamic}
 
-Elige **Dinámica: un proxy SOCKS** para crear un proxy en tu equipo que envía cada conexión a través del servidor. Es útil para navegar por una red interna como si estuvieras sentado en el servidor.
+Elige **Dinámico: un proxy SOCKS** para crear un proxy en tu equipo que envía cada conexión a través del servidor. Es útil para navegar por una red interna como si estuvieras sentado en el servidor.
 
-1. Elige **Nueva regla**, y luego **Dinámica: un proxy SOCKS**.
+1. Elige **Nueva regla**, y luego **Dinámico: un proxy SOCKS**.
 2. En **A través de**, elige el host.
 3. En **Dirección en este equipo**, deja la dirección vacía y escribe un **Puerto**, como 1080.
 4. Elige **Guardar** y luego **Iniciar**.

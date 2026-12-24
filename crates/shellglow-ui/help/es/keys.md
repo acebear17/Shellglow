@@ -58,7 +58,7 @@ Para que Shellglow ponga la clave en un servidor por ti, consulta [Poner una cla
 
 Shellglow puede añadir una clave a un servidor por ti, para que a partir de entonces puedas iniciar sesión con ella.
 
-1. Pulsa **Poner en un host** junto a la clave.
+1. Pulsa **Instalar en un host** junto a la clave.
 2. En el cuadro que se abre (llamado **Conectar**), escribe el nombre de un host guardado, tal como aparece en tu lista de hosts, o su dirección.
 3. Pulsa Aceptar.
 
@@ -98,7 +98,7 @@ Pulsa **Olvidar** junto a un servidor para quitarlo de la lista; un mensaje ofre
 
 El panel **Gestores de contraseñas**, en la parte inferior derecha, muestra cada gestor de contraseñas que está activado, con un tick cuando Shellglow puede acceder a él y una señal de advertencia cuando no puede, además de una nota breve que explica por qué.
 
-Si no hay ninguno configurado, dice **No hay ninguno configurado.** y ofrece **Configura uno en Ajustes**. Si no, el botón dice **Cambiar en Ajustes**. Ambos abren los ajustes de los gestores de contraseñas.
+Si no hay ninguno configurado, dice **No hay ninguno configurado.** y ofrece **Configúralo en Ajustes**. Si no, el botón dice **Cambiar en Ajustes**. Ambos abren los ajustes de los gestores de contraseñas.
 
 Cómo conectar 1Password, Bitwarden, Passbolt y otros se explica en [Gestores de contraseñas](#managers).
 

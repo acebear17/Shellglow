@@ -30,15 +30,15 @@ Shellglow usa el primero de estos que esté establecido:
 
 #### El acceso de IA es diferente
 
-Para el acceso de IA, todas las directivas gestionadas que estén establecidas se aplican a la vez, y cada una solo puede hacer las cosas más estrictas que tu propio ajuste: un **Permiso de IA máximo** menor, menos programas, hosts, herramientas o carpetas de IA, más comandos que la IA nunca puede ejecutar, o un tiempo menor antes de que el acceso de IA se desactive solo. La directiva puede desactivar el acceso de IA, pero nunca activarlo: solo tú puedes activarlo. Una regla que no se puede leer desactiva el acceso de IA. Consulta [Reglas](#ai-rules).
+Para el acceso de IA, todas las directivas gestionadas que estén establecidas se aplican a la vez, y cada una solo puede hacer las cosas más estrictas que tu propio ajuste: un **Máximo permiso de IA** menor, menos programas, hosts, herramientas o carpetas de IA, más comandos que la IA nunca puede ejecutar, o un tiempo menor antes de que el acceso de IA se desactive solo. La directiva puede desactivar el acceso de IA, pero nunca activarlo: solo tú puedes activarlo. Una regla que no se puede leer desactiva el acceso de IA. Consulta [Reglas](#ai-rules).
 
 Lo mismo ocurre con lo que hacen los programas de IA por su cuenta:
 
-- **Cuánto hacen los programas de IA por su cuenta** (ai_access.autonomy): como directiva, este es el perfil más alto que puede usar la gente, también cuando eleva uno durante un tiempo. Los valores son **assisted**, **semi** y **full**.
+- **Cuánto actúan por su cuenta los programas de IA** (ai_access.autonomy): como directiva, este es el perfil más alto que puede usar la gente, también cuando eleva uno durante un tiempo. Los valores son **assisted**, **semi** y **full**.
 - Elevar un perfil durante un tiempo (ai_access.elevation_allowed, no se muestra en Ajustes): la directiva puede prohibirlo, pero nunca permitirlo. **Elevar un perfil durante como máximo (minutos)** (ai_access.elevation_minutes) solo puede hacerse más corto.
 - Los límites (ai_access.window_minutes, ai_access.max_changes_per_window, ai_access.max_changes_per_minute, ai_access.max_failures y ai_access.max_hosts): cada uno solo puede hacerse más pequeño.
 - Formas en que pueden trabajar los programas de IA (ai_access.session_handling_allowed, no se muestra en Ajustes): cuáles de **background**, **dedicated** y **ask** puede elegir la gente en **Gestión de sesiones de IA**. Omite **background** para que se muestre cada comando. Deja solo **dedicated** para dar a cada programa una pestaña propia. Cuando la elección de una persona no aparece en la lista, se usa la forma más visible de las listadas: dedicated, luego ask y luego background. Incluye **background** o **dedicated** junto con **ask**: **ask** por sí solo no deja nada que elegir, y entonces los programas de IA no pueden ejecutar comandos ni fragmentos.
-- **Permitir que comparta mis terminales con programas de IA** (ai_access.share_terminals): la directiva puede desactivarlo, nunca activarlo.
+- **Dejar que comparta mis terminales con programas de IA** (ai_access.share_terminals): la directiva puede desactivarlo, nunca activarlo.
 
 Los demás ajustes de las terminales de IA (ai_terminals.handling, ai_terminals.focus_new, ai_terminals.reuse, ai_terminals.keep_open y ai_terminals.activity_marks) siguen el orden habitual de arriba. Consulta [Perfiles](#ai-profile), [Límites y pausa](#ai-limits) y [Dónde trabajan los programas de IA](#ai-where).
 
@@ -57,7 +57,7 @@ Claude es donde más fácil resulta equivocarse:
 - **Programas de IA permitidos** (ai_access.allowed_programs): **claude-code** es Claude Code, y **claude** es Claude Desktop.
 - **Aplicaciones de IA que puede usar AI Assist** (ai_assist.allowed_providers): **claude_code** es Claude Code. Claude Desktop no está disponible ahí.
 
-Por ejemplo, para que solo Claude Code y Codex lleguen a Shellglow mediante MCP, establece **Programas de IA permitidos** en **claude-code** y **codex**, cada uno en su propia línea, y desactiva **Permitir asistentes en la web** (ai_access.web_allowed): la lista no limita a los asistentes de la web. Después comprueba que ambas directivas aparecen como **En vigor**, no como **Ignorada**: consulta [Ver las directivas en vigor](#policies-see).
+Por ejemplo, para que solo Claude Code y Codex lleguen a Shellglow mediante MCP, establece **Programas de IA permitidos** en **claude-code** y **codex**, cada uno en su propia línea, y desactiva **Permitir asistentes en la web** (ai_access.web_allowed): la lista no limita a los asistentes de la web. Después comprueba que ambas directivas aparecen como **Vigente**, no como **Ignorado**: consulta [Ver las directivas en vigor](#policies-see).
 
 Eso no limita AI Assist, que tiene su propia lista (ai_assist.allowed_providers) y se puede desactivar (ai_assist.enabled). Los programas se distinguen por una clave en sus propios ajustes, que puede leer otro software que ejecutes: la lista deja fuera los programas no aprobados, pero no protege frente a software hostil.
 
@@ -107,10 +107,10 @@ Para ver lo que decidió tu organización:
 
 **Políticas** enumera cada valor establecido por una directiva: su clave y su valor, de dónde viene (**Gestionado para este equipo**, **Gestionado para ti**, **Recomendado para este equipo** o **Recomendado para ti**) y qué ha pasado con ella:
 
-- **En vigor**: Shellglow lo usa.
-- **No en vigor: una directiva más fuerte lo decide**, con el origen que prevalece.
-- **No en vigor: elegiste otro valor**, para un valor recomendado que cambiaste.
-- **Ignorada**, con el motivo, cuando el valor no se puede usar.
+- **Vigente**: Shellglow lo usa.
+- **No vigente: una directiva más fuerte lo decide**, con el origen que prevalece.
+- **No vigente: elegiste otro valor**, para un valor recomendado que cambiaste.
+- **Ignorado**, con el motivo, cuando el valor no se puede usar.
 
 Pulsa **Atrás** para volver a **Acerca de**. Los ajustes decididos por una directiva también lo muestran en las propias páginas de **Ajustes**.
 

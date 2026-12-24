@@ -25,7 +25,7 @@ Estos funcionan en cualquier parte de la ventana principal.
 - **Bloquear Shellglow**, **Nuevo host** e **Importar hosts** no tienen teclas hasta que les asignes algunas.
 - **Tab** y **Mayús+Tab**: pasan al control siguiente o anterior.
 - **Espacio** o **Intro**: pulsa el botón que tiene el teclado, o abre la página de un elemento de la barra lateral.
-- **Suprimir**: en un espacio de trabajo guardado de la barra lateral, lo elimina.
+- **Supr**: en un espacio de trabajo guardado de la barra lateral, lo elimina.
 
 @index: F1; ayuda; Ctrl+K; Ctrl+,; Ctrl+Mayús+H; Tab; atajo de Ajustes
 
@@ -75,7 +75,7 @@ Estos funcionan en un archivo abierto en una pestaña (consulta [Editar archivos
 - **Alt+Z**: ajusta las líneas que son más anchas que el panel, o deja de ajustarlas.
 - **Ctrl+W**: cierra el documento. Antes pregunta si hay cambios sin guardar.
 - **F5**: ejecuta el script de la pestaña, tal como lo tiene ahora el editor. **Mayús+F5** lo detiene. En cualquier otro documento no hacen nada (consulta [Ejecutar un script](#scripts-run)).
-- **Leer de nuevo** y **Comparar con lo guardado** no tienen teclas hasta que les asignes algunas.
+- **Volver a leer** y **Comparar con lo guardado** no tienen teclas hasta que les asignes algunas.
 
 Las teclas para moverse por el texto, seleccionar, copiar, pegar y deshacer son las habituales y no se pueden cambiar. Las teclas de pestañas y paneles siguen funcionando mientras escribes en un documento.
 

@@ -57,7 +57,7 @@ Shellglow ofrece un PIN justo después de crear la bóveda por primera vez: **De
 #### Cuándo se pide la contraseña maestra
 
 - La primera vez que se abre Shellglow, mientras **Pedir la contraseña maestra la primera vez que se abre Shellglow** esté activado (lo está al principio). Si lo desactivas, el PIN también abre Shellglow al iniciarse.
-- Cuando han pasado las horas indicadas en **Volver a pedir la contraseña maestra tras (horas)** desde la última vez que escribiste la contraseña maestra (12 al principio). Escribir el PIN no los reinicia. Activa **Nunca caduca** para que el PIN siga funcionando; las horas aparecen en gris mientras está activado.
+- Cuando han pasado las horas indicadas en **Volver a pedir la contraseña maestra tras (horas)** desde la última vez que escribiste la contraseña maestra (12 al principio). Escribir el PIN no los reinicia. Activa **No caducar nunca** para que el PIN siga funcionando; las horas aparecen en gris mientras está activado.
 - Tras demasiados PIN incorrectos seguidos (5, salvo que tu organización ponga menos). La pantalla indica **Demasiados PIN incorrectos: escribe la contraseña maestra.** Cerrar Shellglow no da más intentos.
 - Cuando el PIN está desactivado, o tu organización no permite usarlo.
 
@@ -95,7 +95,7 @@ Bloquear borra la bóveda abierta, así como las contraseñas leídas de los ges
 
 #### Desbloquear
 
-Escribe tu **PIN** o tu **Contraseña maestra** en el campo y pulsa **Desbloquear** (o Intro). Cuando el campo pide un PIN, **Usar la contraseña maestra** cambia a la contraseña maestra. Si olvidaste la contraseña maestra, **¿La olvidaste? Usa el código de recuperación**: consulta [El código de recuperación](#vault-recovery). Los intentos fallidos te hacen esperar un poco más cada vez.
+Escribe tu **PIN** o tu **Contraseña maestra** en el campo y pulsa **Desbloquear** (o Intro). Cuando el campo pide un PIN, **Usar la contraseña maestra** cambia a la contraseña maestra. Si olvidaste la contraseña maestra, **¿La has olvidado? Usa el código de recuperación**: consulta [El código de recuperación](#vault-recovery). Los intentos fallidos te hacen esperar un poco más cada vez.
 
 #### Qué sigue funcionando bloqueado
 
@@ -103,7 +103,7 @@ Las conexiones, las redirecciones y los servidores que ya están en marcha sigue
 
 #### Salir de la pantalla de bloqueo
 
-Los botones de la barra de título siguen funcionando, así que la ventana se puede mover, reducir o cerrar. Cuando la bóveda no se puede abrir aquí, o no hay bandeja, la pantalla de bloqueo muestra **Salir de Shellglow**. Si algo sigue en ejecución, **Salir de Shellglow**, en la pantalla de bloqueo o en la bandeja, hay que elegirlo dos veces; la primera vez, la pantalla de bloqueo dice: **Algo sigue en ejecución: selecciona Salir de Shellglow de nuevo para terminarlo.** Cuenta como en ejecución todo lo que enumeraría **¿Cerrar Shellglow?** (consulta [La bandeja del sistema y el cierre](#start-tray)), y también los documentos con cambios sin guardar. Las redirecciones de puertos y los servidores locales no cuentan: se detienen cuando se cierra Shellglow. Con cambios sin guardar, el mensaje indica en cambio que desbloquees para guardarlos, o que selecciones **Salir de Shellglow** de nuevo para perderlos. Elegirlo en la bandeja mientras algo está en ejecución también muestra el botón en la pantalla de bloqueo. Cerrar la ventana nunca pregunta mientras Shellglow está bloqueado. Con **Salir** en **Cuando se cierra la ventana**, o sin bandeja, Shellglow se cierra; si algo sigue en ejecución, la ventana se reduce en su lugar. Si no, la ventana pasa a la bandeja.
+Los botones de la barra de título siguen funcionando, así que la ventana se puede mover, reducir o cerrar. Cuando la bóveda no se puede abrir aquí, o no hay bandeja, la pantalla de bloqueo muestra **Salir de Shellglow**. Si algo sigue en ejecución, **Salir de Shellglow**, en la pantalla de bloqueo o en la bandeja, hay que elegirlo dos veces; la primera vez, la pantalla de bloqueo dice: **Algo sigue en ejecución: selecciona Salir de Shellglow de nuevo para terminarlo.** Cuenta como en ejecución todo lo que enumeraría **¿Cerrar Shellglow?** (consulta [La bandeja del sistema y el cierre](#start-tray)), y también los documentos con cambios sin guardar. Las redirecciones de puertos y los servidores locales no cuentan: se detienen cuando se cierra Shellglow. Con cambios sin guardar, el mensaje indica en cambio que desbloquees para guardarlos, o que selecciones **Salir de Shellglow** de nuevo para perderlos. Elegirlo en la bandeja mientras algo está en ejecución también muestra el botón en la pantalla de bloqueo. Cerrar la ventana nunca pregunta mientras Shellglow está bloqueado. Con **Salir** en **Al cerrar la ventana**, o sin bandeja, Shellglow se cierra; si algo sigue en ejecución, la ventana se reduce en su lugar. Si no, la ventana pasa a la bandeja.
 
 Solo al iniciar, si la bóveda todavía no se puede comprobar (por ejemplo, tu llavero sigue bloqueado), **Continuar sin contraseñas guardadas** te deja entrar sin ella. **Bloquear** vuelve a intentar abrir la bóveda más tarde.
 
@@ -121,13 +121,13 @@ Guárdalo en papel, en un lugar seguro, o en un gestor de contraseñas. Shellglo
 
 #### Usarlo en la pantalla de bloqueo
 
-1. Pulsa **¿La olvidaste? Usa el código de recuperación**.
+1. Pulsa **¿La has olvidado? Usa el código de recuperación**.
 2. Escribe el código en **Código de recuperación** y pulsa **Continuar**. Los espacios, los guiones y las mayúsculas no importan.
-3. Elige una **Nueva contraseña maestra** y escríbela de nuevo en **Nueva contraseña maestra de nuevo**.
+3. Elige una **Nueva contraseña maestra** y escríbela de nuevo en **Repite la nueva contraseña maestra**.
 
 La bóveda se abre, vinculada otra vez a esta cuenta, con la nueva contraseña maestra. **Atrás** vuelve a la contraseña maestra. Una recuperación a medio hacer se olvida tras dos minutos.
 
-Si la bóveda no se puede abrir (porque pertenece a otra cuenta, por ejemplo), **Restaurar desde un código de recuperación** hace lo mismo desde el mensaje que muestra Shellglow.
+Si la bóveda no se puede abrir (porque pertenece a otra cuenta, por ejemplo), **Restaurar con un código de recuperación** hace lo mismo desde el mensaje que muestra Shellglow.
 
 #### Crear uno nuevo
 
@@ -148,7 +148,7 @@ Abre **Ajustes** y luego **Bóveda**. Con la bóveda abierta, la página empieza
 Debajo:
 
 - **Bloquear la bóveda tras (minutos)**: cuánto tiempo sin uso pasa antes de que Shellglow se bloquee solo, o **Nunca**.
-- **Volver a pedir la contraseña maestra tras (horas)**: cuánto tiempo después de la contraseña maestra sigue funcionando el PIN, y **Nunca caduca** para que siga funcionando.
+- **Volver a pedir la contraseña maestra tras (horas)**: cuánto tiempo después de la contraseña maestra sigue funcionando el PIN, y **No caducar nunca** para que siga funcionando.
 - **Pedir la contraseña maestra la primera vez que se abre Shellglow**: activado al principio. Si está desactivado, el PIN también abre Shellglow al iniciarse.
 - **Mantener las contraseñas de los gestores de contraseñas**: consulta [Gestores de contraseñas](#managers).
 - **Guardar contraseñas**: si las contraseñas escritas al conectarse se guardan en la bóveda: **Preguntar cada vez**, **Siempre** o **Nunca**. Cuando se pregunta, la pregunta de inicio de sesión muestra **Recordar este inicio de sesión**.
@@ -161,7 +161,7 @@ Un ajuste que decide tu organización indica que lo ha fijado ella y no se puede
 
 Shellglow comprueba la bóveda antes de pedir nada. Cuando algo va mal, lo indica, deja el archivo tal cual está y muestra las formas de continuar.
 
-- **Esta bóveda pertenece a otra cuenta**: se creó para otra cuenta o en otro ordenador, o se restableció lo que la vinculaba a tu cuenta. Shellglow nunca pide su contraseña. Elige **Restaurar desde un código de recuperación** para abrirla aquí, o **Crear una bóveda nueva**. Una bóveda nueva nunca borra la antigua: se aparta, y su código de recuperación todavía puede devolverla más tarde.
+- **Esta bóveda pertenece a otra cuenta**: se creó para otra cuenta o en otro ordenador, o se restableció lo que la vinculaba a tu cuenta. Shellglow nunca pide su contraseña. Elige **Restaurar con un código de recuperación** para abrirla aquí, o **Crear una bóveda nueva**. Una bóveda nueva nunca borra la antigua: se aparta, y su código de recuperación todavía puede devolverla más tarde.
 - **No se puede leer el archivo de la bóveda**: se modificó o se dañó. Se ofrecen las mismas dos opciones.
 - **Esta bóveda la creó una versión más reciente de Shellglow**: actualiza Shellglow para abrirla.
 - **No se pudo comprobar la bóveda**: en Linux, tu llavero puede seguir bloqueado; en Windows, el sistema no pudo responder en ese momento. Desbloquea el llavero y luego escribe la contraseña maestra, o pulsa **Reintentar** en **Ajustes**, **Bóveda**.

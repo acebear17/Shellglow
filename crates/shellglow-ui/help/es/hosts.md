@@ -90,7 +90,7 @@ Un host de tipo **RDP** (un escritorio remoto de Windows) o **VNC** se abre en u
 La barra sobre la imagen indica cómo está protegida la conexión y contiene sus herramientas:
 
 - **Acerca de esta conexión**: el protocolo, cómo está cifrada, si iniciaste sesión antes de que el equipo remoto mostrara nada (Autenticación a nivel de red), y la huella de su certificado.
-- **Enviar claves al equipo remoto** y **Devolver el teclado**: mientras el equipo remoto tiene el teclado, la barra lo indica, y los atajos propios de Shellglow se escriben allí en lugar de actuar aquí. **Ctrl+Alt+Inicio** devuelve siempre el teclado.
+- **Enviar teclas al equipo remoto** y **Devolver el teclado**: mientras el equipo remoto tiene el teclado, la barra lo indica, y los atajos propios de Shellglow se escriben allí en lugar de actuar aquí. **Ctrl+Alt+Inicio** devuelve siempre el teclado.
 - **Enviar teclas especiales**: Ctrl+Alt+Supr, la tecla de Windows, Alt+Tab y otras que tu propio equipo reserva para sí. **Conservar la tecla de Windows para este equipo** está en el mismo menú.
 - **Portapapeles**: si el texto copiado puede ir al equipo remoto, venir de él, ambas cosas o ninguna. Empieza en ninguna. Solo se comparte texto, nunca archivos ni imágenes.
 - **Solo mirar: no enviar nada**: no se envía ninguna tecla, clic ni texto del portapapeles.
@@ -189,7 +189,7 @@ Si has conectado un gestor de contraseñas en Shellglow (Passbolt, Bitwarden, 1P
 
 #### Al conectar
 
-Cuando una conexión pregunta con qué usuario iniciar sesión, Shellglow busca en tus gestores de contraseñas los inicios de sesión cuya dirección web coincide con la del host. Cuando la dirección de un inicio de sesión indica un puerto, debe ser el puerto por el que se llega al host. Aparecen como botones, como **De Passbolt: web-01 (deploy)**. Elige uno para iniciar sesión con él: la contraseña se lee y se usa sin mostrarla nunca. O escribe tú el nombre de usuario y la contraseña, en **O escríbelos:**.
+Cuando una conexión pregunta con qué usuario iniciar sesión, Shellglow busca en tus gestores de contraseñas los inicios de sesión cuya dirección web coincide con la del host. Cuando la dirección de un inicio de sesión indica un puerto, debe ser el puerto por el que se llega al host. Aparecen como botones, como **De Passbolt: web-01 (deploy)**. Elige uno para iniciar sesión con él: la contraseña se lee y se usa sin mostrarla nunca. O escribe tú el nombre de usuario y la contraseña, en **O escríbelas:**.
 
 Activa **Vincular este host al inicio de sesión que elijo**, y la próxima vez el host iniciará sesión con él por sí solo. Solo se guarda dónde está la contraseña, nunca la contraseña.
 

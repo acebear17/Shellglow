@@ -25,7 +25,7 @@ Lo que hay disponible:
 4. Si quieres, escribe un **Puerto**; el número gris del campo es el que se usa cuando se deja vacío.
 5. Pulsa **Iniciar**.
 
-Mientras se ejecuta, ves **Se ejecuta en** con su dirección y puerto, y una lista de **Clientes** (**Dispositivos** en DHCP) con quién lo ha usado: **conectado**, **salido**, **respondido**, **sin respuesta** o **recibido**, con la hora. El cuadro de abajo muestra lo que ocurre, lo más reciente primero.
+Mientras se ejecuta, ves **Se ejecuta en** con su dirección y puerto, y una lista de **Clientes** (**Dispositivos** en DHCP) con quién lo ha usado: **conectado**, **salió**, **respondido**, **sin respuesta** o **recibido**, con la hora. El cuadro de abajo muestra lo que ocurre, lo más reciente primero.
 
 Pulsa **Detener** para pararlo. Desactivar **Activar este servidor** también lo detiene.
 
@@ -41,7 +41,7 @@ En la parte superior de la página **Servidores locales** está el interruptor *
 
 Actívalo cuando otro ordenador o un dispositivo de tu red necesite acceder a un servidor. Después:
 
-- inicia (o detén e inicia de nuevo) los servidores que otros necesitan. Un servidor iniciado antes de activar esta opción sigue escuchando solo en este ordenador, y muestra **Solo este ordenador puede acceder: se inició antes de que otros equipos pudieran conectarse. Deténlo e inícialo de nuevo.**;
+- inicia (o detén e inicia de nuevo) los servidores que otros necesitan. Un servidor iniciado antes de activar esta opción sigue escuchando solo en este ordenador, y muestra **Solo este ordenador puede acceder: se inició antes de que otros equipos pudieran conectarse. Deténlo y vuelve a iniciarlo.**;
 - cada servidor en marcha indica si otros equipos pueden acceder a él, por ejemplo **Otros equipos pueden acceder (TCP 8080). Su puerto solo está abierto en el cortafuegos mientras se ejecuta.**;
 - en la mayoría de ordenadores, el cortafuegos tiene que permitir cada servidor. Consulta [El cortafuegos](#servers-firewall).
 
@@ -70,7 +70,7 @@ FTP también necesita los puertos de 50100 a 50199 para enviar archivos, que se 
 #### Mensajes que puedes ver
 
 - **Esta red está configurada como Pública, donde Windows mantiene fuera a otros ordenadores.** Si confías en la red, cámbiala a Privada en Configuración de Windows, Red.
-- **Una regla antigua permite que otros ordenadores accedan a todos los puertos en los que escucha Shellglow, incluso cuando no hay ningún servidor en marcha.** Pulsa **Quitarla** para eliminar esa regla (Windows lo pide antes).
+- **Una regla antigua permite que otros equipos accedan a todos los puertos en los que escucha Shellglow, aunque no haya ningún servidor en marcha.** Pulsa **Eliminarla** para eliminar esa regla (Windows lo pide antes).
 
 #### En Linux
 
@@ -83,9 +83,9 @@ Shellglow funciona con firewalld, ufw o nftables, y pide la contraseña del admi
 **HTTP** comparte una carpeta como página web. Cualquiera que llegue a ella puede abrir la dirección en un navegador, ver la lista de archivos y descargarlos.
 
 - **Carpeta**: la carpeta que se va a compartir.
-- **Contraseña (nombre de usuario: shellglow)**: opcional. Sin ella, cualquiera que pueda acceder al servidor puede leer los archivos.
+- **Contraseña (usuario: shellglow)**: opcional. Sin ella, cualquiera que pueda acceder al servidor puede leer los archivos.
 - **Puerto**: 8080 si se deja vacío.
-- **Permitir que otros modifiquen archivos**: permite que otros suban archivos a la carpeta (con un programa que pueda enviarlos, como curl). Desactivado al principio.
+- **Permitir que otros cambien archivos**: permite que otros suban archivos a la carpeta (con un programa que pueda enviarlos, como curl). Desactivado al principio.
 
 En este ordenador, abre http://127.0.0.1:8080 en tu navegador para verla. Desde otro ordenador, usa la dirección que aparece después de **Se ejecuta en** (cambiando 0.0.0.0 por la dirección de red de este ordenador).
 
@@ -96,9 +96,9 @@ En este ordenador, abre http://127.0.0.1:8080 en tu navegador para verla. Desde 
 **FTP** comparte una carpeta con programas FTP, como FileZilla o los gestores de archivos integrados en muchos sistemas. FTP no está cifrado: cualquiera en la red podría leer lo que pasa, incluidas las contraseñas.
 
 - **Carpeta**: la carpeta que se va a compartir.
-- **Contraseña (nombre de usuario: shellglow)**: opcional. Sin ella, cualquiera que pueda acceder puede iniciar sesión.
+- **Contraseña (usuario: shellglow)**: opcional. Sin ella, cualquiera que pueda acceder puede iniciar sesión.
 - **Puerto**: 21 si se deja vacío.
-- **Permitir que otros modifiquen archivos**: permite que otros suban, renombren y eliminen en la carpeta. Desactivado al principio.
+- **Permitir que otros cambien archivos**: permite que otros suban, renombren y eliminen en la carpeta. Desactivado al principio.
 
 Cuando otros ordenadores pueden conectarse, los archivos viajan por los puertos de 50100 a 50199, que el cortafuegos deja entrar junto con el servidor. Consulta [El cortafuegos](#servers-firewall).
 
@@ -110,7 +110,7 @@ Cuando otros ordenadores pueden conectarse, los archivos viajan por los puertos 
 
 - **Carpeta**: la carpeta que contiene los archivos.
 - **Puerto**: 69 si se deja vacío.
-- **Permitir que otros modifiquen archivos**: permite que los dispositivos envíen archivos también a la carpeta (por ejemplo, una copia de la configuración de un switch). Desactivado al principio.
+- **Permitir que otros cambien archivos**: permite que los dispositivos envíen archivos también a la carpeta (por ejemplo, una copia de la configuración de un switch). Desactivado al principio.
 
 Para dar servicio a un dispositivo de tu red, activa primero [Permitir que otros equipos se conecten](#servers-share), y detén el servidor cuando el dispositivo ya tenga lo que necesita.
 
@@ -121,9 +121,9 @@ Para dar servicio a un dispositivo de tu red, activa primero [Permitir que otros
 **SSH** comparte una carpeta por SFTP, la forma segura de mover archivos. Cualquier programa SFTP puede usarlo, incluido otro Shellglow.
 
 - **Carpeta**: la carpeta que se va a compartir. Los demás solo ven esta carpeta.
-- **Contraseña (nombre de usuario: shellglow)**: obligatoria; el servidor no arranca sin ella.
+- **Contraseña (usuario: shellglow)**: obligatoria; el servidor no arranca sin ella.
 - **Puerto**: 22 si se deja vacío.
-- **Permitir que otros modifiquen archivos**: permite que otros suban, renombren y eliminen. Desactivado al principio.
+- **Permitir que otros cambien archivos**: permite que otros suban, renombren y eliminen. Desactivado al principio.
 
 Mientras el servidor se ejecuta, su tarjeta muestra la **Huella de la clave del host**, con un botón para copiarla. Entrégasela a quien vaya a conectarse: su programa muestra la misma huella la primera vez, y eso le confirma que ha llegado a este ordenador.
 
@@ -136,7 +136,7 @@ Todo está cifrado, así que es la mejor opción para compartir archivos con alg
 **Telnet** abre un terminal en este ordenador para quien inicie sesión, empezando en la carpeta elegida. No está cifrado: cualquiera en la red podría leer lo que se escribe y se muestra, incluidas las contraseñas.
 
 - **Carpeta**: donde empieza el terminal.
-- **Contraseña (nombre de usuario: shellglow)**: obligatoria; el servidor no arranca sin ella.
+- **Contraseña (usuario: shellglow)**: obligatoria; el servidor no arranca sin ella.
 - **Puerto**: 23 si se deja vacío.
 
 Quien inicie sesión puede ejecutar comandos como si fueras tú. Úsalo solo durante poco tiempo, en una red de confianza, para equipos antiguos que no admiten nada mejor.
@@ -148,7 +148,7 @@ Quien inicie sesión puede ejecutar comandos como si fueras tú. Úsalo solo dur
 **Programador** ejecuta comandos a horas fijas, como copias de seguridad, mientras esté iniciado.
 
 - **Carpeta**: la carpeta en la que se ejecutan los comandos.
-- La lista de debajo: **Un trabajo por línea: minuto, hora, día, mes, día de la semana y luego el comando**.
+- La lista de debajo: **Una tarea por línea: minuto, hora, día, mes, día de la semana y después el comando**.
 
 Por ejemplo, 30 2 1-31 1-12 0-6 seguido de un comando lo ejecuta todos los días a las 02:30. También puedes empezar una línea con una palabra en lugar de los cinco números: @hourly, @daily, @weekly, @monthly o @yearly, o @reboot para ejecutarlo una vez cuando arranque el programador. Los días de la semana empiezan en 0 (domingo).
 
@@ -176,7 +176,7 @@ Solo funciona con [Permitir que otros equipos se conecten](#servers-share) activ
 - **Primera dirección** y **Última dirección**: el rango que se asigna.
 - **Máscara de red**: normalmente 255.255.255.0.
 - **Concesión (minutos)**: cuánto tiempo conserva un dispositivo su dirección; 720 al principio.
-- **Dirección de este ordenador**: la dirección desde la que responde el servidor.
+- **Dirección de este equipo**: la dirección desde la que responde el servidor.
 - **Router** y **Servidores DNS**: opcionales; se dan a los dispositivos para que puedan llegar a otras redes y resolver nombres. Separa varios servidores DNS con comas.
 
 Mientras se ejecuta, **Dispositivos** muestra cada dispositivo por su dirección de hardware (MAC), con su dirección y cuánto tiempo la conserva, o **ofrecido** mientras sigue decidiendo. Para darle siempre la misma dirección, consulta [Reservas DHCP](#servers-dhcp-reservations).

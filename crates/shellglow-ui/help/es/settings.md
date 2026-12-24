@@ -44,7 +44,7 @@ Muchos ajustes de SSH y de terminal son el punto de partida para cada host. Un h
 
 Cómo se ve la ventana.
 
-- **Idioma de visualización**: el idioma de la ventana. **Automático** (el predeterminado) sigue el del sistema; también puedes elegir **Inglés (Reino Unido)**, **Portugués europeo**, **Alemán** o **Francés**. El cambio se muestra al momento.
+- **Idioma de visualización**: el idioma de la ventana. **Automático** (el predeterminado) sigue el del sistema; también puedes elegir **Inglés (Reino Unido)**, **Portugués europeo**, **Alemán**, **Francés** o **Español**. El cambio se muestra al momento.
 - **Tema de color**: los colores de la ventana. **Automático** (el predeterminado) sigue el modo claro u oscuro del sistema; también puedes elegir **Oscuro**, **Claro** o **Alto contraste**.
 - **Color de acento**: el color de los botones, las selecciones y otros resaltados. Elige uno de los colores, o escribe uno en formato **#RRGGBB**. **El del tema**, la primera opción, es el predeterminado; también lo es un campo vacío. Un color que sería difícil de leer se aclara u oscurece. No se puede cambiar cuando tu organización ha elegido uno.
 - **Reducir animaciones**: desactiva las animaciones de la interfaz. Desactivado por defecto. Si tu sistema pide menos movimiento, Shellglow lo hace igualmente, y el ajuste lo indica: en Windows cuando **Efectos de animación** está desactivado, y en Linux cuando tu escritorio pide movimiento reducido o tiene las animaciones desactivadas (GNOME, KDE Plasma y otros que lo comunican a los programas). Un cambio en tu sistema se detecta cuando vuelves a Shellglow.
@@ -115,7 +115,7 @@ Un perfil es una lista de reglas. Shellglow incluye perfiles para shells, regist
 
 #### Qué perfil usa una terminal
 
-1. El que se eligió para esa sesión: haz clic derecho en la terminal (Ctrl+clic derecho mientras **Pegar con clic derecho** esté activado) y elige **Resaltado…**. Dura hasta que se cierra la sesión.
+1. El que se eligió para esa sesión: haz clic derecho en la terminal (Ctrl+clic derecho mientras **Pegar con clic derecho** esté activado) y elige **Resaltando…**. Dura hasta que se cierra la sesión.
 2. El que se eligió para su host, en el editor del host, en **Terminal**.
 3. El de **Perfil para terminales**, mientras **Resaltar palabras clave** esté activado.
 
@@ -357,7 +357,7 @@ Qué pueden hacer los programas de IA con Shellglow. Consulta también [Acceso d
 
 - **Permitir el acceso de la IA**: permite que las herramientas de IA usen Shellglow a través de MCP. Desactivado por defecto.
 - **Cuánto actúan por su cuenta los programas de IA**: el perfil, que indica con qué frecuencia se te pregunta dentro de tus reglas: **Asistido** (el predeterminado), **Semiautónomo** o **Totalmente autónomo**. Nunca permite más de lo que permiten las reglas. Consulta [Perfiles](#ai-profile).
-- **Gestión de sesiones de IA** (**¿Dónde deben trabajar los agentes de IA?**): lo que ves cuando un programa de IA ejecuta un comando: **Fondo** (sin pestaña), **Terminal dedicada** (una pestaña que puedes seguir; la predeterminada) o **Preguntar cada vez**. Consulta [Dónde trabajan los programas de IA](#ai-where).
+- **Gestión de sesiones de IA** (**¿Dónde deben trabajar los agentes de IA?**): lo que ves cuando un programa de IA ejecuta un comando: **Fondo** (sin pestaña), **Terminal dedicada** (una pestaña que puedes seguir; la predeterminada) o **Preguntarme**. Consulta [Dónde trabajan los programas de IA](#ai-where).
 - **Cambiar a una terminal nueva de IA al abrirse**: desactivado por defecto, así que una pestaña nueva para un programa de IA se abre junto a la tuya y tú te quedas donde estás.
 - **Volver a usar la misma terminal de IA**: un programa de IA mantiene una pestaña por cada host en lugar de abrir una nueva cada vez. Activado por defecto.
 - **Mantener abiertas las vistas de IA después**: activado por defecto. Cuando está desactivado, una vista de los comandos de un programa de IA se cierra cinco minutos después de que terminara el último. Las terminales nunca se cierran por ti.
@@ -389,11 +389,11 @@ AI Assist sugiere cómo terminar lo que escribes en una terminal, con texto más
 
 El botón del robot actúa sobre el host de la terminal en la que estás. Pulsado para activarlo, marca ese host en **Hosts en los que AI Assist está activado** (y activa AI Assist si estaba desactivado); pulsado para desactivarlo, lo desmarca, y AI Assist sigue activo en los otros hosts que marcaste. Pulsarlo es la forma de elegir ese host, así que no hace falta marcarlo antes aquí. Antes de activarse, se comprueba la aplicación de IA elegida. Cuando no hay ninguna elegida, o la elegida no está, no tiene sesión iniciada o no tiene un modelo seleccionado, un mensaje indica cuál es el problema, con un botón a esta página; AI Assist sigue desactivado. Los programas de la página **Acceso de IA**, como Claude Desktop, no cuentan: usan Shellglow, y AI Assist no puede pedirles nada. Cuando tu organización desactiva AI Assist, o no permite la aplicación elegida, pulsar el botón no cambia nada y su descripción emergente indica el motivo.
 
-- **Aplicación de IA**: **Ninguna** (la predeterminada), **Claude Code**, **Codex**, **Gemini CLI**, **Ollama en este ordenador** o **Modelos de Ollama en la nube**. La nota debajo indica si se ha encontrado la aplicación y si tiene sesión iniciada, y qué hacer si no. Las aplicaciones se buscan como lo hace **Acceso de IA**: en el PATH, donde npm y tus propias instalaciones colocan los programas, o (Codex) dentro de la aplicación Codex de Microsoft Store. Una aplicación que está pero sin sesión iniciada muestra **Encontrado, pero sin sesión iniciada**, con el comando que debes ejecutar en una terminal (**codex login** para Codex, **claude auth login** para Claude Code). Shellglow nunca instala una aplicación ni inicia sesión por ti. **Comprobar de nuevo** lo intenta una vez más.
+- **Aplicación de IA**: **Ninguno** (la predeterminada), **Claude Code**, **Codex**, **Gemini CLI**, **Ollama en este ordenador** o **Modelos de Ollama en la nube**. La nota debajo indica si se ha encontrado la aplicación y si tiene sesión iniciada, y qué hacer si no. Las aplicaciones se buscan como lo hace **Acceso de IA**: en el PATH, donde npm y tus propias instalaciones colocan los programas, o (Codex) dentro de la aplicación Codex de Microsoft Store. Una aplicación que está pero sin sesión iniciada muestra **Encontrado, pero sin sesión iniciada**, con el comando que debes ejecutar en una terminal (**codex login** para Codex, **claude auth login** para Claude Code). Shellglow nunca instala una aplicación ni inicia sesión por ti. **Comprobar de nuevo** lo intenta una vez más.
 - **Modelo**: se elige de la lista que ofrece la propia aplicación cuando puede listarlos (Ollama); si no, se escribe, o se deja vacío para que la aplicación elija. **Probar** envía una sola línea corta inventada, nunca el texto de tu terminal, para comprobar que el modelo responde.
 - **Esfuerzo de razonamiento**: solo se muestra cuando la aplicación y el modelo permiten elegirlo. Un valor más bajo responde antes.
 - **Obligar al modelo a responder deprisa**: indica al modelo que responda sin pensar antes. Desactivado por defecto, y no se recomienda: puede empeorar mucho AI Assist, de modo que podría pasar por alto errores y comandos arriesgados, o sugerir otros incorrectos. Un mensaje lo advierte antes de activarlo. Prueba primero con un **Esfuerzo de razonamiento** más bajo.
-- **AI Assist en la terminal**: activado o desactivado para todos los hosts. Desactivado por defecto.
+- **Asistente de IA en la terminal**: activado o desactivado para todos los hosts. Desactivado por defecto.
 - **Sugerencias mientras escribes** y **Comentarios bajo la línea**: cada uno se puede desactivar por separado. Activados por defecto.
 - **Líneas de salida enviadas con cada petición**: cuánto de lo que hay encima del prompt se envía con cada petición. 10 por defecto; 0 envía solo la línea que escribes.
 - **Solo en los hosts que elija** y **Hosts en los que AI Assist está activado**: AI Assist solo funciona en los hosts que marques aquí o con el botón del robot, incluida la terminal local. Activado por defecto, sin ningún host marcado.
@@ -424,7 +424,7 @@ La última página te informa sobre esta copia de Shellglow:
 
 - el logotipo (o el de tu organización), el nombre y la versión, con la licencia: software libre bajo la Licencia Pública General de GNU, versión 3. **Con la tecnología de Shellglow** se muestra siempre.
 - **GitHub**, que abre la página del proyecto.
-- **Políticas**, cuando tu organización ha establecido alguna: cada valor que fijó una directiva, de dónde viene (**Gestionado para este equipo**, **Gestionado para ti**, **Recomendado para este equipo** o **Recomendado para ti**) y si está **Vigente**, **No vigente** porque una directiva más estricta decide, o **Ignorado** con el motivo. **Volver** regresa a Acerca de.
+- **Políticas**, cuando tu organización ha establecido alguna: cada valor que fijó una directiva, de dónde viene (**Gestionado para este equipo**, **Gestionado para ti**, **Recomendado para este equipo** o **Recomendado para ti**) y si está **Vigente**, **No vigente** porque una directiva más estricta decide, o **Ignorado** con el motivo. **Atrás** regresa a Acerca de.
 - **Buscar actualizaciones**, o **Actualizar a** una versión nueva cuando se ha encontrado una, a menos que tu organización gestione las actualizaciones.
 - Lo que añade tu organización, cuando lo configura: un mensaje de bienvenida, una sección **Ayuda** con el nombre, el teléfono, el correo y el **Sitio web de soporte** de su servicio de asistencia, y enlaces a su propia documentación.
 

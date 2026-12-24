@@ -6,7 +6,7 @@ La lista muestra tus fragmentos, ordenados por paquete y después por nombre, co
 
 Cada fragmento tiene tres botones a su derecha:
 
-- **Ejecutar en este terminal** lo escribe en el terminal que estás usando.
+- **Ejecutar en esta terminal** lo escribe en el terminal que estás usando.
 - **Ejecutar en los hosts elegidos** lo ejecuta en los hosts marcados en **Ejecutar en**.
 - **Quitar** lo elimina. Un mensaje ofrece deshacerlo durante unos instantes.
 
@@ -82,7 +82,7 @@ Para usar un fragmento en el terminal que tienes delante:
 
 1. Haz clic en la pestaña del terminal que quieres usar, para que sea la activa.
 2. Abre la página **Fragmentos**.
-3. Pulsa **Ejecutar en este terminal** junto al fragmento.
+3. Pulsa **Ejecutar en esta terminal** junto al fragmento.
 4. Responde a las variables que pida.
 
 Shellglow vuelve al terminal y escribe allí el script, seguido de Intro, igual que si lo hubieras escrito tú. Un script de varias líneas se escribe línea a línea.
@@ -123,7 +123,7 @@ Pulsa **Ejecutar en los hosts elegidos** junto al fragmento y responde a las var
 
 #### Seguir la ejecución
 
-El panel de la derecha muestra cuántos hosts han terminado, han tenido éxito, han fallado, se han detenido, están en ejecución o esperan, y cuánto tiempo ha pasado. Diez hosts se ejecutan a la vez; los demás esperan su turno. Cada host muestra su estado con palabras, como **Conectando**, **Correcto**, **Fallido, código de salida 3**, **Tiempo agotado** o **Resultado desconocido**, y al elegir uno se muestra lo que imprimió. **Solo los fallidos** oculta el resto. Una ejecución se realiza cada vez.
+El panel de la derecha muestra cuántos hosts han terminado, han tenido éxito, han fallado, se han detenido, están en ejecución o esperan, y cuánto tiempo ha pasado. Diez hosts se ejecutan a la vez; los demás esperan su turno. Cada host muestra su estado con palabras, como **Conectando**, **Correcto**, **Fallido, código de salida 3**, **Tiempo agotado** o **Resultado desconocido**, y al elegir uno se muestra lo que imprimió. **Solo lo que falló** oculta el resto. Una ejecución se realiza cada vez.
 
 El script se ejecuta por su cuenta, sin ventana de terminal, así que no puede responder a preguntas como una solicitud de contraseña de sudo. Un host cuyo script tarda más de dos minutos se indica como tiempo agotado. Un host que se eliminó, o cuya dirección o inicio de sesión cambió después de revisar la ejecución, se deja fuera.
 
@@ -133,7 +133,7 @@ El script se ejecuta por su cuenta, sin ventana de terminal, así que no puede r
 
 #### Cuando termina
 
-**Reintentar fallidos** y **Reintentar este host** abren la misma revisión solo para los hosts que fallaron, y te avisan cuando el script ya había empezado en algún sitio. **Copiar resultados** pone el estado y la salida de cada host en el portapapeles, sin el script ni tus respuestas. **Cerrar resultados** vuelve a los hosts; **Mostrar la ejecución** devuelve los resultados.
+**Reintentar los fallidos** y **Reintentar este host** abren la misma revisión solo para los hosts que fallaron, y te avisan cuando el script ya había empezado en algún sitio. **Copiar resultados** pone el estado y la salida de cada host en el portapapeles, sin el script ni tus respuestas. **Cerrar resultados** vuelve a los hosts; **Mostrar la ejecución** devuelve los resultados.
 
 Los hosts que necesitan contraseña la piden como cuando te conectas. Consulta [Hosts](#hosts).
 
@@ -163,7 +163,7 @@ Haz clic en una macro para cambiarle el nombre o modificar sus pasos. Mientras l
 
 - **Escribir** escribe texto. Las teclas se escriben como `<Enter>`, `<Tab>`, `<Esc>`, `<Up>` o `<Ctrl+C>`; termina un comando con `<Enter>`. Para escribir esa misma palabra, escribe su `<` como `<lt>`.
 - **Esperar** hace una pausa de un número de segundos.
-- **Esperar un texto** hace una pausa hasta que el texto aparece en el terminal. Si no aparece a tiempo, la macro se detiene ahí.
+- **Esperar texto** hace una pausa hasta que el texto aparece en el terminal. Si no aparece a tiempo, la macro se detiene ahí.
 - **Reproducir una macro** reproduce otra macro, y luego continúa.
 
 `${HOST}`, `${USER}` y `${DATE}` representan la dirección del host, su usuario y la fecha de hoy. Escribe `$${HOST}` para escribir `${HOST}` tal cual.

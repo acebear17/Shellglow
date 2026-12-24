@@ -142,7 +142,7 @@ Un espacio de trabajo recuerda un conjunto de pestañas, con sus paneles dividid
 
 Los espacios de trabajo guardados aparecen en **Espacios de trabajo** en la barra lateral (despliega la barra si solo ves iconos). Haz clic en uno para volver a abrir sus pestañas y paneles: cada panel se conecta a su host o abre su shell local. Una conexión rápida que nunca se guardó como host no se puede volver a abrir, así que se omite. Cada shell local se abre con el shell que elegiste para él, en su carpeta. Si un panel no se puede abrir, por ejemplo porque se eliminó su host o porque su shell ya no está instalado, los demás paneles se abren igualmente y un mensaje indica el nombre de la pestaña en la que estaba. Un espacio de trabajo guardado con una versión anterior no indica qué shell usaba un panel local: vuelve a abrir esos shells y guarda el espacio de trabajo.
 
-Para eliminar un espacio de trabajo, pasa el puntero sobre él y haz clic en la **×** que aparece, o selecciónalo con el teclado y pulsa **Suprimir**.
+Para eliminar un espacio de trabajo, pasa el puntero sobre él y haz clic en la **×** que aparece, o selecciónalo con el teclado y pulsa **Supr**.
 
 #### Recuperar la última sesión
 

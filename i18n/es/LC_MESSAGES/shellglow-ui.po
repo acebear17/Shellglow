@@ -2075,7 +2075,7 @@ msgstr "Se modificó o se dañó, así que no se puede abrir. El archivo se cons
 #: ui\api.slint:1256
 msgctxt "Words"
 msgid "Create a new vault"
-msgstr "Crea una bóveda nueva"
+msgstr "Crear una bóveda nueva"
 
 #: ui\api.slint:1257
 msgctxt "Words"
@@ -6468,12 +6468,12 @@ msgstr "Elige un archivo"
 #: ui\app.slint:1727
 msgctxt "App"
 msgid "Keys for {}"
-msgstr "Claves para {}"
+msgstr "Teclas para {}"
 
 #: ui\app.slint:1749 ui\app.slint:1755
 msgctxt "App"
 msgid "Waiting for keys…"
-msgstr "Esperando claves…"
+msgstr "Esperando teclas…"
 
 #: ui\app.slint:1764
 msgctxt "App"
@@ -6603,12 +6603,12 @@ msgstr "Acerca de esta conexión"
 #: ui\desktop.slint:45
 msgctxt "DeskPane"
 msgid "Keys go to the remote computer · {} gives them back"
-msgstr "Las claves van al equipo remoto · {} las devuelve"
+msgstr "Las teclas van al equipo remoto · {} las devuelve"
 
 #: ui\desktop.slint:45
 msgctxt "DeskPane"
 msgid "Keys go to the remote computer"
-msgstr "Las claves van al equipo remoto"
+msgstr "Las teclas van al equipo remoto"
 
 #: ui\desktop.slint:49
 msgctxt "DeskPane"
@@ -6623,7 +6623,7 @@ msgstr "Devolver el teclado"
 #: ui\desktop.slint:54
 msgctxt "DeskPane"
 msgid "Send keys to the remote computer"
-msgstr "Enviar claves al equipo remoto"
+msgstr "Enviar teclas al equipo remoto"
 
 #: ui\desktop.slint:57
 msgctxt "DeskPane"
@@ -6963,7 +6963,7 @@ msgstr "Omitir todos"
 #: ui\files.slint:317
 msgctxt "EditList"
 msgid "Open edits"
-msgstr "Abrir ediciones"
+msgstr "Ediciones abiertas"
 
 #: ui\files.slint:347
 msgctxt "EditList"
@@ -9039,7 +9039,7 @@ msgstr "Alt"
 #: ui\key-words.slint:116
 msgctxt "KeyWords"
 msgid "Shift"
-msgstr "Shift"
+msgstr "Mayús"
 
 #: ui\key-words.slint:117
 msgctxt "KeyWords"
@@ -9084,7 +9084,7 @@ msgstr "Insert"
 #: ui\key-words.slint:125
 msgctxt "KeyWords"
 msgid "Delete"
-msgstr "Eliminar"
+msgstr "Supr"
 
 #: ui\key-words.slint:126
 msgctxt "KeyWords"
@@ -9139,7 +9139,7 @@ msgstr "Más"
 #: ui\key-words.slint:136
 msgctxt "KeyWords"
 msgid "App"
-msgstr "Aplicaciones"
+msgstr "Aplicación"
 
 #: ui\key-words.slint:137
 msgctxt "KeyWords"
@@ -9509,7 +9509,7 @@ msgstr "Seguridad"
 #: ui\nav-words.slint:12
 msgctxt "NavWords"
 msgid "App"
-msgstr "Aplicaciones"
+msgstr "Aplicación"
 
 #: ui\nav-words.slint:13
 msgctxt "NavWords"
@@ -13250,7 +13250,7 @@ msgstr "Sin ejecutar"
 #: ui\script-words.slint:53
 msgctxt "ScriptWords"
 msgid "Line {}: "
-msgstr "Línea {}:"
+msgstr "Línea {}: "
 
 #: ui\script-words.slint:54
 msgctxt "ScriptWords"
@@ -13329,17 +13329,17 @@ msgstr "{}: {}"
 #: ui\script-words.slint:69
 msgctxt "ScriptWords"
 msgid "Error: "
-msgstr "Error:"
+msgstr "Error: "
 
 #: ui\script-words.slint:70
 msgctxt "ScriptWords"
 msgid "Warning: "
-msgstr "Aviso:"
+msgstr "Aviso: "
 
 #: ui\script-words.slint:71
 msgctxt "ScriptWords"
 msgid "Debug: "
-msgstr "Depuración:"
+msgstr "Depuración: "
 
 #: ui\script-words.slint:72
 msgctxt "ScriptWords"
@@ -14421,7 +14421,7 @@ msgstr "Tamaño de pantalla remota"
 #: ui\setting-words.slint:148
 msgctxt "SettingWords"
 msgid "window makes the remote screen the size of its pane and follows it; or a fixed size such as 1920x1080."
-msgstr "ventana hace que la pantalla remota tenga el tamaño de su panel y lo siga; o un tamaño fijo, como 1920x1080."
+msgstr "window hace que la pantalla remota tenga el tamaño de su panel y lo siga; o un tamaño fijo, como 1920x1080."
 
 #: ui\setting-words.slint:149
 msgctxt "SettingWords"

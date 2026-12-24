@@ -45,10 +45,10 @@ Se pueden cubrir hasta 65.536 direcciones a la vez. Para averiguar quién está,
 
 Junto a las direcciones, elige el **Tipo de escaneo**:
 
-- **Escaneo por ping**: solo averigua qué equipos están activos. No se prueba ningún puerto.
+- **Escaneo ping**: solo averigua qué equipos están activos. No se prueba ningún puerto.
 - **Escaneo rápido**: además prueba rápidamente los 100 puertos TCP más comunes de cada equipo encontrado.
 - **Escaneo normal** (el que viene elegido al principio): prueba 1.000 puertos TCP comunes en cada equipo encontrado, a un ritmo normal.
-- **Escaneo intenso**: prueba rápidamente todos los puertos TCP (1-65535), consulta 13 servicios UDP comunes (como DNS, NTP, SNMP, NetBIOS, SSDP y mDNS), lee lo que cada puerto abierto dice de sí mismo, y deduce el sistema que ejecuta cada equipo. Una pequeña advertencia bajo las direcciones recuerda que puede tardar mucho.
+- **Escaneo intensivo**: prueba rápidamente todos los puertos TCP (1-65535), consulta 13 servicios UDP comunes (como DNS, NTP, SNMP, NetBIOS, SSDP y mDNS), lee lo que cada puerto abierto dice de sí mismo, y deduce el sistema que ejecuta cada equipo. Una pequeña advertencia bajo las direcciones recuerda que puede tardar mucho.
 
 La respuesta indica cuántas direcciones respondieron y luego lista cada una con su dirección de hardware (MAC) y el fabricante de su tarjeta de red, cuando se conocen. Salvo en un escaneo por ping, a continuación aparecen los puertos abiertos de cada equipo, con el nombre habitual del servicio, y cuántos puertos estaban **cerrados** o **silenciosos**. Mientras un escaneo trabaja, el cuadro de resultados muestra hasta dónde ha llegado; pulsa **Detener** en cualquier momento.
 
@@ -177,7 +177,7 @@ Las dos rutas son locales y empiezan en la carpeta desde la que ejecutaste el co
 Para cada lado:
 
 1. Elige dónde está el archivo en la lista situada encima de su campo: **Este equipo**, o uno de tus hosts guardados de SSH, SFTP, FTP, S3, WebDAV, Azure Blob Storage o Google Cloud Storage.
-2. Escribe la ruta del archivo, o pulsa **Examinar** (el botón de carpeta) para elegirlo.
+2. Escribe la ruta del archivo, o pulsa **Explorar** (el botón de carpeta) para elegirlo.
 
 Pulsa **Comparar**. Si los archivos son iguales, la respuesta es un único =. Si no, ves las líneas cambiadas en el formato unificado habitual: las líneas que empiezan por - están solo en el primer archivo, las que llevan + solo en el segundo, con unas pocas líneas sin cambios alrededor de cada cambio como contexto.
 
@@ -208,7 +208,7 @@ Para ver qué cambió dentro de un archivo, compáralo con [Comparar archivos](#
 
 **Archivos duplicados** encuentra archivos con exactamente el mismo contenido dentro de una carpeta y sus subcarpetas, aunque sus nombres sean distintos.
 
-Escribe la **Carpeta** (en este equipo), o pulsa **Examinar** (el botón de carpeta) para elegirla, y pulsa **Iniciar**. Cada grupo de archivos idénticos se muestra con su tamaño, seguido de los archivos que contiene, uno por línea.
+Escribe la **Carpeta** (en este equipo), o pulsa **Explorar** (el botón de carpeta) para elegirla, y pulsa **Iniciar**. Cada grupo de archivos idénticos se muestra con su tamaño, seguido de los archivos que contiene, uno por línea.
 
 Los archivos vacíos y todo lo que hay dentro de las carpetas .git se dejan fuera. Shellglow solo lista los duplicados: nunca borra nada. Decide tú qué copias conservar.
 
@@ -218,7 +218,7 @@ Los archivos vacíos y todo lo que hay dentro de las carpetas .git se dejan fuer
 
 **Buscar en archivos** busca el texto de todos los archivos de una carpeta y sus subcarpetas.
 
-- En el primer campo, escribe la **Carpeta** de este equipo, o pulsa **Examinar** (el botón de carpeta) para elegirla.
+- En el primer campo, escribe la **Carpeta** de este equipo, o pulsa **Explorar** (el botón de carpeta) para elegirla.
 - En el segundo, escribe el **Texto** que buscas.
 
 Pulsa **Iniciar**. Cada coincidencia se muestra como la ruta del archivo y el número de línea, seguido de la propia línea. Las mayúsculas y las minúsculas no importan, y el texto se busca tal como lo escribiste (no es un patrón).

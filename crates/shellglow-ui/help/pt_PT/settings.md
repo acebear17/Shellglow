@@ -44,7 +44,7 @@ Muitas definições de SSH e do terminal são o ponto de partida para todos os s
 
 O aspeto da janela.
 
-- **Idioma**: o idioma da janela. **Automático** (o predefinido) segue o sistema; também pode escolher **Inglês (Reino Unido)**, **Português europeu**, **Alemão** ou **Francês**. A alteração aparece de imediato.
+- **Idioma**: o idioma da janela. **Automático** (o predefinido) segue o sistema; também pode escolher **Inglês (Reino Unido)**, **Português europeu**, **Alemão**, **Francês** ou **Espanhol**. A alteração aparece de imediato.
 - **Tema de cores**: as cores da janela. **Automático** (o predefinido) segue o modo claro ou escuro do sistema; também pode escolher **Escuro**, **Claro** ou **Alto contraste**.
 - **Cor de destaque**: a cor dos botões, das seleções e de outros destaques. Escolha uma das cores ou escreva uma no formato **#RRGGBB**. A primeira, **A do tema**, é a predefinida, tal como um campo vazio. Uma cor difícil de ler é clareada ou escurecida. Não pode ser alterada quando a sua organização escolheu uma.
 - **Reduzir movimento**: desliga as animações da interface. Desligado por predefinição. Se o seu sistema pedir menos movimento, o Shellglow obedece na mesma, e a definição di-lo: no Windows quando **Efeitos de animação** está desligado, no Linux quando o ambiente de trabalho pede movimento reduzido ou tem as animações desligadas (GNOME, KDE Plasma e outros que o digam aos programas). Uma alteração no sistema é notada quando volta ao Shellglow.

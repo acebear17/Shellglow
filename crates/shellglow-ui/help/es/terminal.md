@@ -43,7 +43,7 @@ La marca de una pestaña tiene forma además de color: un punto lleno cuando est
 - Arrastra una pestaña por la barra para cambiarla de sitio.
 - Arrastra una pestaña fuera de la ventana para darle su propia ventana. Las pestañas de esa ventana funcionan igual.
 - Para devolverla, haz clic derecho sobre ella y elige **Volver a la ventana principal**. **Abrir en su propia ventana**, en el mismo menú, hace lo contrario.
-- Arrastra una pestaña hacia abajo, sobre la terminal, y cuando diga **Suelta para mostrarla junto a estas**, suéltala: se convierte en un panel junto a los demás.
+- Arrastra una pestaña hacia abajo, sobre la terminal, y cuando diga **Suelta para mostrarlo junto a estos**, suéltala: se convierte en un panel junto a los demás.
 - Mantén una pestaña arrastrada sobre otra un momento para traer esa otra al frente.
 
 Haz doble clic en una pestaña, o elige **Cambiar nombre** en su menú, para darle otro nombre. **Color de la pestaña** en el editor de host colorea las pestañas de un host.

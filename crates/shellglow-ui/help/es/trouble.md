@@ -240,7 +240,7 @@ Una copia portátil usa una carpeta llamada **Shellglow-Data** junto al programa
 Dentro de ella:
 
 - **shellglow.db** (un perfil anterior al cambio de nombre del programa conserva **shellyard.db**): tus hosts, grupos, fragmentos, ajustes, historial y claves de servidores conocidos.
-- **logs**: registros de sesión, y registros de terminal salvo que hayas elegido otra **Carpeta para los registros de terminal**.
+- **logs**: registros de sesión, y registros de terminal salvo que hayas elegido otra **Carpeta de registros de terminal**.
 - **crashes**: informes de fallo.
 - **audit.jsonl**: el registro de lo que hicieron los programas de IA (consulta [El registro de la IA](#ai-record)). Nunca se acorta ni se elimina por sí solo; para empezar uno nuevo, cierra Shellglow y elimina el archivo.
 - **transfers**: la cola de transferencias, y las transferencias terminadas durante el tiempo que indiquen los Ajustes. **transfer-audit.jsonl** junto a ella solo existe si tú o tu organización activasteis el registro de transferencias.

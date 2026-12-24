@@ -64,7 +64,7 @@ Conectar un programa que ya está conectado le da una clave nueva. Si cancelas e
 
 #### Una clave para cada programa
 
-**Cada programa tiene una clave propia, para que pueda tener reglas propias.** Shellglow guarda solo una huella de la clave. Un programa configurado a mano, sin clave, solo recibe las reglas hechas para **Todos los programas de IA**.
+**Cada programa recibe una clave propia, para que pueda tener reglas propias.** Shellglow guarda solo una huella de la clave. Un programa configurado a mano, sin clave, solo recibe las reglas hechas para **Todos los programas de IA**.
 
 Solo los programas que se ejecutan con tu usuario en este equipo pueden llegar a Shellglow: las demás cuentas del mismo equipo son rechazadas por el propio sistema, en Windows, Linux y macOS.
 
@@ -101,7 +101,7 @@ Las reglas dicen lo que pueden hacer los programas de IA. Están en la página *
 Para añadir una regla, elige:
 
 - **Dónde**: **Todos los hosts**, un grupo (y los grupos que hay dentro) o un host.
-- **Cuánto**: **Solo ver** (no se cambia nada), **Preguntarme cada vez** (cada cambio se consulta), **Preguntar una vez por sesión** (se pregunta una vez, y después el mismo programa puede usar la misma herramienta en ese host hasta que se cierre su sesión o Shellglow se cierre) o **Permitir**.
+- **Cuánto**: **Solo ver** (no se cambia nada), **Preguntar cada vez** (cada cambio se consulta), **Preguntar una vez por sesión** (se pregunta una vez, y después el mismo programa puede usar la misma herramienta en ese host hasta que se cierre su sesión o Shellglow se cierre) o **Permitir**.
 - **Para**: **Todos los programas de IA**, o un programa concreto.
 
 Luego pulsa **Añadir**. Quita una regla con su botón de papelera.
@@ -134,7 +134,7 @@ Elige el perfil en **Ajustes**, **Acceso de IA**, en **Cuánto actúan por su cu
 - **Semiautónomo**: la IA puede realizar acciones rutinarias aprobadas por su cuenta, y pregunta antes de nada que quede fuera de esos permisos. Los comandos que siempre permitiste y un sí dado para la sesión se vuelven a usar. Una regla configurada en **Permitir** cuenta como **Preguntar una vez por sesión**.
 - **Totalmente autónomo**: la IA puede actuar por su cuenta dentro de tus permisos y de los límites de seguridad configurados. Las reglas cuentan tal como están escritas. Los [límites](#ai-limits) indican cuánto puede hacer un programa antes de pausarse.
 
-Un ejemplo: Claude Code tiene una regla configurada en **Permitir** en web-01, y **Máximo permiso de IA** está en **Permitir**. Con **Asistido**, se consulta cada comando. Con **Semiautónomo**, se consulta el primer uso de una herramienta allí, y los siguientes en esa sesión no. Con **Totalmente autónomo**, no se consulta ninguno. Si **Máximo permiso de IA** se deja en **Preguntar cada vez**, la regla cuenta como **Preguntarme cada vez** con los tres perfiles.
+Un ejemplo: Claude Code tiene una regla configurada en **Permitir** en web-01, y **Máximo permiso de IA** está en **Permitir**. Con **Asistido**, se consulta cada comando. Con **Semiautónomo**, se consulta el primer uso de una herramienta allí, y los siguientes en esa sesión no. Con **Totalmente autónomo**, no se consulta ninguno. Si **Máximo permiso de IA** se deja en **Preguntar cada vez**, la regla cuenta como **Preguntar cada vez** con los tres perfiles.
 
 Antes de elegir **Totalmente autónomo**, Shellglow te lo pregunta, y muestra qué se haría sin preguntar, qué seguiría consultándose, qué sigue rechazado y los límites. Cuando una regla tuya es para un solo host, grupo o programa, indica lo que el perfil supone allí. El primer perfil que eliges se consulta del mismo modo, sea cual sea.
 

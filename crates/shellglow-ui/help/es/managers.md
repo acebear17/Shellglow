@@ -10,7 +10,7 @@ Si ya guardas tus contraseñas en un gestor de contraseñas, Shellglow puede ini
 
 Abre **Ajustes** y luego **Gestores de contraseñas** (justo debajo de **Bóveda**). Cada gestor tiene un interruptor y una línea que indica su estado:
 
-- **Listo. Sus inicios de sesión se ofrecen al conectarte a un host para el que son.**: funciona.
+- **Listo. Sus inicios de sesión se ofrecen al conectarte a los hosts para los que son.**: funciona.
 - **No instalado**: no se ha encontrado su programa de línea de comandos. Instálalo y vuelve aquí.
 - **Instalado, pero sin sesión iniciada**: inicia sesión con ese programa y vuelve aquí.
 - **Aún no conectado**: Passbolt y Bitwarden necesitan tu cuenta, y KeePassXC tu aprobación. Pulsa **Conectar**.
@@ -73,13 +73,13 @@ Tu organización puede ocultar **Instalarlo por mí**; el comando y la página s
 Passbolt no necesita instalar nada: Shellglow inicia sesión en tu servidor de Passbolt por sí mismo.
 
 1. En **Ajustes**, **Gestores de contraseñas**, activa **Passbolt** y luego pulsa **Conectar**.
-2. En **Conectar Passbolt**, elige **Passbolt Cloud** o **Self-hosted**, y escribe la **Dirección** en la que abres Passbolt en tu navegador (empieza por https://). Si tu organización ha configurado la dirección, ya aparece rellenada.
+2. En **Conectar Passbolt**, elige **Passbolt en la nube** o **Autoalojado**, y escribe la **Dirección** en la que abres Passbolt en tu navegador (empieza por https://). Si tu organización ha configurado la dirección, ya aparece rellenada.
 3. Elige tu archivo de clave privada con **Elegir archivo**: **passbolt-recovery-kit.asc** (descargado al configurar Passbolt) o **passbolt_private.asc** (descargado desde las claves de tu perfil). No el kit de la cuenta.
 4. Escribe la **Frase de contraseña de esa clave** y pulsa **Conectar**. Si lo pulsas otra vez mientras funciona, se detiene.
 
 La clave y su frase de contraseña se guardan en la [bóveda](#vault) cifrada de Shellglow, y en ningún otro sitio. La sesión dura solo mientras Shellglow esté abierto y desbloqueado. No se escribe nada en tu servidor de Passbolt.
 
-Todavía no se admiten las cuentas que piden un segundo paso (MFA) al iniciar sesión. **Cambiar cuenta** conecta otra.
+Todavía no se admiten las cuentas que piden un segundo paso (MFA) al iniciar sesión. **Cambiar de cuenta** conecta otra.
 
 @index: Passbolt; Conectar Passbolt; clave privada; frase de contraseña; passbolt-recovery-kit.asc; MFA
 
@@ -88,8 +88,8 @@ Todavía no se admiten las cuentas que piden un segundo paso (MFA) al iniciar se
 Shellglow lee de Bitwarden a través de su propio programa de línea de comandos, **bw**. Si no está instalado, **Obtener el programa** en el diálogo abre la página de Bitwarden sobre él.
 
 1. En **Ajustes**, **Gestores de contraseñas**, activa **Bitwarden** y luego pulsa **Conectar**.
-2. En **Conectar Bitwarden**, elige **Bitwarden cloud (US)**, **Bitwarden cloud (EU)** o **Self-hosted**. Para tu propio servidor, escribe su **Dirección** (que empieza por https://).
-3. Escribe las dos partes de tu clave de API personal en **API key: client_id** y **API key: client_secret**. Las encuentras en la bóveda web de Bitwarden, en Configuración de la cuenta > Seguridad > Claves > Clave de API.
+2. En **Conectar Bitwarden**, elige **Bitwarden en la nube (EE. UU.)**, **Bitwarden en la nube (UE)** o **Autoalojado**. Para tu propio servidor, escribe su **Dirección** (que empieza por https://).
+3. Escribe las dos partes de tu clave de API personal en **Clave de API: client_id** y **Clave de API: client_secret**. Las encuentras en la bóveda web de Bitwarden, en Configuración de la cuenta > Seguridad > Claves > Clave de API.
 4. Escribe tu **Contraseña maestra** de Bitwarden y pulsa **Conectar**.
 
 La clave de API y la contraseña maestra se guardan en la [bóveda](#vault) cifrada de Shellglow. La clave que abre tu bóveda de Bitwarden se mantiene solo en memoria y se borra cuando Shellglow se bloquea.
@@ -132,7 +132,7 @@ Cuando un host pregunta con qué usuario quieres iniciar sesión, Shellglow busc
 
 - Elige uno para iniciar sesión con él. La contraseña se lee y se entrega a la conexión sin mostrarse.
 - Activa **Vincular este host al inicio de sesión que elijo** para que el host lo use por sí mismo la próxima vez. Solo se guarda dónde está la contraseña, nunca la contraseña.
-- O escribe tú el nombre de usuario y la contraseña, debajo de **O escríbelos:**.
+- O escribe tú el nombre de usuario y la contraseña, debajo de **O escríbelas:**.
 
 Las direcciones se comparan solo por nombre de host o dirección IP: el nombre de usuario, el puerto y la ruta de la dirección guardada no importan, y 10.0.0.1 nunca coincide con 10.0.0.10.
 
@@ -144,7 +144,7 @@ Las direcciones se comparan solo por nombre de host o dirección IP: el nombre d
 
 En el editor de hosts (consulta [Añadir un host](#hosts-add)), un host que no tiene contraseña puede tomarla de un gestor de contraseñas:
 
-- Pulsa **Usar un inicio de sesión de un gestor de contraseñas**. Se listan los inicios de sesión guardados para la dirección del host. Para buscar otro, escribe en **Buscar todos los inicios de sesión por nombre**. Elige uno y guarda el host.
+- Pulsa **Usar un inicio de sesión de un gestor de contraseñas**. Se listan los inicios de sesión guardados para la dirección del host. Para buscar otro, escribe en **Buscar en todos los inicios de sesión por nombre**. Elige uno y guarda el host.
 - O, en **Cómo llegar**, escribe una referencia en **Referencia del gestor de contraseñas**, como **op://vault/item/password** para 1Password o **pass://share/item/field** para Proton Pass.
 
 Desde entonces, el host inicia sesión con ese inicio de sesión por sí mismo. Si cambias la contraseña en el gestor, Shellglow usa la nueva la próxima vez.
