@@ -4,7 +4,7 @@
 //! with changes nobody was asked about. Every file here is in a folder made for the test and gone with it, and
 //! every server is that folder reached the way a server's files are.
 
-use super::{MASTER, World, labelled, world, world_at, world_with};
+use super::{MASTER, World, has_keyboard, world, world_at, world_with};
 use crate::content::{Closing, Content};
 use crate::doc::{Doc, FileRef, Open, View};
 use crate::docfs::FsProvider;
@@ -1754,19 +1754,12 @@ fn a_document_has_the_keyboard_though_a_dialog_was_left_open_on_another_page() {
     let w = world();
     let dir = Folder::new();
     let doc = open(&w, FileRef::here(&dir.file("a.txt", b"one\n")), Open::Edit);
-    // What is new on the screen is made first; a moment later it takes the keyboard.
-    let has_keyboard = || {
-        i_slint_backend_testing::mock_elapsed_time(Duration::ZERO);
-        let shown = !labelled(&w.ui, "a.txt").is_empty();
-        i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(200));
-        shown && w.ui.state.borrow().typing_in.as_deref() == Some(doc.id())
-    };
-    assert!(has_keyboard());
+    assert!(has_keyboard(&w.ui, doc.id(), "a.txt"));
     w.ui.go("forwards");
     w.ui.api().set_forward_open(true);
-    assert!(!has_keyboard());
+    assert!(!has_keyboard(&w.ui, doc.id(), "a.txt"));
     w.ui.pick_tab(0);
-    assert!(has_keyboard());
+    assert!(has_keyboard(&w.ui, doc.id(), "a.txt"));
 }
 
 #[test]

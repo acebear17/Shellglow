@@ -113,13 +113,9 @@ fn waits(why: Wait) -> Outcome {
 fn given_back(w: &World) -> i32 {
     w.ui.api().get_back_to_pane()
 }
-/// Whether this terminal, the one in front, has the keyboard a moment from now. As in the app, what changed is noticed
-/// first, then what is due is made (looking for something does that, as drawing would), and then time goes by.
+/// Whether this terminal, the one in front, has the keyboard a moment from now.
 fn has_keyboard(w: &World, s: &Live) -> bool {
-    i_slint_backend_testing::mock_elapsed_time(Duration::ZERO);
-    assert_eq!(labelled(&w.ui, &format!("Terminal {}", s.title())).len(), 1);
-    i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(200));
-    w.ui.state.borrow().typing_in.as_ref() == Some(&s.id)
+    super::has_keyboard(&w.ui, &s.id, &format!("Terminal {}", s.title()))
 }
 /// Where something is in the window: its left and top, right and bottom.
 fn at(e: &ElementHandle) -> [f32; 4] {
@@ -710,9 +706,11 @@ fn a_shell_of_this_computer_goes_to_the_folder_chosen_beside_it() {
     w.ui.show_session(&s);
     let which = beside(&w, w.ui.core.local_files(), &path);
     choose(&w, which, &["my logs"]);
-    // Asked again while the shell still starts.
+    // Asked again while the shell still starts. No prompt from before has this folder's name in it.
+    let name = folder.0.file_name().unwrap().to_string_lossy();
+    let line = if cfg!(windows) { format!(r"{name}\my logs") } else { format!(r"{name}/my'\ 'logs/'") };
     until("typed", || {
-        let typed = s.with(|t| t.all_text().contains("cd /"));
+        let typed = s.with(|t| t.all_text().replace('\n', "").contains(&line));
         if !typed {
             w.ui.side_action(which, "cd-here");
             std::thread::sleep(QUIET);

@@ -3,7 +3,7 @@
 //! (docs/dev/workspace-content.md). The protocols themselves are tested in the core; here a small VNC server
 //! that speaks just enough stands in for a remote computer.
 
-use super::{World, labelled, three_tabs, world};
+use super::{World, has_keyboard, labelled, three_tabs, world};
 use crate::Api;
 use crate::content::{Closing, Content, KeyPress};
 use crate::desk::{KIND, clock, copy_rect, pressed};
@@ -506,26 +506,20 @@ fn a_document_brought_forward_ends_full_screen() {
 fn a_desktop_has_the_keyboard_again_once_a_dialog_is_closed() {
     let w = world();
     let id = connected(&w, true);
-    let has_keyboard = || {
-        // What is new on the screen is made first; a moment later it takes the keyboard.
-        i_slint_backend_testing::mock_elapsed_time(Duration::ZERO);
-        assert_eq!(labelled(&w.ui, "Remote desktop lab").len(), 1);
-        i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(200));
-        w.ui.state.borrow().typing_in.as_ref() == Some(&id)
-    };
-    assert!(has_keyboard());
+    let lab = "Remote desktop lab";
+    assert!(has_keyboard(&w.ui, &id, lab));
     for show in [Api::set_palette_open, Api::set_share_open] {
         show(&w.ui.api(), true);
-        assert!(!has_keyboard());
+        assert!(!has_keyboard(&w.ui, &id, lab));
         show(&w.ui.api(), false);
-        assert!(has_keyboard());
+        assert!(has_keyboard(&w.ui, &id, lab));
     }
     // One that was left open on a page of its own is out of sight.
     w.ui.go("forwards");
     w.ui.api().set_forward_open(true);
-    assert!(labelled(&w.ui, "Remote desktop lab").is_empty());
+    assert!(labelled(&w.ui, lab).is_empty());
     w.ui.pick_tab(0);
-    assert!(has_keyboard());
+    assert!(has_keyboard(&w.ui, &id, lab));
 }
 
 #[test]

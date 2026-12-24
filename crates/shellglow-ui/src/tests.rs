@@ -102,6 +102,15 @@ fn press(ui: &Ui, label: &str) {
     assert!(!found.is_empty(), "nothing is called {label}");
     found.first().unwrap().invoke_accessible_default_action();
 }
+/// Whether the pane with this id, which is shown and called `label`, has the keyboard a moment from now. As in the app,
+/// what changed is noticed first, then what is due is made (looking for something does that, as drawing would), and
+/// then time goes by.
+fn has_keyboard(ui: &Ui, id: &str, label: &str) -> bool {
+    i_slint_backend_testing::mock_elapsed_time(std::time::Duration::ZERO);
+    assert!(!labelled(ui, label).is_empty(), "nothing is called {label}");
+    i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(200));
+    ui.state.borrow().typing_in.as_deref() == Some(id)
+}
 
 #[test]
 fn a_missing_editor_is_not_called_a_program() {
