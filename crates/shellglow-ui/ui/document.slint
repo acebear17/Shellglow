@@ -110,7 +110,7 @@ export component DocPane inherits PaneFrame {
     }
     // The pane in front takes the keyboard when it comes forward, or when what covered it is gone. Never while
     // something else is open: whatever is over the window, as the window itself knows it.
-    property <bool> wanted: root.data.active && Api.page == "terminal" && !Api.locked && !Api.covered;
+    property <bool> wanted: root.data.active && Api.page == "terminal" && !Api.locked && !Api.covered-anywhere;
     property <bool> due: true;
     changed wanted => { self.due = true; }
     Timer { interval: 60ms; running: root.due && root.wanted; triggered => { root.due = false; root.turn += 1; } }

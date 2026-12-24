@@ -1209,6 +1209,42 @@ msgid "Open"
 msgstr "Öffnen"
 
 msgctxt "Words"
+msgid "Change Directory Here"
+msgstr "Im Terminal hierher wechseln"
+
+msgctxt "Words"
+msgid "{} isn't a folder."
+msgstr "{} ist kein Ordner."
+
+msgctxt "Words"
+msgid "The path {} can't be typed safely into this shell. Change to it there yourself."
+msgstr "Der Pfad {} lässt sich nicht sicher in diese Shell tippen. Wechseln Sie in der Shell selbst in den Ordner."
+
+msgctxt "Words"
+msgid "Shellglow can't change to network folders without a drive letter."
+msgstr "Shellglow kann nicht in Netzwerkordner ohne Laufwerksbuchstaben wechseln."
+
+msgctxt "Words"
+msgid "Something may already be typed in the terminal. Press Enter or Ctrl+C there first."
+msgstr "Im Terminal ist vielleicht schon etwas eingegeben. Drücken Sie dort zuerst die Eingabetaste oder Strg+C."
+
+msgctxt "Words"
+msgid "Something is still running in the terminal. Try again once it has ended."
+msgstr "Im Terminal läuft noch etwas. Versuchen Sie es erneut, sobald es beendet ist."
+
+msgctxt "Words"
+msgid "Shellglow can't tell whether the terminal is waiting for a command."
+msgstr "Shellglow kann nicht erkennen, ob das Terminal auf einen Befehl wartet."
+
+msgctxt "Words"
+msgid "Type it"
+msgstr "Eintippen"
+
+msgctxt "Words"
+msgid "Copy command"
+msgstr "Befehl kopieren"
+
+msgctxt "Words"
 msgid "OK"
 msgstr "OK"
 

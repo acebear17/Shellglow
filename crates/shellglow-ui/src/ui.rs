@@ -190,6 +190,8 @@ pub struct State {
     pub toasts: Vec<(i32, String, i32, String, String)>,
     /// The folder each message that stays opens, kept as the system names it (it need not be text).
     pub kept_folders: HashMap<i32, std::path::PathBuf>,
+    /// The folder each message offers to type the way to into its terminal (Change Directory Here).
+    pub cd_offers: HashMap<i32, crate::sides::CdTo>,
     pub next: i32,
     pub ask: Vec<Secret>,
     /// What each window's question and menu are about.
@@ -1241,6 +1243,9 @@ impl Ui {
                 extra -= usize::from(goes);
                 !goes
             });
+            // What a message offered goes with it.
+            let State { toasts, cd_offers, .. } = &mut *s;
+            cd_offers.retain(|offer, _| toasts.iter().any(|t| t.0 == *offer));
             n
         };
         self.show_toasts();
@@ -1285,11 +1290,13 @@ impl Ui {
             let mut s = self.state.borrow_mut();
             s.toasts.retain(|t| t.0 != id);
             s.kept_folders.remove(&id);
+            s.cd_offers.remove(&id);
         }
         self.show_toasts();
     }
     pub fn toast_action(self: &Rc<Self>, id: i32) {
         let what = self.state.borrow().toasts.iter().find(|t| t.0 == id).map(|t| t.4.clone());
+        let cd_offer = self.state.borrow_mut().cd_offers.remove(&id);
         let folder = self.state.borrow().kept_folders.get(&id).cloned();
         if let Some(folder) = folder {
             // It stays, place and all, until the person closes it: the folder may not open.
@@ -1299,6 +1306,12 @@ impl Ui {
             return;
         }
         self.close_toast(id);
+        if let Some(to) = cd_offer {
+            return self.cd_send(to, shellglow_core::session::cd::How::Type);
+        }
+        if let Some(text) = what.as_deref().and_then(|w| w.strip_prefix("copy:")) {
+            return self.copy(text);
+        }
         if what.as_deref().is_some_and(Self::is_quit_wait) {
             return self.stop_quit_wait();
         }

@@ -3,7 +3,8 @@
 //! (docs/dev/workspace-content.md). The protocols themselves are tested in the core; here a small VNC server
 //! that speaks just enough stands in for a remote computer.
 
-use super::{World, labelled, three_tabs, world};
+use super::{World, has_keyboard, labelled, three_tabs, world};
+use crate::Api;
 use crate::content::{Closing, Content, KeyPress};
 use crate::desk::{KIND, clock, copy_rect, pressed};
 use shellglow_core::desktop::keys::{Key, Pressed};
@@ -464,6 +465,61 @@ fn a_terminal_that_connects_again_behind_full_screen_keeps_its_size() {
     assert!(w.ui.api().get_fullscreen());
     w.ui.session_event(&term.id, Notice::State(State::Connecting(String::new())));
     assert_eq!(size(), before);
+}
+
+#[test]
+fn another_pane_brought_forward_in_full_screen_takes_its_place() {
+    let w = world();
+    let id = open(&w, &desktop_host(&w, "win", Protocol::Rdp, closed_port()));
+    {
+        let _in = w._rt.enter();
+        w.ui.split(true);
+    }
+    w.ui.content(&w.ui.active().unwrap()).unwrap().act(&w.ui, "fullscreen");
+    w.ui.show_pane(&id);
+    let a = w.ui.api();
+    let shown: Vec<String> = a.get_panes().iter().map(|p| p.id.to_string()).collect();
+    assert_eq!((shown, a.get_fullscreen()), (vec![id], true));
+}
+
+/// It has no more of a way out of full screen than a terminal.
+#[test]
+fn a_document_brought_forward_ends_full_screen() {
+    let w = world();
+    let id = open(&w, &desktop_host(&w, "win", Protocol::Rdp, closed_port()));
+    let a = w.ui.api();
+    let tab = a.get_tabs().row_data(0).unwrap().id;
+    w.ui.new_document();
+    let document = w.ui.active().unwrap();
+    w.ui.tab_into(&tab);
+    assert_eq!(w.ui.active(), Some(id), "beside it now, and in front");
+    w.ui.toggle_fullscreen();
+    assert!(a.get_fullscreen());
+    w.ui.show_pane(&document);
+    assert_eq!((a.get_panes().row_count(), a.get_fullscreen()), (2, false));
+    w.ui.toggle_fullscreen();
+    assert!(!a.get_fullscreen());
+}
+
+/// As a terminal has, whichever dialog it was.
+#[test]
+fn a_desktop_has_the_keyboard_again_once_a_dialog_is_closed() {
+    let w = world();
+    let id = connected(&w, true);
+    let lab = "Remote desktop lab";
+    assert!(has_keyboard(&w.ui, &id, lab));
+    for show in [Api::set_palette_open, Api::set_share_open] {
+        show(&w.ui.api(), true);
+        assert!(!has_keyboard(&w.ui, &id, lab));
+        show(&w.ui.api(), false);
+        assert!(has_keyboard(&w.ui, &id, lab));
+    }
+    // One that was left open on a page of its own is out of sight.
+    w.ui.go("forwards");
+    w.ui.api().set_forward_open(true);
+    assert!(labelled(&w.ui, lab).is_empty());
+    w.ui.pick_tab(0);
+    assert!(has_keyboard(&w.ui, &id, lab));
 }
 
 #[test]

@@ -433,6 +433,9 @@ impl Content for Desk {
         let dots = |v: f32| (v * scale).round().clamp(0.0, 65_535.0) as u16;
         self.d.resize(dots(width), dots(height), (scale * 100.0).round().clamp(100.0, 500.0) as u32);
     }
+    fn fills_screen(&self) -> bool {
+        true
+    }
 
     fn paint(&self, _ui: &Ui) {
         self.queued.set(false);

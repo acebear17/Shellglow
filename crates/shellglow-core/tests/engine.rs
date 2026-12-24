@@ -6,7 +6,7 @@
 use shellglow_core::Error;
 use shellglow_core::access::{Grant, Mode, Scope, SystemClock, Tool};
 use shellglow_core::engine::{Core, Event, NotRun, Parts};
-use shellglow_core::fs::{BoxFuture, EntryKind};
+use shellglow_core::fs::{BoxFuture, EntryKind, FileSystem, join, parent};
 use shellglow_core::live::{Live, RESIZE_SETTLE, State};
 use shellglow_core::model::{
     Forward, ForwardKind, Group, Host, KnownHost, Macro, MacroStep, Options, Protocol, Snippet,
@@ -28,6 +28,16 @@ struct World {
     server: ServerHandle,
     root: PathBuf,
     host: String,
+    _tidy: Tidy,
+}
+
+/// Takes the test's folder away when the test is over.
+struct Tidy(PathBuf);
+
+impl Drop for Tidy {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
 }
 
 const PASSWORD: &str = "correct horse";
@@ -119,7 +129,7 @@ async fn world_over(
             ..Host::default()
         })
         .unwrap();
-    World { core, events, server, root, host }
+    World { core, events, server, _tidy: Tidy(root.clone()), root, host }
 }
 
 /// The sign-in question; the one about the server's key is answered by `trusting`.
@@ -654,21 +664,21 @@ async fn the_shells_of_this_computer_are_followed() {
             }
             false
         };
-        // Typed only once it listens: something is on the screen.
-        until_in(2400, &name, || s.with(|t| !t.all_text().trim().is_empty())).await;
+        let shown = || s.with(|t| t.all_text());
+        // Typed only once it listens.
+        prompt_after(&s, "").await;
         assert!(in_folder(&root).await, "{name} starts elsewhere: {:?}", s.folder());
+        let mut before = shown();
         // Not typed in full: without a UTF-8 locale, or in one burst to PowerShell on Linux, a shell misreads the é.
         s.send(b"cd in*\r".to_vec());
-        assert!(
-            in_folder(&inside).await,
-            "{name} isn't followed: {:?} {:?}",
-            s.folder(),
-            s.with(|t| t.all_text())
-        );
+        assert!(in_folder(&inside).await, "{name} isn't followed: {:?} {:?}", s.folder(), shown());
+        prompt_after(&s, &before).await;
+        before = shown();
         // Nothing shown in the terminal moves it, as a server someone went on to from there could try.
         let show = if name == "Command Prompt" { "type ..\\spoof.txt" } else { "cat ../spoof.txt" };
         s.send(format!("{show}\r").into_bytes());
-        until_in(2400, &name, || s.with(|t| t.all_text().contains("shown"))).await;
+        prompt_after(&s, &before).await;
+        assert!(shown().contains("shown"), "{name}: {}", shown());
         assert!(in_folder(&inside).await, "{name}");
         assert_eq!(s.folder().map(|f| real(&f)), Some(real(&inside)), "{name}");
         // It stays there once the shell has ended.
@@ -686,6 +696,774 @@ async fn the_shells_of_this_computer_are_followed() {
             w.core.settings.set("sftp.follow_terminal", shellglow_policy::Value::Bool(true)).unwrap();
         }
     }
+}
+
+/// Wait until what takes a look of its own is so in a terminal, or fail with what it shows.
+async fn until_so(s: &Live, what: &str, mut so: impl AsyncFnMut() -> bool) {
+    for _ in 0..600 {
+        if so().await {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    panic!("never happened in {}: {what}: {}", s.title(), s.with(|t| t.all_text()));
+}
+
+/// Wait for the prompt after what was sent when `before` was shown: what is typed sooner goes to what still runs.
+async fn prompt_after(s: &Live, before: &str) {
+    let ends = |before: &str| before.trim_end().ends_with(['$', '#', '%', '>']);
+    let at_prompt = || s.with(|t| t.input_area().is_some_and(|a| ends(&a.before)));
+    let back = || s.quiet_for() > shellglow_core::assist::screen::QUIET && s.with(|t| t.all_text()) != before;
+    until_so(s, "its prompt is back", async || back() && at_prompt()).await;
+}
+
+/// The shells of this computer that these tests know, with those that are only listed for somebody who has one for
+/// their own. Wherever somebody keeps their start files and history, these have `home` for it.
+fn every_shell(home: &str) -> Vec<shellglow_core::session::local::Program> {
+    use shellglow_core::session::local::{Program, program_found, shells};
+    let mut all = shells(&program_found);
+    // An account's own can be any other, or none at all, and WSL has files of its own.
+    let windows = ["PowerShell 7", "PowerShell", "Command Prompt", "Git Bash"];
+    let others = ["Bash", "Zsh", "Fish", "sh", "dash", "ash", "ksh", "ksh93", "mksh", "yash"];
+    all.retain(|p| windows.iter().chain(&others).any(|known| p.label == *known));
+    for name in ["ksh", "mksh", "yash"] {
+        if cfg!(unix) && all.iter().all(|p| p.label != name) && program_found(name) {
+            all.push(Program { label: name.into(), path: name.into(), ..Program::default() });
+        }
+    }
+    for p in &mut all {
+        for folder in ["HOME", "ZDOTDIR", "XDG_CONFIG_HOME", "XDG_DATA_HOME"] {
+            p.env.push((folder.into(), home.into()));
+        }
+        for (file, name) in [("INPUTRC", ".inputrc"), ("ENV", ".shrc")] {
+            p.env.push((file.into(), format!("{home}/{name}")));
+        }
+        p.env.push(("HISTFILE".into(), String::new()));
+    }
+    all
+}
+
+/// Something that asks with what could be a prompt and makes a file called what it is told, as one of sh's kin runs it.
+const ASKS: &str = "printf \"Name> \"; read a; echo ok >$a.txt";
+
+/// The same with one key, in Bash, and with one that isn't shown.
+const ASKS_KEY: &str = "read -n 1 -p \"Name> \" a; echo ok >$a.txt";
+const ASKS_HIDDEN: &str = "read -s -n 1 -p \"Name> \" a; echo ok >$a.txt";
+
+/// Change Directory Here in a shell that just started: it goes to `folder`, one of `files`, and what comes next runs
+/// there. Nothing is typed into a line that was begun or a command that goes on over more of them, nor run while one of
+/// `asks` waits for its answer, as [`ASKS`] does.
+async fn goes_to(w: &World, s: &Live, files: Arc<dyn FileSystem>, folder: &str, asks: &[(&str, &str)]) {
+    use shellglow_core::assist::screen::QUIET;
+    use shellglow_core::session::cd::{How, Outcome, Refused, Wait};
+    let change = async |to: &str, how| w.core.change_folder(&s.id, files.clone(), to, how).await;
+    let made = async |name: &str| files.stat(&join(folder, name)).await.is_ok();
+    let back = parent(folder);
+    let shown = || s.with(|t| t.all_text());
+    prompt_after(s, "").await;
+    let before = shown();
+    assert!(s.send(b"(\r".to_vec()));
+    let goes_on = || shown() != before && !s.with(|t| t.cursor_text().contains('(')) && s.quiet_for() > QUIET;
+    until_so(s, "the rest of the command is asked for", async || goes_on()).await;
+    for how in [How::Run, How::Type] {
+        let mut r = Outcome::Done;
+        // Some shells color what was typed a little later.
+        until_so(s, "it rests", async || {
+            r = change(folder, how).await.unwrap();
+            !matches!(r, Outcome::Waits { why: Wait::Busy, .. })
+        })
+        .await;
+        let left = matches!(r, Outcome::Waits { why: Wait::Typed | Wait::Unsure { looks: false }, .. });
+        assert!(left, "{}: {r:?}", s.title());
+    }
+    let before = shown();
+    assert!(s.send(vec![3]));
+    prompt_after(s, &before).await;
+    // Given up, the line is empty again. A prompt that comes right after the `^C` isn't known as one.
+    if s.with(|t| t.cursor_text().contains("^C")) {
+        let before = shown();
+        assert!(s.send(b"\r".to_vec()));
+        prompt_after(s, &before).await;
+    }
+    let mut before = String::new();
+    until_so(s, "it rests at a prompt", async || {
+        before = shown();
+        match change(folder, How::Run).await.unwrap() {
+            Outcome::Done => true,
+            Outcome::Waits { .. } => false,
+            other => panic!("{}: {other:?}", s.title()),
+        }
+    })
+    .await;
+    prompt_after(s, &before).await;
+    assert!(s.send(b"echo ok >begun.txt".to_vec()));
+    for how in [How::Run, How::Type] {
+        let r = change(&back, how).await.unwrap();
+        assert!(matches!(r, Outcome::Waits { why: Wait::Typed, .. }), "{}: {r:?}", s.title());
+    }
+    let before = shown();
+    assert!(s.send(b"\r".to_vec()));
+    until_so(s, "the line runs as it was begun", async || made("begun.txt").await).await;
+    prompt_after(s, &before).await;
+    for (ask, answer) in asks {
+        assert!(s.send(format!("{ask}\r").into_bytes()));
+        let asked =
+            || s.with(|t| ["Name>", "read>"].contains(&t.cursor_text().as_str())) && s.quiet_for() > QUIET;
+        until_so(s, ask, async || asked()).await;
+        let r = change(&back, How::Run).await.unwrap();
+        let left = matches!(r, Outcome::Waits { why: Wait::Busy | Wait::Unsure { .. }, .. });
+        assert!(left, "{}: {ask}: {r:?}", s.title());
+        let before = shown();
+        assert!(s.send(answer.as_bytes().to_vec()));
+        let file = format!("{}.txt", answer.trim_end());
+        until_so(s, "it is told the name alone", async || made(&file).await).await;
+        prompt_after(s, &before).await;
+    }
+    let file = change(&join(folder, "begun.txt"), How::Run).await.unwrap();
+    assert_eq!(file, Outcome::Refused(Refused::NotFolder));
+    assert!(change(&join(folder, "gone"), How::Run).await.is_err());
+    // Of a path that goes up only a server says where it leads.
+    if s.is_here() {
+        assert!(change(&format!("{folder}/.."), How::Run).await.is_err());
+    }
+    // A path on the network isn't even looked at: that would sign in to the computer it names. Only this computer's own
+    // files have none where it isn't Windows.
+    if cfg!(windows) || !s.is_here() {
+        let away = change("//server.invalid/share", How::Run).await.unwrap();
+        assert_eq!(away, Outcome::Refused(Refused::Elsewhere));
+    }
+    assert!(s.send(b"exit\r".to_vec()));
+    until_so(s, "it ends", async || matches!(s.state(), State::Ended(_))).await;
+    assert_eq!(change(&back, How::Run).await.unwrap(), Outcome::Refused(Refused::NotConnected));
+}
+
+/// The shells this computer has, whether their folder is followed or not (ADR 0065).
+#[tokio::test(flavor = "multi_thread")]
+async fn the_shells_of_this_computer_change_folder_for_the_person() {
+    let w = world().await;
+    let root = w.root.to_string_lossy().replace('\\', "/");
+    // Command Prompt shows the lines of a batch file after its prompt, as if it waited there.
+    std::fs::write(w.root.join("ask.bat"), "set /p \"a=Name> \"\r\necho ok>%a%.txt\r\n").unwrap();
+    let sh = format!("sh -c '{ASKS}'");
+    // Zsh has a start file, so it doesn't offer to write one. Those of Windows' own shells are somebody's: this needs
+    // the prompt they come with, or one that is marked.
+    std::fs::write(w.root.join(".zshrc"), "").unwrap();
+    let mut n = 0;
+    for follow in [true, false] {
+        w.core.settings.set("sftp.follow_terminal", shellglow_policy::Value::Bool(follow)).unwrap();
+        if !follow {
+            // As people have Fish mark where its prompt starts, for tools that go from one to the next. It says nothing
+            // of its questions.
+            let marks = "function marks --on-event fish_prompt; printf '\\e]133;A\\a'; end\n";
+            std::fs::create_dir_all(w.root.join("fish")).unwrap();
+            std::fs::write(w.root.join("fish/config.fish"), marks).unwrap();
+        }
+        for mut p in every_shell(&root) {
+            let mut asks = match p.label.as_str() {
+                "Command Prompt" => vec![(r"..\ask.bat", "ana\r")],
+                "PowerShell 7" | "PowerShell" => {
+                    vec![(r#"[Console]::Write('Name> '); echo ok >"$([Console]::ReadLine()).txt""#, "ana\r")]
+                }
+                "Fish" => vec![
+                    ("read a; echo ok >$a.txt", "ana\r"),
+                    ("read -P 'Name> ' a; echo ok >$a.txt", "kim\r"),
+                ],
+                "Git Bash" | "Bash" => vec![(ASKS, "ana\r"), (ASKS_KEY, "k"), (ASKS_HIDDEN, "s")],
+                "Zsh" => vec![
+                    (ASKS, "ana\r"),
+                    ("read -k 1 '?Name> ' a; echo ok >$a.txt", "k"),
+                    ("read -s -k 1 '?Name> ' a; echo ok >$a.txt", "s"),
+                ],
+                "sh" | "dash" | "ash" | "ksh" | "ksh93" | "mksh" | "yash" => vec![(ASKS, "ana\r")],
+                other => panic!("no question for {other}"),
+            };
+            // A program that asks. Git Bash would make a path of the `/c`.
+            let program = if cfg!(windows) && p.label != "Git Bash" { r"cmd /c ..\ask.bat" } else { &sh };
+            asks.push((program, "eva\r"));
+            n += 1;
+            // What Windows allows in a name, and what each shell would otherwise run, expand or end its quotes at.
+            let folder = format!("{root}/{n} é 日本 $(id) `x` & ; 'q' “q” [1] {{c,d}} ~");
+            // Where anyone may make one, a link to a folder.
+            #[cfg(unix)]
+            {
+                std::fs::create_dir(format!("{root}/{n}")).unwrap();
+                std::os::unix::fs::symlink(format!("{root}/{n}"), &folder).unwrap();
+            }
+            #[cfg(not(unix))]
+            std::fs::create_dir(&folder).unwrap();
+            p.folder = Some(root.clone());
+            let marks_pastes = ["Bash", "Git Bash", "Zsh", "Fish"].contains(&p.label.as_str());
+            let s = w.core.open_program(p, (160, 30)).unwrap();
+            if !marks_pastes && follow {
+                // As a program leaves it that asked for pastes to be marked, and was cut off. The shell never does.
+                s.feed(b"\x1b[?2004h");
+            }
+            // Below Windows' list of drives the file pane writes a path with a `/` before it.
+            let folder = if cfg!(windows) && follow { format!("/{folder}") } else { folder };
+            goes_to(&w, &s, w.core.local_files(), &folder, &asks).await;
+            w.core.close_session(&s.id);
+        }
+    }
+    assert!(n > 0, "this computer has a shell");
+}
+
+/// A folder that the shell may not enter: it says so itself and stays where it is, and the terminal goes on.
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread")]
+async fn a_shell_that_may_not_enter_a_folder_stays_where_it_is() {
+    use shellglow_core::session::cd::{How, Outcome};
+    use std::os::unix::fs::PermissionsExt;
+    let w = world().await;
+    let root = w.root.to_string_lossy().into_owned();
+    let shut = format!("{root}/shut");
+    std::fs::create_dir(&shut).unwrap();
+    // It may still be listed, so it is taken away with the rest.
+    std::fs::set_permissions(&shut, std::fs::Permissions::from_mode(0o600)).unwrap();
+    if std::fs::metadata(format!("{shut}/.")).is_ok() {
+        println!("skipped: this account may enter every folder");
+        return;
+    }
+    std::fs::write(w.root.join(".zshrc"), "").unwrap();
+    let mut n = 0;
+    for mut p in every_shell(&root) {
+        // PowerShell says that it is there, and then can do nothing in it.
+        if p.label == "PowerShell" {
+            continue;
+        }
+        n += 1;
+        p.folder = Some(root.clone());
+        let s = w.core.open_program(p, (160, 30)).unwrap();
+        let mut before = String::new();
+        until_so(&s, "it rests at a prompt", async || {
+            before = s.with(|t| t.all_text());
+            let r = w.core.change_folder(&s.id, w.core.local_files(), &shut, How::Run).await;
+            r.unwrap() == Outcome::Done
+        })
+        .await;
+        prompt_after(&s, &before).await;
+        assert!(s.send(format!("echo ok >{n}.txt\r").into_bytes()));
+        until_so(&s, "it is where it was", async || w.root.join(format!("{n}.txt")).exists()).await;
+        w.core.close_session(&s.id);
+    }
+    assert!(n > 0, "this computer has a shell");
+}
+
+/// Where a shell marks its prompts (OSC 133), a further line of a command is known by that, though it shows the same
+/// there. The prompt stays one when the window gets another size, and beside a right prompt.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_shell_s_marks_tell_its_prompt_from_a_further_line_of_a_command() {
+    use shellglow_core::assist::screen::QUIET;
+    use shellglow_core::session::cd::{How, Outcome};
+    let w = world().await;
+    let root = w.root.to_string_lossy().replace('\\', "/");
+    std::fs::create_dir(w.root.join("powershell")).unwrap();
+    let profile =
+        "function prompt { \"`e]133;A`a$ `e]133;B`a\" }\nSet-PSReadLineOption -ContinuationPrompt '$ '\n";
+    std::fs::write(w.root.join("powershell/profile.ps1"), profile).unwrap();
+    let mut n = 0;
+    // The third leaves it unmarked. The last marks where a prompt starts, but not where it ends.
+    for (further, end) in [("A;k=s", "B"), ("P;k=s", "B"), ("", "B"), ("A;k=s", "")] {
+        let prompts = |open: &str, close: &str| {
+            let mark = |mark: &str| match mark {
+                "" => String::new(),
+                _ => format!(r"{open}\e]133;{mark}\a{close}"),
+            };
+            let marked = |start: &str, text: &str| match start {
+                "" => text.to_string(),
+                _ => format!("{}{text}{}", mark(start), mark(end)),
+            };
+            let [one, more, right] =
+                [("A", "$ "), (further, "$ "), ("P;k=r", "web>")].map(|(m, t)| marked(m, t));
+            // Ghostty's script marks the second line of the first prompt like that too.
+            let one = if further == "P;k=s" { format!(r"{}one\n{more}", mark("A")) } else { one };
+            format!("PS1=$'{one}'\nPS2=$'{more}'\nRPS1=$'{right}'\nRPS2=$'{right}'\n")
+        };
+        std::fs::write(w.root.join(".bash_profile"), prompts(r"\[", r"\]")).unwrap();
+        std::fs::write(w.root.join(".zshrc"), prompts("%{", "%}")).unwrap();
+        for mut p in every_shell(&root) {
+            match &*p.label {
+                "Bash" | "Git Bash" | "Zsh" | "Command Prompt" => {}
+                // On Windows its start file has a place of its own.
+                "PowerShell" if cfg!(unix) && further.is_empty() => {}
+                _ => continue,
+            }
+            // Command Prompt's own.
+            p.env.push(("PROMPT".into(), r"$E]133;A$E\$P$G$E]133;B$E\".into()));
+            n += 1;
+            let folder = format!("{root}/{n}");
+            std::fs::create_dir(&folder).unwrap();
+            p.folder = Some(root.clone());
+            let ahead = further.is_empty() && p.label != "Command Prompt";
+            let s = w.core.open_program(p, (160, 30)).unwrap();
+            prompt_after(&s, "").await;
+            if ahead {
+                // A command is begun and sent before the prompt it is typed at is shown: another one still runs.
+                assert!(s.send(b"sleep 1\r(\r".to_vec()));
+                let begun = || s.with(|t| t.all_text().contains("$ ("));
+                let at_line = || s.with(|t| t.input_area().is_some_and(|a| a.before == "$ "));
+                let goes_on = || begun() && at_line() && s.quiet_for() > QUIET;
+                for (cols, rows) in [(160, 30), (140, 25)] {
+                    s.resize(cols, rows);
+                    until_so(&s, "the rest of the command is asked for", async || goes_on()).await;
+                    let left = w.core.change_folder(&s.id, w.core.local_files(), &root, How::Run).await;
+                    assert!(matches!(left, Ok(Outcome::Waits { .. })), "{} {cols}: {left:?}", s.title());
+                }
+                let before = s.with(|t| t.all_text());
+                assert!(s.send(vec![3]));
+                prompt_after(&s, &before).await;
+            }
+            // The screen has the new size at once, and the shell shows its prompt for it a moment later.
+            s.resize(120, 20);
+            let mut before = String::new();
+            until_so(&s, "it is at its prompt in the new size", async || {
+                before = s.with(|t| t.all_text());
+                let here = w.core.change_folder(&s.id, w.core.local_files(), &root, How::Run).await;
+                here.unwrap() == Outcome::Done
+            })
+            .await;
+            prompt_after(&s, &before).await;
+            goes_to(&w, &s, w.core.local_files(), &folder, &[]).await;
+            w.core.close_session(&s.id);
+        }
+    }
+    assert!(n > 0, "this computer has one of them");
+}
+
+/// Where a shell marks nothing, a further line of a command is known by what its prompt says is open, whatever stands
+/// before that, by the backslash that the line above ends in, or by the last row of a prompt of several without the
+/// others above it. By that backslash also where both prompts are marked alike. So is a command that the shell put on
+/// the line itself, for the person to look at.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_further_line_of_a_command_is_known_without_a_mark() {
+    use shellglow_core::session::cd::{How, Outcome, Wait};
+    let w = world().await;
+    let root = w.root.to_string_lossy().replace('\\', "/");
+    let folders = ["my logs", "my files"].map(|name| format!("{root}/{name}"));
+    for folder in &folders {
+        std::fs::create_dir(folder).unwrap();
+    }
+    // As long as it has to be for Zsh to put a right prompt of three letters one blank behind it, at 160 columns.
+    let long = format!("echo {}\\", "x".repeat(147));
+    // Without one of its own, yash has a start file that sets its prompts.
+    for file in [".zshrc", ".yashrc"] {
+        std::fs::write(w.root.join(file), "").unwrap();
+    }
+    std::fs::write(w.root.join(".inputrc"), "set show-mode-in-prompt on\n").unwrap();
+    let mut n = 0;
+    for mut p in every_shell(&root) {
+        // How further lines are asked for, and a command that has one.
+        let own = ("PS2='web> '", "echo \\");
+        let alike = r#"PS1="$(printf '\033]133;A\007web> \033]133;B\007')"; PS2=$PS1"#;
+        let alike = (alike, "echo \\");
+        let two_rows = r#"PS1="$(printf 'web\n\342\224\224> ')"; PS2="$(printf '\342\224\224> ')""#;
+        let two_rows = format!("bind 'set show-mode-in-prompt off'; {two_rows}");
+        let begun = match &*p.label {
+            "Zsh" => {
+                let right = ("RPS1=web PS2='web> '", "echo \\");
+                let near = ("PS1='$ ' RPS1=web PS2='web> '", &*long);
+                let alike = (r"PS1=$'%{\e]133;A\a%}web> %{\e]133;B\a%}'; PS2=$PS1", "echo \\");
+                vec![
+                    ("setopt hist_verify; : #", "!!"),
+                    ("PS2='web %_> '", "echo 'a"),
+                    ("PS3='web ?# '", "select a in b; do :; done"),
+                    own,
+                    right,
+                    near,
+                    alike,
+                ]
+            }
+            "Bash" | "Git Bash" => {
+                let arrow = (r#"PS1="$(printf 'web\n| => ')"; PS2='| => '"#, "echo 'a");
+                let verify = ("shopt -s histverify; : #", "!!");
+                vec![verify, (":", "echo 'a"), (&*two_rows, "echo 'a"), arrow, own, alike]
+            }
+            "ksh" | "ksh93" => vec![own, alike],
+            "sh" | "dash" | "ash" | "mksh" | "yash" => vec![own],
+            _ => continue,
+        };
+        n += 1;
+        p.folder = Some(root.clone());
+        let s = w.core.open_program(p, (160, 30)).unwrap();
+        let shown = || s.with(|t| t.all_text());
+        let change =
+            async |to: &str, how| w.core.change_folder(&s.id, w.core.local_files(), to, how).await.unwrap();
+        let sends = async |keys: &str| {
+            let before = shown();
+            assert!(s.send(keys.as_bytes().to_vec()));
+            prompt_after(&s, &before).await;
+        };
+        prompt_after(&s, "").await;
+        for (set, command) in begun {
+            sends(&format!("{set}\r")).await;
+            sends(&format!("{command}\r")).await;
+            for how in [How::Run, How::Type] {
+                let mut r = Outcome::Done;
+                // Some shells color what was typed a little later.
+                until_so(&s, "it rests", async || {
+                    r = change(&folders[0], how).await;
+                    !matches!(r, Outcome::Waits { why: Wait::Busy, .. })
+                })
+                .await;
+                let left = matches!(r, Outcome::Waits { why: Wait::Unsure { looks: false }, .. });
+                assert!(left, "{}: {command}: {r:?}", s.title());
+            }
+            sends("\x03").await;
+            // A prompt that comes right after the `^C` isn't known as one.
+            sends("\r").await;
+            // The line for the first folder has a backslash too, and that is right above for the second.
+            for folder in &folders {
+                let mut before = String::new();
+                until_so(&s, "it goes there from its prompt", async || {
+                    before = shown();
+                    change(folder, How::Run).await == Outcome::Done
+                })
+                .await;
+                prompt_after(&s, &before).await;
+            }
+            sends("echo ok >made.txt\r").await;
+            let made = std::path::PathBuf::from(join(&folders[1], "made.txt"));
+            until_so(&s, "what comes next runs in the second", async || made.exists()).await;
+            std::fs::remove_file(made).unwrap();
+        }
+        w.core.close_session(&s.id);
+    }
+    assert!(n > 0, "this computer has one of them");
+}
+
+/// Where nothing tells that a command goes on, the line becomes a part of it. The folder's name is text there too, also
+/// in a quote that is still open, though not in every command: one may calculate with what it gets, or run it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_folder_s_name_is_text_also_in_a_command_that_goes_on() {
+    use shellglow_core::session::cd::{How, Outcome};
+    use shellglow_core::terminal::ShellMark;
+    let w = world().await;
+    let root = w.root.to_string_lossy().replace('\\', "/");
+    for file in [".zshrc", ".yashrc"] {
+        std::fs::write(w.root.join(file), "").unwrap();
+    }
+    // Folders, the commands that are begun before the shell is to go there, and what ends those.
+    let signs = "$(mkdir${IFS}a) '; mkdir b; ' mkdir c `mkdir d` (mkdir e) #";
+    let kin = [
+        ("x mkdir a", "msg='a", "'"),
+        (signs, "msg='a", "'"),
+        (signs, "msg=\"a", "\""),
+        (signs, ": `:", "`"),
+        // These run what they get, and only some shells can write a name so that it stays one there.
+        (signs, "env \"A=a", "\" true"),
+        (signs, "sh -c \": a", "\""),
+    ];
+    let signs = "$(mkdir a) '; mkdir b; ' (mkdir c) #";
+    let powershell = [(signs, "echo 'a", "'"), (signs, "echo \"a", "\"")];
+    let mut n = 0;
+    for mut p in every_shell(&root) {
+        // How further lines are asked for just like the first one.
+        let (alike, begun) = match &*p.label {
+            "Bash" | "Git Bash" | "Zsh" | "ksh" | "ksh93" => ("PS2='$ '", &kin[..]),
+            "sh" | "dash" | "ash" | "mksh" | "yash" => ("PS2='$ '", &kin[..4]),
+            // Somebody's own prompt counts there only where it is marked.
+            "PowerShell 7" | "PowerShell" => (
+                "$p = \"{0}]133;A{1}web> {0}]133;B{1}\" -f [char]27, [char]7; function prompt { $p }; \
+                 Set-PSReadLineOption -ContinuationPrompt $p",
+                &powershell[..],
+            ),
+            _ => continue,
+        };
+        n += 1;
+        let from = w.root.join(n.to_string());
+        for (name, ..) in begun {
+            std::fs::create_dir_all(from.join(name)).unwrap();
+        }
+        let there = || std::fs::read_dir(&from).unwrap().count();
+        let before = there();
+        p.folder = Some(format!("{root}/{n}"));
+        let s = w.core.open_program(p, (160, 30)).unwrap();
+        let sends = async |keys: &str| {
+            let before = s.with(|t| t.all_text());
+            assert!(s.send(keys.as_bytes().to_vec()));
+            prompt_after(&s, &before).await;
+        };
+        prompt_after(&s, "").await;
+        // Zsh marks its prompts by itself from version 5.10 on, so there the line isn't typed.
+        if s.with(|t| *t.shell_mark() != ShellMark::None) {
+            w.core.close_session(&s.id);
+            continue;
+        }
+        sends(&format!("{alike}\r")).await;
+        for (name, begin, end) in begun {
+            let to = format!("{root}/{n}/{name}");
+            sends(&format!("{begin}\r")).await;
+            let mut before = String::new();
+            until_so(&s, "the line is typed", async || {
+                before = s.with(|t| t.all_text());
+                let r = w.core.change_folder(&s.id, w.core.local_files(), &to, How::Run).await;
+                r.unwrap() == Outcome::Done
+            })
+            .await;
+            prompt_after(&s, &before).await;
+            // The person goes on with their command.
+            sends(&format!("{end}\r")).await;
+        }
+        assert!(s.send(b"echo ok >after\r".to_vec()));
+        until_so(&s, "it is where it was", async || from.join("after").exists()).await;
+        assert_eq!(there(), before + 1, "{}: {}", s.title(), s.with(|t| t.all_text()));
+        w.core.close_session(&s.id);
+    }
+    assert!(n > 0, "this computer has one of them");
+}
+
+/// A macro that ended a program before it changed folder does both when it is played: what comes after the key that
+/// ends a program isn't lost.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_macro_ends_a_program_and_then_changes_folder() {
+    use shellglow_core::assist::screen::QUIET;
+    use shellglow_core::session::cd::{How, Outcome};
+    // Nothing says where another process is there.
+    if cfg!(target_os = "macos") {
+        return;
+    }
+    let w = world().await;
+    let root = w.root.to_string_lossy().replace('\\', "/");
+    std::fs::write(w.root.join(".zshrc"), "").unwrap();
+    let real = |f: &str| std::fs::canonicalize(f).unwrap();
+    let mut n = 0;
+    for mut p in every_shell(&root) {
+        let reads = match p.label.as_str() {
+            "Command Prompt" => "set /p \"a=Reads:\"",
+            "PowerShell 7" | "PowerShell" => "Read-Host Reads",
+            "Git Bash" | "Bash" | "Zsh" | "Fish" => "printf Reads:; cat",
+            // The others show their prompt right after the `^C`, on the same line.
+            _ => continue,
+        };
+        n += 1;
+        let folder = format!("{root}/{n}");
+        std::fs::create_dir(&folder).unwrap();
+        p.folder = Some(root.clone());
+        let s = w.core.open_program(p, (160, 30)).unwrap();
+        let shown = || s.with(|t| t.all_text());
+        let there = async |to: &str| w.core.session_folder(&s.id).await.is_some_and(|f| real(&f) == real(to));
+        let goes = async |to: &str| {
+            let mut before = String::new();
+            until_so(&s, "it rests at a prompt", async || {
+                before = shown();
+                let r = w.core.change_folder(&s.id, w.core.local_files(), to, How::Run).await;
+                r.unwrap() == Outcome::Done
+            })
+            .await;
+            prompt_after(&s, &before).await;
+            until_so(&s, "it goes there", async || there(to).await).await;
+        };
+        let runs = async || {
+            assert!(s.send(format!("{reads}\r").into_bytes()));
+            let waits = || s.with(|t| t.cursor_text() == "Reads:") && s.quiet_for() > QUIET;
+            until_so(&s, "it reads", async || waits()).await;
+        };
+        goes(&root).await;
+        runs().await;
+        w.core.record_macro(&s.id, true).unwrap();
+        let before = shown();
+        assert!(s.send(vec![3]));
+        prompt_after(&s, &before).await;
+        goes(&folder).await;
+        let made = w.core.record_macro(&s.id, false).unwrap().unwrap();
+        goes(&root).await;
+        runs().await;
+        w.core.play_macro(&w.core.store.put(&made).unwrap(), &s.id).await.unwrap();
+        until_so(&s, "the macro takes it there", async || there(&folder).await).await;
+        w.core.close_session(&s.id);
+    }
+    assert!(n > 0, "this computer has a shell");
+}
+
+/// A macro keeps a line that takes several rows as it was typed.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_macro_keeps_a_line_that_goes_on_in_further_rows() {
+    let w = world().await;
+    let root = w.root.to_string_lossy().replace('\\', "/");
+    std::fs::write(w.root.join(".zshrc"), "").unwrap();
+    let mut n = 0;
+    for mut p in every_shell(&root) {
+        // It shows only a part of such a line.
+        if p.label == "mksh" {
+            continue;
+        }
+        n += 1;
+        p.folder = Some(root.clone());
+        let s = w.core.open_program(p, (100, 30)).unwrap();
+        prompt_after(&s, "").await;
+        // Its first row ends in a blank, where Fish breaks a line itself, and the last one ends in the middle.
+        let first = 99 - s.with(|t| t.input_area().unwrap_or_default().col);
+        let line = format!("{} {}", "x".repeat(first.max(1)), "y".repeat(150));
+        w.core.record_macro(&s.id, true).unwrap();
+        assert!(line.as_bytes().chunks(8).all(|keys| s.send(keys.to_vec())));
+        until_so(&s, "it is shown", async || s.with(|t| t.cursor_line().before.ends_with(&line))).await;
+        assert!(s.send(b"\r".to_vec()));
+        let made = w.core.record_macro(&s.id, false).unwrap().unwrap();
+        // On a slow computer there is a pause before the Enter.
+        let typed = made.steps.iter().filter_map(|step| match step {
+            MacroStep::Type { text } => Some(text.as_str()),
+            _ => None,
+        });
+        assert_eq!(typed.collect::<String>(), format!("{line}\r"), "{}", s.title());
+        w.core.close_session(&s.id);
+    }
+    assert!(n > 0, "this computer has a shell");
+}
+
+/// With vi's keys a line editor may wait for commands of its own, and nothing shows it: the shell stays where it is
+/// then, and nothing else happens.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_line_editor_that_waits_for_its_own_commands_makes_nothing_of_a_folder_s_name() {
+    use shellglow_core::session::cd::{How, Outcome};
+    let w = world().await;
+    let root = w.root.to_string_lossy().replace('\\', "/");
+    for file in [".shrc", ".yashrc"] {
+        std::fs::write(w.root.join(file), "set -o vi\n").unwrap();
+    }
+    // It leaves pastes unmarked, as Zsh takes a marked one for text all the same.
+    std::fs::write(w.root.join(".zshrc"), "bindkey -v\nunset zle_bracketed_paste\n").unwrap();
+    let mut n = 0;
+    // Bash has them marked from version 5.1 on.
+    for marks in ["on", "off"] {
+        let inputrc = format!("set editing-mode vi\nset enable-bracketed-paste {marks}\n");
+        std::fs::write(w.root.join(".inputrc"), inputrc).unwrap();
+        for mut p in every_shell(&root) {
+            let bash = matches!(&*p.label, "Bash" | "Git Bash");
+            if !(bash || marks == "off" && matches!(&*p.label, "Zsh" | "ksh" | "mksh" | "yash")) {
+                continue;
+            }
+            n += 1;
+            let from = w.root.join(n.to_string());
+            p.folder = Some(format!("{root}/{n}"));
+            std::fs::create_dir(&from).unwrap();
+            let s = w.core.open_program(p, (160, 30)).unwrap();
+            prompt_after(&s, "").await;
+            for (folder, after) in [("x; mkdir made; '", "after"), ("old", "later")] {
+                let to = format!("{root}/{n}/{folder}");
+                std::fs::create_dir(&to).unwrap();
+                // An older command that names it.
+                let before = s.with(|t| t.all_text());
+                assert!(s.send(format!(": \"{to}\"\r").into_bytes()));
+                prompt_after(&s, &before).await;
+                // The Enter ends a search, which leaves the editor waiting for a command, not the line.
+                assert!(s.send(b"\x1b/nothing\r".to_vec()));
+                until_so(&s, "the line is typed", async || {
+                    w.core.change_folder(&s.id, w.core.local_files(), &to, How::Run).await.unwrap()
+                        == Outcome::Done
+                })
+                .await;
+                // The next line, whichever the editor waits for now: its command before text is `i`. Zsh drops the key
+                // that comes right after an Escape.
+                let before = s.with(|t| t.all_text());
+                assert!(s.send(format!("\x1bximkdir {after}\r").into_bytes()));
+                until_so(&s, "it is where it was", async || from.join(after).exists()).await;
+                prompt_after(&s, &before).await;
+            }
+            assert!(!from.join("made").exists(), "{}", s.title());
+            w.core.close_session(&s.id);
+        }
+    }
+    assert!(n > 0 || cfg!(windows), "this computer has Bash");
+}
+
+/// Only a folder of the terminal's own files is typed there, as a paste where that is asked for.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_folder_is_typed_only_into_the_terminal_whose_files_it_is_one_of() {
+    use shellglow_core::assist::screen::QUIET;
+    use shellglow_core::session::cd::{How, Outcome, Refused, Wait};
+    let w = world().await;
+    trusting(&w.core);
+    let here = w.root.to_string_lossy().replace('\\', "/");
+    std::fs::create_dir(w.root.join("srv/made")).unwrap();
+    let s = open(&w).await;
+    let files = w.core.session_files(&s.id).await.unwrap();
+    let mut echo = s.watch_output();
+    s.feed(b"\x1b[?2004h$ ");
+    until("it rests", || s.quiet_for() > QUIET).await;
+    for how in [How::Run, How::Type] {
+        let r = w.core.change_folder(&s.id, w.core.local_files(), &here, how).await.unwrap();
+        assert_eq!(r, Outcome::Refused(Refused::Elsewhere));
+    }
+    let (link, _end) = shellglow_core::session::link();
+    let telnet = w.core.open_link_as("switch", link, (80, 24), Protocol::Telnet);
+    let r = w.core.change_folder(&telnet.id, files.clone(), "/", How::Type).await.unwrap();
+    assert_eq!(r, Outcome::Refused(Refused::Elsewhere));
+    // This server doesn't say what reads in the terminal, so nothing runs by itself.
+    let r = w.core.change_folder(&s.id, files.clone(), "/", How::Run).await.unwrap();
+    assert!(matches!(r, Outcome::Waits { why: Wait::Unsure { looks: true }, .. }), "{r:?}");
+    // The server says where a path leads that goes up or starts in the person's home folder.
+    for (path, folder) in [("/", "/"), ("made", "/made"), ("/made/../made", "/made")] {
+        let r = w.core.change_folder(&s.id, files.clone(), path, How::Type).await.unwrap();
+        assert_eq!(r, Outcome::Done, "{path}");
+        assert!(s.send(vec![3]));
+        let (typed, mut text) = (format!("\x1b[200~cd '{folder}'\x1b[201~\x03"), String::new());
+        while text.len() < typed.len() {
+            let more = tokio::time::timeout(Duration::from_secs(20), echo.recv()).await;
+            text.push_str(&more.expect("the server sends back what it gets").unwrap());
+        }
+        assert_eq!(text, typed);
+        until("it is shown", || s.with(|t| t.cursor_text().contains(folder))).await;
+        s.feed(b"\r\n$ ");
+        until("it rests", || s.quiet_for() > QUIET).await;
+    }
+}
+
+/// The real OpenSSH server of the `openssh` CI job, as in `recorded.rs`: skipped where none is named.
+#[tokio::test(flavor = "multi_thread")]
+async fn against_a_real_openssh_server_a_terminal_changes_folder_for_the_person() {
+    use shellglow_core::session::cd::{How, Outcome};
+    let var = |k: &str| std::env::var(format!("SHELLGLOW_TEST_SSH_{k}")).ok().filter(|v| !v.is_empty());
+    let (Some(address), Some(port), Some(user), Some(password)) =
+        (var("HOST"), var("PORT"), var("USER"), var("PASSWORD"))
+    else {
+        assert!(
+            var("REQUIRED").is_none(),
+            "the openssh job must set SHELLGLOW_TEST_SSH_HOST, _PORT, _USER and _PASSWORD"
+        );
+        return;
+    };
+    let w = world().await;
+    trusting(&w.core);
+    let mut h = w.core.host(&w.host).unwrap();
+    h.address = address;
+    h.options.port = Some(port.parse().unwrap());
+    h.options.username = Some(user);
+    h.options.password = Some(w.core.keep_secret("openssh", Secret::new(password)).await.unwrap());
+    w.core.save_host(h).unwrap();
+    let s = open(&w).await;
+    let files = w.core.session_files(&s.id).await.unwrap();
+    let name = format!("cd-{}", shellglow_core::model::new_id());
+    let home = join(&files.home().await.unwrap(), &name);
+    let folder = join(&home, "é 日本 $(id) `x` & ; 'q' \"q\" \\ * ? < > | ! %41 [1] {c,d} ~");
+    files.mkdir(&home).await.unwrap();
+    files.mkdir(&folder).await.unwrap();
+    // A path that goes up after a link leads where the link does, though a shell would go by its text. And one may
+    // start in the person's home folder.
+    for made in ["a", "a/b", "a/c", "c"] {
+        files.mkdir(&join(&home, made)).await.unwrap();
+    }
+    prompt_after(&s, "").await;
+    assert!(s.send(format!("ln -s a/b {home}/l\r").into_bytes()));
+    until_so(&s, "the link is there", async || files.stat(&join(&home, "l")).await.is_ok()).await;
+    for (path, leads) in [(join(&home, "l/../c"), "a/c"), (join(&name, "a"), "a")] {
+        let mut before = String::new();
+        until_so(&s, "it rests at a prompt", async || {
+            before = s.with(|t| t.all_text());
+            w.core.change_folder(&s.id, files.clone(), &path, How::Run).await.unwrap() == Outcome::Done
+        })
+        .await;
+        prompt_after(&s, &before).await;
+        assert!(s.send(b"echo ok >there.txt\r".to_vec()));
+        let there = join(&join(&home, leads), "there.txt");
+        until_so(&s, "it is there", async || files.stat(&there).await.is_ok()).await;
+    }
+    // Of its name `/proc` has a line that reads like the shell's, and it has its terminal set as a line editor does.
+    let named = r#"printf "\n$PPID (sh" >/proc/$$/comm; stty -icanon -echo -iexten"#;
+    let named = format!("sh -c '{named}; {ASKS}; stty sane'");
+    let started = format!("sh -c '{ASKS}'");
+    let asks =
+        [(ASKS, "ana\r"), (ASKS_KEY, "k"), (ASKS_HIDDEN, "s"), (&*started, "eva\r"), (&*named, "kim\r")];
+    goes_to(&w, &s, files.clone(), &folder, &asks).await;
+    files.remove(&home, true).await.unwrap();
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -1098,8 +1876,12 @@ async fn macros_record_and_play_and_logs_keep_output() {
     until("echo", || s.with(|t| t.all_text()).contains("uptime")).await;
     s.send(b"\r".to_vec());
     s.send(b"hunter2\r".to_vec());
+    // It goes on in the next row, and is stopped before its Enter.
+    s.send(format!("echo {}", "x".repeat(100)).into_bytes());
+    until("echo of all rows", || s.with(|t| t.question_text()).ends_with(&"x".repeat(100))).await;
     let m = w.core.record_macro(&s.id, false).unwrap().unwrap();
     assert!(m.steps.iter().any(|x| matches!(x, MacroStep::Type { text } if text.contains("uptime"))));
+    assert!(m.steps.iter().any(|x| matches!(x, MacroStep::Type { text } if text.contains("echo x"))));
     assert!(!m.steps.iter().any(|x| matches!(x, MacroStep::Type { text } if text.contains("hunter2"))));
     let steps = vec![
         MacroStep::Type { text: "marco".into() },

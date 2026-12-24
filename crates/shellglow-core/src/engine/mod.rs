@@ -1658,9 +1658,9 @@ impl Core {
         let code = ai::random_hex(16).filter(|_| self.decided(follow, "sftp.follow_terminal"));
         let asked = code.as_ref().and_then(|code| folder::asked(p, code));
         let (cols, rows) = live.size_to_ask();
-        let (link, process) = local::start(asked.as_ref().unwrap_or(p), cols, rows)?;
+        let (link, started) = local::start(asked.as_ref().unwrap_or(p), cols, rows)?;
         if let Some(place) = lock(&live.place).as_mut() {
-            place.runs(p, process, code.filter(|_| asked.is_some()));
+            place.runs(p, started, code.filter(|_| asked.is_some()));
         }
         Ok(link)
     }

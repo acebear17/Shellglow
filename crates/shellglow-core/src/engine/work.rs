@@ -719,7 +719,7 @@ impl Core {
             return Ok(None);
         }
         // Stopped in the middle of a hidden answer: that isn't kept either.
-        let line = s.with(|t| t.cursor_text());
+        let line = s.with(|t| t.cursor_line());
         Ok(r.take().map(|mut r| {
             r.drop_unseen(&line);
             r.finish()

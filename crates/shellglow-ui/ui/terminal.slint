@@ -125,11 +125,18 @@ component Pane inherits Rectangle {
         accessible-description: !root.data.ai.on ? root.data.assist-text
             : (root.data.ai.view ? Words.say("ai-view-tab-plain", root.data.ai.program, "") : Words.say("ai-held-tab-plain", root.data.ai.program, ""))
                 + (root.data.assist-text != "" ? " " + root.data.assist-text : "");
+        // A key that was down before the keyboard came here, such as the Enter that chose a menu's line, isn't for it.
+        // It goes on repeating while Shift or the like is pressed, so only a key that is for the terminal ends that.
+        property <bool> held-over;
         key-pressed(e) => {
-            if (Api.key(root.data.id, e.text, e.modifiers.control, e.modifiers.alt, e.modifiers.shift, e.modifiers.meta)) { return accept; }
+            if (e.repeat && self.held-over) { return accept; }
+            if (Api.key(root.data.id, e.text, e.modifiers.control, e.modifiers.alt, e.modifiers.shift, e.modifiers.meta)) {
+                self.held-over = false;
+                return accept;
+            }
             reject
         }
-        focus-changed-event => { Api.focus-changed(root.data.id, self.has-focus); }
+        focus-changed-event => { self.held-over = self.has-focus; Api.focus-changed(root.data.id, self.has-focus); }
         touch := TouchArea {
             mouse-cursor: MouseCursor.text;
             pointer-event(e) => {
@@ -146,11 +153,23 @@ component Pane inherits Rectangle {
         }
     }
     // The pane in front takes the keyboard when it comes forward, or when what covered it is gone. Never while
-    // something else is open, and never from a field the person is typing in.
-    property <bool> wanted: root.data.active && Api.page == "terminal" && !Api.locked && !Api.palette-open && !Api.find-open && !Api.prompt-open && !Api.paste-open && !Api.picker-open && Api.import-step == 0 && !Api.update-open && !Api.passbolt-open && !Api.bitwarden-open && !Api.reservations-open && !Api.ai-add-open && !Api.asking && !Api.menu-open && !Api.sheet-open && !Api.share-open && !Api.raise-open && !Api.ai-full-open && Api.suggestions.length == 0;
+    // something else is open, and never from a field the person is typing in unless they ask for it: with Escape on a
+    // divider, with "Back to now", or by having a command typed here.
+    property <bool> free: root.data.active && Api.page == "terminal" && !Api.locked && !Api.covered-anywhere && Api.suggestions.length == 0;
+    // They asked for it while Find was open. Find that is opened after they asked keeps the keyboard as ever.
+    property <bool> asked;
+    // Whether they are typing in Find.
+    in property <bool> finding;
+    property <bool> wanted: root.free && (root.asked || !Api.find-open);
     property <bool> due: true;
-    changed wanted => { self.due = true; }
-    Timer { interval: 60ms; running: root.due && root.wanted; triggered => { root.due = false; screen.focus(); } }
+    // What was asked is over once it is done, once something covers the pane, or once they go back to Find.
+    changed wanted => { self.due = true; if (!self.wanted) { self.asked = false; } }
+    changed finding => { if (self.finding) { self.asked = false; } }
+    Timer { interval: 60ms; running: root.due && root.wanted; triggered => { root.due = false; root.asked = false; screen.focus(); } }
+    property <int> handed-back: Api.back-to-pane;
+    // At once, for the next key. The window takes the keyboard once a menu is gone (`Uncovered`), and then the timer
+    // gives it back.
+    changed handed-back => { if (root.free) { root.asked = Api.find-open; screen.focus(); } }
 
     // Scrollback: a thin bar, only when there is something above.
     if data.history > 0 : bar := Rectangle {
@@ -190,13 +209,6 @@ component Pane inherits Rectangle {
             Label { text: @tr("Older lines were let go to save memory"); overflow: elide; }
         }
     }
-    // "Back to now" lives in the bar above, so it never hides a line of output. Once back at the newest
-    // output, the keyboard comes back here from that button.
-    property <bool> back: data.offset > 0;
-    changed back => { if (!self.back && root.wanted) { screen.focus(); } }
-    // And from a divider, with Escape.
-    property <int> handed-back: Api.back-to-pane;
-    changed handed-back => { if (root.wanted) { screen.focus(); } }
     // What the connection is doing, when it isn't simply working.
     if data.state != 1 : Rectangle {
         x: (root.width - self.width) / 2;
@@ -372,6 +384,8 @@ export component TerminalPage inherits Rectangle {
     property <bool> files-off: Api.sftp-off && !Api.dock-here;
     // Beside a shell of this computer, what is dropped goes to the terminal.
     property <bool> drop-on-dock: Api.dock-open && !Api.dock-here;
+    // Whether the find bar has the keyboard.
+    property <bool> finding;
     // The room around the panes, and between them.
     pure function gap(alone: bool) -> length { alone ? 0px : 6px }
     // A pane's length one way: its share of what the panes have together, less its half of the gaps beside it.
@@ -413,7 +427,7 @@ export component TerminalPage inherits Rectangle {
             // Shown while the terminal with the keyboard is scrolled back. Up here it covers no output.
             if Api.back-pane != "" : Rectangle {
                 width: jump.min-width + 10px * Theme.scale;
-                jump := Button { x: Theme.s-wide * Theme.scale; width: self.min-width; height: Theme.h2; text: @tr("Back to now"); icon: Icons.down; clicked => { Api.scroll-to(Api.back-pane, 0); } }
+                jump := Button { x: Theme.s-wide * Theme.scale; width: self.min-width; height: Theme.h2; text: @tr("Back to now"); icon: Icons.down; clicked => { Api.scroll-to(Api.back-pane, 0); Api.back-to-pane += 1; } }
             }
             Rectangle { horizontal-stretch: 1; }
             if Api.find-open && root.terminal-tools : Rectangle {
@@ -424,7 +438,8 @@ export component TerminalPage inherits Rectangle {
                 height: Theme.h1;
                 HorizontalLayout {
                     spacing: Theme.s1;
-                    find := Field {
+                    // Made anew each time it is asked for, so it gets the keyboard after a menu too (`Uncovered`).
+                    for turn in [Api.find-turn] : Field {
                         height: Theme.h1;
                         icon: Icons.search;
                         placeholder: @tr("Find in this terminal");
@@ -432,7 +447,9 @@ export component TerminalPage inherits Rectangle {
                         edited(t) => { Api.find(t); }
                         accepted => { Api.find-step(true); }
                         key(e) => { if (e.text == Key.Escape) { Api.find-close(); return true; } false }
-                        init => { self.grab(); }
+                        // That it has the keyboard from the start isn't told as a change.
+                        init => { self.grab(); root.finding = true; }
+                        changed has-focus => { root.finding = self.has-focus; }
                     }
                     Label { text: Api.find-count; color: Theme.soft; font-size: Theme.t-small; }
                     IconButton { size: 32px * Theme.scale; icon: Icons.up; tip: @tr("Earlier"); clicked => { Api.find-step(true); } }
@@ -502,7 +519,7 @@ export component TerminalPage inherits Rectangle {
             y: area.gap + p.y * area.ih + (p.y > 0 ? area.gap / 2 : 0px);
             width: root.part(area.width, p.x, p.w, area.gap);
             height: root.part(area.height, p.y, p.h, area.gap);
-            if p.kind == "" : Pane { width: 100%; height: 100%; data: p; alone: Api.panes.length == 1; }
+            if p.kind == "" : Pane { width: 100%; height: 100%; data: p; alone: Api.panes.length == 1; finding: root.finding; }
             if p.kind == "desktop" : DeskPane { width: 100%; height: 100%; data: p; alone: Api.panes.length == 1; }
             if p.kind == "document" : DocPane { width: 100%; height: 100%; data: p; alone: Api.panes.length == 1; }
         }

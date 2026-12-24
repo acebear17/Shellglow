@@ -137,6 +137,10 @@ pub trait Content {
     fn fill(&self, ui: &Ui, row: &mut PaneRow);
     /// Its pane has this size now, in the window's own units, at this many dots to a unit.
     fn resized(&self, _ui: &Ui, _width: f32, _height: f32, _scale: f32) {}
+    /// It may fill the screen: its own toolbar has the way back out of that.
+    fn fills_screen(&self) -> bool {
+        false
+    }
     /// Bring what it shows up to date. Only asked while it can be seen and the app isn't locked.
     fn paint(&self, _ui: &Ui) {}
     /// Something the engine said about it (only content that is a session of the engine is told anything).

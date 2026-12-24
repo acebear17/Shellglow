@@ -1209,6 +1209,42 @@ msgid "Open"
 msgstr "Ouvrir"
 
 msgctxt "Words"
+msgid "Change Directory Here"
+msgstr "Aller ici dans le terminal"
+
+msgctxt "Words"
+msgid "{} isn't a folder."
+msgstr "{} n'est pas un dossier."
+
+msgctxt "Words"
+msgid "The path {} can't be typed safely into this shell. Change to it there yourself."
+msgstr "Le chemin {} ne peut pas être tapé sans risque dans ce shell. Changez de dossier vous-même dans le shell."
+
+msgctxt "Words"
+msgid "Shellglow can't change to network folders without a drive letter."
+msgstr "Shellglow ne peut pas aller dans les dossiers réseau sans lettre de lecteur."
+
+msgctxt "Words"
+msgid "Something may already be typed in the terminal. Press Enter or Ctrl+C there first."
+msgstr "Quelque chose est peut-être déjà tapé dans le terminal. Appuyez d'abord sur Entrée ou Ctrl+C dans ce terminal."
+
+msgctxt "Words"
+msgid "Something is still running in the terminal. Try again once it has ended."
+msgstr "Quelque chose est encore en cours dans le terminal. Réessayez quand ce sera terminé."
+
+msgctxt "Words"
+msgid "Shellglow can't tell whether the terminal is waiting for a command."
+msgstr "Shellglow ne peut pas savoir si le terminal attend une commande."
+
+msgctxt "Words"
+msgid "Type it"
+msgstr "Taper la commande"
+
+msgctxt "Words"
+msgid "Copy command"
+msgstr "Copier la commande"
+
+msgctxt "Words"
 msgid "OK"
 msgstr "OK"
 

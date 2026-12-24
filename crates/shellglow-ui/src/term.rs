@@ -1379,6 +1379,10 @@ impl Ui {
                 .map(|i| (i, st.tabs.get(i).map_or(0, |t| t.win)))
         };
         let Some((i, win)) = found else { return };
+        // `pick_tab` brings only the other windows forward. This one may be in the tray.
+        if win == 0 && self.win.get() != 0 {
+            self.show_main();
+        }
         self.pick_tab(i);
         self.within(win, || self.pick_pane(id));
     }
@@ -1490,8 +1494,8 @@ impl Ui {
     }
     /// Lay the tab's panes out again.
     pub fn refresh_panes(&self) {
-        // Full screen is for what asked for it: a terminal in front ends it.
-        if self.api().get_fullscreen() && self.active().and_then(|id| self.content(&id)).is_none() {
+        // Full screen is for what has the way back out of it: anything else in front ends it.
+        if self.api().get_fullscreen() && !self.may_fill_screen() {
             self.set_fullscreen(false);
         }
         let whole = self.api().get_fullscreen();
@@ -1703,11 +1707,14 @@ impl Ui {
 
     // ---- full screen, and the keyboard given back ----
 
+    /// Whether what is in front may fill the screen. A terminal has no way back out of that.
+    fn may_fill_screen(&self) -> bool {
+        self.active().and_then(|id| self.content(&id)).is_some_and(|c| c.fills_screen())
+    }
     /// What is in front fills the screen, or stops filling it.
     pub fn toggle_fullscreen(&self) {
         let on = !self.api().get_fullscreen();
-        // Only what isn't a terminal has a way back out in its own toolbar.
-        if on && self.active().and_then(|id| self.content(&id)).is_none() {
+        if on && !self.may_fill_screen() {
             return;
         }
         self.set_fullscreen(on);
@@ -2184,20 +2191,26 @@ impl Ui {
         self.refresh_panes();
     }
     pub fn pick_pane(&self, id: &str) {
-        let old = {
+        let whole = self.api().get_fullscreen();
+        let picked = {
             let mut st = self.state.borrow_mut();
             let i = st.at(self.win.get());
             match st.tabs.get_mut(i) {
-                Some(t) if t.active != id => Some(std::mem::replace(&mut t.active, id.into())),
+                Some(t) if t.active != id => {
+                    Some((std::mem::replace(&mut t.active, id.into()), t.focus_mode || whole))
+                }
                 _ => None,
             }
         };
-        if let Some(old) = old {
-            self.paint(&old);
-            self.paint(id);
-            self.refresh_tabs();
-            self.refresh_meters();
+        let Some((old, alone)) = picked else { return };
+        self.refresh_tabs();
+        if alone {
+            // It takes the place of the one that was shown, or ends full screen.
+            return self.refresh_panes();
         }
+        self.paint(&old);
+        self.paint(id);
+        self.refresh_meters();
     }
     pub fn move_focus(&self, to: Toward) {
         let next = {
@@ -2205,6 +2218,8 @@ impl Ui {
             st.tabs.get(st.at(self.win.get())).and_then(|t| t.layout.neighbour(&t.active, to))
         };
         if let Some(n) = next {
+            // As when another tab is picked: the bar looks in the pane that is left, and would keep the keyboard.
+            self.find_close();
             self.pick_pane(&n);
         }
     }
@@ -2921,7 +2936,7 @@ impl Ui {
                 s.with(|t| t.select_all());
                 self.paint(&id);
             }
-            "find" => self.api().set_find_open(true),
+            "find" => self.find_open(),
             "clear" => {
                 s.with(|t| t.clear_scrollback());
                 self.paint(&id);
@@ -3160,6 +3175,11 @@ impl Ui {
             self.api().set_find_count(format!("{at}/{n}").into());
             self.paint(&id);
         }
+    }
+    pub fn find_open(&self) {
+        let a = self.api();
+        a.set_find_open(true);
+        a.set_find_turn(a.get_find_turn().wrapping_add(1));
     }
     pub fn find_close(&self) {
         if !self.api().get_find_open() {

@@ -363,6 +363,7 @@ fn a_line_without_an_end_is_compacted_in_pieces() {
     b.feed(&format!("start\r\n{}", "0123456789".repeat(40_000)));
     b.check("endless");
     assert!(b.small.archive.rows() > 7_000);
+    b.same("typed at", Terminal::input_area);
 }
 
 #[test]

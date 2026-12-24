@@ -149,7 +149,7 @@ Ein Makro merkt sich, was Sie in einem Terminal getippt haben, damit Shellglow e
 2. Tippen Sie Ihre Befehle wie gewohnt.
 3. Klicken Sie erneut auf **Makro aufzeichnen**, um aufzuhören. Eine Meldung zeigt **Makro gespeichert als**, gefolgt von seinem Namen.
 
-Der Name ist der erste Befehl, den Sie getippt haben (gekürzt, wenn er lang ist). Jede Zeile bis zur Eingabetaste wird zu einem Schritt, und Pausen von mehr als einer Sekunde werden als Wartezeiten behalten (höchstens 30 Sekunden je Pause). Mit der Rücktaste gelöschte Zeichen werden weggelassen.
+Der Name ist der erste Befehl, den Sie getippt haben (gekürzt, wenn er lang ist). Jede Zeile bis zur Eingabetaste wird zu einem Schritt, und Pausen von mehr als einer Sekunde werden als Wartezeiten behalten (höchstens 30 Sekunden je Pause). Nach einer Taste, die ein Programm beenden kann, etwa **Strg+C**, wird auch eine kürzere Pause behalten. Mit der Rücktaste gelöschte Zeichen werden weggelassen.
 
 Passwörter werden nie aufgezeichnet: Alles, was getippt wird, während das Terminal Ihre Eingabe verbirgt, oder was nicht auf dem Bildschirm erschienen ist, wird verworfen.
 

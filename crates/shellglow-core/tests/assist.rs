@@ -332,6 +332,50 @@ async fn without_marks_a_quiet_known_prompt_counts() {
     assert_eq!(w.wait_ghost().await, "tus");
 }
 
+/// The next prompt may show the folder, as after a `cd` of the person's own.
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread")]
+async fn a_prompt_is_learned_anew_once_its_shell_was_taken_to_a_folder() {
+    use shellglow_core::assist::screen::QUIET;
+    use shellglow_core::session::{
+        cd::{How, Outcome},
+        local,
+    };
+    let mut w = world().await;
+    // Without remarks no row is kept for them: a shell shows its line again whenever that comes or goes.
+    w.core.change_setting("ai_assist.remarks", Value::Bool(false)).unwrap();
+    let bash = local::shells(&local::program_found).into_iter().find(|p| p.label == "Bash");
+    let mut bash = bash.expect("this computer has Bash");
+    bash.args = ["--norc", "--noprofile"].map(Into::into).into();
+    bash.env = [("PS1", r"\w> "), ("HISTFILE", "")].map(|(k, v)| (k.into(), v.into())).into();
+    bash.folder = Some("/usr".into());
+    w.live = w.core.open_program(bash, (60, 10)).unwrap();
+    // What is sent before the shell waits again may be lost.
+    let rests = async |line: &str| {
+        until(|| w.live.quiet_for() > QUIET && w.live.with(|t| t.cursor_text()) == line).await;
+    };
+    rests("/usr>").await;
+    // It is learned with the first key.
+    w.key(Key::Text("x".into()), PLAIN);
+    rests("/usr> x").await;
+    assert!(w.live.send(vec![3]));
+    rests("/usr>").await;
+    // Off until the shell is there, so nothing looks at the line before that.
+    w.core.set_assist_host("local", false).unwrap();
+    let went = w.core.change_folder(&w.live.id, w.core.local_files(), "/usr/bin", How::Run).await;
+    assert_eq!(went.unwrap(), Outcome::Done);
+    rests("/usr/bin>").await;
+    w.core.set_assist_host("local", true).unwrap();
+    let mut line = String::from("/usr/bin> ");
+    for c in "git sta".chars() {
+        w.key(Key::Text(c.into()), PLAIN);
+        line.push(c);
+        until(|| w.live.with(|t| t.cursor_text()) == line.trim_end()).await;
+    }
+    assert_eq!(w.wait_ghost().await, "tus");
+    w.core.close_session(&w.live.id);
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn input_the_shell_doesnt_show_never_reaches_the_app() {
     // A password question: nothing is asked while it is answered.
