@@ -11,10 +11,10 @@ use std::collections::BTreeSet;
 use std::rc::{Rc, Weak};
 
 /// The translations of the book, by folder under `help/` (and `i18n/`): the order of each chapter's texts.
-const LANGUAGES: [&str; 3] = ["pt_PT", "de", "fr"];
+const LANGUAGES: [&str; 4] = ["pt_PT", "de", "fr", "es"];
 
 /// A chapter: its id, its English text, and its text in each of [`LANGUAGES`].
-type Chapter = (&'static str, &'static str, [&'static str; 3]);
+type Chapter = (&'static str, &'static str, [&'static str; 4]);
 
 macro_rules! chapter {
     ($id:literal) => {
@@ -25,6 +25,7 @@ macro_rules! chapter {
                 include_str!(concat!("../help/pt_PT/", $id, ".md")),
                 include_str!(concat!("../help/de/", $id, ".md")),
                 include_str!(concat!("../help/fr/", $id, ".md")),
+                include_str!(concat!("../help/es/", $id, ".md")),
             ],
         )
     };
@@ -357,7 +358,7 @@ impl Book {
         Self::from_sources(language, CHAPTERS)
     }
     /// The book from chapters given as (name, English text, text in each of [`LANGUAGES`]).
-    fn from_sources(language: &str, sources: &[(&str, &str, [&str; 3])]) -> Self {
+    fn from_sources(language: &str, sources: &[(&str, &str, [&str; 4])]) -> Self {
         let which = LANGUAGES.iter().position(|l| *l == language);
         let chapters = sources
             .iter()
@@ -1382,7 +1383,8 @@ mod tests {
         let titles: Vec<String> = translated(english, ours).into_iter().map(|p| p.title).collect();
         assert_eq!(titles, ["Um", "Two"]);
         // A book read in Portuguese takes the same way, and English reads only the English text.
-        let sources = [("x", "# One {#one}\nOne.\n## Two {#two}\nTwo.\n", ["# Um {#one}\nUm.\n", "", ""])];
+        let sources =
+            [("x", "# One {#one}\nOne.\n## Two {#two}\nTwo.\n", ["# Um {#one}\nUm.\n", "", "", ""])];
         let titles = |b: Book| b.pages.into_iter().map(|p| p.title).collect::<Vec<_>>();
         assert_eq!(titles(Book::from_sources("pt_PT", &sources)), ["Um", "Two"]);
         assert_eq!(titles(Book::from_sources("", &sources)), ["One", "Two"]);

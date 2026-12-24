@@ -44,7 +44,7 @@ Viele SSH- und Terminaleinstellungen sind der Ausgangspunkt für jeden Host. Ein
 
 Wie das Fenster aussieht.
 
-- **Anzeigesprache**: die Sprache des Fensters. **Automatisch** (der Standard) folgt dem System; Sie können auch **Englisch (UK)**, **Portugiesisch (Portugal)**, **Deutsch** oder **Französisch** wählen. Die Änderung erscheint sofort.
+- **Anzeigesprache**: die Sprache des Fensters. **Automatisch** (der Standard) folgt dem System; Sie können auch **Englisch (UK)**, **Portugiesisch (Portugal)**, **Deutsch**, **Französisch** oder **Spanisch** wählen. Die Änderung erscheint sofort.
 - **Farbschema**: die Farben des Fensters. **Automatisch** (der Standard) folgt dem hellen oder dunklen Modus des Systems; Sie können auch **Dunkel**, **Hell** oder **Hoher Kontrast** wählen.
 - **Akzentfarbe**: die Farbe von Schaltflächen, Auswahl und anderen Hervorhebungen. Wählen Sie eine der Farben oder geben Sie eine als **#RRGGBB** ein. Die erste, **Die des Farbschemas**, ist der Standard, ebenso ein leeres Feld. Eine schlecht lesbare Farbe wird heller oder dunkler gemacht. Hat Ihre Organisation eine gewählt, lässt sie sich nicht ändern.
 - **Bewegung reduzieren**: schaltet Animationen der Oberfläche aus. Standardmäßig aus. Verlangt Ihr System weniger Bewegung, tut Shellglow das ohnehin, und die Einstellung sagt es: unter Windows, wenn **Animationseffekte** aus ist, unter Linux, wenn Ihr Desktop weniger Bewegung verlangt oder seine Animationen aus sind (GNOME, KDE Plasma und andere, die es Programmen mitteilen). Eine Änderung im System wird bemerkt, wenn Sie zu Shellglow zurückkehren.

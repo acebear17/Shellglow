@@ -5408,6 +5408,11 @@ msgctxt "SettingWords"
 msgid "French"
 msgstr "Französisch"
 
+#: ui\setting-words.slint:15
+msgctxt "SettingWords"
+msgid "Spanish"
+msgstr "Spanisch"
+
 msgctxt "SettingWords"
 msgid "Colour theme"
 msgstr "Farbschema"

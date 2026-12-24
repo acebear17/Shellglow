@@ -44,7 +44,7 @@ Many SSH and terminal settings are the starting point for every host. A host can
 
 How the window looks.
 
-- **Display language**: the language of the window. **Auto** (the default) follows the system; you can also choose **English (UK)**, **European Portuguese**, **German** or **French**. The change shows at once.
+- **Display language**: the language of the window. **Auto** (the default) follows the system; you can also choose **English (UK)**, **European Portuguese**, **German**, **French** or **Spanish**. The change shows at once.
 - **Colour theme**: the window's colours. **Auto** (the default) follows the system's light or dark mode; you can also choose **Dark**, **Light** or **High contrast**.
 - **Accent colour**: the colour of buttons, selections and other highlights. Pick one of the colours, or type one as **#RRGGBB**. **Theme's own**, the first, is the default; so is an empty field. A colour that would be hard to read is made lighter or darker. It can't be changed when your organisation chose one.
 - **Reduce motion**: turns off interface animations. Off by default. If your system asks for less motion, Shellglow does so anyway, and the setting says so: on Windows when **Animation effects** is off, on Linux when your desktop asks for reduced motion or has its animations off (GNOME, KDE Plasma and others that tell programs). A change in your system is noticed when you come back to Shellglow.

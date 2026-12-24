@@ -14336,6 +14336,11 @@ msgstr ""
 
 #: ui\setting-words.slint:15
 msgctxt "SettingWords"
+msgid "Spanish"
+msgstr ""
+
+#: ui\setting-words.slint:15
+msgctxt "SettingWords"
 msgid "Colour theme"
 msgstr ""
 

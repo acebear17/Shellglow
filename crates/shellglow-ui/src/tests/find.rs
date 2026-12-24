@@ -35,7 +35,7 @@ fn terminal(w: &World) -> Arc<shellglow_core::live::Live> {
 #[test]
 fn every_tool_is_found_by_its_name_in_every_language() {
     let w = world();
-    for lang in ["en", "pt-PT", "de", "fr"] {
+    for lang in ["en", "pt-PT", "de", "fr", "es"] {
         w.ui.set_setting("ui.language", lang);
         let tools: Vec<_> = w.ui.app.global::<crate::Tools>().get_list().iter().collect();
         assert_eq!(tools.len(), crate::help::TOOLS.len());

@@ -7,8 +7,8 @@
 key = "ui.language"
 type = "enum"
 default = "auto"
-values = ["auto", "en", "pt-PT", "de", "fr"]
-labels = ["Auto", "English (UK)", "European Portuguese", "German", "French"]
+values = ["auto", "en", "pt-PT", "de", "fr", "es"]
+labels = ["Auto", "English (UK)", "European Portuguese", "German", "French", "Spanish"]
 enforced = true
 recommended = true
 category = "Interface"

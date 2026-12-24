@@ -101,14 +101,14 @@ The budgets matter when a change can affect speed or memory. What each kind of c
 
 ## Translations
 
-The window is in English, European Portuguese, German and French. New words go into every language: a test fails while one has a word missing, and the manual falls back to English for a page a language lacks.
+The window is in English, European Portuguese, German, French and Spanish. New words go into every language: a test fails while one has a word missing, and the manual falls back to English for a page a language lacks.
 
-To add a language, say `es`:
+To add a language, say `it`:
 
-- copy `i18n/shellglow-ui.pot` to `i18n/es/LC_MESSAGES/shellglow-ui.po` and translate every entry;
-- do the same with the editor's words in `crates/shellglow-editor-ui/i18n/`, and add `es` to `LANGUAGES` in its `tests/i18n.rs`;
-- copy `crates/shellglow-ui/help/en/` to `crates/shellglow-ui/help/es/` and translate it, keeping every `{#id}`;
-- add `es` to `LANGUAGES` in `crates/shellglow-ui/src/help.rs` and `crates/shellglow-ui/tests/i18n.rs`, and the folder to the `chapter!` macro;
+- copy `i18n/shellglow-ui.pot` to `i18n/it/LC_MESSAGES/shellglow-ui.po` and translate every entry;
+- do the same with the editor's words in `crates/shellglow-editor-ui/i18n/`, and add `it` to `LANGUAGES` in its `tests/i18n.rs`;
+- copy `crates/shellglow-ui/help/en/` to `crates/shellglow-ui/help/it/` and translate it, keeping every `{#id}`;
+- add `it` to `LANGUAGES` in `crates/shellglow-ui/src/help.rs` and `crates/shellglow-ui/tests/i18n.rs`, and the folder to the `chapter!` macro;
 - map the setting and the system language to the folder in `language` and `folder_for` (`crates/shellglow-ui/src/ui.rs`);
 - add the value and its label to `ui.language` in `policy/schema.toml`, and regenerate the policy files.
 

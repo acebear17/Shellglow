@@ -68,7 +68,7 @@ setting stricter.
 
 | Key | Type | Default | Allowed | Policy | Description |
 |---|---|---|---|---|---|
-| `ui.language` | choice | `auto` | auto, en, pt-PT, de, fr | managed, recommended | Language of the window. Auto follows the system. Example: `en` |
+| `ui.language` | choice | `auto` | auto, en, pt-PT, de, fr, es | managed, recommended | Language of the window. Auto follows the system. Example: `en` |
 | `ui.theme` | choice | `auto` | auto, dark, light, high_contrast | managed, recommended | Colours of the window. Auto follows the system. Example: `dark` |
 | `ui.accent` | text | empty | #RRGGBB or empty | managed, recommended | Colour of buttons, selections and other highlights, as #RRGGBB. Empty uses the theme's own. One that would be hard to read is adjusted. Example: `#1E6FD9` |
 | `ui.reduced_motion` | on/off | off |  | managed, recommended | Turns off interface animations. The operating system setting is always honoured as well. |
