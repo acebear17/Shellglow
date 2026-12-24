@@ -194,13 +194,21 @@ En el panel de archivos puedes:
 
 Junto a un shell local no hay nada que descargar, y un archivo que sueltas tiene su nombre escrito en la terminal.
 
+Para llevar la terminal a una carpeta, haz clic derecho en la carpeta en el panel de archivos y elige **Ir aquí en la terminal**. Shellglow escribe el comando que cambia de carpeta en esa terminal, y solo en esa, aunque estés escribiendo en varios paneles a la vez; el shell conserva todo lo demás, como su historial y sus variables. Después, el teclado vuelve a la terminal. Se ofrece para una sola carpeta a la vez, mientras la terminal está conectada y no es de solo lectura.
+
+Shellglow solo ejecuta el comando en el shell con el que se abrió la terminal, y solo mientras ese shell espera en una línea de comandos vacía: nunca encima de algo ya escrito, dentro de un programa o de una petición de contraseña, ni mientras un programa de IA usa la terminal. Puede saberlo con los shells de este equipo (excepto en el Flatpak) y los de servidores Linux, cuando el shell muestra su indicador habitual, uno que termina en $, #, %, > o ❯ y un espacio, o uno cuyo principio y final marca (OSC 133, a menudo llamado integración del shell; Fish lo hace a partir de la versión 4.3). En PowerShell, Símbolo del sistema, Ksh, Nushell y Fish anterior a la versión 4, un indicador personalizado tiene que estar marcado; en los demás, también uno que ya tenga antes uno de esos signos y un espacio, como en una carpeta llamada C# Projects. Un indicador que es solo > cuenta como la petición del resto de un comando, excepto en tcsh, donde es el habitual. En un shell sin editor de línea, como dash, solo cuenta el indicador habitual. Algunas preguntas son idénticas a un indicador, como las que se hacen con **read -e** en Bash: respóndelas primero, o el comando contará como respuesta. El indicador de las líneas siguientes de un comando también puede parecerlo, si lo cambiaste tú o un tema de tu shell (**PS2**): termina antes ese comando o pulsa Ctrl+C, o el de Shellglow pasará a formar parte de él.
+
+Cuando el comando no se ejecuta, un mensaje indica por qué. Si no hay nada escrito y, aun así, la línea parece una línea de comandos vacía, por ejemplo después de **sudo -i** o mientras se ejecuta un programa que tus archivos de inicio pusieron en segundo plano, el mensaje ofrece **Escribirlo**, que pone allí el comando sin ejecutarlo, para que puedas revisarlo y pulsar Intro tú. En la mayoría de los demás casos ofrece **Copiar comando**. Lo que escribes cuenta como escrito hasta que pulsas Intro o Ctrl+C, incluso una tecla que recibió un programa, como q.
+
+Una letra como é, y algunos signos, pueden aparecer como números en el comando, para que el shell los lea bien. Es posible que Fish anterior a la versión 3.4 no los lea después de **Escribirlo** o **Copiar comando**. Una ruta que no se puede escribir de forma segura se rechaza. Los shells de servidores Windows y las carpetas de red sin letra de unidad no son compatibles.
+
 Las transferencias aparecen en la parte inferior del panel. Cuando no hay archivos que mostrar, el panel indica por qué: **No hay archivos que mostrar** cuando la pestaña no es ni una conexión SSH ni un shell de este equipo (WSL tiene sus propios archivos), con **Elige un host** y **Archivos de este equipo**; **Conectando…** mientras la terminal se conecta; y **No conectado** una vez que su conexión ha terminado, con **Volver a conectar** para un host guardado. Los archivos aparecen solos en cuanto la terminal está conectada, también después de volver a conectarse, y el panel nunca muestra archivos de una conexión que ha terminado.
 
-@index: panel de archivos; archivos junto a la terminal; Seguir la carpeta de la terminal; descargar; subir; arrastrar y soltar
+@index: panel de archivos; archivos junto a la terminal; Seguir la carpeta de la terminal; Ir aquí en la terminal; cd; descargar; subir; arrastrar y soltar
 
 ## Volver a conectar {#terminal-reconnect}
 
-Cuando una conexión no funciona simplemente bien, una nota en la parte inferior del panel indica qué está pasando, como **Conectando…** o por qué terminó la sesión.
+Cuando una conexión no funciona simplemente bien, una nota en la parte inferior del panel indica qué está pasando, como **Conectando…** o por qué terminó la sesión. Cuando vuelve a conectarse, la nueva sesión empieza en una línea propia, debajo de lo que muestra la terminal. Con un puerto serie, el texto continúa donde se quedó.
 
 #### Cuando la conexión se corta
 
