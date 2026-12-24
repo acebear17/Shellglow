@@ -69,8 +69,9 @@ jobs:
               echo "Using stock container for $distro"
             fi
           done
-  # What can be checked without building: the workflows and scripts, the crate boundaries the ADRs decided, and what
-  # changed in the dependencies. For every change, also one of workflows alone, which builds nothing else.
+  # What can be checked without building: the workflows and scripts, the crate boundaries the ADRs decided, what the
+  # documentation points to, and what changed in the dependencies. For every change, also one of workflows alone,
+  # which builds nothing else.
   quality:
     timeout-minutes: 15
     runs-on: ubuntu-latest
@@ -88,6 +89,9 @@ jobs:
       - name: crate boundaries
         if: success() || failure()
         run: python3 scripts/quality/architecture.py
+      - name: what the documentation points to
+        if: success() || failure()
+        run: python3 scripts/quality/docs.py
       - name: dependencies
         if: github.event_name == 'pull_request'
         run: python3 scripts/quality/dependencies.py HEAD^1 >> "$GITHUB_STEP_SUMMARY"

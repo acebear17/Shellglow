@@ -76,7 +76,7 @@ The performance budgets are in ADR 0004 #1. A change may not make them more than
 
 ## Before you send a change
 
-A change to documentation alone needs no build: check its links, paths and commands. For a change to code, run every check CI runs:
+A change to documentation alone needs no build: `python3 scripts/quality/docs.py` checks its links, paths and the names in its commands. For a change to code, run every check CI runs:
 
 ```sh
 cargo fmt --check
@@ -85,6 +85,8 @@ cargo test --workspace
 cargo test --release -p shellglow-core --test budgets
 cargo deny check
 cargo run -p shellglow-policy --bin shellglow-policy-gen -- --check
+python3 scripts/quality/architecture.py
+python3 scripts/quality/docs.py
 ```
 
 Also check that:

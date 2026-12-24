@@ -45,7 +45,10 @@ def main() -> int:
     rounds = int(sys.argv[1])
     if rounds < 1:
         sys.exit("expected at least one round")
-    subprocess.run(["cargo", "test", "--locked", "--workspace", "--no-run"], check=True)
+    # The window's crate alone first, as the program and then as its tests: side by side they don't always fit in a
+    # CI machine's memory (docs/dev/ci.md).
+    for only in (["--test", "i18n"], ["--bin", "shellglow"], []):
+        subprocess.run(["cargo", "test", "--locked", "--workspace", *only, "--no-run"], check=True)
     total: Counter = Counter()
     incomplete = False
     logs = os.environ.get("STABILITY_LOG_DIR")

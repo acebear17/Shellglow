@@ -81,12 +81,79 @@ class Architecture(unittest.TestCase):
                          [("feature-refused", "slint/renderer-skia"),
                           ("feature-required", "log/release_max_level_off")])
 
+    def test_what_a_crate_has_for_the_others_is_named_by_it_alone(self):
+        self.assertEqual(self.rules([("shellglow-core", "mlua", None), ("shellglow-ui", "russh", "build")]),
+                         [("crate-ownership", "shellglow-core -> mlua"), ("crate-ownership", "shellglow-ui -> russh")])
+        self.assertEqual(self.rules([("shellglow-script", "mlua", None), ("shellglow-core", "russh", None),
+                                     ("shellglow-mcp", "rmcp", None), ("shellglow-ui", "rusqlite", "dev")]), [])
+
+    def test_a_rule_about_a_crate_that_is_gone_is_found(self):
+        with patch.dict(architecture.OWNERS, {"x": ("shellglow-gone", "ADR 1")}):
+            self.assertEqual(self.rules([]), [("crate-ownership", "shellglow-gone")])
+
+    def test_crates_that_need_each_other_are_named_once(self):
+        circles = lambda *edges: architecture.Workspace(self.metadata(edges)).circles()
+        self.assertEqual(circles(("shellglow-ui", "shellglow-core", None), ("shellglow-core", "serde", None)), [])
+        self.assertEqual(circles(("shellglow-mcp", "shellglow-core", None), ("shellglow-core", "shellglow-policy", None),
+                                 ("shellglow-policy", "shellglow-mcp", "dev")),
+                         [["shellglow-core", "shellglow-policy", "shellglow-mcp", "shellglow-core"]])
+
     def test_only_what_was_accepted_passes_and_each_failure_says_why_and_how(self):
         failures = [architecture.Failure("r", n, "Cargo.toml", "ADR 1", "do this") for n in ("old", "new")]
         bad, said = quietly(architecture.report, failures, {("r", "old"): "#1"})
         self.assertEqual(bad, 1)
         for words in ("r: new", "Cargo.toml", "ADR 1", "do this", "accepted: r: old: #1"):
             self.assertIn(words, said)
+
+
+class ArchitectureOfAWorkspace(unittest.TestCase):
+    """The program itself, over what cargo says of a small workspace."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.crates = sorted(architecture.BOUNDARIES)
+        lints = "".join(f'{lint} = "deny"\n' for lint in sorted(architecture.DENIED_LINTS))
+        self.write("Cargo.toml", f'[workspace]\nresolver = "2"\nmembers = ["crates/*"]\nexclude = ["mlua"]\n[workspace.lints.clippy]\n{lints}')
+        self.write("mlua/Cargo.toml", '[package]\nname = "mlua"\nversion = "0.1.0"\n')
+        self.write("mlua/src/lib.rs", "// SPDX-License-Identifier: GPL-3.0-only\n")
+        for crate in self.crates:
+            self.crate(crate)
+        subprocess.run(["git", "init", "--quiet"], cwd=self.root, check=True)
+
+    def write(self, name, text):
+        path = self.root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, "utf-8", newline="\n")
+
+    def crate(self, name, dependencies="", head="// SPDX-License-Identifier: GPL-3.0-only\n#![forbid(unsafe_code)]\n"):
+        self.write(f"crates/{name}/Cargo.toml", f'[package]\nname = "{name}"\nversion = "0.1.0"\nlicense = "GPL-3.0-only"\n'
+                                                f'[lints]\nworkspace = true\n{dependencies}')
+        self.write(f"crates/{name}/src/lib.rs", head)
+
+    def run_it(self):
+        subprocess.run(["cargo", "generate-lockfile", "--offline", "--quiet"], cwd=self.root, check=True)
+        subprocess.run(["git", "add", "."], cwd=self.root, check=True, stderr=subprocess.PIPE)
+        with patch.object(architecture, "ROOT", self.root):
+            return quietly(architecture.main)
+
+    def test_exit_codes(self):
+        code, said = self.run_it()
+        self.assertEqual((code, "5 crates and 6 source files" in said), (0, True), said)
+        self.crate("shellglow-core", '[dependencies]\nmlua = { path = "../../mlua" }\n')
+        code, said = self.run_it()
+        self.assertEqual((code, "crate-ownership: shellglow-core -> mlua" in said, "ADR 0049 D2" in said), (1, True, True), said)
+        self.crate("shellglow-core", head="// SPDX-License-Identifier: GPL-3.0-only\n")
+        code, said = self.run_it()
+        self.assertEqual((code, "unsafe-code: shellglow-core" in said), (1, True), said)
+
+    def test_a_circle_through_tests_is_said_and_doesn_t_fail(self):
+        self.crate("shellglow-mcp", '[dependencies]\nshellglow-core = { path = "../shellglow-core" }\n')
+        self.crate("shellglow-core", '[dev-dependencies]\nshellglow-mcp = { path = "../shellglow-mcp" }\n')
+        code, said = self.run_it()
+        self.assertEqual(code, 0, said)
+        self.assertIn("::warning title=Architecture: circle::shellglow-core -> shellglow-mcp -> shellglow-core", said)
 
 
 class Coverage(unittest.TestCase):
@@ -108,7 +175,8 @@ class Coverage(unittest.TestCase):
                 if s is not None:
                     paths.append(str(Path(d) / f"{n}.json"))
                     Path(paths[-1]).write_text(json.dumps(s), "utf-8")
-            args = coverage.argparse.Namespace(now=paths[0], base=paths[1] if base else None, lcov=None, since="x")
+            args = coverage.argparse.Namespace(now=paths[0], base=paths[1] if base else None, lcov=None, since="x",
+                                               advise=False)
             return quietly(coverage.report, args, {**self.config, **config})
 
     def test_nothing_run_is_a_broken_measurement_and_not_zero(self):
@@ -129,6 +197,17 @@ class Coverage(unittest.TestCase):
         code, said = self.report(now, base, enforce=False)
         self.assertEqual(code, 0)
         self.assertIn("::warning title=Coverage dropped::Part", said)
+
+    def test_a_drop_is_only_said_where_advice_was_asked_for(self):
+        with tempfile.TemporaryDirectory() as d:
+            for name, s in (("now", self.summary([80, 100], [900, 1000])), ("base", self.summary([90, 100], [900, 1000]))):
+                (Path(d) / name).write_text(json.dumps(s), "utf-8")
+            for more, code in ([], 1), (["--advise"], 0):
+                command = ["coverage.py", "report", "--now", f"{d}/now", "--base", f"{d}/base", *more]
+                with patch.object(coverage.sys, "argv", command), patch.object(coverage.tomllib, "loads", lambda _: dict(self.config)):
+                    self.assertEqual(quietly(coverage.main)[0], code)
+            with patch.object(coverage.sys, "argv", ["coverage.py", "report", "--now", f"{d}/now", "--advise"]):
+                self.assertIn("nothing is compared", quietly(coverage.main)[1])
 
     def test_a_small_drop_passes(self):
         self.assertEqual(self.report(self.summary([990, 1000], [0, 1]), self.summary([1000, 1000], [0, 1]))[0], 1)
@@ -175,6 +254,51 @@ class Dependencies(unittest.TestCase):
             "crates/x/Cargo.toml": '[target."cfg(unix)".dependencies]\ntokio = { workspace = true, features = ["fs"] }\n'
                                    "mine.workspace = true\n[dev-dependencies]\nrand = '1'"})
         self.assertEqual(found, {"tokio": {"net", "fs"}, "rand": set()})
+
+    def test_versions_asked_for_and_versions_used(self):
+        self.assertEqual(dependencies.asked({
+            "Cargo.toml": '[workspace.dependencies]\na = { version = "=1.2", features = ["x"] }',
+            "crates/x/Cargo.toml": '[dependencies]\na.workspace = true\nb = "2"\nc = { path = "../c" }'}),
+            {"a": {"=1.2"}, "b": {"2"}})
+        self.assertEqual(dependencies.asked({
+            "Cargo.toml": '[workspace.dependencies]\nold_b = { package = "b", version = "1" }',
+            "crates/x/Cargo.toml": '[dependencies]\nold_b.workspace = true\nold_c = { package = "c", version = "3" }'}),
+            {"b": {"1"}, "c": {"3"}})
+        lock = (self.lock.format("a", "1") + self.lock.format("a", "2") + self.lock.format("b", "3")
+                + '[[package]]\nname = "x"\nversion = "0"\ndependencies = ["a 1", "b"]\n')
+        self.assertEqual(dependencies.used(lock), {("a", "1"), ("b", "3")})
+
+    said = """    Updating crates.io index
+     Locking 3 packages to latest compatible versions
+    Updating a v1.0.0 -> v1.1.0 (available: v2.0.0)
+    Updating far v0.1.0 -> v0.1.1
+   Unchanged b v3.0.0 (available: v4.0.0, requires Rust 1.99)
+      Adding new v1.0.0
+      Adding b v4.0.0 (requires Rust 1.99)
+warning: not updating lockfile due to dry run
+"""
+
+    def test_newer_versions(self):
+        self.assertEqual(dependencies.outdated(self.said), (
+            [("a", "1.0.0", "2.0.0"), ("b", "3.0.0", "4.0.0")], [("a", "1.0.0", "1.1.0"), ("far", "0.1.0", "0.1.1")],
+            [("b", "4.0.0"), ("new", "1.0.0")]))
+        self.assertEqual(dependencies.outdated("     Locking 0 packages to latest compatible versions\n"), ([], [], []))
+
+    def test_newer_versions_are_reported_and_no_answer_is_not_a_good_one(self):
+        lock = (self.lock.format("a", "1.0.0") + self.lock.format("b", "3.0.0") + self.lock.format("far", "0.1.0")
+                + '[[package]]\nname = "x"\nversion = "0"\ndependencies = ["a", "b"]\n')
+        for code, output, expected in ((0, self.said, 0), (0, "", 2), (101, self.said, 2)):
+            with self.subTest(code=code, output=output), patch.object(
+                    subprocess, "run", return_value=subprocess.CompletedProcess([], code, output)):
+                status, said = quietly(dependencies.report_outdated, lock, {"a": {"1"}, "b": {"=3.0.0"}})
+                self.assertEqual(status, expected)
+                if not expected:
+                    for words in ("| `b` | 3.0.0 | 4.0.0 | `=3.0.0` |", "| `a` | 1.0.0 | 1.1.0 |", "`far` 0.1.0 → 0.1.1",
+                                  "It would also add `b` 4.0.0 beside 3.0.0.\n",
+                                  "<summary>1 that no crate names itself, <code>cargo update</code> would take</summary>"):
+                        self.assertIn(words, said)
+                else:
+                    self.assertIn("::error title=Newer versions", said)
 
     def test_unused(self):
         output = "found:\nshellglow-core -- ./crates/shellglow-core/Cargo.toml:\n\tpicky\n\tx-y\n\nIf you believe\n\tz\n"
@@ -231,10 +355,18 @@ class Stability(unittest.TestCase):
         self.assertIn("no tests", report)
         self.assertNotIn("Unstable test", report)
 
+    def test_the_window_s_crate_is_built_alone_first(self):
+        with patch.object(stability.sys, "argv", ["stability.py", "1"]), patch.object(
+            subprocess, "run", return_value=subprocess.CompletedProcess([], 0, "test a ... ok")
+        ) as run:
+            self.assertEqual(quietly(stability.main)[0], 0)
+        built = [c.args[0][4:-1] for c in run.call_args_list if c.args[0][-1] == "--no-run"]
+        self.assertEqual(built, [["--test", "i18n"], ["--bin", "shellglow"], []])
+
     def test_later_success_keeps_the_failure_and_its_output(self):
         bad = "test a ... FAILED\noriginal assertion\n"
         runs = [
-            subprocess.CompletedProcess([], 0, ""),
+            *[subprocess.CompletedProcess([], 0, "")] * 3,  # the builds
             subprocess.CompletedProcess([], 101, bad),
             subprocess.CompletedProcess([], 0, "test a ... ok"),
             subprocess.CompletedProcess([], 101, "cargo error"),

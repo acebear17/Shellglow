@@ -11,7 +11,8 @@
 set -euo pipefail
 artifact=$1 commit=$2 folder=$3
 
-kept=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$artifact&per_page=100" | jq -r '
+# All pages: an older commit's artifact is behind those of every later merge.
+kept=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$artifact&per_page=100" | jq -r '
   .artifacts[] | select(.expired | not)
   | select(.workflow_run.head_branch == "main" and .workflow_run.head_repository_id == .workflow_run.repository_id)
   | "\(.workflow_run.head_sha) \(.id)"')
