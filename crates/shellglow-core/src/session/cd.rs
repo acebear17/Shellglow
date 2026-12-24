@@ -458,8 +458,10 @@ pub(crate) struct Seen<'a> {
 
 impl Seen<'_> {
     /// Whether it is the shell that asks for pastes to be marked, as a line editor does while it waits for a command.
-    /// Of these kinds none does, but for a Bash that runs as `sh`. The others take the marks for keys, where a program
-    /// has asked for them that was cut off, as `ssh` can be.
+    /// Of the kinds named here none does, but for a Bash that runs as `sh`. The others take the marks for keys, where a
+    /// program has asked for them that was cut off, as `ssh` can be. So do older versions of Bash and Zsh, and nothing
+    /// tells them from those that ask: they make an error of the line then. Without marks, letters that the person has
+    /// bound (`jk` for Escape) would be keys in a folder's name too, in every version.
     fn shell_marks_pastes(&self) -> bool {
         use Kind::{CommandPrompt, Csh, Ksh, Posix, PowerShell};
         self.marks_pastes && !matches!(self.probe.shell, Posix | Ksh | Csh | PowerShell | CommandPrompt)

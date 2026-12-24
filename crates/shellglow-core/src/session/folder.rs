@@ -167,7 +167,7 @@ impl Place {
         self.now(told).map_or_else(|| Some(self.last.clone()), |f| existing(&f))
     }
     /// What the system says of its terminal now: which shell reads what is typed there, and whether it alone does. This
-    /// goes through every program that runs, so it may take a moment.
+    /// may go through every program that runs, and so take a moment.
     pub(crate) fn probe(&self) -> Probe {
         let Some(started) = &self.started else { return Probe::default() };
         let Ok(reading) = shellglow_osbind::programs_in_terminal(started.process) else {

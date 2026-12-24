@@ -148,14 +148,17 @@ folder, when the person asks for it:
    one would bring back an older command. In Ksh `cd` starts text there instead, and so do some drives' letters in Git
    Bash: the rest is then read as a path, and ends in a `/`, as only a folder's can. The line goes in as a marked paste
    only in shells that ask for that themselves: the others take the marks for keys, and a program that was cut off may
-   have left them on. A name that can't be written this way is refused, and so is one with a control character or
-   anything else that ends a line. So are paths that name another computer (`//server/share`), as a shell that went
-   there would sign in to it, and the shells of Windows servers, which can't be told apart. So is a line that a line
-   editor may cut off, as the shell then waits in an open quote: one of more than 1022 characters in sh, Dash, mksh,
-   yash and BusyBox's ash, as many as BusyBox's keeps, and one of more than 767 in Ksh, whose editor keeps 1021 with
-   vi's keys, its prompt among them. The person can also write the pane's path themselves. Where one on a server goes up
-   (`..`) or starts in their home folder, the server says which folder that is, and the line names that one: a shell
-   takes a `..` back from the text alone, also after a link to somewhere else.
+   have left them on. So do Bash before 4.4 and Zsh before 5.1, and nothing tells them from later versions: there the
+   line is an error then, and the shell stays where it is. In a shell that doesn't ask, letters that the person has
+   bound to something else (`jk` for Escape) do that in a name too, as in all that is typed. A name that can't be
+   written this way is refused, and so is one with a control character or anything else that ends a line. So are paths
+   that name another computer (`//server/share`), as a shell that went there would sign in to it, and the shells of
+   Windows servers, which can't be told apart. So is a line that a line editor may cut off, as the shell then waits in
+   an open quote: one of more than 1022 characters in sh, Dash, mksh, yash and BusyBox's ash, as many as BusyBox's
+   keeps, and one of more than 767 in Ksh, whose editor keeps 1021 with vi's keys, its prompt among them. The person can
+   also write the pane's path themselves. Where one on a server goes up (`..`) or starts in their home folder, the
+   server says which folder that is, and the line names that one: a shell takes a `..` back from the text alone, also
+   after a link to somewhere else.
 
 | Option for Windows | Why not |
 |---|---|
