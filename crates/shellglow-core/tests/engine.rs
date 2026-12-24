@@ -1037,8 +1037,12 @@ async fn a_further_line_of_a_command_is_known_without_a_mark() {
     use shellglow_core::session::cd::{How, Outcome, Wait};
     let w = world().await;
     let root = w.root.to_string_lossy().replace('\\', "/");
-    let to = format!("{root}/my logs");
-    std::fs::create_dir(&to).unwrap();
+    let folders = ["my logs", "my files"].map(|name| format!("{root}/{name}"));
+    for folder in &folders {
+        std::fs::create_dir(folder).unwrap();
+    }
+    // As long as it has to be for Zsh to put a right prompt of three letters one blank behind it, at 160 columns.
+    let long = format!("echo {}\\", "x".repeat(147));
     // Without one of its own, yash has a start file that sets its prompts.
     for file in [".zshrc", ".yashrc"] {
         std::fs::write(w.root.join(file), "").unwrap();
@@ -1055,12 +1059,14 @@ async fn a_further_line_of_a_command_is_known_without_a_mark() {
         let begun = match &*p.label {
             "Zsh" => {
                 let right = ("RPS1=web PS2='web> '", "echo \\");
+                let near = ("PS1='$ ' RPS1=web PS2='web> '", &*long);
                 let alike = (r"PS1=$'%{\e]133;A\a%}web> %{\e]133;B\a%}'; PS2=$PS1", "echo \\");
                 vec![
                     ("PS2='web %_> '", "echo 'a"),
                     ("PS3='web ?# '", "select a in b; do :; done"),
                     own,
                     right,
+                    near,
                     alike,
                 ]
             }
@@ -1076,7 +1082,8 @@ async fn a_further_line_of_a_command_is_known_without_a_mark() {
         p.folder = Some(root.clone());
         let s = w.core.open_program(p, (160, 30)).unwrap();
         let shown = || s.with(|t| t.all_text());
-        let change = async |how| w.core.change_folder(&s.id, w.core.local_files(), &to, how).await.unwrap();
+        let change =
+            async |to: &str, how| w.core.change_folder(&s.id, w.core.local_files(), to, how).await.unwrap();
         let sends = async |keys: &str| {
             let before = shown();
             assert!(s.send(keys.as_bytes().to_vec()));
@@ -1090,7 +1097,7 @@ async fn a_further_line_of_a_command_is_known_without_a_mark() {
                 let mut r = Outcome::Done;
                 // Some shells color what was typed a little later.
                 until_so(&s, "it rests", async || {
-                    r = change(how).await;
+                    r = change(&folders[0], how).await;
                     !matches!(r, Outcome::Waits { why: Wait::Busy, .. })
                 })
                 .await;
@@ -1100,14 +1107,20 @@ async fn a_further_line_of_a_command_is_known_without_a_mark() {
             sends("\x03").await;
             // A prompt that comes right after the `^C` isn't known as one.
             sends("\r").await;
-            // The line for this folder has a backslash too, and once more it is right above.
-            for _ in 0..2 {
+            // The line for the first folder has a backslash too, and that is right above for the second.
+            for folder in &folders {
+                let mut before = String::new();
                 until_so(&s, "it goes there from its prompt", async || {
-                    change(How::Run).await == Outcome::Done
+                    before = shown();
+                    change(folder, How::Run).await == Outcome::Done
                 })
                 .await;
-                prompt_after(&s, "").await;
+                prompt_after(&s, &before).await;
             }
+            sends("echo ok >made.txt\r").await;
+            let made = std::path::PathBuf::from(join(&folders[1], "made.txt"));
+            until_so(&s, "what comes next runs in the second", async || made.exists()).await;
+            std::fs::remove_file(made).unwrap();
         }
         w.core.close_session(&s.id);
     }

@@ -1050,8 +1050,12 @@ impl Terminal {
         let has_above = above >= self.oldest();
         let after_backslash = has_above && {
             let text = self.line_text(above);
-            // A right prompt stands further off than what comes after a blank in a name.
-            text.ends_with('\\') || (text.contains("\\  ") && self.shown_at_edge(above))
+            // A right prompt may be behind it, one blank or more away. A blank in a name has the rest of that behind it,
+            // which begins with a quote in what this app types, and then more blanks before such a prompt.
+            let right = |(_, rest): (&str, &str)| {
+                rest.starts_with(' ') || !(rest.starts_with('\'') || rest.contains("  "))
+            };
+            text.ends_with('\\') || (text.rsplit_once("\\ ").is_some_and(right) && self.shown_at_edge(above))
         };
         Some(InputArea {
             row: row as usize,
@@ -2043,12 +2047,14 @@ mod tests {
         let x39 = "x".repeat(39);
         for (shown, is) in [
             ("$ rm x \\\r\n> ".to_string(), true),
-            // Before a right prompt, but not in the line itself.
+            // Before a right prompt, however near that is, but not in the line itself.
             (format!("$ rm \\{}web \r\n> ", " ".repeat(30)), true),
+            (format!("$ rm {}\\ web \r\n> ", "x".repeat(29)), true),
             (format!("$ 日 \\{}日 \r\n> ", " ".repeat(30)), true),
             ("$ rm a\\  b\r\n> ".into(), false),
             (format!("$ rm a\\b{}web \r\n> ", " ".repeat(28)), false),
             (format!("$ rm a\\ b{}web \r\n$ ", " ".repeat(27)), false),
+            (format!("$ cd /'{}'\\ 'b/' web \r\n$ ", "x".repeat(21)), false),
             // In a further row of the line above, at the end of a full one as Zsh leaves it, and before a line that
             // takes several.
             (format!("$ {x39} \\\r\n> "), true),
