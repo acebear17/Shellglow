@@ -717,11 +717,15 @@ async fn prompt_after(s: &Live, before: &str) {
     until_so(s, "its prompt is back", async || back() && at_prompt()).await;
 }
 
-/// The shells of this computer, with those that are only listed for somebody who has one for their own. Wherever
-/// somebody keeps their start files and history, these have `home` for it.
+/// The shells of this computer that these tests know, with those that are only listed for somebody who has one for
+/// their own. Wherever somebody keeps their start files and history, these have `home` for it.
 fn every_shell(home: &str) -> Vec<shellglow_core::session::local::Program> {
     use shellglow_core::session::local::{Program, program_found, shells};
     let mut all = shells(&program_found);
+    // An account's own can be any other, or none at all, and WSL has files of its own.
+    let windows = ["PowerShell 7", "PowerShell", "Command Prompt", "Git Bash"];
+    let others = ["Bash", "Zsh", "Fish", "sh", "dash", "ash", "ksh", "ksh93", "mksh", "yash"];
+    all.retain(|p| windows.iter().chain(&others).any(|known| p.label == *known));
     for name in ["ksh", "mksh", "yash"] {
         if cfg!(unix) && all.iter().all(|p| p.label != name) && program_found(name) {
             all.push(Program { label: name.into(), path: name.into(), ..Program::default() });
@@ -871,8 +875,7 @@ async fn the_shells_of_this_computer_change_folder_for_the_person() {
                     ("read -s -k 1 '?Name> ' a; echo ok >$a.txt", "s"),
                 ],
                 "sh" | "dash" | "ash" | "ksh" | "ksh93" | "mksh" | "yash" => vec![(ASKS, "ana\r")],
-                // WSL has files of its own, and what others ask with isn't known here.
-                _ => continue,
+                other => panic!("no question for {other}"),
             };
             // A program that asks. Git Bash would make a path of the `/c`.
             let program = if cfg!(windows) && p.label != "Git Bash" { r"cmd /c ..\ask.bat" } else { &sh };
@@ -1046,7 +1049,7 @@ async fn a_macro_ends_a_program_and_then_changes_folder() {
             "Command Prompt" => "set /p \"a=Reads:\"",
             "PowerShell 7" | "PowerShell" => "Read-Host Reads",
             "Git Bash" | "Bash" | "Zsh" | "Fish" => "printf Reads:; cat",
-            // WSL has files of its own, and the others show their prompt right after the `^C`, on the same line.
+            // The others show their prompt right after the `^C`, on the same line.
             _ => continue,
         };
         n += 1;
@@ -1097,8 +1100,8 @@ async fn a_macro_keeps_a_line_that_goes_on_in_further_rows() {
     std::fs::write(w.root.join(".zshrc"), "").unwrap();
     let mut n = 0;
     for mut p in every_shell(&root) {
-        // WSL has files of its own, and mksh shows only a part of such a line.
-        if matches!(&*p.label, "WSL" | "mksh") {
+        // It shows only a part of such a line.
+        if p.label == "mksh" {
             continue;
         }
         n += 1;
