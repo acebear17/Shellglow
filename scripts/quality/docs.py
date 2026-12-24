@@ -34,10 +34,10 @@ from urllib.parse import unquote
 ROOT = Path(__file__).resolve().parents[2]
 INDEX = "docs/adr/table-of-contents.md"
 
-# (file, what it names) -> why it stays.
+# (file, what it names) -> why it stays. `<language>` stands for one part of a name, as it does in a document.
 ACCEPTED: dict[tuple[str, str], str] = {
-    ("CONTRIBUTING.md", "i18n/es/LC_MESSAGES/shellglow-ui.po"): "the example of a language to add",
-    ("CONTRIBUTING.md", "crates/shellglow-ui/help/es/"): "the example of a language to add",
+    ("CONTRIBUTING.md", "i18n/<language>/LC_MESSAGES/shellglow-ui.po"): "the example of a language to add",
+    ("CONTRIBUTING.md", "crates/shellglow-ui/help/<language>/"): "the example of a language to add",
     ("benches/renderer/README.md", "docs/benchmarks/renderer-skia-<id>.md"): "written by the evaluation it describes",
     ("benches/renderer/README.md", "docs/benchmarks/renderer-skia.md"): "written by the evaluation it describes",
     ("crates/shellglow-ui/tests/renderer.rs", "docs/benchmarks/renderer-skia.md"): "written by that evaluation",
@@ -302,11 +302,16 @@ def check_lists(files: Files, texts: dict[str, str], crates: set[str]) -> Iterat
 
 
 def report(problems: list[Problem], accepted: dict[tuple[str, str], str]) -> int:
-    new = [p for p in problems if (p.file, p.what) not in accepted]
+    named = {key: re.compile(re.sub(r"<[^>]*>", "[^/]+", re.escape(key[1]))) for key in accepted}
+    new, used = [], set()
     for p in problems:
-        if (p.file, p.what) in accepted:
-            print(f"accepted: {p.file}:{p.line}: {p.what}: {accepted[(p.file, p.what)]}")
-    for file, what in sorted(accepted.keys() - {(p.file, p.what) for p in problems}):
+        key = next((k for k in accepted if k[0] == p.file and named[k].fullmatch(p.what)), None)
+        if key is None:
+            new.append(p)
+            continue
+        used.add(key)
+        print(f"accepted: {p.file}:{p.line}: {p.what}: {accepted[key]}")
+    for file, what in sorted(accepted.keys() - used):
         print(f"::warning file={file},title=Documentation::{what} is right again: remove it from ACCEPTED in "
               "scripts/quality/docs.py")
     for p in new:

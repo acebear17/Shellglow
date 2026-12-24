@@ -244,6 +244,25 @@ class Whole(unittest.TestCase):
         code, said = self.run_it(accepted=accepted)
         self.assertEqual((code, "::warning file=README.md" in said), (0, True))
 
+    def test_an_example_can_be_any_name_until_it_is_there(self):
+        accepted = {("README.md", "docs/<language>/guide.md"): "the example of a language to add"}
+        for language in ("es", "it", "pt_BR"):
+            self.write("README.md", f"Copy it to `docs/{language}/guide.md`.\n")
+            code, said = self.run_it(accepted=accepted)
+            self.assertEqual((code, "::" in said), (0, False), said)
+        # One part of the name, in that file, and nothing else.
+        for gone in ("docs/it/gone.md", "docs/it/more/guide.md", "docs/it/guide.md.txt", "docs/guide.md"):
+            self.write("README.md", f"Copy it to `{gone}`.\n")
+            self.assertEqual(self.run_it(accepted=accepted)[0], 1, gone)
+        self.write("README.md", "")
+        self.write("docs/more.md", "Copy it to `docs/it/guide.md`.\n")
+        self.assertEqual(self.run_it(accepted=accepted)[0], 1)
+        self.write("docs/more.md", "")
+        self.write("README.md", "Copy it to `docs/es/guide.md`.\n")
+        self.write("docs/es/guide.md", "")
+        code, said = self.run_it(accepted=accepted)
+        self.assertEqual((code, "::warning file=README.md" in said), (0, True), said)
+
     def test_a_file_that_was_deleted_but_not_yet_committed_is_gone(self):
         self.write("README.md", "[guide](docs/guide.md)\n")
         self.write("docs/guide.md", "")
