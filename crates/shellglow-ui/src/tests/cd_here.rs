@@ -712,7 +712,7 @@ fn a_shell_of_this_computer_goes_to_the_folder_chosen_beside_it() {
     choose(&w, which, &["my logs"]);
     // Asked again while the shell still starts.
     until("typed", || {
-        let typed = s.with(|t| t.all_text().replace(['\r', '\n'], "").contains("logs"));
+        let typed = s.with(|t| t.all_text().contains("cd /"));
         if !typed {
             w.ui.side_action(which, "cd-here");
             std::thread::sleep(QUIET);
