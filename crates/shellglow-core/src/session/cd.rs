@@ -382,7 +382,7 @@ impl Probe {
     /// From what a server said to [`ASK_SERVER`].
     pub fn of_server(said: &Output) -> Self {
         // Only the whole answer counts: what is missing may be the one that matters.
-        if said.truncated {
+        if said.truncated || said.code.is_none() {
             return Self::default();
         }
         let answer = String::from_utf8_lossy(&said.stdout);
@@ -1666,7 +1666,7 @@ mod tests {
         };
         let bash = |front| line(4242, "bash", 4200, 4242, front);
         let is = |shell, alone, edits| Probe { shell, alone, edits };
-        let said = |out: &str| Output { stdout: out.into(), ..Output::default() };
+        let said = |out: &str| Output { stdout: out.into(), code: Some(0), ..Output::default() };
         let of = |out: &str| Probe::of_server(&said(out));
         // What the account's start files print comes first.
         let idle = format!("Welcome (back)\n{0}edits\n{0}", bash(4242));
@@ -1707,6 +1707,7 @@ mod tests {
     #[cfg(target_os = "linux")]
     struct Proc(std::path::PathBuf);
 
+        assert_eq!(Probe::of_server(&Output { code: None, ..said(&idle) }), Probe::default());
     #[cfg(target_os = "linux")]
     impl Proc {
         fn new() -> Self {
@@ -1727,7 +1728,7 @@ mod tests {
             let mut sh = std::process::Command::new("sh");
             let said = sh.args(ask).env("LC_ALL", "C.UTF-8").output().unwrap().stdout;
             let stdout = String::from_utf8_lossy(&said).replace(folder, "/proc").into_bytes();
-            Output { stdout, ..Output::default() }
+            Output { stdout, code: Some(0), ..Output::default() }
         }
     }
 
