@@ -31,7 +31,7 @@ fn command_line_mistakes_are_said_in_the_person_s_language() {
     for (a, said) in wrong.iter().zip(&english) {
         assert_eq!(*said, Cli::parse(a.iter().copied()).unwrap_err().to_string(), "{a:?}");
     }
-    for language in ["de", "fr", "pt_PT"] {
+    for language in ["de", "es", "fr", "pt_PT"] {
         words::use_language(language);
         for (a, english) in wrong.iter().zip(&english) {
             let said = words::error(&Cli::parse(a.iter().copied()).unwrap_err());

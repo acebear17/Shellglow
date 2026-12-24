@@ -58,7 +58,7 @@ fn no_untranslated_words_in_the_window() {
 }
 
 /// The translations, by folder under i18n/. A new one is added here and to the language setting.
-const LANGUAGES: &[&str] = &["pt_PT", "de", "fr"];
+const LANGUAGES: &[&str] = &["pt_PT", "de", "fr", "es"];
 
 #[test]
 fn every_language_has_every_word() {

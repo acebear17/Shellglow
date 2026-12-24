@@ -11,8 +11,9 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// The translations, by folder under `i18n/`. Number 0 is English.
-const CATALOGUES: [(&str, &str); 3] = [
+const CATALOGUES: [(&str, &str); 4] = [
     ("de", include_str!("../../../i18n/de/LC_MESSAGES/shellglow-ui.po")),
+    ("es", include_str!("../../../i18n/es/LC_MESSAGES/shellglow-ui.po")),
     ("fr", include_str!("../../../i18n/fr/LC_MESSAGES/shellglow-ui.po")),
     ("pt_PT", include_str!("../../../i18n/pt_PT/LC_MESSAGES/shellglow-ui.po")),
 ];
@@ -52,7 +53,7 @@ pub fn use_system_language() {
 
 /// The text in the language in use; as it is when it has no translation.
 pub fn say(english: &str) -> String {
-    static READ: [OnceLock<HashMap<String, String>>; 3] = [const { OnceLock::new() }; 3];
+    static READ: [OnceLock<HashMap<String, String>>; 4] = [const { OnceLock::new() }; 4];
     let at = LANGUAGE.load(Ordering::Relaxed).checked_sub(1);
     at.and_then(|i| {
         let (_, po) = CATALOGUES.get(i)?;

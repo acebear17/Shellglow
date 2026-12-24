@@ -44,7 +44,7 @@ Beaucoup de paramètres SSH et de terminal sont le point de départ de chaque h�
 
 L'apparence de la fenêtre.
 
-- **Langue d'affichage** : la langue de la fenêtre. **Automatique** (par défaut) suit le système ; vous pouvez aussi choisir **Anglais (Royaume-Uni)**, **Portugais européen**, **Allemand** ou **Français**. Le changement se voit immédiatement.
+- **Langue d'affichage** : la langue de la fenêtre. **Automatique** (par défaut) suit le système ; vous pouvez aussi choisir **Anglais (Royaume-Uni)**, **Portugais européen**, **Allemand**, **Français** ou **Espagnol**. Le changement se voit immédiatement.
 - **Thème de couleurs** : les couleurs de la fenêtre. **Automatique** (par défaut) suit le mode clair ou sombre du système ; vous pouvez aussi choisir **Sombre**, **Clair** ou **Contraste élevé**.
 - **Couleur d'accentuation** : la couleur des boutons, des sélections et des autres éléments mis en valeur. Choisissez l'une des couleurs, ou saisissez-en une au format **#RRGGBB**. La première, **Celle du thème**, est utilisée par défaut, de même qu'un champ vide. Une couleur difficile à lire est éclaircie ou assombrie. Elle ne peut pas être modifiée quand votre organisation en a choisi une.
 - **Réduire les animations** : désactive les animations de l'interface. Désactivé par défaut. Si votre système demande moins de mouvement, Shellglow le fait de toute façon, et le paramètre l'indique : sous Windows quand **Effets d'animation** est désactivé, sous Linux quand votre bureau demande moins de mouvement ou a ses animations désactivées (GNOME, KDE Plasma et d'autres qui le disent aux programmes). Un changement dans votre système est remarqué quand vous revenez à Shellglow.

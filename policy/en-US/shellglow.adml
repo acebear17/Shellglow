@@ -13,7 +13,7 @@
       <string id="ui_language_help">Language of the window. Auto follows the system.
 
 Default: auto
-Allowed: auto, en, pt-PT, de, fr
+Allowed: auto, en, pt-PT, de, fr, es
 Example: en (English (UK))
 
 When set, users cannot change it.</string>
@@ -2049,7 +2049,7 @@ When set, users cannot change it.</string>
       <string id="ui_language_recommended_help">Language of the window. Auto follows the system.
 
 Default: auto
-Allowed: auto, en, pt-PT, de, fr
+Allowed: auto, en, pt-PT, de, fr, es
 Example: en (English (UK))
 
 It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
@@ -3735,6 +3735,7 @@ It only chooses the starting value: the user&apos;s own choice and managed polic
       <string id="ui_language_item2">pt-PT</string>
       <string id="ui_language_item3">de</string>
       <string id="ui_language_item4">fr</string>
+      <string id="ui_language_item5">es</string>
       <string id="ui_theme_item0">auto</string>
       <string id="ui_theme_item1">dark</string>
       <string id="ui_theme_item2">light</string>
