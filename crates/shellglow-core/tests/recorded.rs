@@ -199,14 +199,12 @@ impl russh::server::Handler for Conn {
 }
 
 async fn scripted_server() -> (u16, Scripted) {
-    let config = Arc::new(russh::server::Config {
-        methods: russh::MethodSet::from(
-            [russh::MethodKind::Password, russh::MethodKind::PublicKey].as_slice(),
-        ),
-        keys: vec![server_key()],
-        auth_rejection_time: Duration::from_millis(10),
-        ..Default::default()
-    });
+    let mut config = russh::server::Config::default();
+    config.methods =
+        russh::MethodSet::from([russh::MethodKind::Password, russh::MethodKind::PublicKey].as_slice());
+    config.keys = vec![server_key()];
+    config.auth_rejection_time = Duration::from_millis(10);
+    let config = Arc::new(config);
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
     let shared = Scripted::default();

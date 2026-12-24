@@ -31,8 +31,8 @@ ksni = { version = "0.3.9", default-features = false, features = ["tokio"] }
 # The tray on Windows and macOS (ADR 0014).
 tray-icon = { version = "0.28.0", default-features = false }
 tokio = { version = "=1.54.2", features = ["rt-multi-thread", "net", "io-util", "time", "sync", "macros", "process", "fs"] }
-# 0.66 gates algorithms individually. session::ssh::preferred still limits legacy choices.
-russh = { version = "=0.66.1", default-features = false, features = [
+# russh gates algorithms individually. session::ssh::preferred still limits legacy choices.
+russh = { version = "=0.67.1", default-features = false, features = [
     "ring", "flate2", "key-rsa", "key-encryption", "key-ecdsa",
     "kex-dh", "kex-ecdh", "kex-mlkem", "cipher-aes-cbc", "cipher-aes-ctr",
     "cipher-aes-gcm", "hash-sha1",

@@ -44,15 +44,13 @@ impl Host {
         getrandom::fill(seed.as_mut()).map_err(|e| Error::Io(std::io::Error::other(e.to_string())))?;
         let key = PrivateKey::from(Ed25519Keypair::from_seed(&seed));
         let fingerprint = key.public_key().fingerprint(HashAlg::Sha256).to_string();
-        let config = Config {
-            methods: MethodSet::from([MethodKind::Password].as_slice()),
-            auth_rejection_time: LOGIN_DELAY,
-            auth_rejection_time_initial: Some(Duration::ZERO),
-            max_auth_attempts: 6,
-            keys: vec![key],
-            nodelay: true,
-            ..Config::default()
-        };
+        let mut config = Config::default();
+        config.methods = MethodSet::from([MethodKind::Password].as_slice());
+        config.auth_rejection_time = LOGIN_DELAY;
+        config.auth_rejection_time_initial = Some(Duration::ZERO);
+        config.max_auth_attempts = 6;
+        config.keys = vec![key];
+        config.nodelay = true;
         Ok(Self { config: Arc::new(config), fingerprint })
     }
 

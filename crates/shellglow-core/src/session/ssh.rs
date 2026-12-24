@@ -184,6 +184,8 @@ const DIRECT_TIME: Duration = Duration::from_secs(30);
 const LATE_TIME: Duration = Duration::from_secs(5 * 60);
 /// How long a goodbye may take to be queued: a server that has stopped reading mustn't hold whoever says it.
 const CLOSE_TIME: Duration = Duration::from_secs(5);
+/// The most output handed on at once. `russh` joins what waits in a channel, up to the whole window.
+const PIECE: usize = 32 * 1024;
 
 /// Places for channels the server opens; each is given back when its channel ends.
 struct Slots(Arc<tokio::sync::Semaphore>);
@@ -569,6 +571,14 @@ pub fn preferred(legacy: bool, post_quantum: bool, compression: bool, known: &[S
     let base = russh::Preferred::DEFAULT;
     let mut kex_list: Vec<_> =
         base.kex.iter().copied().filter(|k| post_quantum || *k != kex::MLKEM768X25519_SHA256).collect();
+    // russh leaves these out of its own list since 0.67, for what they cost a server. Some servers accept
+    // nothing else that isn't SHA-1.
+    for k in [kex::DH_G18_SHA512, kex::DH_G17_SHA512, kex::DH_G16_SHA512, kex::DH_G15_SHA512] {
+        if !kex_list.contains(&k) {
+            let at = kex_list.iter().position(|x| *x == kex::DH_G14_SHA256).unwrap_or(kex_list.len());
+            kex_list.insert(at, k);
+        }
+    }
     let mut ciphers: Vec<_> = base.cipher.to_vec();
     let mut macs: Vec<_> = base.mac.to_vec();
     let mut keys: Vec<Algorithm> =
@@ -810,15 +820,13 @@ async fn reach(
     let secs = u64::from(t.keepalive_secs);
     let preferred = offered(t, &env.known.algorithms(host, port));
     check_offer(&preferred)?;
-    let config = client::Config {
-        preferred,
-        keepalive_interval: (secs > 0).then(|| Duration::from_secs(secs)),
-        keepalive_max: 3,
-        inactivity_timeout: None,
-        window_size: 4 << 20,
-        nodelay: true,
-        ..Default::default()
-    };
+    let mut config = client::Config::default();
+    config.preferred = preferred;
+    config.keepalive_interval = (secs > 0).then(|| Duration::from_secs(secs));
+    config.keepalive_max = 3;
+    config.inactivity_timeout = None;
+    config.window_size = 4 << 20;
+    config.nodelay = true;
     let shared = Arc::new(Shared::default());
     shared.agent_ok.store(t.agent_forwarding, std::sync::atomic::Ordering::Relaxed);
     let (alive, ended) = tokio::sync::watch::channel(());
@@ -1213,8 +1221,10 @@ impl Ssh {
                         prompter.x11_server_refused();
                     }
                     ChannelMsg::Data { data } | ChannelMsg::ExtendedData { data, .. } => {
-                        if end.tx.send(FromRemote::Data(data.to_vec())).await.is_err() {
-                            return;
+                        for piece in data.chunks(PIECE) {
+                            if end.tx.send(FromRemote::Data(piece.to_vec())).await.is_err() {
+                                return;
+                            }
                         }
                     }
                     ChannelMsg::ExitStatus { exit_status } => code = Some(exit_status as i32),
@@ -1329,11 +1339,11 @@ impl Ssh {
             while let Some(m) = r.wait().await {
                 match m {
                     ChannelMsg::Data { data } => {
-                        watch(false, &data);
+                        data.chunks(PIECE).for_each(|piece| watch(false, piece));
                         keep(&mut out.stdout, &data, limit, &mut out.truncated);
                     }
                     ChannelMsg::ExtendedData { data, .. } => {
-                        watch(true, &data);
+                        data.chunks(PIECE).for_each(|piece| watch(true, piece));
                         keep(&mut out.stderr, &data, limit, &mut out.truncated);
                     }
                     ChannelMsg::ExitStatus { exit_status } => out.code = Some(exit_status),
@@ -1946,10 +1956,9 @@ mod tests {
     }
     async fn delayed_server_through(dialer: Arc<dyn Dialer>) -> (Ssh, Arc<Delayed>) {
         use russh::keys::ssh_key::private::Ed25519Keypair;
-        let config = Arc::new(russh::server::Config {
-            keys: vec![russh::keys::PrivateKey::from(Ed25519Keypair::from_seed(&[9; 32]))],
-            ..Default::default()
-        });
+        let mut config = russh::server::Config::default();
+        config.keys = vec![russh::keys::PrivateKey::from(Ed25519Keypair::from_seed(&[9; 32]))];
+        let config = Arc::new(config);
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let port = listener.local_addr().unwrap().port();
         let delayed = Arc::new(Delayed::default());
@@ -2339,7 +2348,6 @@ mod tests {
     #[test]
     fn the_organisation_can_only_remove_algorithms() {
         let all = Target { legacy: true, ..Target::default() };
-        let full = offered(&all, &[]);
         let limited = Target {
             allowed: Allowed {
                 kex: Some(vec!["curve25519-sha256".into(), "made-up".into()]),
@@ -2360,21 +2368,24 @@ mod tests {
         assert_eq!(p.key.iter().map(ToString::to_string).collect::<Vec<_>>(), ["ssh-ed25519"]);
         assert_eq!(p.mac.iter().map(|m| m.as_ref()).collect::<Vec<_>>(), ["hmac-sha2-256"]);
         assert!(check_offer(&p).is_ok());
-        // Everything Shellglow offers today is in the settings' defaults.
+        // Everything Shellglow offers today is in the settings' defaults, and nothing else: a new russh that offers
+        // less must not go unnoticed. For the key exchange also in this order.
+        let full = offered(&Target { post_quantum: true, ..all }, &[]);
         let schema = shellglow_policy::Schema::embedded();
         let default = |key: &str| schema.setting(key).unwrap().default.as_list().unwrap().to_vec();
-        for k in full.kex.iter().filter(|k| !marker(k.as_ref())) {
-            assert!(default("ssh.kex").contains(&k.as_ref().to_string()), "{}", k.as_ref());
-        }
-        for c in full.cipher.iter() {
-            assert!(default("ssh.ciphers").contains(&c.as_ref().to_string()), "{}", c.as_ref());
-        }
-        for k in full.key.iter() {
-            assert!(default("ssh.host_key_algorithms").contains(&k.to_string()), "{k}");
-        }
-        for m in full.mac.iter() {
-            assert!(default("ssh.macs").contains(&m.as_ref().to_string()), "{}", m.as_ref());
-        }
+        let sorted = |mut list: Vec<String>| {
+            list.sort();
+            list
+        };
+        let kex: Vec<String> =
+            full.kex.iter().map(|k| k.as_ref().to_string()).filter(|k| !marker(k)).collect();
+        assert_eq!(kex, default("ssh.kex"));
+        let ciphers = full.cipher.iter().map(|c| c.as_ref().to_string()).collect();
+        assert_eq!(sorted(ciphers), sorted(default("ssh.ciphers")));
+        let keys = full.key.iter().map(ToString::to_string).collect();
+        assert_eq!(sorted(keys), sorted(default("ssh.host_key_algorithms")));
+        let macs = full.mac.iter().map(|m| m.as_ref().to_string()).collect();
+        assert_eq!(sorted(macs), sorted(default("ssh.macs")));
         // A limit that leaves none is refused before connecting, naming the setting.
         let none = Target {
             allowed: Allowed { macs: Some(vec!["hmac-md5".into()]), ..Allowed::default() },
@@ -2414,15 +2425,12 @@ mod tests {
 
     async fn one_cipher_server() -> u16 {
         use russh::keys::ssh_key::private::Ed25519Keypair;
-        let config = Arc::new(russh::server::Config {
-            methods: russh::MethodSet::from([russh::MethodKind::Password].as_slice()),
-            keys: vec![russh::keys::PrivateKey::from(Ed25519Keypair::from_seed(&[9; 32]))],
-            preferred: russh::Preferred {
-                cipher: Cow::Borrowed(&[cipher::AES_128_CTR]),
-                ..russh::Preferred::DEFAULT
-            },
-            ..Default::default()
-        });
+        let mut config = russh::server::Config::default();
+        config.methods = russh::MethodSet::from([russh::MethodKind::Password].as_slice());
+        config.keys = vec![russh::keys::PrivateKey::from(Ed25519Keypair::from_seed(&[9; 32]))];
+        config.preferred =
+            russh::Preferred { cipher: Cow::Borrowed(&[cipher::AES_128_CTR]), ..russh::Preferred::DEFAULT };
+        let config = Arc::new(config);
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let port = listener.local_addr().unwrap().port();
         tokio::spawn(async move {
@@ -2546,6 +2554,165 @@ mod tests {
         // Silence is given up on by the caller's clock; a closed channel at once.
         drop(b);
         assert_eq!(x11_hello(&mut a, &fake).await, None);
+    }
+
+    /// An SSH server that opens a channel of each kind towards us as soon as we are signed in, and tells how many
+    /// were refused.
+    struct OpensChannels(tokio::sync::mpsc::UnboundedSender<(&'static str, bool)>);
+    impl russh::server::Handler for OpensChannels {
+        type Error = russh::Error;
+        async fn auth_password(
+            &mut self,
+            _: &str,
+            _: &str,
+        ) -> std::result::Result<russh::server::Auth, Self::Error> {
+            Ok(russh::server::Auth::Accept)
+        }
+        async fn auth_succeeded(
+            &mut self,
+            session: &mut russh::server::Session,
+        ) -> std::result::Result<(), Self::Error> {
+            let (h, tell) = (session.handle(), self.0.clone());
+            tokio::spawn(async move {
+                let here = "127.0.0.1";
+                let _ = tell.send(("session", h.channel_open_session().await.is_err()));
+                let _ = tell.send(("direct", h.channel_open_direct_tcpip(here, 1, here, 1).await.is_err()));
+                let _ = tell.send(("direct socket", h.channel_open_direct_streamlocal("/s").await.is_err()));
+                let _ =
+                    tell.send(("forwarded", h.channel_open_forwarded_tcpip(here, 1, here, 1).await.is_err()));
+                let _ = tell
+                    .send(("forwarded socket", h.channel_open_forwarded_streamlocal("/s").await.is_err()));
+                let _ = tell.send(("agent", h.channel_open_agent().await.is_err()));
+                let _ = tell.send(("x11", h.channel_open_x11(here, 1).await.is_err()));
+            });
+            Ok(())
+        }
+    }
+
+    /// Signed in to a server on this computer that does what `handler` says.
+    async fn signed_in_to<H: russh::server::Handler + Send + 'static>(handler: H) -> Ssh
+    where
+        H::Error: std::fmt::Debug,
+    {
+        use russh::keys::ssh_key::private::Ed25519Keypair;
+        let mut config = russh::server::Config::default();
+        config.keys = vec![russh::keys::PrivateKey::from(Ed25519Keypair::from_seed(&[9; 32]))];
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            let (socket, _) = listener.accept().await.unwrap();
+            let session = russh::server::run_stream(Arc::new(config), socket, handler).await.unwrap();
+            let _ = session.await;
+        });
+        let target = Target {
+            host: "127.0.0.1".into(),
+            port,
+            user: "user".into(),
+            password: Some(Secret::new("password")),
+            host_keys: HostKeyPolicy::AcceptNew,
+            ..Target::default()
+        };
+        let env = Env {
+            dialer: Arc::new(net::Tcp::default()),
+            known: Arc::new(super::super::MemoryKnownHosts::default()),
+            prompter: Arc::new(Refused::default()),
+            x11: Arc::new(x11::ThisComputer),
+        };
+        connect(&target, &env).await.unwrap()
+    }
+
+    #[tokio::test]
+    async fn a_server_can_not_open_channels_nobody_asked_for() {
+        let (tell, mut told) = tokio::sync::mpsc::unbounded_channel();
+        let ssh = signed_in_to(OpensChannels(tell)).await;
+        for _ in 0..7 {
+            let (kind, refused) =
+                tokio::time::timeout(Duration::from_secs(10), told.recv()).await.unwrap().unwrap();
+            assert!(refused, "a {kind} channel was accepted");
+        }
+        ssh.close().await;
+    }
+
+    /// An SSH server whose shell and commands print [`FLOOD`] bytes as fast as they are taken.
+    struct Floods;
+    const FLOOD: usize = 6 << 20;
+    impl Floods {
+        fn print(channel: russh::ChannelId, session: &russh::server::Session) {
+            let handle = session.handle();
+            tokio::spawn(async move {
+                let _ = handle.data(channel, vec![b'x'; FLOOD]).await;
+                let _ = handle.close(channel).await;
+            });
+        }
+    }
+    impl russh::server::Handler for Floods {
+        type Error = russh::Error;
+        async fn auth_password(
+            &mut self,
+            _: &str,
+            _: &str,
+        ) -> std::result::Result<russh::server::Auth, Self::Error> {
+            Ok(russh::server::Auth::Accept)
+        }
+        async fn channel_open_session(
+            &mut self,
+            _: Channel<russh::server::Msg>,
+            reply: russh::server::ChannelOpenHandle,
+            _: &mut russh::server::Session,
+        ) -> std::result::Result<(), Self::Error> {
+            reply.accept().await;
+            Ok(())
+        }
+        async fn shell_request(
+            &mut self,
+            channel: russh::ChannelId,
+            session: &mut russh::server::Session,
+        ) -> std::result::Result<(), Self::Error> {
+            Self::print(channel, session);
+            Ok(())
+        }
+        async fn exec_request(
+            &mut self,
+            channel: russh::ChannelId,
+            _: &[u8],
+            session: &mut russh::server::Session,
+        ) -> std::result::Result<(), Self::Error> {
+            session.channel_success(channel)?;
+            Self::print(channel, session);
+            Ok(())
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn output_that_waited_comes_in_small_pieces() {
+        let ssh = signed_in_to(Floods).await;
+        let time = Duration::from_secs(30);
+        // Read late, so that output waits: the queue of a terminal is only a brake while each piece is small.
+        let shell = ShellRequest { term: "xterm".into(), env: Vec::new(), command: None };
+        let mut link = ssh.shell(&shell, || (80, 24)).await.unwrap();
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        let (mut all, mut biggest) = (0, 0);
+        while let Some(FromRemote::Data(b)) = tokio::time::timeout(time, link.rx.recv()).await.unwrap() {
+            all += b.len();
+            biggest = biggest.max(b.len());
+        }
+        assert_eq!(all, FLOOD);
+        assert!(biggest <= PIECE, "the terminal was given {biggest} bytes at once");
+
+        let seen = Mutex::new((0, 0));
+        ssh.exec_watched("flood", None, 1024, time, &|_, piece| {
+            let mut seen = seen.lock().unwrap();
+            if seen.0 == 0 {
+                std::thread::sleep(Duration::from_millis(500));
+            }
+            *seen = (seen.0 + piece.len(), seen.1.max(piece.len()));
+        })
+        .await
+        .unwrap();
+        let (all, biggest) = *seen.lock().unwrap();
+        assert_eq!(all, FLOOD);
+        assert!(biggest <= PIECE, "who watches a command was given {biggest} bytes at once");
+        ssh.close().await;
     }
 
     /// An SSH server that notes each X11 request and, asked for a shell, opens one X11 channel back showing
@@ -2717,10 +2884,9 @@ mod tests {
                 });
             }
         });
-        let config = Arc::new(russh::server::Config {
-            keys: vec![russh::keys::PrivateKey::from(Ed25519Keypair::from_seed(&[9; 32]))],
-            ..Default::default()
-        });
+        let mut config = russh::server::Config::default();
+        config.keys = vec![russh::keys::PrivateKey::from(Ed25519Keypair::from_seed(&[9; 32]))];
+        let config = Arc::new(config);
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let port = listener.local_addr().unwrap().port();
         let (asked, mut requests) = tokio::sync::mpsc::unbounded_channel();

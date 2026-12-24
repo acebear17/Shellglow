@@ -411,11 +411,10 @@ mod tests {
     /// A connection to a server of our own, and the forwards it was told to end.
     async fn far() -> (Ssh, mpsc::UnboundedReceiver<u32>) {
         use russh::keys::ssh_key::private::Ed25519Keypair;
-        let config = Arc::new(russh::server::Config {
-            methods: russh::MethodSet::from([russh::MethodKind::Password].as_slice()),
-            keys: vec![russh::keys::PrivateKey::from(Ed25519Keypair::from_seed(&[7; 32]))],
-            ..Default::default()
-        });
+        let mut config = russh::server::Config::default();
+        config.methods = russh::MethodSet::from([russh::MethodKind::Password].as_slice());
+        config.keys = vec![russh::keys::PrivateKey::from(Ed25519Keypair::from_seed(&[7; 32]))];
+        let config = Arc::new(config);
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let port = listener.local_addr().unwrap().port();
         let (tell, told) = mpsc::unbounded_channel();

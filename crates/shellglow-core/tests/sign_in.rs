@@ -47,12 +47,11 @@ impl Prompter for Nobody {
 }
 
 async fn refused(methods: &[MethodKind], key_is_half: bool, keys: Vec<KeyMaterial>) -> String {
-    let config = Arc::new(russh::server::Config {
-        methods: MethodSet::from(methods),
-        keys: vec![russh::keys::PrivateKey::from(Ed25519Keypair::from_seed(&[7; 32]))],
-        auth_rejection_time: Duration::from_millis(1),
-        ..Default::default()
-    });
+    let mut config = russh::server::Config::default();
+    config.methods = MethodSet::from(methods);
+    config.keys = vec![russh::keys::PrivateKey::from(Ed25519Keypair::from_seed(&[7; 32]))];
+    config.auth_rejection_time = Duration::from_millis(1);
+    let config = Arc::new(config);
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
     tokio::spawn(async move {

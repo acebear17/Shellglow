@@ -378,10 +378,9 @@ impl russh::server::Handler for SlowChannel {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_size_that_changes_while_the_channel_opens_is_the_one_asked_for() {
     use russh::keys::ssh_key::private::Ed25519Keypair;
-    let config = Arc::new(russh::server::Config {
-        keys: vec![russh::keys::PrivateKey::from(Ed25519Keypair::from_seed(&[7; 32]))],
-        ..Default::default()
-    });
+    let mut config = russh::server::Config::default();
+    config.keys = vec![russh::keys::PrivateKey::from(Ed25519Keypair::from_seed(&[7; 32]))];
+    let config = Arc::new(config);
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
     let (gate, told) = (Gate::new(), Arc::<Mutex<Vec<(u32, u32)>>>::default());
