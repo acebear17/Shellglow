@@ -194,13 +194,21 @@ Dans le volet des fichiers, vous pouvez :
 
 À côté d'un shell local, il n'y a rien à télécharger, et le nom d'un fichier déposé est écrit dans le terminal.
 
+Pour amener le terminal dans un dossier, faites un clic droit sur le dossier dans le volet des fichiers et choisissez **Aller ici dans le terminal**. Shellglow tape la commande qui change de dossier dans ce terminal, et seulement celui-là, même pendant que vous tapez dans plusieurs volets à la fois ; le shell garde tout le reste, comme son historique et ses variables. Le clavier revient ensuite au terminal. C'est proposé pour un seul dossier à la fois, tant que le terminal est connecté et n'est pas en lecture seule.
+
+Shellglow n'exécute la commande que dans le shell avec lequel le terminal a été ouvert, et seulement pendant que ce shell attend à une invite vide : jamais par-dessus ce qui est déjà tapé, dans un programme ou une demande de mot de passe, ni pendant qu'un programme d'IA utilise le terminal. Il peut le voir pour les shells de cet ordinateur (sauf dans le Flatpak) et des serveurs Linux, quand le shell affiche son invite habituelle, une invite qui se termine par $, #, %, > ou ❯ suivi d'une espace, ou une invite dont il marque le début et la fin (OSC 133, souvent appelé intégration du shell ; Fish le fait à partir de la version 4.3). Dans PowerShell, l'Invite de commandes, Ksh, Nushell et Fish avant la version 4, une invite personnalisée doit être marquée ; dans les autres, une invite où un tel signe suivi d'une espace se trouve déjà plus tôt, comme dans un dossier nommé C# Projets. Une invite qui n'est que > compte comme une demande de la suite d'une commande, sauf dans tcsh, où c'est l'invite habituelle. Dans un shell sans éditeur de ligne, comme dash, seule l'invite habituelle compte. Certaines questions ressemblent exactement à une invite, comme celles de **read -e** dans Bash : répondez-y d'abord, sinon la commande sert de réponse. L'invite des lignes suivantes d'une commande peut aussi y ressembler, si vous ou un thème de votre shell l'avez modifiée (**PS2**) : terminez d'abord cette commande ou appuyez sur Ctrl+C, sinon celle de Shellglow en fera partie.
+
+Quand la commande n'est pas exécutée, un message dit pourquoi. Si rien n'y est tapé et que la ligne ressemble quand même à une invite vide, par exemple après **sudo -i** ou tant que tourne un programme que vos fichiers de démarrage ont mis en arrière-plan, il propose **Taper la commande**, qui l'y écrit sans l'exécuter, pour que vous la regardiez et appuyiez vous-même sur Entrée. Dans la plupart des autres cas, il propose **Copier la commande**. Ce que vous tapez compte comme tapé jusqu'à ce que vous appuyiez sur Entrée ou Ctrl+C, même une touche qu'un programme a reçue, comme q.
+
+Une lettre comme é et certains signes peuvent apparaître sous forme de nombres dans la commande, pour que le shell les lise bien. Après **Taper la commande** ou **Copier la commande**, Fish avant la version 3.4 peut ne pas les lire. Un chemin qui ne peut pas être tapé sans risque est refusé. Les shells des serveurs Windows et les dossiers réseau sans lettre de lecteur ne sont pas pris en charge.
+
 Les transferts apparaissent en bas du volet. Quand il n'y a aucun fichier à afficher, le volet dit pourquoi : **Aucun fichier à afficher** quand l'onglet n'est ni une connexion SSH ni un shell de cet ordinateur (WSL a ses propres fichiers), avec **Choisir un hôte** et **Fichiers de cet ordinateur** ; **Connexion…** pendant que le terminal se connecte ; et **Non connecté** une fois sa connexion terminée, avec **Se reconnecter** pour un hôte enregistré. Les fichiers apparaissent d'eux-mêmes dès que le terminal est connecté, y compris après une reconnexion, et le volet n'affiche jamais les fichiers d'une connexion terminée.
 
-@index: volet des fichiers; fichiers à côté du terminal; Suivre le dossier du terminal; télécharger; envoyer; glisser-déposer
+@index: volet des fichiers; fichiers à côté du terminal; Suivre le dossier du terminal; Aller ici dans le terminal; cd; télécharger; envoyer; glisser-déposer
 
 ## Reconnexion {#terminal-reconnect}
 
-Quand une connexion ne fonctionne pas simplement, une note en bas du volet indique ce qui se passe, comme **Connexion…** ou la raison de la fin de la session.
+Quand une connexion ne fonctionne pas simplement, une note en bas du volet indique ce qui se passe, comme **Connexion…** ou la raison de la fin de la session. Après la reconnexion, la nouvelle session commence sur sa propre ligne, sous ce que le terminal affiche. Avec un port série, le texte reprend là où il s'était arrêté.
 
 #### Quand la liaison est coupée
 

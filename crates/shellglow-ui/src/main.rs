@@ -404,8 +404,16 @@ fn run(cli: &Cli, started: Instant, only: Option<&Only>) -> Result<(), Fail> {
         core.transfers.close();
         return Ok(());
     }
-    // A vault that is there is checked first; what was asked for waits until the person is in.
-    ui.start_vault(cli.action.clone());
+    // A vault that is there is checked first.
+    ui.start_vault(Action::Open);
+    // What was asked for waits for the window, since a terminal is opened as big as its pane there; then, like what
+    // another start asks for, until the person is in.
+    let (ui2, action) = (ui.clone(), cli.action.clone());
+    let _ = slint::spawn_local(async move {
+        use slint::winit_030::WinitWindowAccessor;
+        let _ = ui2.app.window().winit_window().await;
+        ui2.handed(instance::Handed { action, hidden: true, updated: false });
+    });
     // Other starts leave what they were asked for here from now on (ADR 0057).
     let listening = only.and_then(|only| {
         let tell = Arc::new(|handed| {
@@ -869,14 +877,14 @@ pub fn start_action(ui: &Rc<Ui>, a: &Action) {
         }
         Action::Exec(c) | Action::NewTab(c) => run_local(ui, c),
         Action::RunScript(p) => {
-            let opened =
-                shellglow_core::session::local::script(p).and_then(|s| ui.core.open_program(s, (100, 30)));
+            let opened = shellglow_core::session::local::script(p)
+                .and_then(|s| ui.core.open_program(s, ui.new_size()));
             match opened {
                 Ok(l) => ui.show_session(&l),
                 Err(e) => ui.toast_error(&e),
             }
         }
-        Action::OpenFolder(p) => match ui.core.open_shell("", Some(&p.to_string_lossy()), (100, 30)) {
+        Action::OpenFolder(p) => match ui.core.open_shell("", Some(&p.to_string_lossy()), ui.new_size()) {
             Ok(l) => ui.show_session(&l),
             Err(e) => ui.toast_error(&e),
         },
@@ -940,7 +948,7 @@ fn run_local(ui: &Rc<Ui>, command: &str) {
         None => return,
     };
     p.label = command.chars().take(40).collect();
-    match ui.core.open_program(p, (100, 30)) {
+    match ui.core.open_program(p, ui.new_size()) {
         Ok(l) => {
             ui.show_session(&l);
             let line = format!("{command}\r");
@@ -1043,7 +1051,7 @@ fn wire(a: Api<'_>, win: u32) {
         on_system_look => |ui| ui.dress();
         on_window_do => |ui, what| ui.window_do(&what);
         on_move_window => |ui| ui.move_window();
-        on_pane_resized => |ui, id, w, h| ui.pane_resized(&id, w, h);
+        on_pane_resized => |ui, id, laid, w, h| ui.pane_measured(&id, laid, w, h);
         on_toast_close => |ui, id| ui.close_toast(id);
         on_ai_kill => |ui| ui.ai_kill();
         // A terminal an AI program holds: pausing the program, taking the terminal over and stopping the program

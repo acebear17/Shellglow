@@ -74,9 +74,9 @@ export component DeskPane inherits PaneFrame {
         height: parent.height - bar.height;
         background: #000000;
         clip: true;
-        changed width => { Api.pane-resized(root.data.id, self.width, self.height); }
-        changed height => { Api.pane-resized(root.data.id, self.width, self.height); }
-        init => { Api.pane-resized(root.data.id, self.width, self.height); }
+        changed width => { Api.pane-resized(root.data.id, root.data.laid, self.width, self.height); }
+        changed height => { Api.pane-resized(root.data.id, root.data.laid, self.width, self.height); }
+        init => { Api.pane-resized(root.data.id, root.data.laid, self.width, self.height); }
         // The picture's own size, one of its dots to one of the screen's.
         property <length> pw: max(1phx, root.d.picture.width * 1phx);
         property <length> ph: max(1phx, root.d.picture.height * 1phx);
@@ -177,7 +177,7 @@ export component DeskPane inherits PaneFrame {
     }
     // The pane in front takes the keyboard when it comes forward, or when what covered it is gone. Never while
     // something else is open, and never after the person took the keyboard back.
-    property <bool> wanted: root.data.active && Api.page == "terminal" && !Api.locked && !Api.palette-open && !Api.prompt-open && !Api.paste-open && !Api.picker-open && Api.import-step == 0 && !Api.update-open && !Api.passbolt-open && !Api.bitwarden-open && !Api.reservations-open && !Api.ai-add-open && !Api.asking && !Api.menu-open && !Api.sheet-open;
+    property <bool> wanted: root.data.active && Api.page == "terminal" && !Api.locked && !Api.covered-anywhere;
     property <bool> due: true;
     changed wanted => { self.due = true; }
     Timer { interval: 60ms; running: root.due && root.wanted && !root.let-go; triggered => { root.due = false; keys.focus(); } }

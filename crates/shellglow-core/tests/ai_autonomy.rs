@@ -10,8 +10,9 @@ use shellglow_core::access::{
     ApprovalRequest, AuditEntry, Autonomy, Clock, Decision, Event as Audited, Grant, Handling, HostScope,
     Limits, ManualClock, Mode, PermissionSet, Place, Program, Request, Scope, Source, SystemClock, Tool, Why,
 };
+use shellglow_core::assist::provider::{CLAUDE_CODE, Fake, Providers};
 use shellglow_core::engine::{Core, Event, Parts};
-use shellglow_core::live::{HeldAs, Live, Notice, State};
+use shellglow_core::live::{Held, HeldAs, Live, Notice, State};
 use shellglow_core::model::{Group, Host, Options, Snippet};
 use shellglow_core::secret::Secret;
 use shellglow_core::secrets::{MemoryKeychain, NoRunner, VaultPlace};
@@ -157,15 +158,18 @@ async fn world_with(policy: Policy, before: impl FnOnce(&Store)) -> World {
     let core = core_over(&root, policy, &events);
     core.create_vault(&Secret::new(VAULT)).unwrap();
     let password = core.keep_secret("ana", Secret::new(PASSWORD)).await.unwrap();
+    // Its system is known and it isn't monitored: the app itself runs nothing there that would be counted.
     let host = core
         .save_host(Host {
             label: "test".into(),
             address: "127.0.0.1".into(),
+            os: "debian".into(),
             options: Options {
                 port: Some(server.addr().port()),
                 username: Some("ana".into()),
                 password: Some(password),
                 agent_auth: Some(false),
+                monitoring: Some(false),
                 ..Options::default()
             },
             ..Host::default()
@@ -428,6 +432,32 @@ async fn what_the_organisation_limits_counts_for_a_profile_that_used_ai_access_b
     let claude = w.program("claude", "Claude");
     w.run(&claude, "uptime").await.unwrap();
     assert_eq!(w.core.gate().unwrap().reading(Some("claude")).used, 1);
+}
+
+/// Nobody types in a view of a program's commands, so none of its rows is kept free for a remark (ADR 0032 §5). A
+/// terminal keeps its size when a program is handed it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_view_of_commands_has_all_its_rows_while_remarks_are_on() {
+    let w = world().await;
+    w.share_all(Mode::Allow);
+    w.word(AUTONOMY, "full");
+    w.word(HANDLING, "dedicated");
+    let claude = w.program("claude", "Claude");
+    w.core.set_assist_providers(Providers::default().with(Fake::new(CLAUDE_CODE)));
+    w.word("ai_assist.provider", CLAUDE_CODE);
+    w.core.set_assist_host(&w.host, true).unwrap();
+    w.core.assist_turn_on(true).unwrap();
+    let mine = w.terminal().await;
+    w.run(&claude, "uptime").await.unwrap();
+    let view = w.views().remove(0);
+    let rows = || [&mine, &view].map(|s| s.with(|t| t.size().rows));
+    assert_eq!(rows(), [23, 30]);
+    let to = Held { program: Some("claude".into()), name: "Claude".into(), kind: HeldAs::Shared };
+    mine.hand_to(to, true).unwrap();
+    for (remarks, now) in [(true, [23, 30]), (false, [24, 30]), (true, [23, 30])] {
+        w.set("ai_assist.remarks", Value::Bool(remarks));
+        assert_eq!(rows(), now, "remarks: {remarks}");
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]

@@ -61,8 +61,6 @@ pub struct RemarkAt {
 pub struct View {
     pub ghost: Option<GhostAt>,
     pub remark: Option<RemarkAt>,
-    /// The remark is under the last row: the view moves up one row while it shows (the terminal's size stays).
-    pub lift: bool,
 }
 
 impl View {
@@ -76,6 +74,49 @@ impl View {
             parts.push(r.remark.shown());
         }
         parts.join(". ")
+    }
+}
+
+/// What a tab would show of Assist, before it is placed on the screen. Placed with [`Overlay::place`] on the
+/// terminal the rows are drawn from, in the same hold of it, so the cursor's row and what is drawn over the rows
+/// never come from two moments of the terminal.
+#[derive(Clone, Debug, Default)]
+pub struct Overlay {
+    ghost: Option<Ghost>,
+    remark: Option<Shown>,
+}
+
+impl Overlay {
+    pub(crate) fn new(ghost: Option<Ghost>, remark: Option<Shown>) -> Self {
+        Self { ghost, remark }
+    }
+    /// Where it shows on the terminal as it is now: nothing that no longer belongs to the line typed at.
+    pub fn place(&self, t: &crate::terminal::Terminal) -> View {
+        let mut v = View::default();
+        if self.ghost.is_none() && self.remark.is_none() {
+            return v;
+        }
+        // Nothing covers what the shell shows after the cursor or under its line (§4).
+        let Some(area) = t.input_area().filter(|a| a.after_blank && a.below_blank) else { return v };
+        if let Some(g) = &self.ghost
+            && t.offset() == 0
+            && area.before == g.before
+            && area.col == g.col
+            && area.row == g.row
+            // A narrower terminal since: it would run past the edge.
+            && fits_row(&g.text, g.col, t.size().cols)
+        {
+            v.ghost = Some(GhostAt { text: g.text.clone(), col: g.col, row: g.row });
+        }
+        if let Some(s) = &self.remark
+            && area.before == s.before
+            && let Some(at) = t.cursor_view_row()
+            // Under the screen's last row there is only the one kept free.
+            && at + 1 < t.room()
+        {
+            v.remark = Some(RemarkAt { remark: s.remark.clone(), row: at + 1 });
+        }
+        v
     }
 }
 

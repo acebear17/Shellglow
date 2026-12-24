@@ -67,6 +67,7 @@ What is left open:
 | A server reaching local files or devices through a remote desktop | The built-in client shares no drive, printer, smart card, microphone or sound (ADR 0040 §14) |
 | An X11 program snooping on the local display | Untrusted forwarding can be chosen per host or required by policy. Its cookie is made fresh and short-lived, and Shellglow never falls back to the trusted one (ADR 0041) |
 | A server getting a file run on this computer | A file opened from the Files page opens in a Shellglow tab and is never run (`editor.open_files`, on by default). **Open in another program**, or that setting turned off, uses the system program: scripts open in a plain editor, and programs aren't opened at all (ADR 0012) |
+| A folder's name that a shell would run as a command | **Change Directory Here** writes the name so that the shell reads it as text only, or refuses it. It runs the command only in a shell that is seen to wait at an empty prompt. Where a line only looks like one, the person can have the command typed without its Enter, and send it themselves (ADR 0065) |
 | Weak or future-broken key exchange | Hybrid ML-KEM key exchange is offered for SSH (`ssh.post_quantum`) |
 | A server using the local SSH agent | Agent forwarding is off by default (`ssh.agent_forwarding`) |
 | A port forward reachable from other computers | Forwards listen only on loopback (on the server, for a remote forward) unless `forwarding.allow_non_loopback_bind` is turned on |
@@ -80,6 +81,7 @@ What is left open:
 - **Copies edited in another program** sit unencrypted in the `editing` folder of Shellglow's data folder until the edit is closed, and survive a crash.
 - **IronRDP holds the password in a plain `String`** for the length of the sign-in; Shellglow zeroises its own copy (ADR 0040 §9).
 - **A tunnelled VNC session is unencrypted from the jump host on**, and the pane says so.
+- **A folder's name can come into a command that was begun.** Where a shell's prompt for further lines looks just like its first one, **Change Directory Here** can't tell them apart, and its line becomes part of that command. If that runs what it gets, as `ssh web "` does, part of the name can run in some shells (ADR 0065).
 - **Session logs**, when turned on, write terminal output to disk unencrypted. Text typed with echo off isn't in them. Policy `terminal.log_output` can force them off.
 
 ### AI access

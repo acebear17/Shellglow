@@ -181,8 +181,8 @@ impl Ui {
         }
     }
 
-    /// At the start: a vault that is there is checked (ADR 0020 D5) before anything is asked; what the command
-    /// line asked for waits until the person is in.
+    /// At the start: a vault that is there is checked (ADR 0020 D5) before anything is asked; what is to be done
+    /// waits until the person is in.
     pub fn start_vault(self: &Rc<Self>, action: Action) {
         if self.core.vault_status() == VaultStatus::Missing {
             crate::start_action(self, &action);

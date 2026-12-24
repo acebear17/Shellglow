@@ -7,6 +7,8 @@ use crate::{EditConflictData, EditRow, FileRow, JobRow, SideData};
 use shellglow_core::fs::{EntryKind, FileSystem, join, parent};
 use shellglow_core::model::{Host, Id, Protocol};
 use shellglow_core::monitor::human;
+use shellglow_core::session::cd;
+use shellglow_core::terminal::paste::is_line_end;
 use shellglow_core::transfer::document::ConflictDetection;
 use shellglow_core::transfer::policy::Operation;
 use shellglow_core::transfer::queue::{
@@ -1193,6 +1195,9 @@ impl Ui {
         if two_files {
             items.insert(1, ("compare-two", "splitv", "", false));
         }
+        if self.cd_to(which).is_some_and(|to| self.cd_fits(&to)) {
+            items.insert(1, ("cd-here", "terminal", "", false));
+        }
         if self.beside_here(which) {
             items.retain(|i| i.0 != "download");
         }
@@ -1208,6 +1213,11 @@ impl Ui {
                 let first = self.side(which, |s| s.shown.iter().position(|i| s.chosen.contains(i))).flatten();
                 if let Some(i) = first {
                     self.file_open(which, i as i32);
+                }
+            }
+            "cd-here" => {
+                if let Some(to) = self.cd_to(which) {
+                    self.cd_send(to, cd::How::Run);
                 }
             }
             "edit" => self.file_show(which, Open::Edit),
@@ -1257,6 +1267,95 @@ impl Ui {
             _ => {}
         }
     }
+
+    // ---- Change Directory Here ----
+
+    /// The one folder chosen on a side, and the terminal that side is beside. A link counts: where it leads is looked
+    /// at once it is gone to. None for a file, for more than one, and on the Files page, whose lists are no terminal's.
+    pub(crate) fn cd_to(&self, which: i32) -> Option<CdTo> {
+        self.side(which, |s| {
+            let mut chosen = s.chosen.iter();
+            let (Some(i), None) = (chosen.next(), chosen.next()) else { return None };
+            let f = s.files.get(*i).filter(|f| f.kind != EntryKind::File)?;
+            Some(CdTo { session: s.session.clone()?, fs: s.fs.clone()?, folder: join(&s.path, &f.name) })
+        })
+        .flatten()
+    }
+    /// Whether the terminal's shell can be told to go there now: it runs, and not on a Windows server, whose shells
+    /// need different lines; and the terminal doesn't only show.
+    fn cd_fits(&self, to: &CdTo) -> bool {
+        self.core.session(&to.session).is_some_and(|s| {
+            s.state() == shellglow_core::live::State::Ready
+                && !s.read_only.load(std::sync::atomic::Ordering::Relaxed)
+                && cd::Destination::new(&to.folder, s.is_here()) != Err(cd::Refused::WindowsServer)
+        })
+    }
+    /// Types the line for a folder into the terminal it is for, and no other: never into all the panes that are typed
+    /// into together.
+    pub(crate) fn cd_send(self: &Rc<Self>, to: CdTo, how: cd::How) {
+        if self.is_locked() {
+            return;
+        }
+        // The person looks at the line and sends it. By now another terminal may be in front, and get their Enter.
+        if how == cd::How::Type {
+            self.show_pane(&to.session);
+        }
+        // The keyboard goes back to the terminal now, if it is in front. Once it is done, the person may be typing
+        // somewhere else.
+        self.within(self.win_of(&to.session), || {
+            if self.active().as_ref() == Some(&to.session) {
+                let a = self.api();
+                // Earlier commands were offered for the line as it was, and keep the keyboard while they show.
+                a.set_suggestions(strings(Vec::<String>::new()));
+                a.set_back_to_pane(a.get_back_to_pane().wrapping_add(1));
+            }
+        });
+        let (core, CdTo { session, fs, folder }) = (self.core.clone(), to.clone());
+        self.attempt(
+            async move { core.change_folder(&session, fs, &folder, how).await },
+            move |ui, outcome| ui.cd_done(to, outcome),
+        );
+    }
+    /// What came of it: a message says why nothing was typed, and offers what the person can do instead.
+    pub(crate) fn cd_done(&self, to: CdTo, outcome: cd::Outcome) {
+        use cd::{Outcome, Refused, Wait};
+        let words = match &outcome {
+            // Its newest line is in view again, also when the shell shows nothing there.
+            Outcome::Done => return self.paint(&to.session),
+            Outcome::Refused(why) => match why {
+                Refused::NotFolder => "cd-not-folder",
+                Refused::Elsewhere if to.fs.is_this_computer() => "cd-network",
+                Refused::Elsewhere | Refused::WindowsServer | Refused::Characters => "cd-unwritable",
+                Refused::Held => return self.show_kept(&to.session),
+                Refused::ReadOnly => "share-no-read-only",
+                Refused::NotConnected => "share-no-connection",
+            },
+            Outcome::Waits { why, .. } => match why {
+                Wait::Typed => "cd-typed",
+                Wait::Busy => "cd-busy",
+                Wait::FullScreen => "share-no-full",
+                Wait::Secret => "share-no-secret",
+                Wait::Unsure { .. } => "cd-unsure",
+            },
+        };
+        // Somebody else's text. What can't be typed is written out: so it is seen, and breaks no line.
+        let untyped = |c: char| c.is_control() || is_line_end(c);
+        let written = |c: char| if untyped(c) { c.escape_default().to_string() } else { c.into() };
+        let folder: String = to.folder.chars().map(written).collect();
+        let words = self.say(words, &file_name(&folder), &folder);
+        match outcome {
+            // For the person to look at and send.
+            Outcome::Waits { why: Wait::Unsure { looks: true }, .. } => {
+                let n = self.toast_with(&words, 1, &self.say("cd-type", "", ""), "cd:");
+                self.state.borrow_mut().cd_offers.insert(n, to);
+            }
+            Outcome::Waits { line: Some(line), .. } => {
+                self.toast_with(&words, 1, &self.say("cd-copy", "", ""), &format!("copy:{line}"));
+            }
+            _ => self.toast(&words, 1),
+        }
+    }
+
     /// Asks for the permissions of the chosen files and folders, starting from what they have now. Only where the
     /// place has permissions, and policy lets them be changed; nothing changes until the person says OK.
     pub fn ask_mode(&self, which: i32) {
@@ -2011,6 +2110,14 @@ pub struct DropTarget {
 pub struct DropOffer {
     paths: Vec<std::path::PathBuf>,
     targets: Vec<DropTarget>,
+}
+
+/// A folder a terminal's shell can be told to go to, and the files it was chosen in.
+#[derive(Clone)]
+pub struct CdTo {
+    session: Id,
+    fs: Arc<dyn FileSystem>,
+    folder: String,
 }
 
 /// Whether a place has Unix permissions that can be changed, as far as is known: one that only trying tells is

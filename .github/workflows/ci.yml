@@ -379,8 +379,8 @@ jobs:
     needs: baseline
     if: needs.baseline.outputs.code == 'true'
     # Every recorded scenario runs against a real OpenSSH server in a debian:stable
-    # container, is recorded, and must replay through core as it ran. The server is started with
-    # `docker run` rather than as a service so the image can install openssh-server first.
+    # container, is recorded, and must replay through core as it ran; a terminal there changes folder too. The
+    # server is started with `docker run` rather than as a service so the image can install openssh-server first.
     timeout-minutes: 40
     runs-on: ubuntu-latest
     steps:
@@ -402,7 +402,7 @@ jobs:
           done
           docker logs sshd
           exit 1
-      - name: recorded scenarios against OpenSSH
+      - name: recorded scenarios and a terminal against OpenSSH
         env:
           SHELLGLOW_TEST_SSH_HOST: 127.0.0.1
           SHELLGLOW_TEST_SSH_PORT: "2222"
@@ -410,7 +410,7 @@ jobs:
           SHELLGLOW_TEST_SSH_KEY: ${{ runner.temp }}/job/id
           SHELLGLOW_TEST_SSH_REQUIRED: "1"
           SHELLGLOW_RECORD_FIXTURES: ${{ runner.temp }}/fixtures
-        run: cargo test --locked -p shellglow-core --test recorded against_a_real_openssh_server
+        run: cargo test --locked -p shellglow-core --test recorded --test engine against_a_real_openssh_server
       - name: the server's log
         if: failure()
         run: docker logs sshd

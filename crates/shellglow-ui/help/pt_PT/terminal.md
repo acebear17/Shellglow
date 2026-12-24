@@ -194,13 +194,21 @@ No painel de ficheiros pode:
 
 Ao lado de uma shell local não há nada para transferir, e o nome de um ficheiro largado é escrito no terminal.
 
+Para levar o terminal para uma pasta, clique com o botão direito na pasta, no painel de ficheiros, e escolha **Mudar para aqui no terminal**. O Shellglow escreve o comando que muda de pasta nesse terminal, e só nesse, mesmo quando o que escreve vai para vários painéis ao mesmo tempo; a shell mantém tudo o resto, como o histórico e as variáveis. O teclado volta depois para o terminal. Aparece para uma pasta de cada vez, enquanto o terminal está ligado e não é só de leitura.
+
+O Shellglow só executa o comando na shell com que o terminal foi aberto, e só enquanto essa shell espera numa linha de comandos vazia: nunca por cima do que já está escrito, dentro de um programa ou de um pedido de palavra-passe, nem enquanto um programa de IA usa o terminal. Consegue sabê-lo nas shells deste computador (exceto no Flatpak) e nas de servidores Linux, quando a shell mostra a sua linha de comandos habitual, uma que acaba em $, #, %, > ou ❯ e um espaço, ou uma cujo início e fim ela marca (OSC 133, muitas vezes chamado integração da shell; o Fish fá-lo a partir da versão 4.3). No PowerShell, na Linha de Comandos do Windows, no Ksh, no Nushell e no Fish anterior à versão 4, uma linha de comandos personalizada tem de ser marcada; nas outras, uma que já tenha antes um desses sinais e um espaço, como numa pasta chamada C# Projetos. Uma linha de comandos que é só > conta como o pedido do resto de um comando, exceto no tcsh, onde é a habitual. Numa shell sem editor de linha, como o dash, só conta a linha de comandos habitual. Algumas perguntas são iguais a uma linha de comandos, como as de **read -e** no Bash: responda-lhes primeiro, senão o comando serve de resposta. A linha de comandos para as linhas seguintes de um comando também pode ser igual, se tiver sido mudada por si ou por um tema da sua shell (**PS2**): acabe primeiro esse comando ou prima Ctrl+C, senão o do Shellglow passa a fazer parte dele.
+
+Quando o comando não é executado, uma mensagem diz porquê. Se nada estiver escrito e a linha parecer mesmo assim uma linha de comandos vazia, por exemplo depois de **sudo -i** ou enquanto corre um programa que os seus ficheiros de arranque puseram em segundo plano, a mensagem propõe **Escrevê-lo**, que põe lá o comando sem o executar, para o ver e premir Enter. Na maioria dos outros casos, propõe **Copiar comando**. O que escreve conta como escrito até premir Enter ou Ctrl+C, mesmo uma tecla que um programa recebeu, como q.
+
+Uma letra como é e alguns sinais podem aparecer como números no comando, para que a shell os leia bem. Depois de **Escrevê-lo** ou **Copiar comando**, o Fish anterior à versão 3.4 pode não os ler. Um caminho que não pode ser escrito com segurança é recusado. As shells de servidores Windows e as pastas de rede sem letra de unidade não são suportadas.
+
 As transferências aparecem no fundo do painel. Quando não há ficheiros para mostrar, o painel diz porquê: **Sem ficheiros para mostrar** quando o separador não é uma ligação SSH nem uma shell deste computador (o WSL tem os seus próprios ficheiros), com **Escolher um servidor** e **Ficheiros deste computador**; **A ligar…** enquanto o terminal se liga; e **Sem ligação** quando a ligação terminou, com **Ligar de novo** para um servidor guardado. Os ficheiros aparecem sozinhos assim que o terminal está ligado, também depois de voltar a ligar, e o painel nunca mostra ficheiros de uma ligação que terminou.
 
-@index: painel de ficheiros; ficheiros ao lado do terminal; Seguir a pasta do terminal; transferir; enviar; arrastar e largar
+@index: painel de ficheiros; ficheiros ao lado do terminal; Seguir a pasta do terminal; Mudar para aqui no terminal; cd; transferir; enviar; arrastar e largar
 
 ## Ligar de novo {#terminal-reconnect}
 
-Quando uma ligação não está simplesmente a funcionar, uma nota no fundo do painel diz o que se passa, como **A ligar…** ou porque terminou a sessão.
+Quando uma ligação não está simplesmente a funcionar, uma nota no fundo do painel diz o que se passa, como **A ligar…** ou porque terminou a sessão. Quando volta a ligar, a nova sessão começa numa linha própria, por baixo do que o terminal mostra. Com uma porta série, o texto continua onde parou.
 
 #### Quando a ligação cai
 

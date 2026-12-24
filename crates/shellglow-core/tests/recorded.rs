@@ -416,9 +416,8 @@ async fn shell_session(
     let asked = Arc::new(Asked::default());
     let e = env(Arc::new(Tcp::default()), Arc::new(MemoryKnownHosts::default()), asked.clone());
     let ssh = ssh::connect(&place.target(password), &e).await.expect("signed in");
-    let req =
-        ShellRequest { term: "xterm-256color".into(), cols: 80, rows: 24, env: Vec::new(), command: None };
-    let link = rec.link(ssh.shell(&req).await.unwrap());
+    let req = ShellRequest { term: "xterm-256color".into(), env: Vec::new(), command: None };
+    let link = rec.link(ssh.shell(&req, || (80, 24)).await.unwrap());
     let shown = drive_live(link, typed, resize).await;
     for line in asked.0.lock().unwrap().iter() {
         rec.note(line.clone());
@@ -446,12 +445,10 @@ async fn exec(place: &Place) -> Recorder {
     let ssh = ssh::connect(&place.target(false), &plain_env()).await.unwrap();
     let req = ShellRequest {
         term: "xterm-256color".into(),
-        cols: 80,
-        rows: 24,
         env: Vec::new(),
         command: Some("echo hello from exec".into()),
     };
-    let link = rec.link(ssh.shell(&req).await.unwrap());
+    let link = rec.link(ssh.shell(&req, || (80, 24)).await.unwrap());
     rec.seen(drive_live(link, &[], None).await);
     ssh.close().await;
     rec
@@ -467,12 +464,10 @@ async fn keepalive(place: &Place) -> Recorder {
     rec.note("idle for 3.5 s with a keepalive every second");
     let req = ShellRequest {
         term: "xterm-256color".into(),
-        cols: 80,
-        rows: 24,
         env: Vec::new(),
         command: Some("echo still connected".into()),
     };
-    let link = rec.link(ssh.shell(&req).await.unwrap());
+    let link = rec.link(ssh.shell(&req, || (80, 24)).await.unwrap());
     rec.seen(drive_live(link, &[], None).await);
     ssh.close().await;
     rec

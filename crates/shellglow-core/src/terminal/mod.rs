@@ -16,8 +16,9 @@ use alacritty_terminal::index::{Column, Line, Point};
 use alacritty_terminal::term::cell::{Cell, Flags};
 use alacritty_terminal::term::search::RegexSearch;
 use alacritty_terminal::term::{Config, Osc52, Term, TermDamage, TermMode};
-use alacritty_terminal::vte::ansi::{CursorShape, CursorStyle, Processor};
+use alacritty_terminal::vte::ansi::{CursorShape, CursorStyle, Handler, Processor};
 use archive::{Archive, Packer};
+use std::ops::Range;
 use std::sync::{Arc, Mutex};
 
 /// Something the program in the terminal asked for.
@@ -214,21 +215,35 @@ struct Osc {
     kept_last: bool,
     over: bool,
     titles: usize,
-    /// What the sequence just finished was, when the place it ended at counts: a shell mark (OSC 133 A, B, C or
-    /// D), `J` for clearing the scrollback (CSI 3 J), `c` for a full reset (ESC c).
+    /// What the sequence just finished was, when the place it ended at counts: a shell mark (OSC 133 A, B, C or D, but
+    /// `S` where the prompt for a further line starts, `s` where that or a further row of the first one does, and `p`
+    /// where a prompt may be the one it had already), `J` for clearing the scrollback (CSI 3 J), `c` for a full reset
+    /// (ESC c).
     new_mark: Option<u8>,
     /// Those marks in the bytes given back, each with where in them it ended, so the cursor can be read there.
     marks: Vec<(usize, u8)>,
+    /// The last of the shell's marks.
+    last: Option<u8>,
+    /// The last mark of where a prompt starts says how to tell the shell of a click there.
+    clicks: bool,
+    /// A right prompt started since, and didn't end.
+    right: bool,
+    /// The shell says that typing starts only once it has drawn the line, as Zsh does from version 5.10 on.
+    late: bool,
+    /// Whether the cursor went on by a line break since a prompt started (133;A), typing could start (133;B) or Enter
+    /// was sent. Not if it was put in the top left corner first: so Windows' console starts when it shows the whole
+    /// screen again, line by line.
+    line_broke: Option<bool>,
 }
 
-/// Where the shell says it is, by its OSC 133 marks: what Assist needs to know (ADR 0032 §4).
+/// Where the shell says it is, by its OSC 133 marks: for Assist (ADR 0032 §4) and for changing its folder (ADR 0065).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum ShellMark {
     /// The shell sent no mark yet.
     #[default]
     None,
-    /// A prompt is being drawn (133;A).
-    Prompt,
+    /// A prompt is being drawn (133;A). `clicks`: its mark says how to tell the shell of a click there.
+    Prompt { clicks: bool },
     /// What is typed starts here (133;B), after this prompt text on its line. Kept as text, not as a row, so
     /// it still holds when the screen scrolls under a long command.
     Input { prompt: String },
@@ -238,7 +253,7 @@ pub enum ShellMark {
     Done,
 }
 
-/// The line being typed at, as Assist reads it (ADR 0032 §4).
+/// The line being typed at, as Assist (ADR 0032 §4) and changing its folder (ADR 0065) read it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct InputArea {
     /// The cursor's row on the screen and its column.
@@ -246,12 +261,50 @@ pub struct InputArea {
     pub col: usize,
     /// The text from where the cursor's line starts (wrapped rows joined) up to the cursor.
     pub before: String,
+    /// How much of `before` are rows up to the last that a shell may have filled with blanks, so that its prompt starts
+    /// on the next, in bytes. What a person types may end a row like that too.
+    pub filled: usize,
     /// Where in `before` the shell said what is typed starts (133;B), in characters.
     pub input_at: Option<usize>,
+    /// It said so only once it had drawn the line, as Zsh does from version 5.10 on. What it put there itself, such as
+    /// the command that `!!` stands for, is before that place too.
+    pub marked_late: bool,
     /// Nothing is shown after the cursor on its line, nor on rows it wraps into.
     pub after_blank: bool,
+    /// What is shown after the cursor is apart from it, at the window's edge, as a shell's right prompt is.
+    pub after_at_edge: bool,
     /// Nothing is shown on the screen's rows under the cursor's line.
     pub below_blank: bool,
+    /// The line above ends in a backslash, as one does that a shell reads on after. A right prompt may be behind that.
+    pub after_backslash: bool,
+    /// The first row of the line above. Empty if there is none.
+    pub above: String,
+    /// By the shell's marks this is a further line of a command, whatever its prompt looks like: that is marked as one
+    /// for such a line, or it isn't marked, and after the one that is came an Enter, a line break or a lower row.
+    pub goes_on: bool,
+}
+
+/// The line the cursor is on, for whether what was typed shows there.
+#[derive(Clone, Debug, Default)]
+pub struct CursorLine {
+    /// What is before the cursor, with the rows that run on into that one.
+    pub before: String,
+    /// Where in `before` the cursor's own row starts, in bytes.
+    pub row: usize,
+    /// What is after the cursor in its row.
+    pub after: String,
+}
+
+impl InputArea {
+    /// The prompt and what is typed after it, where the shell marked its end.
+    pub fn at_mark(&self) -> Option<(&str, &str)> {
+        let at = self.before.char_indices().nth(self.input_at?).map_or(self.before.len(), |(i, _)| i);
+        self.before.split_at_checked(at)
+    }
+    /// Whether the line ends at the cursor: only a shell's right prompt may be shown after it.
+    pub fn ends_at_cursor(&self) -> bool {
+        self.after_blank || self.after_at_edge
+    }
 }
 
 impl Osc {
@@ -263,13 +316,13 @@ impl Osc {
         while i < bytes.len() {
             if self.stage == Stage::Ground {
                 // Most output has no escape at all: skip to the next one.
-                let Some(next) = bytes.get(i..).and_then(|rest| rest.iter().position(|b| *b == 0x1b)) else {
-                    if let (Some(c), Some(rest)) = (&mut changed, bytes.get(i..)) {
-                        c.extend_from_slice(rest);
-                    }
-                    break;
-                };
-                if let (Some(c), Some(plain)) = (&mut changed, bytes.get(i..i + next)) {
+                let rest = bytes.get(i..).unwrap_or_default();
+                let next = rest.iter().position(|b| *b == 0x1b).unwrap_or(rest.len());
+                let plain = rest.get(..next).unwrap_or_default();
+                if self.line_broke.is_none() && plain.contains(&b'\n') {
+                    self.line_broke = Some(true);
+                }
+                if let Some(c) = &mut changed {
                     c.extend_from_slice(plain);
                 }
                 i += next;
@@ -377,6 +430,8 @@ impl Osc {
                     self.titles = self.titles.saturating_sub(1);
                 } else if b == b'J' && plain && first == 3 {
                     self.new_mark = Some(b'J');
+                } else if b == b'H' && !started {
+                    self.line_broke.get_or_insert(false);
                 }
                 return Pass::Keep;
             }
@@ -453,15 +508,39 @@ impl Osc {
         {
             out.push(TermEvent::FolderWithCode { code: code.into(), folder: p.replace('\\', "/") });
         } else if let Some(r) = s.strip_prefix("133;D") {
-            self.new_mark = Some(b'D');
+            self.marked(b'D');
             out.push(TermEvent::CommandDone(
                 r.strip_prefix(';').and_then(|c| c.split(';').next()?.parse().ok()),
             ));
         } else if let Some(r) = s.strip_prefix("133;") {
-            // A prompt starts, what is typed starts, a command runs (ADR 0032 §4).
-            let kind = r.bytes().next().filter(|k| matches!(k, b'A' | b'B' | b'C'));
-            if kind.is_some() && r.get(1..).is_none_or(|rest| rest.is_empty() || rest.starts_with(';')) {
-                self.new_mark = kind;
+            // A prompt starts, what is typed starts, a command runs (ADR 0032 §4). `P` starts a prompt too, and both
+            // may say which kind (ADR 0065).
+            let (mark, options) = r.split_once(';').unwrap_or((r, ""));
+            let kind = options.split(';').find_map(|o| o.strip_prefix("k="));
+            if matches!(mark, "A" | "P") && kind != Some("r") {
+                self.clicks = options.split(';').any(|o| matches!(o, "special_key=1" | "click_events=1"));
+            }
+            // Zsh's own marks have this letter before the number of the shell.
+            self.late |= mark == "A" && options.split(';').any(|o| o.starts_with("aid=z"));
+            // Without a line break before it this may be the same one: for a new size of the window a shell shows its
+            // prompt again, Bash its last line alone, and Git Bash only once the next key comes.
+            let same = self.line_broke != Some(true);
+            match (mark, kind) {
+                ("P", Some("s" | "c")) if same && self.last == Some(b'B') => self.marked(b'p'),
+                // Zsh from version 5.10 on starts every prompt alike, and only then says which kind it is.
+                ("P", Some("s" | "c")) if self.line_broke.is_none() && self.last == Some(b'A') => {
+                    self.marked(b'S');
+                }
+                ("A" | "P", Some("s" | "c")) => self.marked(b's'),
+                ("A" | "P", Some("r")) => self.right = self.last == Some(b'B'),
+                // After a marked end this counts as the next one: PowerShell shows that without a line break.
+                ("A" | "P", _) if same && matches!(self.last, Some(b'A' | b's' | b'S' | b'p')) => {
+                    self.marked(b'p');
+                }
+                ("A" | "P", _) => self.marked(b'A'),
+                ("B", _) => self.marked(b'B'),
+                ("C", _) => self.marked(b'C'),
+                _ => {}
             }
         } else if let Some(r) = s.strip_prefix("9;4;") {
             let mut it = r.split(';');
@@ -469,6 +548,19 @@ impl Osc {
             let percent = it.next().and_then(|x| x.parse::<u8>().ok()).unwrap_or(0).min(100);
             out.push(TermEvent::Progress(state, percent));
         }
+    }
+
+    /// The shell marked this place, one of those [`new_mark`](Self::new_mark) tells apart.
+    fn marked(&mut self, mark: u8) {
+        // Where a right prompt ends no typing starts. Nushell shows its own first, and marks one end for both.
+        if std::mem::take(&mut self.right) && mark == b'B' {
+            return;
+        }
+        if matches!(mark, b'A' | b'B') {
+            self.line_broke = None;
+        }
+        self.last = Some(mark);
+        self.new_mark = Some(mark);
     }
 }
 
@@ -511,6 +603,9 @@ pub struct Terminal {
     queue: Arc<Mutex<Vec<AEvent>>>,
     osc: Osc,
     size: Size,
+    /// The rows there is room for: one more than the screen has while the last is kept free of it.
+    room: usize,
+    keeps_row: bool,
     cell_px: (u16, u16),
     options: TermOptions,
     /// The match the search is on.
@@ -524,6 +619,15 @@ pub struct Terminal {
     pub unseen: bool,
     /// Where the shell last said it is (OSC 133).
     mark: ShellMark,
+    /// By the same marks a command started and didn't end, whatever was marked since.
+    in_command: bool,
+    /// By the same marks the prompt is one for a further line of a command.
+    further: bool,
+    /// Enter was sent since the shell marked where its prompt starts.
+    entered: bool,
+    /// The row where it last marked that typing starts. Once the screen got another size, one that tells the same:
+    /// whether the cursor's line is lower than it.
+    input_row: Option<Line>,
     /// The oldest lines, kept compactly, in front of the grid's history (ADR 0059).
     archive: Archive,
     /// How far the view is scrolled back beyond the grid's history.
@@ -573,6 +677,8 @@ impl Terminal {
             queue,
             osc: Osc::default(),
             size,
+            room: size.rows,
+            keeps_row: false,
             cell_px: (8, 16),
             options,
             focus: None,
@@ -582,6 +688,10 @@ impl Terminal {
             theme: theme::default_theme(),
             unseen: false,
             mark: ShellMark::None,
+            in_command: false,
+            further: false,
+            entered: false,
+            input_row: None,
             archive: Archive::new(size.cols),
             back: 0,
             pick: None,
@@ -646,20 +756,46 @@ impl Terminal {
                 self.wiped(m);
                 continue;
             }
+            if m == b'B' {
+                if self.holding() {
+                    // The prompt is held back too: the cursor is after it only once it is shown.
+                    self.show_held();
+                }
+                self.input_row = Some(self.term.grid().cursor.point.line);
+            }
+            if m == b'A' {
+                self.entered = false;
+            }
+            self.further = match m {
+                b'S' => true,
+                // The first prompt's own further lines are marked like that too, and its end may not be marked.
+                b's' => self.further || self.entered || !matches!(self.mark, ShellMark::Prompt { .. }),
+                b'p' | b'B' => self.further,
+                _ => false,
+            };
             self.mark = match m {
-                b'A' => ShellMark::Prompt,
-                b'B' => ShellMark::Input { prompt: self.text_before_cursor() },
+                b'A' | b's' | b'S' | b'p' => ShellMark::Prompt { clicks: self.osc.clicks },
+                b'B' => ShellMark::Input { prompt: self.text_before_cursor().0 },
                 b'C' => ShellMark::Running,
                 _ => ShellMark::Done,
             };
+            if matches!(m, b'C' | b'D') {
+                self.in_command = m == b'C';
+            }
         }
         self.parser.advance(&mut self.term, bytes.get(from..).unwrap_or_default());
         self.settle();
         self.unseen = true;
     }
 
-    fn holding(&self) -> bool {
+    /// Whether what came is held back, as part of an update that isn't whole yet.
+    pub(crate) fn holding(&self) -> bool {
         self.parser.sync_timeout().sync_timeout().is_some()
+    }
+    fn show_held(&mut self) {
+        self.parser.stop_sync(&mut self.term);
+        self.settle();
+        self.force_full = true;
     }
     /// The program cleared the scrollback or reset the terminal: that goes for the archive too.
     fn wiped(&mut self, how: u8) {
@@ -817,29 +953,58 @@ impl Terminal {
     pub fn shell_mark(&self) -> &ShellMark {
         &self.mark
     }
+    /// Whether by the same marks a command runs. It may have marked a prompt since: that of a question it asks.
+    pub fn in_command(&self) -> bool {
+        self.in_command
+    }
+    /// Enter was sent since anything was shown: until the shell marks where another prompt starts, what looks like one
+    /// is for a further line of the command.
+    pub(crate) fn after_enter(&mut self) {
+        self.entered = true;
+        self.osc.line_broke = None;
+    }
 
-    /// The text of the cursor's line, wrapped rows joined, from its start up to the cursor (blanks kept).
-    fn text_before_cursor(&self) -> String {
+    /// The text of the cursor's line, wrapped rows joined, from its start up to the cursor (blanks kept), and how much
+    /// of it are rows up to the last [`filled`](InputArea::filled) one.
+    fn text_before_cursor(&self) -> (String, usize) {
         let cursor = self.term.grid().cursor.point;
         let cursor_line = cursor.line.min(Line(self.size.rows as i32 - 1));
         let mut l = self.line_start(cursor_line);
-        let mut s = String::new();
+        let (mut s, mut filled) = (String::new(), 0);
         while l <= cursor_line {
             let end = if l == cursor_line { cursor.column.0.min(self.size.cols) } else { self.size.cols };
-            let r = &self.term.grid()[l];
-            for c in 0..end {
-                let cell = &r[Column(c)];
-                if !cell.flags.intersects(Flags::WIDE_CHAR_SPACER | Flags::LEADING_WIDE_CHAR_SPACER) {
-                    s.push(cell.c);
-                }
+            self.push_cells(l, 0..end, &mut s);
+            if l < cursor_line && self.filled(l) {
+                filled = s.len();
             }
             l += 1;
         }
-        s
+        (s, filled)
+    }
+    /// Whether a shell may have filled this row up to the edge with blanks, so that its prompt starts on the next:
+    /// after output without an end of line, or before a right prompt that a narrower window has no room for. Zsh marks
+    /// such output with an inverse `%` (`#` for root), which may leave no room for blanks.
+    fn filled(&self, line: Line) -> bool {
+        let row = self.row(line);
+        // Where a wide character didn't fit, the last column was left free for typed text.
+        let shown = |cell: &Cell| cell.c != ' ' || cell.flags.contains(Flags::LEADING_WIDE_CHAR_SPACER);
+        (0..self.size.cols).rfind(|c| shown(&row[Column(*c)])).is_none_or(|last| {
+            let cell = &row[Column(last)];
+            // A single blank at the edge may be typed.
+            last + 2 < self.size.cols || (matches!(cell.c, '%' | '#') && cell.flags.contains(Flags::INVERSE))
+        })
     }
 
-    /// The line being typed at, for Assist: what is before the cursor, where the shell said typing starts, and
-    /// whether anything is shown after the cursor or under its line. None on the alternate screen.
+    /// Whether something is shown at the right edge of a row, as a right prompt is. Zsh leaves the last column free,
+    /// and such a prompt may end in blanks of its own or a wide character.
+    fn shown_at_edge(&self, line: Line) -> bool {
+        let row = self.row(line);
+        let last = (0..self.size.cols).rfind(|c| !matches!(row[Column(*c)].c, ' ' | '\0'));
+        last.is_some_and(|last| last + 4 >= self.size.cols)
+    }
+
+    /// The line being typed at: what is before the cursor, where the shell said typing starts, and whether anything is
+    /// shown after the cursor or under its line. None on the alternate screen.
     pub fn input_area(&self) -> Option<InputArea> {
         if self.alt_screen() {
             return None;
@@ -847,21 +1012,35 @@ impl Terminal {
         let cursor = self.term.grid().cursor.point;
         let row = cursor.line.0.clamp(0, self.size.rows as i32 - 1);
         let line = Line(row);
-        let before = self.text_before_cursor();
+        let (before, filled) = self.text_before_cursor();
         let input_at = match &self.mark {
             ShellMark::Input { prompt } if before.starts_with(prompt.as_str()) => {
                 Some(prompt.chars().count())
             }
             _ => None,
         };
+        let next = match &self.mark {
+            ShellMark::Input { prompt } if !prompt.trim().is_empty() => {
+                let lower = self.input_row.is_some_and(|row| self.cursor_start() > row);
+                self.entered || self.osc.line_broke.unwrap_or(lower)
+            }
+            // Only its start is marked, or its end before anything is shown, and it may take more lines. PowerShell
+            // shows its next one without a line break on Linux and macOS, so that may still be taken for this one.
+            ShellMark::Prompt { .. } | ShellMark::Input { .. } => {
+                self.entered && self.osc.line_broke == Some(true)
+            }
+            _ => false,
+        };
         // After the cursor on its row, and on the rows its line wraps into.
-        let mut after_blank = true;
+        let (mut after_blank, mut after_at_edge) = (true, false);
         let mut l = line;
         let mut first_col = cursor.column.0;
         loop {
             let r = &self.term.grid()[l];
-            if (first_col..self.size.cols).any(|c| r[Column(c)].c != ' ' && r[Column(c)].c != '\0') {
+            let shown = (first_col..self.size.cols).find(|c| !matches!(r[Column(*c)].c, ' ' | '\0'));
+            if let Some(first) = shown {
                 after_blank = false;
+                after_at_edge = l == line && first > cursor.column.0 + 1 && self.shown_at_edge(l);
                 break;
             }
             if !self.wraps(l) || l.0 >= self.size.rows as i32 - 1 {
@@ -879,13 +1058,34 @@ impl Terminal {
             }
             b += 1;
         }
+        let mut above = self.line_start(line) - 1;
+        // Zsh goes on to the next row as soon as one is full, and may leave that empty.
+        if above > self.oldest() && self.wraps(above - 1) && self.line_text(above).is_empty() {
+            above -= 1;
+        }
+        let has_above = above >= self.oldest();
+        let after_backslash = has_above && {
+            let text = self.line_text(above);
+            // A right prompt may be behind it, one blank or more away. A blank in a name has the rest of that behind
+            // it, which begins with a quote in what this app types, and then more blanks before such a prompt.
+            let right = |(_, rest): (&str, &str)| {
+                rest.starts_with(' ') || !(rest.starts_with('\'') || rest.contains("  "))
+            };
+            text.ends_with('\\') || (text.rsplit_once("\\ ").is_some_and(right) && self.shown_at_edge(above))
+        };
         Some(InputArea {
             row: row as usize,
             col: cursor.column.0,
             before,
+            filled,
             input_at,
+            marked_late: self.osc.late,
             after_blank,
+            after_at_edge,
             below_blank,
+            after_backslash,
+            above: if has_above { self.line_text(self.line_start(above)) } else { String::new() },
+            goes_on: self.further || next,
         })
     }
 
@@ -920,9 +1120,7 @@ impl Terminal {
     pub fn end_held_update(&mut self) -> bool {
         let over = self.parser.sync_timeout().sync_timeout().is_some_and(|t| t <= std::time::Instant::now());
         if over {
-            self.parser.stop_sync(&mut self.term);
-            self.settle();
-            self.force_full = true;
+            self.show_held();
         }
         over
     }
@@ -967,10 +1165,28 @@ impl Terminal {
     pub fn size(&self) -> Size {
         self.size
     }
+    /// The rows there is room for.
+    pub fn room(&self) -> usize {
+        self.room
+    }
+    /// Fit the screen to this room.
     pub fn resize(&mut self, cols: usize, rows: usize) {
-        let s = Size { cols: cols.max(2), rows: rows.max(1) };
+        self.room = rows.max(1);
+        self.fit(cols);
+    }
+    /// Make the screen a row shorter than there is room for, so that a remark fits under its last row (ADR 0032 §5),
+    /// or give that row back. Where there is room for one row only, the screen has it.
+    pub fn keep_row(&mut self, keep: bool) {
+        self.keeps_row = keep;
+        self.fit(self.size.cols);
+    }
+    fn fit(&mut self, cols: usize) {
+        let kept = usize::from(self.keeps_row && self.room > 1);
+        let s = Size { cols: cols.max(2), rows: self.room - kept };
         if s != self.size {
             let anchor = self.top_anchor();
+            // A full-screen program has a cursor of its own.
+            let lower = self.input_row.filter(|_| !self.alt_screen()).map(|row| self.cursor_start() > row);
             if s.cols != self.size.cols {
                 self.pick = None;
             }
@@ -978,6 +1194,7 @@ impl Terminal {
             self.term.resize(s);
             self.archive.resize(s.cols);
             self.settle();
+            self.input_row = lower.map(|lower| self.cursor_start() - i32::from(lower));
             match anchor {
                 Some(a) => self.restore_top(a),
                 // At the bottom, it stays at the bottom: a resize is not a reason to look back.
@@ -993,14 +1210,22 @@ impl Terminal {
         self.row(line)[last].flags.contains(Flags::WRAPLINE)
     }
     /// Where the line through `line` begins (stops at the oldest kept row, or [`ANCHOR_WALK`] rows up).
-    fn line_start(&self, mut line: Line) -> Line {
+    fn line_start(&self, line: Line) -> Line {
+        self.start_where(line, |row| self.wraps(row))
+    }
+    /// The same, given which rows go on in the row below them.
+    fn start_where(&self, mut line: Line, goes_on: impl Fn(Line) -> bool) -> Line {
         let oldest = self.oldest();
         let mut walked = 0;
-        while line > oldest && walked < ANCHOR_WALK && self.wraps(line - 1) {
+        while line > oldest && walked < ANCHOR_WALK && goes_on(line - 1) {
             line -= 1;
             walked += 1;
         }
         line
+    }
+    /// Where the cursor's line begins.
+    fn cursor_start(&self) -> Line {
+        self.line_start(self.term.grid().cursor.point.line)
     }
     /// Which text is at the top of the view while scrolled back: how many lines above the cursor's line it is,
     /// and how far into its line, in characters. Far back, only how far back in proportion, so a resize never
@@ -1102,8 +1327,7 @@ impl Terminal {
     /// Forget everything, as if just opened.
     pub fn reset(&mut self) {
         self.parser = Processor::new();
-        self.osc = Osc::default();
-        self.mark = ShellMark::None;
+        self.forget_marks();
         self.term = Term::new(Self::config(&self.options), &self.size, Proxy(self.queue.clone()));
         self.pick = None;
         self.wipe = None;
@@ -1111,6 +1335,42 @@ impl Terminal {
         self.forget_archive();
         self.settle();
         self.search_clear();
+    }
+    /// Nothing was marked yet, nor is a sequence being read.
+    fn forget_marks(&mut self) {
+        self.osc = Osc::default();
+        self.mark = ShellMark::None;
+        (self.in_command, self.further, self.entered) = (false, false, false);
+    }
+    /// Another session starts here, after one that may have ended anywhere: in a line being typed, in a full-screen
+    /// program, within a sequence. It finds a terminal as a new one is, under what is shown: a shell takes it that
+    /// its prompt starts in the first column, and where it doesn't, goes to the wrong row once a line wraps. True
+    /// when anything is shown.
+    pub fn begin_again(&mut self) -> bool {
+        if self.holding() {
+            self.show_held();
+        }
+        if self.alt_screen() {
+            self.term.swap_alt();
+        }
+        let mut new = Term::new(Self::config(&self.options), &self.size, Proxy(self.queue.clone()));
+        std::mem::swap(new.grid_mut(), self.term.grid_mut());
+        new.selection = self.term.selection.take();
+        let was = std::mem::take(&mut new.grid_mut().cursor).point.line.0;
+        new.grid_mut().saved_cursor = Default::default();
+        self.term = new;
+        self.parser = Processor::new();
+        self.forget_marks();
+        let rows = self.size.rows as i32;
+        let last = (0..rows).rev().find(|l| !self.line_text(Line(*l)).is_empty());
+        let next = last.map_or(0, |l| l + 1).max(was);
+        self.term.goto(next, 0);
+        if next == rows {
+            self.term.linefeed();
+        }
+        self.settle();
+        self.force_full = true;
+        last.is_some() || self.history() > 0
     }
 
     pub fn mode(&self) -> TermMode {
@@ -1124,6 +1384,12 @@ impl Terminal {
     }
     pub fn wants_mouse(&self) -> bool {
         self.mode().intersects(TermMode::MOUSE_MODE)
+    }
+    /// The mouse report a program asked for; nothing when it asked for none. Past the last row or column, as on the
+    /// row kept free, the pointer is reported on that one: a program knows no others.
+    pub fn mouse(&self, m: input::Mouse, col: usize, row: usize, mods: input::Mods) -> Vec<u8> {
+        let (col, row) = (col.min(self.size.cols - 1), row.min(self.size.rows - 1));
+        input::encode_mouse(m, col, row, mods, self.mode())
     }
 
     fn bottom_right(&self) -> Point {
@@ -1173,6 +1439,22 @@ impl Terminal {
         s.truncate(s.trim_end().len());
         s
     }
+    /// The line typed at. A row that is full runs on into the next one, also where it isn't marked as wrapped: some
+    /// line editors break a long line themselves.
+    pub fn cursor_line(&self) -> CursorLine {
+        let cursor = self.term.grid().cursor.point;
+        let (line, col) = (cursor.line, cursor.column.0.min(self.size.cols));
+        let mut l = self.start_where(line, |row| self.wraps(row) || !self.filled(row));
+        let (mut before, mut after) = (String::new(), String::new());
+        while l < line {
+            self.push_row(l, &mut before);
+            l += 1;
+        }
+        let row = before.len();
+        self.push_cells(line, 0..col, &mut before);
+        self.push_cells(line, col..self.size.cols, &mut after);
+        CursorLine { before, row, after }
+    }
     fn line_text(&self, line: Line) -> String {
         let mut s = String::with_capacity(self.size.cols);
         self.push_row(line, &mut s);
@@ -1181,8 +1463,12 @@ impl Terminal {
     }
     /// A row's characters, one for each cell a character starts in (as the renderer counts them).
     fn push_row(&self, line: Line, s: &mut String) {
+        self.push_cells(line, 0..self.size.cols, s);
+    }
+    /// The same of some of its columns.
+    fn push_cells(&self, line: Line, cols: Range<usize>, s: &mut String) {
         let r = self.row(line);
-        for c in 0..self.size.cols {
+        for c in cols {
             let cell = &r[Column(c)];
             if !cell.flags.intersects(Flags::WIDE_CHAR_SPACER | Flags::LEADING_WIDE_CHAR_SPACER) {
                 s.push(cell.c);
@@ -1297,6 +1583,10 @@ impl Terminal {
 
     /// The link at a cell: one the program marked (OSC 8), or an address in the text.
     pub fn link_at(&self, col: usize, row: usize) -> Option<Link> {
+        // The row kept free under the screen has none.
+        if row >= self.size.rows {
+            return None;
+        }
         let p = self.at(col, row);
         let line = self.row(p.line);
         if let Some(h) = line[p.column].hyperlink() {
@@ -1323,7 +1613,7 @@ impl Terminal {
             .map(|(_, t)| Link { target: t, disguised: false })
     }
 
-    /// Rows that changed since the last call; `None` means all of them.
+    /// The rows of the view that changed since the last call; `None` means all of them.
     fn take_damage(&mut self) -> Option<Vec<usize>> {
         let full = std::mem::take(&mut self.force_full);
         let rows = match self.term.damage() {
@@ -1412,6 +1702,17 @@ mod tests {
         t
     }
     #[test]
+    fn zsh_marks_where_typing_starts_only_once_it_has_drawn_the_line() {
+        for (shown, late) in [
+            ("<A;cl=m;aid=17>$ <B>", false),
+            ("<A;cl=m;aid=zB4cD2A>\r<P;k=i>$ <B>", true),
+            // Also behind the marks that a person has in the prompt.
+            ("<A;cl=m;aid=zB4cD2A>\r<P;k=i><A>$ <B>rm x<B>", true),
+        ] {
+            assert_eq!(t(&marks(shown)).input_area().unwrap().marked_late, late, "{shown:?}");
+        }
+    }
+    #[test]
     fn shell_marks_say_where_typing_starts() {
         // The prompt and the B mark come in one batch: the mark is read where the cursor was when it came.
         let mut x = t("out\r\n\x1b]133;A\x07me@h:~$ \x1b]133;B\x07git st");
@@ -1441,6 +1742,516 @@ mod tests {
         assert!(x.input_area().is_none());
         x.reset();
         assert_eq!(x.shell_mark(), &ShellMark::None);
+        // In an update that is held back until it is whole, the cursor is after the prompt too.
+        x.feed(b"\x1b[?2026h\x1b]133;A\x07me@h:~$ \x1b]133;B\x07");
+        assert_eq!(x.input_area().unwrap_or_default().at_mark(), Some(("me@h:~$ ", "")));
+    }
+
+    #[test]
+    fn only_its_own_mark_ends_a_command() {
+        // A command of Fish's own marks what it asks as Fish marks its prompt.
+        let prompt = ShellMark::Prompt { clicks: false };
+        let mut x = t("\x1b]133;A\x07~> read\r\n\x1b]133;C\x07\x1b]133;A\x07Name> ");
+        assert_eq!((x.shell_mark(), x.in_command()), (&prompt, true));
+        x.feed(b"ana\r\n\x1b]133;D;0\x07\x1b]133;A\x07~> ");
+        assert_eq!((x.shell_mark(), x.in_command()), (&prompt, false));
+        let begins_again = |x: &mut Terminal| assert!(x.begin_again());
+        for over in [Terminal::reset, begins_again] {
+            x.feed(b"\x1b]133;C\x07$ ");
+            over(&mut x);
+            assert_eq!((x.shell_mark(), x.in_command()), (&ShellMark::None, false));
+        }
+    }
+
+    /// Text with shell marks (OSC 133) written as `<A>`.
+    fn marks(s: &str) -> String {
+        s.replace('<', "\x1b]133;").replace('>', "\x07")
+    }
+
+    #[test]
+    fn the_mark_of_a_prompt_says_whether_the_shell_takes_clicks_there() {
+        for (shown, clicks) in [
+            // Fish 4.0, and from 4.1 on.
+            ("<A;special_key=1>~> ", true),
+            ("<A;click_events=1>~> ", true),
+            ("<P;k=i;click_events=1>~> ", true),
+            ("<A>~> ", false),
+            ("<A;aid=1;click_events=0>~> ", false),
+            // The last one counts, but not that of a right prompt.
+            ("<A;click_events=1>~> \r\n<A>~> ", false),
+            ("<A>~> \r\n<A;click_events=1>~> ", true),
+            ("<A;click_events=1>~> <P;k=r>web", true),
+            ("<A;click_events=1>\r<P;k=s>~> ", false),
+        ] {
+            assert_eq!(t(&marks(shown)).shell_mark(), &ShellMark::Prompt { clicks }, "{shown:?}");
+        }
+    }
+
+    #[test]
+    fn a_further_line_of_a_command_is_known_by_the_marks_whatever_its_prompt() {
+        let goes_on = |x: &Terminal| x.input_area().unwrap_or_default().goes_on;
+        let feed = |x: &mut Terminal, s: &str| x.feed(marks(s).as_bytes());
+        for (first, further) in [
+            // The scripts of WezTerm and of iTerm2, and of kitty, which marks no end.
+            ("<A;cl=m;aid=1><P;k=i>$ <B>", "\r\n<P;k=s>$ <B>"),
+            ("<A>$ <B>", "\r\n<A;k=s>$ <B>"),
+            ("<A>$ ", "\r\n<A;k=s>$ "),
+            ("<A;k=i>$ <B>", "\r\n<P;cl=m;k=c>$ <B>"),
+            // Zsh marks the start of each first, from version 5.10 on.
+            (
+                "<A;cl=m;aid=1>\r\x1b[0m\x1b[J<P;k=i>$ \x1b[K<B>",
+                "\r\n<A;cl=m;aid=1>\r\x1b[0m\x1b[J<P;k=s>$ \x1b[K<B>",
+            ),
+            // The same with marks that a person has in both prompts.
+            ("<A>\r<P;k=i><A>$ <B>", "\r\n<A>\r<P;k=s><A>$ <B>"),
+            // Nushell goes there without a line break. Here its prompt takes two lines.
+            ("<A;k=i;click_events=1>$ <B>", "\x1b[1B\x1b[1G<A;k=s>one\r\n<A;k=s>$ <B>"),
+            // It isn't marked, and nothing else tells it from the first.
+            ("<A>$ <B>", "\r\n$ "),
+            ("<A>$ <B>", "\n\r\x1b[1m$ "),
+            // Of its two prompts only the right one is, with an end of its own. So is that of the first.
+            ("<A>$ <B>\x1b[30C<P;k=r>web<B>\x1b[33D", "\r\n$ \x1b[30C<P;k=r>web<B>\x1b[33D"),
+            // PowerShell on Windows puts the cursor back on the line whenever it shows what is typed there, in the top
+            // row too.
+            ("<A>$ <B>", "\x1b[1;3Hif a\r\n$ "),
+            // This puts the cursor nowhere.
+            ("<A>$ <B>", "\x1b[?1H\r\n$ "),
+            // The first one takes two lines, each marked.
+            ("<A>one\r\n<P;k=s>$ <B>", "\r\n<P;k=s>$ <B>"),
+            ("<A>one\r\n<A;k=s>$ ", "\r\n<A;k=s>$ "),
+            // Windows' console shows its whole screen again before the Enter is answered.
+            ("<A>$ ", "\x1b[Hout\r\n$ if a\r\n<P;k=s>$ "),
+            // Only its start is marked, or both are before it.
+            ("<A>$ ", "\r\n$ "),
+            ("<A>one\r\n$ ", "\r\n$ "),
+            ("<A><B>one\r\n$ ", "\r\n$ "),
+        ] {
+            // Where the end isn't marked, only the Enter before it tells.
+            let enter = |x: &mut Terminal| {
+                if !first.contains("$ <B>") {
+                    x.after_enter();
+                }
+            };
+            let mut x = t(&marks(&format!("out\r\n{first}")));
+            assert!(!goes_on(&x), "{first:?}");
+            feed(&mut x, "if a");
+            assert!(!goes_on(&x), "{first:?}");
+            for _ in 0..2 {
+                enter(&mut x);
+                feed(&mut x, further);
+                let a = x.input_area().unwrap_or_default();
+                assert_eq!((a.before.as_str(), a.goes_on), ("$ ", true), "{further:?}");
+                feed(&mut x, "b");
+                assert!(goes_on(&x), "{further:?}");
+            }
+            // The command runs or is given up.
+            for next in ["\r\n<C>", "$ ", "\r\n<D;0>", "$ ", "\r\n", first] {
+                feed(&mut x, next);
+                assert!(!goes_on(&x), "{further:?} {next:?}");
+            }
+            for over in [Terminal::reset, |x: &mut Terminal| assert!(x.begin_again())] {
+                feed(&mut x, first);
+                enter(&mut x);
+                feed(&mut x, further);
+                assert!(goes_on(&x), "{further:?}");
+                over(&mut x);
+                feed(&mut x, "$ ");
+                assert!(!goes_on(&x));
+            }
+        }
+        // Windows' console shows its whole screen again, once the window has another size: first it goes to its top.
+        let again = "\x1b[?25l\x1b[Hone\x1b[K\r\n$ \x1b[K\r\n\x1b[K\r\n\x1b[K\x1b[2;3H\x1b[?25h";
+        let mut x = t(&marks("<A>$ <B>"));
+        feed(&mut x, again);
+        let a = x.input_area().unwrap_or_default();
+        assert_eq!((a.at_mark(), a.goes_on), (Some(("$ ", "")), false));
+        // The command goes on after that. Then it does so on a screen that is shown again, too.
+        x.after_enter();
+        for more in ["if a\r\n$ ", again] {
+            feed(&mut x, more);
+            x.after_enter();
+            assert!(goes_on(&x), "{more:?}");
+        }
+        // PowerShell on Linux and macOS puts the cursor on the next row without one: there the Enter tells, or that row
+        // if it was sent before the prompt was shown.
+        for sent_before in [false, true] {
+            let mut x = t(&marks("<A>$ <B>if a"));
+            if !sent_before {
+                x.after_enter();
+            }
+            feed(&mut x, "\x1b[2;1H$ ");
+            assert!(goes_on(&x), "{sent_before}");
+            x.after_enter();
+            feed(&mut x, "\x1b[3;1H<A>$ <B>");
+            assert!(!goes_on(&x), "{sent_before}");
+        }
+        // Its next prompt comes the same way, though only the start may be marked.
+        let mut x = t(&marks("<A>$ "));
+        x.after_enter();
+        feed(&mut x, "\x1b[2;1H<A>$ ");
+        assert!(!goes_on(&x));
+        // What is typed may take more rows by itself. Both marks come before a prompt that takes two lines.
+        for shown in [&*format!("<A>$ <B>{}", "a".repeat(50)), "<A><B>one\r\n$ "] {
+            assert!(!goes_on(&t(&marks(shown))), "{shown:?}");
+        }
+    }
+
+    #[test]
+    fn a_prompt_that_is_shown_again_stays_what_it_was() {
+        let goes_on = |x: &Terminal| x.input_area().unwrap_or_default().goes_on;
+        let feed = |x: &mut Terminal, s: &str| x.feed(marks(s).as_bytes());
+        // For a new size of the window Bash shows only the last line of its prompt again, which Ghostty's script marks
+        // like one for a further line of a command.
+        let (first, again) = ("<A>one\r\n<P;k=s>$ <B>", "\r\x1b[K\r<P;k=s>$ <B>");
+        let mut x = t(&marks(first));
+        // Windows' console shows its whole screen again before that.
+        for console in ["", "\x1b[?25l\x1b[Hone\x1b[K\r\n$ \x1b[K\r\n\x1b[K\x1b[2;3H\x1b[?25h"] {
+            feed(&mut x, console);
+            feed(&mut x, again);
+            assert!(!goes_on(&x), "{console:?}");
+        }
+        // A higher window has room for lines from before, and the prompt goes down with them.
+        let mut x = t(&marks(&format!("{}{first}", "out\r\n".repeat(9))));
+        x.resize(40, 9);
+        assert!(!goes_on(&x));
+        // After Enter it is another one, also where the cursor goes down without a line break.
+        x.after_enter();
+        for shown in ["if a\x1b[1B\x1b[1G<P;k=s>$ <B>", again] {
+            feed(&mut x, shown);
+            assert!(goes_on(&x), "{shown:?}");
+        }
+        // And so it is after a line break, if Enter was sent before the first one was shown.
+        feed(&mut x, &format!("\r\n<D>{first}"));
+        assert!(!goes_on(&x));
+        for shown in ["if a\r\n<P;k=s>$ <B>", again] {
+            feed(&mut x, shown);
+            assert!(goes_on(&x), "{shown:?}");
+        }
+        // Zsh marks neither the start nor the end when it shows one again.
+        for (shown, again, further) in [
+            ("<A>\r<P;k=i>$ <B>", "\r\x1b[J<P;k=i>$ ", false),
+            ("<A>\r<P;k=i>$ <B>if a\r\n<A>\r<P;k=s>$ <B>", "\r\x1b[J<P;k=s>$ ", true),
+            (first, "\r\x1b[J<P;k=s>$ ", false),
+        ] {
+            let mut x = t(&marks(shown));
+            for _ in 0..3 {
+                assert_eq!(goes_on(&x), further, "{shown:?}");
+                feed(&mut x, again);
+            }
+        }
+        // Where no end is marked only the Enter tells, and a shell may show its prompt again before it answers that.
+        let (one, two) = ("<A>$ ", "<A>one\r\n<A;k=s>$ ");
+        let (one_again, two_again) = (format!("\r\x1b[J{one}"), format!("\r\x1b[1A\x1b[J{two}"));
+        for (first, again) in [(one, one_again.repeat(2)), (two, two_again)] {
+            let mut x = t(&marks(&format!("out\r\n{first}")));
+            x.after_enter();
+            feed(&mut x, &format!("{again}if a\r\n<A;k=s>$ "));
+            assert!(goes_on(&x), "{first:?}");
+            // The command is given up.
+            feed(&mut x, &format!("^C\r\n{first}"));
+            assert!(!goes_on(&x), "{first:?}");
+        }
+        // What a session shows first counts as the answer to an Enter, and a command may show nothing (`read -s`).
+        for before in ["", "<A>$ read -s a\r\n<C>"] {
+            let mut x = t(&marks(before));
+            x.after_enter();
+            feed(&mut x, two);
+            assert!(!goes_on(&x), "{before:?}");
+        }
+    }
+
+    /// PowerShell on Linux and macOS goes there without a line break: only the lower row tells it if Enter was sent
+    /// before the prompt was shown.
+    #[test]
+    fn a_further_line_stays_one_when_the_screen_gets_another_size() {
+        let goes_on = |x: &Terminal| x.input_area().unwrap_or_default().goes_on;
+        // In the middle of the screen, under lines that a higher one has room for.
+        let prompt = marks(&format!("{}\x1b[3;1H\x1b[J<A>$ <B>if a", "out\r\n".repeat(9)));
+        // The last leaves room for three letters in a row.
+        for (cols, rows) in [(40, 9), (40, 4), (3, 5)] {
+            // Before that line is shown, or after.
+            for before in [true, false] {
+                let mut x = t(&prompt);
+                if before {
+                    x.resize(cols, rows);
+                    assert!(!goes_on(&x), "{cols} {rows}");
+                }
+                x.feed(b"\x1b[1E$ ");
+                if !before {
+                    assert!(goes_on(&x));
+                    x.resize(cols, rows);
+                }
+                assert!(goes_on(&x), "{cols} {rows} {before}");
+                x.feed(marks("^C\r\n<A>$ <B>").as_bytes());
+                assert!(!goes_on(&x), "{cols} {rows} {before}");
+            }
+        }
+        // The cursor of a full-screen program says nothing of it.
+        let mut x = t(&prompt);
+        x.feed(b"\x1b[?1049h\x1b[5;1H");
+        x.resize(40, 9);
+        x.feed(b"\x1b[?1049l");
+        assert!(!goes_on(&x));
+    }
+
+    #[test]
+    fn a_right_prompt_with_marks_of_its_own_leaves_those_of_the_prompt() {
+        for shown in [
+            // iTerm2's script for Zsh, which shows it once typing can start.
+            "<A>web$ <B>\x1b[36G<P;k=r>~/s<B>\x1b[6G",
+            "<A>web$ <B>\x1b[36G<A;k=r>~/s\x1b[6G",
+            // Nushell shows it first, and marks where typing starts after it.
+            "<A;k=i>web$ \x1b[36G<P;k=r>~/s\x1b[6G<B>",
+        ] {
+            let mut x = t(&marks(shown));
+            let at_mark = |x: &Terminal| {
+                let a = x.input_area().unwrap_or_default();
+                a.at_mark().map(|(prompt, typed)| (prompt.to_string(), typed.to_string()))
+            };
+            assert_eq!(at_mark(&x), Some(("web$ ".into(), String::new())), "{shown:?}");
+            x.feed(b"ls");
+            assert_eq!(at_mark(&x), Some(("web$ ".into(), "ls".into())), "{shown:?}");
+            x.feed(marks("\r\n<C>").as_bytes());
+            assert_eq!(x.shell_mark(), &ShellMark::Running, "{shown:?}");
+            // The next prompt has its own end, with a right prompt and without.
+            for (next, prompt) in [(shown, "web$ "), ("<A>db$ <B>", "db$ ")] {
+                x.feed(marks(&format!("<D>\r\n{next}")).as_bytes());
+                assert_eq!(at_mark(&x), Some((prompt.into(), String::new())), "{shown:?}");
+            }
+            // And so has one after a session that ended in a right prompt.
+            x.feed(marks("<P;k=r>").as_bytes());
+            x.reset();
+            x.feed(marks("$ <B>").as_bytes());
+            assert_eq!(at_mark(&x), Some(("$ ".into(), String::new())), "{shown:?}");
+        }
+    }
+
+    #[test]
+    fn what_a_shell_shows_before_and_after_its_prompt_is_not_part_of_it() {
+        let whole = |x: &Terminal| x.input_area().unwrap_or_default().before;
+        let before = |x: &Terminal| whole(x)[x.input_area().unwrap_or_default().filled..].to_string();
+        // Output without an end of line: a mark, and blanks up to the edge, so the prompt starts on the next row.
+        let zsh = |mark: &str| format!("\x1b[1m\x1b[7m{mark}\x1b[27m\x1b[1m\x1b[0m");
+        for (output, mark, own) in [
+            (14, zsh("%"), "web% "),
+            (14, zsh("#"), "web# "),
+            (38, zsh("%"), "web% "),
+            (39, zsh("%"), "web% "),
+            (14, "\x1b[2m\u{23ce}\x1b[m".into(), "~> "),
+        ] {
+            let mut x = t(&format!("{}{mark}{}\r \r{own}", "x".repeat(output), " ".repeat(39)));
+            assert_eq!(before(&x), own, "{output} {mark:?}");
+            // What is typed wraps as ever.
+            let long = "x".repeat(60);
+            x.feed(long.as_bytes());
+            assert_eq!(before(&x), format!("{own}{long}"));
+        }
+        // The window gets narrower than the row of a right prompt, and the shell shows its prompt again.
+        let mut x = t("web% \x1b[36G~/src\x1b[6G");
+        x.resize(30, 5);
+        x.feed(b"\r\x1b[Jweb% \x1b[26G~/src\x1b[6G");
+        assert_eq!(before(&x), "web% ");
+        // A row that typed text fills is part of it, whatever is at the edge.
+        let x39 = "x".repeat(39);
+        for typed in [
+            format!("{x39}%yz"),
+            format!("{x39}#yz"),
+            format!("{x39} yz"),
+            format!("{x39}\u{65e5}yz"),
+            format!("{} \u{65e5}yz", "x".repeat(38)),
+        ] {
+            assert_eq!(before(&t(&typed)), typed);
+        }
+        assert_eq!(before(&t(&format!("{x39}\x1b[7mx\x1b[myz"))), format!("{x39}xyz"));
+        // Nothing tells such a row from one where blanks were typed at the edge, so it is still there.
+        let typed = format!("web% {}  y", "x".repeat(33));
+        assert_eq!((whole(&t(&typed)), before(&t(&typed))), (typed, "y".into()));
+        let after = |shown: &str| {
+            let a = t(&format!("web% \x1b7{shown}\x1b8")).input_area().unwrap_or_default();
+            (a.after_blank, a.after_at_edge && a.below_blank)
+        };
+        assert_eq!(after(""), (true, false));
+        // Its right prompt leaves the last column free; Fish's doesn't. Some end in coloured blanks or a wide letter.
+        for right in ["\x1b[35G~/src", "\x1b[36G~/src", "\x1b[33G~/src\x1b[44m  \x1b[m", "\x1b[36G~/\u{65e5}"]
+        {
+            assert_eq!(after(right), (false, true), "{right}");
+        }
+        // A suggestion right after the cursor or one blank on, up to the edge, text that ends before the edge or goes
+        // on below, and text at the edge of the row that the line goes on in.
+        let next_row = format!("{}\x1b[35G~/src", " ".repeat(36));
+        for other in [
+            "ls -l /srv/files/of/ana/and/others/",
+            " ls -l /srv/files/of/ana/and/others",
+            "\x1b[20Glater",
+            "\x1b[35G~/src and more",
+            &next_row,
+        ] {
+            assert_eq!(after(other), (false, false), "{other}");
+        }
+    }
+
+    #[test]
+    fn a_line_after_a_backslash_is_known() {
+        let x39 = "x".repeat(39);
+        for (shown, is) in [
+            ("$ rm x \\\r\n> ".to_string(), true),
+            // Before a right prompt, however near that is, but not in the line itself.
+            (format!("$ rm \\{}web \r\n> ", " ".repeat(30)), true),
+            (format!("$ rm {}\\ web \r\n> ", "x".repeat(29)), true),
+            (format!("$ 日 \\{}日 \r\n> ", " ".repeat(30)), true),
+            ("$ rm a\\  b\r\n> ".into(), false),
+            (format!("$ rm a\\b{}web \r\n> ", " ".repeat(28)), false),
+            (format!("$ rm a\\ b{}web \r\n$ ", " ".repeat(27)), false),
+            (format!("$ cd /'{}'\\ 'b/' web \r\n$ ", "x".repeat(21)), false),
+            // In a further row of the line above, at the end of a full one as Zsh leaves it, and before a line that
+            // takes several.
+            (format!("$ {x39} \\\r\n> "), true),
+            (format!("$ {}\\ \r\r\n> ", "x".repeat(37)), true),
+            (format!("$ {}y \r\r\n> ", "x".repeat(37)), false),
+            (format!("$ rm x \\\r\n> {x39} y"), true),
+            // Not in the line itself, nor in one further up.
+            ("$ rm x\r\n> \\".into(), false),
+            ("$ rm x \\\r\n> y\r\n$ ".into(), false),
+            (format!("$ {x39}\\y"), false),
+            ("$ a\\b\r\n$ ".into(), false),
+            ("$ ".into(), false),
+        ] {
+            assert_eq!(t(&shown).input_area().unwrap().after_backslash, is, "{shown:?}");
+        }
+        // It may be out of the window, but not gone.
+        let mut x = t("$ rm x \\\r\n> ");
+        x.resize(40, 1);
+        assert!(x.input_area().unwrap().after_backslash);
+        // Nothing is above the oldest line, also where some of its own rows are compacted already.
+        let mut x = t(&format!("{x39}\\{}", "x".repeat(40 * (LONGEST + 100))));
+        while x.compact(20) {}
+        assert!(!x.archive.is_empty() && !x.input_area().unwrap().after_backslash);
+    }
+
+    #[test]
+    fn the_line_above_is_told_by_its_first_row() {
+        let long = format!("└> echo '{}", "x".repeat(39));
+        for (shown, above) in [
+            ("└> echo 'a\r\n└> ".to_string(), "└> echo 'a"),
+            // Either line may take more rows.
+            (format!("{long}\r\n└> "), &long[..42]),
+            (format!("$ a\r\n{long}"), "$ a"),
+            ("└> true\r\n┌ web\r\n└> ".into(), "┌ web"),
+            ("$ a\r\n\r\n$ ".into(), ""),
+            ("└> ".into(), ""),
+        ] {
+            assert_eq!(t(&shown).input_area().unwrap().above, above, "{shown:?}");
+        }
+    }
+
+    #[test]
+    fn the_line_typed_at_goes_on_from_rows_that_are_full() {
+        let x39 = "x".repeat(39);
+        for (above, joined) in [
+            // Marked as wrapped, broken by a line editor, and the same where a blank or a wide letter was next.
+            (format!("{x39}yz"), format!("{x39}yz")),
+            (format!("{}   yz", "x".repeat(37)), format!("{}   yz", "x".repeat(37))),
+            (format!("{x39}y\r\nz"), format!("{x39}yz")),
+            (format!("{x39}\r\nz"), format!("{x39} z")),
+            (format!("{x39}\u{65e5}z"), format!("{x39}\u{65e5}z")),
+            // Far more rows than the screen has.
+            ("x".repeat(4000), "x".repeat(4000)),
+            // A line that ends before the edge.
+            (format!("{}\r\nz", "x".repeat(38)), "z".into()),
+        ] {
+            let x = t(&format!("one\r\n{above} & more\x1b[7D"));
+            let line = x.cursor_line();
+            let row = format!("{}{}", &line.before[line.row..], line.after);
+            assert_eq!(row.trim_end(), x.cursor_text(), "{above:?}");
+            assert_eq!((line.before, line.after.trim_end()), (joined, " & more"), "{above:?}");
+        }
+    }
+
+    /// A session can end anywhere, and the next one starts on the same screen.
+    #[test]
+    fn a_session_that_begins_again_finds_a_new_terminal_under_what_is_shown() {
+        // As a shell draws it: a prompt, a line typed over the edge, and changed on one of its first rows.
+        let next = format!("$ {}\x1b[3A\x1b[9D\x1b[Kq\tq", "0123456789".repeat(19));
+        let screen = |x: &Terminal| {
+            let g = x.term.grid();
+            let rows: Vec<_> = (0..5).map(|l| g[Line(l)].clone()).collect();
+            let looks = (x.term.cursor_style(), x.term.colors()[1], x.shell_mark().clone());
+            (rows, g.cursor.clone(), g.saved_cursor.clone(), x.mode(), looks)
+        };
+        let mut new = t("");
+        new.feed(next.as_bytes());
+        let typed = format!("\x1b]133;A\x07$ \x1b]133;B\x07{}", "x".repeat(45));
+        let left: [&[u8]; 20] = [
+            // The cursor at the end of that line, in it, and on its first row.
+            b"",
+            b"\x1b[5D",
+            b"\x1b[A",
+            // What a program set: no wrapping, part of the screen to scroll and to count in, typing that pushes on.
+            b"\x1b[?7l",
+            b"\x1b[2;3r",
+            b"\x1b[2;3r\x1b[?6h",
+            b"\x1b[4h",
+            b"\x1b[20h",
+            // Its colours and letters, and the cursor's looks.
+            b"\x1b[7;41m",
+            b"\x1b(0",
+            b"\x1b)0\x0e",
+            b"\x1b[?25l\x1b[5 q",
+            b"\x1b]4;1;#123456\x07\x1b[3g\x1b7",
+            // What it wanted to hear of keys, pastes and the mouse.
+            b"\x1b[?1h\x1b=\x1b[>1u\x1b[?2004h",
+            b"\x1b[?1000h\x1b[?1003h\x1b[?1006h\x1b[?1004h\x1b[?1007l",
+            // A screen of its own, and one it was still drawing.
+            b"\x1b[?1049h\x1b[Hone\r\ntwo\r\nthree\r\nfour\r\nfive\x1b[>5u",
+            b"\x1b[?2026h held",
+            // The middle of a sequence, of a title and of a letter.
+            b"\x1b[12",
+            b"\x1b]2;half a ti",
+            b"\xe2\x82",
+        ];
+        for left in left {
+            let mut x = t(&typed);
+            x.feed(left);
+            let what = String::from_utf8_lossy(left);
+            assert!(x.begin_again(), "{what:?}");
+            assert_eq!(x.cursor(), (0, 2), "{what:?}");
+            x.feed(next.as_bytes());
+            assert_eq!(screen(&x), screen(&new), "{what:?}");
+            assert!(x.all_text().starts_with("$ xxxxx"), "{what:?}");
+            assert!(x.all_text().ends_with(&format!("\n{}", new.all_text())), "{what:?}");
+        }
+        // What it was still drawing is shown, and what comes next is no part of a message it broke off.
+        let mut x = t("\x1b[?2026hlate");
+        x.begin_again();
+        assert_eq!(x.row_text(0), "late");
+        let mut x = t("\x1b]7;file://h/etc");
+        x.begin_again();
+        x.take_events();
+        x.feed(b"\x07");
+        assert_eq!(x.take_events(), [TermEvent::Bell]);
+        // The first one, on a screen nothing was shown on.
+        let mut x = t("");
+        assert!(!x.begin_again());
+        x.feed(next.as_bytes());
+        assert_eq!((screen(&x), x.history()), (screen(&new), new.history()));
+    }
+    #[test]
+    fn a_session_begins_again_on_the_next_row_and_no_further() {
+        // After a line that was ended, right there.
+        let mut x = t("$ exit\r\nlogout\r\n");
+        x.begin_again();
+        assert_eq!((x.cursor(), x.history()), ((0, 2), 0));
+        // On the last row, what is shown moves up by one.
+        let mut x = t("1\r\n2\r\n3\r\n4\r\n$ ls");
+        x.begin_again();
+        assert_eq!((x.cursor(), x.history(), x.row_text(3)), ((0, 4), 1, "$ ls".into()));
+        // But not what is being looked at further back.
+        x.feed(b"$ \r\n$ \r\n$ vi");
+        x.scroll(2);
+        let shown = |x: &Terminal| (0..5).map(|r| x.row_text(r)).collect::<Vec<_>>();
+        let before = shown(&x);
+        x.begin_again();
+        assert_eq!(shown(&x), before);
     }
 
     #[test]
@@ -1527,6 +2338,30 @@ mod tests {
         x.resize(20, 7);
         let after = x.offset() as f64 / x.history() as f64;
         assert!((before - after).abs() < 0.01, "{before} then {after}");
+    }
+    #[test]
+    fn a_row_kept_free_is_no_part_of_the_screen_and_comes_back_with_what_it_had() {
+        use input::{Mods, Mouse};
+        let mut x = t("\x1b[?1000h\x1b[?1006hhttps://a.example\x1b[5;1Hhttps://b.example");
+        let rows = |x: &Terminal| (0..5).map(|r| x.row_text(r)).collect::<Vec<_>>();
+        let before = rows(&x);
+        x.keep_row(true);
+        assert_eq!((x.size().rows, x.room(), x.cursor()), (4, 5, (17, 3)));
+        assert_eq!(x.link_at(2, 3).unwrap().target, "https://b.example");
+        assert!(x.link_at(2, 4).is_none());
+        // A program hears of no row or column it does not have.
+        let press = |x: &Terminal, col, row| x.mouse(Mouse::Press(0), col, row, Mods::default());
+        assert_eq!(press(&x, 2, 3), b"\x1b[<0;3;4M");
+        assert_eq!(press(&x, 2, 4), b"\x1b[<0;3;4M");
+        assert_eq!(press(&x, 99, 99), b"\x1b[<0;40;4M");
+        x.keep_row(false);
+        assert_eq!((x.size().rows, x.cursor(), rows(&x)), (5, (17, 4), before));
+        // It follows the room there is. Where that is one row, the screen has it.
+        x.keep_row(true);
+        for (room, rows) in [(9, 8), (2, 1), (1, 1), (3, 2)] {
+            x.resize(40, room);
+            assert_eq!((x.size().rows, x.room()), (rows, room));
+        }
     }
     #[test]
     fn the_last_lines_start_where_a_wrapped_line_begins() {

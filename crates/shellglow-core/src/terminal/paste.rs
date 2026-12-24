@@ -61,7 +61,7 @@ const DESTRUCTIVE: &[&str] = &[
 ];
 
 /// What ends a line: a carriage return is Enter to a shell, and some editors use the Unicode ones.
-fn is_line_end(c: char) -> bool {
+pub fn is_line_end(c: char) -> bool {
     matches!(c, '\n' | '\r' | '\u{85}' | '\u{2028}' | '\u{2029}')
 }
 

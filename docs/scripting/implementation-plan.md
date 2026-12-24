@@ -8,7 +8,7 @@
 | Sandboxed Lua 5.4, limits, stops that can't be caught | `vm/`, `limits.rs` | `tests/sandbox.rs` |
 | The same in a worker process | `worker.rs`, `bin/worker.rs` | `tests/worker.rs`, `tests/hostile_worker.rs` |
 | Broker, capabilities, scopes, approvals | `broker.rs`, `permissions.rs` | `tests/engine.rs`, `tests/local_files.rs` |
-| Executions, events, history, audit record | `execution.rs`, `events.rs`, `history.rs`, `audit.rs` | `tests/engine.rs`, `tests/library.rs` |
+| Executions, events, history, audit record | `execution.rs`, `events.rs`, `history.rs`, `audit.rs` | `tests/engine.rs`, `tests/library.rs`, `tests/history.rs` |
 | Library, modules, versions, presets, signatures | `registry.rs`, `modules.rs`, `signing.rs` | `tests/library.rs`, `tests/signing.rs` |
 | Schedules | `scheduler.rs`, `zone.rs` | `tests/scheduler.rs` |
 | The Lua API, its reference, annotations and editor catalogue | `vm/`, `api.txt`, `documentation.rs` | `tests/api.rs`, `tests/documentation.rs` |
@@ -32,7 +32,7 @@
 ## Left to do
 
 1. **Schedules.** The app doesn't start the `Scheduler`, and has no screen to make a schedule. `scripts.allow_scheduled` decides it ahead of time.
-2. **Past runs.** `history.json` is written and pruned; nothing lists it.
+2. **Past runs.** `history.jsonl` is written and pruned; nothing lists it.
 3. **Open terminals.** A run can't be given a terminal that is already open, so `sessions.terminal` scripts have nothing to use, and `EventKind::TerminalControl` isn't shown.
 4. **Transfers.** The `FileTransfers` adapter over the transfer queue. Until then a script's copies go through its own SFTP channel: whole files up to 16 MiB, no resuming.
 5. **The engine's words.** Its messages (refusals, errors, what a permission means) are English and have to become translatable there. The app's own words around them are translated.

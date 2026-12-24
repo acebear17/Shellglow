@@ -149,7 +149,7 @@ Une macro retient ce que vous avez tapé dans un terminal pour que Shellglow pui
 2. Tapez vos commandes comme d'habitude.
 3. Appuyez de nouveau sur **Enregistrer une macro** pour arrêter. Un message indique **Macro enregistrée sous** suivi de son nom.
 
-Le nom est la première commande que vous avez tapée (raccourcie si elle est longue). Chaque ligne jusqu'à Entrée devient une étape, et les pauses de plus d'une seconde sont conservées comme des attentes (30 secondes au plus chacune). Les lettres effacées avec Retour arrière sont omises.
+Le nom est la première commande que vous avez tapée (raccourcie si elle est longue). Chaque ligne jusqu'à Entrée devient une étape, et les pauses de plus d'une seconde sont conservées comme des attentes (30 secondes au plus chacune). Après une touche qui peut terminer un programme, comme **Ctrl+C**, une pause plus courte est conservée aussi. Les lettres effacées avec Retour arrière sont omises.
 
 Les mots de passe ne sont jamais enregistrés : tout ce qui est tapé pendant que le terminal masque votre saisie, ou qui n'est pas apparu à l'écran, est écarté.
 

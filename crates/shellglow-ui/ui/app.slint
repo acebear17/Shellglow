@@ -2,7 +2,7 @@
 import "../../../assets/fonts/JetBrainsMono-Regular.ttf";
 import { Palette } from "std-widgets.slint";
 import { Theme, Look } from "theme.slint";
-import { Api, Words, TabRow, HostForm } from "api.slint";
+import { Api, Words, TabRow, HostForm, Room } from "api.slint";
 import { Icons } from "icons.slint";
 import { Button, IconButton, Field, Choice, Toggle, Label, Icon, Dialog, Line, Tip, TipLayer, Hit, Spinner, Keys, Dot, Ghost, Status, Roving, Uncovered } from "widgets.slint";
 import { HostsPage, HostSheet } from "hosts.slint";
@@ -252,6 +252,22 @@ component Tab inherits Rectangle {
     if root.front : Rectangle { y: parent.height - 2px; height: 2px; x: Theme.s2; width: parent.width - 16px; background: Theme.accent; border-radius: 1px; }
 }
 
+// Where something was clicked that went away. For half a second it takes the clicks right there: the second one of a
+// double click isn't for what is there now.
+component Gone inherits TouchArea {
+    width: 0px;
+    height: 0px;
+    wait := Timer { interval: 500ms; running: root.height > 0px; triggered => { root.height = 0px; } }
+    public function from(at: Point, width: length, height: length) {
+        // The mouse may move a little between the two.
+        self.x = at.x - 8px;
+        self.y = at.y - 8px;
+        self.width = width + 16px;
+        self.height = height + 16px;
+        wait.restart();
+    }
+}
+
 component Overlays inherits Rectangle {
     // Another page: what was pointed at may be gone.
     property <string> page: Api.page;
@@ -296,7 +312,13 @@ component Overlays inherits Rectangle {
                     accessible-role: button;
                     accessible-label: m.title;
                     accessible-action-default => { Api.menu-open = false; Api.menu-pick(m.id); }
-                    mt := TouchArea { clicked => { Api.menu-open = false; Api.menu-pick(m.id); } }
+                    mt := TouchArea {
+                        clicked => {
+                            used.from({ x: self.absolute-position.x + self.mouse-x, y: self.absolute-position.y + self.mouse-y }, 0px, 0px);
+                            Api.menu-open = false;
+                            Api.menu-pick(m.id);
+                        }
+                    }
                     Icon { x: 9px; source: Icons.named(m.icon); tone: m.on ? Theme.bad : Theme.soft; size: 14px * Theme.scale; }
                     Label { x: 14px + 20px * Theme.scale; width: parent.width - self.x - (m.detail == "" ? 10px : 100px * Theme.scale); text: m.title; color: m.on ? Theme.bad : Theme.text; }
                     Label { x: parent.width - 90px * Theme.scale; width: 82px * Theme.scale; text: m.detail; color: Theme.faint; font-size: Theme.t-small; horizontal-alignment: right; }
@@ -711,6 +733,8 @@ component Overlays inherits Rectangle {
         }
     }
 
+    // Under the toasts: another one that moved there can be closed right after the first.
+    toast-gone := Gone { }
     // Toasts: completion, warning, error. Each can be dismissed.
     VerticalLayout {
         x: root.width - self.width - 20px;
@@ -727,6 +751,8 @@ component Overlays inherits Rectangle {
             accessible-role: text;
             accessible-label: t.text;
             accessible-live-region: polite;
+            // A click beside its buttons isn't for what lies under it.
+            TouchArea { }
             Rectangle { x: 0; width: 4px; background: t.kind == 2 ? Theme.bad : t.kind == 1 ? Theme.warn : Theme.good; }
             HorizontalLayout {
                 padding-left: Theme.s4;
@@ -742,11 +768,20 @@ component Overlays inherits Rectangle {
                     }
                 }
                 tx := Label { text: t.text; wrap: word-wrap; horizontal-stretch: 1; }
-                if t.action != "" : VerticalLayout { alignment: center; Button { quiet: true; text: t.action; clicked => { Api.toast-action(t.id); } } }
-                VerticalLayout { alignment: center; IconButton { icon: Icons.close; tip: @tr("Dismiss"); clicked => { Api.toast-close(t.id); } } }
+                if t.action != "" : VerticalLayout {
+                    alignment: center;
+                    Button {
+                        quiet: true;
+                        text: t.action;
+                        clicked => { used.from(self.absolute-position, self.width, self.height); Api.toast-action(t.id); }
+                    }
+                }
+                VerticalLayout { alignment: center; IconButton { icon: Icons.close; tip: @tr("Dismiss"); clicked => { toast-gone.from(self.absolute-position, self.width, self.height); Api.toast-close(t.id); } } }
             }
         }
     }
+    // Over them, for a line of the menu too: one that moved there may offer something.
+    used := Gone { }
 
     TipLayer { width: 100%; height: 100%; }
 
@@ -940,6 +975,8 @@ export component TabWindow inherits Window {
     init => { Api.win-width = self.width; Api.win-height = self.height; }
     changed width => { Api.win-width = self.width; Tip.text = ""; }
     changed height => { Api.win-height = self.height; Tip.text = ""; }
+    // The room a terminal has in this window, before its pane is there (`TerminalPage.room`).
+    public pure function room(x: float, y: float, w: float, h: float, load: bool, held: bool) -> Room { terminals.room(x, y, w, h, load, held) }
     forward-focus: keys;
     // Locking hides what had the keyboard: it comes here, so Enter still brings up the main window.
     property <bool> locked: Api.locked;
@@ -979,7 +1016,7 @@ export component TabWindow inherits Window {
             Rectangle {
                 visible: !Api.locked;
                 vertical-stretch: 1;
-                TerminalPage { width: 100%; height: 100%; }
+                terminals := TerminalPage { width: 100%; height: 100%; }
                 // An AI program waits for an answer: asked in every window, so it is seen wherever the person is.
                 if Api.approvals.length > 0 : AskBanner {
                     x: (parent.width - self.width) / 2;
@@ -1032,6 +1069,8 @@ export component App inherits Window {
     init => { Api.win-width = self.width; Api.win-height = self.height; }
     changed width => { Api.win-width = self.width; Tip.text = ""; }
     changed height => { Api.win-height = self.height; Tip.text = ""; }
+    // The room a terminal has in this window, before its pane is there (`TerminalPage.room`).
+    public pure function room(x: float, y: float, w: float, h: float, load: bool, held: bool) -> Room { terminals.room(x, y, w, h, load, held) }
     // What the system asks for (1 light, 2 dark, 0 not known), followed as it changes: the desktop portal on
     // Linux may answer after the window is up.
     out property <int> system-look: Palette.color-scheme == ColorScheme.light ? 1 : Palette.color-scheme == ColorScheme.dark ? 2 : 0;
@@ -1193,7 +1232,7 @@ export component App inherits Window {
                     vertical-stretch: 1;
                     clip: true;
                     if Api.page == "hosts" : HostsPage { width: 100%; height: 100%; }
-                    TerminalPage { width: 100%; height: 100%; visible: Api.page == "terminal"; }
+                    terminals := TerminalPage { width: 100%; height: 100%; visible: Api.page == "terminal"; }
                     if Api.page == "files" : FilesPage { width: 100%; height: 100%; }
                     if Api.page == "forwards" : ForwardsPage { width: 100%; height: 100%; }
                     if Api.page == "snippets" : SnippetsPage { width: 100%; height: 100%; }

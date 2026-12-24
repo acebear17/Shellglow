@@ -47,7 +47,10 @@ export struct DocData { view: int, busy: bool, note: string, place: string, side
 // kind: what the pane shows. Empty for a terminal; otherwise the kind its content registered
 // (docs/dev/workspace-content.md), whose own data is in the struct of its name: desk for "desktop", doc for
 // "document".
-export struct PaneRow { kind: string, desk: DeskData, doc: DocData, id: string, title: string, x: float, y: float, w: float, h: float, rows: [image], cell-h: int, state: int, state-text: string, active: bool, chosen: bool, offset: int, history: int, cut: bool, lines: int, read-only: bool, recording: bool, ground: color, can-retry: bool, cell-w: int, ghost: image, ghost-col: int, ghost-row: int, ghost-on: bool, remark: image, remark-row: int, remark-level: int, remark-on: bool, lift: bool, assist-text: string, ai: AiBarData }
+// laid: which laying out of the panes it is from.
+export struct PaneRow { laid: int, kind: string, desk: DeskData, doc: DocData, id: string, title: string, x: float, y: float, w: float, h: float, rows: [image], cell-h: int, state: int, state-text: string, active: bool, chosen: bool, offset: int, history: int, cut: bool, lines: int, read-only: bool, recording: bool, ground: color, can-retry: bool, cell-w: int, ghost: image, ghost-col: int, ghost-row: int, ghost-on: bool, remark: image, remark-row: int, remark-level: int, remark-on: bool, assist-text: string, ai: AiBarData }
+// The room a pane has for its rows of text.
+export struct Room { w: length, h: length }
 export struct DividerRow { path: string, columns: bool, x: float, y: float, w: float, h: float, at: float }
 export struct ServerRow { id: string, title: string, note: string, address: string, running: bool, enabled: bool, locked: bool, folder: bool, password: bool, dhcp: bool, writes: bool, list: bool, port: string, reach: string, reach-warn: bool, fingerprint: string }
 // state: 0 left, 1 connected, 2 answered, 3 not answered, 4 heard
@@ -322,6 +325,8 @@ export global Api {
     // tabs and panes
     in property <[TabRow]> tabs;
     in property <[PaneRow]> panes;
+    // Goes up when the panes are laid out anew.
+    in property <int> laid;
     in property <[DividerRow]> dividers;
     in property <[MeterRow]> meters;
     in property <bool> meters-shown;
@@ -408,7 +413,8 @@ export global Api {
     callback toggle-macro();
     in property <bool> macro-on;
     callback reconnect(string);
-    callback pane-resized(string, length, length);
+    // How big a pane is: the pane, the laying out it is from, its width and its height.
+    callback pane-resized(string, int, length, length);
     // A key typed into a terminal: its pane, its text, then Ctrl, Alt, Shift and Meta as the toolkit gives them.
     callback key(string, string, bool, bool, bool, bool) -> bool;
     // macOS only: the system's app menu, whose About, Settings and Quit (Command-Q) are Shellglow's own, so quitting
@@ -445,6 +451,8 @@ export global Api {
 
     // search inside a terminal
     in-out property <bool> find-open;
+    // Goes up each time Find is asked for. Its field takes the keyboard then, also when it is open already.
+    in property <int> find-turn;
     in-out property <string> find-text;
     in property <string> find-count;
     callback find(string);
@@ -996,13 +1004,15 @@ export global Api {
 
     // Something over the window holds the keyboard, out of the reach of the window's own keys: a dialog, the
     // palette, a menu, the host sheet. What had the keyboard goes with it; once none is left, the window takes
-    // the keyboard back (`Uncovered`). A dialog added over the window belongs here.
-    out property <bool> covered: self.palette-open || self.prompt-open || self.paste-open || self.update-open
+    // the keyboard back (`Uncovered`). A dialog added over the window belongs here: in the first list if it is a
+    // page's own, out of sight once that page is left, and else in the second.
+    out property <bool> covered: self.covered-anywhere || self.forward-open || self.snippet-open || self.run-review-open
+        || self.macro-open || self.key-making || self.identity-adding;
+    out property <bool> covered-anywhere: self.palette-open || self.prompt-open || self.paste-open || self.update-open
         || self.import-step > 0 || self.passbolt-open || self.bitwarden-open || self.pass-install-open
         || self.reservations-open || self.ai-add-open || self.picker-open || self.recording != "" || self.asking
-        || self.menu-open || self.sheet-open || self.forward-open || self.snippet-open || self.run-review-open
-        || self.macro-open || self.key-making || self.identity-adding || self.edit-conflict.open
-        || self.script-form-open || self.share-open || self.raise-open || self.ai-full-open;
+        || self.menu-open || self.sheet-open || self.edit-conflict.open || self.script-form-open
+        || self.share-open || self.raise-open || self.ai-full-open;
     // The Keys page's own two dialogs: a new key, a new sign-in.
     in-out property <bool> key-making;
     in-out property <bool> identity-adding;
@@ -1965,6 +1975,23 @@ export global Words {
         if (id == "update-busy") { return @tr("The update didn't install: another installation was running. Try again once it has finished."); }
         if (id == "update-failed") { return @tr("The update didn't install (the Windows installer stopped with code {}). You still have the version you had.", a); }
         if (id == "update-installed") { return @tr("Shellglow {} is installed. It opens as the new version the next time you start it.", a); }
+        return self.say-cd(id, a, b);
+    }
+
+    // Change Directory Here: a folder beside a terminal, typed into that terminal (sides.rs). `a` is its name, `b` its
+    // whole path. A function of its own: the Rust made of one nests a level deeper with each of its lines, and rustc
+    // runs out of stack in a longer one.
+    pure function say-cd(id: string, a: string, b: string) -> string {
+        if (id == "cd-here") { return @tr("Change Directory Here"); }
+        if (id == "cd-not-folder") { return @tr("{} isn't a folder.", a); }
+        // The name of a folder further up may be why.
+        if (id == "cd-unwritable") { return @tr("The path {} can't be typed safely into this shell. Change to it there yourself.", b); }
+        if (id == "cd-network") { return @tr("Shellglow can't change to network folders without a drive letter."); }
+        if (id == "cd-typed") { return @tr("Something may already be typed in the terminal. Press Enter or Ctrl+C there first."); }
+        if (id == "cd-busy") { return @tr("Something is still running in the terminal. Try again once it has ended."); }
+        if (id == "cd-unsure") { return @tr("Shellglow can't tell whether the terminal is waiting for a command."); }
+        if (id == "cd-type") { return @tr("Type it"); }
+        if (id == "cd-copy") { return @tr("Copy command"); }
         // What is said about how much AI programs do on their own has a file of its own.
         return AiWords.say(id, a, b);
     }

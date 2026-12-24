@@ -365,6 +365,7 @@ impl Core {
         let view = self.new_live(&title, Some(&h), h.protocol, SIZE);
         view.read_only.store(true, Ordering::Relaxed);
         view.show_for(Held { program: by.id.clone(), name: by.name.clone(), kind: HeldAs::View });
+        self.assist_fit(&view);
         view.set_shown();
         view.view_runs.0.fetch_add(1, Ordering::AcqRel);
         self.tell(super::Event::Opened(view.id.clone()));

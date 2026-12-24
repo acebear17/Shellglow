@@ -22,7 +22,7 @@ This page is for whoever changes a workflow or has to read a failed one. `CONTRI
 | **`windows`**, **`arch`**, **`debian`**, **`fedora`** | formatting, Clippy, unsafe code, generated policy files or a test | the commands in `CONTRIBUTING.md` |
 | **`deny`** | a licence, advisory or source `deny.toml` refuses | `cargo deny check` |
 | **`i18n`** | the template is out of date, a file can't be read, or a placeholder or plural differs | `python3 scripts/quality/translations.py` (needs gettext) |
-| **`openssh`** | a recorded session no longer matches a real server | in CI only |
+| **`openssh`** | a recorded session no longer matches a real server, or Change Directory Here fails in a terminal there | in CI only |
 | **`commits`** | a missing sign-off or a title that isn't a Conventional Commit | `git commit -s` |
 | `binding` | the vault's binding with the real systemd-creds or keyring | `sh tests/linux-binding/run.sh <program>` |
 | `… performance` | a budget of ADR 0004 #1: more than 5 % worse than the commit it starts from, or a start of 300 ms | see `benches/README.md` |

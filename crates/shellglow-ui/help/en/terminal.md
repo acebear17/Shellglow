@@ -194,13 +194,21 @@ In the file pane you can:
 
 Beside a local shell there is nothing to download, and a file you drop has its name typed in the terminal.
 
+To take the terminal to a folder, right-click the folder in the file pane and choose **Change Directory Here**. Shellglow types the command that changes folder into that terminal, and only that one, even while you type into several panes at once; the shell keeps everything else, such as its history and variables. The keyboard then goes back to the terminal. It is offered for one folder at a time, while the terminal is connected and isn't read only.
+
+Shellglow runs the command only in the shell the terminal was opened with, and only while that shell waits at an empty prompt: never over something typed, into a program or a password question, or while an AI program uses the terminal. It can tell for shells on this computer (except in the Flatpak) and on Linux servers, when the shell shows its usual prompt, one that ends in $, #, %, > or ❯ and a space, or one whose start and end it marks (OSC 133, often called shell integration; Fish does so from version 4.3 on). In PowerShell, Command Prompt, Ksh, Nushell and Fish before version 4 a prompt of your own has to be marked; in the others, one that also has such a sign and a space earlier, as in a folder named C# Projects. A prompt that is only > counts as the question for the rest of a command, except in tcsh, where it is the usual one. In a shell without a line editor, such as dash, only the usual prompt counts. Some questions look exactly like a prompt, such as those asked with **read -e** in Bash: answer them first, or the command counts as the answer. The prompt for further lines of a command can look like one too, if you or a theme for your shell changed it (**PS2**): finish that command first or press Ctrl+C, or Shellglow's becomes part of it.
+
+When the command isn't run, a message says why. If nothing is typed there and the line looks like an empty prompt all the same, for example after **sudo -i** or while a program that your start-up files put in the background runs, the message offers **Type it**, which puts the command there without running it, so you can look at it and press Enter yourself. In most other cases it offers **Copy command**. Whatever you type counts as typed until you press Enter or Ctrl+C, even a key that a program took, such as q.
+
+A letter such as é, and some signs, may show as numbers in the command, so that the shell reads them right. Fish before version 3.4 may not read them after **Type it** or **Copy command**. A path that can't be typed safely is refused. Shells of Windows servers, and network folders without a drive letter, aren't supported.
+
 Transfers appear at the bottom of the pane. When there are no files to show, the pane says why: **No files to show** when the tab is neither an SSH connection nor a shell on this computer (WSL has files of its own), with **Choose a host** and **This computer's files**; **Connecting…** while the terminal connects; and **Not connected** once its connection has ended, with **Connect again** for a saved host. The files appear by themselves as soon as the terminal is connected, also after it reconnects, and the pane never shows files from a connection that has ended.
 
-@index: file pane; files beside terminal; Follow terminal folder; download; upload; drag and drop
+@index: file pane; files beside terminal; Follow terminal folder; Change Directory Here; cd; download; upload; drag and drop
 
 ## Reconnecting {#terminal-reconnect}
 
-When a connection is not simply working, a note at the bottom of the pane says what is happening, such as **Connecting…** or why the session ended.
+When a connection is not simply working, a note at the bottom of the pane says what is happening, such as **Connecting…** or why the session ended. When it connects again, the new session starts on a line of its own, under what the terminal shows. With a serial port, the text goes on where it stopped.
 
 #### When the line drops
 

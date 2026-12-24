@@ -569,7 +569,8 @@ fn paint_desktop(f: &mut Frame) {
 // ---- files ----
 
 /// Files and folders that are only listed: what the file page shows of a made-up place.
-struct Shown {
+#[derive(Default)]
+pub struct Shown {
     label: String,
     home: String,
     folders: BTreeMap<String, Vec<Entry>>,

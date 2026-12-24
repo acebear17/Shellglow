@@ -6,10 +6,10 @@ use super::Core;
 use crate::access::{Event as Audited, NewEntry};
 use crate::assist::context::{self, Facts, Names};
 use crate::assist::provider::{AssistProvider, CODEX, Call, GEMINI, Kind, Models, Providers, Reply, Status};
-use crate::assist::screen::{self, Quiet};
+use crate::assist::screen::{self, QUIET, Quiet};
 use crate::assist::{
-    Assist, Ghost, GhostAt, KeyOutcome, Level, Missing, Pressed, RemarkAt, Shown, Slot, Toggle, TurnOn, View,
-    Why, both, completion, fits, fits_row, remark,
+    Assist, Ghost, KeyOutcome, Level, Missing, Overlay, Pressed, Shown, Slot, Toggle, TurnOn, View, Why,
+    both, completion, fits, remark,
 };
 use crate::live::Live;
 use crate::terminal::input::{Key, Mods};
@@ -24,8 +24,6 @@ use zeroize::Zeroizing;
 const HOSTS: &str = "assist.hosts";
 /// The local terminal, as a host.
 pub const LOCAL: &str = "local";
-/// Output must have stopped this long for a line to be a prompt, when the shell sends no marks.
-const QUIET: Duration = Duration::from_millis(150);
 /// How long typing must pause before an app is asked, at the least: what a key the screen doesn't show yet, or
 /// Tab, always gets.
 const PAUSE: Duration = Duration::from_millis(300);
@@ -131,8 +129,20 @@ impl Core {
             self.assist.clear_all();
         }
         for s in self.sessions() {
+            self.assist_fit(&s);
             s.assist_changed();
         }
+    }
+
+    /// Keep a terminal's last row free while remarks are on for its host, or give it back (ADR 0032 §5). Nobody
+    /// types in a view of a program's commands, so none shows there.
+    pub(super) fn assist_fit(&self, live: &Live) {
+        live.keep_row(|| {
+            self.assist.live.load(Ordering::Acquire)
+                && self.settings.bool("ai_assist.remarks")
+                && self.assist_host_on(&host_of(live))
+                && !live.is_view()
+        });
     }
 
     /// One line in the record of AI use. False when it couldn't be written: a request it is about must not go.
@@ -587,61 +597,48 @@ impl Core {
         }
     }
 
-    /// What a tab shows of Assist now. Nothing at all unless something was asked for.
+    /// What a tab shows of Assist now. Nothing at all unless something was asked for. The window doesn't use this: it
+    /// places [`Self::assist_overlay`] on the terminal it draws its rows from.
     pub fn assist_view(&self, id: &str) -> View {
+        match self.session(id) {
+            Some(live) => {
+                let overlay = self.assist_overlay(id);
+                live.with(|t| overlay.place(t))
+            }
+            None => View::default(),
+        }
+    }
+
+    /// What a tab would show of Assist, to be placed on the terminal (ADR 0032 §5). Read without holding the
+    /// terminal.
+    pub fn assist_overlay(&self, id: &str) -> Overlay {
         match (self.assist.existing(id), self.session(id)) {
-            (Some(slot), Some(live)) if self.assist_acts() => self.assist_view_of(&live, &slot),
-            _ => View::default(),
+            (Some(slot), Some(live)) if self.assist_acts() => self.assist_overlay_of(&live, &slot),
+            _ => Overlay::default(),
         }
     }
 
     fn assist_view_of(&self, live: &Live, slot: &Slot) -> View {
-        let (ghost, shown) = {
+        let overlay = self.assist_overlay_of(live, slot);
+        live.with(|t| overlay.place(t))
+    }
+
+    fn assist_overlay_of(&self, live: &Live, slot: &Slot) -> Overlay {
+        let (ghost, remark) = {
             let st = Assist::state(slot);
             if st.echo_off {
-                return View::default();
+                return Overlay::default();
             }
             (st.ghost.clone(), st.remark.clone())
         };
-        if ghost.is_none() && shown.is_none() {
-            return View::default();
+        if ghost.is_none() && remark.is_none() {
+            return Overlay::default();
         }
         // A host Assist was turned off for shows nothing of it, and its keys pass.
         if !self.assist_host_on(&host_of(live)) {
-            return View::default();
+            return Overlay::default();
         }
-        live.with(|t| {
-            let (rows, cols) = (t.size().rows, t.size().cols);
-            let area = t.input_area();
-            let mut v = View::default();
-            let Some(area) = area else { return v };
-            let scrolled = t.offset() != 0;
-            if let Some(g) = ghost
-                && !scrolled
-                && area.before == g.before
-                && area.col == g.col
-                && area.row == g.row
-                && area.after_blank
-                && area.below_blank
-                // A narrower terminal since: it would run past the edge.
-                && fits_row(&g.text, g.col, cols)
-            {
-                v.ghost = Some(GhostAt { text: g.text, col: g.col, row: g.row });
-            }
-            if let Some(s) = shown
-                && area.before == s.before
-                && let Some(at) = t.cursor_view_row()
-            {
-                let row = at + 1;
-                if row < rows {
-                    v.remark = Some(RemarkAt { remark: s.remark, row });
-                } else if !scrolled {
-                    v.remark = Some(RemarkAt { remark: s.remark, row });
-                    v.lift = true;
-                }
-            }
-            v
-        })
+        Overlay::new(ghost, remark)
     }
 
     /// Whether the tab's host is a network device. Looked up once for the tab (a store read, and for WSL a walk
@@ -907,7 +904,7 @@ impl Core {
             let s = completion(suggestion, &asking.input, device);
             // Nothing to add, an answer that isn't a completion, or a line the remark already says is wrong:
             // nothing shows, and nothing from before stays. (One that wouldn't fit before the row's end is
-            // kept but never shown: see `assist_view_of`.)
+            // kept but never shown: see `Overlay::place`.)
             let wrong = st
                 .remark
                 .as_ref()

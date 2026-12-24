@@ -7,6 +7,7 @@ pub(crate) mod files;
 pub(crate) mod job;
 pub(crate) mod looks;
 pub(crate) mod pipe_acl;
+pub(crate) mod programs;
 pub(crate) mod setup;
 pub(crate) mod window_move;
 

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Resizing split panes without the pointer (#82): the shortcuts, the palette, the menu and the dividers.
 
-use super::{World, labelled, world};
+use super::{World, click_again_at, labelled, world};
 use crate::ui::Ui;
 use shellglow_core::shortcuts::{Chord, Key as Bound};
+use shellglow_core::workspace::Toward;
 use slint::platform::{Key, WindowEvent};
 use slint::{ComponentHandle, Model};
 
@@ -123,6 +124,52 @@ fn nothing_is_resized_while_only_one_pane_is_shown() {
 }
 
 #[test]
+fn a_pane_that_is_picked_while_only_one_is_shown_takes_its_place() {
+    let w = three();
+    let ui = &w.ui;
+    let ids: Vec<String> = places(ui).into_iter().map(|(id, _)| id).collect();
+    let shown = || places(ui).into_iter().map(|(id, _)| id).collect::<Vec<_>>();
+    ui.toggle_focus_mode();
+    assert_eq!(shown(), ids[2..]);
+    // From elsewhere in the window, or with the keys.
+    ui.show_pane(&ids[0]);
+    assert_eq!((shown(), ui.active()), (ids[..1].to_vec(), Some(ids[0].clone())));
+    ui.move_focus(Toward::Right);
+    assert_eq!((shown(), ui.active()), (ids[1..2].to_vec(), Some(ids[1].clone())));
+    ui.toggle_focus_mode();
+    assert_eq!(shown(), ids);
+}
+
+/// Let some time pass, in milliseconds.
+fn passes(ms: u64) {
+    i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(ms));
+}
+
+#[test]
+fn the_keyboard_goes_to_the_next_pane_though_the_find_bar_is_open() {
+    let w = three();
+    let ui = &w.ui;
+    for (alone, to) in [(false, Toward::Left), (true, Toward::Right)] {
+        if alone {
+            ui.toggle_focus_mode();
+        }
+        // Looking at the tree makes the panes, as drawing them would.
+        assert_eq!(labelled(ui, SIDE_BY_SIDE).is_empty(), alone);
+        passes(200);
+        ui.api().set_find_open(true);
+        assert!(!labelled(ui, "Find in this terminal").is_empty());
+        passes(200);
+        let left = ui.active();
+        ui.move_focus(to);
+        passes(0);
+        assert!(labelled(ui, "Find in this terminal").is_empty());
+        passes(200);
+        assert_ne!(ui.active(), left);
+        assert_eq!(ui.state.borrow().typing_in, ui.active());
+    }
+}
+
+#[test]
 fn the_palette_the_menu_and_keys_of_ones_own_resize_too() {
     let w = three();
     let ui = &w.ui;
@@ -170,6 +217,16 @@ fn tap(ui: &Ui, key: Key) {
     ui.app.window().dispatch_event(WindowEvent::KeyReleased { text });
 }
 
+/// Tab until the divider side by side has the keyboard. The arrow that tells moves it a step.
+fn tab_to_the_divider(ui: &Ui) {
+    let reached = (0..150).any(|_| {
+        tap(ui, Key::Tab);
+        tap(ui, Key::RightArrow);
+        front(ui)[0] == 55
+    });
+    assert!(reached, "Tab never reaches the divider");
+}
+
 #[test]
 fn a_divider_is_a_slider_the_keyboard_and_a_screen_reader_can_move() {
     // A terminal keeps Tab for its program, so this starts before it takes the keyboard.
@@ -184,14 +241,74 @@ fn a_divider_is_a_slider_the_keyboard_and_a_screen_reader_can_move() {
     assert_eq!(front(ui), [50, 50, 50, 50]);
 
     // Tab reaches it; the arrows move it and Home evens the panes out.
-    let reached = (0..150).any(|_| {
-        tap(ui, Key::Tab);
-        tap(ui, Key::RightArrow);
-        front(ui)[0] == 55
-    });
-    assert!(reached, "Tab never reaches the divider");
+    tab_to_the_divider(ui);
     tap(ui, Key::RightArrow);
     assert_eq!(front(ui)[0], 60);
     tap(ui, Key::Home);
     assert_eq!(front(ui), [50, 50, 50, 50]);
+}
+
+#[test]
+fn escape_on_a_divider_gives_the_keyboard_to_the_terminal_in_front() {
+    let w = laid_out();
+    let ui = &w.ui;
+    // With the find bar open, a terminal doesn't take the keyboard by itself.
+    ui.api().set_find_open(true);
+    tab_to_the_divider(ui);
+    passes(200);
+    assert_eq!(ui.state.borrow().typing_in, None);
+    let sizes = front(ui);
+    tap(ui, Key::Escape);
+    // At once: the next key isn't for the divider any more.
+    passes(0);
+    tap(ui, Key::RightArrow);
+    assert_eq!(front(ui), sizes);
+    passes(200);
+    assert_eq!(ui.state.borrow().typing_in, ui.active());
+}
+
+#[test]
+fn the_keyboard_is_given_back_to_no_other_pane() {
+    let w = three();
+    let ui = &w.ui;
+    for (id, _) in places(ui) {
+        ui.pick_pane(&id);
+        passes(0);
+        assert_eq!(labelled(ui, SIDE_BY_SIDE).len(), 1);
+        passes(200);
+        ui.api().set_back_to_pane(ui.api().get_back_to_pane() + 1);
+        passes(0);
+        assert_eq!(ui.state.borrow().typing_in, Some(id));
+    }
+}
+
+#[test]
+fn find_opened_right_after_escape_on_a_divider_keeps_the_keyboard() {
+    let w = laid_out();
+    let ui = &w.ui;
+    tab_to_the_divider(ui);
+    tap(ui, Key::Escape);
+    passes(0);
+    assert_eq!(ui.state.borrow().typing_in, ui.active());
+    ui.api().set_find_open(true);
+    passes(0);
+    assert!(!labelled(ui, "Find in this terminal").is_empty());
+    passes(200);
+    assert_eq!(ui.state.borrow().typing_in, None);
+}
+
+#[test]
+fn a_click_in_the_find_bar_right_after_escape_on_a_divider_takes_the_keyboard_there() {
+    let w = laid_out();
+    let ui = &w.ui;
+    ui.api().set_find_open(true);
+    tab_to_the_divider(ui);
+    let field = labelled(ui, "Find in this terminal").remove(0);
+    let (at, size) = (field.absolute_position(), field.size());
+    tap(ui, Key::Escape);
+    passes(0);
+    assert_eq!(ui.state.borrow().typing_in, ui.active());
+    click_again_at(ui, at.x + size.width / 2.0, at.y + size.height / 2.0);
+    passes(200);
+    assert_eq!(ui.state.borrow().typing_in, None);
 }
