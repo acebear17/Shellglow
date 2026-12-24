@@ -216,8 +216,9 @@ struct Osc {
     over: bool,
     titles: usize,
     /// What the sequence just finished was, when the place it ended at counts: a shell mark (OSC 133 A, B, C or
-    /// D, but `s` where the prompt for a further line starts, and `p` where a prompt may be the one it had already),
-    /// `J` for clearing the scrollback (CSI 3 J), `c` for a full reset (ESC c).
+    /// D, but `S` where the prompt for a further line starts, `s` where that or a further row of the first one does, and
+    /// `p` where a prompt may be the one it had already), `J` for clearing the scrollback (CSI 3 J), `c` for a full
+    /// reset (ESC c).
     new_mark: Option<u8>,
     /// Those marks in the bytes given back, each with where in them it ended, so the cursor can be read there.
     marks: Vec<(usize, u8)>,
@@ -227,8 +228,9 @@ struct Osc {
     clicks: bool,
     /// A right prompt started since, and didn't end.
     right: bool,
-    /// Whether the cursor went on by a line break since typing could start (133;B) or Enter was sent. Not if it was put
-    /// in the top left corner first: so Windows' console starts when it shows the whole screen again, line by line.
+    /// Whether the cursor went on by a line break since a prompt started (133;A), typing could start (133;B) or Enter
+    /// was sent. Not if it was put in the top left corner first: so Windows' console starts when it shows the whole
+    /// screen again, line by line.
     line_broke: Option<bool>,
 }
 
@@ -518,10 +520,16 @@ impl Osc {
             let same = self.line_broke != Some(true);
             match (mark, kind) {
                 ("P", Some("s" | "c")) if same && self.last == Some(b'B') => self.marked(b'p'),
+                // Zsh from version 5.10 on starts every prompt alike, and only then says which kind it is.
+                ("P", Some("s" | "c")) if self.line_broke.is_none() && self.last == Some(b'A') => {
+                    self.marked(b'S');
+                }
                 ("A" | "P", Some("s" | "c")) => self.marked(b's'),
                 ("A" | "P", Some("r")) => self.right = self.last == Some(b'B'),
                 // After a marked end this counts as the next one: PowerShell shows that without a line break.
-                ("A" | "P", _) if same && matches!(self.last, Some(b'A' | b's' | b'p')) => self.marked(b'p'),
+                ("A" | "P", _) if same && matches!(self.last, Some(b'A' | b's' | b'S' | b'p')) => {
+                    self.marked(b'p');
+                }
                 ("A" | "P", _) => self.marked(b'A'),
                 ("B", _) => self.marked(b'B'),
                 ("C", _) => self.marked(b'C'),
@@ -541,7 +549,7 @@ impl Osc {
         if std::mem::take(&mut self.right) && mark == b'B' {
             return;
         }
-        if mark == b'B' {
+        if matches!(mark, b'A' | b'B') {
             self.line_broke = None;
         }
         self.last = Some(mark);
@@ -752,13 +760,14 @@ impl Terminal {
                 self.entered = false;
             }
             self.further = match m {
+                b'S' => true,
                 // The first prompt's own further lines are marked like that too, and its end may not be marked.
                 b's' => self.further || self.entered || !matches!(self.mark, ShellMark::Prompt { .. }),
                 b'p' | b'B' => self.further,
                 _ => false,
             };
             self.mark = match m {
-                b'A' | b's' | b'p' => ShellMark::Prompt { clicks: self.osc.clicks },
+                b'A' | b's' | b'S' | b'p' => ShellMark::Prompt { clicks: self.osc.clicks },
                 b'B' => ShellMark::Input { prompt: self.text_before_cursor().0 },
                 b'C' => ShellMark::Running,
                 _ => ShellMark::Done,
@@ -1753,6 +1762,7 @@ mod tests {
             ("<A;click_events=1>~> \r\n<A>~> ", false),
             ("<A>~> \r\n<A;click_events=1>~> ", true),
             ("<A;click_events=1>~> <P;k=r>web", true),
+            ("<A;click_events=1>\r<P;k=s>~> ", false),
         ] {
             assert_eq!(t(&marks(shown)).shell_mark(), &ShellMark::Prompt { clicks }, "{shown:?}");
         }
@@ -1768,6 +1778,13 @@ mod tests {
             ("<A>$ <B>", "\r\n<A;k=s>$ <B>"),
             ("<A>$ ", "\r\n<A;k=s>$ "),
             ("<A;k=i>$ <B>", "\r\n<P;cl=m;k=c>$ <B>"),
+            // Zsh marks the start of each first, from version 5.10 on.
+            (
+                "<A;cl=m;aid=1>\r\x1b[0m\x1b[J<P;k=i>$ \x1b[K<B>",
+                "\r\n<A;cl=m;aid=1>\r\x1b[0m\x1b[J<P;k=s>$ \x1b[K<B>",
+            ),
+            // The same with marks that a person has in both prompts.
+            ("<A>\r<P;k=i><A>$ <B>", "\r\n<A>\r<P;k=s><A>$ <B>"),
             // Nushell goes there without a line break. Here its prompt takes two lines.
             ("<A;k=i;click_events=1>$ <B>", "\x1b[1B\x1b[1G<A;k=s>one\r\n<A;k=s>$ <B>"),
             // It isn't marked, and nothing else tells it from the first.
@@ -1890,6 +1907,18 @@ mod tests {
         for shown in ["if a\r\n<P;k=s>$ <B>", again] {
             feed(&mut x, shown);
             assert!(goes_on(&x), "{shown:?}");
+        }
+        // Zsh marks neither the start nor the end when it shows one again.
+        for (shown, again, further) in [
+            ("<A>\r<P;k=i>$ <B>", "\r\x1b[J<P;k=i>$ ", false),
+            ("<A>\r<P;k=i>$ <B>if a\r\n<A>\r<P;k=s>$ <B>", "\r\x1b[J<P;k=s>$ ", true),
+            (first, "\r\x1b[J<P;k=s>$ ", false),
+        ] {
+            let mut x = t(&marks(shown));
+            for _ in 0..3 {
+                assert_eq!(goes_on(&x), further, "{shown:?}");
+                feed(&mut x, again);
+            }
         }
         // Where no end is marked only the Enter tells, and a shell may show its prompt again before it answers that.
         let (one, two) = ("<A>$ ", "<A>one\r\n<A;k=s>$ ");

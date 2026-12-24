@@ -1132,6 +1132,7 @@ async fn a_further_line_of_a_command_is_known_without_a_mark() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_folder_s_name_is_text_also_in_a_command_that_goes_on() {
     use shellglow_core::session::cd::{How, Outcome};
+    use shellglow_core::terminal::ShellMark;
     let w = world().await;
     let root = w.root.to_string_lossy().replace('\\', "/");
     for file in [".zshrc", ".yashrc"] {
@@ -1179,6 +1180,11 @@ async fn a_folder_s_name_is_text_also_in_a_command_that_goes_on() {
             prompt_after(&s, &before).await;
         };
         prompt_after(&s, "").await;
+        // Zsh marks its prompts by itself from version 5.10 on, so there the line isn't typed.
+        if s.with(|t| *t.shell_mark() != ShellMark::None) {
+            w.core.close_session(&s.id);
+            continue;
+        }
         sends(&format!("{alike}\r")).await;
         for (name, begin, end) in begun {
             let to = format!("{root}/{n}/{name}");
