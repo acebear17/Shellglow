@@ -563,7 +563,9 @@ fn empty_prompt(s: &Seen, area: &InputArea) -> Option<bool> {
             s.probe.shell,
             Kind::Fish | Kind::Nushell | Kind::Elvish | Kind::PowerShell | Kind::CommandPrompt
         );
-    if !area.ends_at_cursor() || !area.below_blank || marked || reads_on {
+    // And the last row of a prompt of several rows, if the others aren't above it.
+    let last_row = area.after_same && area.before.starts_with(['└', '╰']);
+    if !area.ends_at_cursor() || !area.below_blank || marked || reads_on || last_row {
         return None;
     }
     // Nothing was typed, so a row that ends in blanks is one that the shell filled, before its prompt.
@@ -581,8 +583,9 @@ fn empty_prompt(s: &Seen, area: &InputArea) -> Option<bool> {
         // And while Fish does. From version 4 on it marks where a prompt starts, saying that it takes clicks there, and
         // when a command runs. An older one marks only what a person has it mark, often no more than the start.
         Kind::Fish if *s.mark != ShellMark::Prompt { clicks: true } => false,
-        // Not while others do, but for a few (`read -e` in Bash and yash, `vared` and `select` in Zsh, `read -n`
-        // in mksh after `stty -echo`). Without a word of the system's, only a line editor asks for pastes to be marked.
+        // Not while others do, but for a few (`read -e` in Bash and yash, `vared`, `select` and `correct` in Zsh,
+        // `read -n` in mksh after `stty -echo`). Without a word of the system's, only a line editor asks for pastes to
+        // be marked.
         _ => s.probe.edits.unwrap_or(s.shell_marks_pastes()),
     })
 }
@@ -651,8 +654,8 @@ fn goes_on(shell: Kind, prompt: &str) -> bool {
         "" => prompt == ">" && shell != Kind::Csh,
         // What Bash says of its keys where it is asked to (`show-mode-in-prompt`).
         "(ins)" | "(cmd)" | "@" | "+" | ":" => true,
-        // Some of Zsh's own themes have blocks there.
-        _ => ZSH_OPEN.split(' ').any(|open| open == word) || rest.chars().all(|c| " ….->❯█▓▒░".contains(c)),
+        // Some of Zsh's own themes have blocks there, and one of Oh My Zsh's a line.
+        _ => ZSH_OPEN.split(' ').any(|open| open == word) || rest.chars().all(|c| " ….->❯█▓▒░|".contains(c)),
     }
 }
 
@@ -1248,6 +1251,7 @@ mod tests {
             let s = seen(shell, &a);
             assert_eq!(ready(&s), Ok(()), "{prompt}");
             // Without the system's word it may be anything that shows the same: typed for the person, never run.
+            (Kind::Bash, "\u{2514}> "),
             let unknown = Seen { probe: Probe { alone: None, ..s.probe }, ..s };
             assert_eq!(ready(&unknown), Err(Wait::Unsure { looks: true }), "{prompt}");
             assert_eq!(may_type(&unknown), Ok(()), "{prompt}");
@@ -1418,6 +1422,7 @@ mod tests {
                 assert_eq!((ready(&s), may_type(&s)), (Err(why), Err(why)), "{before:?}");
             }
         }
+            (Kind::Bash, " |> "),
         for (shell, before) in [(Kind::Posix, "$ "), (Kind::CommandPrompt, r"C:\>")] {
             // Something is shown after the prompt or under it.
             for a in [
@@ -1506,6 +1511,15 @@ mod tests {
         let a = InputArea { below_blank: false, ..empty() };
         assert_eq!(ready(&seen(Kind::Posix, &a)), Err(Wait::Unsure { looks: true }));
         // PowerShell says itself that another computer or program reads what is typed.
+        // Or by the last row of a prompt of several that is right under another: the first prompt has its other rows
+        // there. One of a single row is under the last command, if that showed nothing.
+        for (prompt, last_row) in
+            [("\u{2514}> ", true), ("\u{2570}\u{2500}\u{276f} ", true), ("$ ", false), ("ana@web:~$ ", false)]
+        {
+            let a = InputArea { after_same: true, ..area(prompt) };
+            let is = if last_row { Err(Wait::Unsure { looks: false }) } else { Ok(()) };
+            assert_eq!(ready(&seen(Kind::Bash, &a)), is, "{prompt}");
+        }
         for (shell, prompt, is) in [
             (Kind::PowerShell, r"[web]: PS C:\> ", Err(Wait::Unsure { looks: true })),
             (Kind::PowerShell, "[Process:4242]: \u{276f} ", Err(Wait::Unsure { looks: true })),

@@ -268,8 +268,10 @@ pub struct InputArea {
     pub after_at_edge: bool,
     /// Nothing is shown on the screen's rows under the cursor's line.
     pub below_blank: bool,
-    /// The line above ends in a backslash, as one does that a shell reads on after.
+    /// The line above ends in a backslash, as one does that a shell reads on after. A right prompt may be behind that.
     pub after_backslash: bool,
+    /// The line above begins with what this one has before the cursor.
+    pub after_same: bool,
     /// By the shell's marks this is a further line of a command, whatever its prompt looks like: that is marked as one
     /// for such a line, or it isn't marked, and after the one that is came an Enter, a line break or a lower row.
     pub goes_on: bool,
@@ -977,6 +979,14 @@ impl Terminal {
         })
     }
 
+    /// Whether something is shown at the right edge of a row, as a right prompt is. Zsh leaves the last column free,
+    /// and such a prompt may end in blanks of its own or a wide character.
+    fn shown_at_edge(&self, line: Line) -> bool {
+        let row = self.row(line);
+        let last = (0..self.size.cols).rfind(|c| !matches!(row[Column(*c)].c, ' ' | '\0'));
+        last.is_some_and(|last| last + 4 >= self.size.cols)
+    }
+
     /// The line being typed at: what is before the cursor, where the shell said typing starts, and whether anything is
     /// shown after the cursor or under its line. None on the alternate screen.
     pub fn input_area(&self) -> Option<InputArea> {
@@ -1011,13 +1021,10 @@ impl Terminal {
         let mut first_col = cursor.column.0;
         loop {
             let r = &self.term.grid()[l];
-            let mut shown = (first_col..self.size.cols).filter(|c| !matches!(r[Column(*c)].c, ' ' | '\0'));
-            if let Some(first) = shown.next() {
+            let shown = (first_col..self.size.cols).find(|c| !matches!(r[Column(*c)].c, ' ' | '\0'));
+            if let Some(first) = shown {
                 after_blank = false;
-                // Zsh leaves the last column free, and a right prompt may end in blanks of its own or a wide character.
-                after_at_edge = l == line
-                    && first > cursor.column.0 + 1
-                    && shown.next_back().unwrap_or(first) + 4 >= self.size.cols;
+                after_at_edge = l == line && first > cursor.column.0 + 1 && self.shown_at_edge(l);
                 break;
             }
             if !self.wraps(l) || l.0 >= self.size.rows as i32 - 1 {
@@ -1036,6 +1043,12 @@ impl Terminal {
             b += 1;
         }
         let above = self.line_start(line) - 1;
+        let has_above = above >= self.oldest();
+        let after_backslash = has_above && {
+            let text = self.line_text(above);
+            text.ends_with('\\') || (text.contains("\\ ") && self.shown_at_edge(above))
+        };
+        let after_same = has_above && self.line_text(self.line_start(above)).starts_with(before.trim_end());
         Some(InputArea {
             row: row as usize,
             col: cursor.column.0,
@@ -1045,7 +1058,8 @@ impl Terminal {
             after_blank,
             after_at_edge,
             below_blank,
-            after_backslash: above >= self.oldest() && self.line_text(above).ends_with('\\'),
+            after_backslash,
+            after_same,
             goes_on: self.further || next,
         })
     }
@@ -2025,6 +2039,11 @@ mod tests {
         let x39 = "x".repeat(39);
         for (shown, is) in [
             ("$ rm x \\\r\n> ".to_string(), true),
+            // Before a right prompt, but not in the line itself.
+            (format!("$ rm \\{}web \r\n> ", " ".repeat(30)), true),
+            (format!("$ 日 \\{}日 \r\n> ", " ".repeat(30)), true),
+            ("$ rm a\\ b\r\n> ".into(), false),
+            (format!("$ rm a\\b{}web \r\n> ", " ".repeat(28)), false),
             // In a further row of the line above, and before a line that takes several.
             (format!("$ {x39} \\\r\n> "), true),
             (format!("$ rm x \\\r\n> {x39} y"), true),
@@ -2045,6 +2064,22 @@ mod tests {
         let mut x = t(&format!("{x39}\\{}", "x".repeat(40 * (LONGEST + 100))));
         while x.compact(20) {}
         assert!(!x.archive.is_empty() && !x.input_area().unwrap().after_backslash);
+    }
+
+    #[test]
+    fn a_line_under_one_that_begins_the_same_is_known() {
+        let x39 = "x".repeat(39);
+        for (shown, is) in [
+            ("└> echo 'a\r\n└> ".to_string(), true),
+            // That may take more rows, or have nothing else.
+            (format!("└> echo '{x39}\r\n└> "), true),
+            ("└> \r\n└> ".into(), true),
+            ("┌ web\r\n└> ".into(), false),
+            ("└> true\r\n┌ web\r\n└> ".into(), false),
+            ("└> ".into(), false),
+        ] {
+            assert_eq!(t(&shown).input_area().unwrap().after_same, is, "{shown:?}");
+        }
     }
 
     #[test]

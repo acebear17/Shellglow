@@ -1030,9 +1030,10 @@ async fn a_shell_s_marks_tell_its_prompt_from_a_further_line_of_a_command() {
 }
 
 /// Where a shell marks nothing, a further line of a command is known by what its prompt says is open, whatever stands
-/// before that, or by the backslash that the line above ends in.
+/// before that, by the backslash that the line above ends in, or by the last row of a prompt of several without the
+/// others above it.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_further_line_is_known_by_what_is_open_or_a_backslash() {
+async fn a_further_line_of_a_command_is_known_without_a_mark() {
     use shellglow_core::session::cd::{How, Outcome, Wait};
     let w = world().await;
     let root = w.root.to_string_lossy().replace('\\', "/");
@@ -1045,11 +1046,19 @@ async fn a_further_line_is_known_by_what_is_open_or_a_backslash() {
     for mut p in every_shell(&root) {
         // How further lines are asked for, and a command that has one.
         let own = ("PS2='web> '", "echo \\");
+        let two_rows = r#"PS1="$(printf 'web\n\342\224\224> ')"; PS2="$(printf '\342\224\224> ')""#;
+        let two_rows = format!("bind 'set show-mode-in-prompt off'; {two_rows}");
         let begun = match &*p.label {
             "Zsh" => {
-                vec![("PS2='web %_> '", "echo 'a"), ("PS3='web ?# '", "select a in b; do :; done"), own]
+                let right = ("RPS1=web PS2='web> '", "echo \\");
+                vec![
+                    ("PS2='web %_> '", "echo 'a"),
+                    ("PS3='web ?# '", "select a in b; do :; done"),
+                    own,
+                    right,
+                ]
             }
-            "Bash" | "Git Bash" => vec![(":", "echo 'a"), own],
+            "Bash" | "Git Bash" => vec![(":", "echo 'a"), (&*two_rows, "echo 'a"), own],
             "sh" | "dash" | "ash" | "ksh" | "ksh93" | "mksh" | "yash" => vec![own],
             _ => continue,
         };
