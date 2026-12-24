@@ -81,6 +81,7 @@ What is left open:
 - **Copies edited in another program** sit unencrypted in the `editing` folder of Shellglow's data folder until the edit is closed, and survive a crash.
 - **IronRDP holds the password in a plain `String`** for the length of the sign-in; Shellglow zeroises its own copy (ADR 0040 §9).
 - **A tunnelled VNC session is unencrypted from the jump host on**, and the pane says so.
+- **A folder's name can come into a command that was begun.** Where a shell's prompt for further lines looks just like its first one, **Change Directory Here** can't tell them apart, and its line becomes part of that command. If that runs what it gets, as `ssh web "` does, part of the name can run in some shells (ADR 0065).
 - **Session logs**, when turned on, write terminal output to disk unencrypted. Text typed with echo off isn't in them. Policy `terminal.log_output` can force them off.
 
 ### AI access
