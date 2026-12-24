@@ -104,14 +104,16 @@ folder, when the person asks for it:
    Command Prompt, Ksh, Nushell and Fish leave it set as for a command whenever they ask, so there only the first two
    prompts count. The standard one may have the names of environments before it, such as Python's, but not in Ksh or in
    a shell without a line editor, where a question can look the same.
-   A prompt for a further line of a command doesn't count. It is known by its usual text (`>`, `quote>`), by its own
-   mark (`k=s`) or, where only the first prompt is marked, by an Enter, a line break or a lower row after that one.
-   Where a shell marks none, one that a person gave it can't be told if it ends as prompts do, nor can any of theirs
-   that is marked just like the first prompt. Nushell marks its own unless it is told not to. Fish marks where its
-   prompt starts from version 4 on, so one that ends as prompts do counts there, and where it ends from 4.3 on. Its own
-   mark says that it takes clicks there, as the one of kitty's script for older versions does; a plain one that a person
-   added there doesn't count. Fish marks its questions too: the marks also say when a command runs that may ask, but not
-   that a start file or a key's binding does.
+   A prompt for a further line of a command doesn't count. It is known by its usual text (`>`, `quote>`), also behind
+   what a theme or the line editor's mode puts there, by the backslash that the line above ends in, by its own mark
+   (`k=s`) or, where only the first prompt is marked, by an Enter, a line break or a lower row after that one. Where a
+   shell marks none, one that a person gave it can't be told otherwise if it ends as prompts do, nor can any of theirs
+   that is marked just like the first prompt. There the command becomes part of the one that was begun, and nothing of
+   the folder's name runs in that either (decision 5). Nushell marks its own unless it is told not to. Fish marks where
+   its prompt starts from version 4 on, so one that ends as prompts do counts there, and where it ends from 4.3 on. Its
+   own mark says that it takes clicks there, as the one of kitty's script for older versions does; a plain one that a
+   person added there doesn't count. Fish marks its questions too: the marks also say when a command runs that may ask,
+   but not that a start file or a key's binding does.
    PowerShell can also hand what is typed to another computer or program (`Enter-PSSession`, `Enter-PSHostProcess`), and
    reads it alone all the same. Only the name in brackets that it puts before the other's prompt says so, and there the
    command is only offered.
@@ -126,26 +128,28 @@ folder, when the person asks for it:
    itself started. Where nothing can be told, as in the Flatpak or on servers without `/proc`, nothing runs by itself.
 5. **A folder's name is only ever text to the shell.** Each kind of shell gets it in its own quotes, or with every
    character but the plainest by its number (in Fish that character alone and each `#`): where shells read bytes and a
-   letter is beyond ASCII, and where no quotes hold it. Another shell may read the line, as one may have been started
-   inside the first, or the person may paste it somewhere else. Where that can be, the name goes in quotes that all of
-   them read alike or, where there are none, by its numbers as the first shell reads them: another makes an error of
-   those or goes elsewhere, but runs nothing of the name. A macro that is being recorded keeps it like that too. Another
-   shell that it is played in may not know the command, as with anything else that was typed. On Windows, PowerShell and
-   Command Prompt know no numbers that other shells read too: what is copied there or kept in a macro has letters beyond
-   ASCII as they are, for shells that read UTF-8. A line editor with vi's keys may wait for commands of its own instead
-   of text, and nothing shows which. The shell is to stay where it is then. So where sh or one of its kin alone reads
-   the line, the quotes begin after the first `/`, which starts a search there that takes the rest of the line. Every
-   name has them, as a search for a plain one would bring back an older command. In Ksh `cd` starts text there instead,
-   and so do some drives' letters in Git Bash: the rest is then read as a path, and ends in a `/`, as only a folder's
-   can. The line goes in as a marked paste only in shells that ask for that themselves: the others take the marks for
-   keys, and a program that was cut off may have left them on. A name that can't be written this way is refused, and so
-   is one with a control character or anything else that ends a line. So are paths that name another computer
-   (`//server/share`), as a shell that went there would sign in to it, and the shells of Windows servers, which can't be
-   told apart. So is a line that a line editor may cut off, as the shell then waits in an open quote: one of more than
-   1022 characters in sh, Dash, mksh, yash and BusyBox's ash, as many as BusyBox's keeps, and one of more than 767 in
-   Ksh, whose editor keeps 1021 with vi's keys, its prompt among them. The person can also write the pane's path
-   themselves. Where one on a server goes up (`..`) or starts in their home folder, the server says which folder that
-   is, and the line names that one: a shell takes a `..` back from the text alone, also after a link to somewhere else.
+   letter is beyond ASCII, where no quotes hold it and, for sh and its kin, where it has a sign that does more outside
+   of quotes than make words. So nothing of it runs even if the line comes into a quote that is still open. Another
+   shell may read the line, as one may have been started inside the first, or the person may paste it somewhere else.
+   Where that can be, the name goes in quotes that all of them read alike or, where there are none, by its numbers as
+   the first shell reads them: another makes an error of those or goes elsewhere, but runs nothing of the name. A macro
+   that is being recorded keeps it like that too. Another shell that it is played in may not know the command, as with
+   anything else that was typed. On Windows, PowerShell and Command Prompt know no numbers that other shells read too:
+   what is copied there or kept in a macro has letters beyond ASCII as they are, for shells that read UTF-8. A line
+   editor with vi's keys may wait for commands of its own instead of text, and nothing shows which. The shell is to stay
+   where it is then. So where sh or one of its kin alone reads the line, the quotes begin after the first `/`, which
+   starts a search there that takes the rest of the line. Every name has them, as a search for a plain one would bring
+   back an older command. In Ksh `cd` starts text there instead, and so do some drives' letters in Git Bash: the rest is
+   then read as a path, and ends in a `/`, as only a folder's can. The line goes in as a marked paste only in shells
+   that ask for that themselves: the others take the marks for keys, and a program that was cut off may have left them
+   on. A name that can't be written this way is refused, and so is one with a control character or anything else that
+   ends a line. So are paths that name another computer (`//server/share`), as a shell that went there would sign in to
+   it, and the shells of Windows servers, which can't be told apart. So is a line that a line editor may cut off, as the
+   shell then waits in an open quote: one of more than 1022 characters in sh, Dash, mksh, yash and BusyBox's ash, as
+   many as BusyBox's keeps, and one of more than 767 in Ksh, whose editor keeps 1021 with vi's keys, its prompt among
+   them. The person can also write the pane's path themselves. Where one on a server goes up (`..`) or starts in their
+   home folder, the server says which folder that is, and the line names that one: a shell takes a `..` back from the
+   text alone, also after a link to somewhere else.
 
 | Option for Windows | Why not |
 |---|---|

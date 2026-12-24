@@ -268,6 +268,8 @@ pub struct InputArea {
     pub after_at_edge: bool,
     /// Nothing is shown on the screen's rows under the cursor's line.
     pub below_blank: bool,
+    /// The line above ends in a backslash, as one does that a shell reads on after.
+    pub after_backslash: bool,
     /// By the shell's marks this is a further line of a command, whatever its prompt looks like: that is marked as one
     /// for such a line, or it isn't marked, and after the one that is came an Enter, a line break or a lower row.
     pub goes_on: bool,
@@ -1033,6 +1035,7 @@ impl Terminal {
             }
             b += 1;
         }
+        let above = self.line_start(line) - 1;
         Some(InputArea {
             row: row as usize,
             col: cursor.column.0,
@@ -1042,6 +1045,7 @@ impl Terminal {
             after_blank,
             after_at_edge,
             below_blank,
+            after_backslash: above >= self.oldest() && self.line_text(above).ends_with('\\'),
             goes_on: self.further || next,
         })
     }
@@ -2014,6 +2018,33 @@ mod tests {
         ] {
             assert_eq!(after(other), (false, false), "{other}");
         }
+    }
+
+    #[test]
+    fn a_line_after_a_backslash_is_known() {
+        let x39 = "x".repeat(39);
+        for (shown, is) in [
+            ("$ rm x \\\r\n> ".to_string(), true),
+            // In a further row of the line above, and before a line that takes several.
+            (format!("$ {x39} \\\r\n> "), true),
+            (format!("$ rm x \\\r\n> {x39} y"), true),
+            // Not in the line itself, nor in one further up.
+            ("$ rm x\r\n> \\".into(), false),
+            ("$ rm x \\\r\n> y\r\n$ ".into(), false),
+            (format!("$ {x39}\\y"), false),
+            ("$ a\\b\r\n$ ".into(), false),
+            ("$ ".into(), false),
+        ] {
+            assert_eq!(t(&shown).input_area().unwrap().after_backslash, is, "{shown:?}");
+        }
+        // It may be out of the window, but not gone.
+        let mut x = t("$ rm x \\\r\n> ");
+        x.resize(40, 1);
+        assert!(x.input_area().unwrap().after_backslash);
+        // Nothing is above the oldest line, also where some of its own rows are compacted already.
+        let mut x = t(&format!("{x39}\\{}", "x".repeat(40 * (LONGEST + 100))));
+        while x.compact(20) {}
+        assert!(!x.archive.is_empty() && !x.input_area().unwrap().after_backslash);
     }
 
     #[test]

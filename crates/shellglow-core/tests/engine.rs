@@ -1029,6 +1029,117 @@ async fn a_shell_s_marks_tell_its_prompt_from_a_further_line_of_a_command() {
     assert!(n > 0, "this computer has one of them");
 }
 
+/// Where a shell marks nothing, a further line of a command is known by what its prompt says is open, whatever stands
+/// before that, or by the backslash that the line above ends in.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_further_line_is_known_by_what_is_open_or_a_backslash() {
+    use shellglow_core::session::cd::{How, Outcome, Wait};
+    let w = world().await;
+    let root = w.root.to_string_lossy().replace('\\', "/");
+    // Without one of its own, yash has a start file that sets its prompts.
+    for file in [".zshrc", ".yashrc"] {
+        std::fs::write(w.root.join(file), "").unwrap();
+    }
+    std::fs::write(w.root.join(".inputrc"), "set show-mode-in-prompt on\n").unwrap();
+    let mut n = 0;
+    for mut p in every_shell(&root) {
+        // How further lines are asked for, and a command that has one.
+        let own = ("PS2='web> '", "echo \\");
+        let begun = match &*p.label {
+            "Zsh" => {
+                vec![("PS2='web %_> '", "echo 'a"), ("PS3='web ?# '", "select a in b; do :; done"), own]
+            }
+            "Bash" | "Git Bash" => vec![(":", "echo 'a"), own],
+            "sh" | "dash" | "ash" | "ksh" | "ksh93" | "mksh" | "yash" => vec![own],
+            _ => continue,
+        };
+        n += 1;
+        p.folder = Some(root.clone());
+        let s = w.core.open_program(p, (160, 30)).unwrap();
+        let shown = || s.with(|t| t.all_text());
+        let change = async |how| w.core.change_folder(&s.id, w.core.local_files(), &root, how).await.unwrap();
+        let sends = async |keys: &str| {
+            let before = shown();
+            assert!(s.send(keys.as_bytes().to_vec()));
+            prompt_after(&s, &before).await;
+        };
+        prompt_after(&s, "").await;
+        for (set, command) in begun {
+            sends(&format!("{set}\r")).await;
+            sends(&format!("{command}\r")).await;
+            for how in [How::Run, How::Type] {
+                let mut r = Outcome::Done;
+                // Some shells color what was typed a little later.
+                until_so(&s, "it rests", async || {
+                    r = change(how).await;
+                    !matches!(r, Outcome::Waits { why: Wait::Busy, .. })
+                })
+                .await;
+                let left = matches!(r, Outcome::Waits { why: Wait::Unsure { looks: false }, .. });
+                assert!(left, "{}: {command}: {r:?}", s.title());
+            }
+            sends("\x03").await;
+            // A prompt that comes right after the `^C` isn't known as one.
+            sends("\r").await;
+            until_so(&s, "it goes there from its prompt", async || change(How::Run).await == Outcome::Done)
+                .await;
+            prompt_after(&s, "").await;
+        }
+        w.core.close_session(&s.id);
+    }
+    assert!(n > 0, "this computer has one of them");
+}
+
+/// Where nothing tells that a command goes on, the line becomes a part of it. Nothing of the folder's name runs there
+/// either, even in a quote that is still open.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_folder_s_name_is_text_also_in_a_command_that_goes_on() {
+    use shellglow_core::session::cd::{How, Outcome};
+    let w = world().await;
+    let root = w.root.to_string_lossy().replace('\\', "/");
+    for file in [".zshrc", ".yashrc"] {
+        std::fs::write(w.root.join(file), "").unwrap();
+    }
+    let mut n = 0;
+    for mut p in every_shell(&root) {
+        let posix = ["Bash", "Git Bash", "Zsh", "sh", "dash", "ash", "ksh", "ksh93", "mksh", "yash"];
+        if !posix.contains(&&*p.label) {
+            continue;
+        }
+        n += 1;
+        let from = w.root.join(n.to_string());
+        let to = format!("{root}/{n}/'; mkdir made; '$(mkdir made) `mkdir made` (mkdir made) #");
+        std::fs::create_dir_all(&to).unwrap();
+        p.folder = Some(format!("{root}/{n}"));
+        let s = w.core.open_program(p, (160, 30)).unwrap();
+        let sends = async |keys: &str| {
+            let before = s.with(|t| t.all_text());
+            assert!(s.send(keys.as_bytes().to_vec()));
+            prompt_after(&s, &before).await;
+        };
+        prompt_after(&s, "").await;
+        sends("PS2='$ '\r").await;
+        for quote in ["'", "\"", "`"] {
+            sends(&format!(": {quote}:\r")).await;
+            let mut before = String::new();
+            until_so(&s, "the line is typed", async || {
+                before = s.with(|t| t.all_text());
+                let r = w.core.change_folder(&s.id, w.core.local_files(), &to, How::Run).await;
+                r.unwrap() == Outcome::Done
+            })
+            .await;
+            prompt_after(&s, &before).await;
+            // The person ends the quote.
+            sends(&format!("{quote}\r")).await;
+        }
+        assert!(s.send(b"echo ok >after\r".to_vec()));
+        until_so(&s, "it is where it was", async || from.join("after").exists()).await;
+        assert!(!from.join("made").exists(), "{}", s.title());
+        w.core.close_session(&s.id);
+    }
+    assert!(n > 0, "this computer has one of them");
+}
+
 /// A macro that ended a program before it changed folder does both when it is played: what comes after the key that
 /// ends a program isn't lost.
 #[tokio::test(flavor = "multi_thread")]

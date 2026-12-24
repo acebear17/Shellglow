@@ -6,7 +6,8 @@
 //! written so that the shell reads it as plain text, and one that can't be isn't typed at all. A line runs only when
 //! the system says that the shell alone reads what is typed, and the terminal shows what looks like its empty prompt.
 //! What it shows is never enough by itself: anything can show a prompt there. Nothing tells a question from a prompt
-//! that looks the same where the shell itself asks it with the line editor for its commands (ADR 0065).
+//! that looks the same where the shell itself asks it with the line editor for its commands, nor the further line of a
+//! command where the person has such a prompt for it (ADR 0065).
 
 use super::ssh::Output;
 use crate::assist::screen::{QUIET, prompt_end};
@@ -166,10 +167,13 @@ fn line(shell: Kind, reader: Reader, to: &Destination) -> Result<String, Refused
             // Such quotes are for this shell alone, as Nushell reads them otherwise.
             let (start, rest) = path.split_at(path.find('/').map_or(0, |slash| slash + 1));
             let folder = format!("{rest}/");
+            // What does more outside of quotes than make words goes by its number. So nothing of the name runs even
+            // where the line comes into a quote that is still open: its own first one can end that.
+            let read = |c: char| r#"'"`$\;&|<>()!#"#.contains(c);
             let name = match shell {
                 _ if rest.is_empty() => String::new(),
                 Kind::Fish => fish_quoted(&folder),
-                _ if plain => format!("'{}'", folder.replace('\'', r"'\''")),
+                _ if plain && !folder.contains(read) => format!("'{folder}'"),
                 _ => by_numbers(shell, &folder),
             };
             Some(format!("{start}{name}"))
@@ -553,7 +557,13 @@ fn empty_prompt(s: &Seen, area: &InputArea) -> Option<bool> {
     }
     // The shell marks where typing starts, and that isn't here: this may be the rest of a command.
     let marked = matches!(s.mark, ShellMark::Input { prompt } if !prompt.trim().is_empty());
-    if !area.ends_at_cursor() || !area.below_blank || marked {
+    // As may the line after a backslash. In these a command doesn't go on there, or shows no prompt for that.
+    let reads_on = area.after_backslash
+        && !matches!(
+            s.probe.shell,
+            Kind::Fish | Kind::Nushell | Kind::Elvish | Kind::PowerShell | Kind::CommandPrompt
+        );
+    if !area.ends_at_cursor() || !area.below_blank || marked || reads_on {
         return None;
     }
     // Nothing was typed, so a row that ends in blanks is one that the shell filled, before its prompt.
@@ -626,17 +636,23 @@ const ZSH_OPEN: &str = "always array bquote brace braceparam case cmdand cmdor c
     then until while";
 
 /// Whether a prompt asks for the rest of a command: `>` in sh and its kin, `>>` in PowerShell, what is open and `>`
-/// in Zsh (`for then>`), or its `?#` for a choice. People's own are mostly made of the same (`… for ❯`, `->`).
+/// in Zsh (`for then>`), or its `?#` for a choice. A theme may put more before that, and people's own are mostly made
+/// of the same (`… for ❯`, `->`).
 fn goes_on(shell: Kind, prompt: &str) -> bool {
     let prompt = prompt.trim();
-    let open = |word: &str| {
-        ZSH_OPEN.split(' ').any(|open| open == word) || word.chars().all(|c| "….->❯".contains(c))
+    let Some(rest) = prompt.strip_suffix(['>', '❯']) else {
+        return prompt.ends_with("?#");
     };
-    match prompt.strip_suffix(['>', '❯']) {
+    // What is open comes last, whatever signs are around it, but those of a path make it a folder.
+    let sign = |c: char| !c.is_alphanumeric() && !"/~".contains(c);
+    let word = rest.trim_end_matches(sign).rsplit(' ').next().unwrap_or_default().trim_start_matches(sign);
+    match rest {
         // Alone the second is what many have for a prompt, and the first is the one tcsh comes with.
-        Some("") => prompt == ">" && shell != Kind::Csh,
-        Some(rest) => rest.split_whitespace().all(open),
-        None => prompt == "?#",
+        "" => prompt == ">" && shell != Kind::Csh,
+        // What Bash says of its keys where it is asked to (`show-mode-in-prompt`).
+        "(ins)" | "(cmd)" | "@" | "+" | ":" => true,
+        // Some of Zsh's own themes have blocks there.
+        _ => ZSH_OPEN.split(' ').any(|open| open == word) || rest.chars().all(|c| " ….->❯█▓▒░".contains(c)),
     }
 }
 
@@ -721,16 +737,31 @@ mod tests {
         assert_eq!(l("/var/log"), Ok("cd /'var/log/'".into()));
         assert_eq!(l("/"), Ok("cd /".into()));
         assert_eq!(l("/srv/my files"), Ok("cd /'srv/my files/'".into()));
-        assert_eq!(l("/tmp/John's"), Ok(r"cd /'tmp/John'\''s/'".into()));
-        // What a shell would run or expand stays a name.
-        assert_eq!(
-            l("/tmp/$(rm -rf ~);`id`&|<>*?[x]{a,b}~!#\"\\"),
-            Ok("cd /'tmp/$(rm -rf ~);`id`&|<>*?[x]{a,b}~!#\"\\/'".into())
-        );
-        assert_eq!(l("/tmp/'; rm -rf ~; '"), Ok(r"cd /'tmp/'\''; rm -rf ~; '\''/'".into()));
+        assert_eq!(l("/tmp/*?[x] {a,b}~^=%+@-"), Ok("cd /'tmp/*?[x] {a,b}~^=%+@-/'".into()));
+        assert_eq!(l("/tmp/John's"), Ok(r#"cd /"$(printf 'tmp/John\047s/')""#.into()));
         // Those of Windows read its own paths.
-        assert_eq!(to(Kind::GitBash, "C:/Program Files/it's"), Ok(r"cd C:/'Program Files/it'\''s/'".into()));
+        assert_eq!(to(Kind::GitBash, "C:/my files"), Ok("cd C:/'my files/'".into()));
+        assert_eq!(
+            to(Kind::GitBash, "C:/Program Files (x86)"),
+            Ok(r#"cd C:/"$(printf 'Program Files \050x86\051/')""#.into())
+        );
         assert_eq!(to(Kind::GitBash, "E:/"), Ok("cd E:/".into()));
+    }
+
+    /// The line may be a further one of a command, where nothing tells: then its own first quote can end one.
+    #[test]
+    fn posix_shells_get_a_name_that_is_text_in_and_out_of_quotes() {
+        for sign in r#"'"`$\;&|<>()!#"#.chars() {
+            for name in [format!("a{sign}b"), format!("{sign} b"), format!("a {sign}"), format!("é{sign}")] {
+                for shell in [Kind::Posix, Kind::Bash, Kind::Ksh, Kind::GitBash] {
+                    let line = to(shell, &format!("/{name}")).unwrap();
+                    let name =
+                        line.strip_prefix("cd /\"$(printf '").and_then(|l| l.strip_suffix("')\"")).unwrap();
+                    let plain = |c: char| c.is_ascii_alphanumeric() || r" /\".contains(c);
+                    assert!(name.chars().all(plain), "{shell:?} {line}");
+                }
+            }
+        }
     }
 
     #[test]
@@ -1098,7 +1129,7 @@ mod tests {
         // As the shell itself would have it, only where no other can read it.
         let quote = folder("/x'y");
         let unsure = Seen { probe: Probe { alone: None, ..s.probe }, ..s };
-        assert_eq!(typed(&quote, How::Type, &s), r"cd /'x'\''y/'");
+        assert_eq!(typed(&quote, How::Type, &s), r#"cd /"$(printf 'x\047y/')""#);
         assert_eq!(typed(&quote, How::Type, &unsure), "cd \"/x'y\"");
     }
 
@@ -1183,6 +1214,12 @@ mod tests {
             (Kind::Bash, "$ "),
             (Kind::Bash, "~/src \u{276f} "),
             (Kind::Bash, "\u{276f} "),
+            // A folder or a computer has the name of something Zsh says is open.
+            (Kind::Bash, "/math> "),
+            (Kind::Bash, "~/math> "),
+            (Kind::Bash, "web:pipe> "),
+            (Kind::Bash, "ana@web ~/src/if-then> "),
+            (Kind::Bash, "(math) ~> "),
             (Kind::Ksh, "$ "),
             (Kind::Csh, "web:~> "),
             (Kind::Csh, "> "),
@@ -1342,8 +1379,22 @@ mod tests {
             (Kind::Posix, "for then cmdsubst dquote> "),
             (Kind::Posix, "?# "),
             (Kind::PowerShell, ">> "),
+            // Behind what Zsh's own themes put there, and those that people have.
+            (Kind::Bash, "ana@web ~/src quote> "),
+            (Kind::Bash, "ana@web ~/src ?# "),
+            (Kind::Bash, "`-elif-then> "),
+            (Kind::Bash, "\u{2588}\u{2593}\u{2592}\u{2591}> "),
+            (Kind::Bash, "[for then]> "),
+            (Kind::Bash, "web while \u{2026}\u{276f} "),
+            // And behind what the line editor says of its keys.
+            (Kind::Bash, "(ins)> "),
+            (Kind::Bash, "(cmd)> "),
+            (Kind::Bash, "@> "),
+            (Kind::Bash, "+> "),
+            (Kind::Bash, ":> "),
             // As people have it.
             (Kind::Posix, "\u{2026} for \u{276f} "),
+            (Kind::Posix, "\u{2026} \u{276f} "),
             (Kind::Posix, "\u{276f}\u{276f} "),
             (Kind::Posix, "-> "),
             (Kind::Posix, "...> "),
@@ -1402,6 +1453,24 @@ mod tests {
                 let left = Err(Wait::Unsure { looks: false });
                 assert_eq!((ready(&s), may_type(&s)), (left, left), "{shell:?} {prompt}");
             }
+        }
+        // One without a mark can be known by the backslash before it, where a command goes on after one.
+        for (shell, prompt, reads_on) in [
+            (Kind::Posix, "$ ", true),
+            (Kind::Bash, "web> ", true),
+            (Kind::Ksh, "$ ", true),
+            (Kind::Csh, "web% ", true),
+            (Kind::GitBash, "$ ", true),
+            (Kind::Fish, "ana@web ~> ", false),
+            (Kind::Nushell, "~> ", false),
+            (Kind::Elvish, "~> ", false),
+            (Kind::PowerShell, r"PS C:\> ", false),
+            (Kind::CommandPrompt, r"C:\>", false),
+        ] {
+            let after = |a| InputArea { after_backslash: true, ..a };
+            let is = if reads_on { Err(Wait::Unsure { looks: false }) } else { Ok(()) };
+            assert_eq!(ready(&seen(shell, &after(area(prompt)))), is, "{shell:?}");
+            assert_eq!(ready(&seen(shell, &after(marked(prompt, "")))), Ok(()), "{shell:?}");
         }
         // Fish gave a command up, or cleared a list of what a word can be. In a further line there is no prompt.
         let prompt = "ana@web ~> ";
