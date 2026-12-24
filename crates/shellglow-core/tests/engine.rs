@@ -1031,7 +1031,8 @@ async fn a_shell_s_marks_tell_its_prompt_from_a_further_line_of_a_command() {
 
 /// Where a shell marks nothing, a further line of a command is known by what its prompt says is open, whatever stands
 /// before that, by the backslash that the line above ends in, or by the last row of a prompt of several without the
-/// others above it. By that backslash also where both prompts are marked alike.
+/// others above it. By that backslash also where both prompts are marked alike. So is a command that the shell put on
+/// the line itself, for the person to look at.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_further_line_of_a_command_is_known_without_a_mark() {
     use shellglow_core::session::cd::{How, Outcome, Wait};
@@ -1062,6 +1063,7 @@ async fn a_further_line_of_a_command_is_known_without_a_mark() {
                 let near = ("PS1='$ ' RPS1=web PS2='web> '", &*long);
                 let alike = (r"PS1=$'%{\e]133;A\a%}web> %{\e]133;B\a%}'; PS2=$PS1", "echo \\");
                 vec![
+                    ("setopt hist_verify; : #", "!!"),
                     ("PS2='web %_> '", "echo 'a"),
                     ("PS3='web ?# '", "select a in b; do :; done"),
                     own,
@@ -1072,7 +1074,8 @@ async fn a_further_line_of_a_command_is_known_without_a_mark() {
             }
             "Bash" | "Git Bash" => {
                 let arrow = (r#"PS1="$(printf 'web\n| => ')"; PS2='| => '"#, "echo 'a");
-                vec![(":", "echo 'a"), (&*two_rows, "echo 'a"), arrow, own, alike]
+                let verify = ("shopt -s histverify; : #", "!!");
+                vec![verify, (":", "echo 'a"), (&*two_rows, "echo 'a"), arrow, own, alike]
             }
             "ksh" | "ksh93" => vec![own, alike],
             "sh" | "dash" | "ash" | "mksh" | "yash" => vec![own],

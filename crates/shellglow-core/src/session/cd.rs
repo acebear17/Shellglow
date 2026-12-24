@@ -460,7 +460,7 @@ impl Seen<'_> {
     /// Whether it is the shell that asks for pastes to be marked, as a line editor does while it waits for a command.
     /// Of the kinds named here none does, but for a Bash that runs as `sh`. The others take the marks for keys, where a
     /// program has asked for them that was cut off, as `ssh` can be. So do older versions of Bash and Zsh, and nothing
-    /// tells them from those that ask: they make an error of the line then. Without marks, letters that the person has
+    /// tells them from those that ask: the line comes to nothing there then. Without marks, letters that the person has
     /// bound (`jk` for Escape) would be keys in a folder's name too, in every version.
     fn shell_marks_pastes(&self) -> bool {
         use Kind::{CommandPrompt, Csh, Ksh, Posix, PowerShell};
@@ -583,7 +583,9 @@ fn empty_prompt(s: &Seen, area: &InputArea) -> Option<bool> {
     if let Some((prompt, _)) = at_mark(area) {
         // Anything can send the mark, but not have a line editor wait. What is shown below may be more of the line.
         let sure = s.probe.edits != Some(false) && area.below_blank && !of_another(s.probe.shell, prompt);
-        return (!goes_on(s.probe.shell, prompt)).then_some(sure);
+        // Marked late, it may have a command behind it that the shell put there itself.
+        let ends = !area.marked_late || prompt_end(prompt, false) == Some(prompt.len());
+        return (ends && !goes_on(s.probe.shell, prompt)).then_some(sure);
     }
     // The shell marks where typing starts, and that isn't here: this may be the rest of a command.
     let marked = matches!(s.mark, ShellMark::Input { prompt } if !prompt.trim().is_empty());
@@ -1589,6 +1591,16 @@ mod tests {
             let a = marked(prompt, "");
             let s = seen(shell, &a);
             assert_eq!((ready(&s), may_type(&s)), (is, Ok(())), "{shell:?} {prompt}");
+        }
+        // Marked only once the line is drawn, it has to end as prompts do: a command may stand there already.
+        for (prompt, is) in [
+            ("web ~ % ", Ok(())),
+            ("web ~ % rm x", Err(Wait::Unsure { looks: false })),
+            ("web ~ % echo 5 % ", Err(Wait::Unsure { looks: false })),
+            ("\u{279c}  ~ ", Err(Wait::Unsure { looks: false })),
+        ] {
+            let a = InputArea { marked_late: true, ..marked(prompt, "") };
+            assert_eq!(ready(&seen(Kind::Bash, &a)), is, "{prompt}");
         }
         // Anything can send the mark: by itself it runs nothing.
         let a = marked("$ ", "");

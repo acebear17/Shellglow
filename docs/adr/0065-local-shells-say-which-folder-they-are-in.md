@@ -95,15 +95,17 @@ folder, when the person asks for it:
 2. **It runs only where the system and the screen both show that the shell waits for a command.** The system says that
    the shell the terminal was opened with alone reads what is typed: one that was started in it may be running a script.
    The screen shows an empty prompt: that shell's standard one, one whose start and end it marks (OSC 133), or one that
-   ends as prompts do. For the last two, the terminal is also set as a line editor needs it: it hands on each key as it
-   is and shows none itself. Shells leave it otherwise for their own questions, whether for a line or for one key,
-   except for a few (`read -e` in Bash and yash, `vared`, `select` and `correct` in Zsh, `read -n` in mksh after `stty
-   -echo`). Such a question can't be told from a prompt that looks the same, nor can one that is to the letter the
-   shell's standard prompt: these get the command for an answer. Where the system doesn't say how it is set, as for Git
-   Bash, a marked prompt counts as it is, and for the last the shell's request to have pastes marked counts instead.
-   PowerShell, Command Prompt, Ksh, Nushell and Fish leave it set as for a command whenever they ask, so there only the
-   first two prompts count. The standard one may have the names of environments before it, such as Python's, but not in
-   Ksh or in a shell without a line editor, where a question can look the same.
+   ends as prompts do. Zsh marks its prompts by itself from version 5.10 on, but the end only behind what it put on the
+   line, such as the command that `!!` stands for: so there a marked prompt has to end as prompts do too. For the last
+   two, the terminal is also set as a line editor needs it: it hands on each key as it is and shows none itself. Shells
+   leave it otherwise for their own questions, whether for a line or for one key, except for a few (`read -e` in Bash
+   and yash, `vared`, `select` and `correct` in Zsh, `read -n` in mksh after `stty -echo`). Such a question can't be
+   told from a prompt that looks the same, nor can one that is to the letter the shell's standard prompt: these get the
+   command for an answer. Where the system doesn't say how it is set, as for Git Bash, a marked prompt counts as it is,
+   and for the last the shell's request to have pastes marked counts instead. PowerShell, Command Prompt, Ksh, Nushell
+   and Fish leave it set as for a command whenever they ask, so there only the first two prompts count. The standard one
+   may have the names of environments before it, such as Python's, but not in Ksh or in a shell without a line editor,
+   where a question can look the same.
    A prompt for a further line of a command doesn't count. It is known by its usual text (`>`, `quote>`), also behind
    what a theme puts there or the signs that Bash has for the mode of its keys, by the backslash that the line above
    ends in, by the last row of a prompt of several rows without the others above it (`└> `), by its own mark (`k=s`) or,
@@ -149,7 +151,7 @@ folder, when the person asks for it:
    Bash: the rest is then read as a path, and ends in a `/`, as only a folder's can. The line goes in as a marked paste
    only in shells that ask for that themselves: the others take the marks for keys, and a program that was cut off may
    have left them on. So do Bash before 4.4 and Zsh before 5.1, and nothing tells them from later versions: there the
-   line is an error then, and the shell stays where it is. In a shell that doesn't ask, letters that the person has
+   line comes to nothing then, and the shell stays where it is. In a shell that doesn't ask, letters that the person has
    bound to something else (`jk` for Escape) do that in a name too, as in all that is typed. A name that can't be
    written this way is refused, and so is one with a control character or anything else that ends a line. So are paths
    that name another computer (`//server/share`), as a shell that went there would sign in to it, and the shells of

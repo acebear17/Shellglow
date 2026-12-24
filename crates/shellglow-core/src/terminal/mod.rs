@@ -215,10 +215,10 @@ struct Osc {
     kept_last: bool,
     over: bool,
     titles: usize,
-    /// What the sequence just finished was, when the place it ended at counts: a shell mark (OSC 133 A, B, C or
-    /// D, but `S` where the prompt for a further line starts, `s` where that or a further row of the first one does, and
-    /// `p` where a prompt may be the one it had already), `J` for clearing the scrollback (CSI 3 J), `c` for a full
-    /// reset (ESC c).
+    /// What the sequence just finished was, when the place it ended at counts: a shell mark (OSC 133 A, B, C or D, but
+    /// `S` where the prompt for a further line starts, `s` where that or a further row of the first one does, and `p`
+    /// where a prompt may be the one it had already), `J` for clearing the scrollback (CSI 3 J), `c` for a full reset
+    /// (ESC c).
     new_mark: Option<u8>,
     /// Those marks in the bytes given back, each with where in them it ended, so the cursor can be read there.
     marks: Vec<(usize, u8)>,
@@ -228,6 +228,8 @@ struct Osc {
     clicks: bool,
     /// A right prompt started since, and didn't end.
     right: bool,
+    /// The shell says that typing starts only once it has drawn the line, as Zsh does from version 5.10 on.
+    late: bool,
     /// Whether the cursor went on by a line break since a prompt started (133;A), typing could start (133;B) or Enter
     /// was sent. Not if it was put in the top left corner first: so Windows' console starts when it shows the whole
     /// screen again, line by line.
@@ -264,6 +266,9 @@ pub struct InputArea {
     pub filled: usize,
     /// Where in `before` the shell said what is typed starts (133;B), in characters.
     pub input_at: Option<usize>,
+    /// It said so only once it had drawn the line, as Zsh does from version 5.10 on. What it put there itself, such as
+    /// the command that `!!` stands for, is before that place too.
+    pub marked_late: bool,
     /// Nothing is shown after the cursor on its line, nor on rows it wraps into.
     pub after_blank: bool,
     /// What is shown after the cursor is apart from it, at the window's edge, as a shell's right prompt is.
@@ -515,6 +520,8 @@ impl Osc {
             if matches!(mark, "A" | "P") && kind != Some("r") {
                 self.clicks = options.split(';').any(|o| matches!(o, "special_key=1" | "click_events=1"));
             }
+            // Zsh's own marks have this letter before the number of the shell.
+            self.late |= mark == "A" && options.split(';').any(|o| o.starts_with("aid=z"));
             // Without a line break before it this may be the same one: for a new size of the window a shell shows its
             // prompt again, Bash its last line alone, and Git Bash only once the next key comes.
             let same = self.line_broke != Some(true);
@@ -1059,8 +1066,8 @@ impl Terminal {
         let has_above = above >= self.oldest();
         let after_backslash = has_above && {
             let text = self.line_text(above);
-            // A right prompt may be behind it, one blank or more away. A blank in a name has the rest of that behind it,
-            // which begins with a quote in what this app types, and then more blanks before such a prompt.
+            // A right prompt may be behind it, one blank or more away. A blank in a name has the rest of that behind
+            // it, which begins with a quote in what this app types, and then more blanks before such a prompt.
             let right = |(_, rest): (&str, &str)| {
                 rest.starts_with(' ') || !(rest.starts_with('\'') || rest.contains("  "))
             };
@@ -1072,6 +1079,7 @@ impl Terminal {
             before,
             filled,
             input_at,
+            marked_late: self.osc.late,
             after_blank,
             after_at_edge,
             below_blank,
@@ -1692,6 +1700,17 @@ mod tests {
         let mut t = Terminal::new(40, 5, TermOptions::default());
         t.feed(s.as_bytes());
         t
+    }
+    #[test]
+    fn zsh_marks_where_typing_starts_only_once_it_has_drawn_the_line() {
+        for (shown, late) in [
+            ("<A;cl=m;aid=17>$ <B>", false),
+            ("<A;cl=m;aid=zB4cD2A>\r<P;k=i>$ <B>", true),
+            // Also behind the marks that a person has in the prompt.
+            ("<A;cl=m;aid=zB4cD2A>\r<P;k=i><A>$ <B>rm x<B>", true),
+        ] {
+            assert_eq!(t(&marks(shown)).input_area().unwrap().marked_late, late, "{shown:?}");
+        }
     }
     #[test]
     fn shell_marks_say_where_typing_starts() {
