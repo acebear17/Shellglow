@@ -29,12 +29,14 @@ class Links(unittest.TestCase):
         for link in ("[a](b.md)", "[a](../crates/x/src/lib.rs)", "[a](pictures/)", "![a](pictures/One.png \"title\")",
                      "[a](/docs/b.md)", "[`a`](b.md#one)", "[a](#here)", "[a]: b.md", '<img src="pictures/One.png">',
                      f"[a]({REPOSITORY}/blob/main/docs/b.md#one)", "[a](b.md?plain=1)", "[a](#top)",
+                     "[a](b.md?plain=1#L3)", "[a](b.md?plain=1#L3-L12)",
                      "Slow[^1].\n\n[^1]: Measured on one machine."):
             with self.subTest(link=link):
                 self.assertEqual(self.links(f"# Here\n{link}\n", docs__b="# One"), [])
 
     def test_what_is_gone(self):
         for link, what in (("[a](c.md)", "c.md"), ("[a](../b.md)", "../b.md"), ("[a](b.md#two)", "b.md#two"),
+                           ("[a](b.md#L3)", "b.md#L3"), ("[a](b.md?plain=1#two)", "b.md?plain=1#two"),
                            ("[a](#gone)", "#gone"), ("[a]: c.md", "c.md"), ('<img src="Two.png">', "Two.png"),
                            ("[a](../../../x.md)", "../../../x.md"), (f"[a]({REPOSITORY}/blob/main/c.md)", "/c.md"),
                            # Right on Windows and macOS, wrong on Linux and on GitHub.
@@ -79,7 +81,10 @@ class Parts(unittest.TestCase):
         for block, code in (("```sh\nx\n```", ["", "x", ""]), ("1. a\n\n    ```\n    x\n    ```", ["", "", "", "    x", ""]),
                             ("````\n```sh\nx\n````", ["", "```sh", "x", ""]), ("```x``` y", ["x"]),
                             ("```\n```sh\nx\n```", ["", "```sh", "x", ""]), ("- ~~~\n  x\n  ~~~", ["", "  x", ""]),
-                            ("```lua\nread(\"docs/a.txt\")\n```", ["", "", ""])):
+                            ("```lua\nread(\"docs/a.txt\")\n```", ["", "", ""]),
+                            # Never closed: it ends with its item or its quote. An example of a fence opens nothing.
+                            ("- ```sh\n  x\n  ```) y\n- b", ["", "  x", "  ```) y", ""]), ("> ```sh\n> x", ["", "> x"]),
+                            ("a\n\n    ```sh", ["", "", "    ```sh"]), ("```\n> ```\nx\n```", ["", "> ```", "x", ""])):
             with self.subTest(block=block):
                 words, found = docs.parts(block + "\n[after](c)")
                 self.assertEqual((found[:-1], words[-1]), (code, "[after](c)"))
@@ -90,7 +95,8 @@ class Parts(unittest.TestCase):
                            ("- a\n\nb\n\n    x", ["", "", "", "", "    x"]), ("- a\n# b\n    x", ["", "", "    x"]),
                            # More of a paragraph, and of a list.
                            ("a\n    x", ["", ""]), ("- a\n\n    x\n\n    y", [""] * 5), ("1. a\n   - b\n\n     x", [""] * 4),
-                           ("- a\nb\n\n    x", [""] * 4), ("<!--\n\n    x\n-->", [""] * 4)):
+                           ("- a\nb\n\n    x", [""] * 4), ("1. ```sh\n   x\n   ```\n\n    y", ["", "   x", "", "", ""]),
+                           ("[^1]: a\n\n    x", [""] * 3), ("<!--\n\n    x\n-->", [""] * 4)):
             with self.subTest(text=text):
                 words, found = docs.parts(text)
                 self.assertEqual(found, code)

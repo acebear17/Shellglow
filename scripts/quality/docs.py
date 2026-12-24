@@ -71,8 +71,11 @@ REFERENCE = re.compile(r"^ {0,3}\[(?!\^)[^\]]+\]:\s+<?([^\s>]+)")
 HTML_LINK = re.compile(r"\b(?:src|srcset|href)=[\"']([^\"'\s]+)")
 HTML_ID = re.compile(r"<\w+[^>]*\b(?:id|name)=[\"']([^\"']+)")
 HEADING = re.compile(r"^ {0,3}#{1,6}\s+(.+?)\s*#*$")
-LIST_ITEM = re.compile(r"^ {0,3}(?:[-*+]|\d+[.)])(?:\s|$)")
+# A footnote goes on as an item of a list does.
+LIST_ITEM = re.compile(r"^ {0,3}(?:[-*+]|\d+[.)]|\[\^[^\]]+\]:)(?:\s+|$)")
 UNDERLINE = re.compile(r"^ {0,3}(?:=+|-+)\s*$")
+# A line of a file as it is written, which GitHub shows with `?plain=1`.
+PLAIN_LINE = re.compile(r"L\d+(?:C\d+)?(?:-L\d+(?:C\d+)?)?")
 # With the 0 they all start with, as a year or a number of bytes can follow: ADR 0004, 2026-12-11.
 ADR = re.compile(r"\bADRs? (0\d{3}(?:(?:, and |, | and | or | to |–)0\d{3}\b)*)\b")
 
@@ -115,31 +118,38 @@ def parts(text: str) -> tuple[list[str], list[str]]:
     """The lines of a Markdown file twice: its words, and its commands and other code. What belongs to the other is
     blank, and in both what is in a comment or in an example of another language."""
     words, code = [], []
-    fence, language, comment = "", "", False
+    fence, language, quoted, comment = "", "", False, False
     # Four spaces make a block of code, but not in a list, nor right below a paragraph: there they go on with it.
-    listed, paragraph = False, False
+    # `listed` is where the words of the outermost item start, 0 outside a list.
+    listed, paragraph = 0, False
     for line in text.splitlines():
-        mark = FENCE.match(line)
+        indent = len(line.expandtabs(4)) - len(line.expandtabs(4).lstrip())
+        # A block of code ends with the quote or the item it is in, closed or not.
+        if fence and (quoted and not line.lstrip().startswith(">") or line.strip() and indent < listed):
+            fence = ""
+        mark = FENCE.match(line) if listed or indent < 4 else None
+        item = LIST_ITEM.match(line)
         if fence:
-            if mark and mark[1].startswith(fence) and not line[mark.end(1):].strip():
+            # In a block that isn't quoted, `> ```` is one of its lines.
+            if (mark and mark[1].startswith(fence) and not line[mark.end(1):].strip()
+                    and (quoted or line.lstrip().startswith(fence))):
                 fence, line = "", ""
             words.append("")
             code.append(line if language in COMMANDS else "")
             continue
+        if item and not comment and not (listed and indent >= listed):
+            listed = min(item.end(), 4)  # four spaces are enough, whatever the mark (`[^1]:`)
+        elif not item and line.strip() and indent < listed and (mark or not paragraph or HEADING.match(line)):
+            listed = 0
         if mark and not comment:
-            fence, language = mark[1], mark[2].lower()
-            listed, paragraph = listed and line[0].isspace(), False
+            fence, language, quoted, paragraph = mark[1], mark[2].lower(), line.lstrip().startswith(">"), False
             words.append("")
             code.append("")
             continue
-        if not comment and not listed and not paragraph and re.match(r"(?: {4}| {0,3}\t)\s*\S", line):
+        if not comment and not listed and not paragraph and indent >= 4 and line.strip():
             words.append("")
             code.append(line)
             continue
-        if LIST_ITEM.match(line):
-            listed = True
-        elif re.match(r"\S", line) and (not paragraph or HEADING.match(line)):
-            listed = False
         paragraph = bool(line.strip()) and not HEADING.match(line)
         if comment:
             _, end, line = line.partition("-->")
@@ -206,10 +216,13 @@ def check_links(files: Files, texts: dict[str, str], repository: str) -> Iterato
                     continue
                 # Taken apart before it is decoded: `%23` is a `#` in a name.
                 path, _, anchor = target.partition("#")
-                path, anchor = unquote(path.partition("?")[0]), unquote(anchor)
+                path, _, query = path.partition("?")
+                path, anchor = unquote(path), unquote(anchor)
                 path = resolve(file, path) if path else file
                 if path is None or (path and path not in files.known):
                     yield Problem("link", file, number, target, "there is no such file or folder in the repository")
+                elif query == "plain=1" and PLAIN_LINE.fullmatch(anchor):
+                    continue
                 elif anchor and path.endswith(".md") and path in texts:
                     if path not in known:
                         known[path] = anchors(texts[path])
