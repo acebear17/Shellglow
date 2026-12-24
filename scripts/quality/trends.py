@@ -40,7 +40,8 @@ TOKEN = re.compile(r"""//[^\n]* | /\*.*?\*/ | \b(?:b|c)?r(\#*)".*?"\1 | (?:\b[bc
                        | (?:\bb)?'(?:\\(?:u\{[^}]*\}|x..|.)|[^\\'\n])'""", re.S | re.X)
 TEST_FILE = re.compile(r"(?:^|[/_])(?:tests|benches|examples)/|(?:^|[/_])(?:tests?|testing)\.rs$")
 TEST_ITEM = re.compile(r"#\[cfg\((?:all\()?test\b[^\]]*\]\s*(?:#\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\))? )?"
-                       r"(?:async |const |unsafe )*(?:mod|fn|use|impl|struct|enum|trait|type|const|static)\b")
+                       r"(?:(?:async |const |unsafe )*(?:mod|fn|use|impl|struct|enum|trait|type|const|static)\b"
+                       r"|(?:\w+::)*\w+!)")
 FUNCTION = re.compile(r"\bfn (\w+)")
 BRANCH = re.compile(r"\b(?:if|while)\b|\bfor\s[^{;]*?\sin\s|=>")
 PUBLIC = re.compile(r"^\s*pub (?:(?:const|async|unsafe|extern \"\") )*(?:fn|struct|enum|trait|type|const|static|mod|use) ", re.M)
@@ -92,7 +93,7 @@ def plain(text: str) -> tuple[str, int]:
 
 
 def body(code: str, start: int) -> tuple[int, int]:
-    """Where the braces of the item at `start` open and close; both are its `;` when it has none."""
+    """Where the braces of the item at `start` open and close; both are its end when it has none."""
     depth, opened = 0, None
     for m in re.compile(r"[](){}[;]").finditer(code, start):
         if m[0] == ";" and depth == 0:
@@ -105,8 +106,8 @@ def body(code: str, start: int) -> tuple[int, int]:
             depth -= 1
             if depth == 0 and opened is not None:
                 return opened, m.end()
-            if depth < 0:
-                break
+            if depth < 0:  # the last thing in its block
+                return m.start(), m.start()
     return len(code), len(code)
 
 

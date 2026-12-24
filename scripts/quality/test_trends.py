@@ -77,6 +77,17 @@ class Measuring(unittest.TestCase):
                                    "#[cfg(all(test, windows))]\npub(crate) fn only() {}\nfn more() {}\n")
         self.assertEqual([f[0] for f in m.functions], ["shipped", "also", "more"])
 
+    def test_a_macro_for_tests_is_a_test(self):
+        for macro in ("thread_local! {\n    static A: u8 = 1;\n}\n", "std::thread_local!(\n    static A: u8 = 1\n);\n",
+                      "#[allow(unused)]\nmacro_rules! a {\n    () => {};\n}\n"):
+            with self.subTest(macro=macro):
+                m = trends.measure("a.rs", f"fn shipped() {{}}\n#[cfg(test)]\n{macro}fn more() {{}}\n")
+                self.assertEqual((m.lines, m.tests), (2, macro.count("\n") + 1))
+                self.assertEqual([f[0] for f in m.functions], ["shipped", "more"])
+        # The last thing in its block, without a `;`.
+        m = trends.measure("a.rs", "fn shipped() {\n    #[cfg(test)]\n    note!()\n}\nfn more() {}\n")
+        self.assertEqual(([f[0] for f in m.functions], m.lines, m.tests), (["shipped", "more"], 3, 2))
+
     def test_slint(self):
         m = trends.measure("a.slint", "// a comment\n\ncomponent A {\n    text: \"// no comment\";\n}\n")
         self.assertEqual((m.lines, m.branches), (3, 0))

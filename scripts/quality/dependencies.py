@@ -165,7 +165,7 @@ def report_outdated(lock: str, wanted: dict[str, set[str]]) -> int:
         return 2
     print("## Newer versions of the dependencies\n\nNothing was updated. `Cargo.toml` says which updates are reviewed "
           "by hand, and why some are held; `advisories` says which versions are unsafe.")
-    print("\n### Held back by what the crates ask for\n\n| Dependency | Now | Newest | Asked for |\n|---|---|---|---|")
+    print("\n### Held back by what the crates ask for\n\n| Dependency | Now | Newest | Asked for, in all crates |\n|---|---|---|---|")
     for name, old, new in held:
         if (name, old) in ours:
             print(f"| `{name}` | {old} | {new} | {', '.join(f'`{v}`' for v in sorted(wanted.get(name, ())))} |")

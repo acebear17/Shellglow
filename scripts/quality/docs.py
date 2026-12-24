@@ -71,6 +71,7 @@ REFERENCE = re.compile(r"^ {0,3}\[(?!\^)[^\]]+\]:\s+<?([^\s>]+)")
 HTML_LINK = re.compile(r"\b(?:src|srcset|href)=[\"']([^\"'\s]+)")
 HTML_ID = re.compile(r"<\w+[^>]*\b(?:id|name)=[\"']([^\"']+)")
 HEADING = re.compile(r"^ {0,3}#{1,6}\s+(.+?)\s*#*$")
+LIST_ITEM = re.compile(r"^ {0,3}(?:[-*+]|\d+[.)])(?:\s|$)")
 UNDERLINE = re.compile(r"^ {0,3}(?:=+|-+)\s*$")
 # With the 0 they all start with, as a year or a number of bytes can follow: ADR 0004, 2026-12-11.
 ADR = re.compile(r"\bADRs? (0\d{3}(?:(?:, and |, | and | or | to |–)0\d{3}\b)*)\b")
@@ -115,6 +116,8 @@ def parts(text: str) -> tuple[list[str], list[str]]:
     blank, and in both what is in a comment or in an example of another language."""
     words, code = [], []
     fence, language, comment = "", "", False
+    # Four spaces make a block of code, but not in a list, nor right below a paragraph: there they go on with it.
+    listed, paragraph = False, False
     for line in text.splitlines():
         mark = FENCE.match(line)
         if fence:
@@ -125,9 +128,19 @@ def parts(text: str) -> tuple[list[str], list[str]]:
             continue
         if mark and not comment:
             fence, language = mark[1], mark[2].lower()
+            listed, paragraph = listed and line[0].isspace(), False
             words.append("")
             code.append("")
             continue
+        if not comment and not listed and not paragraph and re.match(r"(?: {4}| {0,3}\t)\s*\S", line):
+            words.append("")
+            code.append(line)
+            continue
+        if LIST_ITEM.match(line):
+            listed = True
+        elif re.match(r"\S", line) and (not paragraph or HEADING.match(line)):
+            listed = False
+        paragraph = bool(line.strip()) and not HEADING.match(line)
         if comment:
             _, end, line = line.partition("-->")
             comment = not end
@@ -156,9 +169,12 @@ def anchors(text: str) -> set[str]:
         found.update(HTML_ID.findall(shown))
         title = HEADING.match(raw) if HEADING.match(shown) else None
         if title or shown.strip() and UNDERLINE.match(under):
-            name = anchor(title[1] if title else raw.strip())
-            found.add(f"{name}-{seen[name]}" if seen[name] else name)
-            seen[name] += 1
+            name = own = anchor(title[1] if title else raw.strip())
+            while name in seen:
+                seen[own] += 1
+                name = f"{own}-{seen[own]}"
+            seen[name] = 0
+            found.add(name)
     return found
 
 
@@ -188,8 +204,10 @@ def check_links(files: Files, texts: dict[str, str], repository: str) -> Iterato
                 target = own.sub("/", target)
                 if re.match(r"[a-z][a-z0-9+.-]*:|//", target, re.I):
                     continue
-                path, _, anchor = unquote(target).partition("#")
-                path = resolve(file, path.partition("?")[0]) if path else file
+                # Taken apart before it is decoded: `%23` is a `#` in a name.
+                path, _, anchor = target.partition("#")
+                path, anchor = unquote(path.partition("?")[0]), unquote(anchor)
+                path = resolve(file, path) if path else file
                 if path is None or (path and path not in files.known):
                     yield Problem("link", file, number, target, "there is no such file or folder in the repository")
                 elif anchor and path.endswith(".md") and path in texts:

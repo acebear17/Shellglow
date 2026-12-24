@@ -56,6 +56,12 @@ class Links(unittest.TestCase):
         self.assertEqual(docs.anchors("## What `Vec<u8>` and `_x_` hold\n## _Why_ __now__\n## Keys <kbd>A</kbd>\n"
                                       "Under\n===\n\nA `line`\n---\n\n---\n"),
                          {"what-vecu8-and-_x_-hold", "why-now", "keys-a", "under", "a-line"})
+        self.assertEqual(docs.anchors("# API\n# API-1\n# API\n# API\n"), {"api", "api-1", "api-2", "api-3"})
+
+    def test_a_sign_of_an_address_that_belongs_to_a_name(self):
+        texts = {"docs/a.md": "[a](b%23c.md) [a](b%23c.md#one) [a](d%3Fe.md?plain=1) [a](f%20g.md) [a](b#c.md)",
+                 "docs/b#c.md": "# One", "docs/d?e.md": "", "docs/f g.md": ""}
+        self.assertEqual([p.what for p in docs.check_links(docs.Files([*texts]), texts, REPOSITORY)], ["b#c.md"])
 
 
 class Parts(unittest.TestCase):
@@ -77,6 +83,18 @@ class Parts(unittest.TestCase):
             with self.subTest(block=block):
                 words, found = docs.parts(block + "\n[after](c)")
                 self.assertEqual((found[:-1], words[-1]), (code, "[after](c)"))
+
+    def test_an_indented_block_is_code_and_a_paragraph_of_a_list_is_not(self):
+        for text, code in (("a\n\n    x\n\n    y\nb", ["", "", "    x", "", "    y", ""]), ("    x", ["    x"]),
+                           ("# a\n\tx", ["", "\tx"]), ("```\nx\n```\n    y", ["", "x", "", "    y"]),
+                           ("- a\n\nb\n\n    x", ["", "", "", "", "    x"]), ("- a\n# b\n    x", ["", "", "    x"]),
+                           # More of a paragraph, and of a list.
+                           ("a\n    x", ["", ""]), ("- a\n\n    x\n\n    y", [""] * 5), ("1. a\n   - b\n\n     x", [""] * 4),
+                           ("- a\nb\n\n    x", [""] * 4), ("<!--\n\n    x\n-->", [""] * 4)):
+            with self.subTest(text=text):
+                words, found = docs.parts(text)
+                self.assertEqual(found, code)
+                self.assertEqual([bool(w.strip()) for w, c in zip(words, code) if c], [False] * sum(map(bool, code)))
 
 
 class Paths(unittest.TestCase):
