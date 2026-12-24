@@ -68,11 +68,10 @@ fn missing_identity_is_named_and_does_not_prevent_password_sign_in() {
     target.password = Some(shellglow_core::secret::Secret::new("temporary"));
     target.agent = ssh::Agent::Off;
     target.host_keys = ssh::HostKeyPolicy::AcceptNew;
-    let server = Arc::new(russh::server::Config {
-        keys: vec![PrivateKey::from(Ed25519Keypair::from_seed(&[32; 32]))],
-        auth_rejection_time: std::time::Duration::ZERO,
-        ..Default::default()
-    });
+    let mut server = russh::server::Config::default();
+    server.keys = vec![PrivateKey::from(Ed25519Keypair::from_seed(&[32; 32]))];
+    server.auth_rejection_time = std::time::Duration::ZERO;
+    let server = Arc::new(server);
     rt.spawn(async move {
         let (socket, _) = listener.accept().await.unwrap();
         let session = russh::server::run_stream(server, socket, PasswordOnly).await.unwrap();
@@ -183,11 +182,10 @@ fn imported_certificate_is_read_at_connection_and_authenticates() {
     assert_eq!(target.keys[0].certificate.as_deref(), Some(text.as_str()));
     assert_eq!(target.agent, ssh::Agent::Off);
     target.host_keys = ssh::HostKeyPolicy::AcceptNew;
-    let server = Arc::new(russh::server::Config {
-        keys: vec![key(3)],
-        auth_rejection_time: std::time::Duration::ZERO,
-        ..Default::default()
-    });
+    let mut server = russh::server::Config::default();
+    server.keys = vec![key(3)];
+    server.auth_rejection_time = std::time::Duration::ZERO;
+    let server = Arc::new(server);
     let env = ssh::Env {
         dialer: Arc::new(Tcp::default()),
         known: Arc::new(MemoryKnownHosts::default()),
