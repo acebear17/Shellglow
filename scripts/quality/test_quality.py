@@ -274,13 +274,15 @@ class Dependencies(unittest.TestCase):
     Updating far v0.1.0 -> v0.1.1
    Unchanged b v3.0.0 (available: v4.0.0, requires Rust 1.99)
       Adding new v1.0.0
+      Adding b v4.0.0 (requires Rust 1.99)
 warning: not updating lockfile due to dry run
 """
 
     def test_newer_versions(self):
         self.assertEqual(dependencies.outdated(self.said), (
-            [("a", "1.0.0", "2.0.0"), ("b", "3.0.0", "4.0.0")], [("a", "1.0.0", "1.1.0"), ("far", "0.1.0", "0.1.1")]))
-        self.assertEqual(dependencies.outdated("     Locking 0 packages to latest compatible versions\n"), ([], []))
+            [("a", "1.0.0", "2.0.0"), ("b", "3.0.0", "4.0.0")], [("a", "1.0.0", "1.1.0"), ("far", "0.1.0", "0.1.1")],
+            [("b", "4.0.0"), ("new", "1.0.0")]))
+        self.assertEqual(dependencies.outdated("     Locking 0 packages to latest compatible versions\n"), ([], [], []))
 
     def test_newer_versions_are_reported_and_no_answer_is_not_a_good_one(self):
         lock = (self.lock.format("a", "1.0.0") + self.lock.format("b", "3.0.0") + self.lock.format("far", "0.1.0")
@@ -291,7 +293,8 @@ warning: not updating lockfile due to dry run
                 status, said = quietly(dependencies.report_outdated, lock, {"a": {"1"}, "b": {"=3.0.0"}})
                 self.assertEqual(status, expected)
                 if not expected:
-                    for words in ("| `b` | 3.0.0 | 4.0.0 | `=3.0.0` |", "| `a` | 1.0.0 | 1.1.0 |", "`far` 0.1.0 → 0.1.1"):
+                    for words in ("| `b` | 3.0.0 | 4.0.0 | `=3.0.0` |", "| `a` | 1.0.0 | 1.1.0 |", "`far` 0.1.0 → 0.1.1",
+                                  "It would also add `b` 4.0.0 beside 3.0.0.\n"):
                         self.assertIn(words, said)
                 else:
                     self.assertIn("::error title=Newer versions", said)

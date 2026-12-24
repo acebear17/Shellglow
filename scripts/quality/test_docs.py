@@ -96,7 +96,10 @@ class Parts(unittest.TestCase):
                            # More of a paragraph, and of a list.
                            ("a\n    x", ["", ""]), ("- a\n\n    x\n\n    y", [""] * 5), ("1. a\n   - b\n\n     x", [""] * 4),
                            ("- a\nb\n\n    x", [""] * 4), ("1. ```sh\n   x\n   ```\n\n    y", ["", "   x", "", "", ""]),
-                           ("[^1]: a\n\n    x", [""] * 3), ("<!--\n\n    x\n-->", [""] * 4)):
+                           ("[^1]: a\n\n    x", [""] * 3), ("- a\n  - b\n\n      x\n\n    y", [""] * 6),
+                           # In a list, four more than its words have.
+                           ("- a\n\n      x", ["", "", "      x"]), ("1. a\n   - b\n\n         x\n\n   y", [""] * 3 + ["         x", "", ""]),
+                           ("- a\n\n* * *\n    x", ["", "", "", "    x"]), ("<!--\n\n    x\n-->", [""] * 4)):
             with self.subTest(text=text):
                 words, found = docs.parts(text)
                 self.assertEqual(found, code)

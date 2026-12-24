@@ -71,8 +71,9 @@ REFERENCE = re.compile(r"^ {0,3}\[(?!\^)[^\]]+\]:\s+<?([^\s>]+)")
 HTML_LINK = re.compile(r"\b(?:src|srcset|href)=[\"']([^\"'\s]+)")
 HTML_ID = re.compile(r"<\w+[^>]*\b(?:id|name)=[\"']([^\"']+)")
 HEADING = re.compile(r"^ {0,3}#{1,6}\s+(.+?)\s*#*$")
-# A footnote goes on as an item of a list does.
-LIST_ITEM = re.compile(r"^ {0,3}(?:[-*+]|\d+[.)]|\[\^[^\]]+\]:)(?:\s+|$)")
+RULE = re.compile(r" *([-*_])(?: *\1){2,} *$")
+# A list's item with the spaces before its words, or a footnote, which goes on as an item does.
+ITEM = re.compile(r" *(?:(?:[-*+]|\d+[.)])(?: {1,4}(?! )| |$)|(\[\^[^\]]+\]:))")
 UNDERLINE = re.compile(r"^ {0,3}(?:=+|-+)\s*$")
 # A line of a file as it is written, which GitHub shows with `?plain=1`.
 PLAIN_LINE = re.compile(r"L\d+(?:C\d+)?(?:-L\d+(?:C\d+)?)?")
@@ -119,38 +120,44 @@ def parts(text: str) -> tuple[list[str], list[str]]:
     blank, and in both what is in a comment or in an example of another language."""
     words, code = [], []
     fence, language, quoted, comment = "", "", False, False
-    # Four spaces make a block of code, but not in a list, nor right below a paragraph: there they go on with it.
-    # `listed` is where the words of the outermost item start, 0 outside a list.
-    listed, paragraph = 0, False
+    # Four spaces make a block of code, but not right below a paragraph: there they go on with it. In a list they
+    # count from where the words of the item start: `items` has that for each list the line is in.
+    items, paragraph = [0], False
     for line in text.splitlines():
-        indent = len(line.expandtabs(4)) - len(line.expandtabs(4).lstrip())
+        flat = line.expandtabs(4)
+        indent = len(flat) - len(flat.lstrip())
         # A block of code ends with the quote or the item it is in, closed or not.
-        if fence and (quoted and not line.lstrip().startswith(">") or line.strip() and indent < listed):
+        if fence and (quoted and not flat.lstrip().startswith(">") or flat.strip() and indent < items[-1]):
             fence = ""
-        mark = FENCE.match(line) if listed or indent < 4 else None
-        item = LIST_ITEM.match(line)
         if fence:
+            mark = FENCE.match(line)
             # In a block that isn't quoted, `> ```` is one of its lines.
-            if (mark and mark[1].startswith(fence) and not line[mark.end(1):].strip()
+            if (mark and mark[1].startswith(fence) and not line[mark.end(1):].strip() and indent < items[-1] + 4
                     and (quoted or line.lstrip().startswith(fence))):
                 fence, line = "", ""
             words.append("")
             code.append(line if language in COMMANDS else "")
             continue
-        if item and not comment and not (listed and indent >= listed):
-            listed = min(item.end(), 4)  # four spaces are enough, whatever the mark (`[^1]:`)
-        elif not item and line.strip() and indent < listed and (mark or not paragraph or HEADING.match(line)):
-            listed = 0
-        if mark and not comment:
-            fence, language, quoted, paragraph = mark[1], mark[2].lower(), line.lstrip().startswith(">"), False
-            words.append("")
-            code.append("")
-            continue
-        if not comment and not listed and not paragraph and indent >= 4 and line.strip():
-            words.append("")
-            code.append(line)
-            continue
-        paragraph = bool(line.strip()) and not HEADING.match(line)
+        if not comment and flat.strip():
+            rule = RULE.match(flat)
+            if not paragraph or rule or FENCE.match(line) or ITEM.match(flat) or HEADING.match(line):
+                while indent < items[-1]:
+                    items.pop()
+            if indent >= items[-1] + 4 and not paragraph:
+                words.append("")
+                code.append(line)
+                continue
+            at = 0
+            while not rule and indent < items[-1] + 4 and (item := ITEM.match(flat, at)):
+                items.append(indent + 4 if item[1] else item.end())
+                at = item.end()
+                indent = at + len(flat[at:]) - len(flat[at:].lstrip())
+            if (mark := FENCE.match(line)) and indent < items[-1] + 4:
+                fence, language, quoted, paragraph = mark[1], mark[2].lower(), flat.lstrip().startswith(">"), False
+                words.append("")
+                code.append("")
+                continue
+        paragraph = bool(line.strip()) and not HEADING.match(line) and not RULE.match(flat)
         if comment:
             _, end, line = line.partition("-->")
             comment = not end

@@ -137,9 +137,9 @@ def report_unused() -> int:
     return 0
 
 
-def outdated(output: str) -> tuple[list[tuple[str, str, str]], list[tuple[str, str, str]]]:
+def outdated(output: str) -> tuple[list[tuple[str, str, str]], list[tuple[str, str, str]], list[tuple[str, str]]]:
     """From what `cargo update --dry-run --verbose` says: the package, its version and a newer one, for those the
-    manifests hold back and for those `cargo update` would take."""
+    manifests hold back and for those `cargo update` would take; and what it would add, with its version."""
     if not re.search(r"^\s*Locking \d+ package", output, re.M):
         raise ValueError("cargo didn't say what it would update")
     held = re.findall(r"^\s*Unchanged (\S+) v(\S+) \(available: v([^\s,)]+)", output, re.M)
@@ -149,7 +149,7 @@ def outdated(output: str) -> tuple[list[tuple[str, str, str]], list[tuple[str, s
         waiting.append((name, old, new))
         if newest:
             held.append((name, old, newest))
-    return sorted(held), sorted(waiting)
+    return sorted(held), sorted(waiting), sorted(re.findall(r"^\s*Adding (\S+) v(\S+)", output, re.M))
 
 
 def report_outdated(lock: str, wanted: dict[str, set[str]]) -> int:
@@ -159,13 +159,13 @@ def report_outdated(lock: str, wanted: dict[str, set[str]]) -> int:
     try:
         if run.returncode:
             raise ValueError(f"cargo update ended with {run.returncode}")
-        held, waiting = outdated(run.stdout)
+        held, waiting, added = outdated(run.stdout)
     except ValueError as e:
         print(f"{run.stdout}\n::error title=Newer versions::{e}", file=sys.stderr)
         return 2
     print("## Newer versions of the dependencies\n\nNothing was updated. `Cargo.toml` says which updates are reviewed "
           "by hand, and why some are held; `advisories` says which versions are unsafe.")
-    print("\n### Held back by what the crates ask for\n\n| Dependency | Now | Newest | Asked for, in all crates |\n|---|---|---|---|")
+    print("\n### Held back by what the crates ask for\n\n| Dependency | Now | Newer | Asked for, in all crates |\n|---|---|---|---|")
     for name, old, new in held:
         if (name, old) in ours:
             print(f"| `{name}` | {old} | {new} | {', '.join(f'`{v}`' for v in sorted(wanted.get(name, ())))} |")
@@ -173,6 +173,10 @@ def report_outdated(lock: str, wanted: dict[str, set[str]]) -> int:
     for name, old, new in waiting:
         if (name, old) in ours:
             print(f"| `{name}` | {old} | {new} |")
+    # A second version of a package: for a crate that asks for it, or only for another package.
+    now = locked(lock)
+    if beside := [f"`{name}` {new} beside {versions(now[name])}" for name, new in added if name in now]:
+        print(f"\nIt would also add {', '.join(beside)}.")
     for what, found in (("held back by other packages", held), ("`cargo update` would take", waiting)):
         others = [f"`{name}` {old} → {new}" for name, old, new in found if (name, old) not in ours]
         if others:
