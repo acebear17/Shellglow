@@ -64,7 +64,8 @@ OTHERS = re.compile(r"docs/[\w-]+|scripts/.*\.(?:lua|jsonl?)")
 
 FENCE = re.compile(r"^\s*(?:(?:>|[-*+]|\d+[.)])\s*)*(`{3,}(?!.*`)|~{3,})\s*([\w-]*)")
 CODE = re.compile(r"(`+)(.+?)\1")
-CODE_OR_COMMENT = re.compile(r"(`+)(.+?)\1|<!--.*?(?:-->|$)")
+# Of one line: parts() follows a comment into the next. re.S changes nothing there, but code scanning asks for it.
+CODE_OR_COMMENT = re.compile(r"(`+)(.+?)\1|<!--.*?(?:-->|$)", re.S)
 LINK = re.compile(r"\]\(\s*<?([^()\s<>]+(?:\([^()\s]*\)[^()\s<>]*)?)>?(?:\s+[\"'(][^)]*)?\)")
 REFERENCE = re.compile(r"^ {0,3}\[(?!\^)[^\]]+\]:\s+<?([^\s>]+)")
 HTML_LINK = re.compile(r"\b(?:src|srcset|href)=[\"']([^\"'\s]+)")
