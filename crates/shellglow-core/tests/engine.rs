@@ -1031,12 +1031,14 @@ async fn a_shell_s_marks_tell_its_prompt_from_a_further_line_of_a_command() {
 
 /// Where a shell marks nothing, a further line of a command is known by what its prompt says is open, whatever stands
 /// before that, by the backslash that the line above ends in, or by the last row of a prompt of several without the
-/// others above it.
+/// others above it. By that backslash also where both prompts are marked alike.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_further_line_of_a_command_is_known_without_a_mark() {
     use shellglow_core::session::cd::{How, Outcome, Wait};
     let w = world().await;
     let root = w.root.to_string_lossy().replace('\\', "/");
+    let to = format!("{root}/my logs");
+    std::fs::create_dir(&to).unwrap();
     // Without one of its own, yash has a start file that sets its prompts.
     for file in [".zshrc", ".yashrc"] {
         std::fs::write(w.root.join(file), "").unwrap();
@@ -1046,27 +1048,35 @@ async fn a_further_line_of_a_command_is_known_without_a_mark() {
     for mut p in every_shell(&root) {
         // How further lines are asked for, and a command that has one.
         let own = ("PS2='web> '", "echo \\");
+        let alike = r#"PS1="$(printf '\033]133;A\007web> \033]133;B\007')"; PS2=$PS1"#;
+        let alike = (alike, "echo \\");
         let two_rows = r#"PS1="$(printf 'web\n\342\224\224> ')"; PS2="$(printf '\342\224\224> ')""#;
         let two_rows = format!("bind 'set show-mode-in-prompt off'; {two_rows}");
         let begun = match &*p.label {
             "Zsh" => {
                 let right = ("RPS1=web PS2='web> '", "echo \\");
+                let alike = (r"PS1=$'%{\e]133;A\a%}web> %{\e]133;B\a%}'; PS2=$PS1", "echo \\");
                 vec![
                     ("PS2='web %_> '", "echo 'a"),
                     ("PS3='web ?# '", "select a in b; do :; done"),
                     own,
                     right,
+                    alike,
                 ]
             }
-            "Bash" | "Git Bash" => vec![(":", "echo 'a"), (&*two_rows, "echo 'a"), own],
-            "sh" | "dash" | "ash" | "ksh" | "ksh93" | "mksh" | "yash" => vec![own],
+            "Bash" | "Git Bash" => {
+                let arrow = (r#"PS1="$(printf 'web\n| => ')"; PS2='| => '"#, "echo 'a");
+                vec![(":", "echo 'a"), (&*two_rows, "echo 'a"), arrow, own, alike]
+            }
+            "ksh" | "ksh93" => vec![own, alike],
+            "sh" | "dash" | "ash" | "mksh" | "yash" => vec![own],
             _ => continue,
         };
         n += 1;
         p.folder = Some(root.clone());
         let s = w.core.open_program(p, (160, 30)).unwrap();
         let shown = || s.with(|t| t.all_text());
-        let change = async |how| w.core.change_folder(&s.id, w.core.local_files(), &root, how).await.unwrap();
+        let change = async |how| w.core.change_folder(&s.id, w.core.local_files(), &to, how).await.unwrap();
         let sends = async |keys: &str| {
             let before = shown();
             assert!(s.send(keys.as_bytes().to_vec()));
@@ -1090,17 +1100,22 @@ async fn a_further_line_of_a_command_is_known_without_a_mark() {
             sends("\x03").await;
             // A prompt that comes right after the `^C` isn't known as one.
             sends("\r").await;
-            until_so(&s, "it goes there from its prompt", async || change(How::Run).await == Outcome::Done)
+            // The line for this folder has a backslash too, and once more it is right above.
+            for _ in 0..2 {
+                until_so(&s, "it goes there from its prompt", async || {
+                    change(How::Run).await == Outcome::Done
+                })
                 .await;
-            prompt_after(&s, "").await;
+                prompt_after(&s, "").await;
+            }
         }
         w.core.close_session(&s.id);
     }
     assert!(n > 0, "this computer has one of them");
 }
 
-/// Where nothing tells that a command goes on, the line becomes a part of it. Nothing of the folder's name runs there
-/// either, even in a quote that is still open.
+/// Where nothing tells that a command goes on, the line becomes a part of it. The folder's name is text there too, also
+/// in a quote that is still open, though not in every command: one may calculate with what it gets, or run it.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_folder_s_name_is_text_also_in_a_command_that_goes_on() {
     use shellglow_core::session::cd::{How, Outcome};

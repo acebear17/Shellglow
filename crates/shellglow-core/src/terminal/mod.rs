@@ -270,8 +270,8 @@ pub struct InputArea {
     pub below_blank: bool,
     /// The line above ends in a backslash, as one does that a shell reads on after. A right prompt may be behind that.
     pub after_backslash: bool,
-    /// The line above begins with what this one has before the cursor.
-    pub after_same: bool,
+    /// The first row of the line above. Empty if there is none.
+    pub above: String,
     /// By the shell's marks this is a further line of a command, whatever its prompt looks like: that is marked as one
     /// for such a line, or it isn't marked, and after the one that is came an Enter, a line break or a lower row.
     pub goes_on: bool,
@@ -1042,13 +1042,17 @@ impl Terminal {
             }
             b += 1;
         }
-        let above = self.line_start(line) - 1;
+        let mut above = self.line_start(line) - 1;
+        // Zsh goes on to the next row as soon as one is full, and may leave that empty.
+        if above > self.oldest() && self.wraps(above - 1) && self.line_text(above).is_empty() {
+            above -= 1;
+        }
         let has_above = above >= self.oldest();
         let after_backslash = has_above && {
             let text = self.line_text(above);
-            text.ends_with('\\') || (text.contains("\\ ") && self.shown_at_edge(above))
+            // A right prompt stands further off than what comes after a blank in a name.
+            text.ends_with('\\') || (text.contains("\\  ") && self.shown_at_edge(above))
         };
-        let after_same = has_above && self.line_text(self.line_start(above)).starts_with(before.trim_end());
         Some(InputArea {
             row: row as usize,
             col: cursor.column.0,
@@ -1059,7 +1063,7 @@ impl Terminal {
             after_at_edge,
             below_blank,
             after_backslash,
-            after_same,
+            above: if has_above { self.line_text(self.line_start(above)) } else { String::new() },
             goes_on: self.further || next,
         })
     }
@@ -2042,10 +2046,14 @@ mod tests {
             // Before a right prompt, but not in the line itself.
             (format!("$ rm \\{}web \r\n> ", " ".repeat(30)), true),
             (format!("$ 日 \\{}日 \r\n> ", " ".repeat(30)), true),
-            ("$ rm a\\ b\r\n> ".into(), false),
+            ("$ rm a\\  b\r\n> ".into(), false),
             (format!("$ rm a\\b{}web \r\n> ", " ".repeat(28)), false),
-            // In a further row of the line above, and before a line that takes several.
+            (format!("$ rm a\\ b{}web \r\n$ ", " ".repeat(27)), false),
+            // In a further row of the line above, at the end of a full one as Zsh leaves it, and before a line that
+            // takes several.
             (format!("$ {x39} \\\r\n> "), true),
+            (format!("$ {}\\ \r\r\n> ", "x".repeat(37)), true),
+            (format!("$ {}y \r\r\n> ", "x".repeat(37)), false),
             (format!("$ rm x \\\r\n> {x39} y"), true),
             // Not in the line itself, nor in one further up.
             ("$ rm x\r\n> \\".into(), false),
@@ -2067,18 +2075,18 @@ mod tests {
     }
 
     #[test]
-    fn a_line_under_one_that_begins_the_same_is_known() {
-        let x39 = "x".repeat(39);
-        for (shown, is) in [
-            ("└> echo 'a\r\n└> ".to_string(), true),
-            // That may take more rows, or have nothing else.
-            (format!("└> echo '{x39}\r\n└> "), true),
-            ("└> \r\n└> ".into(), true),
-            ("┌ web\r\n└> ".into(), false),
-            ("└> true\r\n┌ web\r\n└> ".into(), false),
-            ("└> ".into(), false),
+    fn the_line_above_is_told_by_its_first_row() {
+        let long = format!("└> echo '{}", "x".repeat(39));
+        for (shown, above) in [
+            ("└> echo 'a\r\n└> ".to_string(), "└> echo 'a"),
+            // Either line may take more rows.
+            (format!("{long}\r\n└> "), &long[..42]),
+            (format!("$ a\r\n{long}"), "$ a"),
+            ("└> true\r\n┌ web\r\n└> ".into(), "┌ web"),
+            ("$ a\r\n\r\n$ ".into(), ""),
+            ("└> ".into(), ""),
         ] {
-            assert_eq!(t(&shown).input_area().unwrap().after_same, is, "{shown:?}");
+            assert_eq!(t(&shown).input_area().unwrap().above, above, "{shown:?}");
         }
     }
 

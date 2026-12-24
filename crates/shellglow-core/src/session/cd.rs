@@ -559,8 +559,23 @@ fn at_mark(area: &InputArea) -> Option<(&str, &str)> {
 /// the shell's. A question that a command of the shell's own asks (`read -p 'Name> '`), which the system knows nothing
 /// of, doesn't, unless the terminal is set for it as for a command (`read -e`) and it looks the same.
 fn empty_prompt(s: &Seen, area: &InputArea) -> Option<bool> {
+    // The line after a backslash may be the rest of a command, however its prompt is marked. In these a command doesn't
+    // go on there, or shows no prompt for that.
+    let reads_on = area.after_backslash
+        && !matches!(
+            s.probe.shell,
+            Kind::Fish | Kind::Nushell | Kind::Elvish | Kind::PowerShell | Kind::CommandPrompt
+        );
+    // So may the last row of a prompt of several rows, if the others aren't above it.
+    let last_row = match area.before.chars().next() {
+        Some(corner @ ('└' | '┗' | '╚' | '╰')) => area.above.starts_with(corner),
+        // The others can begin with this one too.
+        Some('|') => area.above.starts_with(area.before.trim_end()),
+        _ => false,
+    };
     // Fish clears what it showed under its prompt and goes back up there. A further line of its own begins with blanks.
-    if area.goes_on && s.probe.shell != Kind::Fish {
+    let by_marks = area.goes_on && s.probe.shell != Kind::Fish;
+    if reads_on || last_row || by_marks {
         return None;
     }
     if let Some((prompt, _)) = at_mark(area) {
@@ -570,15 +585,7 @@ fn empty_prompt(s: &Seen, area: &InputArea) -> Option<bool> {
     }
     // The shell marks where typing starts, and that isn't here: this may be the rest of a command.
     let marked = matches!(s.mark, ShellMark::Input { prompt } if !prompt.trim().is_empty());
-    // As may the line after a backslash. In these a command doesn't go on there, or shows no prompt for that.
-    let reads_on = area.after_backslash
-        && !matches!(
-            s.probe.shell,
-            Kind::Fish | Kind::Nushell | Kind::Elvish | Kind::PowerShell | Kind::CommandPrompt
-        );
-    // And the last row of a prompt of several rows, if the others aren't above it.
-    let last_row = area.after_same && area.before.starts_with(['└', '╰']);
-    if !area.ends_at_cursor() || !area.below_blank || marked || reads_on || last_row {
+    if !area.ends_at_cursor() || !area.below_blank || marked {
         return None;
     }
     // Nothing was typed, so a row that ends in blanks is one that the shell filled, before its prompt.
@@ -665,8 +672,8 @@ fn goes_on(shell: Kind, prompt: &str) -> bool {
     match rest {
         // Alone the second is what many have for a prompt, and the first is the one tcsh comes with.
         "" => prompt == ">" && shell != Kind::Csh,
-        // What Bash says of its keys where it is asked to (`show-mode-in-prompt`).
-        "(ins)" | "(cmd)" | "@" | "+" | ":" => true,
+        // What Bash says of its keys where it is asked to (`show-mode-in-prompt`), or an arrow of another kind.
+        "(ins)" | "(cmd)" | "@" | "+" | ":" | "=" => true,
         // Some of Zsh's own themes have blocks there, and one of Oh My Zsh's a line.
         _ => ZSH_OPEN.split(' ').any(|open| open == word) || rest.chars().all(|c| " ….->❯█▓▒░|".contains(c)),
     }
@@ -1437,6 +1444,7 @@ mod tests {
             (Kind::Posix, "\u{2026} \u{276f} "),
             (Kind::Posix, "\u{276f}\u{276f} "),
             (Kind::Posix, "-> "),
+            (Kind::Posix, "=> "),
             (Kind::Posix, "...> "),
             // The line of a batch file that waits for an answer, or what such a line shows.
             (Kind::CommandPrompt, r"C:\Users\ana>set /p x=Name: "),
@@ -1494,7 +1502,7 @@ mod tests {
                 assert_eq!((ready(&s), may_type(&s)), (left, left), "{shell:?} {prompt}");
             }
         }
-        // One without a mark can be known by the backslash before it, where a command goes on after one.
+        // It can also be known by the backslash before it, where a command goes on after one.
         for (shell, prompt, reads_on) in [
             (Kind::Posix, "$ ", true),
             (Kind::Bash, "web> ", true),
@@ -1507,19 +1515,33 @@ mod tests {
             (Kind::PowerShell, r"PS C:\> ", false),
             (Kind::CommandPrompt, r"C:\>", false),
         ] {
-            let after = |a| InputArea { after_backslash: true, ..a };
             let is = if reads_on { Err(Wait::Unsure { looks: false }) } else { Ok(()) };
-            assert_eq!(ready(&seen(shell, &after(area(prompt)))), is, "{shell:?}");
-            assert_eq!(ready(&seen(shell, &after(marked(prompt, "")))), Ok(()), "{shell:?}");
+            for a in [area(prompt), marked(prompt, "")] {
+                let a = InputArea { after_backslash: true, ..a };
+                assert_eq!(ready(&seen(shell, &a)), is, "{shell:?}");
+            }
         }
         // Or by the last row of a prompt of several that is right under another: the first prompt has its other rows
         // there. One of a single row is under the last command, if that showed nothing.
-        for (prompt, last_row) in
-            [("\u{2514}> ", true), ("\u{2570}\u{2500}\u{276f} ", true), ("$ ", false), ("ana@web:~$ ", false)]
-        {
-            let a = InputArea { after_same: true, ..area(prompt) };
+        for (above, prompt, last_row) in [
+            ("\u{2514}> echo 'a", "\u{2514}> ", true),
+            ("\u{250c} web", "\u{2514}> ", false),
+            // It may end in another sign.
+            ("\u{2517}\u{2501} $ echo 'a", "\u{2517}\u{2501} # ", true),
+            ("\u{255a}\u{2550} $ echo 'a", "\u{255a}\u{2550} % ", true),
+            ("\u{2570}\u{2500}$ echo 'a", "\u{2570}\u{2500}\u{276f} ", true),
+            ("", "\u{2570}\u{2500}\u{276f} ", false),
+            ("| => echo 'a", "| => ", true),
+            ("| =>", "| => ", true),
+            ("| ~/src", "| $ ", false),
+            ("$ true", "$ ", false),
+            ("ana@web:~$ true", "ana@web:~$ ", false),
+        ] {
             let is = if last_row { Err(Wait::Unsure { looks: false }) } else { Ok(()) };
-            assert_eq!(ready(&seen(Kind::Bash, &a)), is, "{prompt}");
+            for a in [area(prompt), marked(prompt, "")] {
+                let a = InputArea { above: above.into(), ..a };
+                assert_eq!(ready(&seen(Kind::Bash, &a)), is, "{prompt}");
+            }
         }
         // Fish gave a command up, or cleared a list of what a word can be. In a further line there is no prompt.
         let prompt = "ana@web ~> ";
