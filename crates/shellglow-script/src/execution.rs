@@ -648,7 +648,7 @@ impl ScriptEngine {
         self.0.parts.history.query(q)
     }
 
-    /// Applies the retention period now; the app calls it once at start.
+    /// Applies the retention period now; the app calls it once, as soon as it has made the engine.
     pub fn prune_history(&self) -> Result<()> {
         self.0.parts.history.prune(self.policy().history_days, now_ms())
     }
