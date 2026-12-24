@@ -77,11 +77,15 @@ impl Recorder {
         let start: String = typed.chars().take_while(|c| !c.is_control()).take(4).collect();
         let start = start.trim();
         // A question may hold the first letters of its answer, so only what the line got since typing began counts. All
-        // of it does where that can't be told, as when the prompt was drawn anew, and for up to three letters: these
-        // may not be drawn yet, and many a question names them, such as "[y/N]". A line that ends in all that was typed
-        // shows it, though the same stood there before: its erasing may have been missed.
-        let prompt = self.prompt.as_deref().filter(|_| typed.chars().count() > 3).unwrap_or_default();
-        let new = format!("{}{}", line.before.strip_prefix(prompt).unwrap_or(&line.before), line.after);
+        // of it does where that can't be told, as when the prompt was drawn anew. For up to three letters the whole row
+        // of the cursor does: these may not be drawn yet, and many a question names them, such as "[y/N]". A line that
+        // ends in all that was typed shows it, though the same stood there before: its erasing may have been missed.
+        let before = if typed.chars().count() > 3 {
+            line.before.strip_prefix(self.prompt.as_deref().unwrap_or_default()).unwrap_or(&line.before)
+        } else {
+            line.before.get(line.row..).unwrap_or_default()
+        };
+        let new = format!("{before}{}", line.after);
         if start.is_empty() || new.contains(start) || line.before.ends_with(typed) {
             return false;
         }
@@ -767,7 +771,14 @@ mod tests {
             r.push(&c.to_string(), 2000 * (i as u64 + 1));
         }
         assert!(r.drop_unseen(&line("[sudo] senha para ana:")));
+        // Nor does a short one, though a full row above the question holds the same.
+        r.push("123", 98_000);
+        assert!(r.drop_unseen(&CursorLine { row: 8, ..line("01234567PIN: ") }));
         assert_eq!(r.steps(), [MacroStep::Type { text: "ls\r".into() }]);
+        // One that is typed across the edge does.
+        r.push("id", 98_500);
+        assert!(!r.drop_unseen(&CursorLine { row: 8, ..line("ana:/s$ id") }));
+        r.push("\r", 98_600);
         // Keys that type nothing are left alone.
         r.push("\u{1b}[A", 99_000);
         assert!(!r.drop_unseen(&line("")));
