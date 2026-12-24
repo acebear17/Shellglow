@@ -372,7 +372,7 @@ async fn approvals_and_history_survive_a_restart_and_keep_no_output() {
     assert!(v.request.is_some());
     bed.engine.cancel_all();
 
-    let kept = std::fs::read_to_string(data.path("d/history.json")).unwrap();
+    let kept = std::fs::read_to_string(data.path("d/history.jsonl")).unwrap();
     assert!(kept.contains(&id) && kept.contains("\"runtime\""), "{kept}");
     assert!(!kept.contains("secret answer"), "{kept}");
     bed.engine.delete_script(&id).unwrap();
@@ -382,9 +382,9 @@ async fn approvals_and_history_survive_a_restart_and_keep_no_output() {
 
     // Damaged files only mean asking again.
     std::fs::write(data.path("d/approvals.json"), "[{").unwrap();
-    std::fs::write(data.path("d/history.json"), "[{").unwrap();
+    std::fs::write(data.path("d/history.jsonl"), "[{\n").unwrap();
     assert!(open().engine.approvals().is_empty());
-    assert!(data.path("d/approvals.json.damaged").exists() && data.path("d/history.json.damaged").exists());
+    assert!(data.path("d/approvals.json.damaged").exists() && data.path("d/history.jsonl.damaged").exists());
 }
 
 #[test]
