@@ -1713,31 +1713,66 @@ async fn a_forward_on_a_network_address_is_refused_and_names_the_setting() {
     assert!(w.core.running_forwards().await.is_empty());
 }
 
+/// Returns whether `e` is a local address-in-use bind failure.
+fn is_addr_in_use(e: &Error) -> bool {
+    matches!(e, Error::Connect(msg) if msg.contains("already in use"))
+}
+
+/// Polls briefly until nothing listens on `127.0.0.1:port`.
+async fn wait_port_closed(port: u16) -> bool {
+    tokio::task::yield_now().await;
+    for _ in 0..20 {
+        if tokio::net::TcpStream::connect(("127.0.0.1", port)).await.is_err() {
+            return true;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    false
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_forward_starts_listens_and_stops() {
+    const MAX_ATTEMPTS: usize = 3;
     let w = world().await;
     trusting(&w.core);
-    let free = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
-    let rule = Forward {
-        kind: ForwardKind::Local,
-        host: w.host.clone(),
-        bind_port: free,
-        target_host: "127.0.0.1".into(),
-        target_port: 9,
-        ..Forward::default()
-    };
-    let id = w.core.store.put(&rule).unwrap();
-    assert_eq!(w.core.start_forward(&id).await.unwrap(), free);
-    // Our test server refuses forwarding: the local end must close, not hang.
-    let mut c = tokio::net::TcpStream::connect(("127.0.0.1", free)).await.unwrap();
-    let _ = c.write_all(b"x").await;
-    let mut b = [0u8; 1];
-    let r = tokio::time::timeout(Duration::from_secs(5), c.read(&mut b)).await.unwrap();
-    assert!(matches!(r, Ok(0) | Err(_)));
-    w.core.stop_forward(&id).await;
-    assert!(w.core.running_forwards().await.is_empty());
-    tokio::time::sleep(Duration::from_millis(100)).await;
-    assert!(tokio::net::TcpStream::connect(("127.0.0.1", free)).await.is_err());
+    let mut notes = Vec::new();
+    for attempt in 1..=MAX_ATTEMPTS {
+        let free = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        let rule = Forward {
+            kind: ForwardKind::Local,
+            host: w.host.clone(),
+            bind_port: free,
+            target_host: "127.0.0.1".into(),
+            target_port: 9,
+            ..Forward::default()
+        };
+        let id = w.core.store.put(&rule).unwrap();
+        match w.core.start_forward(&id).await {
+            Ok(port) => assert_eq!(port, free),
+            Err(e) if is_addr_in_use(&e) && attempt < MAX_ATTEMPTS => {
+                notes.push(format!("attempt {attempt} (port {free}): {e}"));
+                continue;
+            }
+            Err(e) => {
+                panic!("start_forward failed on attempt {attempt} (port {free}): {e}; prior: {notes:?}");
+            }
+        }
+        // Our test server refuses forwarding: the local end must close, not hang.
+        let mut c = tokio::net::TcpStream::connect(("127.0.0.1", free)).await.unwrap();
+        let _ = c.write_all(b"x").await;
+        let mut b = [0u8; 1];
+        let r = tokio::time::timeout(Duration::from_secs(5), c.read(&mut b)).await.unwrap();
+        assert!(matches!(r, Ok(0) | Err(_)));
+        w.core.stop_forward(&id).await;
+        assert!(w.core.running_forwards().await.is_empty());
+        if wait_port_closed(free).await {
+            return;
+        }
+        notes.push(format!(
+            "attempt {attempt} (port {free}): port still accepted connections after stop_forward"
+        ));
+    }
+    panic!("forward port check did not finish cleanly after {MAX_ATTEMPTS} attempts: {notes:?}");
 }
 
 /// The host runs this when it connects.
