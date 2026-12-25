@@ -1713,31 +1713,276 @@ async fn a_forward_on_a_network_address_is_refused_and_names_the_setting() {
     assert!(w.core.running_forwards().await.is_empty());
 }
 
+/// Counts bytes written over dialed SSH connections so forward probes can tell
+/// whether a local listener still dispatches through this test's SSH session.
+struct CountingStream {
+    inner: AnyStream,
+    written: Arc<std::sync::atomic::AtomicU64>,
+}
+
+impl tokio::io::AsyncRead for CountingStream {
+    fn poll_read(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+        buf: &mut tokio::io::ReadBuf<'_>,
+    ) -> std::task::Poll<std::io::Result<()>> {
+        std::pin::Pin::new(&mut self.inner).poll_read(cx, buf)
+    }
+}
+
+impl tokio::io::AsyncWrite for CountingStream {
+    fn poll_write(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+        buf: &[u8],
+    ) -> std::task::Poll<std::io::Result<usize>> {
+        let res = std::pin::Pin::new(&mut self.inner).poll_write(cx, buf);
+        if let std::task::Poll::Ready(Ok(n)) = res {
+            self.written.fetch_add(n as u64, std::sync::atomic::Ordering::SeqCst);
+        }
+        res
+    }
+    fn poll_flush(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<std::io::Result<()>> {
+        std::pin::Pin::new(&mut self.inner).poll_flush(cx)
+    }
+    fn poll_shutdown(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<std::io::Result<()>> {
+        std::pin::Pin::new(&mut self.inner).poll_shutdown(cx)
+    }
+}
+
+struct CountingDialer {
+    inner: Tcp,
+    written: Arc<std::sync::atomic::AtomicU64>,
+}
+
+impl Dialer for CountingDialer {
+    fn dial<'a>(&'a self, host: &'a str, port: u16) -> BoxFuture<'a, shellglow_core::Result<AnyStream>> {
+        let written = self.written.clone();
+        Box::pin(async move {
+            let inner = self.inner.dial(host, port).await?;
+            Ok(Box::new(CountingStream { inner, written }) as AnyStream)
+        })
+    }
+}
+
+/// Returns whether `e` is a local address-in-use bind failure.
+fn is_addr_in_use(e: &Error) -> bool {
+    matches!(e, Error::Connect(msg) if msg.contains("already in use"))
+}
+
+enum PortCloseOutcome {
+    /// Confirmed `ErrorKind::ConnectionRefused` — listener is closed.
+    Closed,
+    /// Listener still accepted connections, and positive evidence showed a foreign
+    /// server now owns the port (zero bytes sent over our SSH session, non-empty
+    /// foreign protocol banner received).
+    TakenByForeign { banner: String },
+    /// Listener still accepted connections and triggered traffic on our SSH session.
+    StillOwnedByForward { ssh_delta: u64, probe: String },
+    /// Listener still accepted connections (or probes timed out) without positive
+    /// proof that a foreign server took over the port.
+    Unresolved { detail: String },
+    /// Unexpected socket error (anything other than `ConnectionRefused`).
+    UnexpectedError { kind: std::io::ErrorKind, err: String },
+}
+
+/// Verifies within a bounded overall deadline that `127.0.0.1:port` refuses connections.
+/// Only `ErrorKind::ConnectionRefused` counts as closed; if connections keep succeeding
+/// past the teardown grace window, classifies listener ownership so a leaked forward cannot be masked.
+async fn wait_port_closed(port: u16, ssh_written: &std::sync::atomic::AtomicU64) -> PortCloseOutcome {
+    use std::io::ErrorKind;
+    use std::sync::atomic::Ordering;
+    // Windows loopback SYN retry takes ~2 s before delivering WSAECONNREFUSED, so each probe
+    // needs a multi-second budget while still staying well below an unbounded OS connect timeout.
+    const CLOSE_DEADLINE: Duration = Duration::from_secs(5);
+    const PROBE_TIMEOUT: Duration = Duration::from_secs(3);
+    const OPEN_GRACE: Duration = Duration::from_millis(500);
+    const POLL_INTERVAL: Duration = Duration::from_millis(25);
+    const IDENTITY_READ_TIMEOUT: Duration = Duration::from_millis(250);
+
+    let started = tokio::time::Instant::now();
+    let deadline = started + CLOSE_DEADLINE;
+    let open_deadline = started + OPEN_GRACE;
+    tokio::task::yield_now().await;
+    loop {
+        let now = tokio::time::Instant::now();
+        let remaining = deadline.saturating_duration_since(now);
+        if remaining.is_zero() {
+            break;
+        }
+        let budget = remaining.min(PROBE_TIMEOUT);
+        match tokio::time::timeout(budget, tokio::net::TcpStream::connect(("127.0.0.1", port))).await {
+            Ok(Err(e)) if e.kind() == ErrorKind::ConnectionRefused => {
+                return PortCloseOutcome::Closed;
+            }
+            // On Linux, closing a listening socket while a probe sits in its accept queue
+            // resets the in-flight connect (ECONNRESET / ECONNABORTED). Never treat that as
+            // closed; keep polling so a subsequent probe confirms ConnectionRefused.
+            Ok(Err(e)) if matches!(e.kind(), ErrorKind::ConnectionReset | ErrorKind::ConnectionAborted) => {
+                if tokio::time::Instant::now() >= open_deadline {
+                    return PortCloseOutcome::UnexpectedError { kind: e.kind(), err: e.to_string() };
+                }
+            }
+            Ok(Err(e)) => {
+                return PortCloseOutcome::UnexpectedError { kind: e.kind(), err: e.to_string() };
+            }
+            Ok(Ok(stream)) => {
+                drop(stream);
+                if tokio::time::Instant::now() >= open_deadline {
+                    break;
+                }
+            }
+            Err(_) => {
+                return PortCloseOutcome::Unresolved {
+                    detail: format!("teardown connect probe timed out after {budget:?}"),
+                };
+            }
+        }
+        let sleep_for = open_deadline
+            .min(deadline)
+            .saturating_duration_since(tokio::time::Instant::now())
+            .min(POLL_INTERVAL);
+        if sleep_for.is_zero() {
+            break;
+        }
+        tokio::time::sleep(sleep_for).await;
+    }
+
+    // Open-grace expired while port kept accepting connections: probe listener ownership
+    // within the remaining overall deadline before deciding.
+    let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
+    let connect_budget = remaining.min(PROBE_TIMEOUT);
+    if connect_budget.is_zero() {
+        return PortCloseOutcome::Unresolved {
+            detail: format!("overall teardown deadline ({CLOSE_DEADLINE:?}) exhausted"),
+        };
+    }
+    let ssh_before = ssh_written.load(Ordering::SeqCst);
+    let mut stream =
+        match tokio::time::timeout(connect_budget, tokio::net::TcpStream::connect(("127.0.0.1", port))).await
+        {
+            Ok(Err(e)) if e.kind() == ErrorKind::ConnectionRefused => return PortCloseOutcome::Closed,
+            Ok(Err(e)) => {
+                return PortCloseOutcome::UnexpectedError { kind: e.kind(), err: e.to_string() };
+            }
+            Err(_) => {
+                return PortCloseOutcome::Unresolved {
+                    detail: format!("ownership probe connect timed out after {connect_budget:?}"),
+                };
+            }
+            Ok(Ok(stream)) => stream,
+        };
+    let mut buf = [0u8; 32];
+    let read_res = tokio::time::timeout(IDENTITY_READ_TIMEOUT, stream.read(&mut buf)).await;
+    drop(stream);
+    tokio::task::yield_now().await;
+    let ssh_delta = ssh_written.load(Ordering::SeqCst).saturating_sub(ssh_before);
+    let probe_summary = match &read_res {
+        Ok(Ok(n)) => format!("read {n} bytes ({:?})", String::from_utf8_lossy(&buf[..*n])),
+        Ok(Err(e)) => format!("read err ({:?}: {e})", e.kind()),
+        Err(_) => format!("read timed out after {IDENTITY_READ_TIMEOUT:?}"),
+    };
+    if ssh_delta > 0 {
+        return PortCloseOutcome::StillOwnedByForward { ssh_delta, probe: probe_summary };
+    }
+    if let Ok(Ok(n)) = read_res
+        && n > 0
+    {
+        return PortCloseOutcome::TakenByForeign { banner: String::from_utf8_lossy(&buf[..n]).into_owned() };
+    }
+    PortCloseOutcome::Unresolved { detail: format!("ssh_delta=0, {probe_summary}") }
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_forward_starts_listens_and_stops() {
-    let w = world().await;
+    use std::sync::atomic::{AtomicU64, Ordering};
+    const MAX_ATTEMPTS: usize = 3;
+    const ACTIVE_TIMEOUT: Duration = Duration::from_secs(5);
+    let ssh_written = Arc::new(AtomicU64::new(0));
+    let dialer = Arc::new(CountingDialer { inner: Tcp::default(), written: ssh_written.clone() });
+    let w = world_over(Arc::new(SystemClock::new()), Arc::new(EchoShell), dialer).await;
     trusting(&w.core);
-    let free = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
-    let rule = Forward {
-        kind: ForwardKind::Local,
-        host: w.host.clone(),
-        bind_port: free,
-        target_host: "127.0.0.1".into(),
-        target_port: 9,
-        ..Forward::default()
-    };
-    let id = w.core.store.put(&rule).unwrap();
-    assert_eq!(w.core.start_forward(&id).await.unwrap(), free);
-    // Our test server refuses forwarding: the local end must close, not hang.
-    let mut c = tokio::net::TcpStream::connect(("127.0.0.1", free)).await.unwrap();
-    let _ = c.write_all(b"x").await;
-    let mut b = [0u8; 1];
-    let r = tokio::time::timeout(Duration::from_secs(5), c.read(&mut b)).await.unwrap();
-    assert!(matches!(r, Ok(0) | Err(_)));
-    w.core.stop_forward(&id).await;
-    assert!(w.core.running_forwards().await.is_empty());
-    tokio::time::sleep(Duration::from_millis(100)).await;
-    assert!(tokio::net::TcpStream::connect(("127.0.0.1", free)).await.is_err());
+    let mut notes = Vec::new();
+    for attempt in 1..=MAX_ATTEMPTS {
+        let free = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        let rule = Forward {
+            kind: ForwardKind::Local,
+            host: w.host.clone(),
+            bind_port: free,
+            target_host: "127.0.0.1".into(),
+            target_port: 9,
+            ..Forward::default()
+        };
+        let id = w.core.store.put(&rule).unwrap();
+        match w.core.start_forward(&id).await {
+            Ok(port) => assert_eq!(port, free),
+            Err(e) if is_addr_in_use(&e) && attempt < MAX_ATTEMPTS => {
+                notes.push(format!("attempt {attempt} (port {free}): {e}"));
+                continue;
+            }
+            Err(e) => {
+                panic!("start_forward failed on attempt {attempt} (port {free}): {e}; prior: {notes:?}");
+            }
+        }
+        // Our test server refuses forwarding: the local end must close, not hang,
+        // and the attempt must traverse our SSH session.
+        let ssh_before = ssh_written.load(Ordering::SeqCst);
+        let mut c = tokio::time::timeout(ACTIVE_TIMEOUT, tokio::net::TcpStream::connect(("127.0.0.1", free)))
+            .await
+            .unwrap_or_else(|_| panic!("attempt {attempt} (port {free}): active connect timed out"))
+            .unwrap_or_else(|e| panic!("attempt {attempt} (port {free}): active connect failed: {e}"));
+        let _ = c.write_all(b"x").await;
+        let mut b = [0u8; 1];
+        let r = tokio::time::timeout(ACTIVE_TIMEOUT, c.read(&mut b)).await.unwrap();
+        assert!(matches!(r, Ok(0) | Err(_)), "attempt {attempt} (port {free}): unexpected read {r:?}");
+        assert!(
+            ssh_written.load(Ordering::SeqCst) > ssh_before,
+            "attempt {attempt} (port {free}): active probe did not traverse our SSH session"
+        );
+        drop(c);
+
+        w.core.stop_forward(&id).await;
+        assert!(w.core.running_forwards().await.is_empty());
+        match wait_port_closed(free, &ssh_written).await {
+            PortCloseOutcome::Closed => return,
+            PortCloseOutcome::TakenByForeign { banner } if attempt < MAX_ATTEMPTS => {
+                notes.push(format!(
+                    "attempt {attempt} (port {free}): port reassigned to foreign listener ({banner:?})"
+                ));
+            }
+            PortCloseOutcome::TakenByForeign { banner } => {
+                panic!(
+                    "attempt {attempt} (port {free}): port reassigned to foreign listener ({banner:?}) \
+                     on final attempt without a confirmed clean teardown; prior: {notes:?}"
+                );
+            }
+            PortCloseOutcome::StillOwnedByForward { ssh_delta, probe } => {
+                panic!(
+                    "attempt {attempt} (port {free}): forward listener remained active after stop_forward \
+                     (ssh_delta={ssh_delta}, {probe}); prior: {notes:?}"
+                );
+            }
+            PortCloseOutcome::Unresolved { detail } => {
+                panic!(
+                    "attempt {attempt} (port {free}): port remained open after stop_forward with unresolved \
+                     listener ownership ({detail}); prior: {notes:?}"
+                );
+            }
+            PortCloseOutcome::UnexpectedError { kind, err } => {
+                panic!(
+                    "attempt {attempt} (port {free}): unexpected connect error while verifying teardown \
+                     (kind={kind:?}, err={err}); prior: {notes:?}"
+                );
+            }
+        }
+    }
+    panic!("forward port check did not finish cleanly after {MAX_ATTEMPTS} attempts: {notes:?}");
 }
 
 /// The host runs this when it connects.
