@@ -68,14 +68,12 @@ def job_condition(block):
         if not (m := re.fullmatch(r"    if:\s*(.*?)\s*", line)):
             continue
         value = m[1]
-        if value in (">", ">-", "|", "|-", ">+", "|+"):
-            lines = []
-            for item in block[i + 1:]:
-                if not item.startswith("      "):
-                    break
-                lines.append(item.strip())
-            return " ".join(lines)
-        return value
+        lines = [] if (not value or re.fullmatch(r"[>|](?:[+-]\d*|\d+[+-]?)?", value)) else [value]
+        for item in block[i + 1:]:
+            if not item.startswith("     "):
+                break
+            lines.append(item.strip())
+        return " ".join(lines)
     return None
 
 
@@ -240,8 +238,8 @@ class Release(unittest.TestCase):
         self.assertIn("`dependencies` has `if:`, so it doesn't run first, on its own, in every run",
                       problems(trial_only, self.ci))
         step_if = self.in_job(
-            '        with: { rust-version: "1.99.1" }',
-            '        if: github.event_name == \'push\'\n        with: { rust-version: "1.99.1" }',
+            "        with: { rust-version:",
+            "        if: github.event_name == 'push'\n        with: { rust-version:",
         )
         self.assertIn("`dependencies` has `if:`, so it doesn't run first, on its own, in every run",
                       problems(step_if, self.ci))
@@ -251,15 +249,26 @@ class Release(unittest.TestCase):
         )
         self.assertIn("`dependencies` has `if:`, so it doesn't run first, on its own, in every run",
                       problems(dash_step_if, self.ci))
-        other_pin = self.in_job("cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa",
-                                "cargo-deny-action@0000000000000000000000000000000000000000")
+        dep_job = jobs(self.release)["dependencies"]
+        current_pin = next(u for u in setting(dep_job, "uses") if u.startswith(DENY))
+        synthetic_pin = f"{DENY}{'0' * 40}" if not current_pin.endswith("0" * 40) else f"{DENY}{'1' * 40}"
+        other_pin = self.in_job(current_pin, synthetic_pin)
         self.assertTrue(any("the job `deny` of ci.yml" in p for p in problems(other_pin, self.ci)))
+        self.assertEqual(problems(other_pin, self.ci.replace(current_pin, synthetic_pin)), [])
+        current_rust = setting(dep_job, "rust-version")[0]
+        synthetic_rust = "0.0.0" if current_rust != "0.0.0" else "0.0.1"
+        other_rust = self.in_job(current_rust, synthetic_rust)
+        self.assertIn("`dependencies` installs another Rust than the job `deny` of ci.yml",
+                      problems(other_rust, self.ci))
+        self.assertEqual(problems(other_rust, self.ci.replace(current_rust, synthetic_rust)), [])
 
     def test_a_downstream_condition_that_overrides_the_gate_is_refused(self):
         for job, condition in (
             ("packages", "always()"),
             ("packages", '"always()"'),
             ("packages", "${{ always() }}"),
+            ("packages", "${{\n      always() }}"),
+            ("packages", "\n      always()"),
             ("packages", ">-\n      always()"),
             ("packages", "failure()"),
             ("packages", "success() || failure()"),
@@ -285,6 +294,7 @@ class Release(unittest.TestCase):
         for job, condition in (
             ("packages", "always() && needs.dependencies.result == 'success'"),
             ("packages", "${{ always() && needs.dependencies.result == 'success' }}"),
+            ("packages", "${{\n      always() && needs.dependencies.result == 'success' }}"),
             ("packages", "success() && github.event_name == 'push'"),
             ("assemble", "always() && needs.packages.result == 'success'"),
         ):
