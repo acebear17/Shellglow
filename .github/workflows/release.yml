@@ -50,9 +50,22 @@ jobs:
             [ "$tag" = "$cargo" ]
           fi
           echo "version=$cargo" >> "$GITHUB_OUTPUT"
+  # Nothing is built while `cargo deny check` refuses an advisory, a licence or a source that deny.toml doesn't
+  # accept (CONTRIBUTING.md "Releases"): a tag on a commit merged weeks ago is judged by what is known today. The
+  # whole check, as ci.yml's `deny` runs it, so it covers yanked and unmaintained crates too. A trial run runs it as
+  # well, so a problem stops the trial, not a tag. No secret here.
+  dependencies:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2
+        # The action runs in its own container: it must install the Rust that rust-toolchain.toml pins.
+        with: { rust-version: "1.99.1" }
   # Every package, built, installed and started on Intel/AMD and ARM (packages.yml).
   packages:
-    needs: versions
+    needs: [versions, dependencies]
     uses: ./.github/workflows/packages.yml
     with: { version: "${{ needs.versions.outputs.version }}" }
   # The files of a release in one folder, not yet listed or signed: every package, the Group Policy templates as one

@@ -9,7 +9,7 @@ This page is for whoever changes a workflow or has to read a failed one. `CONTRI
 | `packages.yml` | called by the two beside it | builds, installs and starts every package |
 | `macos.yml` | called by `packages.yml`; a pull request that changes `packaging/macos/`, `.cargo/config.toml`, `Cargo.toml`, `Cargo.lock`, the logo, `LICENSE`, the font licence, the bindings that answer macOS's quit requests (`crates/shellglow-osbind/src/macos_app.rs`) or this workflow; by hand | builds the Mac app on Apple silicon and Intel, makes and checks a disk image of each, and checks each again on the newest macOS |
 | `windows.yml` | called by `packages.yml`; a pull request that changes `packaging/windows/` or this workflow; by hand | builds the Windows installer and portable zip on x64 and ARM64, then installs, upgrades, repairs and removes them in both scopes, from 0.3.1's installers too (ADR 0034) |
-| `release.yml` | a release tag; by hand as a trial | calls `packages.yml`, gathers the bills of materials into one archive, checks that the release holds exactly its files, then signs and publishes |
+| `release.yml` | a release tag; by hand as a trial | runs `cargo deny check` (`dependencies`) and builds nothing until it passes; calls `packages.yml`, gathers the bills of materials into one archive, checks that the release holds exactly its files, then signs and publishes |
 | `ci-images.yml` | each Monday, and when its recipe changes | the Linux images the tests run in |
 | `scorecard.yml` | each merge to `main`, each Tuesday, when a branch rule changes, by hand | OpenSSF Scorecard: its findings go to the Security tab's code scanning (category `scorecard`), its score to scorecard.dev. Only reports |
 
@@ -20,7 +20,7 @@ This page is for whoever changes a workflow or has to read a failed one. `CONTRI
 | Check | Fails when | Run it here |
 |---|---|---|
 | **`windows`**, **`arch`**, **`debian`**, **`fedora`** | formatting, Clippy, unsafe code, generated policy files or a test | the commands in `CONTRIBUTING.md` |
-| **`deny`** | a licence, advisory or source `deny.toml` refuses | `cargo deny check` |
+| **`deny`** | a licence, advisory or source `deny.toml` refuses. `dependencies` in `release.yml` runs the same check, so a release or a trial stops there before anything is built | `cargo deny check` |
 | **`i18n`** | the template is out of date, a file can't be read, or a placeholder or plural differs | `python3 scripts/quality/translations.py` (needs gettext) |
 | **`openssh`** | a recorded session no longer matches a real server, or Change Directory Here fails in a terminal there | in CI only |
 | **`commits`** | a missing sign-off or a title that isn't a Conventional Commit | `git commit -s` |
