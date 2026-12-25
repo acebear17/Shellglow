@@ -1821,6 +1821,14 @@ async fn wait_port_closed(port: u16, ssh_written: &std::sync::atomic::AtomicU64)
             Ok(Err(e)) if e.kind() == ErrorKind::ConnectionRefused => {
                 return PortCloseOutcome::Closed;
             }
+            // On Linux, closing a listening socket while a probe sits in its accept queue
+            // resets the in-flight connect (ECONNRESET / ECONNABORTED). Never treat that as
+            // closed; keep polling so a subsequent probe confirms ConnectionRefused.
+            Ok(Err(e)) if matches!(e.kind(), ErrorKind::ConnectionReset | ErrorKind::ConnectionAborted) => {
+                if tokio::time::Instant::now() >= open_deadline {
+                    return PortCloseOutcome::UnexpectedError { kind: e.kind(), err: e.to_string() };
+                }
+            }
             Ok(Err(e)) => {
                 return PortCloseOutcome::UnexpectedError { kind: e.kind(), err: e.to_string() };
             }
