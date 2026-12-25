@@ -7,6 +7,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = ROOT / ".github" / "workflows"
 DENY = "EmbarkStudios/cargo-deny-action@"
+STATUS_FN = re.compile(r"\b(?:always|failure|cancelled|success)\s*\(", re.IGNORECASE)
+NEEDS_SUCCESS = re.compile(
+    r"^(?:needs\.([\w-]+)\.result\s*==\s*['\"]success['\"]|['\"]success['\"]\s*==\s*needs\.([\w-]+)\.result)$",
+    re.IGNORECASE,
+)
 
 
 def jobs(text):
@@ -57,6 +62,106 @@ def setting(block, key):
     return [m[1].strip().strip('"') for line in block for m in re.finditer(rf"\b{key}:\s*([^,}}]+)", line)]
 
 
+def job_condition(block):
+    """The job-level `if:` expression of a job block, or None if the job has none."""
+    for i, line in enumerate(block):
+        if not (m := re.fullmatch(r"    if:\s*(.*?)\s*", line)):
+            continue
+        value = m[1]
+        if value in (">", ">-", "|", "|-", ">+", "|+"):
+            lines = []
+            for item in block[i + 1:]:
+                if not item.startswith("      "):
+                    break
+                lines.append(item.strip())
+            return " ".join(lines)
+        return value
+    return None
+
+
+def strip_expr(expr):
+    """Strip outer YAML quotes, `${{ ... }}` and balanced outer parentheses from an expression."""
+    expr = expr.strip()
+    if len(expr) >= 2 and expr[0] in "'\"" and expr[-1] == expr[0] and expr[0] not in expr[1:-1]:
+        expr = expr[1:-1].strip()
+    if expr.startswith("${{") and expr.endswith("}}"):
+        expr = expr[3:-2].strip()
+    while expr.startswith("(") and expr.endswith(")"):
+        depth, quote, wraps = 0, None, True
+        for i, ch in enumerate(expr):
+            if quote:
+                if ch == quote:
+                    quote = None
+            elif ch in "'\"":
+                quote = ch
+            elif ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+                if depth == 0 and i < len(expr) - 1:
+                    wraps = False
+                    break
+        if not wraps or depth != 0:
+            break
+        expr = expr[1:-1].strip()
+    return expr
+
+
+def split_top_level(expr, op):
+    """Split `expr` on `op` (`&&` or `||`) outside parentheses and quotes."""
+    parts, start, depth, quote, i = [], 0, 0, None, 0
+    while i < len(expr):
+        ch = expr[i]
+        if quote:
+            if ch == quote:
+                quote = None
+        elif ch in "'\"":
+            quote = ch
+        elif ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+        elif depth == 0 and expr.startswith(op, i):
+            parts.append(expr[start:i].strip())
+            i += len(op)
+            start = i
+            continue
+        i += 1
+    parts.append(expr[start:].strip())
+    return parts
+
+
+def conjuncts(expr):
+    """Every required top-level `&&` term of `expr` (stops at `||` and negation)."""
+    expr = strip_expr(expr)
+    if len(split_top_level(expr, "||")) > 1:
+        return [expr]
+    terms = split_top_level(expr, "&&")
+    if len(terms) == 1:
+        return terms
+    out = []
+    for term in terms:
+        out.extend(conjuncts(term))
+    return out
+
+
+def preserves_gate(name, all_jobs, gated):
+    """Whether `name`'s job-level `if:` still requires a gated dependency to succeed."""
+    cond = job_condition(all_jobs.get(name, []))
+    if not cond or not STATUS_FN.search(cond):
+        return True
+    direct = needs(all_jobs.get(name, []))
+    gated_direct = {d.lower() for d in direct & gated}
+    for term in conjuncts(cond):
+        if re.fullmatch(r"success\s*\(\s*\)", term, re.IGNORECASE):
+            return bool(gated_direct)
+        if m := NEEDS_SUCCESS.fullmatch(term):
+            dep = (m[1] or m[2]).lower()
+            if dep in gated_direct:
+                return True
+    return False
+
+
 def problems(release, ci):
     """What keeps the release workflow from stopping before anything is built when `cargo deny check` fails."""
     found = []
@@ -77,15 +182,25 @@ def problems(release, ci):
     if setting(check, "continue-on-error"):
         found.append("`dependencies` may fail without stopping the release")
     for key in ("if", "needs", "environment", "permissions"):
-        if any(line.startswith(f"    {key}:") for line in check):
+        if any(re.match(rf"\s*(?:-\s+)?{key}:", line) or re.search(rf"[{{,]\s*{key}:", line) for line in check):
             found.append(f"`dependencies` has `{key}:`, so it doesn't run first, on its own, in every run")
     if any("secrets." in line for line in check):
         found.append("`dependencies` reads a secret")
     if "versions" not in needs(all_jobs.get("packages", [])):
         found.append("`packages` doesn't wait for `versions`")
+    gated = {"dependencies"}
+    changed = True
+    while changed:
+        changed = False
+        for name in all_jobs:
+            if name not in gated and (needs(all_jobs[name]) & gated) and preserves_gate(name, all_jobs, gated):
+                gated.add(name)
+                changed = True
     for name in sorted(set(all_jobs) - {"versions", "dependencies"}):
         if "dependencies" not in waits_for(all_jobs, name):
             found.append(f"`{name}` doesn't wait for `dependencies`")
+        elif not preserves_gate(name, all_jobs, gated):
+            found.append(f"`{name}` has an `if:` that can run when `dependencies` fails")
     return found
 
 
@@ -105,11 +220,15 @@ class Release(unittest.TestCase):
         self.assertIn("`packages` doesn't wait for `dependencies`", found)
         self.assertIn("`publish` doesn't wait for `dependencies`", found)
 
-    def in_job(self, old, new):
-        """The release workflow with the first `old` in the job `dependencies` replaced by `new`."""
-        start = self.release.index("\n  dependencies:\n")
-        self.assertTrue(old in self.release[start:], f"{old!r} isn't in the job `dependencies`")
-        return self.release[:start] + self.release[start:].replace(old, new, 1)
+    def in_job(self, old, new, job="dependencies"):
+        """The release workflow with the first `old` inside `job` replaced by `new`."""
+        header = f"\n  {job}:\n"
+        start = self.release.index(header)
+        after = re.search(r"\n  [\w-]+:[ \t]*(?:#[^\n]*)?\n", self.release[start + len(header):])
+        end = start + len(header) + after.start() if after else len(self.release)
+        block = self.release[start:end]
+        self.assertTrue(old in block, f"{old!r} isn't in the job `{job}`")
+        return self.release[:start] + block.replace(old, new, 1) + self.release[end:]
 
     def test_a_check_that_can_be_ignored_or_narrowed_is_refused(self):
         narrowed = self.in_job('with: { rust-version:', 'with: { command: check advisories, rust-version:')
@@ -120,9 +239,58 @@ class Release(unittest.TestCase):
         trial_only = self.in_job("  dependencies:\n", "  dependencies:\n    if: github.event_name == 'push'\n")
         self.assertIn("`dependencies` has `if:`, so it doesn't run first, on its own, in every run",
                       problems(trial_only, self.ci))
+        step_if = self.in_job(
+            '        with: { rust-version: "1.99.1" }',
+            '        if: github.event_name == \'push\'\n        with: { rust-version: "1.99.1" }',
+        )
+        self.assertIn("`dependencies` has `if:`, so it doesn't run first, on its own, in every run",
+                      problems(step_if, self.ci))
+        dash_step_if = self.in_job(
+            "      - uses: EmbarkStudios/",
+            "      - if: github.event_name == 'push'\n        uses: EmbarkStudios/",
+        )
+        self.assertIn("`dependencies` has `if:`, so it doesn't run first, on its own, in every run",
+                      problems(dash_step_if, self.ci))
         other_pin = self.in_job("cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa",
                                 "cargo-deny-action@0000000000000000000000000000000000000000")
         self.assertTrue(any("the job `deny` of ci.yml" in p for p in problems(other_pin, self.ci)))
+
+    def test_a_downstream_condition_that_overrides_the_gate_is_refused(self):
+        for job, condition in (
+            ("packages", "always()"),
+            ("packages", '"always()"'),
+            ("packages", "${{ always() }}"),
+            ("packages", ">-\n      always()"),
+            ("packages", "failure()"),
+            ("packages", "success() || failure()"),
+            ("packages", "always() || needs.dependencies.result == 'success'"),
+            ("packages", "always() && (needs.dependencies.result == 'success' || github.event_name == 'push')"),
+            ("packages", "always() && needs.dependencies.result != 'failure'"),
+            ("packages", "always() && needs.versions.result == 'success'"),
+            ("sign", "!cancelled()"),
+            ("sign", "always() && needs.dependencies.result == 'success'"),
+            ("publish", "always() && github.event_name == 'push'"),
+        ):
+            with self.subTest(job=job, condition=condition):
+                if job == "publish":
+                    mutated = self.in_job("    if: github.event_name == 'push'\n",
+                                          f"    if: {condition}\n", job=job)
+                else:
+                    mutated = self.in_job(f"  {job}:\n", f"  {job}:\n    if: {condition}\n", job=job)
+                self.assertIn(f"`{job}` has an `if:` that can run when `dependencies` fails",
+                              problems(mutated, self.ci))
+
+    def test_a_downstream_condition_that_still_requires_dependencies_succeeds(self):
+        self.assertIn("    if: github.event_name == 'push'\n", self.release)
+        for job, condition in (
+            ("packages", "always() && needs.dependencies.result == 'success'"),
+            ("packages", "${{ always() && needs.dependencies.result == 'success' }}"),
+            ("packages", "success() && github.event_name == 'push'"),
+            ("assemble", "always() && needs.packages.result == 'success'"),
+        ):
+            with self.subTest(job=job, condition=condition):
+                mutated = self.in_job(f"  {job}:\n", f"  {job}:\n    if: {condition}\n", job=job)
+                self.assertEqual(problems(mutated, self.ci), [])
 
     def test_needs_reads_every_form(self):
         self.assertEqual(needs(["    needs: a"]), {"a"})
