@@ -2,13 +2,17 @@
 # Tries the winget manifests in <Manifests> with winget itself, on this machine's processor: installs, updates and
 # removes Shellglow silently in both scopes, and looks at what Windows Installer then lists. What the installer does
 # with every property and page is packaging/windows/check.ps1's to check; this is what winget makes of it.
-# Runs on a throwaway CI machine: it installs and removes Shellglow, and lets winget take manifests from files.
+# winget gets the manifests from a catalog, as it will from its own, only this one is on this machine and has nothing
+# else in it (scripts/release/winget_source.py).
+# Runs on a throwaway CI machine: it installs and removes Shellglow, trusts a certificate it makes, and adds a catalog.
 param(
     [Parameter(Mandatory)] [string] $Manifests,
     # The installer the manifests name for this processor: Shellglow-<version>-<arch>.msi.
     [Parameter(Mandatory)] [string] $Msi,
     # Folders with the installers of earlier versions to update from: one MSI for either scope, or 0.3.1's two.
-    [string[]] $From = @()
+    [string[]] $From = @(),
+    # The folder of the installers when they aren't published: manifests made with -Base https://localhost:8765/files.
+    [string] $Files
 )
 $ErrorActionPreference = 'Stop'
 if (-not $env:GITHUB_ACTIONS) { throw 'this installs and removes Shellglow: it only runs on a throwaway CI machine' }
@@ -47,6 +51,18 @@ function Invoke-Msiexec([string[]] $Arguments) {
     $p = Start-Process msiexec.exe -ArgumentList ($Arguments + @('/qn', '/norestart')) -Wait -PassThru
     if ($p.ExitCode -ne 0) { throw "msiexec $($Arguments -join ' ') ended with $($p.ExitCode)" }
 }
+# A certificate for this machine's own address, for as long as the machine lives.
+$pem = Join-Path $env:RUNNER_TEMP 'winget-check.pem'
+$made = New-SelfSignedCertificate -DnsName localhost -CertStoreLocation Cert:\LocalMachine\My -KeyExportPolicy Exportable -NotAfter (Get-Date).AddDays(1)
+$key = [Security.Cryptography.X509Certificates.RSACertificateExtensions]::GetRSAPrivateKey($made)
+Set-Content -LiteralPath $pem -Value $made.ExportCertificatePem(), $key.ExportPkcs8PrivateKeyPem()
+$root = [Security.Cryptography.X509Certificates.X509Store]::new('Root', 'LocalMachine')
+$root.Open('ReadWrite')
+$root.Add([Security.Cryptography.X509Certificates.X509Certificate2]::new($made.RawData))
+$root.Close()
+
+$catalog = 'shellglow-check'
+$package = '--id', 'Shellglow.Shellglow', '--exact', '--source', $catalog
 $quiet = '--silent', '--disable-interactivity', '--accept-source-agreements'
 $agree = '--accept-package-agreements'
 $failed = '0x8A150006' # the installer said no
@@ -57,6 +73,16 @@ Invoke-Winget @('--version')
 Invoke-Winget @('settings', '--enable', 'LocalManifestFiles')
 Invoke-Winget @('validate', '--manifest', $Manifests)
 Assert-Only 'none'
+$asked = Join-Path $env:RUNNER_TEMP 'winget-check-catalog.log'
+$serve = @((Join-Path $PSScriptRoot '..\..\scripts\release\winget_source.py'), '--manifests', $Manifests, '--certificate', $pem)
+if ($Files) { $serve += '--files', (Resolve-Path -LiteralPath $Files).Path }
+$server = Start-Process python -ArgumentList ($serve | ForEach-Object { "`"$_`"" }) -PassThru -WindowStyle Hidden -RedirectStandardOutput $asked -RedirectStandardError "$asked.err"
+$end = (Get-Date).AddSeconds(30)
+while (-not (Select-String -LiteralPath $asked -SimpleMatch 'listening' -Quiet -ErrorAction SilentlyContinue)) {
+    if ($server.HasExited -or (Get-Date) -gt $end) { throw "the catalog didn't start: $(Get-Content -Raw "$asked.err")" }
+    Start-Sleep -Milliseconds 200
+}
+Invoke-Winget @('source', 'add', '--name', $catalog, '--arg', 'https://localhost:8765/api', '--type', 'Microsoft.Rest', '--accept-source-agreements', '--disable-interactivity')
 # What an install, update or removal must leave alone (made up).
 $keep = Join-Path $env:APPDATA 'Shellglow\winget-check.txt'
 New-Item -ItemType Directory -Force (Split-Path -Parent $keep) | Out-Null
@@ -72,15 +98,15 @@ Assert-Only 'none'
 
 Write-Host '== Installed and removed: with no scope, for one person, for everyone'
 foreach ($case in @(@('user'), @('user', '--scope', 'user'), @('machine', '--scope', 'machine'))) {
-    $scope, $asked = $case
-    Invoke-Winget (@('install', '--manifest', $Manifests) + @($asked | Where-Object { $_ }) + $quiet + $agree)
+    $scope, $option = $case
+    Invoke-Winget (@('install') + $package + @($option | Where-Object { $_ }) + $quiet + $agree)
     Assert-Only $scope $new
     # Installed already: winget looks for an update, finds none and changes nothing.
-    Invoke-Winget (@('upgrade', '--manifest', $Manifests) + $quiet + $agree) -Expect $nothingNewer
+    Invoke-Winget (@('upgrade') + $package + $quiet + $agree) -Expect $nothingNewer
     Assert-Only $scope $new
     Invoke-Winget @('list', '--name', 'Shellglow', '--accept-source-agreements')
-    # As a person removes it, by the product Windows lists; and through the manifest.
-    if ($asked) { Invoke-Winget (@('uninstall', '--manifest', $Manifests) + $quiet) } else { Invoke-Winget (@('uninstall', '--product-code', $new.ProductCode) + $quiet) }
+    # By its name in the catalog, and by the product Windows lists.
+    if ($option) { Invoke-Winget (@('uninstall') + $package + $quiet) } else { Invoke-Winget (@('uninstall', '--product-code', $new.ProductCode) + $quiet) }
     Assert-Only 'none'
 }
 
@@ -101,17 +127,18 @@ foreach ($folder in $From) {
         if ($scope -eq 'machine') {
             # winget can't tell the scope of a copy an MSI installed (make.ps1): without --scope the installer says
             # no, rather than make a second copy, and what is installed stays.
-            Invoke-Winget (@('upgrade', '--manifest', $Manifests) + $quiet + $agree) -Expect $failed
+            Invoke-Winget (@('upgrade') + $package + $quiet + $agree) -Expect $failed
             Assert-Only $scope $start.Facts
-            Invoke-Winget (@('upgrade', '--manifest', $Manifests, '--scope', 'machine') + $quiet + $agree)
+            Invoke-Winget (@('upgrade') + $package + @('--scope', 'machine') + $quiet + $agree)
         } else {
-            Invoke-Winget (@('upgrade', '--manifest', $Manifests) + $quiet + $agree)
+            Invoke-Winget (@('upgrade') + $package + $quiet + $agree)
         }
         Assert-Only $scope $new
-        Invoke-Winget (@('uninstall', '--manifest', $Manifests) + $quiet)
+        Invoke-Winget (@('uninstall') + $package + $quiet)
         Assert-Only 'none'
     }
 }
 if ((Get-Content -Raw -LiteralPath $keep).Trim() -ne 'made up by check.ps1') { throw "$keep changed" }
 Remove-Item -LiteralPath $keep
+Stop-Process $server
 Write-Host "winget installs, updates and removes Shellglow $($new.Version) ($($new.Architecture)) in both scopes"

@@ -9,6 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import winget  # noqa: E402
+import winget_source  # noqa: E402
 from test_workflow import ROOT, jobs, needs  # noqa: E402
 
 REPOSITORY = "example/app"
@@ -221,6 +222,55 @@ class Manifests(Case):
         with self.assertRaisesRegex(winget.Refused, "no open pull request"):
             winget.confirm(self.get, "0.5.0", self.folder, tries=3, wait=waited.append)
         self.assertEqual(len(waited), 2)
+
+
+class Source(unittest.TestCase):
+    """The catalog the check updates from: it finds the package as winget asks for it, and gives all of it."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        for name, text in {"version": "DefaultLocale: en-US\n", "defaultLocale": "# note\nPackageName: Shellglow\nPublisher: Some people\nTags:\n- ssh\n- sftp\n",
+                           "installer": """UpgradeBehavior: install
+InstallModes:
+- silent
+Installers:
+- Architecture: x64
+  InstallerUrl: https://example.com/a.msi
+  InstallerSwitches:
+    Custom: A=2 B=1
+  AppsAndFeaturesEntries:
+  - ProductCode: '{1}'
+    UpgradeCode: '{2}'
+  - UpgradeCode: '{3}'
+- Architecture: arm64
+  AppsAndFeaturesEntries:
+  - ProductCode: '{4}'
+"""}.items():
+            (Path(folder.name) / f"{name}.yaml").write_text(
+                f"PackageIdentifier: A.B\nPackageVersion: 1.2.3\n{text}ManifestType: {name}\nManifestVersion: 1.10.0\n", encoding="utf-8")
+        self.catalog = winget_source.Catalog(Path(folder.name))
+
+    def ask(self, field, word, kind="Inclusions", match="Exact"):
+        return self.catalog.search({kind: [{"PackageMatchField": field, "RequestMatch": {"KeyWord": word, "MatchType": match}}]})
+
+    def test_the_manifests_are_read_whole(self):
+        version = self.catalog.manifest()["Data"]["Versions"][0]
+        self.assertEqual(version["DefaultLocale"], {"PackageName": "Shellglow", "Publisher": "Some people", "Tags": ["ssh", "sftp"]})
+        self.assertEqual(version["Installers"][0], {
+            "UpgradeBehavior": "install", "InstallModes": ["silent"], "Architecture": "x64",
+            "InstallerUrl": "https://example.com/a.msi", "InstallerSwitches": {"Custom": "A=2 B=1"},
+            "AppsAndFeaturesEntries": [{"ProductCode": "{1}", "UpgradeCode": "{2}"}, {"UpgradeCode": "{3}"}]})
+        self.assertEqual(version["Installers"][1]["AppsAndFeaturesEntries"], [{"ProductCode": "{4}"}])
+
+    def test_it_is_found_by_what_is_its_own_only(self):
+        for field, word in (("ProductCode", "{4}"), ("UpgradeCode", "{3}"), ("PackageIdentifier", "a.b"),
+                            ("NormalizedPackageNameAndPublisher", "shellglow")):
+            for kind in ("Inclusions", "Filters"):
+                self.assertIsNotNone(self.ask(field, word, kind), (field, kind))
+                self.assertIsNone(self.ask(field, word + "x", kind), (field, kind))
+        self.assertIsNone(self.ask("Moniker", ""))
+        self.assertIsNotNone(self.ask("PackageName", "glow", match="Substring"))
 
 
 class Workflow(unittest.TestCase):
