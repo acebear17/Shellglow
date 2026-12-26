@@ -401,9 +401,13 @@ impl Desktop {
     pub fn pointer(&self, x: u16, y: u16, buttons: u8) {
         let (width, height) = self.screen.size();
         let (x, y) = (x.min(width.saturating_sub(1)), y.min(height.saturating_sub(1)));
+        let mut typist = lock(&self.typist);
+        let strokes = typist.pointer(buttons);
         // A click without the Shift that is held would be something else than what was done.
-        if self.strokes(|t| t.pointer(buttons)) {
-            self.touch(Input::Pointer { x, y, buttons });
+        if typist.send(strokes, |strokes| self.touch(Input::Strokes(strokes)))
+            && self.touch(Input::Pointer { x, y, buttons })
+        {
+            typist.buttons = buttons;
         }
     }
     pub fn wheel(&self, x: u16, y: u16, vertical: i16, horizontal: i16) {

@@ -410,6 +410,15 @@ fn over_rdp_what_was_refused_of_shift_is_said_before_the_next_thing() {
     d.key(Pressed::Key(Key::Shift), false, NONE);
     d.key(Pressed::Char('d'), true, NONE);
     assert_eq!(remote.inputs(), [goes(false), Input::Strokes(vec![Stroke::Text('d')])]);
+
+    // A drop is lost. The button comes up there with the next move, and finds the Shift that is held by then.
+    d.pointer(3, 3, 1);
+    remote.refusing(1, || d.pointer(3, 3, 0));
+    d.key(Pressed::Key(Key::Shift), true, shift);
+    d.key(Pressed::Char('E'), true, shift);
+    remote.inputs();
+    [0, 0].into_iter().for_each(|buttons| d.pointer(3, 3, buttons));
+    assert_eq!(remote.inputs(), [goes(true), at(0), at(0)]);
 }
 
 /// One thing a person does at a desktop. A key or the button goes down, or comes up when it is down.
@@ -435,6 +444,7 @@ struct Held {
     /// The Shift keys that have typed, and that the remote computer doesn't know of since.
     typed: Vec<Key>,
     button: u8,
+    button_there: u8,
 }
 
 fn is_shift(k: &Key) -> bool {
@@ -535,17 +545,23 @@ impl Held {
     /// here. Only Shift is told again.
     fn after_refusing(&mut self, refused: usize, does: Does, d: &Desktop, remote: &Noted) {
         self.refused.push(refused);
-        let (_, needs_shift) = remote.refusing(refused, || self.act(does, d));
+        remote.refusing(refused, || self.act(does, d));
         let done = (&self.done, &self.refused);
         let shifts = |keys: &[Key]| [Key::Shift, Key::ShiftRight].map(|k| keys.contains(&k));
         for input in remote.inputs() {
-            let Input::Strokes(strokes) = input else {
-                assert!(
-                    !needs_shift || shifts(&self.there) == shifts(&self.here),
-                    "{done:?}: {:?}",
-                    self.there
-                );
-                continue;
+            let strokes = match input {
+                Input::Strokes(strokes) => strokes,
+                other => {
+                    // The wheel needs Shift, and so does a button that goes down, is down or comes up there.
+                    let mut needs_shift = true;
+                    if let Input::Pointer { buttons, .. } = other {
+                        needs_shift = self.button_there != 0 || buttons != 0;
+                        self.button_there = buttons;
+                    }
+                    let same = shifts(&self.there) == shifts(&self.here);
+                    assert!(same || !needs_shift, "{done:?}: {:?}", self.there);
+                    continue;
+                }
             };
             for stroke in strokes {
                 match stroke {
@@ -617,14 +633,14 @@ fn over_rdp_shift_is_right_again_whatever_was_refused() {
             let (refused, does) = ways[order / ways.len().pow(step) % ways.len()];
             held.after_refusing(refused, does, &d, &remote);
         }
+        // The least there is after what was refused last, while the keys are still held.
+        held.after_refusing(0, Does::Moves, &d, &remote);
         while let Some(k) = held.here.first().copied() {
             held.after_refusing(0, Does::Key(k), &d, &remote);
         }
         if held.button != 0 {
             held.after_refusing(0, Does::Button, &d, &remote);
         }
-        // The least there is after it, should the last thing done have been refused.
-        held.after_refusing(0, Does::Moves, &d, &remote);
         let done = (&held.done, &held.refused);
         assert!(held.there.is_empty() && !d.holds_keys(), "{done:?}: {:?} is left", held.there);
     }

@@ -121,8 +121,8 @@ pub struct Typist {
     text_without_shift: bool,
     /// The Shift keys held here that the remote computer wasn't told of, and whether each has typed something.
     kept: Vec<(Key, bool)>,
-    /// The mouse buttons that were down when the pointer last did something.
-    buttons: u8,
+    /// The mouse buttons that are down on the remote computer. What it refused to hear of a button doesn't count.
+    pub buttons: u8,
     /// What the remote computer still has to hear of Shift, because it refused it.
     owed: Vec<Stroke>,
 }
@@ -326,10 +326,9 @@ impl Typist {
     }
 
     /// What to send before the pointer does something with these buttons down. A Shift that has typed isn't meant for
-    /// a mere move of it, which may only be knocked. It is for a button that goes down, is down or comes up.
+    /// a mere move of it, which may only be knocked. It is for a button that goes down, is down or comes up there.
     pub fn pointer(&mut self, buttons: u8) -> Vec<Stroke> {
-        let before = std::mem::replace(&mut self.buttons, buttons);
-        self.pass_shift_on(before != 0 || buttons != 0)
+        self.pass_shift_on(self.buttons != 0 || buttons != 0)
     }
 
     /// Press the Shift keys kept back: all of them, or only those that haven't typed anything.
