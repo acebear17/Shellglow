@@ -589,13 +589,20 @@ impl Lookup {
 
 /// A desktop of this kind with a session on the server, and what the session tells it.
 async fn desk(port: u16, kind: Kind) -> (Arc<Desktop>, mpsc::Receiver<RemoteEvent>) {
-    let mut plan = Plan::new(kind);
-    plan.resolution = Some((SIZE.width, SIZE.height));
-    (plan.clipboard, plan.clipboard_most) = (Clipboard::Both, Clipboard::Both);
-    let d = Desktop::new("d", "h", "t", plan, (SIZE.width, SIZE.height, 100), Arc::new(|_, _| {})).unwrap();
-    let mut o = options(port, PASSWORD);
+    session_of(kind, reach(port).await, options(port, PASSWORD)).await
+}
+
+async fn session_of(
+    kind: Kind,
+    stream: BoxStream,
+    mut o: RdpOptions,
+) -> (Arc<Desktop>, mpsc::Receiver<RemoteEvent>) {
     o.clipboard = Clipboard::Both;
-    let (remote, events) = connect(reach(port).await, o, &Says::new(true)).await.unwrap();
+    let mut plan = Plan::new(kind);
+    plan.resolution = Some((o.width, o.height));
+    (plan.clipboard, plan.clipboard_most) = (Clipboard::Both, Clipboard::Both);
+    let d = Desktop::new("d", "h", "t", plan, (o.width, o.height, 100), Arc::new(|_, _| {})).unwrap();
+    let (remote, events) = connect(stream, o, &Says::new(true)).await.unwrap();
     d.attach(remote);
     (d, events)
 }
@@ -632,23 +639,28 @@ async fn looked_up(d: &Desktop, seen: &mut mpsc::UnboundedReceiver<Seen>) -> Loo
     server
 }
 
-/// Types the recorded keyboards on a desktop of this kind, each key by itself as they were recorded. Says what
-/// arrived where it isn't what `right` makes of the row.
+/// Types a row as it was recorded: each key by itself, with the one held for it.
+fn type_row(d: &Desktop, held: &str, typed: &str) {
+    let (key, mods) = match held {
+        "Shift" => (Some(Key::Shift), SHIFT),
+        "AltGr" => (Some(Key::AltGr), Mods::default()),
+        _ => (None, Mods::default()),
+    };
+    for c in typed.chars() {
+        key.inspect(|k| d.key(Pressed::Key(*k), true, mods));
+        tap(d, Pressed::Char(c), mods);
+        key.inspect(|k| d.key(Pressed::Key(*k), false, Mods::default()));
+    }
+}
+
+/// Types the recorded keyboards on a desktop of this kind. Says what arrived where it isn't what `right` makes
+/// of the row.
 async fn type_keyboards(kind: Kind, right: impl Fn(&str, &str) -> String) -> Vec<String> {
     let (port, mut seen) = server(true, Then::Tell).await;
     let (d, _events) = desk(port, kind).await;
     let mut wrong = Vec::new();
     for [keyboard, held, typed, arrived] in recorded() {
-        let (key, mods) = match held {
-            "Shift" => (Some(Key::Shift), SHIFT),
-            "AltGr" => (Some(Key::AltGr), Mods::default()),
-            _ => (None, Mods::default()),
-        };
-        for c in typed.chars() {
-            key.inspect(|k| d.key(Pressed::Key(*k), true, mods));
-            tap(&d, Pressed::Char(c), mods);
-            key.inspect(|k| d.key(Pressed::Key(*k), false, Mods::default()));
-        }
+        type_row(&d, held, typed);
         let server = looked_up(&d, &mut seen).await;
         assert!(server.down.is_empty(), "{keyboard} {held}: {:?} stay down", server.down);
         let right = right(typed, arrived);
@@ -776,4 +788,56 @@ async fn buttons_the_wheel_shortcuts_and_the_clipboard_arrive() {
     // What a US keyboard lacks can still be pasted.
     d.copy_to_remote(Zeroizing::new("ß, é and €".into())).unwrap();
     assert_eq!(saw(&mut seen).await, Seen::Clipboard("ß, é and €".into()));
+}
+
+/// The recorded keyboards on a real server, in whose session a program copies each line typed there:
+/// docs/testing.md says how to set one up.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs a real RDP server: see docs/testing.md"]
+async fn a_real_server_gets_each_character_as_typed_or_not_at_all() {
+    let given =
+        |name| std::env::var(name).unwrap_or_else(|_| panic!("{name} isn't set: see docs/testing.md"));
+    let address = given("SHELLGLOW_RDP_SERVER");
+    let (host, _) = address.rsplit_once(':').expect("the server and its port");
+    let password = Secret::new(given("SHELLGLOW_RDP_PASSWORD"));
+    let o = RdpOptions::new(host, &given("SHELLGLOW_RDP_USER"), password);
+    let stream = Box::new(TcpStream::connect(&address).await.unwrap());
+    let (d, mut events) = session_of(Kind::Rdp, stream, o).await;
+
+    // Each line starts with its number, so one that comes late isn't taken for another. Line 0 is empty, and
+    // is typed until the session has started and answers.
+    let rows = [["The session has started", "", "", ""]].into_iter().chain(recorded());
+    let mut wrong = Vec::new();
+    for (n, [keyboard, held, typed, _]) in rows.enumerate() {
+        let number = format!("{n} ");
+        let mut tries = if n == 0 { 60 } else { 1 };
+        let arrived = loop {
+            type_row(&d, "", &number);
+            type_row(&d, held, typed);
+            tap(&d, Pressed::Key(Key::Enter), Mods::default());
+            let copied = async {
+                loop {
+                    if let RemoteEvent::Clipboard(line) = events.recv().await.expect("the session goes on")
+                        && let Some(arrived) = line.strip_prefix(&number)
+                    {
+                        return arrived.to_string();
+                    }
+                }
+            };
+            let wait = Duration::from_secs(if n == 0 { 1 } else { 10 });
+            if let Ok(arrived) = tokio::time::timeout(wait, copied).await {
+                break arrived;
+            }
+            tries -= 1;
+            assert!(tries > 0, "line {n} wasn't copied there: is the program in front?");
+        };
+        println!("{keyboard} {held}: {typed} came as {arrived}");
+        let mut left = arrived.chars().peekable();
+        let fits = |c| left.next_if_eq(&c).is_some() || NOT_ON_US.contains(c);
+        if !typed.chars().all(fits) || left.next().is_some() {
+            wrong.push(format!("{keyboard} {held}"));
+        }
+    }
+    d.close();
+    assert!(wrong.is_empty(), "changed or missing in {wrong:?}");
 }
