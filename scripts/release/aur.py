@@ -180,7 +180,8 @@ def settled(recipe: str) -> str:
 
 
 def source_recipe(text: str, version: str, pkgrel: int, sha256: str) -> str:
-    """The release's own Arch recipe, with the sum of its archive. Its dependencies and steps stay as they are."""
+    """The release's own Arch recipe, with the sum of its archive, and without a debug package. Its
+    dependencies and steps stay as they are."""
     found = re.findall(r"^pkgver=(.*)$", text, re.MULTILINE)
     if found != [version]:
         raise Refused(f"{RECIPE} is the recipe of {', '.join(found) or 'no version'}, not of {version}")
@@ -189,6 +190,13 @@ def source_recipe(text: str, version: str, pkgrel: int, sha256: str) -> str:
     text = once(r"^pkgrel=\d+$", f"pkgrel={pkgrel}", text, "pkgrel")
     text = once(r"^(?:# Filled in with the sum .*\n)?sha256sums=\('SKIP'\)$", f"sha256sums=('{sha256}')", text,
                 "sha256sums=('SKIP')")
+    # makepkg makes a debug package unless told not to, and the compiler then needs more than 16 GB of memory for
+    # the window's crate: it was killed on GitHub's machines.
+    options = re.findall(r"^options=\((.*)\)$", text, re.MULTILINE)
+    if len(options) != 1:
+        raise Refused(f"options: expected once in the recipe, found {len(options)} times")
+    if "'!debug'" not in options[0]:
+        text = text.replace(f"\noptions=({options[0]})\n", f"\noptions=({options[0]} '!debug')\n")
     return settled(MAINTAINER + text)
 
 
@@ -342,6 +350,8 @@ def check(folder: Path, version: str, pkgrel: int) -> None:
         values = info.get(name.replace("source", "sha256sums", 1), [])
         if len(values) != 1 or not SHA256.fullmatch(values[0]) or values[0] not in recipe:
             raise Refused(f"{package}: the sum of {name} is {values}, not one SHA-256 of the PKGBUILD's")
+    if "!debug" not in info.get("options", []):
+        raise Refused(f"{package} makes a debug package")
     if not info.get("depends"):
         raise Refused(f"{package} depends on nothing")
     print(f"{package} {version}-{pkgrel}: the recipe is this release's")

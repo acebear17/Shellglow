@@ -49,7 +49,7 @@ def write(folder, package, version=VERSION, pkgrel=1, **changed):
     recipe = (aur.source_recipe(RECIPE.replace(VERSION, version), version, pkgrel, A) if package == "shellglow"
               else aur.bin_recipe(TEMPLATE, version, pkgrel, sums(version)))
     info = {"pkgver": [version], "pkgrel": [str(pkgrel)], "url": [aur.URL], "arch": list(aur.ARCHES),
-            "license": ["GPL-3.0-only"], "depends": ["fontconfig", "glibc"], **aur.sources(package, version)}
+            "license": ["GPL-3.0-only"], "depends": ["fontconfig", "glibc"], "options": ["!debug"], **aur.sources(package, version)}
     if package == "shellglow":
         info["sha256sums"] = [A]
     else:
@@ -119,9 +119,15 @@ class Render(Folder):
         recipe = aur.source_recipe(RECIPE, VERSION, 1, A)
         self.assertTrue(recipe.startswith("# Maintainer: "))
         self.assertIn(f"\nsha256sums=('{A}')\n", recipe)
-        kept = [line for line in RECIPE.splitlines() if "SKIP" not in line and "Filled in" not in line]
+        kept = [line for line in RECIPE.splitlines() if not re.search("SKIP|Filled in|^options=", line)]
         self.assertEqual([line for line in kept if line not in recipe.splitlines()], [])
         self.assertIn("\npkgrel=3\n", aur.source_recipe(RECIPE, VERSION, 3, A))
+
+    def test_no_debug_package_is_made(self):
+        for options in ("('!lto')", "('!lto' '!debug')"):
+            recipe = aur.source_recipe(re.sub(r"(?m)^options=.*$", f"options={options}", RECIPE), VERSION, 1, A)
+            self.assertIn("\noptions=('!lto' '!debug')\n", recipe)
+        self.assertIn("'!debug'", TEMPLATE)
 
     def test_a_recipe_that_changed_its_shape_is_refused(self):
         self.refused("not of 99.0.0", aur.source_recipe, RECIPE, "99.0.0", 1, A)
@@ -239,6 +245,7 @@ class Check(Folder):
             ("shellglow", "the sum of source is", {"sha256sums": [B]}),
             ("shellglow", "depends on nothing", {"depends": []}),
             ("shellglow", "license is", {"license": []}),
+            ("shellglow", "makes a debug package", {"options": ["!lto"]}),
             ("shellglow-bin", "provides is", {"provides": []}),
             ("shellglow-bin", "conflicts is", {"conflicts": []}),
             ("shellglow-bin", "replaces is", {"replaces": ["shellglow"]}),
