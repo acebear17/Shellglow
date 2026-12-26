@@ -283,18 +283,19 @@ fn turning_only_looking_on_lets_go_of_held_keys_first() {
 }
 
 #[test]
-fn over_rdp_shift_is_let_go_for_a_character_after_every_reconnect_too() {
+fn over_rdp_a_character_is_sent_without_shift_after_every_reconnect_too() {
     let shift = Mods { shift: true, ..NONE };
-    let lifted = [Stroke::Key(Key::Shift, false), Stroke::Text('+'), Stroke::Key(Key::Shift, true)];
+    let plus = || Input::Strokes(vec![Stroke::Text('+')]);
+    let goes = |down| Input::Strokes(vec![Stroke::Key(Key::Shift, down)]);
     // VNC sends a character with Shift held, as every viewer does.
-    for (kind, expected) in [(Kind::Rdp, &lifted[..]), (Kind::Vnc, &[Stroke::Text('+')])] {
+    let vnc = vec![goes(true), plus(), goes(false)];
+    for (kind, expected) in [(Kind::Rdp, vec![plus()]), (Kind::Vnc, vnc)] {
         let (d, mut remote, _) = desktop(Plan::new(kind));
         for connection in 1..=3 {
             d.key(Pressed::Key(Key::Shift), true, shift);
-            remote.inputs();
             d.key(Pressed::Char('+'), true, shift);
-            let sent = remote.inputs();
-            assert_eq!(sent, [Input::Strokes(expected.to_vec())], "{kind:?}, connection {connection}");
+            d.key(Pressed::Key(Key::Shift), false, NONE);
+            assert_eq!(remote.inputs(), expected, "{kind:?}, connection {connection}");
             // What a reconnect does: the session is gone, the host is read again, the next session runs.
             d.detach();
             d.apply_plan(Plan::new(kind));
@@ -302,6 +303,53 @@ fn over_rdp_shift_is_let_go_for_a_character_after_every_reconnect_too() {
             d.attach(remote.clone());
         }
     }
+}
+
+#[test]
+fn the_pointer_finds_shift_pressed_when_it_is_held() {
+    let shift = Mods { shift: true, ..NONE };
+    let goes = |down| Input::Strokes(vec![Stroke::Key(Key::Shift, down)]);
+    let at = |buttons| Input::Pointer { x: 3, y: 3, buttons };
+    for kind in [Kind::Rdp, Kind::Vnc] {
+        let (d, remote, _) = desktop(Plan::new(kind));
+        d.key(Pressed::Key(Key::Shift), true, shift);
+        [0, 1, 1, 0].into_iter().for_each(|buttons| d.pointer(3, 3, buttons));
+        d.key(Pressed::Key(Key::Shift), false, NONE);
+        assert_eq!(remote.inputs(), [goes(true), at(0), at(1), at(1), at(0), goes(false)], "{kind:?}");
+
+        // Pressed while a button is down, and that let go at once: what is dragged is dropped with Shift.
+        d.pointer(3, 3, 1);
+        d.key(Pressed::Key(Key::Shift), true, shift);
+        d.pointer(3, 3, 0);
+        d.key(Pressed::Key(Key::Shift), false, NONE);
+        assert_eq!(remote.inputs(), [at(1), goes(true), at(0), goes(false)], "{kind:?}");
+    }
+}
+
+#[test]
+fn over_rdp_shift_that_types_comes_back_for_a_click_or_the_wheel_only() {
+    let shift = Mods { shift: true, ..NONE };
+    let goes = |down| Input::Strokes(vec![Stroke::Key(Key::Shift, down)]);
+    let typed = |c| Input::Strokes(vec![Stroke::Text(c)]);
+    let at = |buttons| Input::Pointer { x: 3, y: 3, buttons };
+    let (d, remote, _) = desktop(Plan::new(Kind::Rdp));
+    d.key(Pressed::Key(Key::Shift), true, shift);
+    // The mouse gets a knock while somebody types: Shift isn't pressed and let go there around each character.
+    for c in ['A', 'B'] {
+        d.key(Pressed::Char(c), true, shift);
+        d.pointer(3, 3, 0);
+    }
+    assert_eq!(remote.inputs(), [typed('A'), at(0), typed('B'), at(0)]);
+    d.pointer(3, 3, 1);
+    d.pointer(3, 3, 0);
+    assert_eq!(remote.inputs(), [goes(true), at(1), at(0)]);
+    d.key(Pressed::Char('C'), true, shift);
+    d.wheel(3, 3, 1, 0);
+    let let_go = Input::Strokes(vec![Stroke::Key(Key::Shift, false), Stroke::Text('C')]);
+    let turned = Input::Wheel { x: 3, y: 3, vertical: 1, horizontal: 0 };
+    assert_eq!(remote.inputs(), [let_go, goes(true), turned]);
+    d.key(Pressed::Key(Key::Shift), false, NONE);
+    assert_eq!(remote.inputs(), [goes(false)]);
 }
 
 #[test]

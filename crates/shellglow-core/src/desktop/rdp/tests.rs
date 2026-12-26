@@ -687,7 +687,7 @@ async fn the_server_that_looks_characters_up_does_what_was_recorded() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn shift_is_still_held_there_after_a_character() {
+async fn shift_and_an_arrow_key_select_right_after_typing_with_shift() {
     let (port, mut seen) = server(true, Then::Tell).await;
     let (d, _events) = desk(port, Kind::Rdp).await;
     for held in [&[Key::Shift][..], &[Key::ShiftRight], &[Key::Shift, Key::ShiftRight]] {
@@ -701,6 +701,24 @@ async fn shift_is_still_held_there_after_a_character() {
         assert_eq!(server.typed, "A+<[Shift+Left][Left]", "{held:?}");
         assert!(server.down.is_empty(), "{held:?}: {:?} stay down", server.down);
     }
+}
+
+/// Windows counts how often Shift goes down, a character sent as text doesn't start the count again, and after five
+/// times it asks about Sticky Keys, in front of what is being typed into. Seen on Windows 11.
+#[tokio::test(flavor = "multi_thread")]
+async fn typing_with_shift_sends_the_characters_and_no_key() {
+    let (port, mut seen) = server(true, Then::Tell).await;
+    let (d, _events) = desk(port, Kind::Rdp).await;
+    // Held for all of them, then pressed for each.
+    d.key(Pressed::Key(Key::Shift), true, SHIFT);
+    "HELLO".chars().for_each(|c| tap(&d, Pressed::Char(c), SHIFT));
+    d.key(Pressed::Key(Key::Shift), false, Mods::default());
+    type_row(&d, "Shift", "WORLD");
+    let typed = "HELLOWORLD".encode_utf16().flat_map(|unit| {
+        [KeyboardFlags::empty(), KeyboardFlags::RELEASE]
+            .map(|flags| FastPathInputEvent::UnicodeKeyboardEvent(flags, unit))
+    });
+    assert_eq!(arrived(&d, &mut seen).await, typed.collect::<Vec<_>>());
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -773,6 +791,29 @@ async fn buttons_the_wheel_shortcuts_and_the_clipboard_arrive() {
     assert_eq!(
         arrived(&d, &mut seen).await,
         keys.map(|(flags, code)| FastPathInputEvent::KeyboardEvent(flags, code))
+    );
+
+    // Shift and a click, to select as far as there: Shift is pressed first, also right after typing with it.
+    d.key(Pressed::Key(Key::Shift), true, SHIFT);
+    tap(&d, Pressed::Char('A'), SHIFT);
+    d.pointer(30, 20, 1);
+    d.pointer(30, 20, 0);
+    d.key(Pressed::Key(Key::Shift), false, Mods::default());
+    let typed = |flags| FastPathInputEvent::UnicodeKeyboardEvent(flags, 'A' as u16);
+    let shift = |flags| FastPathInputEvent::KeyboardEvent(flags, 0x2a);
+    let button = |flags| at(P::LEFT_BUTTON | flags, 0);
+    assert_eq!(
+        arrived(&d, &mut seen).await,
+        [
+            typed(down),
+            typed(up),
+            shift(down),
+            at(P::MOVE, 0),
+            button(P::DOWN),
+            at(P::MOVE, 0),
+            button(P::empty()),
+            shift(up),
+        ]
     );
 
     // Only looking: nothing of it arrives.

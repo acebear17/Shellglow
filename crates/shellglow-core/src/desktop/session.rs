@@ -404,11 +404,24 @@ impl Desktop {
     pub fn pointer(&self, x: u16, y: u16, buttons: u8) {
         let (width, height) = self.screen.size();
         let (x, y) = (x.min(width.saturating_sub(1)), y.min(height.saturating_sub(1)));
+        // With no button down, a Shift that has typed isn't meant for the pointer, which may only be knocked.
+        self.pass_shift_on(buttons != 0);
         self.touch(Input::Pointer { x, y, buttons });
     }
     pub fn wheel(&self, x: u16, y: u16, vertical: i16, horizontal: i16) {
         if vertical != 0 || horizontal != 0 {
+            self.pass_shift_on(true);
             self.touch(Input::Wheel { x, y, vertical, horizontal });
+        }
+    }
+    /// Shift held here and kept back from the remote computer is pressed there, for what the pointer does.
+    fn pass_shift_on(&self, typed_too: bool) {
+        if !self.touches() {
+            return;
+        }
+        let strokes = lock(&self.typist).pass_shift_on(typed_too);
+        if !strokes.is_empty() {
+            self.touch(Input::Strokes(strokes));
         }
     }
 

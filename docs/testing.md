@@ -25,14 +25,14 @@ The [typed keyboards](../tests/fixtures/rdp/keyboards.txt) are a recording: what
 
 ## Typing on a real RDP server
 
-The ordinary tests type those keyboards into the stand-in. One test, skipped unless asked for, types them into a real server. Use a container or a virtual machine with a made-up account. Its session has to have a program in front that copies each line typed into it. With xrdp and xterm, this `~/.xsession` does:
+The ordinary tests type those keyboards into the stand-in. One test, skipped unless asked for, types them into a real server. Use a container or a virtual machine with a made-up account. Its session has to have a program in front that copies each line typed into it. On Windows, a PowerShell window that runs `while (1) { Set-Clipboard (Read-Host) }` does. With xrdp and xterm, this `~/.xsession` does:
 
 ```sh
 #!/bin/sh
 exec xterm -u8 -xrm '*allowWindowOps: true' -e sh -c 'while IFS= read -r line; do printf "\033]52;c;%s\a" "$(printf %s "$line" | base64 -w 0)"; done'
 ```
 
-Then, in PowerShell:
+Then, on your own computer, in PowerShell:
 
 ```powershell
 $env:SHELLGLOW_RDP_SERVER = '127.0.0.1:3389'
@@ -43,7 +43,7 @@ cargo test -p shellglow-core --lib -- --ignored --nocapture a_real_server_gets
 
 It prints each row as it was typed and as it came. It fails when a character came as another one, or when one is missing that a US keyboard has. Characters a US keyboard lacks don't arrive on xrdp. The keys go through the core, not through the window. To tell a fault of Shellglow from one of the server, type the same keys there with another client, such as FreeRDP.
 
-Run so far against xrdp 0.10.1 on Debian 13. On Windows, a PowerShell window that runs `while (1) { Set-Clipboard (Read-Host) }` should do the same, but that hasn't been tried.
+Run so far against xrdp 0.10.1 on Debian 13, and against Windows 11 (24H2), where characters a US keyboard lacks arrive too.
 
 ## Measuring coverage
 

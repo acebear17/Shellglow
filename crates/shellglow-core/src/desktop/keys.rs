@@ -8,8 +8,10 @@
 //! on a US keyboard, which is the layout the RDP session is given.
 //!
 //! An RDP server may type a character by pressing the key that has it on that keyboard, as xrdp does, with
-//! whatever is held at that moment. So over RDP Shift is let go while a character is sent. One that keyboard
-//! lacks doesn't arrive there.
+//! whatever is held at that moment; one that keyboard lacks doesn't arrive there. And Windows counts how often
+//! Shift goes down, whatever text comes between, and after five times asks about Sticky Keys. So over RDP Shift
+//! is kept back from text: the remote computer is told of it when something other than a character needs it, or
+//! when it is let go without having typed one.
 
 use super::Kind;
 
@@ -108,15 +110,17 @@ pub enum Stroke {
 /// stays down there by mistake.
 #[derive(Debug, Default)]
 pub struct Typist {
-    /// Modifiers down on the remote computer.
+    /// Modifiers down on the remote computer, and the Shift keys kept back from it.
     held: Vec<Key>,
     /// Other keys down there: named keys, and shortcut keys by the character they were pressed as.
     down: Vec<Stroke>,
     /// The Windows key is kept from the remote computer.
     pub keep_meta: bool,
-    /// Characters are sent with Shift let go, and Caps Lock isn't passed on: a character already is what the
-    /// two made of its key, and they would act on it a second time there.
+    /// Characters are sent without Shift, and Caps Lock isn't passed on: a character already is what the two
+    /// made of its key, and they would act on it a second time there.
     text_without_shift: bool,
+    /// The Shift keys held here that the remote computer wasn't told of, and whether each has typed something.
+    kept: Vec<(Key, bool)>,
 }
 
 /// The rows of a US keyboard as scancodes (set 1), each key with its plain and shifted character.
@@ -271,6 +275,7 @@ impl Typist {
         match what {
             Pressed::Key(k) if k.is_meta() && self.keep_meta => Vec::new(),
             Pressed::Key(Key::CapsLock) if self.text_without_shift => Vec::new(),
+            Pressed::Key(k) if k.is_shift() && self.text_without_shift => self.shift(k, down),
             Pressed::Key(k) if k.is_modifier() => self.modifier(k, down),
             Pressed::Key(k) => self.named(k, down),
             // A space is a key like any other: with Ctrl or Alt it is a shortcut, alone it types.
@@ -286,7 +291,7 @@ impl Typist {
             (true, true) | (false, false) => Vec::new(),
             (true, false) => {
                 self.held.push(k);
-                vec![Stroke::Key(k, true)]
+                self.with_shift(Stroke::Key(k, true))
             }
             (false, true) => {
                 self.held.retain(|h| *h != k);
@@ -295,13 +300,63 @@ impl Typist {
         }
     }
 
+    /// Shift, where characters are sent without it: kept back until something else needs it.
+    fn shift(&mut self, k: Key, down: bool) -> Vec<Stroke> {
+        if down {
+            if !self.held.contains(&k) {
+                self.held.push(k);
+                self.kept.push((k, false));
+            }
+            return Vec::new();
+        }
+        let kept = self.kept.iter().position(|(kept, _)| *kept == k).map(|i| self.kept.remove(i));
+        let Some((_, typed)) = kept else { return self.modifier(k, false) };
+        self.held.retain(|h| *h != k);
+        // Pressed by itself: some programs wait for just that.
+        if typed { Vec::new() } else { vec![Stroke::Key(k, true), Stroke::Key(k, false)] }
+    }
+
+    /// Press the Shift keys kept back: all of them, or only those that haven't typed anything.
+    pub fn pass_shift_on(&mut self, typed_too: bool) -> Vec<Stroke> {
+        let mut out = Vec::new();
+        self.kept.retain(|(k, typed)| {
+            let stays = *typed && !typed_too;
+            if !stays {
+                out.push(Stroke::Key(*k, true));
+            }
+            stays
+        });
+        out
+    }
+
+    /// What isn't a character, with Shift pressed before it when it is held.
+    fn with_shift(&mut self, stroke: Stroke) -> Vec<Stroke> {
+        let mut out = self.pass_shift_on(true);
+        out.push(stroke);
+        out
+    }
+
+    /// Before a character: let go of Shift and keep it back, where characters are sent without it.
+    fn keep_shift(&mut self) -> Vec<Stroke> {
+        let mut out = Vec::new();
+        for k in self.held.iter().filter(|k| self.text_without_shift && k.is_shift()) {
+            if let Some((_, typed)) = self.kept.iter_mut().find(|(kept, _)| kept == k) {
+                *typed = true;
+            } else {
+                self.kept.push((*k, true));
+                out.push(Stroke::Key(*k, false));
+            }
+        }
+        out
+    }
+
     fn named(&mut self, k: Key, down: bool) -> Vec<Stroke> {
         let stroke = Stroke::Key(k, true);
         if down {
             if !self.down.contains(&stroke) {
                 self.down.push(stroke);
             }
-            return vec![stroke];
+            return self.with_shift(stroke);
         }
         self.down.retain(|d| *d != stroke);
         vec![Stroke::Key(k, false)]
@@ -333,13 +388,12 @@ impl Typist {
             if !self.down.iter().any(|d| matches!(d, Stroke::Place(p, _) if same(*p, c))) {
                 self.down.push(stroke);
             }
-            return vec![stroke];
+            return self.with_shift(stroke);
         }
         // Typed with AltGr: the remote computer mustn't see Ctrl and Alt held while the character arrives.
-        // Nor Shift, where that would change the character.
-        let lifts = |k: &Key| k.is_ctrl_or_alt() || (self.text_without_shift && k.is_shift());
-        let lifted: Vec<Key> = self.held.iter().copied().filter(lifts).collect();
-        let mut out: Vec<Stroke> = lifted.iter().map(|k| Stroke::Key(*k, false)).collect();
+        let lifted: Vec<Key> = self.held.iter().copied().filter(|k| k.is_ctrl_or_alt()).collect();
+        let mut out = self.keep_shift();
+        out.extend(lifted.iter().map(|k| Stroke::Key(*k, false)));
         out.push(Stroke::Text(c));
         out.extend(lifted.iter().map(|k| Stroke::Key(*k, true)));
         out
@@ -347,6 +401,7 @@ impl Typist {
 
     /// Let go of everything held on the remote computer: when the keyboard leaves it.
     pub fn release_all(&mut self) -> Vec<Stroke> {
+        self.kept.clear();
         let mut out: Vec<Stroke> = self
             .down
             .drain(..)
@@ -439,35 +494,72 @@ mod tests {
         );
     }
 
-    #[test]
-    fn over_rdp_shift_is_let_go_while_a_character_is_sent() {
-        let mut t = Typist::new(Kind::Rdp, false);
-        assert_eq!(t.press(Pressed::Key(Key::Shift), true, SHIFT), [Stroke::Key(Key::Shift, true)]);
-        assert_eq!(
-            t.press(Pressed::Char('+'), true, SHIFT),
-            [Stroke::Key(Key::Shift, false), Stroke::Text('+'), Stroke::Key(Key::Shift, true)]
-        );
-        assert_eq!(t.press(Pressed::Char('+'), false, SHIFT), []);
-        // The other Shift key as well, held with the first.
-        t.press(Pressed::Key(Key::ShiftRight), true, SHIFT);
-        assert_eq!(
-            t.press(Pressed::Char('+'), true, SHIFT),
-            [
-                Stroke::Key(Key::Shift, false),
-                Stroke::Key(Key::ShiftRight, false),
-                Stroke::Text('+'),
-                Stroke::Key(Key::Shift, true),
-                Stroke::Key(Key::ShiftRight, true),
-            ]
-        );
-        // They are still held, so leaving lets go of each, once.
-        assert_eq!(t.release_all(), [Stroke::Key(Key::ShiftRight, false), Stroke::Key(Key::Shift, false)]);
-        assert_eq!(t.release_all(), []);
-        assert_eq!(t.press(Pressed::Char('+'), true, NONE), [Stroke::Text('+')]);
+    /// All that is sent for these keys going down or coming up.
+    fn sent(t: &mut Typist, keys: &[(Pressed, bool, Mods)]) -> Vec<Stroke> {
+        keys.iter().flat_map(|(what, down, mods)| t.press(*what, *down, *mods)).collect()
     }
 
     #[test]
-    fn over_rdp_shift_and_altgr_are_both_let_go_for_a_character() {
+    fn over_rdp_a_character_is_sent_without_shift() {
+        let mut t = Typist::new(Kind::Rdp, false);
+        // Nothing is said of Shift yet: what comes next decides.
+        assert_eq!(t.press(Pressed::Key(Key::Shift), true, SHIFT), []);
+        assert_eq!(t.press(Pressed::Char('+'), true, SHIFT), [Stroke::Text('+')]);
+        assert_eq!(t.press(Pressed::Char('+'), false, SHIFT), []);
+        // A key without a character finds it pressed, and the next character doesn't.
+        assert_eq!(
+            t.press(Pressed::Key(Key::Left), true, SHIFT),
+            [Stroke::Key(Key::Shift, true), Stroke::Key(Key::Left, true)]
+        );
+        assert_eq!(t.press(Pressed::Key(Key::Left), false, SHIFT), [Stroke::Key(Key::Left, false)]);
+        assert_eq!(
+            t.press(Pressed::Char('+'), true, SHIFT),
+            [Stroke::Key(Key::Shift, false), Stroke::Text('+')]
+        );
+        assert_eq!(t.press(Pressed::Key(Key::Shift), false, NONE), []);
+        assert!(!t.holds_any());
+        assert_eq!(t.press(Pressed::Key(Key::Left), true, NONE), [Stroke::Key(Key::Left, true)]);
+    }
+
+    #[test]
+    fn over_rdp_both_shift_keys_are_kept_from_a_character() {
+        let mut t = Typist::new(Kind::Rdp, false);
+        let (left, right) = (Pressed::Key(Key::Shift), Pressed::Key(Key::ShiftRight));
+        let down = [(left, true, SHIFT), (right, true, SHIFT), (Pressed::Char('+'), true, SHIFT)];
+        assert_eq!(sent(&mut t, &down), [Stroke::Text('+')]);
+        assert_eq!(
+            t.press(Pressed::Key(Key::Left), true, SHIFT),
+            [Stroke::Key(Key::Shift, true), Stroke::Key(Key::ShiftRight, true), Stroke::Key(Key::Left, true)]
+        );
+        assert_eq!(
+            t.press(Pressed::Char('+'), true, SHIFT),
+            [Stroke::Key(Key::Shift, false), Stroke::Key(Key::ShiftRight, false), Stroke::Text('+')]
+        );
+        // One of them is let go: only the other is still held.
+        assert_eq!(t.press(left, false, SHIFT), []);
+        assert_eq!(
+            t.press(Pressed::Key(Key::Up), true, SHIFT),
+            [Stroke::Key(Key::ShiftRight, true), Stroke::Key(Key::Up, true)]
+        );
+    }
+
+    #[test]
+    fn over_rdp_shift_pressed_by_itself_is_passed_on_when_it_is_let_go() {
+        let mut t = Typist::new(Kind::Rdp, false);
+        let tap = [(Pressed::Key(Key::Shift), true, SHIFT), (Pressed::Key(Key::Shift), false, NONE)];
+        let passed_on = [Stroke::Key(Key::Shift, true), Stroke::Key(Key::Shift, false)];
+        // Twice in a row, as some programs ask for.
+        assert_eq!(sent(&mut t, &tap), passed_on);
+        assert_eq!(sent(&mut t, &tap), passed_on);
+        // With Ctrl, which changes the input language on some computers.
+        t.press(Pressed::Key(Key::Control), true, CTRL);
+        assert_eq!(sent(&mut t, &tap), passed_on);
+        assert_eq!(t.press(Pressed::Key(Key::Control), false, NONE), [Stroke::Key(Key::Control, false)]);
+        assert!(!t.holds_any());
+    }
+
+    #[test]
+    fn over_rdp_shift_and_altgr_are_both_kept_from_a_character() {
         let mut t = Typist::new(Kind::Rdp, false);
         let all = Mods { shift: true, ..ALT_GR };
         t.press(Pressed::Key(Key::ShiftRight), true, SHIFT);
@@ -480,7 +572,6 @@ mod tests {
                 Stroke::Key(Key::Control, false),
                 Stroke::Key(Key::AltGr, false),
                 Stroke::Text('ẞ'),
-                Stroke::Key(Key::ShiftRight, true),
                 Stroke::Key(Key::Control, true),
                 Stroke::Key(Key::AltGr, true),
             ]
@@ -488,15 +579,65 @@ mod tests {
     }
 
     #[test]
-    fn shift_stays_held_for_keys_and_shortcuts() {
+    fn keys_and_shortcuts_are_the_same_with_shift_however_text_is_sent() {
+        let both = Mods { shift: true, ..CTRL };
+        let keys = [
+            (Pressed::Key(Key::Shift), true, SHIFT),
+            (Pressed::Key(Key::Left), true, SHIFT),
+            (Pressed::Key(Key::Left), false, SHIFT),
+            (Pressed::Char(' '), true, SHIFT),
+            (Pressed::Char(' '), false, SHIFT),
+            (Pressed::Key(Key::Control), true, both),
+            (Pressed::Char('C'), true, both),
+            (Pressed::Char('C'), false, both),
+            (Pressed::Key(Key::Shift), false, CTRL),
+            (Pressed::Key(Key::Control), false, NONE),
+            // Ctrl first, then Shift.
+            (Pressed::Key(Key::Control), true, CTRL),
+            (Pressed::Key(Key::ShiftRight), true, both),
+            (Pressed::Char('V'), true, both),
+            (Pressed::Char('V'), false, both),
+            (Pressed::Key(Key::ShiftRight), false, CTRL),
+            (Pressed::Key(Key::Control), false, NONE),
+        ];
+        let expected = [
+            Stroke::Key(Key::Shift, true),
+            Stroke::Key(Key::Left, true),
+            Stroke::Key(Key::Left, false),
+            Stroke::Key(Key::Space, true),
+            Stroke::Key(Key::Space, false),
+            Stroke::Key(Key::Control, true),
+            Stroke::Place('C', true),
+            Stroke::Place('C', false),
+            Stroke::Key(Key::Shift, false),
+            Stroke::Key(Key::Control, false),
+            Stroke::Key(Key::Control, true),
+            Stroke::Key(Key::ShiftRight, true),
+            Stroke::Place('V', true),
+            Stroke::Place('V', false),
+            Stroke::Key(Key::ShiftRight, false),
+            Stroke::Key(Key::Control, false),
+        ];
         for kind in [Kind::Rdp, Kind::Vnc] {
-            let mut t = Typist::new(kind, false);
-            t.press(Pressed::Key(Key::Shift), true, SHIFT);
-            assert_eq!(t.press(Pressed::Key(Key::Left), true, SHIFT), [Stroke::Key(Key::Left, true)]);
-            assert_eq!(t.press(Pressed::Char(' '), true, SHIFT), [Stroke::Key(Key::Space, true)]);
-            let both = Mods { shift: true, ..CTRL };
-            t.press(Pressed::Key(Key::Control), true, both);
-            assert_eq!(t.press(Pressed::Char('C'), true, both), [Stroke::Place('C', true)]);
+            assert_eq!(sent(&mut Typist::new(kind, false), &keys), expected, "{kind:?}");
+        }
+    }
+
+    #[test]
+    fn over_rdp_leaving_lets_go_of_shift_once_whether_it_was_passed_on_or_not() {
+        let (shift, left) = (Pressed::Key(Key::Shift), Pressed::Key(Key::Left));
+        for keys in [
+            &[(shift, true, SHIFT)][..],
+            &[(shift, true, SHIFT), (Pressed::Char('A'), true, SHIFT)],
+            &[(shift, true, SHIFT), (left, true, SHIFT), (left, false, SHIFT)],
+        ] {
+            let mut t = Typist::new(Kind::Rdp, false);
+            sent(&mut t, keys);
+            assert!(t.holds_any());
+            assert_eq!(t.release_all(), [Stroke::Key(Key::Shift, false)], "{keys:?}");
+            assert_eq!(t.release_all(), []);
+            // Nothing of it is left for the next key.
+            assert_eq!(t.press(left, true, NONE), [Stroke::Key(Key::Left, true)]);
         }
     }
 
