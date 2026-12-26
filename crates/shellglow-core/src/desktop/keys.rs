@@ -416,7 +416,7 @@ impl Typist {
         out
     }
 
-    /// Whether anything is held on the remote computer.
+    /// Whether anything is held on the remote computer, or kept back from it.
     pub fn holds_any(&self) -> bool {
         !self.held.is_empty() || !self.down.is_empty()
     }

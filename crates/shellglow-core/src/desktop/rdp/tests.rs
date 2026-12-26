@@ -844,6 +844,8 @@ async fn a_real_server_gets_each_character_as_typed_or_not_at_all() {
     let o = RdpOptions::new(host, &given("SHELLGLOW_RDP_USER"), password);
     let stream = Box::new(TcpStream::connect(&address).await.unwrap());
     let (d, mut events) = session_of(Kind::Rdp, stream, o).await;
+    // On Windows, text copied in the first moments of a session sometimes never comes, and then none after it does.
+    tokio::time::sleep(Duration::from_secs(3)).await;
 
     // Each line starts with its number, so one that comes late isn't taken for another. Line 0 is empty, and
     // is typed until the session has started and answers.
