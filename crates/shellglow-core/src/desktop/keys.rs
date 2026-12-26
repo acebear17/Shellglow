@@ -6,6 +6,12 @@
 //! the character that arrives. Keys that have no character (arrows, function keys, the modifiers) are sent as
 //! the keys they are. A character typed with Ctrl or Alt is a shortcut, sent as the key that has that character
 //! on a US keyboard, which is the layout the RDP session is given.
+//!
+//! An RDP server may type a character by pressing the key that has it on that keyboard, as xrdp does, with
+//! whatever is held at that moment. So over RDP Shift is let go while a character is sent. One that keyboard
+//! lacks doesn't arrive there.
+
+use super::Kind;
 
 /// A key without a character of its own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -65,6 +71,9 @@ impl Key {
     fn is_ctrl_or_alt(self) -> bool {
         matches!(self, Self::Control | Self::ControlRight | Self::Alt | Self::AltGr)
     }
+    fn is_shift(self) -> bool {
+        matches!(self, Self::Shift | Self::ShiftRight)
+    }
 }
 
 /// The keys held with the one reported.
@@ -105,6 +114,9 @@ pub struct Typist {
     down: Vec<Stroke>,
     /// The Windows key is kept from the remote computer.
     pub keep_meta: bool,
+    /// Characters are sent with Shift let go, and Caps Lock isn't passed on: a character already is what the
+    /// two made of its key, and they would act on it a second time there.
+    text_without_shift: bool,
 }
 
 /// The rows of a US keyboard as scancodes (set 1), each key with its plain and shifted character.
@@ -250,14 +262,15 @@ pub fn char_keysym(c: char) -> Option<u32> {
 
 impl Typist {
     /// Nothing held yet.
-    pub fn new(keep_meta: bool) -> Self {
-        Self { keep_meta, ..Self::default() }
+    pub fn new(kind: Kind, keep_meta: bool) -> Self {
+        Self { keep_meta, text_without_shift: kind == Kind::Rdp, ..Self::default() }
     }
 
     /// What to send for a key the window reported going down or coming up.
     pub fn press(&mut self, what: Pressed, down: bool, mods: Mods) -> Vec<Stroke> {
         match what {
             Pressed::Key(k) if k.is_meta() && self.keep_meta => Vec::new(),
+            Pressed::Key(Key::CapsLock) if self.text_without_shift => Vec::new(),
             Pressed::Key(k) if k.is_modifier() => self.modifier(k, down),
             Pressed::Key(k) => self.named(k, down),
             // A space is a key like any other: with Ctrl or Alt it is a shortcut, alone it types.
@@ -323,7 +336,9 @@ impl Typist {
             return vec![stroke];
         }
         // Typed with AltGr: the remote computer mustn't see Ctrl and Alt held while the character arrives.
-        let lifted: Vec<Key> = self.held.iter().copied().filter(|k| k.is_ctrl_or_alt()).collect();
+        // Nor Shift, where that would change the character.
+        let lifts = |k: &Key| k.is_ctrl_or_alt() || (self.text_without_shift && k.is_shift());
+        let lifted: Vec<Key> = self.held.iter().copied().filter(lifts).collect();
         let mut out: Vec<Stroke> = lifted.iter().map(|k| Stroke::Key(*k, false)).collect();
         out.push(Stroke::Text(c));
         out.extend(lifted.iter().map(|k| Stroke::Key(*k, true)));
@@ -368,6 +383,7 @@ mod tests {
     const NONE: Mods = Mods { ctrl: false, alt: false, shift: false, meta: false };
     const CTRL: Mods = Mods { ctrl: true, ..NONE };
     const ALT_GR: Mods = Mods { ctrl: true, alt: true, ..NONE };
+    const SHIFT: Mods = Mods { shift: true, ..NONE };
 
     #[test]
     fn text_is_sent_as_text_whatever_the_layout() {
@@ -421,6 +437,85 @@ mod tests {
                 Stroke::Key(Key::AltGr, true),
             ]
         );
+    }
+
+    #[test]
+    fn over_rdp_shift_is_let_go_while_a_character_is_sent() {
+        let mut t = Typist::new(Kind::Rdp, false);
+        assert_eq!(t.press(Pressed::Key(Key::Shift), true, SHIFT), [Stroke::Key(Key::Shift, true)]);
+        assert_eq!(
+            t.press(Pressed::Char('+'), true, SHIFT),
+            [Stroke::Key(Key::Shift, false), Stroke::Text('+'), Stroke::Key(Key::Shift, true)]
+        );
+        assert_eq!(t.press(Pressed::Char('+'), false, SHIFT), []);
+        // The other Shift key as well, held with the first.
+        t.press(Pressed::Key(Key::ShiftRight), true, SHIFT);
+        assert_eq!(
+            t.press(Pressed::Char('+'), true, SHIFT),
+            [
+                Stroke::Key(Key::Shift, false),
+                Stroke::Key(Key::ShiftRight, false),
+                Stroke::Text('+'),
+                Stroke::Key(Key::Shift, true),
+                Stroke::Key(Key::ShiftRight, true),
+            ]
+        );
+        // They are still held, so leaving lets go of each, once.
+        assert_eq!(t.release_all(), [Stroke::Key(Key::ShiftRight, false), Stroke::Key(Key::Shift, false)]);
+        assert_eq!(t.release_all(), []);
+        assert_eq!(t.press(Pressed::Char('+'), true, NONE), [Stroke::Text('+')]);
+    }
+
+    #[test]
+    fn over_rdp_shift_and_altgr_are_both_let_go_for_a_character() {
+        let mut t = Typist::new(Kind::Rdp, false);
+        let all = Mods { shift: true, ..ALT_GR };
+        t.press(Pressed::Key(Key::ShiftRight), true, SHIFT);
+        t.press(Pressed::Key(Key::Control), true, all);
+        t.press(Pressed::Key(Key::AltGr), true, all);
+        assert_eq!(
+            t.press(Pressed::Char('ẞ'), true, all),
+            [
+                Stroke::Key(Key::ShiftRight, false),
+                Stroke::Key(Key::Control, false),
+                Stroke::Key(Key::AltGr, false),
+                Stroke::Text('ẞ'),
+                Stroke::Key(Key::ShiftRight, true),
+                Stroke::Key(Key::Control, true),
+                Stroke::Key(Key::AltGr, true),
+            ]
+        );
+    }
+
+    #[test]
+    fn shift_stays_held_for_keys_and_shortcuts() {
+        for kind in [Kind::Rdp, Kind::Vnc] {
+            let mut t = Typist::new(kind, false);
+            t.press(Pressed::Key(Key::Shift), true, SHIFT);
+            assert_eq!(t.press(Pressed::Key(Key::Left), true, SHIFT), [Stroke::Key(Key::Left, true)]);
+            assert_eq!(t.press(Pressed::Char(' '), true, SHIFT), [Stroke::Key(Key::Space, true)]);
+            let both = Mods { shift: true, ..CTRL };
+            t.press(Pressed::Key(Key::Control), true, both);
+            assert_eq!(t.press(Pressed::Char('C'), true, both), [Stroke::Place('C', true)]);
+        }
+    }
+
+    #[test]
+    fn over_vnc_a_character_is_sent_alone_and_caps_lock_is_a_key() {
+        let mut t = Typist::new(Kind::Vnc, false);
+        t.press(Pressed::Key(Key::Shift), true, SHIFT);
+        assert_eq!(t.press(Pressed::Char('+'), true, SHIFT), [Stroke::Text('+')]);
+        assert_eq!(t.press(Pressed::Key(Key::CapsLock), true, SHIFT), [Stroke::Key(Key::CapsLock, true)]);
+        assert_eq!(t.press(Pressed::Key(Key::CapsLock), false, SHIFT), [Stroke::Key(Key::CapsLock, false)]);
+    }
+
+    #[test]
+    fn over_rdp_caps_lock_stays_on_this_computer() {
+        let mut t = Typist::new(Kind::Rdp, false);
+        assert_eq!(t.press(Pressed::Key(Key::CapsLock), true, NONE), []);
+        assert_eq!(t.press(Pressed::Key(Key::CapsLock), false, NONE), []);
+        assert!(!t.holds_any());
+        assert_eq!(t.press(Pressed::Char('A'), true, NONE), [Stroke::Text('A')]);
     }
 
     #[test]

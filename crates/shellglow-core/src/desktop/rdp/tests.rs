@@ -3,18 +3,31 @@
 //! picture sent the way a server sends one. Nothing here stands in for the protocol: the bytes are RDP.
 
 use super::*;
-use crate::desktop::keys::Stroke;
+use crate::desktop::keys::{Key, Mods, Pressed, Stroke};
+use crate::desktop::{Desktop, Plan};
 use crate::transfer::testing::{test_certificate, test_tls_acceptor};
 use ironrdp_acceptor::{Acceptor, BeginResult};
-use ironrdp_pdu::Action;
+use ironrdp_cliprdr::pdu::{
+    Capabilities, ClipboardFormatId, ClipboardGeneralCapabilityFlags, ClipboardPdu, ClipboardProtocolVersion,
+    FormatDataRequest, FormatListResponse,
+};
 use ironrdp_pdu::bitmap::{BitmapData, BitmapUpdateData, Compression};
 use ironrdp_pdu::fast_path::{EncryptionFlags, FastPathHeader, FastPathUpdatePdu, Fragmentation, UpdateCode};
+use ironrdp_pdu::gcc::ChannelName;
 use ironrdp_pdu::geometry::InclusiveRectangle;
-use ironrdp_pdu::input::fast_path::{FastPathInput, FastPathInputEvent};
+use ironrdp_pdu::input::MousePdu;
+use ironrdp_pdu::input::fast_path::{FastPathInput, FastPathInputEvent, KeyboardFlags};
+use ironrdp_pdu::input::mouse::PointerFlags;
+use ironrdp_pdu::mcs::McsMessage;
 use ironrdp_pdu::nego::SecurityProtocol;
 use ironrdp_pdu::rdp::capability_sets::{self as caps, CapabilitySet};
+use ironrdp_pdu::x224::X224;
+use ironrdp_pdu::{Action, PduResult};
+use ironrdp_svc::{SvcMessage, SvcProcessor, SvcServerProcessor, server_encode_svc_messages};
+use std::collections::HashSet;
 use tokio::io::AsyncWriteExt;
 use tokio::net::{TcpListener, TcpStream};
+use zeroize::Zeroizing;
 
 pub(crate) const NAME: &str = "ada";
 pub(crate) const PASSWORD: &str = "the right one";
@@ -27,6 +40,8 @@ pub(crate) enum Then {
     Stay,
     /// Paints, then goes away without a word.
     Vanish,
+    /// Paints, and tells of all input as it came and of the text on the clipboard.
+    Tell,
 }
 
 /// What the server saw of the client.
@@ -36,6 +51,10 @@ pub(crate) enum Seen {
     Running,
     Text(u16),
     Mouse(u16, u16),
+    /// Input of any kind, as it came.
+    Input(FastPathInputEvent),
+    /// The text that was on the client's clipboard.
+    Clipboard(String),
     /// The connection is gone.
     Gone,
 }
@@ -109,6 +128,45 @@ fn square(rgb565: u16) -> Vec<u8> {
     out
 }
 
+/// The clipboard at the server's end: whatever text is offered is asked for, as when someone pastes it there.
+/// (IronRDP's own server end gives up at a message its client end sends.)
+#[derive(Debug)]
+struct Clip(mpsc::UnboundedSender<Seen>);
+
+ironrdp_core::impl_as_any!(Clip);
+
+impl SvcServerProcessor for Clip {}
+
+impl SvcProcessor for Clip {
+    fn channel_name(&self) -> ChannelName {
+        ChannelName::from_static(b"cliprdr\0")
+    }
+    fn start(&mut self) -> PduResult<Vec<SvcMessage>> {
+        let able = Capabilities::new(
+            ClipboardProtocolVersion::V2,
+            ClipboardGeneralCapabilityFlags::USE_LONG_FORMAT_NAMES,
+        );
+        Ok(vec![ClipboardPdu::Capabilities(able).into(), ClipboardPdu::MonitorReady.into()])
+    }
+    fn process(&mut self, payload: &[u8]) -> PduResult<Vec<SvcMessage>> {
+        let mut answer = Vec::new();
+        match ironrdp_core::decode::<ClipboardPdu<'_>>(payload).unwrap() {
+            ClipboardPdu::FormatList(offered) => {
+                answer.push(ClipboardPdu::FormatListResponse(FormatListResponse::Ok).into());
+                let format = ClipboardFormatId::CF_UNICODETEXT;
+                if offered.get_formats(true)?.iter().any(|f| f.id() == format) {
+                    answer.push(ClipboardPdu::FormatDataRequest(FormatDataRequest { format }).into());
+                }
+            }
+            ClipboardPdu::FormatDataResponse(text) => {
+                let _ = self.0.send(Seen::Clipboard(text.to_unicode_string().unwrap()));
+            }
+            _ => {}
+        }
+        Ok(answer)
+    }
+}
+
 async fn serve(stream: TcpStream, nla: bool, then: Then, seen: mpsc::UnboundedSender<Seen>) {
     let security =
         if nla { SecurityProtocol::HYBRID | SecurityProtocol::HYBRID_EX } else { SecurityProtocol::SSL };
@@ -118,6 +176,9 @@ async fn serve(stream: TcpStream, nla: bool, then: Then, seen: mpsc::UnboundedSe
         domain: None,
     };
     let mut acceptor = Acceptor::new(security, SIZE, capabilities(), Some(creds));
+    if then == Then::Tell {
+        acceptor.attach_static_channel(Clip(seen.clone()));
+    }
     let Ok(BeginResult::ShouldUpgrade(stream)) =
         ironrdp_acceptor::accept_begin(TokioFramed::new(stream), &mut acceptor).await
     else {
@@ -138,7 +199,7 @@ async fn serve(stream: TcpStream, nla: bool, then: Then, seen: mpsc::UnboundedSe
         let _ = seen.send(Seen::Gone);
         return;
     }
-    let Ok((mut framed, _result)) = ironrdp_acceptor::accept_finalize(framed, &mut acceptor).await else {
+    let Ok((mut framed, result)) = ironrdp_acceptor::accept_finalize(framed, &mut acceptor).await else {
         let _ = seen.send(Seen::Gone);
         return;
     };
@@ -146,17 +207,33 @@ async fn serve(stream: TcpStream, nla: bool, then: Then, seen: mpsc::UnboundedSe
     // Pure red, in the five-six-five bits a 16-bit picture has.
     let (stream, _) = framed.get_inner_mut();
     stream.write_all(&square(0xF800)).await.unwrap();
+    let (mut channels, me) = (result.static_channels, result.user_channel_id);
+    for (_, channel, id) in channels.iter_mut() {
+        // One the client didn't ask for has no number.
+        let Some(id) = id else { continue };
+        let hello = server_encode_svc_messages(channel.start().unwrap(), id, me).unwrap();
+        stream.write_all(&hello).await.unwrap();
+    }
     stream.flush().await.unwrap();
     if then == Then::Vanish {
         return;
     }
     while let Ok((action, bytes)) = framed.read_pdu().await {
         if action != Action::FastPath {
+            let message = ironrdp_core::decode::<X224<McsMessage<'_>>>(&bytes);
+            let Ok(X224(McsMessage::SendDataRequest(data))) = message else { continue };
+            let Some(channel) = channels.get_by_channel_id_mut(data.channel_id) else { continue };
+            let answer = channel.process(&data.user_data).unwrap();
+            let answer = server_encode_svc_messages(answer, data.channel_id, me).unwrap();
+            let (stream, _) = framed.get_inner_mut();
+            stream.write_all(&answer).await.unwrap();
+            stream.flush().await.unwrap();
             continue;
         }
         let Ok(input) = ironrdp_core::decode::<FastPathInput>(&bytes) else { continue };
         for event in input.0 {
             let _ = match event {
+                event if then == Then::Tell => seen.send(Seen::Input(event)),
                 FastPathInputEvent::UnicodeKeyboardEvent(flags, unit) if flags.is_empty() => {
                     seen.send(Seen::Text(unit))
                 }
@@ -424,4 +501,279 @@ async fn bytes_that_are_not_rdp_end_the_attempt() {
     };
     assert!(matches!(e, Error::Connect(_) | Error::Protocol(_)), "{e:?}");
     assert!(judge.asked().is_empty());
+}
+
+// ---- what is typed, and what arrives ----
+
+/// What the keys of three keyboards type, and what of it arrived in a real session: the file says how.
+const KEYBOARDS: &str = include_str!("../../../../../tests/fixtures/rdp/keyboards.txt");
+
+/// The characters in it that no key of a US keyboard types.
+const NOT_ON_US: &str = "ßüöä§ÜÖÄ€ẞ«çº»Çª£½é";
+
+/// The rows of the file: keyboard, held, typed, arrived.
+fn recorded() -> Vec<[&'static str; 4]> {
+    let rows = KEYBOARDS.lines().filter(|l| !l.starts_with("# "));
+    rows.map(|l| l.split('\t').collect::<Vec<_>>().try_into().unwrap())
+        .map(|row: [&str; 4]| row.map(|text| if text == "-" { "" } else { text }))
+        .collect()
+}
+
+/// What a US keyboard types with each key alone, and in the same place below it what that key types with Shift.
+/// The last three are `*` and `+` of the number pad, which types no plus with Shift, and the key European
+/// keyboards have beside the left Shift.
+const ALONE: &str = "1234567890-=qwertyuiop[]asdfghjkl;'`\\zxcvbnm,./*+<";
+const SHIFTED: &str = "!@#$%^&*()_+QWERTYUIOP{}ASDFGHJKL:\"~|ZXCVBNM<>?*\0>";
+
+/// A server that can only press keys, as xrdp 0.10.1 does for a character: it looks for it among what the keys
+/// type alone and presses that key, whatever is held; then among what they type with Shift, which it presses and
+/// lets go of around the key. A character it finds nowhere is dropped.
+#[derive(Default)]
+struct Lookup {
+    /// Keys held down, by scancode and whether it is an extended one.
+    down: HashSet<(u8, bool)>,
+    caps: bool,
+    typed: String,
+}
+
+impl Lookup {
+    fn shift(&self) -> bool {
+        self.down.contains(&(0x2a, false)) || self.down.contains(&(0x36, false))
+    }
+    fn press(&mut self, place: usize) {
+        // With Ctrl or Alt held a key is a shortcut.
+        if self.down.iter().any(|(code, _)| matches!(code, 0x1d | 0x38)) {
+            return;
+        }
+        let alone = ALONE.chars().nth(place).unwrap();
+        let shifted = self.shift() != (self.caps && alone.is_ascii_alphabetic());
+        let c = if shifted { SHIFTED.chars().nth(place).unwrap() } else { alone };
+        self.typed.extend((c != '\0').then_some(c));
+    }
+    fn hear(&mut self, event: &FastPathInputEvent) {
+        match event {
+            FastPathInputEvent::UnicodeKeyboardEvent(flags, unit) => {
+                let c = char::from_u32((*unit).into()).unwrap();
+                let place = |row: &str| row.chars().position(|r| r == c);
+                let down = !flags.contains(KeyboardFlags::RELEASE);
+                match (place(ALONE), place(SHIFTED)) {
+                    (Some(at), _) if down => self.press(at),
+                    (None, Some(at)) if down => {
+                        self.down.insert((0x2a, false));
+                        self.press(at);
+                    }
+                    (None, Some(_)) => {
+                        self.down.remove(&(0x2a, false));
+                    }
+                    _ => {}
+                }
+            }
+            FastPathInputEvent::KeyboardEvent(flags, code) => {
+                let key = (*code, flags.contains(KeyboardFlags::EXTENDED));
+                if flags.contains(KeyboardFlags::RELEASE) {
+                    self.down.remove(&key);
+                    return;
+                }
+                self.down.insert(key);
+                match key {
+                    (0x3a, false) => self.caps = !self.caps,
+                    (0x4b, true) if self.shift() => self.typed.push_str("[Shift+Left]"),
+                    (0x4b, true) => self.typed.push_str("[Left]"),
+                    _ => {}
+                }
+            }
+            other => panic!("{other:?}"),
+        }
+    }
+}
+
+/// A desktop of this kind with a session on the server, and what the session tells it.
+async fn desk(port: u16, kind: Kind) -> (Arc<Desktop>, mpsc::Receiver<RemoteEvent>) {
+    let mut plan = Plan::new(kind);
+    plan.resolution = Some((SIZE.width, SIZE.height));
+    (plan.clipboard, plan.clipboard_most) = (Clipboard::Both, Clipboard::Both);
+    let d = Desktop::new("d", "h", "t", plan, (SIZE.width, SIZE.height, 100), Arc::new(|_, _| {})).unwrap();
+    let mut o = options(port, PASSWORD);
+    o.clipboard = Clipboard::Both;
+    let (remote, events) = connect(reach(port).await, o, &Says::new(true)).await.unwrap();
+    d.attach(remote);
+    (d, events)
+}
+
+const SHIFT: Mods = Mods { ctrl: false, alt: false, shift: true, meta: false };
+
+/// A key or a character going down and coming up.
+fn tap(d: &Desktop, what: Pressed, mods: Mods) {
+    d.key(what, true, mods);
+    d.key(what, false, mods);
+}
+
+/// All input that arrived until now. Scroll Lock marks the end: nothing here presses it for itself.
+async fn arrived(d: &Desktop, seen: &mut mpsc::UnboundedReceiver<Seen>) -> Vec<FastPathInputEvent> {
+    tap(d, Pressed::Key(Key::ScrollLock), Mods::default());
+    let mut all = Vec::new();
+    loop {
+        match saw(seen).await {
+            Seen::Input(FastPathInputEvent::KeyboardEvent(flags, 0x46)) => {
+                if flags.contains(KeyboardFlags::RELEASE) {
+                    return all;
+                }
+            }
+            Seen::Input(event) => all.push(event),
+            _ => {}
+        }
+    }
+}
+
+/// What the server makes of all that arrived until now, starting with nothing held.
+async fn looked_up(d: &Desktop, seen: &mut mpsc::UnboundedReceiver<Seen>) -> Lookup {
+    let mut server = Lookup::default();
+    arrived(d, seen).await.iter().for_each(|event| server.hear(event));
+    server
+}
+
+/// Types the recorded keyboards on a desktop of this kind, each key by itself as they were recorded. Says what
+/// arrived where it isn't what `right` makes of the row.
+async fn type_keyboards(kind: Kind, right: impl Fn(&str, &str) -> String) -> Vec<String> {
+    let (port, mut seen) = server(true, Then::Tell).await;
+    let (d, _events) = desk(port, kind).await;
+    let mut wrong = Vec::new();
+    for [keyboard, held, typed, arrived] in recorded() {
+        let (key, mods) = match held {
+            "Shift" => (Some(Key::Shift), SHIFT),
+            "AltGr" => (Some(Key::AltGr), Mods::default()),
+            _ => (None, Mods::default()),
+        };
+        for c in typed.chars() {
+            key.inspect(|k| d.key(Pressed::Key(*k), true, mods));
+            tap(&d, Pressed::Char(c), mods);
+            key.inspect(|k| d.key(Pressed::Key(*k), false, Mods::default()));
+        }
+        let server = looked_up(&d, &mut seen).await;
+        assert!(server.down.is_empty(), "{keyboard} {held}: {:?} stay down", server.down);
+        let right = right(typed, arrived);
+        if server.typed != right {
+            wrong.push(format!("{keyboard} {held}: {typed} came as {}, not {right}", server.typed));
+        }
+    }
+    wrong
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_character_arrives_as_it_was_typed_or_not_at_all() {
+    let on_us = |typed: &str, _: &str| typed.chars().filter(|c| !NOT_ON_US.contains(*c)).collect();
+    let wrong = type_keyboards(Kind::Rdp, on_us).await;
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// The server above is a stand-in, so it is held against the real one: given the keys as they were sent when the
+/// file was recorded, with Shift held there (as VNC still sends them), it types what was recorded.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_server_that_looks_characters_up_does_what_was_recorded() {
+    let wrong = type_keyboards(Kind::Vnc, |_, arrived| arrived.into()).await;
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn shift_is_still_held_there_after_a_character() {
+    let (port, mut seen) = server(true, Then::Tell).await;
+    let (d, _events) = desk(port, Kind::Rdp).await;
+    for held in [&[Key::Shift][..], &[Key::ShiftRight], &[Key::Shift, Key::ShiftRight]] {
+        held.iter().for_each(|k| d.key(Pressed::Key(*k), true, SHIFT));
+        "A+<".chars().for_each(|c| tap(&d, Pressed::Char(c), SHIFT));
+        // Selecting with Shift and an arrow key, right after typing with it.
+        tap(&d, Pressed::Key(Key::Left), SHIFT);
+        held.iter().for_each(|k| d.key(Pressed::Key(*k), false, Mods::default()));
+        tap(&d, Pressed::Key(Key::Left), Mods::default());
+        let server = looked_up(&d, &mut seen).await;
+        assert_eq!(server.typed, "A+<[Shift+Left][Left]", "{held:?}");
+        assert!(server.down.is_empty(), "{held:?}: {:?} stay down", server.down);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn caps_lock_does_not_change_a_character_a_second_time() {
+    let (port, mut seen) = server(true, Then::Tell).await;
+    let (d, _events) = desk(port, Kind::Rdp).await;
+    tap(&d, Pressed::Key(Key::CapsLock), Mods::default());
+    // With Caps Lock on here, the key types a capital, and a small letter with Shift.
+    tap(&d, Pressed::Char('A'), Mods::default());
+    d.key(Pressed::Key(Key::Shift), true, SHIFT);
+    tap(&d, Pressed::Char('a'), SHIFT);
+    d.key(Pressed::Key(Key::Shift), false, Mods::default());
+    let server = looked_up(&d, &mut seen).await;
+    assert_eq!((server.typed.as_str(), server.caps), ("Aa", false));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn buttons_the_wheel_shortcuts_and_the_clipboard_arrive() {
+    let (port, mut seen) = server(true, Then::Tell).await;
+    let (d, _events) = desk(port, Kind::Rdp).await;
+
+    let at = |flags, units| {
+        FastPathInputEvent::MouseEvent(MousePdu {
+            flags,
+            number_of_wheel_rotation_units: units,
+            x_position: 30,
+            y_position: 20,
+        })
+    };
+    use PointerFlags as P;
+    for (button, flag) in [(1, P::LEFT_BUTTON), (2, P::MIDDLE_BUTTON_OR_WHEEL), (4, P::RIGHT_BUTTON)] {
+        d.pointer(30, 20, button);
+        d.pointer(30, 20, 0);
+        assert_eq!(
+            arrived(&d, &mut seen).await,
+            [at(P::MOVE, 0), at(flag | P::DOWN, 0), at(P::MOVE, 0), at(flag, 0)],
+            "button {button}"
+        );
+    }
+
+    d.wheel(30, 20, 1, 0);
+    d.wheel(30, 20, -2, 0);
+    d.wheel(30, 20, 0, 1);
+    // A turn down is -120 in nine bits. IronRDP reads the lowest eight of them, 136, and then the sign.
+    let down = at(P::VERTICAL_WHEEL | P::WHEEL_NEGATIVE, 120 - 256);
+    assert_eq!(
+        arrived(&d, &mut seen).await,
+        [at(P::VERTICAL_WHEEL, 120), down.clone(), down, at(P::HORIZONTAL_WHEEL, 120)]
+    );
+
+    // Ctrl+Shift+C: the keys themselves, Shift with them.
+    let both = Mods { ctrl: true, ..SHIFT };
+    d.key(Pressed::Key(Key::Control), true, both);
+    d.key(Pressed::Key(Key::Shift), true, both);
+    tap(&d, Pressed::Char('C'), both);
+    d.key(Pressed::Key(Key::Shift), false, both);
+    d.key(Pressed::Key(Key::Control), false, both);
+    tap(&d, Pressed::Key(Key::Left), Mods::default());
+    let (down, up, extended) = (KeyboardFlags::empty(), KeyboardFlags::RELEASE, KeyboardFlags::EXTENDED);
+    let keys = [
+        (down, 0x1d),
+        (down, 0x2a),
+        (down, 0x2e),
+        (up, 0x2e),
+        (up, 0x2a),
+        (up, 0x1d),
+        (extended, 0x4b),
+        (extended | up, 0x4b),
+    ];
+    assert_eq!(
+        arrived(&d, &mut seen).await,
+        keys.map(|(flags, code)| FastPathInputEvent::KeyboardEvent(flags, code))
+    );
+
+    // Only looking: nothing of it arrives.
+    d.set_view_only(true);
+    d.key(Pressed::Key(Key::Shift), true, SHIFT);
+    tap(&d, Pressed::Char('+'), SHIFT);
+    d.key(Pressed::Key(Key::Shift), false, SHIFT);
+    d.pointer(30, 20, 1);
+    d.wheel(30, 20, 1, 0);
+    d.set_view_only(false);
+    assert_eq!(arrived(&d, &mut seen).await, []);
+
+    // What a US keyboard lacks can still be pasted.
+    d.copy_to_remote(Zeroizing::new("ß, é and €".into())).unwrap();
+    assert_eq!(saw(&mut seen).await, Seen::Clipboard("ß, é and €".into()));
 }

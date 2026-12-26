@@ -271,7 +271,7 @@ impl Desktop {
             screen: Arc::new(Screen::new(width, height, super::MAX_PIXELS)?),
             state: Mutex::new(State::Connecting(String::new())),
             remote: Mutex::new(None),
-            typist: Mutex::new(Typist::new(plan.keep_meta)),
+            typist: Mutex::new(Typist::new(plan.kind, plan.keep_meta)),
             view_only: AtomicBool::new(plan.view_only),
             clipboard: Mutex::new(plan.clipboard),
             copied: Mutex::new(None),
@@ -532,7 +532,7 @@ impl Desktop {
         remote.view_only(self.is_view_only());
         remote.clipboard(self.clipboard());
         let keep = self.keeps_meta();
-        *lock(&self.typist) = Typist::new(keep);
+        *lock(&self.typist) = Typist::new(self.kind, keep);
         *lock(&self.remote) = Some(remote.clone());
         // Closed while it connected.
         if self.is_closed() {
@@ -554,7 +554,7 @@ impl Desktop {
             r.close();
         }
         let keep = self.keeps_meta();
-        *lock(&self.typist) = Typist::new(keep);
+        *lock(&self.typist) = Typist::new(self.kind, keep);
     }
     /// Something the session said.
     pub(crate) fn heard(&self, event: RemoteEvent) -> Next {

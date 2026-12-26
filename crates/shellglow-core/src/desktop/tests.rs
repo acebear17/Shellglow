@@ -283,6 +283,28 @@ fn turning_only_looking_on_lets_go_of_held_keys_first() {
 }
 
 #[test]
+fn over_rdp_shift_is_let_go_for_a_character_after_every_reconnect_too() {
+    let shift = Mods { shift: true, ..NONE };
+    let lifted = [Stroke::Key(Key::Shift, false), Stroke::Text('+'), Stroke::Key(Key::Shift, true)];
+    // VNC sends a character with Shift held, as every viewer does.
+    for (kind, expected) in [(Kind::Rdp, &lifted[..]), (Kind::Vnc, &[Stroke::Text('+')])] {
+        let (d, mut remote, _) = desktop(Plan::new(kind));
+        for connection in 1..=3 {
+            d.key(Pressed::Key(Key::Shift), true, shift);
+            remote.inputs();
+            d.key(Pressed::Char('+'), true, shift);
+            let sent = remote.inputs();
+            assert_eq!(sent, [Input::Strokes(expected.to_vec())], "{kind:?}, connection {connection}");
+            // What a reconnect does: the session is gone, the host is read again, the next session runs.
+            d.detach();
+            d.apply_plan(Plan::new(kind));
+            remote = Arc::new(Noted::default());
+            d.attach(remote.clone());
+        }
+    }
+}
+
+#[test]
 fn locking_lets_go_of_keys_and_forgets_what_was_copied() {
     let mut plan = Plan::new(Kind::Rdp);
     plan.clipboard = Clipboard::Both;
