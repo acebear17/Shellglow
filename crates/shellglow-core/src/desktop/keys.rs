@@ -294,8 +294,11 @@ impl Typist {
                 self.with_shift(Stroke::Key(k, true))
             }
             (false, true) => {
+                // Shift alone, or modifiers together, can mean something there, whichever comes up first.
+                let mut out = self.pass_shift_on(false);
                 self.held.retain(|h| *h != k);
-                vec![Stroke::Key(k, false)]
+                out.push(Stroke::Key(k, false));
+                out
             }
         }
     }
@@ -309,11 +312,13 @@ impl Typist {
             }
             return Vec::new();
         }
-        let kept = self.kept.iter().position(|(kept, _)| *kept == k).map(|i| self.kept.remove(i));
-        let Some((_, typed)) = kept else { return self.modifier(k, false) };
-        self.held.retain(|h| *h != k);
-        // Pressed by itself: some programs wait for just that.
-        if typed { Vec::new() } else { vec![Stroke::Key(k, true), Stroke::Key(k, false)] }
+        // It has typed, and the remote computer doesn't know of it.
+        if self.kept.contains(&(k, true)) {
+            self.kept.retain(|(kept, _)| *kept != k);
+            self.held.retain(|h| *h != k);
+            return Vec::new();
+        }
+        self.modifier(k, false)
     }
 
     /// Press the Shift keys kept back: all of them, or only those that haven't typed anything.
@@ -559,6 +564,26 @@ mod tests {
     }
 
     #[test]
+    fn modifiers_pressed_without_another_key_arrive_as_they_were_pressed() {
+        // Ctrl+Shift and Alt+Shift change the input language on some computers, both Shift keys lock capitals on
+        // others. Whichever goes down first, and whichever comes up first.
+        let others = [Key::Control, Key::ControlRight, Key::Alt, Key::AltGr, Key::Meta, Key::MetaRight];
+        let mut pairs = vec![(Key::Shift, Key::ShiftRight)];
+        pairs.extend([Key::Shift, Key::ShiftRight].into_iter().flat_map(|s| others.map(|o| (s, o))));
+        for (one, other) in pairs.into_iter().flat_map(|(a, b)| [(a, b), (b, a)]) {
+            for (first, last) in [(one, other), (other, one)] {
+                let keys = [(one, true), (other, true), (first, false), (last, false)];
+                for kind in [Kind::Rdp, Kind::Vnc] {
+                    let mut t = Typist::new(kind, false);
+                    let arrived = sent(&mut t, &keys.map(|(k, down)| (Pressed::Key(k), down, NONE)));
+                    assert_eq!(arrived, keys.map(|(k, down)| Stroke::Key(k, down)), "{kind:?}");
+                    assert!(!t.holds_any());
+                }
+            }
+        }
+    }
+
+    #[test]
     fn over_rdp_shift_and_altgr_are_both_kept_from_a_character() {
         let mut t = Typist::new(Kind::Rdp, false);
         let all = Mods { shift: true, ..ALT_GR };
@@ -576,6 +601,11 @@ mod tests {
                 Stroke::Key(Key::AltGr, true),
             ]
         );
+        // Shift has typed: it isn't pressed again when AltGr comes up.
+        assert_eq!(t.press(Pressed::Key(Key::Control), false, SHIFT), [Stroke::Key(Key::Control, false)]);
+        assert_eq!(t.press(Pressed::Key(Key::AltGr), false, SHIFT), [Stroke::Key(Key::AltGr, false)]);
+        assert_eq!(t.press(Pressed::Key(Key::ShiftRight), false, NONE), []);
+        assert!(!t.holds_any());
     }
 
     #[test]
