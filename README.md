@@ -117,13 +117,15 @@ The Mac disk images, the Flatpak and the single Windows installer start with 0.4
 | Windows | `Shellglow-<version>-<arch>.msi` | Run it, then choose just you or everyone ([more](docs/install/windows.md)) |
 | Windows, no install | `Shellglow-<version>-windows-<arch>.zip` | Unzip and run `shellglow.exe` |
 | Debian, Ubuntu | `shellglow_<version>-1_<arch>.deb` | `sudo apt install ./<file>` |
-| Fedora, RHEL, openSUSE | `shellglow-<version>-1.<arch>.rpm` | `sudo dnf install ./<file>` (openSUSE: `sudo zypper install ./<file>`) |
+| Fedora, RHEL, openSUSE | `shellglow-<version>-1.<arch>.rpm` | `sudo dnf install ./<file>` (openSUSE: `sudo zypper install --allow-unsigned-rpm ./<file>`, [verify first](#verify-a-download)) |
 | Arch and others | `Shellglow-<version>-<arch>.AppImage` | `chmod +x <file>`, then run it |
 | Any distribution with Flatpak | `Shellglow-<version>-<arch>.flatpak` | `flatpak install --user <file>` |
 | macOS 13 or later, Apple silicon | `Shellglow-<version>-macos-arm64.dmg` | Drag **Shellglow** onto **Applications** |
 | macOS 13 or later, Intel | `Shellglow-<version>-macos-x86_64.dmg` | Drag **Shellglow** onto **Applications** |
 
 The Flatpak's local terminals open your computer's own shell, outside the sandbox. Installing it fetches the Freedesktop runtime from Flathub.
+
+The `.rpm` isn't signed yet: the signed `SHA256SUMS` is what vouches for it, so [verify the download](#verify-a-download) before installing. On openSUSE, `--allow-unsigned-rpm` lets `zypper` install an unsigned file that you name in that command, and changes no setting.
 
 The Windows installer is unsigned, so SmartScreen may warn you. Verify the download before running the installer.
 
