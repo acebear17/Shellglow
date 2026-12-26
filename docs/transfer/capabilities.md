@@ -8,7 +8,7 @@ the value starts as unknown and becomes yes or no once the server has answered. 
 | Capability | This computer | SFTP | FTP / FTPS | S3 | WebDAV | Azure Blob | Google Cloud |
 |---|---|---|---|---|---|---|---|
 | Read, write, make folder, rename, remove | Yes | Yes | Yes | Yes | Yes | Yes [13] | Yes [14] |
-| Rename that never replaces, in one step | Linux and macOS: tried [8]. Windows: no [8] | Unknown [8] | No [8] | No [8] | Yes (`MOVE` with `Overwrite: F`) | No [8] | No [8] |
+| Rename that never replaces, in one step | Linux and macOS: tried [8]. Windows: no [8] | Unknown [8] | No [8] | No [8] | Yes (`MOVE` with `Overwrite: F`), if the server keeps to it [12] | No [8] | No [8] |
 | Resume from an offset | Yes | Yes | Yes (`REST`), except in text mode [9] | No [1] | No [10] | No [1] | No [1] |
 | Random access reads | Yes | Yes | Yes, except in text mode [9] | Yes (ranges) | Yes (ranges) | Yes (ranges) | Yes (ranges) |
 | Atomic replace | Yes | Tried (`posix-rename`) | No [2] | Yes [3] | No [11] | Yes [3] | Yes [3] |
@@ -20,7 +20,7 @@ the value starts as unknown and becomes yes or no once the server has answered. 
 | Symbolic links | Yes | Yes | No | No | No | No | No |
 | Available space | No [6] | Tried (`statvfs`) | No | No | No | No | No |
 | Multipart | No | No | No | Yes | No | Yes (blocks) | Yes |
-| Conditional replace | No | No | No | No [7] | No [12] | No [12] | No [7] |
+| Conditional replace | No | No | No | No [7] | No [12] | No [12] | No [12] |
 
 1. A multipart upload's parts (on Azure, its blocks) are kept only for one connection's life, so resuming after
    a restart is not claimed.
@@ -43,9 +43,7 @@ the value starts as unknown and becomes yes or no once the server has answered. 
     16 MiB it is sent with its size. A larger one is sent in pieces as it is written, which a few servers refuse,
     under a hidden name beside its place, and moved there once whole.
 11. Most servers keep a file out of sight until all of it has arrived, but WebDAV doesn't promise it.
-12. A new file is sent with `If-None-Match: *`, or on WebDAV moved to its place with `Overwrite: F`, so it never
-    replaces one that came meanwhile. On Azure a copy is sent with `If-None-Match: *` too. Saving only over the
-    version that was read (`If-Match`) is not done yet (ADR 0061).
+12. See [When somebody else changes the file meanwhile](#when-somebody-else-changes-the-file-meanwhile).
 13. Containers are the top-level folders. One is removed only once it is empty, because Azure would remove
     everything in it. A folder made here is an empty blob whose name ends in `/`.
 14. Google Cloud Storage is reached through its XML API, which speaks as S3 does (ADR 0061). Buckets are the
@@ -86,3 +84,24 @@ can't tell, so a script can't be granted one folder of an FTP server, only the w
 A save from an editor (`transfer::document`) is refused as a `Conflict` when the version changed. With
 `Limited` detection the editor has to say so. When a save is in place but its version can't be learned, the save is
 told as `SavedUnconfirmed`, and the next one is a conflict until the file is read again.
+
+## When somebody else changes the file meanwhile
+
+On WebDAV, Azure Blob and Google Cloud, version 0.4.0 doesn't ask the server to refuse a save when the file has
+changed. ADR 0061 decides that, and it isn't built yet. Shellglow only looks first, and a change that comes after its
+last look is replaced without a word:
+
+- The editor looks before it sends the file, not after.
+- The transfer list, which also sends what was changed in another program, looks again just before it puts the file in
+  place. That look compares only the size and the date to the second.
+- An AI program that writes over a file doesn't look for a change at all.
+
+| Place | Saving over a file | A new file, from the editor or the transfer list |
+|---|---|---|
+| WebDAV | No `If-Match` is sent. A file somebody else changed meanwhile is replaced. | Sent with `If-None-Match: *`, or above 16 MiB moved to its place with `Overwrite: F`. Whether that protects a file that came there meanwhile is up to the server. |
+| Azure Blob | No `If-Match` is sent. A file somebody else changed meanwhile is replaced. | Sent with `If-None-Match: *`, which asks Azure to refuse when a blob is there. A copy is too. |
+| Google Cloud | No `x-goog-if-generation-match` is sent. A file somebody else changed meanwhile is replaced. | Sent without a condition. An object that came there meanwhile is replaced. |
+
+With two writers at once, Apache 2.4.72 (`mod_dav`) and nginx 1.26.3 both replaced a WebDAV file that came there
+meanwhile. They look before the file takes its place, not in the same step, and nginx ignores `If-None-Match` on a
+`PUT`. The same goes for renaming, though `exclusive-rename` is reported as yes.
