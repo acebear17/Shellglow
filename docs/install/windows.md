@@ -5,6 +5,9 @@ Shellglow for Windows is one installer per kind of processor. It installs either
 the computer, as you choose. A portable zip needs no installing at all. The decisions behind it are in
 [ADR 0034](../adr/0034-branded-windows-installers.md) (amended 2026-12-20).
 
+The single installer and `Shellglow-<version>-SBOM.zip` start with 0.4.0. In 0.3.1, `-<arch>-user.msi` installs for
+you alone, `-<arch>.msi` installs for everyone, and bills of materials are separate files.
+
 | Processor | Installer | Portable |
 |---|---|---|
 | Intel or AMD | `Shellglow-<version>-x64.msi` | `Shellglow-<version>-windows-x64.zip` |

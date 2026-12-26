@@ -5,6 +5,8 @@ Shellglow for macOS is an app in a disk image (`.dmg`). It isn't signed with an 
 notarized by Apple, so the first time you open it, macOS asks you to allow it in System Settings. This page says
 how, and what else is different on a Mac. The decisions behind it are in [ADR 0067](../adr/0067-shellglow-on-macos.md).
 
+The Mac disk images start with 0.4.0; 0.3.1 has no macOS build.
+
 ## What you need
 
 - macOS 13 Ventura or later. Shellglow is built for macOS 13, its tests run on macOS 15 Sequoia, and each

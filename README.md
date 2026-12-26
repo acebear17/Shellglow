@@ -108,14 +108,16 @@ Shellglow runs network operations and file transfers off the UI thread. The [rel
 
 ## Download and installation
 
-Download from the [latest release][releases]. `x64` and `x86_64` are Intel/AMD. `arm64` and `aarch64` are ARM.
+Download from the [latest release][releases]. `x64`, `x86_64` and `amd64` are Intel/AMD. `arm64` and `aarch64` are ARM.
+
+The Mac disk images, the Flatpak and the single Windows installer start with 0.4.0. In 0.3.1, `-<arch>-user.msi` installs for you alone and `-<arch>.msi` installs for everyone.
 
 | System | File | How |
 | --- | --- | --- |
 | Windows | `Shellglow-<version>-<arch>.msi` | Run it, then choose just you or everyone ([more](docs/install/windows.md)) |
 | Windows, no install | `Shellglow-<version>-windows-<arch>.zip` | Unzip and run `shellglow.exe` |
-| Debian, Ubuntu | the `.deb` | `sudo apt install ./<file>.deb` |
-| Fedora, RHEL | the `.rpm` | `sudo dnf install ./<file>.rpm` |
+| Debian, Ubuntu | `shellglow_<version>-1_<arch>.deb` | `sudo apt install ./<file>` |
+| Fedora, RHEL, openSUSE | `shellglow-<version>-1.<arch>.rpm` | `sudo dnf install ./<file>` (openSUSE: `sudo zypper install ./<file>`) |
 | Arch and others | `Shellglow-<version>-<arch>.AppImage` | `chmod +x <file>`, then run it |
 | Any distribution with Flatpak | `Shellglow-<version>-<arch>.flatpak` | `flatpak install --user <file>` |
 | macOS 13 or later, Apple silicon | `Shellglow-<version>-macos-arm64.dmg` | Drag **Shellglow** onto **Applications** |
