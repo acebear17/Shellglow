@@ -20,7 +20,9 @@ It looks by itself because nothing can tell it. `release.yml` publishes with the
 
 **What is never sent:** a draft, a pre-release, a release GitHub doesn't mark immutable, one before 0.4.0, one older than the catalog's newest, or one that is there already. Each has a test in `scripts/release/test_winget.py`.
 
-**Trying again is safe.** Run the failed run again, or start a new one: it stops at what is already there. If winget-pkgs closed the pull request without merging it, the workflow doesn't send it again by itself. Read why, fix it, then run the workflow by hand with `submit` and `again`.
+**Trying again is safe.** Run the failed run again, or start a new one: it stops at what is already there. A failed run that is run again still compares an open pull request with what was checked. If winget-pkgs closed the pull request without merging it, the workflow doesn't send it again by itself. Read why, fix it, then run the workflow by hand with `submit` and `again`.
+
+**One at a time.** A run that waits for approval holds back the next one, a newer release's too, and GitHub keeps only one more waiting: a third cancels the second. So approve or reject the waiting run before you start another with `submit`.
 
 ## Try it without sending
 
@@ -76,6 +78,8 @@ Once, by the maintainer. A release that has the single installer (0.4.0 or later
 9. When it is merged, change what `docs/install/windows.md` says about winget's catalog.
 
 **To stop it,** set `WINGET_SUBMIT` to anything else. **When the token ends,** make a new one and replace the secret. If it leaks, revoke it first, then look at the account's recent activity.
+
+**If wingetcreate says it can't bring the fork up to date,** open the fork on GitHub as that account, choose **Sync fork**, and run the failed job again. A token without the `workflow` scope may not be allowed to do it when winget-pkgs changed its own workflows. We haven't seen this happen. Don't widen the token for it.
 
 GitHub switches a scheduled workflow off after 60 days without activity in a public repository. Actions, **winget**, **Enable workflow** switches it on again.
 

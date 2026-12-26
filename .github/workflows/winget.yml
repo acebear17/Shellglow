@@ -48,9 +48,7 @@ jobs:
           VERSION: ${{ inputs.version }}
           AGAIN: ${{ inputs.again }}
         run: |
-          again=()
-          if [ "$AGAIN" = true ]; then again=(--again); fi
-          python3 scripts/release/winget.py plan --version "$VERSION" "${again[@]}"
+          python3 scripts/release/winget.py plan --version "$VERSION" "--again=$AGAIN"
   # The manifests, made from the published installers and from nothing that was only built.
   manifests:
     needs: plan
@@ -157,8 +155,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           AGAIN: ${{ inputs.again }}
         run: |
-          $again = if ($env:AGAIN -eq 'true') { @('--again') } else { @() }
-          python scripts/release/winget.py plan --version $env:VERSION @again
+          python scripts/release/winget.py plan --version $env:VERSION "--again=$env:AGAIN"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python scripts/release/winget.py verify --version $env:VERSION --manifests manifests
           exit $LASTEXITCODE
@@ -178,8 +175,9 @@ jobs:
           if (-not $env:WINGET_CREATE_GITHUB_TOKEN) { throw 'the winget environment has no WINGET_CREATE_GITHUB_TOKEN: see docs/dev/winget.md' }
           & "$env:RUNNER_TEMP\wingetcreate.exe" submit --no-open --prtitle $env:TITLE manifests
           if ($LASTEXITCODE -ne 0) { throw "wingetcreate ended with $LASTEXITCODE" }
+      # Also when the pull request was there already: a run started again after this step failed must not pass without it.
       - name: It says what was checked
-        if: steps.still.outputs.send == 'true'
+        if: steps.still.outputs.send == 'true' || steps.still.outputs.open == 'true'
         env: { GH_TOKEN: "${{ github.token }}" }
         run: python scripts/release/winget.py confirm --version $env:VERSION --manifests manifests
   # A pull request here has no release to try. The installer's real source, around made-up programs, takes seconds to

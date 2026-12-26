@@ -3,7 +3,7 @@
 """What winget.yml asks before and after it sends a release to winget's catalog, microsoft/winget-pkgs. Only reads:
 wingetcreate is what sends (docs/dev/winget.md).
 
-    python3 scripts/release/winget.py plan [--version 0.4.0] [--again]
+    python3 scripts/release/winget.py plan [--version 0.4.0] [--again=true]
     python3 scripts/release/winget.py verify --version 0.4.0 --manifests winget
     python3 scripts/release/winget.py confirm --version 0.4.0 --manifests winget
 
@@ -65,6 +65,7 @@ class Plan(NamedTuple):
     send: bool
     title: str
     reason: str
+    open: bool = False  # a pull request for this version is there, and open
 
 
 def github(path: str) -> Any:
@@ -118,7 +119,10 @@ def pull_requests(get: Get) -> list[dict]:
     search, so the newest open ones are read as well."""
     asked = quote(f'repo:{CATALOG} is:pr in:title "{IDENTIFIER}"')
     found = {}
-    for pull in (get(f"search/issues?q={asked}&per_page=100") or {}).get("items", []):
+    answer = get(f"search/issues?q={asked}&per_page=100") or {}
+    if answer.get("incomplete_results"):
+        raise Unanswered("the search for pull requests stopped before its end")
+    for pull in answer.get("items", []):
         merged = (pull.get("pull_request") or {}).get("merged_at")
         found[pull["number"]] = {**pull, "merged": bool(merged)}
     for pull in get(f"repos/{CATALOG}/pulls?state=open&sort=created&direction=desc&per_page=100") or []:
@@ -132,26 +136,27 @@ def words(title: str) -> set[str]:
     return {w.strip(".").lower() for w in re.findall(r"[\w.+-]+", title)}
 
 
-def reason_not_to_send(get: Get, version: str, catalog: list[str], again: bool) -> str | None:
+def reason_not_to_send(get: Get, version: str, catalog: list[str], again: bool) -> tuple[str | None, bool]:
+    """Why not, if so, and whether that is an open pull request for this version."""
     if version in catalog:
-        return f"winget's catalog has {version}"
+        return f"winget's catalog has {version}", False
     pulls = pull_requests(get)
     same = [p for p in pulls if version in words(p["title"])]
     for pull in same:
         if pull["state"] == "open":
-            return f"a pull request for {version} is open: {pull['html_url']}"
+            return f"a pull request for {version} is open: {pull['html_url']}", True
         if pull["merged"]:
-            return f"the pull request for {version} was merged: {pull['html_url']}"
+            return f"the pull request for {version} was merged: {pull['html_url']}", False
     if same and not again:
         return (f"the pull request for {version} was closed without merging: {same[-1]['html_url']}. Read why, then "
-                "run winget.yml by hand with `again`")
+                "run winget.yml by hand with `again`"), False
     newer = [v for v in catalog if (number(v) or ()) > (number(version) or ())]
     if newer:
-        return f"winget's catalog has a newer version: {newer[-1]}"
+        return f"winget's catalog has a newer version: {newer[-1]}", False
     others = [p for p in pulls if p["state"] == "open"]
     if not catalog and others:
-        return f"the package's first pull request is still open: {others[0]['html_url']}"
-    return None
+        return f"the package's first pull request is still open: {others[0]['html_url']}", False
+    return None, False
 
 
 def plan(get: Get, repository: str, wanted: str = "", again: bool = False) -> Plan:
@@ -175,10 +180,10 @@ def plan(get: Get, repository: str, wanted: str = "", again: bool = False) -> Pl
     before = max((v for v in releases if v < version), default=None)
     listed = get(f"repos/{CATALOG}/contents/{FOLDER}") or []
     catalog = sorted((e["name"] for e in listed if e["type"] == "dir" and number(e["name"])), key=number)
-    reason = reason_not_to_send(get, name, catalog, again)
+    reason, is_open = reason_not_to_send(get, name, catalog, again)
     kind = "New version" if catalog else "New package"
     return Plan(name, ".".join(map(str, before)) if before else "", architectures, reason is None,
-                f"{kind}: {IDENTIFIER} version {name}", reason or f"winget's catalog doesn't have {name}")
+                f"{kind}: {IDENTIFIER} version {name}", reason or f"winget's catalog doesn't have {name}", is_open)
 
 
 def telling(manifest: str) -> dict[str, list[str]]:
@@ -247,7 +252,9 @@ def main(argv: list[str]) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     one = commands.add_parser("plan", help="which release, and whether to send it")
     one.add_argument("--version", default="", help="this release, not the newest")
-    one.add_argument("--again", action="store_true", help="even after a pull request for it was closed unmerged")
+    # With a value, empty on a schedule, so that no shell has to decide whether to give it.
+    one.add_argument("--again", choices=("true", "false", ""), default="",
+                     help="true: even after a pull request for it was closed unmerged")
     for name, what in (("verify", "the manifests against the release"), ("confirm", "the pull request made of them")):
         other = commands.add_parser(name, help=what)
         other.add_argument("--version", required=True)
@@ -256,10 +263,11 @@ def main(argv: list[str]) -> int:
     repository = os.environ.get("GITHUB_REPOSITORY", "acebear17/Shellglow")
     try:
         if args.command == "plan":
-            answer = plan(github, repository, args.version.strip().removeprefix("v"), args.again)
+            answer = plan(github, repository, args.version.strip().removeprefix("v"), args.again == "true")
             machines = [{"arch": a, "runner": RUNNERS[a]} for a in answer.architectures]
             for line in (f"version={answer.version}", f"previous={answer.previous}", f"title={answer.title}",
-                         f"send={str(answer.send).lower()}", f"machines={json.dumps(machines)}"):
+                         f"send={str(answer.send).lower()}", f"open={str(answer.open).lower()}",
+                         f"machines={json.dumps(machines)}"):
                 tell("GITHUB_OUTPUT", line)
                 print(line)
             said = f"{'To send' if answer.send else 'Nothing to send'}: {answer.reason}"

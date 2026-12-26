@@ -1,11 +1,15 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """What winget.py answers for made-up releases and pull requests, and how winget.yml guards the token."""
 import copy
+import io
+import os
 import re
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import winget  # noqa: E402
@@ -49,7 +53,7 @@ class Case(unittest.TestCase):
     def setUp(self):
         self.releases = [release("0.3.1"), release("0.4.0"), release("0.5.0")]
         self.catalog = ["0.4.0"]
-        self.searched, self.newest = [], []
+        self.searched, self.newest, self.incomplete = [], [], False
         self.answers = {}
 
     def get(self, path):
@@ -62,7 +66,7 @@ class Case(unittest.TestCase):
         if path == f"repos/{winget.CATALOG}/contents/{winget.FOLDER}":
             return [{"name": v, "type": "dir"} for v in self.catalog] or None
         if path.startswith("search/issues?q="):
-            return {"items": self.searched}
+            return {"items": self.searched, "incomplete_results": self.incomplete}
         if path == OPEN:
             return self.newest
         raise AssertionError(f"asked for {path}")
@@ -131,6 +135,33 @@ class Plan(Case):
                 p = self.plan(again=again)
                 self.assertFalse(p.send)
                 self.assertIn("https://example.com/7", p.reason)
+
+    def test_only_an_open_one_for_this_version_is_there_to_be_compared(self):
+        title = "New version: Shellglow.Shellglow version 0.5.0"
+        self.assertFalse(self.plan().open)
+        self.searched = [pull(7, title, "closed", "2027-01-01T00:00:00Z")]
+        self.assertFalse(self.plan().open)
+        self.searched = [pull(7, title)]
+        self.assertTrue(self.plan().open)
+
+    def test_half_a_search_is_no_answer(self):
+        self.incomplete = True
+        with self.assertRaises(winget.Unanswered):
+            self.plan()
+
+    def test_again_is_what_the_workflow_was_given(self):
+        given = []
+
+        def plan(get, repository, version, again):
+            given.append(again)
+            return winget.Plan("", "", (), False, "", "")
+
+        with mock.patch.object(winget, "plan", plan), mock.patch.dict(os.environ), redirect_stdout(io.StringIO()):
+            for name in ("GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY"):
+                os.environ.pop(name, None)
+            for value in ("true", "false", ""):
+                self.assertEqual(winget.main(["plan", "--version", "0.5.0", f"--again={value}"]), 0)
+        self.assertEqual(given, [True, False, False])
 
     def test_one_the_search_does_not_know_yet_counts(self):
         self.newest = [pull(8, "Update: shellglow.shellglow to 0.5.0")]
@@ -295,6 +326,12 @@ class Workflow(unittest.TestCase):
                      "vars.WINGET_SUBMIT == 'true'", "github.event_name == 'schedule' || inputs.submit"):
             self.assertIn(part, condition)
         self.assertNotRegex(condition, r"always\(|failure\(|cancelled\(")
+
+    def test_both_looks_are_given_again_and_a_second_try_is_compared_too(self):
+        self.assertIn('"--again=$AGAIN"', "\n".join(self.jobs["plan"]))
+        submit = "\n".join(self.jobs["submit"])
+        self.assertIn('"--again=$env:AGAIN"', submit)
+        self.assertRegex(submit, r"if: steps\.still\.outputs\.send == 'true' \|\| steps\.still\.outputs\.open == 'true'\n.*\n.*winget\.py confirm")
 
     def test_nothing_can_write_to_this_repository(self):
         self.assertNotRegex(self.text, r":\s*write\b")

@@ -76,7 +76,8 @@ Add `/l*v install.log` to keep a log, or use `/passive` instead of `/qn` to show
 - **Group Policy software installation** takes no command line. Give it a transform (`.mst`) that sets `ALLUSERS` to
   `1`, made with any MSI table editor (Orca, for example).
 - **winget:** Shellglow isn't in winget's own catalog yet. The manifests come with each release
-  (`winget-manifests.zip`), to use with `winget install --manifest <folder>` or in a catalog of your own. Add `--scope
+  (`winget-manifests.zip`), to use with `winget install --manifest <folder>` or in a catalog of your own. An
+  administrator allows manifests from a folder once, with `winget settings --enable LocalManifestFiles`. Add `--scope
   machine` to install for everyone, and again to update such a copy: without it winget tries to install for one person,
   and the installer refuses.
 
