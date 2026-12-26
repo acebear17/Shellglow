@@ -3,6 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-05
 - **Amended:** 2026-12-20 — a Flatpak in each release, whose local terminals open the computer's own shell (items 6 to 13).
+- **Amended:** 2026-12-26 — two packages in the Arch User Repository (items 14 to 16).
 
 ## Decision
 1. **X11 first where both are offered.** On a Linux desktop that offers Wayland and X11 (XWayland), Shellglow opens its windows through X11. The windowing library under Slint (winit 0.30) can't, on Wayland, tell a window where it is, bring a window to the front, or receive dropped files, so a tab couldn't be torn off and put back, a notice couldn't bring Shellglow forward, and files couldn't be dropped onto a folder. Setting `SHELLGLOW_WAYLAND=1` keeps Wayland. On a desktop with Wayland only, Wayland is used and those three are missing; when Shellglow can't take the front it asks the desktop to point at it. This is reviewed when winit 0.31 reaches Slint.
@@ -22,10 +23,18 @@
 12. **The desktop** knows it by its app id: the window, notices, the launcher and the AppStream file carry `io.github.acebear17.Shellglow` in the Flatpak, `shellglow` elsewhere (item 2). The tray and notices use their D-Bus names (`org.kde.StatusNotifierWatcher`, `org.freedesktop.Notifications`).
 13. **Checks.** `packages.yml` builds each bundle on its own kind of machine, installs it, starts it, takes its picture, and runs a program outside the sandbox from inside it. The parts that change what is started or read are unit tested on every system.
 
+### Amended 2026-12-26 — the Arch User Repository
+
+14. **Two packages in the AUR**, brought to each stable release by a workflow of their own: `shellglow` compiles the release's source with the recipe of its tag, `shellglow-bin` holds the programs of its `.rpm`, unchanged. They carry the SHA-256 of what they download, taken from the signed `SHA256SUMS` (ADR 0019) and from the archive of the tag's commit. No draft, no pre-release, and never an older version than the AUR has.
+15. **It stands apart from the release.** The workflow reads what is published and can't hold a release up. The AUR's key is only in the environment `aur`, in a job that runs nothing of what was built, and the server has to prove itself with the key Arch announced.
+16. **They are updated as any AUR package**, with the person's AUR tool or `makepkg`. Shellglow doesn't replace itself there: on Arch it only says that there is a newer version.
+
 ## Why
 The Linux review found Shellglow would build but behave worse than on Windows in the default sessions of GNOME and KDE, and wouldn't start on systems older than the build machine. Each part keeps the features that were asked for working on every target distribution.
 
 **Amended 2026-12-20.** A Flatpak runs on every distribution, immutable ones (Fedora Atomic, SteamOS) included, where a `.deb` or `.rpm` can't be installed, and it is the format many desktops' software centres prefer. A terminal that opened the runtime's shell would show programs the person doesn't have and hide the ones they do, so it opens theirs, as other terminals on Flathub do.
+
+**Amended 2026-12-26.** On Arch there was only the recipe in a release, the AppImage and the Flatpak. In the AUR, the tools people use there find Shellglow and its updates. Compiling it takes long, so the programs of the release are offered beside the source.
 
 ## Other option
 Stay on Wayland and drop tear-off, drop and bring-forward there until winit 0.31; build packages on the newest Ubuntu. Both leave features or distributions behind.
