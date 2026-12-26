@@ -71,18 +71,20 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.select.outputs.tag }}
+          PACKAGES: ${{ steps.select.outputs.packages }}
           VERSION: ${{ steps.select.outputs.version }}
           PKGREL: ${{ steps.mode.outputs.pkgrel }}
           SHELLGLOW_RELEASE_KEY: ${{ vars.SHELLGLOW_RELEASE_KEY }}
           # A pull request from a fork isn't given the key.
           TRIAL: ${{ github.event_name == 'pull_request' && '--trial' || '' }}
         run: |
+          mapfile -t packages < <(jq -r '.[]' <<< "$PACKAGES")
           mkdir files
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir files --pattern SHA256SUMS --pattern SHA256SUMS.sig
           curl -fsSL --retry 3 -o files/source.tar.gz "https://github.com/$GITHUB_REPOSITORY/archive/$TAG.tar.gz"
-          python3 scripts/release/aur.py render --release release.json --files files --out recipes --tree tree --pkgrel "$PKGREL" ${TRIAL:+"$TRIAL"}
-          bash packaging/aur/srcinfo.sh recipes/shellglow recipes/shellglow-bin
-          python3 scripts/release/aur.py check --version "$VERSION" --pkgrel "$PKGREL" recipes/shellglow recipes/shellglow-bin
+          python3 scripts/release/aur.py render --release release.json --files files --out recipes --tree tree --pkgrel "$PKGREL" --package "${packages[@]}" ${TRIAL:+"$TRIAL"}
+          bash packaging/aur/srcinfo.sh recipes/*
+          python3 scripts/release/aur.py check --version "$VERSION" --pkgrel "$PKGREL" recipes/*
           for recipe in recipes/*; do echo "::group::$recipe"; cat "$recipe/PKGBUILD" "$recipe/.SRCINFO"; echo "::endgroup::"; done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: steps.select.outputs.packages != '[]'

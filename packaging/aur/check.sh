@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-only
 # Builds one AUR recipe in a clean chroot, as Arch builds its own packages, and checks what comes out. Publishes
-# nothing and needs no account. Run as root on Arch Linux, or through run.sh, which starts it in a container.
+# nothing and needs no account. Only for the throwaway container run.sh starts: it changes the system it runs on,
+# and lets the account that builds become root.
 #
 #   packaging/aur/check.sh <recipe folder> <the release's source tree>
 #
@@ -18,6 +19,9 @@ fail() { echo "::error::$*"; exit 1; }
 step() { printf '\n== %s\n' "$*"; }
 field() { sed -n "s/^\t*$1 = //p" "$recipe/.SRCINFO" | head -n1; }
 
+# Before anything is changed: never on somebody's own computer. Docker makes this file; `systemd-detect-virt` would
+# take Arch Linux in WSL for a container.
+[ -e /.dockerenv ] || fail "this is only for a throwaway container: use packaging/aur/run.sh"
 [ "$(id -u)" = 0 ] || fail "run this as root: it makes a chroot"
 package=$(field pkgbase)
 version=$(field pkgver)
@@ -28,7 +32,7 @@ pacman -Syu --noconfirm --needed devtools namcap > "/tmp/pacman.log" 2>&1 || { t
 pacman -Q devtools namcap pacman
 # systemd-nspawn has systemd run what it starts.
 [ -d /run/systemd/system ] || fail "systemd isn't running here: use packaging/aur/run.sh"
-id aurbuild > /dev/null 2>&1 || useradd --create-home aurbuild
+useradd --create-home aurbuild
 # makechrootpkg runs as an ordinary user and asks for root by itself.
 echo 'aurbuild ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/aurbuild
 mkdir -p "$work"

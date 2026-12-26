@@ -11,6 +11,7 @@ import subprocess
 import tarfile
 import tempfile
 import unittest
+import unittest.mock
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
@@ -119,8 +120,9 @@ class Render(Folder):
         recipe = aur.source_recipe(RECIPE, VERSION, 1, A)
         self.assertTrue(recipe.startswith("# Maintainer: "))
         self.assertIn(f"\nsha256sums=('{A}')\n", recipe)
-        kept = [line for line in RECIPE.splitlines() if not re.search("SKIP|Filled in|^options=", line)]
+        kept = [line for line in RECIPE.splitlines() if not re.search("SKIP|Filled in|^options=|^depends=", line)]
         self.assertEqual([line for line in kept if line not in recipe.splitlines()], [])
+        self.assertLessEqual(set(array(RECIPE, "depends")), set(array(recipe, "depends")))
         self.assertIn("\npkgrel=3\n", aur.source_recipe(RECIPE, VERSION, 3, A))
 
     def test_no_debug_package_is_made(self):
@@ -128,6 +130,11 @@ class Render(Folder):
             recipe = aur.source_recipe(re.sub(r"(?m)^options=.*$", f"options={options}", RECIPE), VERSION, 1, A)
             self.assertIn("\noptions=('!lto' '!debug')\n", recipe)
         self.assertIn("'!debug'", TEMPLATE)
+
+    def test_the_icon_s_folder_belongs_to_a_package_it_depends_on(self):
+        for depends in ("('fontconfig')", "('fontconfig'\n         'hicolor-icon-theme')"):
+            recipe = aur.source_recipe(re.sub(r"(?m)^depends=.*$", f"depends={depends}", RECIPE), VERSION, 1, A)
+            self.assertEqual(array(recipe, "depends"), [("fontconfig", ""), ("hicolor-icon-theme", "")])
 
     def test_a_recipe_that_changed_its_shape_is_refused(self):
         self.refused("not of 99.0.0", aur.source_recipe, RECIPE, "99.0.0", 1, A)
@@ -183,11 +190,11 @@ class Render(Folder):
         self.refused("doesn't list", aur.listed, lines, assets, "0.10.1")
         self.refused("isn't one file's", aur.listed, lines + b"x\n", assets, "0.10.0")
 
-    def archive(self, commit, files):
+    def archive(self, commit, files, version=VERSION):
         path = self.folder / "source.tar.gz"
         with tarfile.open(path, "w:gz", format=tarfile.PAX_FORMAT, pax_headers={"comment": commit}) as tar:
             for name, data in files.items():
-                member = tarfile.TarInfo(f"Shellglow-{VERSION}/{name}")
+                member = tarfile.TarInfo(f"Shellglow-{version}/{name}")
                 member.size = len(data)
                 tar.addfile(member, io.BytesIO(data))
         return path
@@ -224,6 +231,26 @@ class Render(Folder):
                       (out / "shellglow" / "PKGBUILD").read_text(encoding="utf-8"))
         self.assertEqual((out / "shellglow-bin" / "LICENSE").read_bytes(), b"l")
         self.assertEqual((tree / "THIRD-PARTY-NOTICES.txt").read_bytes(), b"n")
+
+    def test_a_fix_of_the_programs_package_needs_no_recipe_of_the_source(self):
+        # The version is out, and main's recipe is of the next one already: only the source package has to wait.
+        old = "0.0.1"
+        files = {aur.RECIPE: b"pkgver=0.0.1", "LICENSE": b"l", "crates/shellglow-ui/Cargo.toml": b"c"}
+        self.archive("1" * 40, files, old)
+        x86_64, aarch64 = aur.names(old).values()
+        (self.folder / "SHA256SUMS").write_text(f"{A}  {x86_64}\n{B}  {aarch64}\n", encoding="utf-8")
+        known = self.folder / "release.json"
+        known.write_text(aur.json.dumps({"tag": f"v{old}", "commit": "1" * 40,
+                                         "assets": {x86_64: f"sha256:{A}", aarch64: f"sha256:{B}"}}), encoding="utf-8")
+        out = self.folder / "recipes"
+        args = ["render", "--release", str(known), "--files", str(self.folder), "--out", str(out), "--trial",
+                "--tree", str(self.folder / "tree"), "--pkgrel", "2"]
+        with unittest.mock.patch.dict(os.environ, {"SHELLGLOW_RELEASE_KEY": ""}), \
+                redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as said:
+            self.assertEqual(aur.main([*args, "--package", "shellglow-bin"]), 0, said.getvalue())
+            self.assertEqual([p.name for p in out.iterdir()], ["shellglow-bin"])
+            self.assertEqual(aur.main([*args, "--package", "shellglow"]), 1)
+            self.assertIn(f"is the recipe of {VERSION}, not of {old}", said.getvalue())
 
 
 class Check(Folder):
@@ -330,6 +357,15 @@ class Publish(Folder):
             code, said = self.publish("--first", key=key)
             self.assertEqual((code, self.commits()), (1, 0), said)
             self.assertIn(words, said)
+
+
+@unittest.skipIf(Path("/.dockerenv").exists(), "this is a container")
+class Host(Folder):
+    def test_check_sh_changes_nobody_s_own_computer(self):
+        done = subprocess.run(["bash", ROOT / "packaging/aur/check.sh", write(self.folder, "shellglow"), self.folder],
+                              capture_output=True, text=True)
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual(done.stdout, "::error::this is only for a throwaway container: use packaging/aur/run.sh\n")
 
 
 class HostKey(unittest.TestCase):

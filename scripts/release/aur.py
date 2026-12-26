@@ -179,9 +179,19 @@ def settled(recipe: str) -> str:
     return recipe
 
 
+def listing(text: str, name: str, word: str) -> str:
+    """The recipe with this word in one of its lists: added at the end, unless it is there."""
+    found = re.findall(rf"^{name}=\(([^()]*)\)$", text, re.MULTILINE)
+    if len(found) != 1:
+        raise Refused(f"{name}: expected once in the recipe, found {len(found)} times")
+    if f"'{word}'" in found[0]:
+        return text
+    return text.replace(f"\n{name}=({found[0]})\n", f"\n{name}=({found[0]} '{word}')\n")
+
+
 def source_recipe(text: str, version: str, pkgrel: int, sha256: str) -> str:
-    """The release's own Arch recipe, with the sum of its archive, and without a debug package. Its
-    dependencies and steps stay as they are."""
+    """The release's own Arch recipe, with the sum of its archive, without a debug package, and with
+    the dependency `namcap` finds missing. Everything else stays as it is."""
     found = re.findall(r"^pkgver=(.*)$", text, re.MULTILINE)
     if found != [version]:
         raise Refused(f"{RECIPE} is the recipe of {', '.join(found) or 'no version'}, not of {version}")
@@ -192,11 +202,9 @@ def source_recipe(text: str, version: str, pkgrel: int, sha256: str) -> str:
                 "sha256sums=('SKIP')")
     # makepkg makes a debug package unless told not to, and the compiler then needs more than 16 GB of memory for
     # the window's crate: it was killed on GitHub's machines.
-    options = re.findall(r"^options=\((.*)\)$", text, re.MULTILINE)
-    if len(options) != 1:
-        raise Refused(f"options: expected once in the recipe, found {len(options)} times")
-    if "'!debug'" not in options[0]:
-        text = text.replace(f"\noptions=({options[0]})\n", f"\noptions=({options[0]} '!debug')\n")
+    text = listing(text, "options", "!debug")
+    # The icon goes into that package's folders.
+    text = listing(text, "depends", "hicolor-icon-theme")
     return settled(MAINTAINER + text)
 
 
@@ -279,14 +287,17 @@ def render(args: argparse.Namespace) -> None:
     archive = args.files / "source.tar.gz"
     files = unpack(archive, version, release["commit"])
     recipe = files.pop(RECIPE).decode("utf-8")
-    if args.pkgrel > 1:
-        # A packaging fix of a version that is out. The recipe in the tag can't change, so it is the one here.
-        recipe = (ROOT / RECIPE).read_text(encoding="utf-8")
-    recipes = {
-        "shellglow": source_recipe(recipe, version, args.pkgrel, hashlib.sha256(archive.read_bytes()).hexdigest()),
-        "shellglow-bin": bin_recipe(TEMPLATE.read_text(encoding="utf-8"), version, args.pkgrel,
-                                    listed(sums, release["assets"], version)),
-    }
+    recipes = {}
+    if "shellglow" in args.package:
+        if args.pkgrel > 1:
+            # A packaging fix of a version that is out. The recipe in the tag can't change, so it is the one here,
+            # which has to be of that version still.
+            recipe = (ROOT / RECIPE).read_text(encoding="utf-8")
+        recipes["shellglow"] = source_recipe(recipe, version, args.pkgrel,
+                                             hashlib.sha256(archive.read_bytes()).hexdigest())
+    if "shellglow-bin" in args.package:
+        recipes["shellglow-bin"] = bin_recipe(TEMPLATE.read_text(encoding="utf-8"), version, args.pkgrel,
+                                              listed(sums, release["assets"], version))
     for package, text in recipes.items():
         folder = args.out / package
         folder.mkdir(parents=True, exist_ok=True)
@@ -396,6 +407,7 @@ def main(argv: list[str]) -> int:
     two = commands.add_parser("render", help="write the recipes")
     two.add_argument("--release", required=True, type=Path, help="what `select --save` wrote")
     two.add_argument("--files", required=True, type=Path, help="holds SHA256SUMS, SHA256SUMS.sig and source.tar.gz")
+    two.add_argument("--package", nargs="+", choices=PACKAGES, default=PACKAGES, help="only these")
     two.add_argument("--out", required=True, type=Path)
     two.add_argument("--tree", required=True, type=Path, help="where to put the release's files check.sh reads")
     two.add_argument("--trial", action="store_true", help="go on without the release key, where nothing is published")
