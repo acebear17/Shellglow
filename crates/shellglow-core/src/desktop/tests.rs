@@ -156,16 +156,30 @@ struct Noted {
     view_only: Mutex<Vec<bool>>,
     clipboard: Mutex<Vec<Clipboard>>,
     closed: Mutex<u32>,
+    /// How many of the next inputs it refuses, as one that is far behind does.
+    refuses: Mutex<usize>,
 }
 
 impl Noted {
     fn inputs(&self) -> Vec<Input> {
         std::mem::take(&mut *self.inputs.lock().unwrap())
     }
+    /// Do something of which the first inputs are refused, this many at most.
+    fn refusing<T>(&self, inputs: usize, act: impl FnOnce() -> T) -> T {
+        *self.refuses.lock().unwrap() = inputs;
+        let done = act();
+        *self.refuses.lock().unwrap() = 0;
+        done
+    }
 }
 
 impl Remote for Noted {
     fn send(&self, input: Input) -> crate::Result<()> {
+        let mut refuses = self.refuses.lock().unwrap();
+        if *refuses > 0 {
+            *refuses -= 1;
+            return Err(crate::Error::Connect("far behind".into()));
+        }
         self.inputs.lock().unwrap().push(input);
         Ok(())
     }
@@ -287,16 +301,21 @@ fn over_rdp_a_character_is_sent_without_shift_after_every_reconnect_too() {
     let shift = Mods { shift: true, ..NONE };
     let plus = || Input::Strokes(vec![Stroke::Text('+')]);
     let goes = |down| Input::Strokes(vec![Stroke::Key(Key::Shift, down)]);
+    let at = |buttons| Input::Pointer { x: 3, y: 3, buttons };
     // VNC sends a character with Shift held, as every viewer does.
-    let vnc = vec![goes(true), plus(), goes(false)];
-    for (kind, expected) in [(Kind::Rdp, vec![plus()]), (Kind::Vnc, vnc)] {
+    let vnc = vec![goes(true), plus(), at(0), goes(false)];
+    for (kind, expected) in [(Kind::Rdp, vec![plus(), at(0)]), (Kind::Vnc, vnc)] {
         let (d, mut remote, _) = desktop(Plan::new(kind));
         for connection in 1..=3 {
             d.key(Pressed::Key(Key::Shift), true, shift);
             d.key(Pressed::Char('+'), true, shift);
+            // A mere move: no button is down, whatever was when the connection before ended.
+            d.pointer(3, 3, 0);
             d.key(Pressed::Key(Key::Shift), false, NONE);
             assert_eq!(remote.inputs(), expected, "{kind:?}, connection {connection}");
-            // What a reconnect does: the session is gone, the host is read again, the next session runs.
+            // What a reconnect does: the session is gone, in the middle of a drag here, the host is read again, the
+            // next session runs.
+            d.pointer(3, 3, 1);
             d.detach();
             d.apply_plan(Plan::new(kind));
             remote = Arc::new(Noted::default());
@@ -363,6 +382,36 @@ fn over_rdp_shift_that_types_comes_back_for_a_click_or_the_wheel_only() {
     assert_eq!(remote.inputs(), [let_go('E'), at(0)]);
 }
 
+/// A session that is far behind refuses what is done, and that is lost. What it would have said of Shift isn't.
+#[test]
+fn over_rdp_what_was_refused_of_shift_is_said_before_the_next_thing() {
+    let shift = Mods { shift: true, ..NONE };
+    let goes = |down| Input::Strokes(vec![Stroke::Key(Key::Shift, down)]);
+    let at = |buttons| Input::Pointer { x: 3, y: 3, buttons };
+    let (d, remote, _) = desktop(Plan::new(Kind::Rdp));
+    d.key(Pressed::Key(Key::Shift), true, shift);
+    d.key(Pressed::Char('A'), true, shift);
+    assert_eq!(remote.inputs(), [Input::Strokes(vec![Stroke::Text('A')])]);
+
+    // A click with a Shift that has typed is lost. The next one still finds it pressed, once.
+    remote.refusing(usize::MAX, || [1, 0].into_iter().for_each(|buttons| d.pointer(3, 3, buttons)));
+    [1, 0].into_iter().for_each(|buttons| d.pointer(3, 3, buttons));
+    assert_eq!(remote.inputs(), [goes(true), at(1), at(0)]);
+    // Only Shift is refused: a click without it would be something else than what was done.
+    d.key(Pressed::Char('B'), true, shift);
+    remote.inputs();
+    remote.refusing(1, || d.pointer(3, 3, 1));
+    assert!(remote.inputs().is_empty());
+    d.pointer(3, 3, 0);
+    assert_eq!(remote.inputs(), [goes(true), at(0)]);
+
+    // A character is lost, and with it that Shift comes up for it. It doesn't stay down there.
+    remote.refusing(usize::MAX, || d.key(Pressed::Char('C'), true, shift));
+    d.key(Pressed::Key(Key::Shift), false, NONE);
+    d.key(Pressed::Char('d'), true, NONE);
+    assert_eq!(remote.inputs(), [goes(false), Input::Strokes(vec![Stroke::Text('d')])]);
+}
+
 /// One thing a person does at a desktop. A key or the button goes down, or comes up when it is down.
 #[derive(Clone, Copy, Debug)]
 enum Does {
@@ -379,6 +428,8 @@ enum Does {
 #[derive(Default)]
 struct Held {
     done: Vec<Does>,
+    /// How many inputs of each were refused, in the walk where that happens.
+    refused: Vec<usize>,
     here: Vec<Key>,
     there: Vec<Key>,
     /// The Shift keys that have typed, and that the remote computer doesn't know of since.
@@ -386,19 +437,19 @@ struct Held {
     button: u8,
 }
 
+fn is_shift(k: &Key) -> bool {
+    matches!(k, Key::Shift | Key::ShiftRight)
+}
+
 impl Held {
-    /// Do one thing, and compare what arrives with what is held here.
-    fn after(&mut self, does: Does, d: &Desktop, remote: &Noted) {
-        let is_shift = |k: &Key| matches!(k, Key::Shift | Key::ShiftRight);
+    /// Do one thing. Says whether a key went down by it, and whether it finds Shift pressed there even when that
+    /// has typed.
+    fn act(&mut self, does: Does, d: &Desktop) -> (bool, bool) {
         self.done.push(does);
-        let done = &self.done;
-        let (mut down, mut silent) = (false, false);
+        let mut down = false;
         if let Does::Key(k) = does {
             down = !self.here.contains(&k);
-            // Nothing is sent when Shift goes down, nor when one that has typed comes up.
-            silent = is_shift(&k) && (down || self.typed.contains(&k));
             self.here.retain(|h| *h != k);
-            self.typed.retain(|t| *t != k);
             self.here.extend(down.then_some(k));
         }
         let mods = Mods {
@@ -407,7 +458,6 @@ impl Held {
             shift: self.here.iter().any(is_shift),
             meta: false,
         };
-        // What finds Shift pressed there even when it has typed.
         let needs_shift = match does {
             Does::Key(_) => down,
             Does::Repeats => self.here.iter().any(|k| !k.is_modifier()),
@@ -417,10 +467,7 @@ impl Held {
         };
         match does {
             Does::Key(k) => d.key(Pressed::Key(k), down, mods),
-            Does::Repeats => {
-                silent = !needs_shift;
-                self.here.iter().for_each(|k| d.key(Pressed::Key(*k), true, mods));
-            }
+            Does::Repeats => self.here.iter().for_each(|k| d.key(Pressed::Key(*k), true, mods)),
             Does::Types => [true, false].into_iter().for_each(|down| d.key(Pressed::Char('x'), down, mods)),
             Does::Button => {
                 self.button ^= 1;
@@ -428,6 +475,23 @@ impl Held {
             }
             Does::Moves => d.pointer(3, 3, self.button),
             Does::Turns => d.wheel(3, 3, 1, 0),
+        }
+        (down, needs_shift)
+    }
+
+    /// Do one thing, and compare what arrives with what is held here.
+    fn after(&mut self, does: Does, d: &Desktop, remote: &Noted) {
+        let has_typed = matches!(does, Does::Key(k) if self.typed.contains(&k));
+        let (down, needs_shift) = self.act(does, d);
+        let done = &self.done;
+        let silent = match does {
+            // Nothing is sent when Shift goes down, nor when one that has typed comes up.
+            Does::Key(k) => is_shift(&k) && (down || has_typed),
+            Does::Repeats => !needs_shift,
+            _ => false,
+        };
+        if let Does::Key(k) = does {
+            self.typed.retain(|t| *t != k);
         }
         let arrived = remote.inputs();
         assert_eq!(arrived.is_empty(), silent, "{done:?}: {arrived:?}");
@@ -466,14 +530,56 @@ impl Held {
         assert!(self.here.iter().all(|k| known(&self.there, k)), "{done:?}: only {:?}", self.there);
         assert!(self.there.iter().all(|k| self.here.contains(k)), "{done:?}: still {:?}", self.there);
     }
+
+    /// Do one thing of which the first inputs are refused, this many at most, and compare Shift there with Shift
+    /// here. Only Shift is told again.
+    fn after_refusing(&mut self, refused: usize, does: Does, d: &Desktop, remote: &Noted) {
+        self.refused.push(refused);
+        let (_, needs_shift) = remote.refusing(refused, || self.act(does, d));
+        let done = (&self.done, &self.refused);
+        let shifts = |keys: &[Key]| [Key::Shift, Key::ShiftRight].map(|k| keys.contains(&k));
+        for input in remote.inputs() {
+            let Input::Strokes(strokes) = input else {
+                assert!(
+                    !needs_shift || shifts(&self.there) == shifts(&self.here),
+                    "{done:?}: {:?}",
+                    self.there
+                );
+                continue;
+            };
+            for stroke in strokes {
+                match stroke {
+                    Stroke::Key(k, down) if is_shift(&k) => {
+                        self.there.retain(|t| *t != k);
+                        self.there.extend(down.then_some(k));
+                    }
+                    Stroke::Text(_) => {
+                        assert!(self.there.is_empty(), "{done:?}: typed with {:?}", self.there)
+                    }
+                    Stroke::Key(Key::Left, true) | Stroke::Place(_, true) => {
+                        assert_eq!(shifts(&self.there), shifts(&self.here), "{done:?}");
+                    }
+                    _ => {}
+                }
+            }
+        }
+        // With nothing held that could repeat, nothing was done.
+        let nothing = matches!(does, Does::Repeats) && self.here.is_empty();
+        let stays = self.there.iter().any(|k| !self.here.contains(k));
+        assert!(refused > 0 || nothing || !stays, "{done:?}: {:?} stays down", self.there);
+    }
+}
+
+/// All a person does in the walks below: these keys, and what isn't a key.
+fn things() -> Vec<Does> {
+    let keys = [Key::Shift, Key::ShiftRight, Key::Control, Key::AltGr, Key::Left].map(Does::Key);
+    [&keys[..], &[Does::Repeats, Does::Types, Does::Button, Does::Moves, Does::Turns]].concat()
 }
 
 #[test]
 fn over_rdp_only_text_arrives_without_shift_in_whatever_order_things_are_done() {
     const STEPS: u32 = 5;
-    let things = [Key::Shift, Key::ShiftRight, Key::Control, Key::AltGr, Key::Left].map(Does::Key);
-    let others = [Does::Repeats, Does::Types, Does::Button, Does::Moves, Does::Turns];
-    let things = [&things[..], &others].concat();
+    let things = things();
     let (d, remote, _) = desktop(Plan::new(Kind::Rdp));
     for order in 0..things.len().pow(STEPS) {
         let mut held = Held::default();
@@ -488,6 +594,39 @@ fn over_rdp_only_text_arrives_without_shift_in_whatever_order_things_are_done() 
             held.after(Does::Button, &d, &remote);
         }
         assert!(held.there.is_empty() && !d.holds_keys(), "{:?}: {:?} is left", held.done, held.there);
+    }
+}
+
+#[test]
+fn over_rdp_shift_is_right_again_whatever_was_refused() {
+    const STEPS: u32 = 4;
+    // More inputs than any one thing sends.
+    const ALL: usize = 9;
+    // Each is taken, refused, or, where the pointer needs Shift first, refused in part.
+    let ways: Vec<(usize, Does)> = things()
+        .into_iter()
+        .flat_map(|does| {
+            let in_part = matches!(does, Does::Button | Does::Moves | Does::Turns).then_some(1);
+            [0, ALL].into_iter().chain(in_part).map(move |refused| (refused, does))
+        })
+        .collect();
+    let (d, remote, _) = desktop(Plan::new(Kind::Rdp));
+    for order in 0..ways.len().pow(STEPS) {
+        let mut held = Held::default();
+        for step in 0..STEPS {
+            let (refused, does) = ways[order / ways.len().pow(step) % ways.len()];
+            held.after_refusing(refused, does, &d, &remote);
+        }
+        while let Some(k) = held.here.first().copied() {
+            held.after_refusing(0, Does::Key(k), &d, &remote);
+        }
+        if held.button != 0 {
+            held.after_refusing(0, Does::Button, &d, &remote);
+        }
+        // The least there is after it, should the last thing done have been refused.
+        held.after_refusing(0, Does::Moves, &d, &remote);
+        let done = (&held.done, &held.refused);
+        assert!(held.there.is_empty() && !d.holds_keys(), "{done:?}: {:?} is left", held.there);
     }
 }
 

@@ -121,6 +121,10 @@ pub struct Typist {
     text_without_shift: bool,
     /// The Shift keys held here that the remote computer wasn't told of, and whether each has typed something.
     kept: Vec<(Key, bool)>,
+    /// The mouse buttons that were down when the pointer last did something.
+    buttons: u8,
+    /// What the remote computer still has to hear of Shift, because it refused it.
+    owed: Vec<Stroke>,
 }
 
 /// The rows of a US keyboard as scancodes (set 1), each key with its plain and shifted character.
@@ -321,6 +325,13 @@ impl Typist {
         self.modifier(k, false)
     }
 
+    /// What to send before the pointer does something with these buttons down. A Shift that has typed isn't meant for
+    /// a mere move of it, which may only be knocked. It is for a button that goes down, is down or comes up.
+    pub fn pointer(&mut self, buttons: u8) -> Vec<Stroke> {
+        let before = std::mem::replace(&mut self.buttons, buttons);
+        self.pass_shift_on(before != 0 || buttons != 0)
+    }
+
     /// Press the Shift keys kept back: all of them, or only those that haven't typed anything.
     pub fn pass_shift_on(&mut self, typed_too: bool) -> Vec<Stroke> {
         let mut out = Vec::new();
@@ -402,6 +413,33 @@ impl Typist {
         out.push(Stroke::Text(c));
         out.extend(lifted.iter().map(|k| Stroke::Key(*k, true)));
         out
+    }
+
+    /// Sends strokes through `take`, which says whether they were taken. A session that is far behind refuses them,
+    /// and what was done is lost. Where Shift is kept back, what they say of Shift isn't: that is said only when
+    /// something needs it, so nothing would put it right later. The next strokes begin with it. Says whether all
+    /// was taken.
+    pub fn send(&mut self, strokes: Vec<Stroke>, take: impl FnOnce(Vec<Stroke>) -> bool) -> bool {
+        let mut all = std::mem::take(&mut self.owed);
+        all.extend(strokes);
+        if all.is_empty() {
+            return true;
+        }
+        let mut last: Vec<Stroke> = Vec::new();
+        for stroke in &all {
+            if let Stroke::Key(k, _) = stroke
+                && k.is_shift()
+                && self.text_without_shift
+            {
+                last.retain(|l| !matches!(l, Stroke::Key(said, _) if said == k));
+                last.push(*stroke);
+            }
+        }
+        let taken = take(all);
+        if !taken {
+            self.owed = last;
+        }
+        taken
     }
 
     /// Let go of everything held on the remote computer: when the keyboard leaves it.

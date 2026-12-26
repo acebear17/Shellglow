@@ -703,6 +703,39 @@ async fn shift_and_an_arrow_key_select_right_after_typing_with_shift() {
     }
 }
 
+/// A session that is far behind refuses what is done until it catches up. When a character is lost by that, and with
+/// it that Shift comes up for it, the characters after it still arrive as they are typed.
+#[tokio::test]
+async fn a_character_arrives_as_it_was_typed_after_the_session_was_far_behind() {
+    let (port, mut seen) = server(true, Then::Tell).await;
+    let (d, _events) = desk(port, Kind::Rdp).await;
+    d.key(Pressed::Key(Key::Shift), true, SHIFT);
+    tap(&d, Pressed::Key(Key::Left), SHIFT);
+    // The session has no turn until this waits, so its queue fills up.
+    (0..session::QUEUE).for_each(|_| d.pointer(30, 20, 0));
+    tap(&d, Pressed::Char('A'), SHIFT);
+    // It has caught up when a move to another place arrives. There is room for one each time a hundred have arrived,
+    // and so few don't fill the queue again.
+    let mut server = Lookup::default();
+    for arrived in 1.. {
+        if arrived % 100 == 0 {
+            d.pointer(40, 20, 0);
+        }
+        match saw(&mut seen).await {
+            Seen::Input(FastPathInputEvent::MouseEvent(m)) if m.x_position == 40 => break,
+            Seen::Input(FastPathInputEvent::MouseEvent(_)) => {}
+            Seen::Input(event) => server.hear(&event),
+            _ => {}
+        }
+    }
+    d.key(Pressed::Key(Key::Shift), false, Mods::default());
+    tap(&d, Pressed::Char('b'), Mods::default());
+    let keys = |event: &&FastPathInputEvent| !matches!(event, FastPathInputEvent::MouseEvent(_));
+    arrived(&d, &mut seen).await.iter().filter(keys).for_each(|event| server.hear(event));
+    assert_eq!(server.typed, "[Shift+Left]b");
+    assert!(server.down.is_empty(), "{:?} stay down", server.down);
+}
+
 /// Windows counts how often Shift goes down, a character sent as text doesn't start the count again, and after five
 /// times it asks about Sticky Keys, in front of what is being typed into. Seen on Windows 11.
 #[tokio::test(flavor = "multi_thread")]
