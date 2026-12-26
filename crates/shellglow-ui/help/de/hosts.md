@@ -100,7 +100,7 @@ Die Leiste über dem Bild sagt, wie die Verbindung geschützt ist, und enthält 
 
 #### Tippen
 
-Über RDP wird das, was Sie tippen, als Zeichen gesendet, egal welche Tastatur Sie verwenden. Manche Server, etwa xrdp unter Linux, können nur tippen, was eine US-Tastatur hat: Ein Zeichen wie ß, ü oder € kommt dort nicht an. Kopieren Sie es und fügen Sie es ein; die **Zwischenablage** muss dafür Text zum entfernten Computer gehen lassen. Lassen Sie das Tastaturlayout in einer solchen Sitzung auf US: Mit einem anderen kommen andere Zeichen an.
+Über RDP wird das, was Sie tippen, als Zeichen gesendet, egal welche Tastatur Sie verwenden. Manche Server, etwa xrdp unter Linux, können nur tippen, was eine US-Tastatur hat: Ein Zeichen wie ß, ü oder € kommt dort nicht an. Ein Akzent allein, etwa ^ oder ´ auf einer Taste, die auf den nächsten Buchstaben wartet, kommt auf keinem Server an. Kopieren Sie solche Zeichen und fügen Sie sie ein; die **Zwischenablage** muss dafür Text zum entfernten Computer gehen lassen. Lassen Sie das Tastaturlayout in einer solchen Sitzung auf US: Mit einem anderen kommen andere Zeichen an.
 
 #### Zertifikate und Verschlüsselung
 

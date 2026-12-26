@@ -100,7 +100,7 @@ La barra sobre la imagen indica cómo está protegida la conexión y contiene su
 
 #### Escribir
 
-Por RDP, lo que escribes se envía como caracteres, sea cual sea tu teclado. Algunos servidores, como xrdp en Linux, solo pueden escribir lo que tiene un teclado de EE. UU.: un carácter como ñ, á o € no llega allí. Cópialo y pégalo; el **Portapapeles** tiene que dejar que el texto vaya al equipo remoto. En una sesión así, mantén la distribución de teclado de EE. UU.: con otra, llegan otros caracteres.
+Por RDP, lo que escribes se envía como caracteres, sea cual sea tu teclado. Algunos servidores, como xrdp en Linux, solo pueden escribir lo que tiene un teclado de EE. UU.: un carácter como ñ, á o € no llega allí. Un acento solo, como ^ o ~ en una tecla que espera la letra siguiente, no llega a ningún servidor. Copia esos caracteres y pégalos; el **Portapapeles** tiene que dejar que el texto vaya al equipo remoto. En una sesión así, mantén la distribución de teclado de EE. UU.: con otra, llegan otros caracteres.
 
 #### Certificados y cifrado
 

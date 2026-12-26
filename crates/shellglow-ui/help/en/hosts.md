@@ -100,7 +100,7 @@ The bar above the picture says how the connection is protected, and holds its to
 
 #### Typing
 
-Over RDP, what you type is sent as characters, whatever keyboard you use. Some servers, such as xrdp on Linux, can type only what a US keyboard has: a character such as é, ß or € doesn't arrive there. Copy it and paste it instead; **Clipboard** has to let text go to the remote computer. Keep the keyboard layout inside such a session at US: with another one, other characters arrive.
+Over RDP, what you type is sent as characters, whatever keyboard you use. Some servers, such as xrdp on Linux, can type only what a US keyboard has: a character such as é, ß or € doesn't arrive there. An accent by itself, such as ^ or ~ on a key that waits for the next letter, doesn't arrive on any server. Copy such characters and paste them instead; **Clipboard** has to let text go to the remote computer. Keep the keyboard layout inside such a session at US: with another one, other characters arrive.
 
 #### Certificates and encryption
 

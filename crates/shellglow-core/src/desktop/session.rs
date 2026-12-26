@@ -233,7 +233,8 @@ pub struct Desktop {
     screen: Arc<Screen>,
     state: Mutex<State>,
     remote: Mutex<Option<Arc<dyn Remote>>>,
-    typist: Mutex<Typist>,
+    /// The tests go through every state it can be in.
+    pub(super) typist: Mutex<Typist>,
     view_only: AtomicBool,
     clipboard: Mutex<Clipboard>,
     /// Text the remote computer copied, until the window takes it.
@@ -411,7 +412,7 @@ impl Desktop {
         }
     }
     pub fn wheel(&self, x: u16, y: u16, vertical: i16, horizontal: i16) {
-        if (vertical != 0 || horizontal != 0) && self.strokes(|t| t.pass_shift_on(true)) {
+        if (vertical != 0 || horizontal != 0) && self.strokes(Typist::pass_shift_on) {
             self.touch(Input::Wheel { x, y, vertical, horizontal });
         }
     }

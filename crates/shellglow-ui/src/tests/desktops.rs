@@ -12,7 +12,9 @@ use shellglow_core::desktop::{Frame, Rect};
 use shellglow_core::live::{Notice, State};
 use shellglow_core::model::{Host, Protocol};
 use shellglow_core::workspace::Workspace;
-use slint::Model;
+use slint::platform::{PointerEventButton, WindowEvent};
+use slint::{ComponentHandle, LogicalPosition, Model, SharedString};
+use std::cell::RefCell;
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::rc::Rc;
@@ -421,6 +423,41 @@ fn typing_with_shift_reaches_a_vnc_server_as_the_keys_pressed() {
     c.act(&w.ui, "view-only");
     key("b", true, false);
     assert_eq!(came(2), [(true, 0x62), (false, 0x62)]);
+}
+
+/// Over RDP, whether two Shift keys were let go together is read from this: Windows reports only the last of them.
+#[test]
+fn the_window_says_whether_the_other_shift_is_held_when_one_comes_up() {
+    let w = world();
+    let id = connected(&w, true);
+    picture(&w, &id);
+    let said: Rc<RefCell<Vec<(SharedString, bool, bool)>>> = Rc::default();
+    let note = said.clone();
+    w.ui.api().on_content_key(move |_, text, down, _, _, _, shift, _| {
+        note.borrow_mut().push((text, down, shift));
+        true
+    });
+    let win = w.ui.app.window();
+    let size = win.size().to_logical(win.scale_factor());
+    let (position, button) =
+        (LogicalPosition::new(size.width / 2., size.height / 2.), PointerEventButton::Left);
+    win.dispatch_event(WindowEvent::PointerPressed { position, button });
+    win.dispatch_event(WindowEvent::PointerReleased { position, button });
+    let (left, right): (SharedString, SharedString) =
+        (slint::platform::Key::Shift.into(), slint::platform::Key::ShiftR.into());
+    for (one, other) in [(&left, &right), (&right, &left)] {
+        for (first, last) in [(one, other), (other, one)] {
+            for text in [one, other] {
+                win.dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
+            }
+            for text in [first, last] {
+                win.dispatch_event(WindowEvent::KeyReleased { text: text.clone() });
+            }
+            let expected =
+                [(one, true, true), (other, true, true), (first, false, true), (last, false, false)];
+            assert_eq!(said.take(), expected.map(|(text, down, shift)| (text.clone(), down, shift)));
+        }
+    }
 }
 
 #[test]

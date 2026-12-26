@@ -100,7 +100,7 @@ La barre au-dessus de l'image indique comment la connexion est protégée et con
 
 #### La saisie
 
-En RDP, ce que vous tapez est envoyé sous forme de caractères, quel que soit votre clavier. Certains serveurs, comme xrdp sous Linux, ne peuvent taper que ce qu'un clavier américain possède : un caractère comme é, ç ou € n'y arrive pas. Copiez-le et collez-le ; le **Presse-papiers** doit laisser le texte aller vers l'ordinateur distant. Dans une telle session, gardez la disposition de clavier américaine : avec une autre, d'autres caractères arrivent.
+En RDP, ce que vous tapez est envoyé sous forme de caractères, quel que soit votre clavier. Certains serveurs, comme xrdp sous Linux, ne peuvent taper que ce qu'un clavier américain possède : un caractère comme é, ç ou € n'y arrive pas. Un accent seul, comme ^ ou ~ sur une touche qui attend la lettre suivante, n'arrive sur aucun serveur. Copiez ces caractères et collez-les ; le **Presse-papiers** doit laisser le texte aller vers l'ordinateur distant. Dans une telle session, gardez la disposition de clavier américaine : avec une autre, d'autres caractères arrivent.
 
 #### Certificats et chiffrement
 

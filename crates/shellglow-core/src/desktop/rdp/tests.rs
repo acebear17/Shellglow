@@ -754,6 +754,29 @@ async fn typing_with_shift_sends_the_characters_and_no_key() {
     assert_eq!(arrived(&d, &mut seen).await, typed.collect::<Vec<_>>());
 }
 
+/// Both Shift keys lock capitals or change the layout on some computers, which have to see them held together for it.
+#[tokio::test(flavor = "multi_thread")]
+async fn both_shift_keys_arrive_together_right_after_one_has_typed() {
+    let (port, mut seen) = server(true, Then::Tell).await;
+    let (d, _events) = desk(port, Kind::Rdp).await;
+    let (left, right) = ((Key::Shift, 0x2a), (Key::ShiftRight, 0x36));
+    let (down, up) = (KeyboardFlags::empty(), KeyboardFlags::RELEASE);
+    for (one, other) in [(left, right), (right, left)] {
+        for (first, last) in [(one, other), (other, one)] {
+            d.key(Pressed::Key(one.0), true, SHIFT);
+            tap(&d, Pressed::Char('A'), SHIFT);
+            d.key(Pressed::Key(other.0), true, SHIFT);
+            d.key(Pressed::Key(first.0), false, SHIFT);
+            d.key(Pressed::Key(last.0), false, Mods::default());
+            let typed = [down, up].map(|flags| FastPathInputEvent::UnicodeKeyboardEvent(flags, 'A' as u16));
+            let keys = [(one, down), (other, down), (first, up), (last, up)]
+                .map(|((_, code), flags)| FastPathInputEvent::KeyboardEvent(flags, code));
+            let expected: Vec<_> = typed.into_iter().chain(keys).collect();
+            assert_eq!(arrived(&d, &mut seen).await, expected, "{:?} first, {:?} up first", one.0, first.0);
+        }
+    }
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn caps_lock_does_not_change_a_character_a_second_time() {
     let (port, mut seen) = server(true, Then::Tell).await;
@@ -880,6 +903,8 @@ async fn a_real_server_gets_each_character_as_typed_or_not_at_all() {
     // On Windows, text copied in the first moments of a session sometimes never comes, and then none after it does.
     tokio::time::sleep(Duration::from_secs(3)).await;
 
+    // Windows takes every character, a US keyboard's or not: nothing may be missing there.
+    let exactly = std::env::var_os("SHELLGLOW_RDP_EXACTLY").is_some();
     // Each line starts with its number, so one that comes late isn't taken for another. Line 0 is empty, and
     // is typed until the session has started and answers.
     let rows = [["The session has started", "", "", ""]].into_iter().chain(recorded());
@@ -909,7 +934,7 @@ async fn a_real_server_gets_each_character_as_typed_or_not_at_all() {
         };
         println!("{keyboard} {held}: {typed} came as {arrived}");
         let mut left = arrived.chars().peekable();
-        let fits = |c| left.next_if_eq(&c).is_some() || NOT_ON_US.contains(c);
+        let fits = |c| left.next_if_eq(&c).is_some() || !exactly && NOT_ON_US.contains(c);
         if !typed.chars().all(fits) || left.next().is_some() {
             wrong.push(format!("{keyboard} {held}"));
         }
