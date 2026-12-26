@@ -21,6 +21,30 @@ The [v0.2.0 SQL fixture](../tests/fixtures/profile-v0.2.0.sql) is the compatibil
 
 The terminal renderer uses the bundled font with a fixed cell height request at 14, 21 and 28 pixels. The cursor is hidden. The first scanline of each cell records the background, ANSI colour and exact highlight extent. Text selection is checked separately. Slint's test backend exercises the real discard dialog in both themes and four languages. These checks do not capture native window chrome, glyph antialiasing or clipping. For an intentional change, inspect the rendered component, compare the affected theme or translation with the design, then edit only the corresponding constants in `visual.rs` or the UI test. Review the diff and run the visual command. No test rewrites its expected result.
 
+The [typed keyboards](../tests/fixtures/rdp/keyboards.txt) are a recording: what the keys of three keyboards type, and what of it arrived on xrdp 0.10.1 while Shift was still held there. The stand-in server of the desktop tests is held against it. Take new rows only from a real session, and never edit one to fit a change.
+
+## Typing on a real RDP server
+
+The ordinary tests type those keyboards into the stand-in. One test, skipped unless asked for, types them into a real server. Use a container or a virtual machine with a made-up account. Its session has to have a program in front that copies each line typed into it. With xrdp and xterm, this `~/.xsession` does:
+
+```sh
+#!/bin/sh
+exec xterm -u8 -xrm '*allowWindowOps: true' -e sh -c 'while IFS= read -r line; do printf "\033]52;c;%s\a" "$(printf %s "$line" | base64 -w 0)"; done'
+```
+
+Then, in PowerShell:
+
+```powershell
+$env:SHELLGLOW_RDP_SERVER = '127.0.0.1:3389'
+$env:SHELLGLOW_RDP_USER = 'ada'
+$env:SHELLGLOW_RDP_PASSWORD = 'made up'
+cargo test -p shellglow-core --lib -- --ignored --nocapture a_real_server_gets
+```
+
+It prints each row as it was typed and as it came. It fails when a character came as another one, or when one is missing that a US keyboard has. Characters a US keyboard lacks don't arrive on xrdp. The keys go through the core, not through the window. To tell a fault of Shellglow from one of the server, type the same keys there with another client, such as FreeRDP.
+
+Run so far against xrdp 0.10.1 on Debian 13. On Windows, a PowerShell window that runs `while (1) { Set-Clipboard (Read-Host) }` should do the same, but that hasn't been tried.
+
 ## Measuring coverage
 
 Install `cargo-llvm-cov` and the pinned toolchain's `llvm-tools-preview` component. Run the normal workspace suite first. In PowerShell, from a clean coverage run, use

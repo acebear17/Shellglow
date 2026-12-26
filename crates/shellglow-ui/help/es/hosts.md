@@ -98,6 +98,10 @@ La barra sobre la imagen indica cómo está protegida la conexión y contiene su
 - **Pantalla completa** (**Ctrl+Alt+Intro**): lleva el puntero al borde superior para que vuelva la barra de herramientas.
 - **Volver a conectar**, **Desconectar** y **Ajustes de este escritorio**.
 
+#### Escribir
+
+Por RDP, lo que escribes se envía como caracteres, sea cual sea tu teclado. Algunos servidores, como xrdp en Linux, solo pueden escribir lo que tiene un teclado de EE. UU.: un carácter como ñ, á o € no llega allí. Cópialo y pégalo; el **Portapapeles** tiene que dejar que el texto vaya al equipo remoto. En una sesión así, mantén la distribución de teclado de EE. UU.: con otra, llegan otros caracteres.
+
 #### Certificados y cifrado
 
 La primera vez que te conectas a un servidor RDP cuyo certificado tu equipo aún no reconoce como de confianza, Shellglow muestra la huella del certificado y pregunta antes de iniciar sesión. Si ese certificado cambia después, Shellglow avisa antes de enviar nada, como hace con una clave SSH cambiada. Acéptalo solo si sabes por qué cambió.
@@ -119,7 +123,7 @@ Las mismas opciones para todos los hosts están en Ajustes, en **Escritorios rem
 
 El cliente RDP propio de Shellglow inicia sesión con un nombre y una contraseña. No pasa por una Puerta de enlace de Escritorio remoto, no inicia sesión con la cuenta de Windows que ya estás usando, no abarca varios monitores y no comparte unidades, impresoras, tarjetas inteligentes, sonido ni archivos. Para eso, elige **El programa del sistema**. Tu organización puede decidir cuál de los dos puede usarse y qué puede hacer el portapapeles.
 
-@index: escritorio remoto; RDP; VNC; pantalla completa; Ctrl+Alt+Supr; portapapeles; certificado; huella; solo ver; escalado; resolución; NLA; Puerta de enlace de Escritorio remoto; teclas especiales
+@index: escritorio remoto; RDP; VNC; pantalla completa; Ctrl+Alt+Supr; portapapeles; certificado; huella; solo ver; escalado; resolución; NLA; Puerta de enlace de Escritorio remoto; teclas especiales; distribución de teclado; xrdp
 
 ## Grupos {#hosts-groups}
 
