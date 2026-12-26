@@ -170,6 +170,21 @@ there, checked, and covered by the same signature.
 - Silent installs, the portable zip and Linux don't show what leaves the computer. `PRIVACY.md` and the README do.
 - Each MSI grows by about 2.5 MB, mostly the pictures, which Windows Installer needs uncompressed.
 - The MSIs are still unsigned, so SmartScreen can warn (`ROADMAP.md`, "Code signing").
+- **Proposed 2026-12-26, not accepted yet: v0.4.0 goes out without a publisher's signature on its Windows files.**
+  By the maintainer's decision of that day, the Windows files of v0.4.0 carry none, as those of 0.3.1 carried none:
+  the installer for each architecture, and `shellglow.exe`, `shellglow-mcp.exe` and `shellglow-script-worker.exe` in
+  each installer and each portable zip. Certificates and signing services from outside aren't part of v0.4.0. This is
+  an exception to ADR 0007 R3 for that one release. R3 isn't changed and stays the aim, and a later release goes out
+  this way only if the maintainer says so again.
+  - **What covers the files meanwhile.** Each is listed in `SHA256SUMS`, which is signed with the project's Ed25519
+    key. The updater fetches nothing from a release whose signature doesn't check out, and keeps no file that differs
+    from the list (ADR 0019 item 5). The copy under 0.3.1's name is compared with the installer byte for byte (item
+    19), the release is checked as a whole (item 21) and attested, with its bills of materials (item 20), and the
+    winget manifests carry each installer's SHA-256.
+  - **What people meet.** SmartScreen can warn when a downloaded installer or program is opened, and starts again
+    with each version. Where Windows asks for an administrator, it names no verified publisher. Smart App Control
+    can block the programs, and has no way to allow a single one. An organisation's rules by publisher can't name
+    Shellglow. `docs/install/windows.md` says what each of them does, and how to check a download.
 - **Amended 2026-12-20:**
   - An old MSI for everyone (0.3.1 or earlier) run over a newer copy installed for everyone isn't refused. Its
     UpgradeCode is not the new one, so it doesn't see it. Those MSIs are run by administrators.
