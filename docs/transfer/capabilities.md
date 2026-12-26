@@ -8,7 +8,7 @@ the value starts as unknown and becomes yes or no once the server has answered. 
 | Capability | This computer | SFTP | FTP / FTPS | S3 | WebDAV | Azure Blob | Google Cloud |
 |---|---|---|---|---|---|---|---|
 | Read, write, make folder, rename, remove | Yes | Yes | Yes | Yes | Yes | Yes [13] | Yes [14] |
-| Rename that never replaces, in one step | Linux and macOS: tried [8]. Windows: no [8] | Unknown [8] | No [8] | No [8] | Yes (`MOVE` with `Overwrite: F`), if the server keeps to it [12] | No [8] | No [8] |
+| Rename that never replaces, in one step | Linux and macOS: tried [8]. Windows: no [8] | Unknown [8] | No [8] | No [8] | Reported as yes, but can overwrite in a race (`MOVE` with `Overwrite: F`) [12] | No [8] | No [8] |
 | Resume from an offset | Yes | Yes | Yes (`REST`), except in text mode [9] | No [1] | No [10] | No [1] | No [1] |
 | Random access reads | Yes | Yes | Yes, except in text mode [9] | Yes (ranges) | Yes (ranges) | Yes (ranges) | Yes (ranges) |
 | Atomic replace | Yes | Tried (`posix-rename`) | No [2] | Yes [3] | No [11] | Yes [3] | Yes [3] |
@@ -37,7 +37,8 @@ the value starts as unknown and becomes yes or no once the server has answered. 
 8. `FileSystem::rename_new` refuses a name that is taken everywhere, also by a link that leads nowhere. On Linux
    and macOS the system does it in one step (`renameat2`, `renamex_np`) where the file system can. The SFTP
    protocol asks for it and each server does as it likes. Elsewhere the name is looked at just before, so
-   something put there in that moment may be replaced; the capability `exclusive-rename` says which it is.
+   something put there in that moment may be replaced; the capability `exclusive-rename` says which it is. WebDAV is
+   the exception: it always reports yes, and whether that holds is up to the server [12].
 9. Text mode changes line endings on the way, so a place in one file is no place in the other.
 10. A file goes to the server in one request, so one that is cut off is sent again from the start. Up to
     16 MiB it is sent with its size. A larger one is sent in pieces as it is written, which a few servers refuse,
@@ -81,27 +82,44 @@ can't tell, so a script can't be granted one folder of an FTP server, only the w
 | S3 | ETag, size, `Last-Modified` | `Strong`. The ETag is not a checksum. | `Reliable` |
 | No date at all | size only | `None` | `Unavailable`: every save asks first |
 
-A save from an editor (`transfer::document`) is refused as a `Conflict` when the version changed. With
-`Limited` detection the editor has to say so. When a save is in place but its version can't be learned, the save is
-told as `SavedUnconfirmed`, and the next one is a conflict until the file is read again.
+A save from an editor (`transfer::document`) is refused as a `Conflict` when the comparison before it finds a change,
+unless the person chose to write over it. With `Limited` detection the editor has to say so. The version is read again
+once the save is in place. If it can't be learned then, the save is told as `SavedUnconfirmed`, and the next one is a
+conflict until the file is read again.
 
 ## When somebody else changes the file meanwhile
 
-On WebDAV, Azure Blob and Google Cloud, version 0.4.0 doesn't ask the server to refuse a save when the file has
-changed. ADR 0061 decides that, and it isn't built yet. Shellglow only looks first, and a change that comes after its
-last look is replaced without a word:
+Version 0.4.0 doesn't ask WebDAV, Azure Blob or Google Cloud to refuse a save over a file that has changed. ADR 0061
+decides that, and it isn't built yet. Shellglow compares versions itself instead. A change it finds stops the save. But
+a comparison can miss a change, and one made between the last comparison and the moment the file is in place can be
+overwritten without a warning.
 
-- The editor looks before it sends the file, not after.
-- The transfer list, which also sends what was changed in another program, looks again just before it puts the file in
-  place. That look compares only the size and the date to the second.
-- An AI program that writes over a file doesn't look for a change at all.
+**What is compared, and when:**
 
-| Place | Saving over a file | A new file, from the editor or the transfer list |
-|---|---|---|
-| WebDAV | No `If-Match` is sent. A file somebody else changed meanwhile is replaced. | Sent with `If-None-Match: *`, or above 16 MiB moved to its place with `Overwrite: F`. Whether that protects a file that came there meanwhile is up to the server. |
-| Azure Blob | No `If-Match` is sent. A file somebody else changed meanwhile is replaced. | Sent with `If-None-Match: *`, which asks Azure to refuse when a blob is there. A copy is too. |
-| Google Cloud | No `x-goog-if-generation-match` is sent. A file somebody else changed meanwhile is replaced. | Sent without a condition. An object that came there meanwhile is replaced. |
+- **The editor** compares the version there with the one it read, before it writes. Once the file is in place it reads
+  the new version, to compare the next save with. That prevents nothing: a change that was overwritten stays lost.
+- **The transfer list** looks at the destination when a file's turn comes, except in a folder the job has just made.
+  After an upload it looks once more, just before it puts the file in place, but only if a file was there already, the
+  source has 256 KiB or more, the job is a move, or the destination is this computer. So a smaller new file gets no such
+  last look, and a copy the server makes by itself doesn't either.
+- That last look compares the size and the date to the second. When a job tries a file again, it can compare the version
+  tag too. A file that is gone by then doesn't count as changed, nor does one of the same size with nothing else to
+  compare.
+- **A file edited in another program** is compared before it is handed to the transfer list and again when its turn
+  comes. Then the transfer list does the above.
+- **An AI program** that may change files writes without comparing versions and without a condition, also for a new file.
 
-With two writers at once, Apache 2.4.72 (`mod_dav`) and nginx 1.26.3 both replaced a WebDAV file that came there
-meanwhile. They look before the file takes its place, not in the same step, and nginx ignores `If-None-Match` on a
-`PUT`. The same goes for renaming, though `exclusive-rename` is reported as yes.
+**What the server is asked:**
+
+| Place | Saving over a file | A new file, uploaded | A new file, copied by the server |
+|---|---|---|---|
+| WebDAV | No `If-Match` is sent. A file somebody else changed after the last comparison can be overwritten. | Up to 16 MiB `PUT` with `If-None-Match: *`, above that `MOVE` with `Overwrite: F`. Whether that protects a file that came there meanwhile is up to the server. | `COPY` with `Overwrite: F`, which is up to the server too. |
+| Azure Blob | No `If-Match` is sent. A file somebody else changed after the last comparison can be overwritten. | `If-None-Match: *`, which asks Azure to refuse when a blob is there. | A look, then `If-None-Match: *`. |
+| Google Cloud | No `x-goog-if-generation-match` is sent. A file somebody else changed after the last comparison can be overwritten. | No condition. An object that came there meanwhile can be overwritten. | A look, then no condition. |
+
+**What was seen on two WebDAV servers.** Apache 2.4.72 (`mod_dav`) and nginx 1.26.3 were tried with two writers at once.
+Both refuse a `MOVE` with `Overwrite: F` when the name is taken already, but they look and rename in two steps, so a
+file that comes in between can be overwritten. That holds for renaming as well as for uploads. On a `PUT` with
+`If-None-Match: *` Apache has the same gap, and nginx ignores the condition: it overwrites a file that was there all
+along. nginx also gave two different contents of one length, written within a second, the same version tag, so no
+comparison can tell them apart. Other servers weren't tried.
