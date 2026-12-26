@@ -1,0 +1,255 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""What winget.py answers for made-up releases and pull requests, and how winget.yml guards the token."""
+import copy
+import re
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import winget  # noqa: E402
+from test_workflow import ROOT, jobs, needs  # noqa: E402
+
+REPOSITORY = "example/app"
+OPEN = f"repos/{winget.CATALOG}/pulls?state=open&sort=created&direction=desc&per_page=100"
+
+
+def release(version, **changes):
+    assets = [{"name": f"Shellglow-{version}-{name}", "state": "uploaded", "digest": "sha256:" + digit * 64,
+               "browser_download_url": f"https://github.com/{REPOSITORY}/releases/download/v{version}/Shellglow-{version}-{name}"}
+              for name, digit in (("x64.msi", "a"), ("arm64.msi", "b"), ("x64-user.msi", "a"), ("windows-x64.zip", "c"))]
+    return {"tag_name": f"v{version}", "draft": False, "prerelease": False, "immutable": True, "assets": assets} | changes
+
+
+def pull(number, title, state="open", merged=None):
+    return {"number": number, "title": title, "state": state, "html_url": f"https://example.com/{number}",
+            "pull_request": {"merged_at": merged}}
+
+
+def manifest(version="0.5.0", quote="'"):
+    entry = """- Architecture: {arch}
+  InstallerType: wix
+  Scope: {scope}
+  InstallerUrl: https://github.com/example/app/releases/download/v{version}/Shellglow-{version}-{arch}.msi
+  InstallerSha256: {sha}
+  InstallerSwitches:
+    Custom: {custom}
+  ProductCode: {q}{{1}}{q}
+"""
+    text = f"PackageIdentifier: {winget.IDENTIFIER}\nPackageVersion: {version}\nInstallers:\n"
+    for arch, digit in (("x64", "A"), ("arm64", "B")):
+        for scope, custom in (("user", "ALLUSERS=2"), ("machine", "ALLUSERS=1")):
+            text += entry.format(arch=arch, scope=scope, version=version, sha=digit * 64, custom=custom, q=quote)
+    return text
+
+
+class Case(unittest.TestCase):
+    def setUp(self):
+        self.releases = [release("0.3.1"), release("0.4.0"), release("0.5.0")]
+        self.catalog = ["0.4.0"]
+        self.searched, self.newest = [], []
+        self.answers = {}
+
+    def get(self, path):
+        if path in self.answers:
+            return self.answers[path]
+        if path == f"repos/{REPOSITORY}/releases?per_page=100":
+            return self.releases
+        if path.startswith(f"repos/{REPOSITORY}/releases/tags/"):
+            return next((r for r in self.releases if path.endswith("/" + r["tag_name"])), None)
+        if path == f"repos/{winget.CATALOG}/contents/{winget.FOLDER}":
+            return [{"name": v, "type": "dir"} for v in self.catalog] or None
+        if path.startswith("search/issues?q="):
+            return {"items": self.searched}
+        if path == OPEN:
+            return self.newest
+        raise AssertionError(f"asked for {path}")
+
+    def plan(self, *args, **options):
+        return winget.plan(self.get, REPOSITORY, *args, **options)
+
+
+class Plan(Case):
+    def test_the_newest_full_release_is_sent_as_a_new_version(self):
+        p = self.plan()
+        self.assertEqual((p.version, p.previous, p.architectures, p.send), ("0.5.0", "0.4.0", ("arm64", "x64"), True))
+        self.assertEqual(p.title, "New version: Shellglow.Shellglow version 0.5.0")
+
+    def test_the_first_one_is_a_new_package(self):
+        self.catalog = []
+        self.assertEqual(self.plan("0.4.0").title, "New package: Shellglow.Shellglow version 0.4.0")
+
+    def test_versions_are_compared_as_numbers(self):
+        self.releases.append(release("0.10.0"))
+        self.assertEqual(self.plan().version, "0.10.0")
+
+    def test_drafts_and_prereleases_are_never_sent(self):
+        for changes in ({"draft": True}, {"prerelease": True}):
+            self.releases[-1] = release("0.5.0", **changes)
+            self.assertEqual(self.plan().version, "0.4.0")
+            with self.assertRaisesRegex(winget.Refused, "draft or a pre-release"):
+                self.plan("0.5.0")
+        # By its version too, even when nobody marked it as one.
+        self.releases[-1] = release("0.5.0-rc.1")
+        self.assertEqual(self.plan().version, "0.4.0")
+        with self.assertRaises(winget.Refused):
+            self.plan("0.5.0-rc.1")
+
+    def test_a_release_with_an_installer_for_each_scope_is_not_sent(self):
+        self.releases = [release("0.3.1")]
+        self.assertEqual((self.plan().version, self.plan().send), ("", False))
+        with self.assertRaisesRegex(winget.Refused, "an installer for each scope"):
+            self.plan("0.3.1")
+
+    def test_files_that_can_still_change_are_refused(self):
+        self.releases[-1]["immutable"] = False
+        with self.assertRaisesRegex(winget.Refused, "immutable"):
+            self.plan()
+
+    def test_only_the_architectures_there_are(self):
+        self.releases[-1]["assets"] = [a for a in self.releases[-1]["assets"] if "arm64" not in a["name"]]
+        self.assertEqual(self.plan().architectures, ("x64",))
+        self.releases[-1]["assets"][0]["name"] = "Shellglow-0.5.0-riscv64.msi"
+        with self.assertRaisesRegex(winget.Refused, "no machine to try riscv64"):
+            self.plan()
+        self.releases[-1]["assets"] = []
+        with self.assertRaisesRegex(winget.Refused, "no Windows installer"):
+            self.plan()
+
+    def test_what_the_catalog_has_is_not_sent_twice(self):
+        self.catalog = ["0.4.0", "0.5.0"]
+        self.assertFalse(self.plan().send)
+        self.assertRegex(self.plan("0.4.0").reason, "catalog has 0.4.0")
+
+    def test_an_open_or_merged_pull_request_is_not_repeated(self):
+        title = "New version: Shellglow.Shellglow version 0.5.0"
+        for found in ([pull(7, title)], [pull(7, title, "closed", "2027-01-01T00:00:00Z")]):
+            self.searched = found
+            for again in (False, True):
+                p = self.plan(again=again)
+                self.assertFalse(p.send)
+                self.assertIn("https://example.com/7", p.reason)
+
+    def test_one_the_search_does_not_know_yet_counts(self):
+        self.newest = [pull(8, "Update: shellglow.shellglow to 0.5.0")]
+        self.assertFalse(self.plan().send)
+
+    def test_a_refused_one_waits_for_a_person(self):
+        self.searched = [pull(7, "New version: Shellglow.Shellglow version 0.5.0", "closed")]
+        self.assertRegex(self.plan().reason, "closed without merging")
+        self.assertTrue(self.plan(again=True).send)
+
+    def test_other_packages_versions_and_removals_do_not_count(self):
+        self.searched = [pull(1, "New version: Shellglow.Shellglow version 0.4.0", "closed", "2027-01-01T00:00:00Z"),
+                         pull(2, "New version: Shellglow.Shellglow.Beta version 0.5.0"),
+                         pull(3, "New version: Shellglow.Shellglow version 0.5.01"),
+                         pull(4, "Remove version: Shellglow.Shellglow version 0.5.0")]
+        self.assertTrue(self.plan().send)
+
+    def test_a_second_first_submission_waits(self):
+        self.catalog = []
+        self.searched = [pull(5, "New package: Shellglow.Shellglow version 0.4.0")]
+        self.assertRegex(self.plan().reason, "first pull request is still open")
+
+    def test_an_older_one_than_the_catalog_has_is_not_sent(self):
+        self.catalog = ["0.5.0"]
+        self.assertRegex(self.plan("0.4.0").reason, "newer version: 0.5.0")
+
+
+class Manifests(Case):
+    def setUp(self):
+        super().setUp()
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = Path(folder.name)
+        self.write(manifest())
+        for name in winget.FILES[1:]:
+            (self.folder / name).write_text(f"PackageIdentifier: {winget.IDENTIFIER}\nPackageVersion: 0.5.0\n", encoding="utf-8")
+
+    def write(self, text):
+        (self.folder / winget.FILES[0]).write_text(text, encoding="utf-8")
+
+    def verify(self):
+        winget.verify(self.get, REPOSITORY, "0.5.0", self.folder)
+
+    def test_the_published_installers_pass(self):
+        self.verify()
+
+    def test_another_file_address_version_or_architecture_is_refused(self):
+        for old, new in (("A" * 64, "C" * 64), ("/v0.5.0/", "/latest/"), ("https://github.com/example", "https://example.com"),
+                         ("PackageVersion: 0.5.0", "PackageVersion: 0.6.0"), ("Architecture: arm64", "Architecture: x64")):
+            with self.subTest(new=new), self.assertRaises(winget.Refused):
+                self.write(manifest().replace(old, new))
+                self.verify()
+        self.write(manifest().split("- Architecture: arm64")[0])
+        with self.assertRaisesRegex(winget.Refused, "arm64"):
+            self.verify()
+
+    def test_a_file_more_or_a_prerelease_is_refused(self):
+        self.releases[-1]["prerelease"] = True
+        with self.assertRaisesRegex(winget.Refused, "full release"):
+            self.verify()
+        self.releases[-1]["prerelease"] = False
+        (self.folder / "more.yaml").write_text("", encoding="utf-8")
+        with self.assertRaisesRegex(winget.Refused, "three files"):
+            self.verify()
+
+    def sent(self, text, names=winget.FILES):
+        self.newest = [pull(9, "New version: Shellglow.Shellglow version 0.5.0")]
+        self.answers[f"repos/{winget.CATALOG}/pulls/9"] = self.newest[0]
+        patch = "@@ -0,0 +1,9 @@\n" + "\n".join("+" + line for line in text.splitlines())
+        self.answers[f"repos/{winget.CATALOG}/pulls/9/files?per_page=100"] = [
+            {"filename": f"{winget.FOLDER}/0.5.0/{n}", "patch": patch} for n in names]
+        return winget.confirm(self.get, "0.5.0", self.folder, wait=lambda _: None)
+
+    def test_the_pull_request_holds_what_was_checked(self):
+        # wingetcreate writes the manifests again, with its own quotes and a line of its own on top.
+        self.assertEqual(self.sent("# Created using wingetcreate\n" + manifest(quote='"')), "https://example.com/9")
+
+    def test_a_pull_request_that_says_something_else_is_refused(self):
+        entries = manifest().split("- Architecture")
+        entries[1], entries[2] = entries[2], entries[1]
+        for text in (manifest().replace("ALLUSERS=1", "ALLUSERS=2"), "- Architecture".join(entries)):
+            with self.assertRaisesRegex(winget.Refused, "doesn't say what was checked"):
+                self.sent(text)
+        with self.assertRaisesRegex(winget.Refused, "other files"):
+            self.sent(manifest(), names=(*winget.FILES, "more.yaml"))
+
+    def test_no_pull_request_is_refused(self):
+        waited = []
+        with self.assertRaisesRegex(winget.Refused, "no open pull request"):
+            winget.confirm(self.get, "0.5.0", self.folder, tries=3, wait=waited.append)
+        self.assertEqual(len(waited), 2)
+
+
+class Workflow(unittest.TestCase):
+    """The token is only where a maintainer let the run through, and only given to wingetcreate."""
+
+    def setUp(self):
+        self.text = (ROOT / ".github" / "workflows" / "winget.yml").read_text(encoding="utf-8")
+        self.jobs = jobs(self.text)
+
+    def test_only_the_job_that_sends_has_the_token(self):
+        for name, block in copy.deepcopy(self.jobs).items():
+            with self.subTest(job=name):
+                self.assertEqual("submit" == name, any("secrets." in line for line in block))
+                self.assertEqual("submit" == name, any(re.match(r"\s+environment:", line) for line in block))
+        self.assertIn("    environment: winget", self.jobs["submit"])
+        self.assertEqual(self.text.count("secrets."), 1)
+
+    def test_it_sends_only_after_every_check_and_only_from_main(self):
+        self.assertEqual(needs(self.jobs["submit"]), {"plan", "manifests", "check"})
+        condition = "\n".join(self.jobs["submit"])
+        for part in ("needs.plan.outputs.send == 'true'", "github.ref == 'refs/heads/main'",
+                     "vars.WINGET_SUBMIT == 'true'", "github.event_name == 'schedule' || inputs.submit"):
+            self.assertIn(part, condition)
+        self.assertNotRegex(condition, r"always\(|failure\(|cancelled\(")
+
+    def test_nothing_can_write_to_this_repository(self):
+        self.assertNotRegex(self.text, r":\s*write\b")
+        self.assertNotIn("write-all", self.text)
+
+
+if __name__ == "__main__":
+    unittest.main()

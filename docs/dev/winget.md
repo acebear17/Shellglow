@@ -1,0 +1,112 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+# Shellglow in winget
+
+How a release reaches winget's catalog, [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs), and what the maintainer sets up once. The decision is in [ADR 0034](../adr/0034-branded-windows-installers.md), items 22 and 24 to 27.
+
+**Not set up yet.** Nothing has been sent, and `winget.yml` sends nothing until the steps under [Set it up](#set-it-up) are done. The first release it can send is 0.4.0: up to 0.3.1 there was an installer for each scope.
+
+## What happens
+
+`winget.yml` looks four times a day for the newest full release.
+
+| Job | Does | Credential |
+|---|---|---|
+| `plan` | Picks the release and asks winget-pkgs whether it has it, or a pull request for it (`scripts/release/winget.py`) | the run's own, reading only |
+| `manifests` | Downloads the published installers, checks them against the signed `SHA256SUMS`, reads the MSIs and writes the manifests (`packaging/winget/make.ps1`), then runs `winget validate` | the same |
+| `check` | On x64 and on ARM64, winget itself installs, updates from the release before, and removes Shellglow with them (`packaging/winget/check.ps1`) | the same |
+| `submit` | Waits for a maintainer's approval, asks again whether it is still needed, opens the pull request with wingetcreate, and compares what it says with what was checked | the `winget` environment's token |
+
+It looks by itself because nothing can tell it. `release.yml` publishes with the repository's own token, and GitHub starts no workflow for what that token does, so `on: release` would never run. See [Sending sooner](#sending-sooner).
+
+**What is never sent:** a draft, a pre-release, a release GitHub doesn't mark immutable, one before 0.4.0, one older than the catalog's newest, or one that is there already. Each has a test in `scripts/release/test_winget.py`.
+
+**Trying again is safe.** Run the failed run again, or start a new one: it stops at what is already there. If winget-pkgs closed the pull request without merging it, the workflow doesn't send it again by itself. Read why, fix it, then run the workflow by hand with `submit` and `again`.
+
+## Try it without sending
+
+- **A published release:** Actions, **winget**, **Run workflow**, with `submit` left empty. It does everything but `submit`, and needs no credential and no set-up. The manifests are the run's artifact `winget-manifests`. The summary says whether the release would be sent.
+- **A change to the manifests:** a pull request that touches them runs `trial`. It builds the installer from its real source around made-up programs, so it takes minutes, and updates from 0.3.1 as published.
+- **On your computer,** nothing is installed by:
+
+  ```powershell
+  python scripts/release/winget.py plan
+  ./packaging/winget/make.ps1 -Version 0.4.0 -Dist <folder with the MSIs> -Out manifests
+  winget validate --manifest manifests
+  ```
+
+`check.ps1` installs and removes Shellglow, so it refuses to run outside GitHub Actions.
+
+## What the manifests say
+
+| | |
+|---|---|
+| Identifier | `Shellglow.Shellglow`, for good: winget knows the package by it |
+| Processors | those the release has an MSI for (x64 and ARM64 today), as each MSI says of itself |
+| Addresses | `releases/download/v<version>/…`, on an immutable release, so never `latest` |
+| ProductCode | read from each MSI; a new one with each version |
+| UpgradeCode | `{3F1E9B52-8C47-4F0A-B2D6-6A9E0C1D4B85}`, and `{7D0C5F0E-6A5B-4D5E-9A0C-5E1D6C8B7A31}` of the installer for everyone up to 0.3.1. `make.ps1` refuses an MSI without them |
+| Publisher and name | `Shellglow contributors` and `Shellglow`, as in the MSI. winget also matches installed copies by these, so a changed one is refused |
+
+### Scopes
+
+The installer is for one person unless told otherwise, and so is `winget install Shellglow.Shellglow`. `--scope machine` installs for everyone.
+
+**Updating a copy for everyone needs `--scope machine`:** `winget upgrade Shellglow.Shellglow --scope machine`. Windows lists every copy an MSI installs under `HKEY_LOCAL_MACHINE`, the ones for one person too. So winget takes them all for copies for everyone and can't choose. Each processor therefore has three entries, in this order:
+
+1. `user`, for a new install and for `--scope user`;
+2. one without a scope, which installs for one person. It is what `winget upgrade` takes, and it updates those copies;
+3. `machine`, for `--scope machine`.
+
+Without `--scope machine`, a copy for everyone stays as it is: the installer refuses to put a second copy beside it, and winget reports that the installer failed (1603). The same happens with `winget upgrade --all`. To do better, the installer would have to find the scope by itself in a silent update, which is a decision for ADR 0034.
+
+winget refuses a second entry for the same processor when one has no scope, unless its type differs. So the middle one says `msi` and the others `wix`. Both are true.
+
+## Set it up
+
+Once, by the maintainer. A release that has the single installer (0.4.0 or later) must be published first.
+
+1. **An account that only does this.** Its token can write to every public repository the account can write to, so use an account that owns nothing else and isn't a member of this repository. Turn on two-factor authentication.
+2. **Fork** [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) with that account, and keep the fork's name.
+3. **A token** for that account: a *personal access token (classic)* with the scope `public_repo`, nothing else, and an end date. A fine-grained one doesn't work: GitHub doesn't let it open a pull request in a repository its owner isn't a member of, and [wingetcreate doesn't take one](https://github.com/microsoft/winget-create/blob/main/doc/token.md).
+4. **An environment** in this repository, Settings, Environments, named `winget`: yourself as a required reviewer, and *Selected branches and tags* with only the branch `main`.
+5. **The token as a secret of that environment**, not of the repository: `WINGET_CREATE_GITHUB_TOKEN`.
+6. **A dry run** of the published release, as above. Read the manifests.
+7. **Switch it on:** the repository variable `WINGET_SUBMIT` set to `true`. The next look, or a run by hand with `submit`, waits for your approval. Approve it.
+8. **Follow the first pull request** in winget-pkgs. Microsoft's bot asks the account to accept its contributor licence agreement once. A moderator reads a new package, and may ask for changes there.
+9. When it is merged, change what `docs/install/windows.md` says about winget's catalog.
+
+**To stop it,** set `WINGET_SUBMIT` to anything else. **When the token ends,** make a new one and replace the secret. If it leaks, revoke it first, then look at the account's recent activity.
+
+GitHub switches a scheduled workflow off after 60 days without activity in a public repository. Actions, **winget**, **Enable workflow** switches it on again.
+
+wingetcreate sends Microsoft usage data from the CI machine. Nothing in Shellglow does.
+
+## Sending sooner
+
+A release waits up to six hours for the next look. To start at once, `release.yml` can start the workflow itself after `publish`: starting a workflow is the one thing GitHub lets a run's own token do that starts another. That file is shared, so this is a proposal and not part of it:
+
+```yaml
+  winget:
+    if: vars.WINGET_SUBMIT == 'true' && !contains(github.ref_name, '-')
+    needs: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: { actions: write }
+    steps:
+      - run: gh workflow run winget.yml --repo "$GITHUB_REPOSITORY" --ref main -f version="${GITHUB_REF_NAME#v}" -f submit=true
+        env: { GH_TOKEN: "${{ github.token }}" }
+```
+
+A failure in winget then never makes a release look failed, and the token still isn't in `release.yml`.
+
+## Why wingetcreate, and only to send
+
+| | First submission | Two scopes from one MSI | Kept by | Token |
+|---|---|---|---|---|
+| **wingetcreate `submit`** (chosen) | yes, any manifest | as we write it | Microsoft; signed | classic, `public_repo` |
+| wingetcreate `new`, `update` | `new` asks questions, so not in CI; `update` needs the package to be there | takes the entries over from the last version | Microsoft | the same |
+| [WinGet Releaser](https://github.com/vedantmgoyal9/winget-releaser), an action around [Komac](https://github.com/russellbanks/Komac) | no: a version must be there | takes them over from the last version | one volunteer each | classic, `public_repo`, and `workflow` advised |
+| YamlCreate, in winget-pkgs | yes, by hand | by hand | winget-pkgs' moderators | none of its own |
+| Our own calls to GitHub | yes | as we write it | us | the same |
+
+`make.ps1` was already there: each release has carried its manifests since before this workflow. It gives the first version and every later one the same way, from the MSI and not from what the catalog said last, and the result can be tried before anyone has a credential. What it can't do is fork, branch and open the pull request, and there Microsoft's own tool is the one its catalog expects. It is pinned with its SHA-256. It writes the manifests again before it sends them, which is why `submit` compares the pull request with what was checked.
