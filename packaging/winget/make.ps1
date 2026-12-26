@@ -20,8 +20,9 @@ $publisher = 'Shellglow contributors'
 $upgradeCode = '{3F1E9B52-8C47-4F0A-B2D6-6A9E0C1D4B85}'
 # The installer for everyone up to 0.3.1, which this one replaces (ADR 0034 item 17).
 $legacyUpgradeCode = '{7D0C5F0E-6A5B-4D5E-9A0C-5E1D6C8B7A31}'
-# The newest schema winget-pkgs takes; its pull request template names it.
-$manifest = '1.28.0'
+# Not the newest: winget-pkgs takes this one too, and the winget on GitHub's machines (1.11) calls a newer one invalid,
+# which would stop a release. The trials of winget.yml fail if that changes.
+$manifest = '1.10.0'
 
 # One installer for each processor there is, and no other: the names are those of a release (scripts/release/assets.py),
 # without the copies under 0.3.1's names (-user.msi).
