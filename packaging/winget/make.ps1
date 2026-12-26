@@ -59,6 +59,7 @@ if (@($installers.ProductCode | Select-Object -Unique).Count -ne @($installers).
 $one = 'ALLUSERS=2 MSIINSTALLPERUSER=1'
 $entries = @(
     @{ Type = 'wix'; Scope = 'user'; Switches = $one }
+    @{ Type = 'msi'; Switches = $one }
     # Installing for everyone asks Windows for an administrator itself.
     @{ Type = 'wix'; Scope = 'machine'; Switches = 'ALLUSERS=1'; Elevation = 'elevatesSelf' }
 )

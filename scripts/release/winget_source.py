@@ -154,6 +154,7 @@ def main(argv: list[str]) -> int:
     args = parser.parse_args(argv)
     server = ThreadingHTTPServer(("127.0.0.1", PORT), handler(Catalog(args.manifests), args.files))
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
     context.load_cert_chain(args.certificate)
     server.socket = context.wrap_socket(server.socket, server_side=True)
     print(f"listening on {PORT}", flush=True)

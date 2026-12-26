@@ -65,7 +65,7 @@ $catalog = 'shellglow-check'
 $package = '--id', 'Shellglow.Shellglow', '--exact', '--source', $catalog
 $quiet = '--silent', '--disable-interactivity', '--accept-source-agreements'
 $agree = '--accept-package-agreements'
-$failed = '0x8A150006' # the installer said no
+$failed = '0x8A150049' # the installer said no: 1603
 $wrongHash = '0x8A150011'
 $nothingNewer = '0x8A15002B'
 
