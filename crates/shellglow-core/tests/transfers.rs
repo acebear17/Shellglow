@@ -140,6 +140,47 @@ async fn upload(core: &Core, host: &str, local: &Path) -> TransferRequest {
     }
 }
 
+/// Snapshot of `profile/transfers/` and its `queue.db` / `queue.lock` state for failure diagnostics.
+fn describe_transfers_dir(dir: &Path) -> String {
+    let entries = match std::fs::read_dir(dir) {
+        Ok(rd) => {
+            let mut list: Vec<String> = rd
+                .map(|entry| match entry {
+                    Ok(e) => {
+                        let name = e.file_name().to_string_lossy().into_owned();
+                        match e.metadata() {
+                            Ok(m) if m.is_file() => format!("{name} ({} bytes)", m.len()),
+                            Ok(m) if m.is_dir() => format!("{name}/"),
+                            Ok(_) => format!("{name} (other)"),
+                            Err(err) => format!("{name} (meta err: {err})"),
+                        }
+                    }
+                    Err(err) => format!("<entry err: {err}>"),
+                })
+                .collect();
+            list.sort();
+            format!("{list:?}")
+        }
+        Err(err) => format!("<read_dir err: {err}>"),
+    };
+    let db_path = dir.join("queue.db");
+    let db_state = match std::fs::metadata(&db_path) {
+        Ok(m) => format!("present ({} bytes)", m.len()),
+        Err(err) => format!("unavailable ({err})"),
+    };
+    let lock_path = dir.join("queue.lock");
+    let lock_state = match std::fs::OpenOptions::new().write(true).open(&lock_path) {
+        Ok(file) => match file.try_lock() {
+            Ok(()) => "present, unlocked".to_string(),
+            Err(std::fs::TryLockError::WouldBlock) => "present, locked (WouldBlock)".to_string(),
+            Err(std::fs::TryLockError::Error(err)) => format!("present, try_lock err ({err})"),
+        },
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => "absent".to_string(),
+        Err(err) => format!("open err ({err})"),
+    };
+    format!("entries={entries}, queue.db={db_state}, queue.lock={lock_state}")
+}
+
 #[test]
 fn an_upload_goes_on_after_the_app_ended_in_the_middle() {
     let root = root();
@@ -163,8 +204,21 @@ fn an_upload_goes_on_after_the_app_ended_in_the_middle() {
     assert!(!root.join("srv/big.bin").exists());
 
     let second = runtime();
-    let core = app(&root, &second);
-    let s = core.transfers.status(id).unwrap();
+    let events = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let seen = events.clone();
+    let core = app_telling(&root, &second, Arc::new(move |e| seen.lock().unwrap().push(e)));
+    let s = match core.transfers.status(id) {
+        Ok(s) => s,
+        Err(e) => {
+            let captured = events.lock().unwrap().clone();
+            let dir = describe_transfers_dir(&root.join("profile/transfers"));
+            panic!(
+                "transfer {id} missing after restart: {e:?}; \
+                 has_store={}; captured_events={captured:?}; profile/transfers: {dir}",
+                core.transfers.has_store(),
+            );
+        }
+    };
     assert_eq!((s.state, s.total_bytes), (JobState::Interrupted, 12_000_000));
     core.transfers.resume(id).unwrap();
     let going = until(&core, id, |s| s.state.is_over() || s.bytes > 0);
