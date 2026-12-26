@@ -99,10 +99,10 @@ overwritten without a warning.
 - **The editor** compares the version there with the one it read, before it writes. Once the file is in place it reads
   the new version, to compare the next save with. That prevents nothing: a change that was overwritten stays lost.
 - **The transfer list** looks at the destination when a file's turn comes, except in a folder the job has just made.
-  After an upload it looks once more, just before it puts the file in place, but only if a file was there already, the
-  source has 256 KiB or more, the job is a move, or the destination is this computer. So a smaller new file gets no such
-  last look, and a copy the server makes by itself doesn't either.
-- That last look compares the size and the date to the second. When a job tries a file again, it can compare the version
+  Before putting a staged file in place, the transfer list checks the destination again if a file was already there, the
+  source is at least 256 KiB, the job is a move, or the destination is this computer. A smaller new file copied to a
+  server gets no such check. Direct writes and successful server-side copies skip this queue check.
+- That check compares the size and the date to the second. When a job tries a file again, it can compare the version
   tag too. A file that is gone by then doesn't count as changed, nor does one of the same size with nothing else to
   compare.
 - **A file edited in another program** is compared before it is handed to the transfer list and again when its turn
