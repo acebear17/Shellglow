@@ -35,7 +35,7 @@ No other secret is stored in the repository or its environments.
 
 - Private vulnerability reporting is on.
 - Secret scanning and push protection are on.
-- Dependabot security updates are on. The app's own dependencies are updated by hand, and `cargo deny` checks them on every pull request and every night.
+- Dependabot security updates are on. The app's own dependencies are updated by hand, and `cargo deny` checks them on every pull request, every night, and before a release is built.
 - CodeQL scans the code.
 
 ## Outside services
