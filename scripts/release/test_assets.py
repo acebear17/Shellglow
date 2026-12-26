@@ -20,7 +20,9 @@ DOWNLOAD_PAGES = (
     "docs/install/windows.md",
     "docs/install/macos.md",
 )
-RELEASE_FILE_NAME = re.compile(r"\b(?i:shellglow)[-_]<version>(?:<[^>]+>|[A-Za-z0-9._-])*")
+RELEASE_FILE_NAME = re.compile(
+    r"\b(?i:shellglow)[-_](?:<version>|\d+\.\d+\.\d+)(?:<[^>]+>|[^\s<>()\[\],;:|*`'\"])*"
+)
 
 
 def architectures_for(template):
@@ -67,7 +69,9 @@ def download_page_problems(root=None, version=VERSION):
         found_any = False
         for line_no, line in enumerate(lines, 1):
             for match in RELEASE_FILE_NAME.finditer(line):
-                template = match.group(0).rstrip(".")
+                template = match.group(0)
+                if template.endswith(".") and not template.endswith(".."):
+                    template = template[:-1]
                 found_any = True
                 expanded = expand_page_name(template, version)
                 if not expanded:
@@ -407,6 +411,44 @@ class Release(unittest.TestCase):
         problems = download_page_problems(copy)
         self.assertTrue(any("Shellglow-<version>-<arch>.exe" in p for p in problems), problems)
         self.assertTrue(any("Shellglow-<version>-<cpu>.msi" in p for p in problems), problems)
+
+    def test_concrete_version_and_trailing_suffix_names_are_checked(self):
+        copy = Path(self.temp.name) / "docs-concrete"
+        for page in DOWNLOAD_PAGES:
+            dest = copy / page
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_text((assets.ROOT / page).read_text(encoding="utf-8"), encoding="utf-8")
+        self.assertEqual(download_page_problems(copy), [])
+
+        win = copy / "docs/install/windows.md"
+        original_win = win.read_text(encoding="utf-8")
+        for bad_name in ("Shellglow-0.4.0-x64-machine.msi", "Shellglow-0.3.1-x64.msi"):
+            with self.subTest(bad_name=bad_name):
+                win.write_text(original_win.replace("Shellglow-<version>-x64.msi", bad_name, 1), encoding="utf-8")
+                problems = download_page_problems(copy)
+                self.assertTrue(any("docs/install/windows.md:" in p and bad_name in p for p in problems), problems)
+        win.write_text(original_win.replace("Shellglow-<version>-x64.msi", "Shellglow-0.4.0-x64.msi", 1),
+                       encoding="utf-8")
+        self.assertEqual(download_page_problems(copy), [])
+
+        win.write_text(original_win + "\n`Shellglow-<version>-<arch>.msi+bad`\n`Shellglow-0.4.0-x64.msi=foo`\n",
+                       encoding="utf-8")
+        problems = download_page_problems(copy)
+        self.assertTrue(any("Shellglow-<version>-<arch>.msi+bad" in p for p in problems), problems)
+        self.assertTrue(any("Shellglow-0.4.0-x64.msi=foo" in p for p in problems), problems)
+
+        win.write_text(original_win + "\nSee Shellglow-<version>-x64.msi.\n", encoding="utf-8")
+        self.assertEqual(download_page_problems(copy), [])
+        win.write_text(original_win + "\nSee Shellglow-<version>-x64.msi..\n", encoding="utf-8")
+        problems = download_page_problems(copy)
+        self.assertTrue(any("Shellglow-<version>-x64.msi.." in p for p in problems), problems)
+        win.write_text(original_win, encoding="utf-8")
+
+        readme = copy / "README.md"
+        original_readme = readme.read_text(encoding="utf-8")
+        readme.write_text(original_readme + "\n`shellglow_0.4.0-1_x64.deb`\n", encoding="utf-8")
+        problems = download_page_problems(copy)
+        self.assertTrue(any("README.md:" in p and "shellglow_0.4.0-1_x64.deb" in p for p in problems), problems)
 
     def test_a_pre_release_names_its_packages_with_a_tilde(self):
         patterns = dict(assets.release("0.4.0-rc.1", False))

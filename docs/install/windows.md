@@ -24,6 +24,9 @@ you when you open it.
 
 ## Install
 
+These steps apply from 0.4.0; in 0.3.1, `-<arch>-user.msi` installs for you alone and `-<arch>.msi` installs for
+everyone, with no scope page.
+
 Open the installer. After the welcome page it asks who should use Shellglow:
 
 - **Install just for me** puts Shellglow in `%LOCALAPPDATA%\Programs\Shellglow`. You don't need to be an
@@ -39,6 +42,9 @@ Shellglow in **Settings > Apps > Installed apps**, then install it the other way
 kept.
 
 ## Silent installs and deployment
+
+These commands apply from 0.4.0; in 0.3.1, run `-<arch>-user.msi` for the current account and `-<arch>.msi` as an
+administrator for everyone.
 
 The installer is a standard Windows Installer package, so `msiexec` and deployment tools work as with any MSI.
 Without a property it installs for the account that runs it.

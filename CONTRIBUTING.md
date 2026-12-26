@@ -141,7 +141,7 @@ Each release has, for Windows on x64 and ARM64, an installer that installs for o
 
 Because a release tag can't be moved or deleted, a release that fails spends its version number. Before tagging, on the day of the tag, start the release workflow by hand on `main` (Actions, **release**, **Run workflow**): it checks the dependencies, builds and checks every file the same way, signs the list with the release key and checks the signature as the app would, and publishes nothing. The files can be downloaded from the run; check that they match the download table in `README.md` and the install pages (`docs/install/windows.md`, `docs/install/macos.md`) before tagging. A tag the dependency check stops is fixed on `main` and released under the next version; a check that failed only because it couldn't download the advisories can be run again.
 
-After publishing, open the release page from `README.md` and try the download link for each file in the download table once.
+After publishing, open the release page for the published tag (and, for a full release, check that the latest-release link in `README.md` reaches it) and try the download link for each file in the download table once.
 
 ## Commit messages
 
