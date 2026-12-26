@@ -5,6 +5,9 @@ Shellglow for Windows is one installer per kind of processor. It installs either
 the computer, as you choose. A portable zip needs no installing at all. The decisions behind it are in
 [ADR 0034](../adr/0034-branded-windows-installers.md) (amended 2026-12-20).
 
+The single installer and `Shellglow-<version>-SBOM.zip` start with 0.4.0. In 0.3.1, `-<arch>-user.msi` installs for
+you alone, `-<arch>.msi` installs for everyone, and bills of materials are separate files.
+
 | Processor | Installer | Portable |
 |---|---|---|
 | Intel or AMD | `Shellglow-<version>-x64.msi` | `Shellglow-<version>-windows-x64.zip` |
@@ -21,6 +24,9 @@ you when you open it.
 
 ## Install
 
+These steps apply from 0.4.0; in 0.3.1, `-<arch>-user.msi` installs for you alone and `-<arch>.msi` installs for
+everyone, with no scope page.
+
 Open the installer. After the welcome page it asks who should use Shellglow:
 
 - **Install just for me** puts Shellglow in `%LOCALAPPDATA%\Programs\Shellglow`. You don't need to be an
@@ -36,6 +42,9 @@ Shellglow in **Settings > Apps > Installed apps**, then install it the other way
 kept.
 
 ## Silent installs and deployment
+
+These commands apply from 0.4.0; in 0.3.1, run `-<arch>-user.msi` for the current account and `-<arch>.msi` as an
+administrator for everyone.
 
 The installer is a standard Windows Installer package, so `msiexec` and deployment tools work as with any MSI.
 Without a property it installs for the account that runs it.
