@@ -51,6 +51,7 @@ The AUR holds the maintainer responsible for what a workflow sends. Turn on noti
 ## When something fails
 
 - **A run failed halfway**: *Re-run failed jobs*, or wait for the next one. What is in the AUR already is left alone.
+- **Only `shellglow` doesn't build**: neither package is published, and each scheduled run tries again. Set `AUR_PUBLISH` to `false` until it is fixed, and publish `shellglow-bin` alone by hand.
 - **A recipe is wrong, the release is fine**: fix it on `main` (`packaging/arch/PKGBUILD` or `packaging/aur/PKGBUILD-bin.in`), then run by hand with *Publish*, the package, and *pkgrel* one higher than in the AUR. Above 1, `shellglow` takes the recipe on `main` instead of the tag's, so `main` has to name the same version still.
 - **"nothing goes back"**: the AUR has a newer version than the newest stable release. The workflow never lowers it.
 - **"look at it by hand"**: somebody pushed something this workflow doesn't write. Compare it in the AUR before doing anything.
