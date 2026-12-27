@@ -9,7 +9,8 @@
               a block of commands, a document in a comment of the code, a script or setting in a workflow or script
     command   the crate, test, program or example a cargo command names
     adr       the ADR index against the ADRs, and every ADR a document or the code names
-    list      each workflow has its row in docs/dev/ci.md, each crate its own in AGENTS.md and CONTRIBUTING.md
+    list      each workflow has its row in docs/dev/ci.md, each crate its own in AGENTS.md and CONTRIBUTING.md,
+              and packaging/macos has the same languages as the manual (crates/shellglow-ui/src/help.rs)
 
     exit 0   all of it is there
     exit 1   something isn't
@@ -33,11 +34,14 @@ from urllib.parse import unquote
 
 ROOT = Path(__file__).resolve().parents[2]
 INDEX = "docs/adr/table-of-contents.md"
+HELP_RS = "crates/shellglow-ui/src/help.rs"
+MACOS_CHECK = "packaging/macos/check.sh"
 
 # (file, what it names) -> why it stays. `<language>` stands for one part of a name, as it does in a document.
 ACCEPTED: dict[tuple[str, str], str] = {
     ("CONTRIBUTING.md", "i18n/<language>/LC_MESSAGES/shellglow-ui.po"): "the example of a language to add",
     ("CONTRIBUTING.md", "crates/shellglow-ui/help/<language>/"): "the example of a language to add",
+    ("CONTRIBUTING.md", "packaging/macos/<language>.lproj/InfoPlist.strings"): "the example of a language to add",
     ("benches/renderer/README.md", "docs/benchmarks/renderer-skia-<id>.md"): "written by the evaluation it describes",
     ("benches/renderer/README.md", "docs/benchmarks/renderer-skia.md"): "written by the evaluation it describes",
     ("crates/shellglow-ui/tests/renderer.rs", "docs/benchmarks/renderer-skia.md"): "written by that evaluation",
@@ -340,6 +344,46 @@ def check_lists(files: Files, texts: dict[str, str], crates: set[str]) -> Iterat
                 yield Problem("list", page, 1, crate, "this crate isn't in the table of crates")
 
 
+def check_macos_languages(files: Files, texts: dict[str, str]) -> Iterator[Problem]:
+    """The languages packaged for macOS (packaging/macos/*.lproj and check.sh) match the manual's LANGUAGES plus en."""
+    has_macos = any(n.startswith("packaging/macos/") for n in files.names)
+    if HELP_RS not in texts and MACOS_CHECK not in texts and not has_macos:
+        return
+    help_text = texts.get(HELP_RS, "")
+    match = re.search(r"const\s+LANGUAGES\b[^=]*=\s*&?\[([^\]]*)\]", help_text, re.S)
+    if not match:
+        yield Problem("list", HELP_RS, 1, "LANGUAGES", "couldn't read the list of manual languages")
+        return
+    expected = {"en"} | {lang.replace("_", "-") for lang in re.findall(r'"([^"]+)"', match[1])}
+    lproj_dirs = {m[1] for n in files.names if (m := re.match(r"packaging/macos/([^/]+)\.lproj/", n))}
+    lproj_strings = {m[1] for n in files.names if (m := re.fullmatch(r"packaging/macos/([^/]+)\.lproj/InfoPlist\.strings", n))}
+    for lang in sorted(expected - lproj_strings):
+        yield Problem("list", "packaging/macos", 1, f"{lang}.lproj/InfoPlist.strings",
+                      "this language is in the manual, not in packaging/macos")
+    for lang in sorted(lproj_dirs - expected):
+        yield Problem("list", f"packaging/macos/{lang}.lproj", 1, f"{lang}.lproj",
+                      "this language isn't in the manual")
+    check_text = texts.get(MACOS_CHECK)
+    if check_text is None:
+        yield Problem("list", MACOS_CHECK, 1, MACOS_CHECK, "the macOS check script is missing")
+        return
+    checked: set[str] | None = None
+    line_no = 1
+    for number, line in enumerate(check_text.splitlines(), 1):
+        if m := re.match(r"^\s*for\s+language\s+in\s+([^;]+);\s*do\b", line):
+            checked = set(m[1].split())
+            line_no = number
+            break
+    if checked is None:
+        yield Problem("list", MACOS_CHECK, 1, "for language in ...",
+                      "couldn't find the list of macOS languages in check.sh")
+        return
+    for lang in sorted(expected - checked):
+        yield Problem("list", MACOS_CHECK, line_no, lang, "this language is in the manual, not checked by check.sh")
+    for lang in sorted(checked - expected):
+        yield Problem("list", MACOS_CHECK, line_no, lang, "this language is checked by check.sh, not in the manual")
+
+
 def report(problems: list[Problem], accepted: dict[tuple[str, str], str]) -> int:
     named = {key: re.compile(re.sub(r"<[^>]*>", "[^/]+", re.escape(key[1]))) for key in accepted}
     new, used = [], set()
@@ -377,6 +421,7 @@ def check() -> int:
     problems = [
         *check_links(files, texts, packages[0]["repository"]), *check_paths(files, texts),
         *check_commands(targets, others, texts), *check_adrs(texts), *check_lists(files, texts, set(targets["package"])),
+        *check_macos_languages(files, texts),
     ]
     if bad := report(sorted(set(problems), key=lambda p: (p.file, p.line, p.what)), ACCEPTED):
         print(f"{bad} thing(s) the documentation names aren't there")
