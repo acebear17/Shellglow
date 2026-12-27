@@ -10,10 +10,14 @@
 #   (b) a policy of root's that turns local shells off: the command given with --exec leaves no trace, neither
 #       while the check waits nor once the app is ended, and the app ran until then. That nothing was written is
 #       all this try has to go by
-#   (c) the same file owned by this account: not used, so the shell opens as in (a). The control of (b)
+#   (c) the same file owned by this account: not used, so the shell opens as in (a). The control of (b). Either
+#       try counts only when the file is still there at its end, the check's own and as the check left it
 #   (d) a script file: run by bash, on the computer
-#   (e) a `sleep` a tab started ends within 10 seconds of the app, and so does one that ignores its terminal's
-#       hang-up. Two processes, each followed by its number: not everything a tab can start
+#   (e) a `sleep` a tab started is gone within 10 seconds of the app, and so is one that ignores its terminal's
+#       hang-up. The seconds are the kernel's, counted from the last look that found the app's start running to
+#       the look that found the sleep gone. Two processes, each followed by its number: not everything a tab
+#       can start
+# Every wait is measured on the kernel's clock (/proc/uptime), and every question to Flatpak has an end.
 #
 # It asks sudo for a lock (/run/shellglow-check.lock: one trial on a computer at a time) and for (b) and (c), which
 # need /etc/shellglow/policies/managed/check.json and the folders missing for it. The file is made by this account
@@ -51,6 +55,12 @@ wrong=""         # what a result that was read isn't
 pinned=""
 held=""          # set between doing something and noting that it was done: a signal waits that long
 signalled=""
+clock=0          # hundredths of a second since the computer started, as `tick` last read them
+clock_lost=""    # set when they couldn't be read
+leaving=""       # set on the way out
+last_ran_at=""   # the clock before the last look that found the start running, while it was being ended
+ended_at=""      # the clock after the look that found it ended
+remaining=1      # the seconds a call has
 
 fail() {
     echo "::error::$*" >&2
@@ -79,9 +89,9 @@ pin() {
 
 # As root and in one go: looks whether the name still leads to the file this trial made and keeps open, with what
 # the check wrote into it and the owner the check left it with, and only then does $1 to it. `root` and `account`
-# give it to root or to this account; `remove`. 0: done. 10: no file of that name. 11: it isn't the check's file,
-# or isn't as the check left it. Anything else: couldn't look, or couldn't do it. After 10 and 11 the check no
-# longer answers for what has the name, and nothing later touches it.
+# give it to root or to this account; `remove`; `look` does nothing more. 0: done. 10: no file of that name.
+# 11: it isn't the check's file, or isn't as the check left it. Anything else: couldn't look, or couldn't do it.
+# After 10 and 11 the check no longer answers for what has the name, and nothing later touches it.
 policy_do() {
     did=0
     held=yes
@@ -117,8 +127,22 @@ policy_do() {
     return "$did"
 }
 
+# The policy file was what the try that is just over stood on: it has to be there still, the check's own file and
+# as the check left it, or the try shows nothing. $1: the try.
+policy_stood() {
+    result=0
+    policy_do look || result=$?
+    case "$result" in
+    0) ;;
+    10) fail "($1) $policy was gone when the try was over, so the try shows nothing: somebody else took it away" ;;
+    11) fail "($1) $policy wasn't the file the check made, or not as the check left it, when the try was over, so the try shows nothing: left as it is" ;;
+    *) fail "($1) couldn't look at $policy when the try was over, so the try shows nothing" ;;
+    esac
+}
+
 # The policy file and the folders this trial made, away again, and nothing else. What couldn't be taken away
-# stays noted, for another go on the way out. Not 0 when something stays, or isn't as the check left it.
+# stays noted, for another go on the way out. Not 0 when something stays, or isn't as the check left it: a file
+# that somebody else took away is that too, since the check answers for it until it removes it itself.
 policy_away() {
     away=0
     if [ -n "$policy_pinned" ]; then
@@ -126,7 +150,10 @@ policy_away() {
         policy_do remove || result=$?
         case "$result" in
         0) ;;
-        10) echo "::warning::$policy was gone before the check removed it" >&2 ;;
+        10)
+            echo "::error::$policy was gone before the check took it away: somebody else removed it while the check needed it" >&2
+            away=1
+            ;;
         11)
             echo "::error::$policy isn't what the check made any more (another file, other contents or another owner): left as it is" >&2
             away=1
@@ -183,9 +210,47 @@ policy_away() {
     return "$away"
 }
 
-# What Flatpak lists as running, a line each: instance, application, child process. Not 0 when it couldn't say,
-# or didn't within 20 seconds. It lists an instance for a few seconds after it ended, too.
-instances() { timeout 20 flatpak ps --columns=instance,application,child-pid; }
+# The kernel's clock, read into `clock`: the time that went by, whatever was done meanwhile took. A read that
+# fails counts as a second gone, so every wait still has an end, and fails the check: where it stands, or on the
+# way out when it is on that already.
+tick() {
+    stamp=""
+    { read -r stamp _ < /proc/uptime; } 2> /dev/null || stamp=""
+    case "$stamp" in
+    *[!0-9.]* | *.*.*) stamp="" ;;
+    ?*.??) stamp=${stamp%.*}${stamp#*.} ;;
+    *) stamp="" ;;
+    esac
+    if [ -z "$stamp" ]; then
+        clock_lost=yes
+        clock=$((clock + 100))
+        [ -n "$leaving" ] || fail "couldn't read the kernel's clock (/proc/uptime), so no time the check measures is known"
+        return 0
+    fi
+    # Without the zeros in front, which would make it an octal number.
+    stamp=${stamp#"${stamp%%[!0]*}"}
+    clock=${stamp:-0}
+}
+
+# The whole seconds left until the clock reaches $1, in `remaining`, and one at least: what a call gets that has
+# to be over by then.
+left() {
+    tick
+    remaining=$((($1 - clock + 99) / 100))
+    [ "$remaining" -ge 1 ] || remaining=1
+}
+
+# Flatpak, asked something that has an end: told to end after $1 seconds and killed 2 seconds after that, so no
+# call outlasts its time by more. Not 0 then.
+asked() {
+    limit=$1
+    shift
+    timeout -k 2 "$limit" flatpak "$@"
+}
+
+# What Flatpak lists as running, a line each: instance, application, child process. $1: the seconds it has. Not 0
+# when it couldn't say, or didn't in that time. It lists an instance for a few seconds after it ended, too.
+instances() { asked "$1" ps --columns=instance,application,child-pid; }
 
 # What the kernel has on process $1, from its state on, in `line`. 0: read. 1: there is no such process. 2: there
 # may be one, and that couldn't be read or made sense of: not known, which is never taken for "ended".
@@ -243,8 +308,9 @@ same_process() {
 }
 
 # The instance of the try that is on, as Flatpak lists it. Its number stays in `instance` once it was read, and
-# the process Flatpak would end is left in `child_pid`. 0: listed, with such a process. 1: not listed. 2: couldn't
-# look. 3: listed, with no process to end. 4: Flatpak has given this start no number so far.
+# the process Flatpak would end is left in `child_pid`. $1: the seconds Flatpak has to answer. 0: listed, with
+# such a process. 1: not listed. 2: couldn't look. 3: listed, with no process to end. 4: Flatpak has given this
+# start no number so far.
 instance_child() {
     child_pid=""
     if [ -z "$instance" ]; then
@@ -257,7 +323,7 @@ instance_child() {
             ;;
         esac
     fi
-    list=$(instances) || return 2
+    list=$(instances "$1") || return 2
     child_pid=$(printf '%s\n' "$list" | awk -v id="$instance" -v app="$app" \
         '$1 == id && $2 == app { print ($3 == "" ? "none" : $3); found = 1 } END { exit !found }') || return 1
     # Flatpak writes that process down a moment after the instance, and `kill` given 0 would end this check and
@@ -280,54 +346,78 @@ app_runs() {
         looks=$((looks + 1))
     done
     state=0
-    instance_child || state=$?
+    instance_child 20 || state=$?
     if [ "$runs" = 0 ] && [ "$state" = 0 ]; then return 0; fi
     if [ "$runs" = 1 ] || [ "$state" = 1 ] || [ "$state" = 4 ]; then return 1; fi
     return 2
 }
 
-# Ends the app this check started: by its instance number once Flatpak has a process for it, and as the process
-# this check started when that hasn't worked after 10 seconds. Never by the application's name, which a Shellglow
-# started by somebody else would share. Ended is: the start is seen ended. What Flatpak lists shows it for no
-# start, and what can't be seen ending within 25 seconds is said and named. Not 0 when something may be left.
-end_app() {
+# Ends the start of the try that is on, on the kernel's clock. Flatpak has 10 seconds to end the instance by its
+# number, once it has a process for it; then the start itself is told to end. Never by the application's name,
+# which a Shellglow started by somebody else would share. Whichever told it: the start is killed 20 seconds
+# later, and what isn't seen ended 25 seconds after it was told is said and named. Ended is: the start is seen
+# ended; what Flatpak lists shows that for no start. Leaves in `last_ran_at` the clock before the last look that
+# found the start running (nothing, when none did) and in `ended_at` the clock after the look that found it ended:
+# it ended between the two. Not 0 when something may be left.
+end_start() {
+    last_ran_at=""
+    ended_at=""
     [ -n "$launcher" ] || return 0
     trouble=0
     told=""
-    waited=0
+    killed=""
+    tick
+    begun=$clock
+    told_at=$clock
     while :; do
+        tick
+        looked=$clock
         runs=0
         own_child "$launcher" || runs=$?
         [ "$runs" != 1 ] || break
-        state=0
-        instance_child || state=$?
-        if [ "$state" = 0 ] && timeout 20 flatpak kill "$instance" > /dev/null 2>&1; then
-            told=yes
-            break
+        [ "$runs" != 0 ] || last_ran_at=$looked
+        if [ -z "$told" ] && [ $((looked - begun)) -lt 1000 ]; then
+            # Each call gets what is left of the 10 seconds.
+            left $((begun + 1000))
+            state=0
+            instance_child "$remaining" || state=$?
+            if [ "$state" = 0 ]; then
+                left $((begun + 1000))
+                if asked "$remaining" kill "$instance" > /dev/null 2>&1; then
+                    told=flatpak
+                    tick
+                    told_at=$clock
+                    # Looked at again at once: the start ran for as long as Flatpak took.
+                    continue
+                fi
+            fi
+        elif [ -z "$told" ]; then
+            told=signal
+            told_at=$looked
+            if [ "$runs" = 0 ]; then
+                echo "::warning::($try) Flatpak ended no instance for the start, so the start itself was told to end" >&2
+                # The signal goes out straight after a look that found the start running as this shell's child.
+                # The look and the signal are two steps, and nothing makes them one: a shell may reap its child
+                # at any moment, and a number that is free can go to a new process. That the start ends, is
+                # reaped and has its number given away between the two is unlikely, and not impossible.
+                if own_child "$launcher"; then kill -TERM "$launcher" 2> /dev/null || true; fi
+            fi
+        else
+            if [ -z "$killed" ] && [ $((looked - told_at)) -ge 2000 ]; then
+                killed=yes
+                if own_child "$launcher"; then
+                    kill -KILL "$launcher" 2> /dev/null || true
+                    echo "::error::($try) the start (process $launcher) hadn't ended 20 seconds after it was told to: killed" >&2
+                    trouble=1
+                fi
+            fi
+            [ $((looked - told_at)) -lt 2500 ] || break
         fi
-        [ "$waited" -lt 10 ] || break
         sleep 1
-        waited=$((waited + 1))
-    done
-    # A signal goes to the start only straight after it was seen running, with nothing in between: the shell reaps
-    # a child only while it waits for something, and until then the number is that child's.
-    if [ -z "$told" ] && [ "$runs" = 0 ]; then
-        echo "::warning::($try) Flatpak ended no instance for the start, so the start itself was told to end" >&2
-        if own_child "$launcher"; then kill -TERM "$launcher" 2> /dev/null || true; fi
-    fi
-    waited=0
-    while [ "$runs" != 1 ] && [ "$waited" -lt 25 ]; do
-        if [ "$waited" = 20 ] && own_child "$launcher"; then
-            kill -KILL "$launcher" 2> /dev/null || true
-            echo "::error::($try) the start (process $launcher) hadn't ended 20 seconds after it was told to: killed" >&2
-            trouble=1
-        fi
-        sleep 1
-        waited=$((waited + 1))
-        runs=0
-        own_child "$launcher" || runs=$?
     done
     if [ "$runs" = 1 ]; then
+        tick
+        ended_at=$clock
         # Seen ended: this wait comes back at once.
         wait "$launcher" 2> /dev/null || true
     else
@@ -336,12 +426,20 @@ end_app() {
         trouble=1
     fi
     launcher=""
-    # Flatpak has to stop listing the instance as well, which can take it a few seconds. Nothing more is ended on
-    # the strength of that list, and a failed look isn't "gone".
-    waited=0
+    return "$trouble"
+}
+
+# Flatpak has to stop listing the instance as well, which can take it a few seconds: it has 10 from when the
+# start was seen ended, on the same clock, and each look gets what is left of them. Nothing more is ended on the
+# strength of that list, and a failed look isn't "gone". Not 0 when the instance may still be listed.
+unlisted() {
+    trouble=0
+    tick
+    by=$((${ended_at:-$clock} + 1000))
     while :; do
+        left "$by"
         state=0
-        instance_child || state=$?
+        instance_child "$remaining" || state=$?
         case "$state" in
         1 | 4) break ;;
         2)
@@ -350,15 +448,24 @@ end_app() {
             break
             ;;
         esac
-        if [ "$waited" -ge 10 ]; then
+        tick
+        if [ "$clock" -ge "$by" ]; then
             echo "::error::($try) instance $instance was still listed 10 seconds after its start had ended" >&2
             trouble=1
             break
         fi
         sleep 1
-        waited=$((waited + 1))
     done
     return "$trouble"
+}
+
+# Ends the app this check started, and waits until Flatpak no longer lists it. Not 0 when something may be left.
+end_app() {
+    [ -n "$launcher" ] || return 0
+    ended=0
+    end_start || ended=1
+    unlisted || ended=1
+    return "$ended"
 }
 
 # Looks for the sleep of try $1, `sleep $2`: the process whose number the tab's shell wrote down, running as that
@@ -447,6 +554,7 @@ cleanup() {
     trap '' INT TERM HUP
     held=""
     signalled=""
+    leaving=yes
     policy_away || [ "$code" != 0 ] || code=1
     end_app || [ "$code" != 0 ] || code=1
     probes_away || [ "$code" != 0 ] || code=1
@@ -465,6 +573,10 @@ cleanup() {
         echo "::error::the check couldn't take away what it made. Still there, to take away by hand: $*" >&2
         [ "$code" != 0 ] || code=1
     fi
+    if [ -n "$clock_lost" ]; then
+        echo "::error::the kernel's clock (/proc/uptime) couldn't be read, so the times the check went by aren't known" >&2
+        [ "$code" != 0 ] || code=1
+    fi
     if [ "$code" = 0 ] && [ -n "$summary" ]; then echo "$summary"; fi
     exit "$code"
 }
@@ -475,16 +587,18 @@ trap 'on_signal 129' HUP
 
 [ "$me" != 0 ] || fail "run it as the account the Flatpak is installed for, not as root: it asks sudo itself"
 command -v flatpak > /dev/null || fail "flatpak isn't installed"
-flatpak info "$app" > /dev/null 2>&1 || fail "the Flatpak $app isn't installed for this account"
+command -v timeout > /dev/null || fail "timeout (coreutils) isn't installed: the check gives every question to Flatpak an end with it"
+asked 20 info "$app" > /dev/null 2>&1 || fail "the Flatpak $app isn't installed for this account"
 [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] || [ -S "${XDG_RUNTIME_DIR:-/run/user/$me}/bus" ] \
     || fail "no session bus, which the Flatpak needs to start anything on the computer: run it inside dbus-run-session"
 [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] || fail "no display for the window: run it inside xvfb-run -a"
 [ -r /proc/self/stat ] || fail "no /proc, by which the check follows the processes it started"
+tick
 
-# Whether a Shellglow is open in this account: listed by Flatpak, or running outside it. A look that fails isn't
-# "none".
+# Whether a Shellglow is open in this account: listed by Flatpak, or running outside it. $1: the seconds Flatpak
+# has to answer. A look that fails isn't "none".
 shellglow_open() {
-    list=$(instances) || fail "flatpak ps failed, so whether a Shellglow is running isn't known"
+    list=$(instances "$1") || fail "flatpak ps failed or didn't answer, so whether a Shellglow is running isn't known"
     if printf '%s\n' "$list" | awk -v app="$app" '$2 == app { found = 1 } END { exit !found }'; then return 0; fi
     found=0
     pgrep -u "$me" -x shellglow > /dev/null || found=$?
@@ -496,11 +610,13 @@ shellglow_open() {
 }
 # One that has just ended (packages.yml runs this app for a picture right before) is still listed for a few
 # seconds: it gets ten to go. One that is open stays, and the check doesn't start beside it.
-waited=0
-while shellglow_open; do
-    [ "$waited" -lt 10 ] || fail "close Shellglow first: only one runs for an account"
+from=$clock
+while :; do
+    left $((from + 1000))
+    shellglow_open "$remaining" || break
+    tick
+    [ $((clock - from)) -lt 1000 ] || fail "close Shellglow first: only one runs for an account"
     sleep 1
-    waited=$((waited + 1))
 done
 
 # The account's home folder and shell as the computer's user database has them, which is where Shellglow asks.
@@ -580,24 +696,31 @@ said() {
     echo "--- what the app said in ($1):" >&2
     sed 's/^/    /' "$work/$1.log" >&2 || true
     echo "--- flatpak ps:" >&2
-    flatpak ps >&2 || true
+    asked 10 ps >&2 || echo "    (flatpak ps failed, or didn't answer within 10 seconds)" >&2
+}
+
+# What a try says when its app didn't end as it should.
+ended_badly() {
+    said "$try"
+    fail "($try) the app the check started didn't end as it should"
 }
 
 # Ends the start of the try that is on, and fails when that didn't go as it should.
-stop() {
-    if ! end_app; then
-        said "$try"
-        fail "($try) the app the check started didn't end as it should"
-    fi
-}
+stop() { end_app || ended_badly; }
 
-# Waits for a file, $2 seconds at most, and leaves in `took` how many it took.
+# Waits for a file, $2 seconds at most on the kernel's clock, and leaves in `took` how many it took, begun ones
+# counted whole.
 appears() {
-    took=0
-    until [ -e "$1" ]; do
-        [ "$took" -lt "$2" ] || return 1
+    tick
+    from=$clock
+    while :; do
+        shown=""
+        [ ! -e "$1" ] || shown=yes
+        tick
+        took=$(((clock - from + 99) / 100))
+        [ -z "$shown" ] || return 0
+        [ $((clock - from)) -lt $(($2 * 100)) ] || return 1
         sleep 1
-        took=$((took + 1))
     done
 }
 
@@ -726,7 +849,10 @@ esac
 result=0
 shell_refused b || result=$?
 case "$result" in
-0) echo "    no trace of the command in $patience s or once the app was ended, and the app ran until then" ;;
+0)
+    policy_stood b
+    echo "    no trace of the command in $patience s or once the app was ended, and the app ran until then"
+    ;;
 1)
     said b
     fail "(b) a shell opened although root's policy turns local shells off: it wrote $trace"
@@ -763,6 +889,8 @@ case "$result" in
         said c
         fail "(c) the tab's shell $wrong"
     fi
+    # A shell that opened because the file was gone would be no control at all.
+    policy_stood c
     echo "    the shell opened: $trace"
     ;;
 0)
@@ -778,7 +906,7 @@ case "$result" in
     fail "(c) couldn't tell whether the app was running"
     ;;
 esac
-policy_away || fail "(c) what the check made for the policy couldn't be taken away"
+policy_away || fail "(c) what the check made for the policy couldn't be taken away, or wasn't as the check left it (the reason is above)"
 
 # BASH_VERSINFO is bash's own and can't come from the environment: another shell stops at that line.
 echo "(d) a script file is run by bash, on the computer"
@@ -816,11 +944,15 @@ esac
 
 # $1: the try. $2: the number `sleep` is given. $3: what is typed before it. The tab's shell writes down its own
 # process number and, when that is written, becomes the sleep, which keeps the number: the check follows that
-# process and no other.
+# process and no other. The 10 seconds run from the last look that found the app's start running, which is before
+# the app ended, and the sleep has to be found gone by a look made before they are over: what Flatpak took to
+# answer, or to stop listing the instance, gives the sleep no more time, and a first look that comes late shows
+# nothing.
 ends_with_the_app() {
     # shellcheck disable=SC2016 # expanded by the shell in the tab, not here
     start "$1" --exec "$(printf '%secho $$ > %s/%s.pid && exec sleep %s' "$3" "$work" "$1" "$2")"
-    waited=0
+    tick
+    from=$clock
     while :; do
         seen=0
         probe_seen "$1" "$2" || seen=$?
@@ -830,36 +962,49 @@ ends_with_the_app() {
             said "$1"
             fail "(e) couldn't look at process $pid, which the tab started, so its ending would show nothing"
         fi
-        if [ "$waited" -ge 30 ]; then
+        tick
+        if [ $((clock - from)) -ge 3000 ]; then
             stop
             said "$1"
             fail "(e) the tab started no 'sleep $2' on the computer, so its ending would show nothing"
         fi
         sleep 1
-        waited=$((waited + 1))
     done
     echo "    'sleep $2' runs on the computer as process $pid"
-    stop
-    waited=0
+    end_start || ended_badly
+    if [ -z "$last_ran_at" ]; then
+        said "$1"
+        fail "(e) the app had ended before the check ended it, so what ended 'sleep $2', and when, isn't shown"
+    fi
     while :; do
         state=0
         same_process "$pid" "$at" || state=$?
+        # Read after the look: what the look found was so no later than this.
+        tick
+        spent=$((clock - last_ran_at))
+        gone="$((spent / 100)).$((spent % 100 / 10)) s after the app's start was last seen running"
         case "$state" in
-        1) break ;;
+        1)
+            [ "$spent" -le 1000 ] || {
+                said "$1"
+                fail "(e) 'sleep $2' (process $pid), started in a tab, was first seen gone $gone: that doesn't show it gone within 10 seconds"
+            }
+            break
+            ;;
         2)
             said "$1"
             fail "(e) couldn't look for process $pid, so whether 'sleep $2' ended isn't known"
             ;;
         esac
-        if [ "$waited" -ge 10 ]; then
+        if [ "$spent" -gt 1000 ]; then
             said "$1"
-            fail "(e) 'sleep $2' (process $pid), started in a tab, was still running 10 seconds after the app was ended"
+            fail "(e) 'sleep $2' (process $pid), started in a tab, wasn't seen gone within 10 seconds: it was still running $gone, or a moment before"
         fi
         sleep 1
-        waited=$((waited + 1))
     done
     : > "$work/$1.done"
-    echo "    it ended within $waited s of the app"
+    unlisted || ended_badly
+    echo "    it was gone $gone"
 }
 
 echo "(e) a sleep that a tab started ends with the app"
