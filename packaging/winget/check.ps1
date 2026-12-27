@@ -207,19 +207,25 @@ if ($NoRuntimeYet) {
         if (Test-Path $mark) { Remove-Item $mark -Recurse; Write-Host "  removed $mark" }
         Assert-NoRuntime
     }
-    # The last one of Visual Studio 2019, from the address and with the SHA-256 winget-pkgs has for 14.29.30139.0. It
-    # has to be older than what the manifests ask for, or this shows nothing.
+    # From the address and with the SHA-256 winget-pkgs has: 14.29.30139.0 for x64, and 14.42.34438.0 for ARM64, where
+    # the setup of 14.29 ended with 4103 on GitHub's machine. It has to be older than what the manifests ask for, or
+    # this shows nothing.
     $old = @{
         x64 = @{ Folder = 'b929b7fe-5c89-4553-9abe-6324631dcc3a'; Sha256 = '296F96CD102250636BCD23AB6E6CF70935337B1BBB3507FE8521D8D9CFAA932F' }
-        arm64 = @{ Folder = 'b929b7fe-5c89-4553-9abe-6324631dcc3a'; Sha256 = '71F6D2FAB64D23ADE47350555351FFE93E5AA06046C7DFEDB793308B46DF7845' }
+        arm64 = @{ Folder = '285b28c7-3cf9-47fb-9be8-01cf5323a8df'; Sha256 = '8A81A52B7FF6B194CB88E1BB48D597B6588D2B840552909359F286FB1699235C' }
     }[$arch]
     $older = Join-Path $env:RUNNER_TEMP 'older-runtime.exe'
     Invoke-WebRequest "https://download.visualstudio.microsoft.com/download/pr/$($old.Folder)/$($old.Sha256)/VC_redist.$arch.exe" -OutFile $older
     if ((Get-FileHash -Algorithm SHA256 -LiteralPath $older).Hash -ne $old.Sha256) { throw "the older runtime isn't the one expected" }
     function Install-OlderRuntime {
         Remove-Runtime
-        $p = Start-Process -FilePath $older -ArgumentList '/install', '/quiet', '/norestart' -PassThru -Wait
-        if ($p.ExitCode -notin 0, 3010) { throw "the older runtime ended with $($p.ExitCode)" }
+        $log = Join-Path $env:RUNNER_TEMP "older-runtime-$([guid]::NewGuid())"
+        $p = Start-Process -FilePath $older -ArgumentList '/install', '/quiet', '/norestart', '/log', "`"$log.log`"" -PassThru -Wait
+        if ($p.ExitCode -notin 0, 3010) {
+            # Its own log, and those of the packages in it.
+            Get-ChildItem "$log*" | ForEach-Object { Write-Host "== $($_.Name)"; Get-Content -LiteralPath $_.FullName -Tail 60 | Write-Host }
+            throw "the older runtime ended with $($p.ExitCode)"
+        }
         $found = Get-Runtime
         if (-not $found -or $found -ge $least) { throw "the older runtime is '$found', which isn't older than ${least}: name an older one here" }
         Write-Host "  Microsoft's runtime: $found, older than $least"
