@@ -95,7 +95,8 @@ $bad = Join-Path $env:RUNNER_TEMP ('winget-bad-' + [guid]::NewGuid())
 Copy-Item -Recurse -LiteralPath $Manifests -Destination $bad
 $file = Join-Path $bad 'Shellglow.Shellglow.installer.yaml'
 (Get-Content -Raw -LiteralPath $file) -replace 'InstallerSha256: [0-9A-F]{64}', "InstallerSha256: $('0' * 64)" | Set-Content -NoNewline -LiteralPath $file
-Invoke-Winget (@('install', '--manifest', $bad) + $quiet + $agree) -Expect $wrongHash
+# Manifests given as files are from no catalog, so winget would look for what they need in every one it has.
+Invoke-Winget (@('install', '--manifest', $bad, '--dependency-source', $catalog) + $quiet + $agree) -Expect $wrongHash
 Assert-Only 'none'
 
 Write-Host '== Installed and removed: with no scope, for one person, for everyone'
