@@ -4,6 +4,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-15
 - **Amended:** 2026-12-15 by [ADR 0062](0062-digest-md5-sign-in-for-webdav.md): `md-5` is added so WebDAV can sign in with Digest MD5 when the server offers nothing better.
+- **Amended:** 2026-12-26 — version 0.4.0 doesn't have the conditional saves decided below. Saving over a file sends no `If-Match` to WebDAV or Azure and no `x-goog-if-generation-match` to Google, so a change somebody else makes after Shellglow's last comparison can be overwritten. `MOVE` with `Overwrite: F` is sent, but not every WebDAV server makes it exclusive, though `exclusive-rename` is reported as yes. The decision stands and is built later. What holds until then is in [capabilities.md](../transfer/capabilities.md#when-somebody-else-changes-the-file-meanwhile).
 - **Relates to:** ADR 0004 (#1 budgets), ADR 0006 and 0020 (secrets), ADR 0050 (capabilities and versions),
   ADR 0051 (transfer policy), ADR 0052 (verification), AGENTS.md "Secrets", "Dependencies"
 
