@@ -219,6 +219,55 @@ class Lists(unittest.TestCase):
                          [("CONTRIBUTING.md", 1, "two"), ("docs/dev/ci.md", 1, "b.yml")])
 
 
+class MacosLanguages(unittest.TestCase):
+    help_rs = 'const LANGUAGES: [&str; 2] = ["pt_PT", "es"];\n'
+    check_sh = "#!/bin/sh\nfor language in en pt-PT es; do\n    true\ndone\n"
+
+    def run_check(self, extra_files, help_rs=None, check_sh=None):
+        names = [docs.HELP_RS, docs.MACOS_CHECK, *extra_files]
+        texts = {
+            docs.HELP_RS: self.help_rs if help_rs is None else help_rs,
+            docs.MACOS_CHECK: self.check_sh if check_sh is None else check_sh,
+        }
+        return found(docs.check_macos_languages(docs.Files(names), texts))
+
+    def test_matching_languages_pass(self):
+        lprojs = [f"packaging/macos/{lang}.lproj/InfoPlist.strings" for lang in ("en", "pt-PT", "es")]
+        self.assertEqual(self.run_check(lprojs), [])
+
+    def test_missing_and_extra_macos_language_folders_fail(self):
+        # Missing es.lproj/InfoPlist.strings (even if another file sits in es.lproj), plus an extra fr.lproj.
+        lprojs = [
+            "packaging/macos/en.lproj/InfoPlist.strings",
+            "packaging/macos/pt-PT.lproj/InfoPlist.strings",
+            "packaging/macos/es.lproj/other.txt",
+            "packaging/macos/fr.lproj/InfoPlist.strings",
+        ]
+        self.assertEqual(
+            self.run_check(lprojs),
+            [
+                ("packaging/macos", 1, "es.lproj/InfoPlist.strings"),
+                ("packaging/macos/fr.lproj", 1, "fr.lproj"),
+            ],
+        )
+
+    def test_check_sh_language_list_must_match_the_manual(self):
+        lprojs = [f"packaging/macos/{lang}.lproj/InfoPlist.strings" for lang in ("en", "pt-PT", "es")]
+        wrong = "#!/bin/sh\nfor language in en pt-PT de; do\n    true\ndone\n"
+        self.assertEqual(
+            self.run_check(lprojs, check_sh=wrong),
+            [
+                (docs.MACOS_CHECK, 2, "de"),
+                (docs.MACOS_CHECK, 2, "es"),
+            ],
+        )
+
+    def test_unreadable_language_lists_fail(self):
+        lprojs = [f"packaging/macos/{lang}.lproj/InfoPlist.strings" for lang in ("en", "pt-PT", "es")]
+        self.assertEqual(self.run_check(lprojs, help_rs="// no list\n"), [(docs.HELP_RS, 1, "LANGUAGES")])
+        self.assertEqual(self.run_check(lprojs, check_sh="#!/bin/sh\n"), [(docs.MACOS_CHECK, 1, "for language in ...")])
+
+
 class Whole(unittest.TestCase):
     """The program itself, in a small repository of its own."""
 

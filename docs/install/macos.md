@@ -140,9 +140,13 @@ To be able to get them back, first copy **vault.sgv** somewhere safe, and keep i
 - **The DHCP server keeping to one network card.** It hears every network card, and says so when it starts.
 - **Programs from Homebrew on Apple silicon** aren't looked for in `/opt/homebrew/bin` unless they are on the `PATH` macOS gives apps.
 - **Remote-desktop and VNC programs** other than the ones Shellglow knows on Linux.
-- **Keys made for the Mac.** Some shortcuts are still the Windows and Linux ones with ⌘: macOS keeps ⌘Space
-  (Spotlight), ⌘H (hide) and ⌘Tab for itself, and ⌥1 to ⌥9 type characters rather than switch tabs. Give those
-  actions other keys in **Settings**, **Keyboard shortcuts**.
+- **Keys made for the Mac.** With the default keys, no shortcut switches tabs on a Mac: macOS keeps ⌘Tab and
+  ⇧⌘Tab for switching apps, and ⌥ with a letter or a digit types a character rather than running a shortcut,
+  which takes ⌥1 to ⌥9 (tabs 1 to 9), ⌥Z (word wrap) and the optional ⌥F choice for taking a word from AI Assist.
+  macOS also keeps ⌘Space (Spotlight) and ⌘H (hide). Shortcuts of ⌘ with a letter need a Latin keyboard layout;
+  on Cyrillic, Greek and similar layouts, ⌘C and ⌘V don't copy or paste in a terminal (the menu still copies and
+  pastes). Give actions other keys in **Settings**, **Keyboard shortcuts** (keys with Control (⌃) can't be used as
+  shortcuts yet).
 
 The [roadmap](../../ROADMAP.md) lists what is planned.
 
