@@ -115,7 +115,7 @@ Si un enregistrement échoue, une ligne au-dessus du texte dit pourquoi et vos m
 
 #### Quand le fichier a été modifié ailleurs
 
-Avant d'enregistrer, Shellglow vérifie que le fichier est toujours celui qu'il a lu. S'il a été modifié entre-temps, rien n'est écrasé : une ligne au-dessus du texte le dit et propose :
+Avant d'enregistrer, Shellglow vérifie que le fichier est toujours celui qu'il a lu. S'il trouve une modification, il n'enregistre pas : une ligne au-dessus du texte le dit et propose :
 
 - **Écraser** : enregistre votre texte par-dessus le fichier tel qu'il est maintenant.
 - **Relire** : reprend le fichier tel qu'il est maintenant. Vos modifications ici sont perdues.
@@ -123,6 +123,8 @@ Avant d'enregistrer, Shellglow vérifie que le fichier est toujours celui qu'il 
 - **Enregistrer sous** : garde votre texte dans un autre fichier sur cet ordinateur.
 
 La croix ferme la ligne et laisse tout tel quel. Si le fichier n'existe plus, la ligne propose **Enregistrer** et **Enregistrer sous**.
+
+Cette vérification peut manquer une modification. Et une modification faite ensuite par quelqu'un d'autre, pendant l'enregistrement de votre texte, peut être écrasée sans avertissement. Cela vaut pour tous les serveurs, y compris WebDAV, Azure Blob Storage et Google Cloud Storage.
 
 #### Fermer avec des modifications non enregistrées
 
@@ -142,7 +144,7 @@ Ouvrir le fichier d'un serveur le lit, et l'enregistrer le renvoie. Là où votr
 
 Les modifications en cours apparaissent dans le panneau **Modifications ouvertes** sur la page **Fichiers** et dans le volet de fichiers du terminal, avec l'hôte, le dossier et l'état de chaque fichier. Vous pouvez y rouvrir le fichier dans votre éditeur, renvoyer des modifications en attente ou en échec, enregistrer une copie sur cet ordinateur ou fermer la session de modification.
 
-Si quelqu'un a modifié ou supprimé le fichier sur le serveur pendant que vous le modifiiez, votre enregistrement n'est pas envoyé, afin qu'aucune des deux versions ne soit perdue. Choisissez **Résoudre…** pour décider de **Remplacer le fichier du serveur** (ou **Recréer sur le serveur**), **Conserver la version du serveur et recharger**, **Enregistrer comme nouveau fichier sur le serveur**, **Enregistrer une copie sur cet ordinateur** ou **Décider plus tard**.
+Si Shellglow constate que quelqu'un a modifié ou supprimé le fichier sur le serveur pendant que vous le modifiiez, il laisse le fichier du serveur tel quel. Choisissez **Résoudre…** pour décider de **Remplacer le fichier du serveur** (ou **Recréer sur le serveur**), **Conserver la version du serveur et recharger**, **Enregistrer comme nouveau fichier sur le serveur**, **Enregistrer une copie sur cet ordinateur** ou **Décider plus tard**. Ici aussi, la vérification peut manquer une modification, et une modification faite ensuite peut être écrasée sans avertissement.
 
 La copie est supprimée lorsque vous fermez la session de modification. Si Shellglow est fermé alors que des modifications n'ont pas encore atteint le serveur, il demande confirmation avant de quitter ; les copies non envoyées restent dans le dossier **editing** du [dossier de données de Shellglow](#trouble-data) et réapparaissent dans **Modifications ouvertes** au démarrage suivant pour vous permettre de les rouvrir, les envoyer, enregistrer une copie ou les supprimer.
 
