@@ -101,6 +101,9 @@ jobs:
         working-directory: packaging/windows
       - run: ./packaging/windows/build.ps1 -Arch $env:ARCH
       - run: ./packaging/windows/build.ps1 -Arch $env:ARCH -Version "${{ steps.version.outputs.next }}" -Out "$env:RUNNER_TEMP\next"
+      - name: What must not pass
+        timeout-minutes: 10
+        run: ./packaging/windows/tests.ps1 -Msi "dist\Shellglow-${{ steps.version.outputs.version }}-$env:ARCH.msi" -Arch $env:ARCH
       # The two installers of 0.3.1, the last release that had one for each scope, and its portable zip, as published:
       # checked against the release's SHA256SUMS, and that against its signature, as the app checks an update.
       - name: The installers of 0.3.1

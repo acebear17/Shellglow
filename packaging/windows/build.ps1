@@ -52,17 +52,10 @@ $ui = (Resolve-Path obj\wix-ui\wixext5\WixToolset.UI.wixext.dll).Path
 # 0.4 (-user.msi), is removed first, so only what this build made can be uploaded.
 Get-ChildItem $Out -Filter "Shellglow-*-$Arch*.msi" | Remove-Item -Force
 $msi = Join-Path $Out "Shellglow-$version-$Arch.msi"
-# The version of Microsoft's runtime the installer asks for (runtime.wxs): at least that of the compiler, says Microsoft,
-# and each program carries its linker's in its header. Never written down here: it changes with GitHub's machines.
-$needed = 'shellglow.exe', 'shellglow-mcp.exe', 'shellglow-script-worker.exe' | ForEach-Object {
-    $head = New-Object byte[] 4096
-    $file = [System.IO.File]::OpenRead((Join-Path $bin $_))
-    try { $null = $file.Read($head, 0, $head.Length) } finally { $file.Dispose() }
-    $pe = [BitConverter]::ToInt32($head, 0x3C)
-    [version] "$($head[$pe + 26]).$($head[$pe + 27])"
-} | Sort-Object -Descending | Select-Object -First 1
-# The registry key, the file's name and Microsoft's addresses in runtime.wxs are those of version 14.
-if ($needed.Major -ne 14 -or $needed.Minor -lt 1) { throw "the programs were linked by version ${needed}: look at runtime.wxs before going on" }
+# The version of Microsoft's runtime the installer asks for (runtime.wxs), read from the programs. Never written down here:
+# it changes with GitHub's machines.
+. ./imports.ps1
+$needed = Get-RuntimeNeeded ('shellglow.exe', 'shellglow-mcp.exe', 'shellglow-script-worker.exe' | ForEach-Object { Join-Path $bin $_ }) $Arch
 $runtime = @('-d', "RuntimeNeeded=$needed", '-d', "RuntimeBelow=14.$($needed.Minor - 1).65535.65535")
 dotnet wix build shellglow.wxs pages.wxs runtime.wxs -loc en-US.wxl -loc runtime.wxl -culture en-US -ext $ui -arch $Arch -d Version=$numbers -d "Bin=$bin" -d Art=obj/art @runtime -o $msi
 if ($LASTEXITCODE -ne 0) { throw 'wix build failed' }
