@@ -17,6 +17,7 @@ check "$skip" README.md .github/workflows/ci.yml
 check "$skip" scripts/quality/coverage.py .github/workflows/scheduled.yml docs/dev/ci.md
 check "$skip" .github/workflows/macos.yml .github/workflows/windows.yml
 check "$skip" scripts/release/assets.py
+check "$skip" LICENSE THIRD-PARTY-NOTICES.txt packaging/notices/parts.toml packaging/notices/texts/apache/LICENSE-2.0.txt
 check "$test_only" packaging/macos/bundle.sh
 check "$full" .cargo/config.toml
 check "$full" scripts/quality/coverage.py scripts/ci-performance-build.sh

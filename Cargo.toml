@@ -23,6 +23,9 @@ shellglow-osbind = { path = "crates/shellglow-osbind" }
 shellglow-editor = { path = "crates/shellglow-editor" }
 shellglow-editor-ui = { path = "crates/shellglow-editor-ui" }
 shellglow-script = { path = "crates/shellglow-script" }
+# At each upgrade, and for another style, read REUSE.toml in Slint's source: it says whose pictures, fonts and code are in
+# these crates.
+# packaging/notices/parts.toml repeats what it says.
 slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "accessibility", "unstable-winit-030"] }
 slint-build = "=1.19.1"
 i-slint-backend-testing = "=1.19.1"
