@@ -267,6 +267,12 @@ class MacosLanguages(unittest.TestCase):
         self.assertEqual(self.run_check(lprojs, help_rs="// no list\n"), [(docs.HELP_RS, 1, "LANGUAGES")])
         self.assertEqual(self.run_check(lprojs, check_sh="#!/bin/sh\n"), [(docs.MACOS_CHECK, 1, "for language in ...")])
 
+    def test_missing_check_sh_fails(self):
+        lprojs = [f"packaging/macos/{lang}.lproj/InfoPlist.strings" for lang in ("en", "pt-PT", "es")]
+        files = docs.Files([docs.HELP_RS, *lprojs])
+        texts = {docs.HELP_RS: self.help_rs}
+        self.assertEqual(found(docs.check_macos_languages(files, texts)), [(docs.MACOS_CHECK, 1, docs.MACOS_CHECK)])
+
 
 class Whole(unittest.TestCase):
     """The program itself, in a small repository of its own."""
@@ -346,6 +352,19 @@ class Whole(unittest.TestCase):
         self.assertEqual(self.run_it()[0], 0)
         os.remove(self.root / "docs/guide.md")
         self.assertEqual(self.run_it()[0], 1)
+
+    def test_macos_languages_are_checked_by_main(self):
+        self.write(docs.HELP_RS, 'const LANGUAGES: [&str; 1] = ["es"];\n')
+        self.write("packaging/macos/en.lproj/InfoPlist.strings", "")
+        self.write(docs.MACOS_CHECK, "#!/bin/sh\nfor language in en; do\n    true\ndone\n")
+        code, said = self.run_it()
+        self.assertEqual(code, 1, said)
+        self.assertIn("es.lproj/InfoPlist.strings", said)
+        self.assertIn("packaging/macos/check.sh", said)
+        self.write("packaging/macos/es.lproj/InfoPlist.strings", "")
+        self.write(docs.MACOS_CHECK, "#!/bin/sh\nfor language in en es; do\n    true\ndone\n")
+        code, said = self.run_it()
+        self.assertEqual(code, 0, said)
 
 
 if __name__ == "__main__":

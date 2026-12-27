@@ -91,7 +91,7 @@ These are told apart: **no baseline** (said, nothing compared), **another compil
 
 ## What the documentation points to
 
-`python3 scripts/quality/docs.py` checks what can be decided by looking: links and their headings, paths named in documents and scripts, the crates and tests in `cargo` commands, ADR numbers and the index in `docs/adr/`, and that each workflow is on this page and each crate in `AGENTS.md` and `CONTRIBUTING.md`. An example that isn't meant to exist goes in `ACCEPTED`, with the reason.
+`python3 scripts/quality/docs.py` checks what can be decided by looking: links and their headings, paths named in documents and scripts, the crates and tests in `cargo` commands, ADR numbers and the index in `docs/adr/`, that each workflow is on this page and each crate in `AGENTS.md` and `CONTRIBUTING.md`, and that `packaging/macos/` and `packaging/macos/check.sh` have the same languages as the manual (`crates/shellglow-ui/src/help.rs`). An example that isn't meant to exist goes in `ACCEPTED`, with the reason.
 
 Whether a sentence is still true needs a reader. A pull request that changes what the app does changes the pages about it, and the reviewer looks for that. Links to other sites aren't tried: a site that is down shouldn't stop a merge.
 
