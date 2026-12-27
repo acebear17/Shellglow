@@ -68,16 +68,26 @@ Installing the runtime needs an administrator, even if you install Shellglow jus
 doesn't download or start it for you, and doesn't go on without it.
 
 This page is in English, German, Spanish, French or Portuguese, after the language Windows is shown in, and in English
-for any other. A small script inside the installer does the checking, and checks once more after the last page. On a
-computer that blocks scripts in installers, the page is in English and can't check again: once the runtime is installed,
-choose **Cancel** and open the installer again. It then looks one last time when you choose **Install**.
+for any other. A small script inside the installer does the checking, and checks once more after the last page, right
+before anything is changed.
+
+On a computer that blocks scripts in installers:
+
+- The page is in English and can't check again. Once the runtime is installed, choose **Cancel** and open the installer
+  again.
+- The check that counts is made when you choose **Install**, not after it. If the runtime isn't fully installed, you may
+  only be told then.
+- The installer doesn't show whether Shellglow is already installed for you or for everyone. Choose the same as before;
+  otherwise it stops and changes nothing.
 
 The installer compares only the first two numbers of the version, such as 14.52, so it can't tell an early 14.52 from a
 later one. An early one is accepted, but may lack fixes that Shellglow was built to expect. Microsoft's current download
 is the one to have.
 
 An update stops too when the runtime is missing or too old, and leaves the version you have as it is. From 0.4.0,
-Shellglow then names the runtime and offers Microsoft's download. **Up to 0.3.1** it can only say that the Windows
+Shellglow then names the runtime and offers Microsoft's download, soon after it opens again or the next time you open it
+with the same profile. If it couldn't read what the installer answered, it says nothing, and you still have the version
+you had. **Up to 0.3.1** it can only say that the Windows
 installer stopped with code 1603: install the runtime from the table, then update again.
 
 The portable zip can't check. If Windows says that `VCRUNTIME140.dll` wasn't found, install the runtime from the table
