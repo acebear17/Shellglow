@@ -12,10 +12,13 @@ use shellglow_core::desktop::{Frame, Rect};
 use shellglow_core::live::{Notice, State};
 use shellglow_core::model::{Host, Protocol};
 use shellglow_core::workspace::Workspace;
-use slint::Model;
+use slint::platform::{PointerEventButton, WindowEvent};
+use slint::{ComponentHandle, LogicalPosition, Model, SharedString};
+use std::cell::RefCell;
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::rc::Rc;
+use std::sync::mpsc::{Sender, channel};
 use std::time::Duration;
 
 /// The size of the made-up remote screen.
@@ -24,18 +27,23 @@ const SIZE: (u16, u16) = (16, 8);
 /// A VNC server with no encryption and no password, showing a red screen. It answers every whole-screen
 /// request and nothing else. Returns its port.
 fn vnc_server() -> u16 {
+    vnc_server_telling(channel().0)
+}
+/// The same server, telling of each key that arrives: whether it goes down, and its keysym.
+fn vnc_server_telling(keys: Sender<(bool, u32)>) -> u16 {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = listener.local_addr().unwrap().port();
     std::thread::spawn(move || {
         for stream in listener.incoming().flatten() {
+            let keys = keys.clone();
             std::thread::spawn(move || {
-                let _ = serve(stream);
+                let _ = serve(stream, &keys);
             });
         }
     });
     port
 }
-fn serve(mut s: TcpStream) -> std::io::Result<()> {
+fn serve(mut s: TcpStream, keys: &Sender<(bool, u32)>) -> std::io::Result<()> {
     let take = |s: &mut TcpStream, n: usize| -> std::io::Result<Vec<u8>> {
         let mut b = vec![0; n];
         s.read_exact(&mut b)?;
@@ -77,7 +85,10 @@ fn serve(mut s: TcpStream) -> std::io::Result<()> {
                     s.write_all(&u)?;
                 }
             }
-            Some(4) => drop(take(&mut s, 7)?),
+            Some(4) => {
+                let m = take(&mut s, 7)?;
+                let _ = keys.send((m[0] != 0, u32::from_be_bytes([m[3], m[4], m[5], m[6]])));
+            }
             Some(5) => drop(take(&mut s, 5)?),
             Some(6) => {
                 let head = take(&mut s, 7)?;
@@ -123,7 +134,10 @@ fn until(w: &World, id: &str, wanted: impl Fn(&State) -> bool) {
 }
 /// A desktop of the made-up server, connected, with the question about its missing encryption answered.
 fn connected(w: &World, agree: bool) -> String {
-    let host = desktop_host(w, "lab", Protocol::Vnc, vnc_server());
+    connected_to(w, vnc_server(), agree)
+}
+fn connected_to(w: &World, port: u16, agree: bool) -> String {
+    let host = desktop_host(w, "lab", Protocol::Vnc, port);
     let id = open(w, &host);
     until(w, &id, |s| *s == State::Ready);
     assert!(w.ui.api().get_prompt_open(), "an unencrypted screen is asked about first");
@@ -383,6 +397,70 @@ fn a_connected_desktop_keeps_the_keys_except_its_own_shortcuts() {
 }
 
 #[test]
+fn typing_with_shift_reaches_a_vnc_server_as_the_keys_pressed() {
+    let w = world();
+    let (tell, keys) = channel();
+    let id = connected_to(&w, vnc_server_telling(tell), true);
+    let c = w.ui.content(&id).unwrap();
+    let key = |text: &str, down, shift| {
+        c.key(&w.ui, &KeyPress { text, down, repeat: false, ctrl: false, alt: false, shift, meta: false });
+    };
+    let came = |n: usize| -> Vec<(bool, u32)> {
+        (0..n).map(|_| keys.recv_timeout(Duration::from_secs(10)).expect("a key in time")).collect()
+    };
+    let shift: slint::SharedString = slint::platform::Key::Shift.into();
+    key(&shift, true, true);
+    key("+", true, true);
+    key("+", false, true);
+    key(&shift, false, false);
+    assert_eq!(came(4), [(true, 0xffe1), (true, 0x2b), (false, 0x2b), (false, 0xffe1)]);
+
+    // Only looking: the next key to arrive is the one pressed after it was turned off again.
+    c.act(&w.ui, "view-only");
+    key(&shift, true, true);
+    key("A", true, true);
+    key(&shift, false, false);
+    c.act(&w.ui, "view-only");
+    key("b", true, false);
+    assert_eq!(came(2), [(true, 0x62), (false, 0x62)]);
+}
+
+/// Over RDP, whether two Shift keys were let go together is read from this: Windows reports only the last of them.
+#[test]
+fn the_window_says_whether_the_other_shift_is_held_when_one_comes_up() {
+    let w = world();
+    let id = connected(&w, true);
+    picture(&w, &id);
+    let said: Rc<RefCell<Vec<(SharedString, bool, bool)>>> = Rc::default();
+    let note = said.clone();
+    w.ui.api().on_content_key(move |_, text, down, _, _, _, shift, _| {
+        note.borrow_mut().push((text, down, shift));
+        true
+    });
+    let win = w.ui.app.window();
+    let size = win.size().to_logical(win.scale_factor());
+    let (position, button) =
+        (LogicalPosition::new(size.width / 2., size.height / 2.), PointerEventButton::Left);
+    win.dispatch_event(WindowEvent::PointerPressed { position, button });
+    win.dispatch_event(WindowEvent::PointerReleased { position, button });
+    let (left, right): (SharedString, SharedString) =
+        (slint::platform::Key::Shift.into(), slint::platform::Key::ShiftR.into());
+    for (one, other) in [(&left, &right), (&right, &left)] {
+        for (first, last) in [(one, other), (other, one)] {
+            for text in [one, other] {
+                win.dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
+            }
+            for text in [first, last] {
+                win.dispatch_event(WindowEvent::KeyReleased { text: text.clone() });
+            }
+            let expected =
+                [(one, true, true), (other, true, true), (first, false, true), (last, false, false)];
+            assert_eq!(said.take(), expected.map(|(text, down, shift)| (text.clone(), down, shift)));
+        }
+    }
+}
+
+#[test]
 fn closing_a_connected_desktop_asks_first_unless_told_not_to() {
     let w = world();
     let id = connected(&w, true);
@@ -635,6 +713,11 @@ fn keys_are_named_for_the_remote_computer() {
     assert_eq!(of(K::F12), Some(Pressed::Key(Key::F(12))));
     assert_eq!(of(K::ControlR), Some(Pressed::Key(Key::ControlRight)));
     assert_eq!(of(K::Meta), Some(Pressed::Key(Key::Meta)));
+    // The keys that decide which character another one types.
+    assert_eq!(of(K::Shift), Some(Pressed::Key(Key::Shift)));
+    assert_eq!(of(K::ShiftR), Some(Pressed::Key(Key::ShiftRight)));
+    assert_eq!(of(K::AltGr), Some(Pressed::Key(Key::AltGr)));
+    assert_eq!(of(K::CapsLock), Some(Pressed::Key(Key::CapsLock)));
     assert_eq!(pressed("a"), Some(Pressed::Char('a')));
     assert_eq!(pressed("ç"), Some(Pressed::Char('ç')));
     assert_eq!(pressed("€"), Some(Pressed::Char('€')));
