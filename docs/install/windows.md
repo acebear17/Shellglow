@@ -39,13 +39,14 @@ Installing the runtime needs an administrator, even if you install Shellglow jus
 doesn't download or start it for you, and doesn't go on without it.
 
 This page is in English, German, Spanish, French or Portuguese, after the language Windows is shown in, and in English
-for any other. **Check Again** is a small script inside the installer. On a computer that blocks scripts in installers,
-the page is in English and can't look again: once the runtime is installed, choose **Cancel** and open the installer
-again.
+for any other. A small script inside the installer does the checking, and checks once more after the last page. On a
+computer that blocks scripts in installers, the page is in English and can't check again: once the runtime is installed,
+choose **Cancel** and open the installer again. Don't remove the runtime there while the installer is open, because it
+wouldn't notice.
 
-The installer compares the first two numbers of the version, such as 14.52: Shellglow's programs record no more of the
-version they were built with. So it can't tell an early 14.52 from a later one. Microsoft's current download is the one
-to have.
+The installer compares only the first two numbers of the version, such as 14.52, so it can't tell an early 14.52 from a
+later one. An early one is accepted, but may lack fixes that Shellglow was built to expect. Microsoft's current download
+is the one to have.
 
 An update stops too when the runtime is missing or too old, and leaves the version you have as it is. From 0.4.0,
 Shellglow then names the runtime and offers Microsoft's download. **Up to 0.3.1** it can only say that the Windows
@@ -97,7 +98,8 @@ Add `/l*v install.log` to keep a log, or use `/passive` instead of `/qn` to show
   nothing and ends with 1603. The log and the Application event log (source `MsiInstaller`) say what is needed, what was
   found and where to get it: look for `Shellglow needs the Microsoft Visual C++ v14 Redistributable`. The same goes for
   an update, and the installed version stays as it was. Update the runtime before Shellglow: a new version may need a
-  newer one. Repair and uninstall never look at it.
+  newer one. Other problems end with 1603 too, so go by that line, not by the code. Repair and uninstall never require
+  the runtime.
 - **The defaults** (`SHELLGLOW_UPDATES_CHECK`, `SHELLGLOW_AI_ACCESS`, `SHELLGLOW_LANGUAGE`) are written as recommended
   policy only when installing for everyone. Give them again with each update, or set them by Group Policy instead.
   The [policy reference](../policy-reference.md) lists the values.
@@ -113,9 +115,12 @@ Add `/l*v install.log` to keep a log, or use `/passive` instead of `/qn` to show
   (one account). The product code changes with each version, so don't detect by product code. Add Microsoft's runtime
   as a Windows app (Win32) of its own, with install behaviour *System*, and make it a
   [dependency](https://learn.microsoft.com/en-us/intune/intune-service/apps/apps-win32-add#step-5-dependencies) of
-  Shellglow, set to install automatically. To detect it, use the file `%SystemRoot%\System32\vcruntime140.dll` with a
-  version of at least the one Shellglow's log names, not associated with a 32-bit app. Only Win32 apps can have
-  dependencies: a line-of-business app (`.msi`) can't.
+  Shellglow, set to install automatically. To detect it, use two rules, as Shellglow's installer looks for both, neither
+  associated with a 32-bit app: the file `%SystemRoot%\System32\vcruntime140.dll` with a version of at least the one
+  Shellglow's log names, and the value `Installed` = `1` (integer) under
+  `HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64`, or `…\arm64` for the ARM64 installer. It is
+  the installer's architecture that counts, not the computer's: the x64 installer on an ARM computer needs Microsoft's
+  x64 runtime. Only Win32 apps can have dependencies: a line-of-business app (`.msi`) can't.
 - **Group Policy software installation** takes no command line. Give it a transform (`.mst`) that sets `ALLUSERS` to
   `1`, made with any MSI table editor (Orca, for example). It has no dependencies either: deploy Microsoft's runtime
   before, with a startup script, for example.
@@ -127,8 +132,9 @@ Add `/l*v install.log` to keep a log, or use `/passive` instead of `/qn` to show
 
 The release checks run these commands on throwaway machines (`packaging/windows/check.ps1`): as an administrator, as
 SYSTEM, and the install for one account as an ordinary account. They then take Microsoft's runtime away, or put an older
-one there, and try installing, updating, repairing and removing again (`packaging/windows/without-runtime.ps1`). Intune,
-Group Policy and winget themselves aren't part of those checks. Blocked scripts were tried by hand, on x64 only.
+one there, and try installing, updating, repairing and removing again (`packaging/windows/without-runtime.ps1`), also
+with an installer whose script fails. Intune, Group Policy and winget themselves aren't part of those checks. Windows
+without a script engine was tried by hand, on x64 only.
 
 ## Coming from 0.3.1 or earlier
 
