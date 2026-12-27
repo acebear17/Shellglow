@@ -15,7 +15,7 @@ use crate::session::{Answer, KnownHosts, Question, net::Tcp};
 use crate::store::Store;
 use crate::transfer::testing::TempDir;
 use shellglow_policy::{Layer, Policy, RawValue, Source};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet, VecDeque};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -156,16 +156,30 @@ struct Noted {
     view_only: Mutex<Vec<bool>>,
     clipboard: Mutex<Vec<Clipboard>>,
     closed: Mutex<u32>,
+    /// How many of the next inputs it refuses, as one that is far behind does.
+    refuses: Mutex<usize>,
 }
 
 impl Noted {
     fn inputs(&self) -> Vec<Input> {
         std::mem::take(&mut *self.inputs.lock().unwrap())
     }
+    /// Do something of which the first inputs are refused, this many at most.
+    fn refusing<T>(&self, inputs: usize, act: impl FnOnce() -> T) -> T {
+        *self.refuses.lock().unwrap() = inputs;
+        let done = act();
+        *self.refuses.lock().unwrap() = 0;
+        done
+    }
 }
 
 impl Remote for Noted {
     fn send(&self, input: Input) -> crate::Result<()> {
+        let mut refuses = self.refuses.lock().unwrap();
+        if *refuses > 0 {
+            *refuses -= 1;
+            return Err(crate::Error::Connect("far behind".into()));
+        }
         self.inputs.lock().unwrap().push(input);
         Ok(())
     }
@@ -280,6 +294,468 @@ fn turning_only_looking_on_lets_go_of_held_keys_first() {
     d.set_view_only(true);
     assert!(!d.holds_keys());
     assert_eq!(remote.inputs(), vec![Input::Strokes(vec![Stroke::Key(Key::Control, false)])]);
+}
+
+#[test]
+fn over_rdp_a_character_is_sent_without_shift_after_every_reconnect_too() {
+    let shift = Mods { shift: true, ..NONE };
+    let plus = || Input::Strokes(vec![Stroke::Text('+')]);
+    let goes = |down| Input::Strokes(vec![Stroke::Key(Key::Shift, down)]);
+    let at = |buttons| Input::Pointer { x: 3, y: 3, buttons };
+    // VNC sends a character with Shift held, as every viewer does.
+    let vnc = vec![goes(true), plus(), at(0), goes(false)];
+    for (kind, expected) in [(Kind::Rdp, vec![plus(), at(0)]), (Kind::Vnc, vnc)] {
+        let (d, mut remote, _) = desktop(Plan::new(kind));
+        for connection in 1..=3 {
+            d.key(Pressed::Key(Key::Shift), true, shift);
+            d.key(Pressed::Char('+'), true, shift);
+            // A mere move: no button is down, whatever was when the connection before ended.
+            d.pointer(3, 3, 0);
+            d.key(Pressed::Key(Key::Shift), false, NONE);
+            assert_eq!(remote.inputs(), expected, "{kind:?}, connection {connection}");
+            // What a reconnect does: the session is gone, in the middle of a drag here, the host is read again, the
+            // next session runs.
+            d.pointer(3, 3, 1);
+            d.detach();
+            d.apply_plan(Plan::new(kind));
+            remote = Arc::new(Noted::default());
+            d.attach(remote.clone());
+        }
+    }
+}
+
+#[test]
+fn the_pointer_finds_shift_pressed_when_it_is_held() {
+    let shift = Mods { shift: true, ..NONE };
+    let goes = |down| Input::Strokes(vec![Stroke::Key(Key::Shift, down)]);
+    let at = |buttons| Input::Pointer { x: 3, y: 3, buttons };
+    for kind in [Kind::Rdp, Kind::Vnc] {
+        let (d, remote, _) = desktop(Plan::new(kind));
+        d.key(Pressed::Key(Key::Shift), true, shift);
+        [0, 1, 1, 0].into_iter().for_each(|buttons| d.pointer(3, 3, buttons));
+        d.key(Pressed::Key(Key::Shift), false, NONE);
+        assert_eq!(remote.inputs(), [goes(true), at(0), at(1), at(1), at(0), goes(false)], "{kind:?}");
+
+        // Pressed while a button is down, and that let go at once: what is dragged is dropped with Shift.
+        d.pointer(3, 3, 1);
+        d.key(Pressed::Key(Key::Shift), true, shift);
+        d.pointer(3, 3, 0);
+        d.key(Pressed::Key(Key::Shift), false, NONE);
+        assert_eq!(remote.inputs(), [at(1), goes(true), at(0), goes(false)], "{kind:?}");
+    }
+}
+
+#[test]
+fn over_rdp_shift_that_types_comes_back_for_a_click_or_the_wheel_only() {
+    let shift = Mods { shift: true, ..NONE };
+    let goes = |down| Input::Strokes(vec![Stroke::Key(Key::Shift, down)]);
+    let typed = |c| Input::Strokes(vec![Stroke::Text(c)]);
+    let at = |buttons| Input::Pointer { x: 3, y: 3, buttons };
+    let (d, remote, _) = desktop(Plan::new(Kind::Rdp));
+    d.key(Pressed::Key(Key::Shift), true, shift);
+    // The mouse gets a knock while somebody types: Shift isn't pressed and let go there around each character.
+    for c in ['A', 'B'] {
+        d.key(Pressed::Char(c), true, shift);
+        d.pointer(3, 3, 0);
+    }
+    assert_eq!(remote.inputs(), [typed('A'), at(0), typed('B'), at(0)]);
+    d.pointer(3, 3, 1);
+    d.pointer(3, 3, 0);
+    assert_eq!(remote.inputs(), [goes(true), at(1), at(0)]);
+    d.key(Pressed::Char('C'), true, shift);
+    d.wheel(3, 3, 1, 0);
+    let let_go = |c| Input::Strokes(vec![Stroke::Key(Key::Shift, false), Stroke::Text(c)]);
+    let turned = Input::Wheel { x: 3, y: 3, vertical: 1, horizontal: 0 };
+    assert_eq!(remote.inputs(), [let_go('C'), goes(true), turned]);
+    d.key(Pressed::Key(Key::Shift), false, NONE);
+    assert_eq!(remote.inputs(), [goes(false)]);
+
+    // Typed in the middle of a drag: what is dragged is still dropped with Shift. The move after it is only a move.
+    d.key(Pressed::Key(Key::Shift), true, shift);
+    d.pointer(3, 3, 1);
+    d.key(Pressed::Char('D'), true, shift);
+    d.pointer(3, 3, 0);
+    assert_eq!(remote.inputs(), [goes(true), at(1), let_go('D'), goes(true), at(0)]);
+    d.key(Pressed::Char('E'), true, shift);
+    d.pointer(3, 3, 0);
+    d.key(Pressed::Key(Key::Shift), false, NONE);
+    assert_eq!(remote.inputs(), [let_go('E'), at(0)]);
+}
+
+/// A session that is far behind refuses what is done, and that is lost. What it would have said of Shift isn't.
+#[test]
+fn over_rdp_what_was_refused_of_shift_is_said_before_the_next_thing() {
+    let shift = Mods { shift: true, ..NONE };
+    let goes = |down| Input::Strokes(vec![Stroke::Key(Key::Shift, down)]);
+    let at = |buttons| Input::Pointer { x: 3, y: 3, buttons };
+    let (d, remote, _) = desktop(Plan::new(Kind::Rdp));
+    d.key(Pressed::Key(Key::Shift), true, shift);
+    d.key(Pressed::Char('A'), true, shift);
+    assert_eq!(remote.inputs(), [Input::Strokes(vec![Stroke::Text('A')])]);
+
+    // A click with a Shift that has typed is lost. The next one still finds it pressed, once.
+    remote.refusing(usize::MAX, || [1, 0].into_iter().for_each(|buttons| d.pointer(3, 3, buttons)));
+    [1, 0].into_iter().for_each(|buttons| d.pointer(3, 3, buttons));
+    assert_eq!(remote.inputs(), [goes(true), at(1), at(0)]);
+    // Only Shift is refused: a click without it would be something else than what was done.
+    d.key(Pressed::Char('B'), true, shift);
+    remote.inputs();
+    remote.refusing(1, || d.pointer(3, 3, 1));
+    assert!(remote.inputs().is_empty());
+    d.pointer(3, 3, 0);
+    assert_eq!(remote.inputs(), [goes(true), at(0)]);
+
+    // A character is lost, and with it that Shift comes up for it. It doesn't stay down there.
+    remote.refusing(usize::MAX, || d.key(Pressed::Char('C'), true, shift));
+    d.key(Pressed::Key(Key::Shift), false, NONE);
+    d.key(Pressed::Char('d'), true, NONE);
+    assert_eq!(remote.inputs(), [goes(false), Input::Strokes(vec![Stroke::Text('d')])]);
+
+    // Both Shift keys right after a character are lost. The one still held is found pressed by the next key.
+    let (right, left) = (Pressed::Key(Key::ShiftRight), Pressed::Key(Key::Left));
+    d.key(Pressed::Key(Key::Shift), true, shift);
+    d.key(Pressed::Char('A'), true, shift);
+    d.key(right, true, shift);
+    remote.inputs();
+    remote.refusing(usize::MAX, || d.key(right, false, shift));
+    d.key(left, true, shift);
+    let found = Input::Strokes(vec![
+        Stroke::Key(Key::Shift, true),
+        Stroke::Key(Key::ShiftRight, false),
+        Stroke::Key(Key::Left, true),
+    ]);
+    assert_eq!(remote.inputs(), [found]);
+    d.key(left, false, shift);
+    d.key(Pressed::Key(Key::Shift), false, NONE);
+    remote.inputs();
+
+    // A drop is lost. The button comes up there with the next move, and finds the Shift that is held by then.
+    d.pointer(3, 3, 1);
+    remote.refusing(1, || d.pointer(3, 3, 0));
+    d.key(Pressed::Key(Key::Shift), true, shift);
+    d.key(Pressed::Char('E'), true, shift);
+    remote.inputs();
+    [0, 0].into_iter().for_each(|buttons| d.pointer(3, 3, buttons));
+    assert_eq!(remote.inputs(), [goes(true), at(0), at(0)]);
+}
+
+/// One thing a person does at a desktop. A key or the button goes down, or comes up when it is down.
+#[derive(Clone, Copy, Debug)]
+enum Does {
+    Key(Key),
+    /// Both Shift keys come up, and only this one, the last, is reported, as on Windows.
+    BothUp(Key),
+    /// What is held is reported going down again, as some systems do while it is.
+    Repeats,
+    Types,
+    Button,
+    Moves,
+    Turns,
+    /// The keyboard goes elsewhere, whatever is held.
+    Leaves,
+}
+
+/// What is held at this computer and at the remote one, as the remote one was told.
+#[derive(Default)]
+struct Held {
+    done: Vec<Does>,
+    /// How many inputs of each were refused, in the walk where that happens.
+    refused: Vec<usize>,
+    here: Vec<Key>,
+    there: Vec<Key>,
+    /// The Shift keys that have typed, and that the remote computer doesn't know of since.
+    typed: Vec<Key>,
+    /// The modifiers pressed since the last character.
+    since: Vec<Key>,
+    /// Modifiers that were held together until one came up, and weren't there yet. With one of them pressed since the
+    /// last character, that can mean something there.
+    together: Vec<Vec<Key>>,
+    button: u8,
+    button_there: u8,
+}
+
+const SHIFTS: [Key; 2] = [Key::Shift, Key::ShiftRight];
+
+fn is_shift(k: &Key) -> bool {
+    SHIFTS.contains(k)
+}
+/// The same keys, whatever their order.
+fn same(a: &[Key], b: &[Key]) -> bool {
+    a.len() == b.len() && a.iter().all(|k| b.contains(k))
+}
+fn modifiers(keys: &[Key]) -> Vec<Key> {
+    keys.iter().copied().filter(|k| k.is_modifier()).collect()
+}
+
+impl Held {
+    /// All a person can do now, with these keys.
+    fn things(&self, keys: &[Key]) -> Vec<Does> {
+        let mut things: Vec<_> = keys.iter().copied().map(Does::Key).collect();
+        things.extend([Does::Types, Does::Button, Does::Moves, Does::Turns, Does::Leaves]);
+        things.extend((!self.here.is_empty()).then_some(Does::Repeats));
+        if SHIFTS.iter().all(|k| self.here.contains(k)) {
+            things.extend(SHIFTS.map(Does::BothUp));
+        }
+        things
+    }
+
+    fn mods(&self) -> Mods {
+        Mods {
+            ctrl: self.here.contains(&Key::Control),
+            alt: self.here.contains(&Key::AltGr),
+            shift: self.here.iter().any(is_shift),
+            meta: false,
+        }
+    }
+
+    /// Do one thing.
+    fn act(&mut self, does: Does, d: &Desktop) {
+        self.done.push(does);
+        match does {
+            Does::Key(k) => {
+                let down = !self.here.contains(&k);
+                self.here.retain(|h| *h != k);
+                self.here.extend(down.then_some(k));
+                d.key(Pressed::Key(k), down, self.mods());
+            }
+            Does::BothUp(last) => {
+                self.here.retain(|h| !is_shift(h));
+                d.key(Pressed::Key(last), false, self.mods());
+            }
+            Does::Repeats => self.here.iter().for_each(|k| d.key(Pressed::Key(*k), true, self.mods())),
+            Does::Types => {
+                [true, false].into_iter().for_each(|down| d.key(Pressed::Char('x'), down, self.mods()))
+            }
+            Does::Button => {
+                self.button ^= 1;
+                d.pointer(3, 3, self.button);
+            }
+            Does::Moves => d.pointer(3, 3, self.button),
+            Does::Turns => d.wheel(3, 3, 1, 0),
+            Does::Leaves => {
+                self.here.clear();
+                d.release_keys();
+            }
+        }
+        assert_eq!(d.holds_keys(), !self.here.is_empty(), "{:?}", self.done);
+    }
+
+    /// Do one thing, and compare what arrives with what is held here.
+    fn after(&mut self, does: Does, d: &Desktop, remote: &Noted) {
+        let mut before = self.here.clone();
+        self.act(does, d);
+        let done = &self.done;
+        let ups = match does {
+            Does::Key(k) if before.contains(&k) => vec![k],
+            Does::BothUp(Key::Shift) => vec![Key::ShiftRight, Key::Shift],
+            Does::BothUp(_) => SHIFTS.to_vec(),
+            _ => Vec::new(),
+        };
+        let shift_since = before.iter().any(|k| is_shift(k) && self.since.contains(k));
+        let mods = self.mods();
+        let text = matches!(does, Does::Types) && mods.ctrl == mods.alt;
+        // Whether the remote computer has to know by now exactly what is held here.
+        let tells = match does {
+            // A Shift is told of when it comes up without having typed.
+            Does::Key(k) if is_shift(&k) => ups.contains(&k) && !self.typed.contains(&k),
+            Does::BothUp(_) => ups.iter().any(|k| !self.typed.contains(k)),
+            // Another modifier takes along what happened with Shift since the last character.
+            Does::Key(k) if k.is_modifier() => ups.is_empty() || shift_since,
+            Does::Key(_) => ups.is_empty(),
+            Does::Repeats => self.here.iter().any(|k| !k.is_modifier()),
+            Does::Types => !text,
+            Does::Moves => self.button != 0,
+            Does::Button | Does::Turns => true,
+            Does::Leaves => false,
+        };
+        // A mere move of the pointer may find it pressed, unless it has typed.
+        let may_tell = tells || matches!(does, Does::Moves) && !before.iter().any(|k| self.typed.contains(k));
+        let silent = match does {
+            Does::Key(Key::Shift | Key::ShiftRight) | Does::BothUp(_) | Does::Repeats => !tells,
+            Does::Leaves => before.is_empty(),
+            _ => false,
+        };
+        for up in ups {
+            let held = modifiers(&before);
+            if up.is_modifier() && held.len() > 1 && held.iter().any(|k| self.since.contains(k)) {
+                self.together.push(held);
+            }
+            before.retain(|k| *k != up);
+            self.since.retain(|k| *k != up);
+            self.typed.retain(|k| *k != up);
+        }
+        match does {
+            Does::Key(k) if self.here.contains(&k) && k.is_modifier() => {
+                self.typed.retain(|t| *t != k);
+                self.since.push(k);
+            }
+            Does::Leaves => {
+                self.typed.clear();
+                self.since.clear();
+                self.together.clear();
+            }
+            _ => {}
+        }
+
+        let arrived = remote.inputs();
+        assert_eq!(arrived.is_empty(), silent, "{done:?}: {arrived:?}");
+        let mut told = false;
+        self.together.retain(|keys| !same(keys, &modifiers(&self.there)));
+        for (at, input) in arrived.iter().enumerate() {
+            let Input::Strokes(strokes) = input else {
+                assert_eq!(at + 1, arrived.len(), "{done:?}: something is pressed after the pointer");
+                assert!(!tells || same(&self.there, &self.here), "{done:?}: it finds {:?}", self.there);
+                continue;
+            };
+            for stroke in strokes {
+                match *stroke {
+                    Stroke::Key(k, true) => {
+                        let again = self.there.contains(&k);
+                        assert!(!again || !k.is_modifier(), "{done:?}: {k:?} is pressed twice");
+                        self.there.extend((!again).then_some(k));
+                        told |= is_shift(&k);
+                        let whole = !tells || is_shift(&k) || same(&self.there, &self.here);
+                        assert!(whole, "{done:?}: {k:?} is pressed with {:?}", self.there);
+                    }
+                    Stroke::Key(k, false) => {
+                        let known = self.there.contains(&k) || matches!(does, Does::Leaves);
+                        assert!(known, "{done:?}: {k:?} comes up without having gone down");
+                        self.there.retain(|t| *t != k);
+                    }
+                    Stroke::Text(_) => {
+                        assert!(modifiers(&self.there).is_empty(), "{done:?}: {:?}", self.there);
+                    }
+                    Stroke::Place(..) => {
+                        assert!(same(&self.there, &self.here), "{done:?}: it finds {:?}", self.there);
+                    }
+                }
+                self.together.retain(|keys| !same(keys, &modifiers(&self.there)));
+            }
+        }
+        assert!(may_tell || !told, "{done:?}: nothing needs Shift, and it is pressed: {arrived:?}");
+        if text {
+            // It was typing, whatever was pressed for it.
+            self.typed = self.here.iter().copied().filter(is_shift).collect();
+            self.since.clear();
+            self.together.clear();
+        }
+        if tells || told {
+            assert!(same(&self.there, &self.here), "{done:?}: {:?} is held there: {arrived:?}", self.there);
+            assert!(self.together.is_empty(), "{done:?}: {:?} never were together there", self.together);
+            self.typed.clear();
+        }
+        assert!(self.there.iter().all(|k| self.here.contains(k)), "{done:?}: still {:?}", self.there);
+        let still = self.here.iter().any(|k| k.is_modifier());
+        assert!(still || self.together.is_empty(), "{done:?}: {:?} never were together there", self.together);
+    }
+
+    /// Do one thing of which the first inputs are refused, this many at most, and compare Shift there with Shift
+    /// here. Only Shift is told again.
+    fn after_refusing(&mut self, (refused, does): (usize, Does), d: &Desktop, remote: &Noted) {
+        self.refused.push(refused);
+        remote.refusing(refused, || self.act(does, d));
+        let done = (&self.done, &self.refused);
+        let shifts = |keys: &[Key]| SHIFTS.map(|k| keys.contains(&k));
+        for input in remote.inputs() {
+            let strokes = match input {
+                Input::Strokes(strokes) => strokes,
+                other => {
+                    // The wheel needs Shift, and so does a button that goes down, is down or comes up there.
+                    let mut needs_shift = true;
+                    if let Input::Pointer { buttons, .. } = other {
+                        needs_shift = self.button_there != 0 || buttons != 0;
+                        self.button_there = buttons;
+                    }
+                    let same = shifts(&self.there) == shifts(&self.here);
+                    assert!(same || !needs_shift, "{done:?}: {:?}", self.there);
+                    continue;
+                }
+            };
+            for stroke in strokes {
+                match stroke {
+                    Stroke::Key(k, down) if is_shift(&k) => {
+                        self.there.retain(|t| *t != k);
+                        self.there.extend(down.then_some(k));
+                    }
+                    Stroke::Text(_) => {
+                        assert!(self.there.is_empty(), "{done:?}: typed with {:?}", self.there)
+                    }
+                    Stroke::Place(_, true) => {
+                        assert_eq!(shifts(&self.there), shifts(&self.here), "{done:?}");
+                    }
+                    _ => {}
+                }
+            }
+        }
+        let stays = self.there.iter().any(|k| !self.here.contains(k));
+        assert!(refused > 0 || !stays, "{done:?}: {:?} stays down", self.there);
+    }
+
+    /// All that what comes next can depend on.
+    fn state(&self, d: &Desktop) -> String {
+        let sorted = |keys: &[Key]| {
+            let mut names: Vec<String> = keys.iter().map(|k| format!("{k:?}")).collect();
+            names.sort();
+            names
+        };
+        let sets = [&self.there, &self.typed, &self.since].map(|keys| sorted(keys));
+        let mut together: Vec<_> = self.together.iter().map(|keys| sorted(keys)).collect();
+        together.sort();
+        together.dedup();
+        let buttons = (self.button, self.button_there);
+        format!("{:?} {sets:?} {together:?} {buttons:?} {:?}", self.here, d.typist)
+    }
+}
+
+/// Does each thing once in every state that can be reached, however long the way there is. Says how many there are.
+fn everywhere<T: Copy>(
+    things: impl Fn(&Held) -> Vec<T>,
+    after: impl Fn(&mut Held, T, &Desktop, &Noted),
+) -> usize {
+    let (d, remote, _) = desktop(Plan::new(Kind::Rdp));
+    let go = |way: &[T]| {
+        // A session that has just begun, as after a reconnect.
+        d.attach(remote.clone());
+        remote.inputs();
+        let mut held = Held::default();
+        way.iter().for_each(|thing| after(&mut held, *thing, &d, &remote));
+        held
+    };
+    let mut known = HashSet::new();
+    let mut ways = VecDeque::from([Vec::new()]);
+    while let Some(way) = ways.pop_front() {
+        for thing in things(&go(&way)) {
+            let further = [&way[..], &[thing]].concat();
+            if known.insert(go(&further).state(&d)) {
+                ways.push_back(further);
+            }
+        }
+    }
+    known.len()
+}
+
+#[test]
+fn over_rdp_only_text_arrives_without_shift_in_whatever_order_things_are_done() {
+    let keys = [Key::Shift, Key::ShiftRight, Key::Control, Key::AltGr, Key::Left];
+    let states = everywhere(|held| held.things(&keys), Held::after);
+    assert!(states > 1000, "only {states} states");
+}
+
+#[test]
+fn over_rdp_shift_is_right_again_whatever_was_refused() {
+    // More inputs than any one thing sends.
+    const ALL: usize = 9;
+    // Each is taken, refused, or, where the pointer needs Shift first, refused in part.
+    let things = |held: &Held| {
+        let things = held.things(&[Key::Shift, Key::ShiftRight, Key::Control]).into_iter();
+        let ways = things.flat_map(|does| {
+            let in_part = matches!(does, Does::Button | Does::Moves | Does::Turns).then_some(1);
+            [0, ALL].into_iter().chain(in_part).map(move |refused| (refused, does))
+        });
+        ways.collect()
+    };
+    let states = everywhere(things, Held::after_refusing);
+    assert!(states > 1000, "only {states} states");
 }
 
 #[test]

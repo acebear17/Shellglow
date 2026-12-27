@@ -98,6 +98,10 @@ The bar above the picture says how the connection is protected, and holds its to
 - **Full screen** (**Ctrl+Alt+Enter**): move the pointer to the top edge to bring the toolbar back.
 - **Connect again**, **Disconnect** and **Settings of this desktop**.
 
+#### Typing
+
+Over RDP, what you type is sent as characters, whatever keyboard you use. Some servers, such as xrdp on Linux, can type only what a US keyboard has: a character such as é, ß or € doesn't arrive there. An accent by itself, such as ^ or ~ on a key that waits for the next letter, doesn't arrive on any server. Copy such characters and paste them instead; **Clipboard** has to let text go to the remote computer. Keep the keyboard layout inside such a session at US: with another one, other characters arrive.
+
 #### Certificates and encryption
 
 The first time you connect to an RDP server whose certificate your computer doesn't already trust, Shellglow shows the certificate's fingerprint and asks before it signs in. If that certificate later changes, Shellglow warns you before anything is sent, as it does for a changed SSH key. Accept it only if you know why it changed.
@@ -119,7 +123,7 @@ The same choices for every host are in Settings, under **Remote desktops**.
 
 Shellglow's own RDP client signs in with a name and a password. It doesn't go through a Remote Desktop Gateway, doesn't sign in as the Windows account you are already using, doesn't span several monitors, and doesn't share drives, printers, smart cards, sound or files. For those, choose **The system's program**. Your organisation can decide which of the two may be used and what the clipboard may do.
 
-@index: remote desktop; RDP; VNC; full screen; Ctrl+Alt+Del; clipboard; certificate; fingerprint; view only; scaling; resolution; NLA; Remote Desktop Gateway; special keys
+@index: remote desktop; RDP; VNC; full screen; Ctrl+Alt+Del; clipboard; certificate; fingerprint; view only; scaling; resolution; NLA; Remote Desktop Gateway; special keys; keyboard layout; xrdp
 
 ## Groups {#hosts-groups}
 
