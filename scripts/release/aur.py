@@ -51,7 +51,7 @@ ARCHES = ("x86_64", "aarch64")
 TEMPLATE = ROOT / "packaging" / "aur" / "PKGBUILD-bin.in"
 RECIPE = "packaging/arch/PKGBUILD"
 REPAIRS = ROOT / "packaging" / "aur" / "repairs"
-MAINTAINER = "# Maintainer: acebear17 <121527825+acebear17@users.noreply.github.com>\n"
+MAINTAINER = "# Maintainer: acebear17 <packages@shellglow.dev>\n"
 # What a package's folder in the AUR holds.
 FILES = (".SRCINFO", "LICENSE", "PKGBUILD")
 # The line of a commit in the AUR that says which recipe this script made it of.

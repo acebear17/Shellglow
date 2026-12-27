@@ -52,7 +52,7 @@ cd "$clone"
 cp "$recipe/PKGBUILD" "$recipe/.SRCINFO" "$recipe/LICENSE" .
 chmod 644 PKGBUILD .SRCINFO LICENSE
 git add --force PKGBUILD .SRCINFO LICENSE
-git -c user.name=acebear17 -c user.email=121527825+acebear17@users.noreply.github.com -c commit.gpgsign=false \
+git -c user.name=acebear17 -c user.email=packages@shellglow.dev -c commit.gpgsign=false \
   commit --quiet --message "Update to $version" --message "Recipe-SHA256: $content"
 git show --stat --format='%an <%ae>%n%B' HEAD
 # Never forced: the AUR refuses it if somebody else pushed since.

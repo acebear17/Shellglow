@@ -121,7 +121,7 @@ class Select(Folder):
 class Render(Folder):
     def test_the_release_s_recipe_keeps_everything_but_its_number_and_sum(self):
         recipe = aur.source_recipe(RECIPE, VERSION, 1, A)
-        self.assertTrue(recipe.startswith("# Maintainer: "))
+        self.assertTrue(recipe.startswith("# Maintainer: acebear17 <packages@shellglow.dev>\n"))
         self.assertIn(f"\nsha256sums=('{A}')\n", recipe)
         kept = [line for line in RECIPE.splitlines() if not re.search("SKIP|Filled in|^options=|^depends=", line)]
         self.assertEqual([line for line in kept if line not in recipe.splitlines()], [])
@@ -580,6 +580,9 @@ class Publish(Folder):
         self.assertEqual(self.git("-C", bare, "ls-tree", "--name-only", "master").split(), sorted(aur.FILES))
         self.assertEqual(self.git("-C", bare, "log", "-1", "--format=%B", "master"),
                          f"Update to 0.10.0-1\n\nRecipe-SHA256: {aur.digest(self.folder / 'recipes' / 'shellglow')}")
+        # The address for packages, which the recipe names too.
+        self.assertEqual(self.git("-C", bare, "log", "-1", "--format=%ae %ce", "master"),
+                         "packages@shellglow.dev packages@shellglow.dev")
 
     def test_nothing_goes_back_and_nothing_changes_under_its_number(self):
         self.publish("--first", version="0.10.0", pkgrel=2)
@@ -592,7 +595,7 @@ class Publish(Folder):
         self.assertEqual((code, self.commits()), (0, 2), said)
 
     # The name the workflow writes under: a change by hand may well have the same.
-    NAME = ("-c", "user.name=acebear17", "-c", "user.email=121527825+acebear17@users.noreply.github.com")
+    NAME = ("-c", "user.name=acebear17", "-c", "user.email=packages@shellglow.dev")
 
     def by_hand(self, change, *message):
         """Somebody else's push to the package. Without a message it says what this script's commit said."""

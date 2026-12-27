@@ -9,7 +9,7 @@ This page is for the maintainer. Shellglow has two packages for the [Arch User R
 
 Only one of the two can be installed: `shellglow-bin` provides `shellglow` and conflicts with it.
 
-**Nothing is published until [ADR 0069](../adr/0069-shellglow-in-the-arch-user-repository.md) is accepted and [the setup](#setup-once) is done.** Until then the workflow only builds and checks.
+**Nothing is published until [the setup](#setup-once) is done.** Until then the workflow only builds and checks. What was decided, and why: [ADR 0017](../adr/0017-linux-x11-first-and-desktop-integration.md), items 14 to 24.
 
 ## What a run does
 
@@ -54,7 +54,7 @@ It starts:
 7. **The first publication**: run it with *Publish* and *Allow a package's first publication*. This takes the names.
 8. **From then on by itself**, if you want that: set the variable `AUR_SCHEDULE` to `true`. Each publication still waits for you.
 
-The recipes carry Shellglow's own licence, GPL-3.0-only. Arch asks for 0BSD before a recipe can move to its official repositories, which would be a decision of its own.
+The recipes carry Shellglow's own licence, GPL-3.0-only, and name `packages@shellglow.dev` as the maintainer's address.
 
 The AUR holds the maintainer responsible for what a workflow sends. Turn on notifications for both packages, and answer comments there.
 
@@ -85,7 +85,7 @@ The AUR holds the maintainer responsible for what a workflow sends. Turn on noti
 
 Run the workflow by hand without *Publish*: on any branch, it needs no key.
 
-Making the recipes needs only Python, Git and the GitHub CLI, and Docker for `.SRCINFO`:
+Making the recipes needs only Python, Git, the GitHub CLI, `jq` and `curl`, and Docker for `.SRCINFO`:
 
 ```bash
 python3 scripts/release/aur.py select --save release.json
