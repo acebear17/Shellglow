@@ -19,7 +19,7 @@ prefix=MCowBQYDK2VwAyEA # an Ed25519 public key follows, as OpenSSL reads it
 if [ -n "${SHELLGLOW_RELEASE_KEY:-}" ]; then
   { printf '%s' "$prefix" | base64 -d; printf '%s' "$SHELLGLOW_RELEASE_KEY" | base64 -d; } > "$work/key.der"
 else
-  grep -oE "$prefix[A-Za-z0-9+/]{43}=" "$root/README.md" | head -n 1 | base64 -d > "$work/key.der"
+  grep -oE "${prefix}[A-Za-z0-9+/]{43}=" "$root/README.md" | head -n 1 | base64 -d > "$work/key.der"
 fi
 names=(--pattern SHA256SUMS --pattern SHA256SUMS.sig)
 for name in "$@"; do names+=(--pattern "$name"); done
