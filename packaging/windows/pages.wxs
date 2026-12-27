@@ -129,7 +129,7 @@
         <Control Id="Link" Type="Hyperlink" X="15" Y="214" Width="340" Height="14" Text="!(loc.PrivacyLink)" />
       </Dialog>
 
-      <!-- What Install does before the pages close (orders 1 and 2) is in runtime.wxs. -->
+      <!-- What Install does before the pages close (order 1) is in runtime.wxs. -->
       <!-- Ready to install, with the scope chosen. Windows asks for an administrator when Install is pressed, so the
            button carries the shield for everyone, unless setup already runs as one. Repair and removal keep WiX's
            own page (VerifyReadyDlg). -->

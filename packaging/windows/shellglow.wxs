@@ -67,7 +67,8 @@
 
     <!-- A silent install that would make a second copy, or put Shellglow in the profile of the account Windows itself
          runs as (Intune, Configuration Manager and Group Policy install as it), stops before it changes anything. The
-         scope page never lets a person get here. ALLUSERS is 1 for everyone and empty for one person by now. -->
+         scope page doesn't let a person get here, except where scripts are blocked: it doesn't know yet which copies are
+         there then (runtime.wxs). ALLUSERS is 1 for everyone and empty for one person by now. -->
     <CustomAction Id="RefuseSystemProfile" Error="!(loc.RefuseSystemProfile)" />
     <CustomAction Id="RefuseBesideMachine" Error="!(loc.RefuseBesideMachine)" />
     <CustomAction Id="RefuseBesideUser" Error="!(loc.RefuseBesideUser)" />
@@ -82,7 +83,6 @@
          they would be those of the wrong scope. -->
     <InstallUISequence>
       <FindRelatedProducts Suppress="yes" />
-      <CCPSearch Suppress="yes" />
       <RMCCPSearch Suppress="yes" />
     </InstallUISequence>
 
@@ -151,10 +151,10 @@
     <UIRef Id="ShellglowPages" />
     <!-- Microsoft's runtime, which the programs need: found out before anything is installed (runtime.wxs). -->
     <UIRef Id="RuntimePages" />
-    <!-- Its library, looked for once more when Install is pressed, and only then: out of both sequences above. -->
+    <!-- Its library, for the pages where scripts are blocked. -->
     <ComplianceCheck>
-      <DirectorySearch Id="RuntimeNowFolder" Path="[System64Folder]" Depth="0">
-        <FileSearch Id="RuntimeNowFile" Name="vcruntime140.dll" MinVersion="$(var.RuntimeBelow)" />
+      <DirectorySearch Id="RuntimeHintFolder" Path="[System64Folder]" Depth="0">
+        <FileSearch Id="RuntimeHintFile" Name="vcruntime140.dll" MinVersion="$(var.RuntimeBelow)" />
       </DirectorySearch>
     </ComplianceCheck>
   </Package>

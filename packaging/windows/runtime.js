@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Looks for Microsoft's runtime anew (runtime.wxs): before the page about it opens, at "Check Again", and once more when
-// the pages are done, right before anything is changed. Windows Installer searches once in a session and repeats that
-// answer afterwards, so this reads the same two places with Windows Installer's own functions. It also finds the language
-// Windows shows its windows in. It only reads: no network, no other program, nothing written.
+// Looks for Microsoft's runtime (runtime.wxs): when the installer is opened by hand, before the page about it comes, at
+// "Check Again", and once more when the pages are done, right before anything is changed. Windows Installer searches once
+// in a session and repeats that answer afterwards, so this reads the same two places with Windows Installer's own
+// functions. It also finds the language Windows shows its windows in. It only reads: no network, no other program, nothing
+// written.
 // Its answer is SHELLGLOW_RUNTIME_LOOK, which is emptied before each run and written by the last line, once everything
 // that can fail is done. Nothing else it sets lets anybody go on. Where scripts are blocked, or this one fails anywhere,
 // there is no answer.
