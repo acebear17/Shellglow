@@ -65,7 +65,7 @@ pub fn default_source() -> Box<dyn Source + Send + Sync> {
 
 /// Where a Flatpak sees the `/etc` of the computer it runs on.
 #[cfg(target_os = "linux")]
-const HOST_ETC: &str = "/run/host/etc";
+const HOST_ETC: &str = "/run/host/elsewhere";
 
 /// The policy of the computer a Flatpak runs on (ADR 0017, item 9): the same folders, which the sandbox sees at
 /// `/run/host/etc`. There every account but the person's own shows one owner, so the real owner of each folder
