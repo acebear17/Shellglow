@@ -22,6 +22,33 @@ Download the installer, `SHA256SUMS` and `SHA256SUMS.sig` from the
 [Verify a download](../../README.md#verify-a-download). The installer isn't code-signed, so SmartScreen may warn
 you when you open it.
 
+## What Windows does with an unsigned program
+
+The installer carries no publisher's signature, and neither do the three programs it installs, which the portable
+zip holds too: `shellglow.exe`, `shellglow-mcp.exe` and `shellglow-script-worker.exe`. So nothing in a file tells
+Windows who made it. What vouches for a download is the signed `SHA256SUMS`: a file that passes
+[Verify a download](../../README.md#verify-a-download) is the one the project published.
+
+This is what Microsoft says its protections do with such a file:
+
+- **SmartScreen** can show *Windows protected your PC* when you open a file you downloaded. For a file that isn't
+  signed it judges each version by itself, starting from nothing
+  ([SmartScreen reputation](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation)),
+  so the warning can come again with each new version.
+- **The question for an administrator**, which **Install for everyone** brings up, names no verified publisher
+  ([How User Account Control works](https://learn.microsoft.com/en-us/windows/security/application-security/application-control/user-account-control/how-it-works)).
+- **Smart App Control**, where it is on, blocks a program without a valid signature when it can't tell that the
+  program is safe, and has no way to allow a single program
+  ([its questions and answers](https://support.microsoft.com/en-us/windows/security/threat-malware-protection/smart-app-control-frequently-asked-questions)).
+  Shellglow hasn't been tried on a computer with Smart App Control on: it may not start there.
+- **An organisation's rules that allow programs by publisher** (AppLocker, App Control for Business) can't name
+  Shellglow: such a rule
+  [needs a signature](https://learn.microsoft.com/en-us/windows/security/application-security/application-control/app-control-for-business/applocker/understanding-the-publisher-rule-condition-in-applocker).
+  A rule for the file itself works, and
+  [is renewed for each version](https://learn.microsoft.com/en-us/windows/security/application-security/application-control/app-control-for-business/applocker/understanding-the-file-hash-rule-condition-in-applocker).
+
+Shellglow doesn't ask you to turn any of these off.
+
 ## What it needs
 
 The **Microsoft Visual C++ v14 Redistributable** for the same processor as the Shellglow you downloaded. Windows doesn't

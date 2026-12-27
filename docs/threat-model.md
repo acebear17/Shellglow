@@ -156,7 +156,7 @@ Only the SSH server is encrypted. HTTP, Telnet and FTP passwords cross the netwo
 
 What is left open:
 
-- **The Windows installer isn't code-signed**, so Windows warns when it is opened. A first download from the website relies on checking `SHA256SUMS.sig` by hand (README). Code signing is on the [roadmap](../ROADMAP.md).
+- **The Windows installer isn't code-signed**, so Windows warns when it is opened, and neither are the programs, which Smart App Control can block ([what Windows does](install/windows.md#what-windows-does-with-an-unsigned-program)). **The `.deb` and the `.rpm` carry no signature of their own** either. A first download from the website relies on checking `SHA256SUMS.sig` by hand (README). Code signing is on the [roadmap](../ROADMAP.md).
 - **The Mac app is signed ad hoc**, so macOS warns when it is first opened. The app never installs an update itself: the checked disk image is saved to Downloads, and the person drags the app in (ADR 0067).
 - **Between the check and the install**, the file sits in the user's profile, where malware running as that user could swap it. That malware could already change Shellglow itself (ADR 0019 §6).
 
