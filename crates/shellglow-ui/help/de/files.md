@@ -115,7 +115,7 @@ Gelingt ein Speichern nicht, sagt eine Zeile über dem Text, warum, und Ihre Än
 
 #### Wenn die Datei an anderer Stelle geändert wurde
 
-Vor dem Speichern prüft Shellglow, ob die Datei noch die ist, die es gelesen hat. Wurde sie inzwischen geändert, wird nichts überschrieben: Eine Zeile über dem Text sagt das und bietet an:
+Vor dem Speichern prüft Shellglow, ob die Datei noch die ist, die es gelesen hat. Findet es eine Änderung, speichert es nicht: Eine Zeile über dem Text sagt das und bietet an:
 
 - **Überschreiben**: speichert Ihren Text über die Datei, wie sie jetzt ist.
 - **Neu einlesen**: übernimmt die Datei, wie sie jetzt ist. Ihre Änderungen hier gehen verloren.
@@ -123,6 +123,8 @@ Vor dem Speichern prüft Shellglow, ob die Datei noch die ist, die es gelesen ha
 - **Speichern unter**: behält Ihren Text in einer anderen Datei auf diesem Computer.
 
 Das Kreuz schließt die Zeile und lässt alles, wie es ist. Ist die Datei nicht mehr da, bietet die Zeile **Speichern** und **Speichern unter** an.
+
+Diese Prüfung kann eine Änderung übersehen. Und eine Änderung, die jemand anderes danach vornimmt, während Ihr Text gespeichert wird, kann ohne Warnung überschrieben werden. Das gilt für jeden Server, auch für WebDAV, Azure Blob Storage und Google Cloud Storage.
 
 #### Schließen mit nicht gespeicherten Änderungen
 
@@ -142,7 +144,7 @@ Das Öffnen der Datei eines Servers liest sie, und das Speichern sendet sie zur�
 
 Aktive Bearbeitungen erscheinen im Bereich **Offene Bearbeitungen** auf der Seite **Dateien** sowie im Dateibereich des Terminals mit Host, Ordner und Status jeder Datei. Dort können Sie die Datei erneut im Editor öffnen, ausstehende oder fehlgeschlagene Änderungen erneut senden, eine Kopie auf diesem Computer speichern oder die Bearbeitung schließen.
 
-Hat jemand die Datei auf dem Server geändert oder entfernt, während Sie sie bearbeitet haben, wird Ihr Speichern nicht gesendet, damit keine der beiden Versionen verloren geht. Wählen Sie **Lösen…**, um zu entscheiden, ob Sie **Serverdatei ersetzen** (oder **Auf Server neu anlegen**), **Serverversion behalten und neu laden**, **Als neue Datei auf dem Server speichern**, **Kopie auf diesem Computer speichern** oder **Später entscheiden** möchten.
+Stellt Shellglow fest, dass jemand die Datei auf dem Server geändert oder entfernt hat, während Sie sie bearbeitet haben, lässt es die Datei auf dem Server, wie sie ist. Wählen Sie **Lösen…**, um zu entscheiden, ob Sie **Serverdatei ersetzen** (oder **Auf Server neu anlegen**), **Serverversion behalten und neu laden**, **Als neue Datei auf dem Server speichern**, **Kopie auf diesem Computer speichern** oder **Später entscheiden** möchten. Auch hier kann die Prüfung eine Änderung übersehen, und eine danach vorgenommene kann ohne Warnung überschrieben werden.
 
 Die Kopie wird entfernt, wenn Sie die Bearbeitung schließen. Wird Shellglow geschlossen, während Änderungen den Server noch nicht erreicht haben, fragt es vorher nach; ungesendete Kopien bleiben im Ordner **editing** im [Datenordner von Shellglow](#trouble-data) erhalten und erscheinen beim nächsten Start wieder unter **Offene Bearbeitungen**, sodass Sie sie erneut öffnen, senden, als Kopie speichern oder verwerfen können.
 
