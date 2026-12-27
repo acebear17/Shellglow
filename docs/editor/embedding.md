@@ -65,7 +65,7 @@ session.open(Arc::new(LocalFileProvider::new(path)), OpenOptions::default());
 hub.add_editor("notes", session);
 ```
 
-`open` returns at once and reads on a worker. `SessionEvent::Opened` says when the text is there. The id is the application's own. Reach the session again with `hub.with_editor("notes", |e| …)`, which also brings the window up to date afterwards. Inside it `with_diff` and `with_hex` can be used too, but not another editor.
+`open` returns at once and reads on a worker. `SessionEvent::Opened` says when the text is there. The id is the application's own. Reach the session again with `hub.with_editor("notes", |e| …)`, which also brings the window up to date afterwards. Inside it `with_diff` and `with_hex` can be used too, but not another editor. `hub.look_at_editor("notes", |e| …)` only reads: no finished work is taken in and no event is told because of it.
 
 `SessionOptions` has the configuration (`EditorConfig`), the actions, the languages, the language services, the clipboard, the recovery store, and whether the toolbar, status bar and panel are there. Read-only: `OpenOptions { read_only: true, .. }`. Following a log: `e.set_follow(true)`. Text that isn't in a file: `Document::from_text(name, text)`.
 

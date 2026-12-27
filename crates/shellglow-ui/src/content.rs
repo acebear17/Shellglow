@@ -69,6 +69,23 @@ pub enum Closing {
     Unsaved { name: String, title: String, text: String },
 }
 
+/// What closing a content ends, and the question to ask before it does.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Ending {
+    pub title: String,
+    pub text: String,
+    /// Which connection or run that is: another number for the next one, as a yes is about this one only.
+    pub which: u64,
+    /// It is a connection, as a terminal has. Where several end, one question is about all of them.
+    pub connected: bool,
+}
+
+impl From<Ending> for Closing {
+    fn from(e: Ending) -> Self {
+        Closing::Ask { title: e.title, text: e.text }
+    }
+}
+
 /// What is done once a save has ended, told whether it went well ([`Content::save_then`]).
 pub type AfterSave = Box<dyn FnOnce(&Rc<Ui>, bool)>;
 
@@ -124,8 +141,8 @@ pub trait Content {
     fn dirty(&self) -> bool {
         false
     }
-    /// Which state of what it holds this is: another number once anything in it was changed. An answer about
-    /// losing its changes is about the ones that were there when it was given.
+    /// Which state of what it holds this is: another number once anything in it was changed, and never again one
+    /// it had before. An answer about losing its changes holds for one state, and not for a later one.
     fn revision(&self, _ui: &Ui) -> u64 {
         0
     }
@@ -188,8 +205,13 @@ pub trait Content {
     // ---- ending ----
 
     /// What closing takes, asked before [`Content::close`]. Not asked while the app is locked.
-    fn closing(&self, _ui: &Ui) -> Closing {
-        Closing::Free
+    fn closing(&self, ui: &Ui) -> Closing {
+        self.ends(ui).map_or(Closing::Free, Closing::from)
+    }
+    /// What closing it ends that isn't a change never saved, such as a connection. [`Content::closing`] says it
+    /// too, once nothing is unsaved.
+    fn ends(&self, _ui: &Ui) -> Option<Ending> {
+        None
     }
     /// Save what it holds, then say whether that went well. Asked of what answers [`Closing::Unsaved`], when
     /// the person chose to save before closing. `false` keeps everything open: the save failed, or the
@@ -269,16 +291,6 @@ impl Ui {
         let c = restore(self, saved)?;
         self.hold_content(c.clone());
         Some(c)
-    }
-    /// What closing these panes takes besides saving: the first question any of their contents has. What is
-    /// unsaved in them is asked about before, and apart ([`Ui::unsaved_in`]).
-    pub fn content_closing(&self, panes: &[Id]) -> Closing {
-        panes
-            .iter()
-            .filter_map(|p| self.content(p))
-            .map(|c| c.closing(self))
-            .find(|c| matches!(c, Closing::Ask { .. }))
-            .unwrap_or(Closing::Free)
     }
     /// The panes among these that hold changes never saved, each with the question it has about them.
     pub fn unsaved_in(&self, panes: &[Id]) -> Vec<Unsaved> {
