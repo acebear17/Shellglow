@@ -3,7 +3,8 @@
 # machines have the runtime, so it is taken away first; 0.3.1, which says nothing about it, then has to fail to start:
 # that shows it is really gone. It comes back as a person would bring it: from the address in the installer, while the
 # installer's page is open. If Microsoft offers less there than the installer asks for, this fails. It also goes away
-# while the installer's last page is open, and the installer has to notice before it changes anything.
+# while the installer's last page is open, whole or its registration alone, and the installer has to notice before it
+# changes anything.
 # Only for a machine that is thrown away; it refuses to run on any other than GitHub's own.
 param(
     [Parameter(Mandatory)] [string] $Version,
@@ -131,6 +132,13 @@ function Remove-Runtime {
     }
     if (Test-Path $mark) { Remove-Item $mark -Recurse; Write-Output "removed: $mark" }
 }
+# Only what says that Microsoft's package for this processor is there. The library stays, new enough.
+function Remove-Mark {
+    Rename-Item $mark "$Arch-away"
+    if (-not (Test-Path -LiteralPath $library)) { throw 'the library went too' }
+    Write-Host "renamed: $mark"
+}
+function Restore-Mark { Rename-Item "$mark-away" $Arch }
 
 $os = Get-CimInstance Win32_OperatingSystem
 Write-Output "$($os.Caption) $($os.Version), $env:PROCESSOR_ARCHITECTURE; vcruntime140.dll $((Get-Item -LiteralPath $library).VersionInfo.FileVersionRaw)"
@@ -160,9 +168,9 @@ Invoke-Msi @('/i', "`"$msi`"", 'ALLUSERS=1', '/qn') 1603 "$($refusal)none."
 # Nothing of this can be typed instead: there is no way to install anyway, and no other address or version in the log.
 $typed = 'SHELLGLOW_RUNTIME_FILE=1', 'SHELLGLOW_RUNTIME_MARK=#1', 'SHELLGLOW_RUNTIME_NEEDED=14.0', 'SHELLGLOW_RUNTIME_ARCH=none', 'SHELLGLOW_RUNTIME_ANY=1',
     'SHELLGLOW_RUNTIME_VERSION=v98.76', 'SHELLGLOW_RUNTIME_LOOK=ready', 'SHELLGLOW_RUNTIME_FOUND=v98.76', 'RUNTIMEFOUND=v98.76', 'RUNTIMEADDRESS=https://example.invalid/',
-    'RUNTIMESAID=01', 'RUNTIMEAGAIN=1', 'RUNTIMECHECKED=1', 'RUNTIMELANGUAGE=de'
+    'RUNTIMESAID=01', 'RUNTIMEAGAIN=1', 'RUNTIMELATER=1', 'CCP_SUCCESS=1', 'RUNTIMELANGUAGE=de'
 # As if the pages had run: Windows Installer then searches nothing itself, and opened by hand it shows no pages.
-$believed = $typed + 'SHELLGLOW_RUNTIME_NOW=1' + 'SHELLGLOW_RUNTIME_PAGES=[CLIENTPROCESSID]' + 'CLIENTPROCESSID=1' + 'SECONDSEQUENCE=1'
+$believed = $typed + 'SHELLGLOW_RUNTIME_PAGES=[CLIENTPROCESSID]' + 'CLIENTPROCESSID=1' + 'SECONDSEQUENCE=1'
 foreach ($scope in 'ALLUSERS=2', 'ALLUSERS=1') {
     Invoke-Msi (@('/i', "`"$msi`"", $scope) + $believed + '/qn') 1603 "$($refusal)none. Nothing was changed. Install it as an administrator from $address, then try again."
     foreach ($how in '/qn', '/passive') { Invoke-Msi (@('/i', "`"$msi`"", $scope) + $typed + $how) 1603 "$($refusal)none. Nothing was changed. Install it as an administrator from $address, then try again." }
@@ -177,7 +185,7 @@ Invoke-Msi @('/x', "`"$oldUser`"", '/qn')
 & $pages -Msi $msi -Until Runtime -Address $address -Typed $typed -Log "$work\page-typed.log"
 Assert-NothingInstalled
 # The same installers with a script that stops when all it lacks is its answer. Nobody gets past the page, not even once the
-# runtime is there: from the first page, or at "Check Again". Opened again, the first search finds it without the script.
+# runtime is there: from the first page, or at "Check Again". Opened again, Windows Installer finds it without the script.
 $script = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'runtime.js'))
 $last = $script.LastIndexOf('Session.Property("SHELLGLOW_RUNTIME_LOOK")')
 $broken, $brokenNext = foreach ($m in $msi, $Next) {
@@ -245,21 +253,30 @@ Assert-NothingInstalled
 Install-Package $current
 & $pages -Msi $msi -Scope machine -AtReady { Remove-Runtime } -Log "$work\ready-machine.log"
 Assert-NothingInstalled
-# The same where the script never answers: Windows Installer looks for itself when Install is pressed.
+Install-Package $current
+& $pages -Msi $msi -AtReady { Remove-Mark } -Log "$work\ready-mark.log"
+Restore-Mark
+# The same where the script never answers: Windows Installer's own search waits until Install is pressed. It needs both the
+# library and its registration then, whatever was there when the pages opened.
 foreach ($scope in 'user', 'machine') {
-    Install-Package $current
+    & $pages -Msi $broken -Blocked -Scope $scope -AtReady { Remove-Mark } -Log "$work\ready-blocked-mark-$scope.log"
+    Restore-Mark
     & $pages -Msi $broken -Blocked -Scope $scope -AtReady { Remove-Runtime } -Log "$work\ready-blocked-$scope.log"
     Assert-NothingInstalled
+    Install-Package $current
 }
-Install-Package $current
-& $pages -Msi $broken -Blocked -AtReady { Remove-Runtime; Install-Package $older } -Log "$work\ready-blocked-older.log"
+& $pages -Msi $broken -Blocked -AtReady { Remove-Runtime; Install-Package $older } -Refusal 'Found: v14.' -Log "$work\ready-blocked-older.log"
 Assert-NothingInstalled
 foreach ($copy in @{ Msi = $oldUser; Scope = 'user'; Folder = $userFolder }, @{ Msi = $oldMachine; Scope = 'machine'; Folder = $machineFolder }) {
     Install-Package $current
     Invoke-Msi @('/i', "`"$($copy.Msi)`"", '/qn')
     Assert-Unchanged $copy.Folder { & $pages -Msi $Next -Locked $copy.Scope -AtReady { Remove-Runtime } -Log "$work\ready-update-$($copy.Scope).log" }
     Install-Package $current
-    Assert-Unchanged $copy.Folder { & $pages -Msi $brokenNext -Blocked -Locked $copy.Scope -AtReady { Remove-Runtime } -Log "$work\ready-update-blocked-$($copy.Scope).log" }
+    # Where scripts are blocked the pages don't know which copies are there: the scope is chosen by hand.
+    Assert-Unchanged $copy.Folder { & $pages -Msi $brokenNext -Blocked -Scope $copy.Scope -AtReady { Remove-Mark } -Log "$work\ready-update-blocked-mark-$($copy.Scope).log" }
+    Restore-Mark
+    if ($copy.Scope -eq 'machine') { Assert-Unchanged $copy.Folder { & $pages -Msi $brokenNext -Blocked -Refusal 'already installed for everyone' -Log "$work\ready-update-blocked-beside.log" } }
+    Assert-Unchanged $copy.Folder { & $pages -Msi $brokenNext -Blocked -Scope $copy.Scope -AtReady { Remove-Runtime } -Log "$work\ready-update-blocked-$($copy.Scope).log" }
     Install-Package $current
     Assert-Start $copy.Folder 'starts'
     Invoke-Msi @('/x', "`"$($copy.Msi)`"", '/qn')

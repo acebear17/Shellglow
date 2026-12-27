@@ -599,8 +599,18 @@ mod tests {
     }
 
     fn core(web: Option<Arc<dyn Web>>) -> Arc<Core> {
+        // Its own folder: the first check clears the profile's "updates" folder.
+        window(web, &Store::memory().unwrap(), &new_profile())
+    }
+
+    fn new_profile() -> PathBuf {
+        std::env::temp_dir().join("shellglow-update-test").join(crate::model::new_id())
+    }
+
+    /// A Shellglow on this profile.
+    fn window(web: Option<Arc<dyn Web>>, store: &Store, profile: &Path) -> Arc<Core> {
         Core::new(Parts {
-            store: Store::memory().unwrap(),
+            store: store.clone(),
             policy: Default::default(),
             keychain: Arc::new(MemoryKeychain::new()),
             vault: crate::secrets::VaultPlace::pretend(
@@ -609,8 +619,7 @@ mod tests {
             runner: Arc::new(crate::secrets::NoRunner),
             dialer: Arc::new(crate::session::net::Tcp::default()),
             clock: Arc::new(SystemClock::new()),
-            // Its own folder: the first check clears the profile's "updates" folder.
-            profile: std::env::temp_dir().join("shellglow-update-test").join(crate::model::new_id()),
+            profile: profile.into(),
             claims: None,
             tell: Arc::new(|_| {}),
             runtime: tokio::runtime::Handle::current(),
@@ -811,6 +820,82 @@ mod tests {
         let view = until(&c, |v| v.notice.is_some()).await;
         assert_eq!(view.notice, Some(InstallerSaid::Runtime { major: 14, minor: 53 }));
         assert!(!kept.exists());
+        let _ = std::fs::remove_dir_all(c.profile());
+    }
+
+    /// The window looked for answers, and is done with it.
+    async fn looked(c: &Core) {
+        c.updates_due();
+        tokio::time::sleep(Duration::from_millis(500)).await;
+    }
+
+    fn needs(minor: u16) -> Option<InstallerSaid> {
+        Some(InstallerSaid::Runtime { major: 14, minor })
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn telling_one_answer_leaves_the_others_for_the_next_window() {
+        let (store, profile) = (Store::memory().unwrap(), new_profile());
+        let kept = profile.join("updates");
+        std::fs::create_dir_all(&kept).unwrap();
+        let (one, other) = (crate::model::new_id(), crate::model::new_id());
+        std::fs::write(kept.join(result_of(&one)), "1603 14.53\n").unwrap();
+        std::fs::write(kept.join(result_of(&other)), "1603 14.54\n").unwrap();
+        // Each is opened after one of the attempts.
+        let first = window(None, &store, &profile);
+        lock(&first.updates.now).attempt = Some(one);
+        looked(&first).await;
+        assert_eq!(first.update_view().notice, needs(53));
+        first.forget_update_notice();
+        drop(first);
+        let second = window(None, &store, &profile);
+        lock(&second.updates.now).attempt = Some(other);
+        looked(&second).await;
+        assert_eq!(second.update_view().notice, needs(54));
+        let _ = std::fs::remove_dir_all(profile);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_window_opened_before_the_installer_ended_leaves_the_attempt_alone() {
+        let (store, profile) = (Store::memory().unwrap(), new_profile());
+        let kept = profile.join("updates");
+        std::fs::create_dir_all(&kept).unwrap();
+        let msi = kept.join("Shellglow-9.0.0-x64.msi");
+        std::fs::write(&msi, b"new").unwrap();
+        // Opened by the person while the installer runs.
+        let early = window(None, &store, &profile);
+        looked(&early).await;
+        assert!(msi.exists(), "the installer may still have to open it");
+        let _ = std::fs::remove_dir_all(profile);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_window_closed_before_it_looked_loses_nothing() {
+        let (store, profile) = (Store::memory().unwrap(), new_profile());
+        let kept = profile.join("updates");
+        std::fs::create_dir_all(&kept).unwrap();
+        let attempt = crate::model::new_id();
+        std::fs::write(kept.join(result_of(&attempt)), "1603 14.53\n").unwrap();
+        // The one opened after the attempt is closed at once; the next one is started by hand.
+        let first = window(None, &store, &profile);
+        lock(&first.updates.now).attempt = Some(attempt);
+        drop(first);
+        let again = window(None, &store, &profile);
+        looked(&again).await;
+        assert_eq!(again.update_view().notice, needs(53));
+        let _ = std::fs::remove_dir_all(profile);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_window_that_is_open_when_the_installer_ends_tells_its_answer() {
+        let c = core(None);
+        looked(&c).await;
+        let kept = c.profile().join("updates");
+        std::fs::create_dir_all(&kept).unwrap();
+        // The copy opened after the attempt hands over to this window.
+        std::fs::write(kept.join(result_of(&crate::model::new_id())), "1603 14.53\n").unwrap();
+        looked(&c).await;
+        assert_eq!(c.update_view().notice, needs(53));
         let _ = std::fs::remove_dir_all(c.profile());
     }
 

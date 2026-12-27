@@ -20,7 +20,8 @@
 #                          earlier one the page has to say that the runtime is too old.
 #   -AtWelcome {...}       runs while the first page is open.
 #   -AtReady {...}         runs while the last page before anything is installed is open, and takes the runtime away: then
-#                          "Install" has to be refused.
+#                          "Install" has to be refused, because none is found.
+#   -Refusal "..."         "Install" has to be refused with a message that says this.
 #   -Typed                 properties given on the command line.
 #   -Maintenance Repair|Remove  opens the MSI of the version installed, which offers to repair or remove it.
 param(
@@ -31,6 +32,7 @@ param(
     [scriptblock[]] $Runtime = @(),
     [scriptblock] $AtWelcome,
     [scriptblock] $AtReady,
+    [string] $Refusal = $(if ($AtReady) { 'Found: none.' }),
     [string[]] $Typed = @(),
     [ValidateSet('user', 'machine')] [string] $Scope = 'user',
     [ValidateSet('', 'user', 'machine')] [string] $Locked = '',
@@ -253,12 +255,11 @@ try {
         Step-Page 'What leaves your computer' 'Next'
         $ready = if ($Scope -eq 'user') { 'will be installed just for you' } else { 'will be installed for everyone' }
         Assert-Page 'Ready to install Shellglow' @($ready)
-        if ($AtReady) {
-            & $AtReady
+        if ($Refusal) {
+            if ($AtReady) { & $AtReady }
             Step-Page 'Ready to install Shellglow' 'Install'
-            $found = if ($Blocked) { 'Found: none new enough.' } else { 'Found: none.' }
-            Assert-Page $refused @($found, 'Nothing was changed.') 120 -Never 'Shellglow is ready'
-            Step-Page $refused 'OK'
+            Assert-Page $Refusal @(if ($AtReady) { $refused; 'Nothing was changed.' }) 120 -Never 'Shellglow is ready'
+            Step-Page $Refusal 'OK'
             Step-Page 'ended prematurely' 'Finish'
         } elseif ($Until -eq 'Ready') {
             Step-Page 'Ready to install Shellglow' 'Cancel'
@@ -270,7 +271,7 @@ try {
         }
     }
     if (-not $msiexec.WaitForExit(60000)) { throw 'the installer stayed open' }
-    $expected = if ($AtReady -or $Until -eq 'Refused') { 1603 } elseif ($Until -ne 'Done' -and -not $Maintenance) { 1602 } else { 0 }
+    $expected = if ($Refusal -or $Until -eq 'Refused') { 1603 } elseif ($Until -ne 'Done' -and -not $Maintenance) { 1602 } else { 0 }
     if ($msiexec.ExitCode -ne $expected) { throw "the installer ended with $($msiexec.ExitCode), not $expected" }
 } finally {
     if (-not $msiexec.HasExited) { $msiexec.Kill() }
