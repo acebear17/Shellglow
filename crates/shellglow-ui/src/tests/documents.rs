@@ -1782,6 +1782,38 @@ fn only_the_file_that_changed_since_don_t_save_is_asked_about() {
     );
 }
 
+/// Don't save is about the changes there were when it was asked. A Replace all can end after that.
+#[test]
+fn what_changes_in_a_file_while_it_is_asked_about_is_asked_about_again() {
+    let w = world();
+    let ui = &w.ui;
+    let _in = w._rt.enter();
+    let dir = Folder::new();
+    let (win, one, doc, path) = window_with_a_change(&w, &dir, "a.txt");
+    let (save, close) = (Some("Save the changes to a.txt?"), Some("Close this tab?"));
+    assert!(!ui.ask_close_window(win));
+    assert_eq!(asked_in(&w, win).as_deref(), save);
+    // The person started it before they closed the window. Here it starts after, so that the order is certain.
+    doc.with_editor(ui, |e| {
+        e.set_find_text("one");
+        e.set_replacement("two");
+        e.replace_all();
+    })
+    .expect("a window has the editor");
+    until(&w, "it is replaced", || text(&w, &doc) == "xtwo\n");
+    ui.within(win, || ui.prompt_other());
+    assert_eq!(asked_in(&w, win).as_deref(), save, "nobody was asked about this change");
+    // Not wanted either: that is said once, and what is connected is asked about.
+    ui.within(win, || ui.prompt_other());
+    assert_eq!(asked_in(&w, win).as_deref(), close);
+    ui.within(win, || ui.prompt_done(false));
+    assert_eq!(asked_in(&w, win), None);
+    assert!(goes_on(ui, &one) && ui.wins.borrow().contains_key(&win));
+    assert!(doc.dirty());
+    assert_eq!(text(&w, &doc), "xtwo\n");
+    assert_eq!(std::fs::read(&path).unwrap(), b"one\n");
+}
+
 #[test]
 fn a_file_that_changes_while_another_is_asked_about_is_asked_about_next() {
     let w = world();

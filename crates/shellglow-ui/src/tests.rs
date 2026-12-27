@@ -883,6 +883,33 @@ fn a_terminal_that_connects_while_another_is_asked_about_is_asked_about_too() {
     assert!(ui.core.session(&one.id).is_none() && ui.core.session(&two.id).is_none());
 }
 
+/// A connection that dropped and came back is another one: what runs in it now isn't what was asked about.
+#[test]
+fn a_terminal_that_connects_again_while_it_is_asked_about_is_asked_about_again() {
+    let w = world();
+    let ui = &w.ui;
+    let _in = w._rt.enter();
+    let one = connected(&w, "one");
+    let tab = tab_of(ui, &one);
+    ui.close_tab(&tab);
+    assert_eq!(question(ui).as_deref(), Some(CLOSE_TAB));
+    one.set_state(State::Retrying(5));
+    // Core counts every connection it makes.
+    one.links.fetch_add(1, std::sync::atomic::Ordering::AcqRel);
+    one.set_state(State::Ready);
+    ui.api().invoke_prompt_done(true);
+    assert!(goes_on(ui, &one), "nobody was asked about this connection");
+    assert_eq!(question(ui).as_deref(), Some(CLOSE_TAB));
+    ui.api().invoke_prompt_done(false);
+    assert_eq!(question(ui), None);
+    assert!(goes_on(ui, &one));
+    // The connection it was asked about: one question, and it closes.
+    ui.close_tab(&tab);
+    ui.api().invoke_prompt_done(true);
+    assert_eq!(question(ui), None);
+    assert!(ui.core.session(&one.id).is_none());
+}
+
 /// Core ends this session and says so afterwards, as it does when the program that holds a terminal closes it.
 fn ends_by_itself(ui: &Rc<Ui>, s: &Live) {
     ui.core.close_session(&s.id);

@@ -529,6 +529,38 @@ fn a_desktop_that_connects_while_a_terminal_is_asked_about_has_its_own_question(
     assert!(ui.core.desktop(&id).is_none() && ui.core.session(&one.id).is_none());
 }
 
+/// The server decides what stays open on it when a connection ends: the next one isn't the one asked about.
+#[test]
+fn a_desktop_that_connects_again_while_it_is_asked_about_is_asked_about_again() {
+    let w = world();
+    let ui = &w.ui;
+    let id = connected(&w, true);
+    let tab = ui.api().get_tabs().row_data(0).unwrap().id.to_string();
+    ui.close_tab(&tab);
+    assert_eq!(question(ui).as_deref(), Some(DISCONNECT));
+    ui.content(&id).unwrap().act(ui, "disconnect");
+    until(&w, &id, |s| matches!(s, State::Ended(_)));
+    {
+        let _in = w._rt.enter();
+        ui.reconnect(&id);
+    }
+    until(&w, &id, |s| *s == State::Ready);
+    ui.prompt_done(true);
+    assert!(desktop_goes_on(&w, &id), "nobody was asked about this connection");
+    assert_eq!(question(ui).as_deref(), Some(DISCONNECT));
+    ui.prompt_done(false);
+    assert!(desktop_goes_on(&w, &id));
+    // What waited behind it: the new connection isn't encrypted either.
+    ui.prompt_done(true);
+    assert_eq!(question(ui), None);
+    // The connection it was asked about: one question, and it closes.
+    ui.close_tab(&tab);
+    assert_eq!(question(ui).as_deref(), Some(DISCONNECT));
+    ui.prompt_done(true);
+    assert_eq!(question(ui), None);
+    assert!(ui.core.desktops().is_empty());
+}
+
 /// Whether to ask is decided when it closes, not when that was asked for.
 #[test]
 fn a_question_turned_on_while_another_is_open_is_asked() {
