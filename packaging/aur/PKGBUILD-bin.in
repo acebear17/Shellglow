@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The files of the release's .rpm, as they are: it already keeps the licences where Arch does.
+# scripts/release/aur.py fills in what stands between @ signs.
+pkgname=shellglow-bin
+pkgver=@PKGVER@
+pkgrel=@PKGREL@
+pkgdesc="Modern, open-source remote connection manager"
+arch=('x86_64' 'aarch64')
+url="https://github.com/acebear17/Shellglow"
+license=('GPL-3.0-only')
+# The window system's libraries are opened while running, so they are named here.
+depends=('fontconfig' 'libxkbcommon' 'libxkbcommon-x11' 'wayland' 'libx11' 'libxcursor' 'libxi' 'glibc' 'libgcc'
+         'ca-certificates' 'hicolor-icon-theme')
+optdepends=('org.freedesktop.secrets: tie the vault to your login where systemd is older than 256 (gnome-keyring, kwallet, keepassxc)'
+            'xdg-desktop-portal: file dialogs and light or dark from the desktop'
+            'gnome-shell-extension-appindicator: the tray icon on GNOME'
+            'xdg-utils: open links and files'
+            'freerdp: remote desktops (RDP)'
+            'mosh: mobile shell'
+            'xorg-server-xephyr: remote X desktops (XDMCP)'
+            'cloudflared: reach Shellglow from assistants on the web'
+            'bitwarden-cli: Bitwarden as a password manager')
+provides=("shellglow=$pkgver")
+conflicts=('shellglow')
+# The programs stay byte for byte those of the release.
+options=('!strip' '!debug')
+source_x86_64=("$url/releases/download/v$pkgver/shellglow-$pkgver-1.x86_64.rpm")
+source_aarch64=("$url/releases/download/v$pkgver/shellglow-$pkgver-1.aarch64.rpm")
+sha256sums_x86_64=('@SHA256_X86_64@')
+sha256sums_aarch64=('@SHA256_AARCH64@')
+package() {
+  cp -a usr "$pkgdir/"
+  mv "$pkgdir/usr/share/licenses/shellglow" "$pkgdir/usr/share/licenses/$pkgname"
+}

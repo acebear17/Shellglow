@@ -12,6 +12,7 @@ This page is for whoever changes a workflow or has to read a failed one. `CONTRI
 | `release.yml` | a release tag; by hand as a trial | runs `cargo deny check` (`dependencies`) and builds nothing until it passes; calls `packages.yml`, gathers the bills of materials into one archive, checks that the release holds exactly its files, then signs and publishes |
 | `ci-images.yml` | each Monday, and when its recipe changes | the Linux images the tests run in |
 | `scorecard.yml` | each merge to `main`, each Tuesday, when a branch rule changes, by hand | OpenSSF Scorecard: its findings go to the Security tab's code scanning (category `scorecard`), its score to scorecard.dev. Only reports |
+| `aur.yml` | every three hours once it is turned on, by hand, a pull request that changes it | builds the two packages of the Arch User Repository from the newest stable release and, once that is allowed too and approved, publishes what is missing there: [the AUR packages](aur.md) |
 
 ## What a failure means
 
@@ -105,6 +106,7 @@ Whether a sentence is still true needs a reader. A pull request that changes wha
 
 - A pull request's code never runs with a secret or a token that can write. So `pull_request_target` and `workflow_run` aren't used, and the lint refuses them.
 - The release key is a secret of the `release` environment. Only `release.yml` names it, in jobs a maintainer approves.
+- The AUR's key is a secret of the `aur` environment. Only the job `publish` of `aur.yml` names it, on `main` and after a maintainer's approval, and it runs nothing that was built.
 - Actions are pinned to a commit. Programs fetched by hand are checked against a SHA-256 beside their address.
 - GitHub keeps 10 GB of caches. The tests' and budgets' caches take about 7.8 GB of it and the two macOS caches most of the rest. New jobs don't cache.
 - Tests are run with `cargo test`. cargo-nextest was tried and not taken: see the end of this page.

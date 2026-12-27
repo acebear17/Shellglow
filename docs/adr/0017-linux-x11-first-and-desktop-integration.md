@@ -3,6 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-05
 - **Amended:** 2026-12-20 — a Flatpak in each release, whose local terminals open the computer's own shell (items 6 to 13).
+- **Amended:** 2026-12-27 — two packages in the Arch User Repository (items 14 to 24).
 
 ## Decision
 1. **X11 first where both are offered.** On a Linux desktop that offers Wayland and X11 (XWayland), Shellglow opens its windows through X11. The windowing library under Slint (winit 0.30) can't, on Wayland, tell a window where it is, bring a window to the front, or receive dropped files, so a tab couldn't be torn off and put back, a notice couldn't bring Shellglow forward, and files couldn't be dropped onto a folder. Setting `SHELLGLOW_WAYLAND=1` keeps Wayland. On a desktop with Wayland only, Wayland is used and those three are missing; when Shellglow can't take the front it asks the desktop to point at it. This is reviewed when winit 0.31 reaches Slint.
@@ -22,10 +23,28 @@
 12. **The desktop** knows it by its app id: the window, notices, the launcher and the AppStream file carry `io.github.acebear17.Shellglow` in the Flatpak, `shellglow` elsewhere (item 2). The tray and notices use their D-Bus names (`org.kde.StatusNotifierWatcher`, `org.freedesktop.Notifications`).
 13. **Checks.** `packages.yml` builds each bundle on its own kind of machine, installs it, starts it, takes its picture, and runs a program outside the sandbox from inside it. The parts that change what is started or read are unit tested on every system.
 
+### Amended 2026-12-27 — the Arch User Repository
+
+A package in the Arch User Repository (AUR) is a small Git repository with a recipe, which a person's computer runs. Whoever can write to it can run something on every computer that updates, and sending to it from a workflow gives this repository a second key that others have to trust, beside the release key. Items 14 to 24 are about that.
+
+14. **Two packages.** `shellglow` compiles the release's source with the release's own recipe. `shellglow-bin` holds the programs of its `.rpm`, unchanged. Only one of them can be installed. Each package a run is to publish is built in a clean chroot, installed and started first, and all of them have to pass before any is published.
+15. **Made only from a published release**, the newest stable one, which GitHub can't change any more. The `.rpm` files and the recipe have to be those of the signed `SHA256SUMS` (ADR 0019). The source archive isn't in that list, so every file in it is compared with the tag's commit.
+16. **Only a release with its texts**: the licence, `THIRD-PARTY-NOTICES.txt` and those of the fonts, in the source and in both packages. Older releases are for trials.
+17. **Nothing is replaced unseen.** Not a newer version, not another content under the same number, and no change made in the AUR since the workflow's last commit. That commit names its recipe's SHA-256, which finds a change nobody meant to hide. It isn't a signature: another person who may write to the package can work it out again. Who may is decided in the AUR.
+18. **Two switches, both off to begin with.** The variable `AUR_PUBLISH` allows publishing at all, by hand too. `AUR_SCHEDULE` lets the workflow look for a new release by itself.
+19. **A person approves each publication**, and starts the first one of each package, as it takes the name. The key is only in the environment `aur`, for `main` alone, with a required reviewer whom administrators can't skip. The workflow asks GitHub whether that is so, and refuses otherwise.
+20. **The job with the key runs nothing that was built** and nothing of the recipe. The AUR has to prove itself with the key Arch announced.
+21. **Apart from the release.** `.github/workflows/aur.yml` has a schedule of its own and only reads what is out, so it can't hold a release up. `release.yml` doesn't call it.
+22. **The recipes are GPL-3.0-only**, as Shellglow is. That doesn't change for a repository that asks for another licence.
+23. **The maintainer's address in the packages** is `packages@shellglow.dev`, which is for whoever distributes or maintains a package. Help for people who use Shellglow is on GitHub.
+24. **Updates** come as for any AUR package. Shellglow doesn't replace itself there; it says that there is a newer version (ADR 0019 item 4, "anything else").
+
 ## Why
 The Linux review found Shellglow would build but behave worse than on Windows in the default sessions of GNOME and KDE, and wouldn't start on systems older than the build machine. Each part keeps the features that were asked for working on every target distribution.
 
 **Amended 2026-12-20.** A Flatpak runs on every distribution, immutable ones (Fedora Atomic, SteamOS) included, where a `.deb` or `.rpm` can't be installed, and it is the format many desktops' software centres prefer. A terminal that opened the runtime's shell would show programs the person doesn't have and hide the ones they do, so it opens theirs, as other terminals on Flathub do.
+
+**Amended 2026-12-27.** On Arch Linux there was the recipe in a release, the AppImage and the Flatpak, but the tools people use there look in the AUR. Compiling Shellglow takes long, so the programs of the release are offered beside the source.
 
 ## Other option
 Stay on Wayland and drop tear-off, drop and bring-forward there until winit 0.31; build packages on the newest Ubuntu. Both leave features or distributions behind.
@@ -34,3 +53,8 @@ Stay on Wayland and drop tear-off, drop and bring-forward there until winit 0.31
 - **A Flatpak whose terminals stay in the sandbox.** Safer, but a local tab would only see the runtime's tools.
 - **Build the Flatpak from source**, as Flathub requires. A second build of the same programs, with every crate's source listed in the manifest; for Flathub, later.
 - **Share the native install's settings and vault.** Needs the Flatpak to write into `~/.config` and `~/.local/share` by their real names, and a vault bound with `systemd-creds` by one copy would then be opened by the other through the computer anyway. Flatpak's own folders keep the two apart, as people expect.
+
+**Amended 2026-12-27:**
+- **The AUR by hand for each release.** No key in GitHub, but a person then copies sums and `.SRCINFO` each time.
+- **Only `shellglow-bin`.** No long compile in the workflow, but people who want to compile it themselves have to find the recipe in the release.
+- **Called by `release.yml`** (`workflow_call`) instead of looking every three hours. It would start at once. But a called workflow runs on the release's tag, and the environment is for `main` alone, so release tags would have to be let in too, and a failure would show in the release's own run.
