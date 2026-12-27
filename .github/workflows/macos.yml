@@ -41,9 +41,10 @@ jobs:
           - { runner: macos-15-intel, arch: x86_64 }
     name: build ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
-    # Nothing is cached: a release is built from nothing. The tests and the program take about an hour on the
-    # slower machine.
-    timeout-minutes: 150
+    # Nothing is cached: a release is built from nothing. On the Intel machine, the slower one, the tests took 42
+    # to 81 minutes and the program 39 to 59 in December 2026, the whole job 97 to 149. The limit leaves an hour
+    # beyond the slowest of those.
+    timeout-minutes: 210
     env:
       ARCH: ${{ matrix.arch }}
       # The Apple silicon machine has 7 GB: two crates at a time, as in ci.yml.

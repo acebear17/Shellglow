@@ -29,7 +29,8 @@ use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::sync::mpsc;
 
 /// The keyboard the session is given: US. Text is sent as text, and shortcuts as the key a character has on
-/// this layout (see [`super::keys`]), so what arrives doesn't depend on either computer's own layout.
+/// this layout (see [`super::keys`]), so what arrives doesn't depend on this computer's own layout. A server
+/// that types by pressing keys, as xrdp does, needs the session to keep the one it was given.
 const KEYBOARD_LAYOUT_US: u32 = 0x0409;
 
 /// Makes the TLS settings for a connection: the system's rules, with a say for certificates those reject.

@@ -98,6 +98,10 @@ Die Leiste über dem Bild sagt, wie die Verbindung geschützt ist, und enthält 
 - **Vollbild** (**Strg+Alt+Eingabe**): Bewegen Sie den Zeiger an den oberen Rand, um die Symbolleiste zurückzuholen.
 - **Erneut verbinden**, **Trennen** und **Einstellungen dieses Desktops**.
 
+#### Tippen
+
+Über RDP wird das, was Sie tippen, als Zeichen gesendet, egal welche Tastatur Sie verwenden. Manche Server, etwa xrdp unter Linux, können nur tippen, was eine US-Tastatur hat: Ein Zeichen wie ß, ü oder € kommt dort nicht an. Ein Akzent allein, etwa ^ oder ´ auf einer Taste, die auf den nächsten Buchstaben wartet, kommt auf keinem Server an. Kopieren Sie solche Zeichen und fügen Sie sie ein; die **Zwischenablage** muss dafür Text zum entfernten Computer gehen lassen. Lassen Sie das Tastaturlayout in einer solchen Sitzung auf US: Mit einem anderen kommen andere Zeichen an.
+
 #### Zertifikate und Verschlüsselung
 
 Wenn Sie sich zum ersten Mal mit einem RDP-Server verbinden, dessen Zertifikat Ihr Computer noch nicht als vertrauenswürdig kennt, zeigt Shellglow den Fingerabdruck des Zertifikats und fragt, bevor es sich anmeldet. Ändert sich dieses Zertifikat später, warnt Shellglow, bevor irgendetwas gesendet wird, wie bei einem geänderten SSH-Schlüssel. Akzeptieren Sie es nur, wenn Sie wissen, warum es sich geändert hat.
@@ -119,7 +123,7 @@ Dieselben Entscheidungen für alle Hosts stehen in den Einstellungen unter **Rem
 
 Shellglows eigener RDP-Client meldet sich mit einem Namen und einem Passwort an. Er geht nicht über ein Remotedesktop-Gateway, meldet sich nicht mit dem Windows-Konto an, das Sie gerade verwenden, erstreckt sich nicht über mehrere Monitore und teilt keine Laufwerke, Drucker, Smartcards, Ton oder Dateien. Wählen Sie dafür **Dem Programm des Systems**. Ihre Organisation kann entscheiden, welches von beiden verwendet werden darf und was die Zwischenablage tun darf.
 
-@index: Remotedesktop; RDP; VNC; Vollbild; Strg+Alt+Entf; Zwischenablage; Zertifikat; Fingerabdruck; nur ansehen; Skalierung; Auflösung; NLA; Remotedesktop-Gateway; Sondertasten
+@index: Remotedesktop; RDP; VNC; Vollbild; Strg+Alt+Entf; Zwischenablage; Zertifikat; Fingerabdruck; nur ansehen; Skalierung; Auflösung; NLA; Remotedesktop-Gateway; Sondertasten; Tastaturlayout; xrdp
 
 ## Gruppen {#hosts-groups}
 
