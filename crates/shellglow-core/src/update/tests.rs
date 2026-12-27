@@ -611,6 +611,9 @@ fn what_the_windows_installer_answered_is_told() {
 #[test]
 fn an_update_refused_for_want_of_the_runtime_is_told() {
     assert_eq!(installer_told("1603 14.53\n"), Some(InstallerSaid::Runtime { major: 14, minor: 53 }));
+    // The first and the last a program can carry: one byte in its header, and never 0.
+    assert_eq!(installer_told("1603 14.1\n"), Some(InstallerSaid::Runtime { major: 14, minor: 1 }));
+    assert_eq!(installer_told("1603 14.255\n"), Some(InstallerSaid::Runtime { major: 14, minor: 255 }));
     // As copies up to 0.3.1 write it.
     assert_eq!(installer_told("1603"), Some(InstallerSaid::Failed(1603)));
     assert_eq!(installer_told("3010\n"), Some(InstallerSaid::Restart));
@@ -625,6 +628,9 @@ fn an_update_refused_for_want_of_the_runtime_is_told() {
         "1603 15.0\n",
         "1603 14.053\n",
         "1603 14.+53\n",
+        "1603 14.0\n",
+        "1603 14.256\n",
+        "1603 14.999\n",
         "1603 14.99999\n",
         "1603 14\n",
         "1603 soon\n",
@@ -669,6 +675,8 @@ fn the_runtime_wanted_is_read_from_the_installers_errors() {
     assert_eq!(runtime_wanted(&error_log(&[&said])), Some(53));
     assert_eq!(runtime_wanted(&error_log(&[other, &said, &said])), Some(53));
     assert_eq!(runtime_wanted(&error_log(&[&said.replace("v14.44.35211.00", "none")])), Some(53));
+    assert_eq!(runtime_wanted(&error_log(&[&refusal(1)])), Some(1));
+    assert_eq!(runtime_wanted(&error_log(&[&refusal(255)])), Some(255));
     // Not that line, or not the whole of it.
     let elsewhere = if RUNTIME_ARCH == "x64" { "ARM64" } else { "x64" };
     for wrong in [
@@ -677,6 +685,9 @@ fn the_runtime_wanted_is_read_from_the_installers_errors() {
         said.replace("14.53", "14.053"),
         said.replace("14.53", "15.53"),
         said.replace("14.53", "14.53.1"),
+        refusal(0),
+        refusal(256),
+        refusal(999),
         said.replace(&format!("({RUNTIME_ARCH})"), &format!("({elsewhere})")),
         said.replace(RUNTIME_ADDRESS, "https://example.invalid/"),
         said.replace(" or later. ", " or\r\nlater. "),
@@ -743,6 +754,27 @@ fn what_the_installer_answers_reaches_the_copy_that_opens_next() {
     assert!(answered(&folder, Some(&log), 1603).is_err());
     assert_eq!(installer_answered(&folder), None);
     assert!(!part.exists(), "no half of it stays");
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+/// Another program may hold a file so that it can be read, and neither removed nor replaced.
+#[cfg(windows)]
+#[test]
+fn an_answer_that_cannot_be_removed_is_never_told_for_a_later_attempt() {
+    use std::os::windows::fs::OpenOptionsExt as _;
+    let folder = made("installer-held");
+    answered(&folder, Some(&error_log(&[&refusal(51)])), 1603).unwrap();
+    let earlier = Some(InstallerSaid::Runtime { major: 14, minor: 51 });
+    assert_eq!(installer_answered(&folder), earlier);
+    let held = std::fs::OpenOptions::new()
+        .read(true)
+        .share_mode(1 /* others may read it, no more */)
+        .open(folder.join(INSTALLER_RESULT))
+        .unwrap();
+    let _ = answered(&folder, Some(&error_log(&[&refusal(53)])), 1603);
+    assert_ne!(installer_answered(&folder), earlier, "while it is held");
+    drop(held);
+    assert_ne!(installer_answered(&folder), earlier, "once it is let go");
     let _ = std::fs::remove_dir_all(&folder);
 }
 
