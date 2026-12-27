@@ -25,7 +25,9 @@
     is asked and once after the last page, and that last answer decides;
   - it doesn't, because scripts are blocked or it fails: the search waits until Install is pressed, and decides. Until
     then all that is known is whether the library is there and new enough. That is CCPSearch, a search of its own that
-    gives one answer for one file.
+    gives one answer for one file. If the search then doesn't find both, the page about the runtime comes instead of the
+    installation. From there only the script could go on: what CCPSearch said was too little, and the search would
+    repeat its answer. So the page says to open the installer again.
 
   Names in capitals can be given on the command line, so each of those below is set or emptied before the first search.
   The others can't: Windows Installer makes every name given there a capital one.
@@ -41,8 +43,9 @@
   <?define RuntimeAddress = "https://aka.ms/vc14/vc_redist.$(var.RuntimeArch).exe" ?>
   <!-- For the installation. Once the script has answered, its answer counts alone; else the search has to have found both. -->
   <?define RuntimeReady = (SHELLGLOW_RUNTIME_LOOK = "ready" OR (NOT SHELLGLOW_RUNTIME_LOOK AND SHELLGLOW_RUNTIME_FILE AND SHELLGLOW_RUNTIME_MARK = "#1")) ?>
-  <!-- For the pages: whether there is a reason to stop at the one about the runtime. Nothing is installed because of it. -->
-  <?define RuntimeSeen = (SHELLGLOW_RUNTIME_LOOK = "ready" OR (NOT SHELLGLOW_RUNTIME_LOOK AND CCP_Success)) ?>
+  <!-- For the pages: whether there is a reason to stop at the one about the runtime. Nothing is installed because of it.
+       RuntimeMissed: the search that waited didn't find both, so the library alone is no reason to go on any more. -->
+  <?define RuntimeSeen = (SHELLGLOW_RUNTIME_LOOK = "ready" OR (NOT SHELLGLOW_RUNTIME_LOOK AND CCP_Success AND NOT RuntimeMissed)) ?>
   <!-- The installation follows the pages, whose answers it takes over. SECONDSEQUENCE says so, but it can be typed, and
        Windows Installer then believes it: it skips its search, and the pages. So the pages leave the number of their
        process, which Windows Installer sets itself (CLIENTPROCESSID) and nobody knows before it starts. With /qn and
@@ -123,7 +126,8 @@
           <Publish Property="RuntimeAgain" Value="1" Order="3" />
           <!-- A page looks at its conditions again when it sets a property itself, not when a script does. -->
           <Publish Property="RuntimeSaid" Value="[SHELLGLOW_RUNTIME_LOOK]" Order="4" />
-          <Publish Event="NewDialog" Value="ScopeDlg" Order="5" Condition="$(var.RuntimeSeen)" />
+          <Publish Property="RuntimeMissed" Value="{}" Order="5" Condition="SHELLGLOW_RUNTIME_LOOK = &quot;ready&quot;" />
+          <Publish Event="NewDialog" Value="ScopeDlg" Order="6" Condition="$(var.RuntimeSeen)" />
         </Control>
         <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="!(loc.RuntimeCancel_$(var.Lang))">
           <Publish Event="EndDialog" Value="Exit" />
@@ -152,10 +156,15 @@
       <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="RuntimeDlg_$(var.Lang)" Order="5" Condition="NOT Installed AND NOT $(var.RuntimeSeen) AND RuntimeLanguage = &quot;$(var.Lang)&quot;" />
       <?endforeach ?>
       <!-- The search that waited, when Install is pressed. It repeats its first answer when it runs again, so it only runs
-           when the pages do close. -->
+           when nothing else keeps the pages open. If it didn't find both, they don't close (pages.wxs): the page about the
+           runtime comes. -->
       <?define RuntimePagesClose = (OutOfDiskSpace <> 1 OR (OutOfNoRbDiskSpace = 0 AND PROMPTROLLBACKCOST = "D")) ?>
       <?foreach Button in Install;InstallNoShield ?>
       <Publish Dialog="ReadyDlg" Control="$(var.Button)" Event="DoAction" Value="AppSearch" Order="1" Condition="RuntimeLater AND $(var.RuntimePagesClose)" />
+      <Publish Dialog="ReadyDlg" Control="$(var.Button)" Property="RuntimeMissed" Value="1" Order="2" Condition="RuntimeLater AND $(var.RuntimePagesClose) AND NOT $(var.RuntimeReady)" />
+      <?foreach Lang in en;de;es;fr;pt ?>
+      <Publish Dialog="ReadyDlg" Control="$(var.Button)" Event="NewDialog" Value="RuntimeDlg_$(var.Lang)" Order="8" Condition="RuntimeMissed AND RuntimeLanguage = &quot;$(var.Lang)&quot;" />
+      <?endforeach ?>
       <?endforeach ?>
     </UI>
   </Fragment>
