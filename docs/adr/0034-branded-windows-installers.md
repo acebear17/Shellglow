@@ -176,11 +176,15 @@ there, checked, and covered by the same signature.
   each installer and each portable zip. Certificates and signing services from outside aren't part of v0.4.0. This is
   an exception to ADR 0007 R3 for that one release. R3 isn't changed and stays the aim, and a later release goes out
   this way only if the maintainer says so again.
-  - **What covers the files meanwhile.** Each is listed in `SHA256SUMS`, which is signed with the project's Ed25519
-    key. The updater fetches nothing from a release whose signature doesn't check out, and keeps no file that differs
-    from the list (ADR 0019 item 5). The copy under 0.3.1's name is compared with the installer byte for byte (item
-    19), the release is checked as a whole (item 21) and attested, with its bills of materials (item 20), and the
-    winget manifests carry each installer's SHA-256.
+  - **What covers the files meanwhile.** `SHA256SUMS`, which is signed with the project's Ed25519 key, lists each
+    download that holds them: the installer for each architecture, its copy under 0.3.1's name, and each portable
+    zip. The three programs have no line of their own. The list covers them through the installer or zip they come
+    in, so a program already installed or unpacked can't be checked against it. The updater fetches the list and its
+    signature first. When the signature doesn't check out it doesn't fetch the installer, and it keeps no installer
+    that differs from its line in the list (ADR 0019 item 5). The copy under 0.3.1's name is compared with the
+    installer byte for byte (item 19, where "signed" means the signed list, which has a line for that name too, not
+    a signature in the file). The release is checked as a whole (item 21) and attested, with its bills of materials
+    (item 20), and the winget manifests carry each installer's SHA-256.
   - **What people meet.** SmartScreen can warn when a downloaded installer or program is opened, and starts again
     with each version. Where Windows asks for an administrator, it names no verified publisher. Smart App Control
     can block the programs, and has no way to allow a single one. An organisation's rules by publisher can't name

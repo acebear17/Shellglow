@@ -127,7 +127,7 @@ The Flatpak's local terminals open your computer's own shell, outside the sandbo
 
 The `.rpm` isn't signed yet: the signed `SHA256SUMS` is what vouches for it, so [verify the download](#verify-a-download) before installing. On openSUSE, `--allow-unsigned-rpm` lets `zypper` install an unsigned file that you name in that command, and changes no setting.
 
-The `.deb` isn't signed either, and `apt` asks for no signature inside a file that you name. The portable zip, the AppImage and the Flatpak carry no signature of their own. The signed `SHA256SUMS` lists every file of a release and is what vouches for each of them, so [verify the download](#verify-a-download) before installing.
+The `.deb` isn't signed either, and `apt` asks for no signature inside a file that you name. The portable zip, the AppImage and the Flatpak carry no signature of their own. The signed `SHA256SUMS` lists every package and archive of a release and is what vouches for each of them, so [verify the download](#verify-a-download) before installing.
 
 The Windows installer is unsigned, so SmartScreen may warn you. Verify the download before running the installer. [What Windows does with an unsigned program](docs/install/windows.md#what-windows-does-with-an-unsigned-program) has the rest.
 

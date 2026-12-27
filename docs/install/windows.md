@@ -34,7 +34,7 @@ This is what Microsoft says its protections do with such a file:
 - **SmartScreen** can show *Windows protected your PC* when you open a file you downloaded. For a file that isn't
   signed it judges each version by itself, starting from nothing
   ([SmartScreen reputation](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation)),
-  so expect the warning again with each new version.
+  so the warning can come again with each new version.
 - **The question for an administrator**, which **Install for everyone** brings up, names no verified publisher
   ([How User Account Control works](https://learn.microsoft.com/en-us/windows/security/application-security/application-control/user-account-control/how-it-works)).
 - **Smart App Control**, where it is on, blocks a program without a valid signature when it can't tell that the
