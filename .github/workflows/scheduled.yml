@@ -354,7 +354,10 @@ jobs:
         include:
           - { kind: deb, image: "debian:stable", old: "*_amd64.deb" }
           - { kind: rpm, image: "fedora:latest", old: "*.x86_64.rpm" }
-    name: upgrade-linux (${{ matrix.kind }})
+          # openSUSE takes the same .rpm through zypper, with the options the program gives it there.
+          - { kind: zypper, image: "registry.opensuse.org/opensuse/tumbleweed:latest", old: "*.x86_64.rpm" }
+          - { kind: zypper, image: "registry.opensuse.org/opensuse/leap:latest", old: "*.x86_64.rpm" }
+    name: upgrade-linux (${{ matrix.image }})
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -371,8 +374,9 @@ jobs:
           OLD: ${{ matrix.old }}
         run: |
           gh release download "$RELEASE" --repo "$GITHUB_REPOSITORY" --dir old --pattern "$OLD"
+          # The files by their ending, which the kind no longer is: zypper installs an .rpm.
           docker run --rm --init -v "$PWD:/work:ro" -w /work "$IMAGE" \
-            bash scripts/quality/upgrade.sh "$KIND" old/*."$KIND" new/*."$KIND" "$VERSION"
+            bash scripts/quality/upgrade.sh "$KIND" old/*."${OLD##*.}" new/*."${OLD##*.}" "$VERSION"
 
   # ── Every other week ──
 
