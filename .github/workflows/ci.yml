@@ -223,7 +223,10 @@ jobs:
           - { name: debian, os: ubuntu-latest, image: "${{ needs.baseline.outputs.debian || 'debian:stable' }}" }
           - { name: fedora, os: ubuntu-latest, image: "${{ needs.baseline.outputs.fedora || 'fedora:latest' }}" }
     name: ${{ matrix.name }} performance
-    timeout-minutes: 40
+    # A pull request builds two programs here: its own and the one it starts from. On Windows, the slowest of the
+    # four, the whole job took 26 to 40 minutes in December 2026 and was stopped twice at the old limit of 40. The
+    # limit leaves about twenty minutes beyond the slowest of those.
+    timeout-minutes: 60
     runs-on: ${{ matrix.os }}
     container: ${{ matrix.image }}
     defaults: { run: { shell: bash } }
