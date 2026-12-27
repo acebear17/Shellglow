@@ -4,11 +4,14 @@
 //! with changes nobody was asked about. Every file here is in a folder made for the test and gone with it, and
 //! every server is that folder reached the way a server's files are.
 
-use super::{MASTER, World, has_keyboard, world, world_at, world_with};
+use super::{
+    MASTER, World, connected, goes_on, has_keyboard, own_window, put_in, tab_of, world, world_at, world_with,
+};
 use crate::content::{Closing, Content};
 use crate::doc::{Doc, FileRef, Open, View};
 use crate::docfs::FsProvider;
 use shellglow_core::fs::{BoxFuture, Capabilities, Entry, EntryKind, FileSystem, VersionToken};
+use shellglow_core::live::Live;
 use shellglow_core::model::Host;
 use shellglow_core::{Error, Result};
 use shellglow_editor::provider::{DocumentProvider, ExternalChange, ProviderError, Sensitivity};
@@ -290,6 +293,21 @@ fn menu(w: &World) -> Vec<String> {
 fn asked(w: &World) -> Option<String> {
     let a = w.ui.api();
     a.get_prompt_open().then(|| a.get_prompt_title().to_string())
+}
+
+/// The same, in that window.
+fn asked_in(w: &World, win: u32) -> Option<String> {
+    w.ui.within(win, || asked(w))
+}
+
+/// A window of its own with a connected terminal and a file with a change in it, each in a tab.
+fn window_with_a_change(w: &World, dir: &Folder, name: &str) -> (u32, Arc<Live>, Rc<Doc>, PathBuf) {
+    let one = connected(w, "one");
+    let win = own_window(&w.ui, &one);
+    let (doc, path) = changed(w, dir, name);
+    put_in(&w.ui, doc.id(), win, false);
+    assert_eq!(w.ui.pane_win(doc.id()), Some(win));
+    (win, one, doc, path)
 }
 
 /// The right side of the Files page shows these files of a folder as `files` has them, the first `chosen`
@@ -1462,6 +1480,176 @@ fn closing_the_window_asks_about_what_isn_t_saved_in_it() {
     w.ui.prompt_done(false);
     assert!(w.ui.document(doc.id()).is_some() && doc.dirty());
     assert_eq!(std::fs::read(&path).unwrap(), b"one\n");
+}
+
+#[test]
+fn a_window_asks_about_what_isn_t_saved_and_then_about_what_is_connected() {
+    let w = world();
+    let ui = &w.ui;
+    let _in = w._rt.enter();
+    let dir = Folder::new();
+    let (win, one, doc, path) = window_with_a_change(&w, &dir, "a.txt");
+    let all_there =
+        || goes_on(ui, &one) && ui.document(doc.id()).is_some() && ui.wins.borrow().contains_key(&win);
+    let (save, close) = (Some("Save the changes to a.txt?"), Some("Close this tab?"));
+    // Cancel: everything stays. Asked for twice, it was one question.
+    assert!(!ui.ask_close_window(win));
+    assert!(!ui.ask_close_window(win));
+    assert_eq!(asked_in(&w, win).as_deref(), save);
+    ui.within(win, || ui.prompt_done(false));
+    assert_eq!(asked_in(&w, win), None);
+    assert!(all_there() && doc.dirty());
+    // Don't save: the terminal is asked about next, in that window. Cancel there keeps the change, too.
+    assert!(!ui.ask_close_window(win));
+    ui.within(win, || ui.prompt_other());
+    assert_eq!(asked_in(&w, win).as_deref(), close);
+    assert_eq!(asked(&w), None, "the main window asks nothing");
+    ui.within(win, || ui.prompt_done(false));
+    assert!(all_there() && doc.dirty());
+    assert_eq!(std::fs::read(&path).unwrap(), b"one\n");
+    // Save: it is written, then the same.
+    assert!(!ui.ask_close_window(win));
+    ui.within(win, || ui.prompt_done(true));
+    until(&w, "the terminal is asked about", || asked_in(&w, win).as_deref() == close);
+    assert_eq!(asked(&w), None);
+    assert_eq!(std::fs::read(&path).unwrap(), b"xone\n");
+    ui.within(win, || ui.prompt_done(false));
+    assert!(all_there() && !doc.dirty());
+    // Yes closes both, and the window.
+    assert!(!ui.ask_close_window(win));
+    assert_eq!(asked_in(&w, win).as_deref(), close);
+    ui.within(win, || ui.prompt_done(true));
+    assert!(ui.core.session(&one.id).is_none() && ui.document(doc.id()).is_none());
+    assert!(ui.wins.borrow().is_empty());
+}
+
+#[test]
+fn a_save_that_fails_keeps_the_window_open_with_what_is_connected() {
+    let w = world();
+    let ui = &w.ui;
+    let _in = w._rt.enter();
+    let dir = Folder::new();
+    let path = dir.file("app.conf", b"one\n");
+    let one = connected(&w, "one");
+    let win = own_window(ui, &one);
+    let far = Far::new(&w, "web1");
+    let doc = open(&w, far.file(&dir, "app.conf"), Open::Edit);
+    type_in(&w, &doc, "x");
+    until(&w, "the change is known", || doc.dirty());
+    put_in(ui, doc.id(), win, false);
+    far.refuses.store(true, Ordering::SeqCst);
+    assert!(!ui.ask_close_window(win));
+    ui.within(win, || ui.prompt_done(true));
+    until(&w, "the failure is said", || banner(&w, &doc).is_some());
+    a_while(&w);
+    assert!(ui.document(doc.id()).is_some() && doc.dirty());
+    assert!(goes_on(ui, &one) && ui.wins.borrow().contains_key(&win));
+    assert_eq!(asked_in(&w, win), None, "nothing more is asked");
+    assert_eq!(std::fs::read(&path).unwrap(), b"one\n");
+}
+
+/// A window with a changed file asks what becomes of it, and another changed file comes into that window before
+/// the answer. Nobody was asked about that one: it stays open, with its change.
+fn change_joins_a_closing_window(beside: bool, save: bool) {
+    let w = world();
+    let ui = &w.ui;
+    let _in = w._rt.enter();
+    let dir = Folder::new();
+    let (win, one, doc, path) = window_with_a_change(&w, &dir, "a.txt");
+    let (late, kept) = changed(&w, &dir, "late.txt");
+    assert!(!ui.ask_close_window(win));
+    assert_eq!(asked_in(&w, win).as_deref(), Some("Save the changes to a.txt?"));
+    put_in(ui, late.id(), win, beside);
+    assert_eq!(ui.pane_win(late.id()), Some(win));
+    if save {
+        ui.within(win, || ui.prompt_done(true));
+    } else {
+        ui.within(win, || ui.prompt_other());
+    }
+    until(&w, "the terminal is asked about", || asked_in(&w, win).as_deref() == Some("Close this tab?"));
+    ui.within(win, || ui.prompt_done(true));
+    assert!(ui.document(late.id()).is_some(), "nobody was asked about this one");
+    assert!(late.dirty());
+    assert_eq!(text(&w, &late), "xone\n");
+    assert_eq!(std::fs::read(&kept).unwrap(), b"one\n");
+    assert_eq!(ui.pane_win(late.id()), Some(win), "it stays where it was put");
+    assert!(ui.core.session(&one.id).is_none() && ui.document(doc.id()).is_none());
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), if save { "xone\n" } else { "one\n" });
+    // Closing the window again asks about that one.
+    assert!(!ui.ask_close_window(win));
+    assert_eq!(asked_in(&w, win).as_deref(), Some("Save the changes to late.txt?"));
+    ui.within(win, || ui.prompt_other());
+    assert!(ui.document(late.id()).is_none() && ui.wins.borrow().is_empty());
+}
+
+#[test]
+fn a_changed_file_put_in_a_window_that_closes_without_saving_stays() {
+    change_joins_a_closing_window(false, false);
+}
+
+#[test]
+fn a_changed_file_put_beside_what_closes_without_saving_stays() {
+    change_joins_a_closing_window(true, false);
+}
+
+#[test]
+fn a_changed_file_put_in_a_window_that_saves_and_closes_stays() {
+    change_joins_a_closing_window(false, true);
+}
+
+#[test]
+fn a_changed_file_put_beside_what_is_saved_and_closed_stays() {
+    change_joins_a_closing_window(true, true);
+}
+
+#[test]
+fn a_changed_file_put_into_a_tab_that_asks_to_close_stays() {
+    let w = world();
+    let ui = &w.ui;
+    let _in = w._rt.enter();
+    let dir = Folder::new();
+    let one = connected(&w, "one");
+    let (doc, _path) = changed(&w, &dir, "a.txt");
+    ui.tab_into(&tab_of(ui, &one));
+    let (late, kept) = changed(&w, &dir, "late.txt");
+    let at = ui.state.borrow().tabs.iter().position(|t| t.id == doc.id()).unwrap();
+    ui.pick_tab(at);
+    ui.close_tab(doc.id());
+    assert_eq!(asked(&w).as_deref(), Some("Save the changes to a.txt?"));
+    ui.tab_into(late.id());
+    ui.prompt_other();
+    assert_eq!(asked(&w).as_deref(), Some("Close this tab?"));
+    ui.prompt_done(true);
+    assert!(ui.document(late.id()).is_some(), "nobody was asked about this one");
+    assert!(late.dirty());
+    assert_eq!(std::fs::read(&kept).unwrap(), b"one\n");
+    assert!(ui.core.session(&one.id).is_none() && ui.document(doc.id()).is_none());
+}
+
+#[test]
+fn what_leaves_a_window_while_it_saves_isn_t_closed_with_it() {
+    let w = world();
+    let ui = &w.ui;
+    let _in = w._rt.enter();
+    let dir = Folder::new();
+    let one = connected(&w, "one");
+    let win = own_window(ui, &one);
+    let before = ids(&w);
+    ui.new_document();
+    let new = fresh(&w, &before);
+    type_in(&w, &new, "n");
+    until(&w, "the change is known", || new.dirty());
+    put_in(ui, new.id(), win, false);
+    assert!(!ui.ask_close_window(win));
+    ui.within(win, || ui.prompt_done(true));
+    // It has no file yet and waits to be given one. The terminal goes back to the main window meanwhile.
+    a_while(&w);
+    ui.dock(&tab_of(ui, &one), 0, 0);
+    new.save_here(ui, &dir.0.join("new.txt"));
+    until(&w, "it is saved and closed", || ui.document(new.id()).is_none());
+    assert!(ui.wins.borrow().is_empty());
+    assert!(goes_on(ui, &one));
+    assert_eq!((ui.pane_win(&one.id), asked(&w)), (Some(0), None));
 }
 
 #[test]

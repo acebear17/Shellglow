@@ -544,7 +544,8 @@ fn a_tab_dragged_out_gets_its_own_window_and_can_come_back() {
     assert_eq!(titles(ui).len(), 1);
     ui.dock(&other, 0, 0);
     let win = *ui.wins.borrow().keys().next().unwrap();
-    ui.window_closed(win);
+    ask_before_closing(ui, false);
+    assert!(ui.ask_close_window(win));
     assert_eq!((titles(ui).len(), ui.wins.borrow().len()), (2, 0));
 }
 
@@ -569,6 +570,19 @@ fn tab_of(ui: &Ui, s: &Live) -> String {
 fn question(ui: &Ui) -> Option<String> {
     let a = ui.api();
     a.get_prompt_open().then(|| format!("{} {}", a.get_prompt_title(), a.get_prompt_note()))
+}
+/// Puts this terminal's tab in a window of its own. Returns that window.
+fn own_window(ui: &Rc<Ui>, s: &Live) -> u32 {
+    ui.detach_tab(&tab_of(ui, s), None);
+    ui.pane_win(&s.id).expect("it is in a window")
+}
+/// Puts a tab in that window as letting go of it there does: among its tabs, or beside what it shows.
+fn put_in(ui: &Rc<Ui>, tab: &str, win: u32, beside: bool) {
+    if beside {
+        ui.within(win, || ui.tab_into(tab));
+    } else {
+        ui.dock(tab, win, 1);
+    }
 }
 fn ask_before_closing(ui: &Ui, on: bool) {
     ui.core.settings.set("terminal.confirm_close_running", shellglow_policy::Value::Bool(on)).unwrap();
@@ -710,11 +724,7 @@ fn closing_a_window_of_its_own_asks_about_the_terminal_in_it() {
     let ui = &w.ui;
     let _in = w._rt.enter();
     let [one, two, three] = ["one", "two", "three"].map(|name| connected(&w, name));
-    let own_window = |s: &Live| {
-        ui.detach_tab(&tab_of(ui, s), None);
-        *ui.wins.borrow().keys().next().unwrap()
-    };
-    let win = own_window(&two);
+    let win = own_window(ui, &two);
     assert!(!ui.ask_close_window(win), "it stays until the answer");
     assert_eq!(ui.within(win, || question(ui)).as_deref(), Some(CLOSE_TAB));
     ui.within(win, || ui.prompt_done(false));
@@ -724,9 +734,127 @@ fn closing_a_window_of_its_own_asks_about_the_terminal_in_it() {
     ui.within(win, || ui.prompt_done(true));
     assert!(ui.wins.borrow().is_empty() && ui.core.session(&two.id).is_none());
     ask_before_closing(ui, false);
-    assert!(ui.ask_close_window(own_window(&three)));
+    assert!(ui.ask_close_window(own_window(ui, &three)));
     assert!(ui.wins.borrow().is_empty() && ui.core.session(&three.id).is_none());
     assert!(goes_on(ui, &one));
+}
+
+/// A window with one terminal is asked to close, and another terminal comes into it before the answer, which is
+/// yes. That is about the first one only, also when it has `gone` by then.
+fn terminal_joins_a_closing_window(beside: bool, gone: bool) {
+    let w = world();
+    let ui = &w.ui;
+    let _in = w._rt.enter();
+    let one = connected(&w, "one");
+    let two = connected(&w, "two");
+    let win = own_window(ui, &one);
+    let asked = || ui.within(win, || question(ui));
+    assert!(!ui.ask_close_window(win));
+    assert_eq!(asked().as_deref(), Some(CLOSE_TAB));
+    put_in(ui, &tab_of(ui, &two), win, beside);
+    assert_eq!(ui.pane_win(&two.id), Some(win));
+    if gone {
+        ui.close_pane_now(&one.id);
+    }
+    ui.within(win, || ui.prompt_done(true));
+    assert!(ui.core.session(&one.id).is_none());
+    assert!(goes_on(ui, &two), "nobody said yes to closing this one");
+    assert_eq!(ui.pane_win(&two.id), Some(win), "it stays where it was put");
+    assert!(ui.wins.borrow().contains_key(&win));
+    assert_eq!(asked(), None);
+    // Closing the window again asks about that one.
+    assert!(!ui.ask_close_window(win));
+    assert_eq!(asked().as_deref(), Some(CLOSE_TAB));
+    ui.within(win, || ui.prompt_done(true));
+    assert!(ui.core.session(&two.id).is_none() && ui.wins.borrow().is_empty());
+}
+
+#[test]
+fn a_tab_put_in_a_window_that_asks_to_close_stays() {
+    terminal_joins_a_closing_window(false, false);
+}
+
+#[test]
+fn a_pane_put_in_a_window_that_asks_to_close_stays() {
+    terminal_joins_a_closing_window(true, false);
+}
+
+#[test]
+fn a_tab_put_in_a_closing_window_stays_when_what_was_asked_about_has_gone() {
+    terminal_joins_a_closing_window(false, true);
+}
+
+#[test]
+fn a_pane_put_in_a_closing_window_stays_when_what_was_asked_about_has_gone() {
+    terminal_joins_a_closing_window(true, true);
+}
+
+#[test]
+fn asking_twice_to_close_a_window_is_one_question() {
+    let w = world();
+    let ui = &w.ui;
+    let _in = w._rt.enter();
+    let one = connected(&w, "one");
+    let two = connected(&w, "two");
+    let win = own_window(ui, &one);
+    let asked = || ui.within(win, || question(ui));
+    assert!(!ui.ask_close_window(win));
+    assert!(!ui.ask_close_window(win));
+    assert_eq!(asked().as_deref(), Some(CLOSE_TAB));
+    ui.within(win, || ui.prompt_done(false));
+    assert_eq!(asked(), None, "one Cancel answers it");
+    assert!(goes_on(ui, &one));
+    // Its only tab and the window are one thing to close.
+    ui.within(win, || ui.close_tab(&tab_of(ui, &one)));
+    assert!(!ui.ask_close_window(win));
+    assert_eq!(asked().as_deref(), Some(CLOSE_TAB), "asked for later, it is asked about again");
+    ui.within(win, || ui.prompt_done(false));
+    assert_eq!(asked(), None);
+    // It is the same window when something came into it meanwhile.
+    assert!(!ui.ask_close_window(win));
+    put_in(ui, &tab_of(ui, &two), win, false);
+    assert!(!ui.ask_close_window(win));
+    ui.within(win, || ui.prompt_done(false));
+    assert_eq!(asked(), None);
+    assert!(goes_on(ui, &one) && goes_on(ui, &two));
+}
+
+#[test]
+fn two_tabs_closed_one_after_the_other_are_each_asked_about() {
+    let w = world();
+    let ui = &w.ui;
+    let _in = w._rt.enter();
+    let one = connected(&w, "one");
+    let two = connected(&w, "two");
+    ui.close_tab(&tab_of(ui, &one));
+    ui.close_tab(&tab_of(ui, &two));
+    assert_eq!(question(ui).as_deref(), Some(CLOSE_TAB));
+    ui.api().invoke_prompt_done(false);
+    assert_eq!(question(ui).as_deref(), Some(CLOSE_TAB), "the same words, about the other one");
+    ui.api().invoke_prompt_done(true);
+    assert_eq!(question(ui), None);
+    assert!(goes_on(ui, &one), "Cancel was about this one");
+    assert!(ui.core.session(&two.id).is_none());
+}
+
+#[test]
+fn nothing_connected_is_closed_when_the_app_locks_before_it_can_ask() {
+    let w = world();
+    let ui = &w.ui;
+    let _in = w._rt.enter();
+    let a = ui.app.global::<Api>();
+    ui.core.create_vault(&shellglow_core::secret::Secret::new(MASTER)).unwrap();
+    ui.pin_offered.set(true);
+    let one = connected(&w, "one");
+    // The vault locked itself; the windows aren't covered yet when the tab is closed.
+    ui.core.secrets.lock();
+    ui.close_tab(&tab_of(ui, &one));
+    assert!(a.get_locked());
+    assert_eq!(question(ui), None, "nobody is asked behind the lock");
+    assert!(goes_on(ui, &one), "and nobody said yes");
+    a.invoke_unlock(MASTER.into());
+    assert!(!a.get_locked() && goes_on(ui, &one));
+    assert_eq!(question(ui), None);
 }
 
 #[test]
