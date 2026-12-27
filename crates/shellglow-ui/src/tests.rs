@@ -554,9 +554,60 @@ fn connected(w: &World, name: &str) -> Arc<Live> {
     let _in = w._rt.enter();
     let link = shellglow_core::session::replay(vec![(9_000_000, Vec::new())]);
     let s = w.ui.core.open_link(name, link, (80, 24));
-    s.set_state(State::Ready);
+    // Core says so itself, a moment later.
+    wait_until(|| s.state() == State::Ready);
     w.ui.show_session(&s);
     s
+}
+/// An rlogin server that is only a socket here: whoever comes in waits until the test lets them in.
+struct Door(std::net::TcpListener);
+impl Door {
+    fn new() -> Self {
+        let door = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        door.set_nonblocking(true).unwrap();
+        Self(door)
+    }
+    /// The host it is, saved.
+    fn host(&self, ui: &Ui) -> shellglow_core::model::Id {
+        let options = shellglow_core::model::Options {
+            port: Some(self.0.local_addr().unwrap().port()),
+            username: Some("ana".into()),
+            ..Default::default()
+        };
+        let host = shellglow_core::model::Host {
+            address: "127.0.0.1".into(),
+            protocol: shellglow_core::model::Protocol::Rlogin,
+            options,
+            ..Default::default()
+        };
+        ui.core.save_host(host).unwrap()
+    }
+    /// The next one to come in. They have said who they are and wait for the answer, so what they were told of
+    /// the host is behind them.
+    fn knock(&self) -> std::net::TcpStream {
+        use std::io::Read;
+        let mut came = None;
+        wait_until(|| {
+            came = self.0.accept().ok();
+            came.is_some()
+        });
+        let (mut stream, _) = came.unwrap();
+        stream.set_nonblocking(false).unwrap();
+        stream.set_read_timeout(Some(std::time::Duration::from_secs(10))).unwrap();
+        let mut hello = [0; 30];
+        stream.read_exact(&mut hello).unwrap();
+        assert_eq!(&hello, b"\0ana\0ana\0xterm-256color/38400\0");
+        stream
+    }
+    /// Lets them in, and waits until this terminal is connected.
+    fn let_in(&self, mut stream: std::net::TcpStream, s: &Live) -> std::net::TcpStream {
+        use std::io::{Read, Write};
+        stream.write_all(&[0]).unwrap();
+        // They answer with the size of their window.
+        stream.read_exact(&mut [0; 12]).unwrap();
+        wait_until(|| s.state() == State::Ready);
+        stream
+    }
 }
 /// Whether it goes on as it was: the same session, still connected.
 fn goes_on(ui: &Ui, s: &Arc<Live>) -> bool {
@@ -883,28 +934,74 @@ fn a_terminal_that_connects_while_another_is_asked_about_is_asked_about_too() {
     assert!(ui.core.session(&one.id).is_none() && ui.core.session(&two.id).is_none());
 }
 
-/// A connection that dropped and came back is another one: what runs in it now isn't what was asked about.
-#[test]
-fn a_terminal_that_connects_again_while_it_is_asked_about_is_asked_about_again() {
+/// Closing a window is asked about, its terminal loses its server, and core connects it again by itself. That is
+/// another connection: what runs in it now isn't what was asked about. While the server keeps core waiting, `then`
+/// happens to the host.
+fn a_terminal_connects_again_by_itself_while_it_is_asked_about(then: impl FnOnce(&Rc<Ui>, &str)) {
     let w = world();
     let ui = &w.ui;
     let _in = w._rt.enter();
-    let one = connected(&w, "one");
-    let tab = tab_of(ui, &one);
-    ui.close_tab(&tab);
-    assert_eq!(question(ui).as_deref(), Some(CLOSE_TAB));
-    one.set_state(State::Retrying(5));
-    // Core counts every connection it makes.
-    one.links.fetch_add(1, std::sync::atomic::Ordering::AcqRel);
-    one.set_state(State::Ready);
-    ui.api().invoke_prompt_done(true);
+    let server = Door::new();
+    let host = server.host(ui);
+    ui.connect_host(&host);
+    let one = ui.core.sessions().into_iter().next().expect("it opens in a tab");
+    let first = server.let_in(server.knock(), &one);
+    let win = own_window(ui, &one);
+    let asks = || ui.within(win, || question(ui));
+    assert!(!ui.ask_close_window(win));
+    assert_eq!(asks().as_deref(), Some(CLOSE_TAB));
+    drop(first);
+    let waits = server.knock();
+    then(ui, &host);
+    let _again = server.let_in(waits, &one);
+    assert_eq!(asks().as_deref(), Some(CLOSE_TAB), "still the question from before");
+    ui.within(win, || ui.prompt_done(true));
     assert!(goes_on(ui, &one), "nobody was asked about this connection");
-    assert_eq!(question(ui).as_deref(), Some(CLOSE_TAB));
-    ui.api().invoke_prompt_done(false);
-    assert_eq!(question(ui), None);
-    assert!(goes_on(ui, &one));
+    assert_eq!(asks().as_deref(), Some(CLOSE_TAB));
+    ui.within(win, || ui.prompt_done(false));
+    assert_eq!(asks(), None);
+    assert!(goes_on(ui, &one) && ui.wins.borrow().contains_key(&win), "Cancel keeps it");
     // The connection it was asked about: one question, and it closes.
-    ui.close_tab(&tab);
+    assert!(!ui.ask_close_window(win));
+    ui.within(win, || ui.prompt_done(true));
+    assert!(ui.core.session(&one.id).is_none() && ui.wins.borrow().is_empty());
+}
+
+#[test]
+fn a_terminal_that_connects_again_by_itself_while_it_is_asked_about_is_asked_about_again() {
+    a_terminal_connects_again_by_itself_while_it_is_asked_about(|_, _| {});
+}
+
+#[test]
+fn a_terminal_that_connects_again_after_its_host_is_removed_is_asked_about_again() {
+    a_terminal_connects_again_by_itself_while_it_is_asked_about(|ui, host| {
+        ui.remove_host(host);
+        assert!(ui.core.host(host).is_none());
+    });
+}
+
+#[test]
+fn a_shell_started_again_while_it_is_asked_about_is_asked_about_again() {
+    let w = world();
+    let ui = &w.ui;
+    let _in = w._rt.enter();
+    let shell = shellglow_core::model::Host {
+        address: if cfg!(windows) { "cmd.exe" } else { "sh" }.into(),
+        protocol: shellglow_core::model::Protocol::Shell,
+        ..Default::default()
+    };
+    ui.connect_host(&ui.core.save_host(shell).unwrap());
+    let one = ui.core.sessions().into_iter().next().expect("it opens in a tab");
+    wait_until(|| one.state() == State::Ready && one.with(|t| !t.all_text().trim().is_empty()));
+    ui.close_tab(&tab_of(ui, &one));
+    assert_eq!(question(ui).as_deref(), Some(CLOSE_TAB));
+    assert!(one.send(b"exit\r".to_vec()));
+    wait_until(|| matches!(one.state(), State::Ended(_)));
+    ui.reconnect(&one.id);
+    wait_until(|| one.state() == State::Ready);
+    ui.api().invoke_prompt_done(true);
+    assert!(goes_on(ui, &one), "nobody was asked about this one");
+    assert_eq!(question(ui).as_deref(), Some(CLOSE_TAB));
     ui.api().invoke_prompt_done(true);
     assert_eq!(question(ui), None);
     assert!(ui.core.session(&one.id).is_none());
