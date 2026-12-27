@@ -57,24 +57,32 @@ pub fn default_source() -> Box<dyn Source + Send + Sync> {
     {
         #[cfg(target_os = "linux")]
         if Path::new("/.flatpak-info").is_file() {
-            return Box::new(FlatpakSource);
+            return Box::new(FlatpakSource { host_etc: HOST_ETC.into(), owner: owner_on_the_computer });
         }
         Box::new(FileSource::new("/etc/shellglow/policies"))
     }
 }
+
+/// Where a Flatpak sees the `/etc` of the computer it runs on.
+#[cfg(target_os = "linux")]
+const HOST_ETC: &str = "/run/host/etc";
 
 /// The policy of the computer a Flatpak runs on (ADR 0017, item 9): the same folders, which the sandbox sees at
 /// `/run/host/etc`. There every account but the person's own shows one owner, so the real owner of each folder
 /// and file is asked of the computer. When the sandbox can't see the computer's `/etc` at all, that is said
 /// instead of taking the computer for one without policy.
 #[cfg(target_os = "linux")]
-struct FlatpakSource;
+struct FlatpakSource {
+    /// Where the sandbox sees the computer's `/etc`.
+    host_etc: PathBuf,
+    /// Who owns a folder or file there, as the computer says: none when it doesn't.
+    owner: fn(&Path) -> Option<u32>,
+}
 
 #[cfg(target_os = "linux")]
 impl Source for FlatpakSource {
     fn read(&self, layer: Layer) -> BTreeMap<String, RawValue> {
-        const HOST_ETC: &str = "/run/host/etc";
-        if !Path::new(HOST_ETC).is_dir() {
+        if !self.host_etc.is_dir() {
             let mut values = BTreeMap::new();
             if layer == Layer::MachineManaged {
                 let why = "the Flatpak can't see this computer's /etc, so its policy can't be read";
@@ -88,13 +96,13 @@ impl Source for FlatpakSource {
             Layer::UserManaged | Layer::UserRecommended => None,
         };
         if let Some(kind) = kind
-            && let Some(link) = linked_policy(Path::new(HOST_ETC), kind)
+            && let Some(link) = linked_policy(&self.host_etc, kind)
         {
             let why = "it is a link, which the Flatpak can't follow, so its policy can't be read";
             return BTreeMap::from([(link, RawValue::Invalid(why.to_owned()))]);
         }
-        let mut files = FileSource::new(Path::new(HOST_ETC).join("shellglow/policies"));
-        files.real_owner = Some(owner_on_the_computer);
+        let mut files = FileSource::new(self.host_etc.join("shellglow/policies"));
+        files.real_owner = Some(self.owner);
         files.read(layer)
     }
 }
@@ -128,7 +136,7 @@ fn owner_on_the_computer(path: &Path) -> Option<u32> {
 /// One question for [`owner_on_the_computer`]. What the computer runs for it ends when it is given up.
 #[cfg(target_os = "linux")]
 fn owner_asked(path: &Path) -> Option<u32> {
-    let there = Path::new("/etc").join(path.strip_prefix("/run/host/etc").ok()?);
+    let there = Path::new("/etc").join(path.strip_prefix(HOST_ETC).ok()?);
     let mut child = std::process::Command::new("/usr/bin/flatpak-spawn")
         .args(["--host", "--watch-bus", "/bin/sh", "-c", r#"exec stat -L -c %u "$1""#, "shellglow-owner"])
         .arg(there)

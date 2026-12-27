@@ -36,6 +36,14 @@ On Linux omit the Windows filter. LLVM adds `__LLVM_PROFILE_RT_INIT_ONCE` to an 
 
 The script groups Rust files by crate and first source path component, combining a module file and its subdirectory. Percentages use summed covered and total counts. The original JSON retains per-file data. No extra source paths are excluded. Inline unit tests can contribute to the same file as production code. A module such as `access` includes more than permissions alone. Compare matching platforms, features and toolchains. Use LCOV to find missed paths before interpreting small changes in totals.
 
+## What only an installed package shows
+
+No `cargo` suite starts an installed package. `packages.yml` builds each one, installs it and starts it, every Saturday and for each release, and no pull request runs it: see [what CI checks](dev/ci.md).
+
+For the Flatpak it also runs [`packaging/flatpak/check.sh`](../packaging/flatpak/check.sh), which starts the installed program as a person does and reads what the computer's shell wrote: a local tab opens the account's own shell outside the sandbox, a policy is obeyed only when root owns it, a script file is run by the computer's bash, and nothing a tab started is left after the app.
+
+To run it by hand, install the Flatpak for an account made for the trial, on a computer or virtual machine you can throw away, and run `sh packaging/flatpak/check.sh` on its desktop, or `dbus-run-session -- xvfb-run -a sh packaging/flatpak/check.sh` where there is none. It asks `sudo` for `/etc/shellglow/policies/managed/check.json`, which it removes again, and refuses to run where a managed policy, another Shellglow or a vault of the account's Flatpak is already there.
+
 ## Deferred cases
 
 None at the moment. A case for a known defect that isn't fixed yet asserts the intended result, is ignored with its issue's number, and is listed here with the command that runs it. Whoever fixes the defect removes the ignore attribute and the entry.
