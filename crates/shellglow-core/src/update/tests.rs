@@ -602,6 +602,42 @@ fn what_the_windows_installer_answered_is_told() {
 }
 
 #[test]
+fn an_update_refused_for_want_of_the_runtime_is_told() {
+    assert_eq!(installer_told("1603 14.53"), Some(InstallerSaid::Runtime { major: 14, minor: 53 }));
+    // As copies up to 0.3.1 wrote it, and anything else.
+    assert_eq!(installer_told("1603"), Some(InstallerSaid::Failed(1603)));
+    assert_eq!(installer_told("1603 soon"), Some(InstallerSaid::Failed(1603)));
+    assert_eq!(installer_told("3010\n"), Some(InstallerSaid::Restart));
+    assert_eq!(installer_told("0"), None);
+    assert_eq!(installer_told(""), None);
+    assert_eq!(installer_told("later"), None);
+}
+
+#[test]
+fn the_runtime_wanted_is_read_from_the_installers_errors() {
+    // What the installer says, in its own words, as Windows Installer writes them to its log.
+    let words = include_str!("../../../../packaging/windows/runtime.wxl");
+    let (_, said) = words.split_once(r#"Id="RefuseRuntime" Value=""#).unwrap();
+    let said = said
+        .split_once('"')
+        .unwrap()
+        .0
+        .replace("[SHELLGLOW_RUNTIME_ARCH]", "x64")
+        .replace("[SHELLGLOW_RUNTIME_NEEDED]", "14.53")
+        .replace("[SHELLGLOW_RUNTIME_FOUND]", "v14.44.35211.00")
+        .replace("[RUNTIMEADDRESS]", RUNTIME_ADDRESS);
+    let log = |text: &str| -> Vec<u8> {
+        format!("\u{feff}{text}").encode_utf16().flat_map(u16::to_le_bytes).collect()
+    };
+    let started = "=== Logging started: 27/12/2026  00:20:32 ===\r\n";
+    assert_eq!(runtime_wanted(&log(&format!("{started}{said}\r\n"))), Some((14, 53)));
+    let other = "Error 1925. You do not have sufficient privileges\r\n";
+    assert_eq!(runtime_wanted(&log(&format!("{started}{other}"))), None);
+    assert_eq!(runtime_wanted(&log(&said.replace("14.53", "soon"))), None);
+    assert_eq!(runtime_wanted(b""), None);
+}
+
+#[test]
 fn finishing_runs_only_a_windows_installer() {
     assert!(finish_update(Path::new("/tmp/x.deb"), Path::new("/usr/bin/true"), &[]).is_err());
     // An installer for a copy it didn't put in place (portable, or one of the system's packages) is never run.

@@ -790,6 +790,19 @@ mod tests {
     }
 
     #[tokio::test(flavor = "multi_thread")]
+    async fn the_runtime_an_update_needs_is_said_at_the_next_start() {
+        let c = core(None);
+        let kept = c.profile().join("updates");
+        std::fs::create_dir_all(&kept).unwrap();
+        std::fs::write(kept.join(INSTALLER_RESULT), "1603 14.53").unwrap();
+        c.updates_due();
+        let view = until(&c, |v| v.notice.is_some()).await;
+        assert_eq!(view.notice, Some(InstallerSaid::Runtime { major: 14, minor: 53 }));
+        assert!(!kept.exists());
+        let _ = std::fs::remove_dir_all(c.profile());
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
     async fn a_file_changed_after_its_check_is_not_installed() {
         use sha2::{Digest, Sha256};
         let c = core(None);
