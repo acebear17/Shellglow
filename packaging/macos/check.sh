@@ -99,7 +99,7 @@ for file in "$app/Contents/Resources/LICENSE" "$app/Contents/Resources/fonts/OFL
     "$app/Contents/Resources/fonts/LICENSE-Hack.txt" "$app/Contents/Resources/fonts/OFL-SourceCodePro.txt"; do
     [ -s "$file" ] || fail "$file is missing"
 done
-for language in en de fr pt-PT; do
+for language in en de fr pt-PT es; do
     [ -s "$app/Contents/Resources/$language.lproj/InfoPlist.strings" ] || fail "the $language words are missing"
 done
 
