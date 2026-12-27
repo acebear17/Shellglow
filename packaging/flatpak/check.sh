@@ -11,13 +11,18 @@
 #       while the check waits nor once the app is ended, and the app ran until then. That nothing was written is
 #       all this try has to go by
 #   (c) the same file owned by this account: not used, so the shell opens as in (a). The control of (b). Either
-#       try counts only when the file is still there at its end, the check's own and as the check left it
+#       try counts only when the file is still there at its end, the check's own and as the check left it, in a
+#       folder that is as it was: owner, permissions and every byte, since the app passes over a file for any
+#       of these
 #   (d) a script file: run by bash, on the computer
 #   (e) a `sleep` a tab started is gone within 10 seconds of the app, and so is one that ignores its terminal's
 #       hang-up. The seconds are the kernel's, counted from the last look that found the app's start running to
 #       the look that found the sleep gone. Two processes, each followed by its number: not everything a tab
 #       can start
-# Every wait is measured on the kernel's clock (/proc/uptime), and every question to Flatpak has an end.
+# The waits with a limit that a try's result rests on go by the kernel's clock (/proc/uptime). Two count their
+# looks, a second apart: the looks at a start that couldn't be read, and the way out's waits for a sleep it has
+# to end. Every question to Flatpak has an end. One that gets no answer doesn't fail the check by itself: the
+# check fails where it then can't see what it has to see.
 #
 # It asks sudo for a lock (/run/shellglow-check.lock: one trial on a computer at a time) and for (b) and (c), which
 # need /etc/shellglow/policies/managed/check.json and the folders missing for it. The file is made by this account
@@ -38,6 +43,7 @@ policy=$managed/check.json
 wanted='{"sessions.disable_local_shell": true}'
 lock=/run/shellglow-check.lock
 me=$(id -u)
+mine=$me:$(id -g)
 
 work=""          # this trial's folder
 stage=""         # the folder the policy file is made in, before root gives it its name
@@ -47,7 +53,8 @@ instance=""      # the number Flatpak gave that start, once it was read
 child_pid=""     # the process Flatpak ends for that number
 locked=""        # set while the lock is this trial's
 policy_pinned="" # device and inode of the policy file, kept open on descriptor 9, while the check answers for it
-policy_owner=""  # who owns that file as the check left it: this account, then root, then this account again
+policy_owner=""  # the user and group of that file as the check left it: this account's, root's, this account's again
+managed_was=""   # the folder that file is in when the file gets its name: device:inode, owner, permissions
 folders_made=""  # the folders this trial made, deepest first, each as folder=device:inode (kept open on 6 to 8)
 left_running=""  # processes the check started and couldn't see ending
 summary=""       # what to say at the end, if the way out finds nothing wrong
@@ -87,11 +94,17 @@ pin() {
     [ -n "$pinned" ]
 }
 
-# As root and in one go: looks whether the name still leads to the file this trial made and keeps open, with what
-# the check wrote into it and the owner the check left it with, and only then does $1 to it. `root` and `account`
-# give it to root or to this account; `remove`; `look` does nothing more. 0: done. 10: no file of that name.
-# 11: it isn't the check's file, or isn't as the check left it. Anything else: couldn't look, or couldn't do it.
-# After 10 and 11 the check no longer answers for what has the name, and nothing later touches it.
+# As root and in one go: looks whether the name still leads to the file this trial made and keeps open, as the
+# check left it, and only then does $1 to it. As the check left it is: the user and group it gave the file, permissions
+# 644, and the very bytes it wrote, compared as they are and not through a shell's variable, which loses some.
+# Except for `remove`, the folder the file is in has to be as it was when the file got its name, too: the same
+# folder, owner and permissions. The app passes over a file for its permissions, its contents or its folder as
+# well as for its owner, so a try shows something about the owner only when the rest is as it should be. The
+# group is compared because it is the check's to leave as it was; the app doesn't look at it.
+# `root` and `account` give the file to root or to this account; `remove`; `look` does nothing more.
+# 0: done. 10: no file of that name. 11: it isn't the check's file, or isn't as the check left it. 14: the folder
+# isn't as it was. Anything else: couldn't look, or couldn't do it. After 10 and 11 the check no longer answers
+# for what has the name, and nothing later touches it.
 policy_do() {
     did=0
     held=yes
@@ -101,10 +114,21 @@ policy_do() {
         if [ -L "$2" ] || [ ! -f "$2" ]; then exit 11; fi
         now=$(stat -c %d:%i "$2") || exit 12
         [ "$now" = "$3" ] || exit 11
-        owner=$(stat -c %u "$2") || exit 12
+        owner=$(stat -c %u:%g "$2") || exit 12
         [ "$owner" = "$4" ] || exit 11
-        inside=$(cat "$2") || exit 12
-        [ "$inside" = "$5" ] || exit 11
+        mode=$(stat -c %a "$2") || exit 12
+        [ "$mode" = 644 ] || exit 11
+        same=0
+        printf "%s\n" "$5" | cmp -s - "$2" || same=$?
+        case "$same" in
+        0) ;;
+        1) exit 11 ;;
+        *) exit 12 ;;
+        esac
+        if [ "$1" != remove ]; then
+            folder=$(stat -c "%d:%i %u %a" "$7") || exit 12
+            [ "$folder" = "$8" ] || exit 14
+        fi
         case "$1" in
         root) chown 0:0 "$2" || exit 13 ;;
         account) chown "$6" "$2" || exit 13 ;;
@@ -112,12 +136,12 @@ policy_do() {
             rm -f "$2" || exit 13
             if [ -e "$2" ] || [ -L "$2" ]; then exit 13; fi
             ;;
-        esac' sh "$1" "$policy" "$policy_pinned" "$policy_owner" "$wanted" "$me" || did=$?
+        esac' sh "$1" "$policy" "$policy_pinned" "$policy_owner" "$wanted" "$mine" "$managed" "$managed_was" || did=$?
     case "$did" in
     0)
         case "$1" in
-        root) policy_owner=0 ;;
-        account) policy_owner=$me ;;
+        root) policy_owner=0:0 ;;
+        account) policy_owner=$mine ;;
         remove) policy_pinned="" ;;
         esac
         ;;
@@ -127,17 +151,23 @@ policy_do() {
     return "$did"
 }
 
+# What it means for try $1 that a look at the policy file came back with $2. $3: when that was.
+policy_failed() {
+    case "$2" in
+    10) fail "($1) $policy was gone $3, so the try shows nothing: somebody else took it away" ;;
+    11) fail "($1) $policy wasn't the file the check made, or not as the check left it (its owner or group, its permissions or its bytes), $3, so the try shows nothing: left as it is" ;;
+    13) fail "($1) couldn't change the owner of $policy $3" ;;
+    14) fail "($1) $managed wasn't as it was when the file got its name (another folder, owner or permissions) $3, so the try shows nothing" ;;
+    *) fail "($1) couldn't look at $policy $3, so the try shows nothing" ;;
+    esac
+}
+
 # The policy file was what the try that is just over stood on: it has to be there still, the check's own file and
-# as the check left it, or the try shows nothing. $1: the try.
+# as the check left it, in a folder that is as it was, or the try shows nothing. $1: the try.
 policy_stood() {
     result=0
     policy_do look || result=$?
-    case "$result" in
-    0) ;;
-    10) fail "($1) $policy was gone when the try was over, so the try shows nothing: somebody else took it away" ;;
-    11) fail "($1) $policy wasn't the file the check made, or not as the check left it, when the try was over, so the try shows nothing: left as it is" ;;
-    *) fail "($1) couldn't look at $policy when the try was over, so the try shows nothing" ;;
-    esac
+    [ "$result" = 0 ] || policy_failed "$1" "$result" "when the try was over"
 }
 
 # The policy file and the folders this trial made, away again, and nothing else. What couldn't be taken away
@@ -155,7 +185,7 @@ policy_away() {
             away=1
             ;;
         11)
-            echo "::error::$policy isn't what the check made any more (another file, other contents or another owner): left as it is" >&2
+            echo "::error::$policy isn't what the check made any more (another file, other bytes, other permissions, another owner or group): left as it is" >&2
             away=1
             ;;
         *)
@@ -358,7 +388,8 @@ app_runs() {
 # later, and what isn't seen ended 25 seconds after it was told is said and named. Ended is: the start is seen
 # ended; what Flatpak lists shows that for no start. Leaves in `last_ran_at` the clock before the last look that
 # found the start running (nothing, when none did) and in `ended_at` the clock after the look that found it ended:
-# it ended between the two. Not 0 when something may be left.
+# it ended between the two. A start that Flatpak didn't end and that then ended when told itself is ended all
+# the same: the try goes on, with a warning. Not 0 when something may be left.
 end_start() {
     last_ran_at=""
     ended_at=""
@@ -588,6 +619,7 @@ trap 'on_signal 129' HUP
 [ "$me" != 0 ] || fail "run it as the account the Flatpak is installed for, not as root: it asks sudo itself"
 command -v flatpak > /dev/null || fail "flatpak isn't installed"
 command -v timeout > /dev/null || fail "timeout (coreutils) isn't installed: the check gives every question to Flatpak an end with it"
+command -v cmp > /dev/null || fail "cmp (diffutils) isn't installed: the check compares its policy file byte for byte with it"
 asked 20 info "$app" > /dev/null 2>&1 || fail "the Flatpak $app isn't installed for this account"
 [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] || [ -S "${XDG_RUNTIME_DIR:-/run/user/$me}/bus" ] \
     || fail "no session bus, which the Flatpak needs to start anything on the computer: run it inside dbus-run-session"
@@ -825,27 +857,28 @@ done
 # where anything has that name; then the first name goes, and root makes the file its own. A second name needs
 # the same file system, so the folder is one this account can make on the policies' file system.
 there=$(stat -c %d "$managed") || fail "(b) couldn't look at $managed"
+# The folder as it is now, which is root's and nobody else's to change (made so a moment ago, or found so): the
+# app passes over every file in a folder that isn't. It has to be like this at every look at the file.
+managed_was=$(stat -c '%d:%i %u %a' "$managed") || fail "(b) couldn't look at $managed"
 for place in /var/tmp "$home"; do
     if [ "$(stat -c %d "$place" 2> /dev/null)" = "$there" ] && stage=$(mktemp -d "$place/shellglow-check.XXXXXX"); then break; fi
 done
 [ -n "$stage" ] || fail "(b) neither /var/tmp nor $home is on the file system of $managed: this account has nowhere to make the file that root then names as a policy"
-(umask 022 && printf '%s\n' "$wanted" > "$stage/check.json") || fail "(b) couldn't write $stage/check.json"
+(umask 022 && printf '%s\n' "$wanted" > "$stage/check.json" && chmod 644 "$stage/check.json" \
+    && chown "$mine" "$stage/check.json") \
+    || fail "(b) couldn't write $stage/check.json"
 pin "$stage/check.json" 9 || fail "(b) couldn't keep $stage/check.json open"
 held=yes
 if sudo ln -T "$stage/check.json" "$policy"; then
     policy_pinned=$pinned
-    policy_owner=$me
+    policy_owner=$mine
 fi
 release
 [ -n "$policy_pinned" ] || fail "(b) couldn't give the file the name $policy (the reason is above). A file of that name is somebody else's, and stays"
 rm -f "$stage/check.json" || true
 result=0
 policy_do root || result=$?
-case "$result" in
-0) ;;
-10 | 11) fail "(b) $policy isn't the file the check made any more, or not as the check left it: left as it is" ;;
-*) fail "(b) couldn't make $policy root's" ;;
-esac
+[ "$result" = 0 ] || policy_failed b "$result" "before the try"
 result=0
 shell_refused b || result=$?
 case "$result" in
@@ -871,11 +904,7 @@ esac
 echo "(c) the same policy owned by this account is not used"
 result=0
 policy_do account || result=$?
-case "$result" in
-0) ;;
-10 | 11) fail "(c) $policy isn't the file the check made any more, or not as the check left it: left as it is" ;;
-*) fail "(c) couldn't give $policy to this account" ;;
-esac
+[ "$result" = 0 ] || policy_failed c "$result" "before the try"
 result=0
 shell_refused c || result=$?
 case "$result" in
@@ -889,7 +918,8 @@ case "$result" in
         said c
         fail "(c) the tab's shell $wrong"
     fi
-    # A shell that opened because the file was gone would be no control at all.
+    # A shell that opened because the file was gone, or wasn't one the app would use from root either, would be
+    # no control at all.
     policy_stood c
     echo "    the shell opened: $trace"
     ;;
@@ -982,7 +1012,9 @@ ends_with_the_app() {
         # Read after the look: what the look found was so no later than this.
         tick
         spent=$((clock - last_ran_at))
-        gone="$((spent / 100)).$((spent % 100 / 10)) s after the app's start was last seen running"
+        part=$((spent % 100))
+        [ "$part" -ge 10 ] || part=0$part
+        gone="$((spent / 100)).$part s after the app's start was last seen running"
         case "$state" in
         1)
             [ "$spent" -le 1000 ] || {
