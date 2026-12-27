@@ -21,6 +21,8 @@ Only one of the two can be installed: `shellglow-bin` provides `shellglow` and c
 
 **What it doesn't replace**: a change somebody made in the AUR in between. Each of its commits there names the recipe's content (`Recipe-SHA256`). Another file, a link, or a changed line stops it before it writes. This finds changes nobody meant to hide. It doesn't prove who wrote a commit: somebody else who may write to the package can work the line out again. It looks when it is about to publish; a run with nothing to publish doesn't read the files.
 
+**A changed recipe needs a higher *pkgrel*.** With the number the AUR has already, a run says that the AUR has it, publishes nothing and ends without an error.
+
 It starts:
 
 - **every three hours**, once `AUR_PUBLISH` and `AUR_SCHEDULE` are both `true`. It stops in `prepare` when the AUR has the release already;
@@ -87,12 +89,13 @@ Making the recipes needs only Python, Git and the GitHub CLI, and Docker for `.S
 
 ```bash
 python3 scripts/release/aur.py select --save release.json
+tag=$(jq -r .tag release.json)
 mkdir files
-gh release download --repo acebear17/Shellglow --dir files --pattern 'SHA256SUMS*'
-curl -fL -o files/source.tar.gz https://github.com/acebear17/Shellglow/archive/v0.3.1.tar.gz   # the tag `select` names
+gh release download "$tag" --repo acebear17/Shellglow --dir files --pattern 'SHA256SUMS*'
+curl -fL -o files/source.tar.gz "https://github.com/acebear17/Shellglow/archive/$tag.tar.gz"
 python3 scripts/release/aur.py render --release release.json --files files --out recipes --tree tree --trial --unsigned
 bash packaging/aur/srcinfo.sh recipes/shellglow recipes/shellglow-bin
-python3 scripts/release/aur.py check --version 0.3.1 recipes/shellglow recipes/shellglow-bin
+python3 scripts/release/aur.py check --version "${tag#v}" recipes/shellglow recipes/shellglow-bin
 ```
 
 **Don't build the packages on your own computer.** `packaging/aur/run.sh` starts a privileged container, and what runs in it can do anything to the computer around it. It refuses unless `CI=true`, which is for GitHub's machines and for a virtual machine you throw away.
