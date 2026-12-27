@@ -98,6 +98,10 @@ La barre au-dessus de l'image indique comment la connexion est protégée et con
 - **Plein écran** (**Ctrl+Alt+Entrée**) : amenez le pointeur au bord supérieur pour faire revenir la barre d'outils.
 - **Se reconnecter**, **Déconnecter** et **Paramètres de ce bureau**.
 
+#### La saisie
+
+En RDP, ce que vous tapez est envoyé sous forme de caractères, quel que soit votre clavier. Certains serveurs, comme xrdp sous Linux, ne peuvent taper que ce qu'un clavier américain possède : un caractère comme é, ç ou € n'y arrive pas. Un accent seul, comme ^ ou ~ sur une touche qui attend la lettre suivante, n'arrive sur aucun serveur. Copiez ces caractères et collez-les ; le **Presse-papiers** doit laisser le texte aller vers l'ordinateur distant. Dans une telle session, gardez la disposition de clavier américaine : avec une autre, d'autres caractères arrivent.
+
 #### Certificats et chiffrement
 
 La première fois que vous vous connectez à un serveur RDP dont votre ordinateur ne reconnaît pas encore le certificat, Shellglow affiche l'empreinte du certificat et demande avant de s'authentifier. Si ce certificat change plus tard, Shellglow vous avertit avant d'envoyer quoi que ce soit, comme pour une clé SSH qui a changé. Ne l'acceptez que si vous savez pourquoi il a changé.
@@ -119,7 +123,7 @@ Les mêmes choix pour tous les hôtes se trouvent dans les Paramètres, sous **B
 
 Le client RDP de Shellglow s'authentifie avec un nom et un mot de passe. Il ne passe pas par une passerelle Bureau à distance, ne s'authentifie pas avec le compte Windows que vous utilisez déjà, ne s'étend pas sur plusieurs écrans et ne partage ni lecteurs, ni imprimantes, ni cartes à puce, ni son, ni fichiers. Pour cela, choisissez **Le programme du système**. Votre organisation peut décider lequel des deux peut être utilisé et ce que le presse-papiers peut faire.
 
-@index: bureau à distance; RDP; VNC; plein écran; Ctrl+Alt+Suppr; presse-papiers; certificat; empreinte; regarder seulement; échelle; résolution; NLA; passerelle Bureau à distance; touches spéciales
+@index: bureau à distance; RDP; VNC; plein écran; Ctrl+Alt+Suppr; presse-papiers; certificat; empreinte; regarder seulement; échelle; résolution; NLA; passerelle Bureau à distance; touches spéciales; disposition de clavier; xrdp
 
 ## Groupes {#hosts-groups}
 

@@ -2,7 +2,7 @@
 //! One remote desktop as the window knows it: its picture, its state, and what may be sent to it. The
 //! connection behind it comes and goes (connecting again, another size); this stays.
 
-use super::keys::{Mods, Pressed, Typist};
+use super::keys::{Mods, Pressed, Stroke, Typist};
 use super::{Changes, Combo, Input, Kind, MAX_CLIPBOARD, Remote, RemoteEvent, Screen, Security, fit_size};
 use crate::live::{Notice, State, Tell, lock};
 use crate::model::Id;
@@ -233,7 +233,8 @@ pub struct Desktop {
     screen: Arc<Screen>,
     state: Mutex<State>,
     remote: Mutex<Option<Arc<dyn Remote>>>,
-    typist: Mutex<Typist>,
+    /// The tests go through every state it can be in.
+    pub(super) typist: Mutex<Typist>,
     view_only: AtomicBool,
     clipboard: Mutex<Clipboard>,
     /// Text the remote computer copied, until the window takes it.
@@ -271,7 +272,7 @@ impl Desktop {
             screen: Arc::new(Screen::new(width, height, super::MAX_PIXELS)?),
             state: Mutex::new(State::Connecting(String::new())),
             remote: Mutex::new(None),
-            typist: Mutex::new(Typist::new(plan.keep_meta)),
+            typist: Mutex::new(Typist::new(plan.kind, plan.keep_meta)),
             view_only: AtomicBool::new(plan.view_only),
             clipboard: Mutex::new(plan.clipboard),
             copied: Mutex::new(None),
@@ -362,14 +363,18 @@ impl Desktop {
         }
         lock(&self.remote).clone()
     }
-    /// Passes on what the person does. Nothing is sent while only looking, or while not connected.
-    fn touch(&self, input: Input) {
-        if self.touches()
-            && let Some(r) = self.remote()
-        {
-            // A session that can't take more drops what was done: it is far behind already.
-            let _ = r.send(input);
-        }
+    /// Passes on what the person does, and says whether it was taken. Nothing is sent while only looking, or while not
+    /// connected.
+    fn touch(&self, input: Input) -> bool {
+        // A session that can't take more drops what was done: it is far behind already.
+        self.touches() && self.remote().is_some_and(|r| r.send(input).is_ok())
+    }
+    /// Sends the strokes the typist makes of what the person does. Says whether the remote computer knows of Shift
+    /// what it has to.
+    fn strokes(&self, make: impl FnOnce(&mut Typist) -> Vec<Stroke>) -> bool {
+        let mut typist = lock(&self.typist);
+        let strokes = make(&mut typist);
+        typist.send(strokes, |strokes| self.touch(Input::Strokes(strokes)))
     }
 
     /// A key the window reported going down or coming up.
@@ -377,25 +382,18 @@ impl Desktop {
         if !self.touches() {
             return;
         }
-        let strokes = lock(&self.typist).press(what, down, mods);
-        if !strokes.is_empty() {
-            self.touch(Input::Strokes(strokes));
-        }
+        self.strokes(|t| t.press(what, down, mods));
     }
     /// Keys pressed together through the protocol, so this computer never acts on them.
     pub fn combo(&self, combo: Combo) {
         if !self.touches() {
             return;
         }
-        let strokes = lock(&self.typist).combo(combo.keys());
-        self.touch(Input::Strokes(strokes));
+        self.strokes(|t| t.combo(combo.keys()));
     }
     /// Let go of every key held on the remote computer: the keyboard is leaving it.
     pub fn release_keys(&self) {
-        let strokes = lock(&self.typist).release_all();
-        if !strokes.is_empty() && self.touches() {
-            self.touch(Input::Strokes(strokes));
-        }
+        self.strokes(Typist::release_all);
     }
     pub fn holds_keys(&self) -> bool {
         lock(&self.typist).holds_any()
@@ -404,10 +402,17 @@ impl Desktop {
     pub fn pointer(&self, x: u16, y: u16, buttons: u8) {
         let (width, height) = self.screen.size();
         let (x, y) = (x.min(width.saturating_sub(1)), y.min(height.saturating_sub(1)));
-        self.touch(Input::Pointer { x, y, buttons });
+        let mut typist = lock(&self.typist);
+        let strokes = typist.pointer(buttons);
+        // A click without the Shift that is held would be something else than what was done.
+        if typist.send(strokes, |strokes| self.touch(Input::Strokes(strokes)))
+            && self.touch(Input::Pointer { x, y, buttons })
+        {
+            typist.buttons = buttons;
+        }
     }
     pub fn wheel(&self, x: u16, y: u16, vertical: i16, horizontal: i16) {
-        if vertical != 0 || horizontal != 0 {
+        if (vertical != 0 || horizontal != 0) && self.strokes(Typist::pass_shift_on) {
             self.touch(Input::Wheel { x, y, vertical, horizontal });
         }
     }
@@ -532,7 +537,7 @@ impl Desktop {
         remote.view_only(self.is_view_only());
         remote.clipboard(self.clipboard());
         let keep = self.keeps_meta();
-        *lock(&self.typist) = Typist::new(keep);
+        *lock(&self.typist) = Typist::new(self.kind, keep);
         *lock(&self.remote) = Some(remote.clone());
         // Closed while it connected.
         if self.is_closed() {
@@ -554,7 +559,7 @@ impl Desktop {
             r.close();
         }
         let keep = self.keeps_meta();
-        *lock(&self.typist) = Typist::new(keep);
+        *lock(&self.typist) = Typist::new(self.kind, keep);
     }
     /// Something the session said.
     pub(crate) fn heard(&self, event: RemoteEvent) -> Next {
