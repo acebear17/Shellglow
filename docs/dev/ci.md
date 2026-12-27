@@ -57,7 +57,7 @@ Run `python3 scripts/quality/stability.py 5` locally. Set `STABILITY_LOG_DIR` to
 | Each Saturday (03:41 UTC) | |
 |---|---|
 | `packages` | every package as a release makes it, on Intel/AMD and ARM; not signed, not published |
-| `upgrade-windows`, `upgrade-linux` | the last release, then this build over it, then removed: the person's data must survive |
+| `upgrade-windows`, `upgrade-linux` | the last release, then this build over it, then removed: the person's data must survive. On Linux: Debian, Fedora, openSUSE Tumbleweed and openSUSE Leap, each in a container (`scripts/quality/upgrade.sh`). On openSUSE the `.rpm` goes in with the options Shellglow gives `zypper` when it updates itself |
 | `sizes` | each package against the last release; only reports |
 | `mutants` | changes to the code no test noticed; only reports |
 | `hygiene` | unused, duplicate and outdated dependencies, the largest parts of the program, the time CI took; only reports. Fails when the desktop entry or the metadata is wrong |
