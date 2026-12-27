@@ -5583,12 +5583,8 @@ msgid "The update didn't install (the Windows installer stopped with code {}). Y
 msgstr "La actualización no se instaló (el instalador de Windows se detuvo con el código {}). Sigues teniendo la versión que tenías."
 
 msgctxt "Words"
-msgid "The update didn't install: it needs Microsoft's Visual C++ runtime {} or later. You still have the version you had. Install the runtime, then update again."
-msgstr "La actualización no se instaló: necesita Visual C++ de Microsoft {} o posterior. Sigues teniendo la versión que tenías. Instálalo y vuelve a actualizar."
-
-msgctxt "Words"
-msgid "Download from Microsoft"
-msgstr "Descargar de Microsoft"
+msgid "The update didn't install: it needs Microsoft's Visual C++ runtime {} or later. You still have the version you had."
+msgstr "La actualización no se instaló: necesita Visual C++ de Microsoft {} o posterior. Sigues teniendo la versión que tenías."
 
 #: ui\api.slint:1967
 msgctxt "Words"

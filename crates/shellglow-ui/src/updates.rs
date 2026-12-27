@@ -72,7 +72,7 @@ impl Ui {
                 InstallerSaid::Busy => self.toast(&self.say("update-busy", "", ""), 1),
                 InstallerSaid::Runtime { major, minor } => {
                     let text = self.say("update-runtime", &format!("{major}.{minor}"), "");
-                    self.toast_with(&text, 2, &self.say("update-runtime-get", "", ""), RUNTIME);
+                    self.toast_with(&text, 2, &self.say("download", "", ""), RUNTIME);
                 }
                 InstallerSaid::Failed(code) => {
                     self.toast(&self.say("update-failed", &code.to_string(), ""), 2)
