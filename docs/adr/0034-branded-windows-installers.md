@@ -5,6 +5,8 @@
 - **Date:** 2026-12-11, rewritten 2026-12-13
 - **Amended:** 2026-12-20 — one MSI per architecture for both scopes, chosen on a page; the release's bills of
   materials in one archive, and the release checked as a whole (items 13 to 23).
+- **Amended:** 2026-12-27 — v0.4.0 goes out without a publisher's signature on its Windows files, for that one
+  release (*Costs and risks*). ADR 0007 R3 isn't changed.
 - **Relates to:** ADR 0004 (M5 Windows packaging, M6 updates), ADR 0007 (R3 release integrity, R5 translation), ADR 0019 (updates, items 4 and 5), ADR 0021 (R9 unsafe code, R11), ADR 0067 (macOS)
 - **Replaces:** this ADR's first version, which put a setup program (`setup.exe`) of our own in place of the MSIs. None of it was built.
 
@@ -170,12 +172,12 @@ there, checked, and covered by the same signature.
 - Silent installs, the portable zip and Linux don't show what leaves the computer. `PRIVACY.md` and the README do.
 - Each MSI grows by about 2.5 MB, mostly the pictures, which Windows Installer needs uncompressed.
 - The MSIs are still unsigned, so SmartScreen can warn (`ROADMAP.md`, "Code signing").
-- **Proposed 2026-12-26, not accepted yet: v0.4.0 goes out without a publisher's signature on its Windows files.**
-  By the maintainer's decision of that day, the Windows files of v0.4.0 carry none, as those of 0.3.1 carried none:
-  the installer for each architecture, and `shellglow.exe`, `shellglow-mcp.exe` and `shellglow-script-worker.exe` in
-  each installer and each portable zip. Certificates and signing services from outside aren't part of v0.4.0. This is
-  an exception to ADR 0007 R3 for that one release. R3 isn't changed and stays the aim, and a later release goes out
-  this way only if the maintainer says so again.
+- **Amended 2026-12-27: v0.4.0 goes out without a publisher's signature on its Windows files.**
+  By the maintainer's decision of 2026-12-26, accepted the day after, the Windows files of v0.4.0 carry none, as
+  those of 0.3.1 carried none: the installer for each architecture, and `shellglow.exe`, `shellglow-mcp.exe` and
+  `shellglow-script-worker.exe` in each installer and each portable zip. Certificates and signing services from
+  outside aren't part of v0.4.0. This is an exception to ADR 0007 R3 for that one release. R3 isn't changed and stays
+  the aim, and a later release goes out this way only if the maintainer says so again.
   - **What covers the files meanwhile.** `SHA256SUMS`, which is signed with the project's Ed25519 key, lists each
     download that holds them: the installer for each architecture, its copy under 0.3.1's name, and each portable
     zip. The three programs have no line of their own. The list covers them through the installer or zip they come
