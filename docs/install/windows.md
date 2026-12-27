@@ -24,14 +24,16 @@ you when you open it.
 
 ## What it needs
 
-The **Microsoft Visual C++ v14 Redistributable** for the computer's processor. Windows doesn't include it, but many
-programs bring it, so it is often there already. Shellglow needs the version it was built with or a later one; the
-installer knows which.
+The **Microsoft Visual C++ v14 Redistributable** for the same processor as the Shellglow you downloaded. Windows doesn't
+include it, but many programs bring it, so it is often there already. Shellglow needs the version it was built with or a
+later one; the installer knows which.
 
-| Processor | Microsoft's download |
+| Shellglow for | Microsoft's download |
 |---|---|
-| Intel or AMD | <https://aka.ms/vc14/vc_redist.x64.exe> |
-| ARM (Snapdragon and others) | <https://aka.ms/vc14/vc_redist.arm64.exe> |
+| Intel or AMD (`x64`) | <https://aka.ms/vc14/vc_redist.x64.exe> |
+| ARM (`arm64`) | <https://aka.ms/vc14/vc_redist.arm64.exe> |
+
+If you use the x64 Shellglow on an ARM computer, it needs the x64 runtime.
 
 From 0.4.0, if it is missing or too old, the installer says so after its welcome page, before anything is installed.
 **Download from Microsoft** opens the address in your browser. Run the file, come back and choose **Check Again**.
@@ -41,8 +43,7 @@ doesn't download or start it for you, and doesn't go on without it.
 This page is in English, German, Spanish, French or Portuguese, after the language Windows is shown in, and in English
 for any other. A small script inside the installer does the checking, and checks once more after the last page. On a
 computer that blocks scripts in installers, the page is in English and can't check again: once the runtime is installed,
-choose **Cancel** and open the installer again. Don't remove the runtime there while the installer is open, because it
-wouldn't notice.
+choose **Cancel** and open the installer again. It then looks one last time when you choose **Install**.
 
 The installer compares only the first two numbers of the version, such as 14.52, so it can't tell an early 14.52 from a
 later one. An early one is accepted, but may lack fixes that Shellglow was built to expect. Microsoft's current download

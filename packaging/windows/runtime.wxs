@@ -4,10 +4,11 @@
   whether it is there and says where Microsoft offers it. It never fetches, holds or starts Microsoft's installer.
 
   There and new enough means both:
-  - vcruntime140.dll in System32 has at least the version of the compiler that built the programs. build.ps1 reads that
-    from the programs (RuntimeNeeded, "14.52"). RuntimeBelow is the highest version that is too old: Windows Installer
-    also compares languages when two versions are equal, so the search asks for more than that one. Only the first two
-    numbers count, because Microsoft's current package can have a lower build number than the compiler.
+  - vcruntime140.dll in System32 has at least the version of the linker that made the programs, that of Microsoft's build
+    tools. build.ps1 reads it from their headers (RuntimeNeeded, "14.52"). RuntimeBelow is the highest version that is
+    too old: Windows Installer also compares languages when two versions are equal, so the search asks for more than that
+    one. Only the first two numbers count, because Microsoft's current package can have a lower build number than the
+    tools.
   - Microsoft's package for this processor is registered. On ARM64 the file alone could be the one for x64 programs.
 
   Without both, nothing is installed and no copy is updated. It stops before anything is changed, so a copy that is
