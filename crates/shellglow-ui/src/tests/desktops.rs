@@ -3,13 +3,16 @@
 //! (docs/dev/workspace-content.md). The protocols themselves are tested in the core; here a small VNC server
 //! that speaks just enough stands in for a remote computer.
 
-use super::{World, has_keyboard, labelled, three_tabs, world};
+use super::{
+    CLOSE_TAB, World, ask_before_closing, goes_on, has_keyboard, labelled, question, tab_of, three_tabs,
+    world,
+};
 use crate::Api;
 use crate::content::{Closing, Content, KeyPress};
 use crate::desk::{KIND, clock, copy_rect, pressed};
 use shellglow_core::desktop::keys::{Key, Pressed};
 use shellglow_core::desktop::{Frame, Rect};
-use shellglow_core::live::{Notice, State};
+use shellglow_core::live::{Live, Notice, State};
 use shellglow_core::model::{Host, Protocol};
 use shellglow_core::workspace::Workspace;
 use slint::platform::{PointerEventButton, WindowEvent};
@@ -18,6 +21,7 @@ use std::cell::RefCell;
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::rc::Rc;
+use std::sync::Arc;
 use std::sync::mpsc::{Sender, channel};
 use std::time::Duration;
 
@@ -458,6 +462,109 @@ fn the_window_says_whether_the_other_shift_is_held_when_one_comes_up() {
             assert_eq!(said.take(), expected.map(|(text, down, shift)| (text.clone(), down, shift)));
         }
     }
+}
+
+/// A connected desktop and a connected terminal in one tab: gives the tab, the desktop and the terminal.
+fn beside_a_terminal(w: &World) -> (String, String, Arc<Live>) {
+    let id = connected(w, true);
+    let tab = w.ui.api().get_tabs().row_data(0).unwrap().id.to_string();
+    let one = super::connected(w, "one");
+    w.ui.pick_tab(w.ui.tab_index(&tab).unwrap());
+    w.ui.tab_into(&tab_of(&w.ui, &one));
+    assert_eq!(w.ui.api().get_panes().row_count(), 2);
+    (tab, id, one)
+}
+/// The desktop is still there and connected.
+fn desktop_goes_on(w: &World, id: &str) -> bool {
+    w.ui.content(id).is_some() && w.ui.core.desktop(id).is_some_and(|d| d.state() == State::Ready)
+}
+const DISCONNECT: &str = "Disconnect from lab? The remote desktop session ends. What is open on the remote computer \
+                          stays as the server decides.";
+
+/// Yes is about the desktop the question names, and about nothing that connected since.
+#[test]
+fn a_terminal_that_connects_while_a_desktop_is_asked_about_has_its_own_question() {
+    let w = world();
+    let ui = &w.ui;
+    let (tab, id, one) = beside_a_terminal(&w);
+    one.set_state(State::Retrying(5));
+    ui.close_tab(&tab);
+    assert_eq!(question(ui).as_deref(), Some(DISCONNECT));
+    one.set_state(State::Ready);
+    ui.prompt_done(true);
+    assert!(goes_on(ui, &one), "nobody was asked about this terminal");
+    assert_eq!(question(ui).as_deref(), Some(CLOSE_TAB));
+    ui.prompt_done(false);
+    assert_eq!(question(ui), None);
+    assert!(goes_on(ui, &one) && desktop_goes_on(&w, &id));
+    // Nothing connects meanwhile: it closes after that one question.
+    one.set_state(State::Retrying(5));
+    ui.close_tab(&tab);
+    assert_eq!(question(ui).as_deref(), Some(DISCONNECT));
+    ui.prompt_done(true);
+    assert_eq!(question(ui), None);
+    assert!(ui.core.desktop(&id).is_none() && ui.core.session(&one.id).is_none());
+}
+
+#[test]
+fn a_desktop_that_connects_while_a_terminal_is_asked_about_has_its_own_question() {
+    let w = world();
+    let ui = &w.ui;
+    let (tab, id, one) = beside_a_terminal(&w);
+    let d = ui.core.desktop(&id).unwrap();
+    d.set_state(State::Retrying(5));
+    ui.close_tab(&tab);
+    assert_eq!(question(ui).as_deref(), Some(CLOSE_TAB));
+    d.set_state(State::Ready);
+    ui.prompt_done(true);
+    assert!(desktop_goes_on(&w, &id), "nobody was asked about this desktop");
+    assert_eq!(question(ui).as_deref(), Some(DISCONNECT));
+    ui.prompt_done(false);
+    assert!(goes_on(ui, &one) && desktop_goes_on(&w, &id));
+    // Both are connected from the start: something is, in that tab, and one question says so.
+    ui.close_tab(&tab);
+    assert_eq!(question(ui).as_deref(), Some(CLOSE_TAB));
+    ui.prompt_done(true);
+    assert_eq!(question(ui), None);
+    assert!(ui.core.desktop(&id).is_none() && ui.core.session(&one.id).is_none());
+}
+
+/// Whether to ask is decided when it closes, not when that was asked for.
+#[test]
+fn a_question_turned_on_while_another_is_open_is_asked() {
+    let w = world();
+    let ui = &w.ui;
+    let (tab, id, one) = beside_a_terminal(&w);
+    ask_before_closing(ui, false);
+    ui.close_tab(&tab);
+    assert_eq!(question(ui).as_deref(), Some(DISCONNECT));
+    ask_before_closing(ui, true);
+    ui.prompt_done(true);
+    assert!(goes_on(ui, &one), "nobody was asked about this terminal");
+    assert_eq!(question(ui).as_deref(), Some(CLOSE_TAB));
+    ui.prompt_done(false);
+    assert!(goes_on(ui, &one) && desktop_goes_on(&w, &id));
+}
+
+/// One of them can't be named for all.
+#[test]
+fn two_connected_desktops_in_a_tab_are_asked_about_together() {
+    let w = world();
+    let ui = &w.ui;
+    let one = connected(&w, true);
+    let tab = ui.api().get_tabs().row_data(0).unwrap().id.to_string();
+    let two = connected(&w, true);
+    ui.pick_tab(ui.tab_index(&tab).unwrap());
+    ui.tab_into(&two);
+    assert_eq!(ui.api().get_panes().row_count(), 2);
+    ui.close_tab(&tab);
+    assert_eq!(question(ui).as_deref(), Some(CLOSE_TAB), "the question names only one of them");
+    ui.prompt_done(false);
+    assert!(desktop_goes_on(&w, &one) && desktop_goes_on(&w, &two));
+    ui.close_tab(&tab);
+    ui.prompt_done(true);
+    assert_eq!(question(ui), None);
+    assert!(ui.core.desktops().is_empty());
 }
 
 #[test]

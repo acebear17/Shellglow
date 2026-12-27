@@ -1866,6 +1866,139 @@ fn a_change_in_a_tab_whose_terminal_is_asked_about_is_offered_save() {
     assert_eq!(std::fs::read(&path).unwrap(), b"one\n");
 }
 
+/// Which text a document holds, and how often that was changed.
+fn text_and_changes(w: &World, doc: &Doc) -> (u64, u64) {
+    doc.with_editor(&w.ui, |e| (e.document().epoch(), e.document().version()))
+        .expect("a window has the editor")
+}
+
+/// Reads the file again and drops what was typed, as the person does with Reload and the warning after it.
+fn read_again(w: &World, doc: &Rc<Doc>) {
+    let (before, _) = text_and_changes(w, doc);
+    doc.act(&w.ui, "reload");
+    assert_eq!(banner(w, doc).map(|b| b.0), Some("reload-dirty"));
+    doc.with_editor(&w.ui, |e| e.answer_banner("reload"));
+    until(w, "the file is read again", || text_and_changes(w, doc).0 != before);
+    settled(w, doc);
+    assert!(!doc.dirty());
+}
+
+/// Don't save for one file of a window, then Save for another. That takes a while, and the window can be used
+/// until it is done. Gives the window, its terminal, the first file and its path once the second one is being
+/// saved, and what lets that end.
+fn one_given_up_and_another_being_saved(
+    w: &World,
+    dir: &Folder,
+) -> (u32, Arc<Live>, Rc<Doc>, PathBuf, Arc<Far>) {
+    let ui = &w.ui;
+    let (win, one, doc, path) = window_with_a_change(w, dir, "a.txt");
+    dir.file("b.txt", b"one\n");
+    let far = Far::new(w, "web1");
+    let other = open(w, far.file(dir, "b.txt"), Open::Edit);
+    put_in(ui, other.id(), win, false);
+    assert!(!ui.ask_close_window(win));
+    assert_eq!(asked_in(w, win).as_deref(), Some("Save the changes to a.txt?"));
+    type_in(w, &other, "y");
+    ui.within(win, || ui.prompt_other());
+    assert_eq!(asked_in(w, win).as_deref(), Some("Save the changes to b.txt · web1?"));
+    far.waits.store(true, Ordering::SeqCst);
+    ui.within(win, || ui.prompt_done(true));
+    assert_eq!(asked_in(w, win), None, "it is being saved");
+    (win, one, doc, path, far)
+}
+
+/// The changes of a text that is read again are counted from the start: as many as before aren't the same ones.
+#[test]
+fn what_is_typed_after_reading_a_given_up_file_again_is_asked_about() {
+    let w = world();
+    let ui = &w.ui;
+    let _in = w._rt.enter();
+    let dir = Folder::new();
+    let (win, one, doc, path, far) = one_given_up_and_another_being_saved(&w, &dir);
+    let (_, given_up) = text_and_changes(&w, &doc);
+    read_again(&w, &doc);
+    type_in(&w, &doc, "z");
+    let typed = text(&w, &doc);
+    assert!(typed.contains('z') && !typed.contains('x'), "{typed}");
+    assert_eq!(
+        text_and_changes(&w, &doc).1,
+        given_up,
+        "it was changed as often as the text that was given up"
+    );
+    far.waits.store(false, Ordering::SeqCst);
+    until(&w, "the other file is saved", || asked_in(&w, win).is_some());
+    assert_eq!(std::fs::read(dir.0.join("b.txt")).unwrap(), b"yone\n");
+    assert_eq!(
+        asked_in(&w, win).as_deref(),
+        Some("Save the changes to a.txt?"),
+        "nobody was asked about what was typed since"
+    );
+    ui.within(win, || ui.prompt_done(false));
+    assert_eq!(asked_in(&w, win), None);
+    assert!(goes_on(ui, &one) && ui.wins.borrow().contains_key(&win));
+    assert!(doc.dirty());
+    assert_eq!(text(&w, &doc), typed);
+    assert_eq!(std::fs::read(&path).unwrap(), b"one\n");
+}
+
+#[test]
+fn don_t_save_holds_for_an_unchanged_file_while_another_is_saved() {
+    let w = world();
+    let ui = &w.ui;
+    let _in = w._rt.enter();
+    let dir = Folder::new();
+    let (win, one, doc, path, far) = one_given_up_and_another_being_saved(&w, &dir);
+    far.waits.store(false, Ordering::SeqCst);
+    until(&w, "the other file is saved", || asked_in(&w, win).is_some());
+    assert_eq!(asked_in(&w, win).as_deref(), Some("Close this tab?"), "a.txt isn't asked about twice");
+    ui.within(win, || ui.prompt_done(true));
+    assert!(ui.core.session(&one.id).is_none() && ui.document(doc.id()).is_none());
+    assert!(ui.wins.borrow().is_empty());
+    assert_eq!(std::fs::read(&path).unwrap(), b"one\n");
+    assert_eq!(std::fs::read(dir.0.join("b.txt")).unwrap(), b"yone\n");
+}
+
+/// Everything that remembers an answer about unsaved changes, an update too, remembers this number.
+#[test]
+fn a_file_that_is_read_again_never_has_an_earlier_revision() {
+    let w = world();
+    let dir = Folder::new();
+    let (doc, _) = changed(&w, &dir, "a.txt");
+    let first = doc.revision(&w.ui);
+    assert_eq!(doc.revision(&w.ui), first, "nothing was changed");
+    read_again(&w, &doc);
+    let clean = doc.revision(&w.ui);
+    type_in(&w, &doc, "z");
+    let second = doc.revision(&w.ui);
+    assert!(first != clean && clean != second && first != second, "{first}, {clean}, {second}");
+    assert_eq!(doc.revision(&w.ui), second);
+}
+
+#[test]
+fn a_terminal_that_connects_while_a_file_is_asked_about_is_asked_about_next() {
+    let w = world();
+    let ui = &w.ui;
+    let _in = w._rt.enter();
+    let dir = Folder::new();
+    let (win, one, doc, path) = window_with_a_file(&w, &dir, "a.txt");
+    let two = connected(&w, "two");
+    put_in(ui, &tab_of(ui, &two), win, false);
+    two.set_state(shellglow_core::live::State::Retrying(5));
+    assert!(!ui.ask_close_window(win));
+    assert_eq!(asked_in(&w, win).as_deref(), Some("Close this tab?"));
+    type_in(&w, &doc, "x");
+    ui.within(win, || ui.prompt_done(true));
+    assert_eq!(asked_in(&w, win).as_deref(), Some("Save the changes to a.txt?"));
+    two.set_state(shellglow_core::live::State::Ready);
+    ui.within(win, || ui.prompt_other());
+    assert!(goes_on(ui, &two), "nobody was asked about this one");
+    assert_eq!(asked_in(&w, win).as_deref(), Some("Close this tab?"));
+    ui.within(win, || ui.prompt_done(false));
+    assert_eq!(asked_in(&w, win), None);
+    assert!(goes_on(ui, &one) && goes_on(ui, &two) && doc.dirty());
+    assert_eq!(std::fs::read(&path).unwrap(), b"one\n");
+}
+
 #[test]
 fn installing_an_update_asks_about_what_isn_t_saved_first() {
     let w = world();

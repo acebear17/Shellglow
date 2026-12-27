@@ -857,6 +857,32 @@ fn nothing_connected_is_closed_when_the_app_locks_before_it_can_ask() {
     assert_eq!(question(ui), None);
 }
 
+/// Yes is about what was connected when it was asked. What comes back meanwhile is asked about by itself.
+#[test]
+fn a_terminal_that_connects_while_another_is_asked_about_is_asked_about_too() {
+    let w = world();
+    let ui = &w.ui;
+    let _in = w._rt.enter();
+    let [one, two] = ["one", "two"].map(|name| connected(&w, name));
+    ui.tab_into(&tab_of(ui, &one));
+    let tab = tab_of(ui, &one);
+    two.set_state(State::Retrying(5));
+    ui.close_tab(&tab);
+    assert_eq!(question(ui).as_deref(), Some(CLOSE_TAB));
+    two.set_state(State::Ready);
+    ui.api().invoke_prompt_done(true);
+    assert!(goes_on(ui, &two), "nobody was asked about this one");
+    assert_eq!(question(ui).as_deref(), Some(CLOSE_TAB));
+    ui.api().invoke_prompt_done(false);
+    assert_eq!(question(ui), None);
+    assert!(goes_on(ui, &one) && goes_on(ui, &two));
+    // Both are there from the start: one question for both.
+    ui.close_tab(&tab);
+    ui.api().invoke_prompt_done(true);
+    assert_eq!(question(ui), None);
+    assert!(ui.core.session(&one.id).is_none() && ui.core.session(&two.id).is_none());
+}
+
 /// Core ends this session and says so afterwards, as it does when the program that holds a terminal closes it.
 fn ends_by_itself(ui: &Rc<Ui>, s: &Live) {
     ui.core.close_session(&s.id);
