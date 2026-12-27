@@ -5,9 +5,7 @@
 use super::{Core, Event};
 use crate::live::lock;
 use crate::tools::Cancel;
-use crate::update::{
-    INSTALLER_RESULT, Install, InstallerSaid, Line, Offer, Updater, installer, installer_told,
-};
+use crate::update::{Install, InstallerSaid, Line, Offer, Updater, installer, installer_answered};
 use crate::{Error, Result};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -268,9 +266,10 @@ impl Core {
             let core = self.arc().ok();
             self.runtime.spawn(async move {
                 // What the Windows installer answered, when it ran after the last copy closed.
-                let said = tokio::fs::read_to_string(kept.join(INSTALLER_RESULT)).await.ok();
+                let folder = kept.clone();
+                let said = tokio::task::spawn_blocking(move || installer_answered(&folder)).await;
                 let _ = tokio::fs::remove_dir_all(&kept).await;
-                let said = said.as_deref().and_then(installer_told);
+                let said = said.ok().flatten();
                 if let (Some(core), Some(said)) = (core, said) {
                     lock(&core.updates.now).notice = Some(said);
                     core.tell(Event::Update);
@@ -557,7 +556,7 @@ mod tests {
     use crate::engine::Parts;
     use crate::secrets::MemoryKeychain;
     use crate::store::Store;
-    use crate::update::{Chunks, Fetched, Web};
+    use crate::update::{Chunks, Fetched, INSTALLER_RESULT, Web};
 
     /// GitHub with one release, 9.0.0, that has nothing for any computer.
     struct OneRelease;
@@ -794,7 +793,7 @@ mod tests {
         let c = core(None);
         let kept = c.profile().join("updates");
         std::fs::create_dir_all(&kept).unwrap();
-        std::fs::write(kept.join(INSTALLER_RESULT), "1603 14.53").unwrap();
+        std::fs::write(kept.join(INSTALLER_RESULT), "1603 14.53\n").unwrap();
         c.updates_due();
         let view = until(&c, |v| v.notice.is_some()).await;
         assert_eq!(view.notice, Some(InstallerSaid::Runtime { major: 14, minor: 53 }));

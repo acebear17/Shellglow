@@ -714,10 +714,30 @@ pub fn finish_update(file: &Path, then: &Path, started_with: &[std::ffi::OsStrin
     // Windows lets go of a program's files a moment after it ends.
     std::thread::sleep(std::time::Duration::from_millis(500));
     let folder = file.parent().unwrap_or(Path::new("."));
-    let errors = folder.join("installer-errors.log");
+    let mut installer = std::process::Command::new(program);
+    installer.args(args);
+    let told = run_installer(installer, folder);
+    // With the arguments it was started with (another profile, say).
+    std::process::Command::new(then)
+        .args(started_with)
+        .current_dir(then.parent().unwrap_or(folder))
+        .spawn()?;
+    // Only now: Shellglow opens again whether or not it can say how the update went.
+    told?;
+    Ok(())
+}
+
+/// Runs the Windows installer and leaves what it answered in `folder`, for the copy that opens next
+/// (`installer_answered`). When it can't be left there, nothing is: that copy then says nothing, rather than what an
+/// earlier attempt answered.
+fn run_installer(mut installer: std::process::Command, folder: &Path) -> std::io::Result<()> {
+    let errors = folder.join(INSTALLER_ERRORS);
+    let result = folder.join(INSTALLER_RESULT);
+    // What an earlier attempt left isn't this one's. A result that can't be removed is replaced below, or that fails.
+    let _ = forget(&result);
+    let own_errors = forget(&errors).is_ok();
     // Run from the download's folder, not the install folder, which the installer may need to remove.
-    let code = std::process::Command::new(program)
-        .args(args)
+    let code = installer
         // Its errors only: they name what was missing.
         .arg("/le")
         .arg(&errors)
@@ -726,28 +746,58 @@ pub fn finish_update(file: &Path, then: &Path, started_with: &[std::ffi::OsStrin
         .ok()
         .and_then(|s| s.code())
         .unwrap_or(-1);
-    // For the copy that opens next to tell the person (`installer_told`).
-    let runtime =
-        std::fs::read(&errors).ok().and_then(|log| runtime_wanted(&log)).filter(|_| code == REFUSED);
-    let result = match runtime {
-        Some((major, minor)) => format!("{code} {major}.{minor}"),
+    let runtime = if code == REFUSED && own_errors {
+        read_start(&errors, LONGEST_ERRORS).ok().and_then(|log| runtime_wanted(&log))
+    } else {
+        None
+    };
+    let text = match runtime {
+        Some(minor) => format!("{code} {RUNTIME_MAJOR}.{minor}\n"),
         None => code.to_string(),
     };
-    let _ = std::fs::write(folder.join(INSTALLER_RESULT), result);
-    // With the arguments it was started with (another profile, say).
-    std::process::Command::new(then)
-        .args(started_with)
-        .current_dir(then.parent().unwrap_or(folder))
-        .spawn()?;
-    Ok(())
+    // Whole or not at all: under another name first.
+    let part = folder.join("installer-result.part");
+    let written = std::fs::write(&part, text).and_then(|()| std::fs::rename(&part, &result));
+    if written.is_err() {
+        let _ = std::fs::remove_file(&part);
+    }
+    written
 }
 
-/// Where the copy that ran the Windows installer leaves its exit code, beside the downloaded file. After it comes the
-/// version of Microsoft's C++ runtime, when the installer stopped for want of it: "1603 14.52".
+/// Removes a file; one that isn't there is gone too.
+fn forget(file: &Path) -> std::io::Result<()> {
+    match std::fs::remove_file(file) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+        _ => Ok(()),
+    }
+}
+
+/// The start of a file, at most `limit` bytes of it.
+fn read_start(file: &Path, limit: u64) -> std::io::Result<Vec<u8>> {
+    let mut start = Vec::new();
+    std::io::Read::read_to_end(&mut std::io::Read::take(std::fs::File::open(file)?, limit), &mut start)?;
+    Ok(start)
+}
+
+/// Where the copy that ran the Windows installer leaves its exit code, beside the downloaded file. When the installer
+/// stopped for want of Microsoft's C++ runtime, the version it needs comes after it and ends the line: "1603 14.52\n".
 pub const INSTALLER_RESULT: &str = "installer-result";
+
+/// Where the Windows installer writes its errors, beside the result.
+const INSTALLER_ERRORS: &str = "installer-errors.log";
 
 /// The Windows installer's exit code when it refuses or fails.
 const REFUSED: i32 = 1603;
+
+/// The version of Microsoft's C++ runtime that `RUNTIME_ADDRESS` offers and the installer asks for: 14 and a number.
+const RUNTIME_MAJOR: u16 = 14;
+
+/// Its result is a few characters, and its errors a few lines. No more is read, whatever is there.
+const LONGEST_RESULT: u64 = 64;
+const LONGEST_ERRORS: u64 = 256 * 1024;
+
+/// The processor this copy was built for, as the installer's words name it.
+const RUNTIME_ARCH: &str = if cfg!(target_arch = "aarch64") { "ARM64" } else { "x64" };
 
 /// Where Microsoft offers its C++ runtime for the processor this copy was built for, as the installer's page says it
 /// (`packaging/windows/runtime.wxs`).
@@ -770,32 +820,56 @@ pub enum InstallerSaid {
     Failed(i32),
 }
 
-/// What `finish_update` left in `INSTALLER_RESULT` means for the person.
+/// What the Windows installer answered, when it ran after the last copy closed and the person should hear about it.
+/// `folder` is where the update was downloaded to.
 #[must_use]
-pub fn installer_told(result: &str) -> Option<InstallerSaid> {
-    let mut words = result.split_whitespace();
-    let code = words.next()?.parse().ok()?;
-    match words.next().and_then(two_numbers) {
-        Some((major, minor)) if code == REFUSED => Some(InstallerSaid::Runtime { major, minor }),
-        _ => installer_said(code),
+pub fn installer_answered(folder: &Path) -> Option<InstallerSaid> {
+    let result = read_start(&folder.join(INSTALLER_RESULT), LONGEST_RESULT).ok()?;
+    installer_told(&String::from_utf8_lossy(&result))
+}
+
+/// What the text in `INSTALLER_RESULT` means for the person. The runtime only when the text is exactly what
+/// `run_installer` writes for it; with anything else after the exit code, the exit code alone.
+fn installer_told(result: &str) -> Option<InstallerSaid> {
+    let code = result.split_whitespace().next()?.parse().ok()?;
+    let version = result.strip_prefix("1603 14.").and_then(|r| r.strip_suffix('\n'));
+    match version.and_then(whole_number) {
+        Some(minor) => Some(InstallerSaid::Runtime { major: RUNTIME_MAJOR, minor }),
+        None => installer_said(code),
     }
 }
 
-/// The version of Microsoft's C++ runtime the installer asks for, when that is the error in its log. The words are
-/// those of `RefuseRuntime` in `packaging/windows/runtime.wxl`; the log is UTF-16.
-#[must_use]
-pub fn runtime_wanted(log: &[u8]) -> Option<(u16, u16)> {
-    let units: Vec<u16> = log.as_chunks().0.iter().copied().map(u16::from_le_bytes).collect();
-    let text = String::from_utf16_lossy(&units);
-    let (_, after) = text.split_once("Shellglow needs the Microsoft Visual C++ v14 Redistributable (")?;
-    let (_, after) = after.split_once(") ")?;
-    let (version, _) = after.split_once(" or later")?;
-    two_numbers(version)
+/// The second number of the version of Microsoft's C++ runtime the installer asks for, when that is the error in its
+/// log. The line has to be whole, and be that of `RefuseRuntime` in `packaging/windows/runtime.wxl` for this processor:
+/// copies that are out there read what later installers write, so other words there leave them with the exit code.
+fn runtime_wanted(log: &[u8]) -> Option<u16> {
+    // UTF-16, as Windows Installer writes it. With anything damaged in it, none of it counts.
+    let (pairs, []) = log.as_chunks::<2>() else { return None };
+    let units: Vec<u16> = pairs.iter().copied().map(u16::from_le_bytes).collect();
+    let text = String::from_utf16(&units).ok()?;
+    let mut wanted = text.lines().filter_map(refused_for);
+    let first = wanted.next()?;
+    wanted.all(|other| other == first).then_some(first)
 }
 
-fn two_numbers(version: &str) -> Option<(u16, u16)> {
-    let (major, minor) = version.split_once('.')?;
-    Some((major.parse().ok()?, minor.parse().ok()?))
+/// The version a line of the installer's errors asks for, when it is the refusal for want of the runtime.
+fn refused_for(line: &str) -> Option<u16> {
+    let after = line
+        .trim_start_matches('\u{feff}')
+        .strip_prefix("Shellglow needs the Microsoft Visual C++ v14 Redistributable (")?
+        .strip_prefix(RUNTIME_ARCH)?
+        .strip_prefix(") 14.")?;
+    let (minor, after) = after.split_once(" or later. Found: ")?;
+    let (_found, after) = after.split_once(". Nothing was changed. Install it as an administrator from ")?;
+    if after.strip_prefix(RUNTIME_ADDRESS)? != ", then try again." {
+        return None;
+    }
+    whole_number(minor)
+}
+
+/// A number written as this program writes it: no sign, no zero in front.
+fn whole_number(text: &str) -> Option<u16> {
+    text.parse().ok().filter(|n: &u16| n.to_string() == text)
 }
 
 /// What the Windows installer's exit code means for the person, when it isn't plain success.

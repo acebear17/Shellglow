@@ -83,6 +83,13 @@ fn folder(name: &str) -> PathBuf {
     f
 }
 
+/// The same, already there.
+fn made(name: &str) -> PathBuf {
+    let f = folder(name);
+    std::fs::create_dir_all(&f).unwrap();
+    f
+}
+
 fn runtime() -> tokio::runtime::Runtime {
     tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap()
 }
@@ -603,38 +610,152 @@ fn what_the_windows_installer_answered_is_told() {
 
 #[test]
 fn an_update_refused_for_want_of_the_runtime_is_told() {
-    assert_eq!(installer_told("1603 14.53"), Some(InstallerSaid::Runtime { major: 14, minor: 53 }));
-    // As copies up to 0.3.1 wrote it, and anything else.
+    assert_eq!(installer_told("1603 14.53\n"), Some(InstallerSaid::Runtime { major: 14, minor: 53 }));
+    // As copies up to 0.3.1 write it.
     assert_eq!(installer_told("1603"), Some(InstallerSaid::Failed(1603)));
-    assert_eq!(installer_told("1603 soon"), Some(InstallerSaid::Failed(1603)));
     assert_eq!(installer_told("3010\n"), Some(InstallerSaid::Restart));
     assert_eq!(installer_told("0"), None);
+    // Anything else after the exit code says nothing: cut short, with more behind it, or never written like that.
+    for damaged in [
+        "1603 14.53",
+        "1603 14.5 incomplete",
+        "1603 14.53\n1603 14.54\n",
+        "1603 14.53 \n",
+        "1603  14.53\n",
+        "1603 15.0\n",
+        "1603 14.053\n",
+        "1603 14.+53\n",
+        "1603 14.99999\n",
+        "1603 14\n",
+        "1603 soon\n",
+    ] {
+        assert_eq!(installer_told(damaged), Some(InstallerSaid::Failed(1603)), "{damaged:?}");
+    }
+    assert_eq!(installer_told("1618 14.53\n"), Some(InstallerSaid::Busy));
+    assert_eq!(installer_told("0 14.53\n"), None);
     assert_eq!(installer_told(""), None);
     assert_eq!(installer_told("later"), None);
 }
 
-#[test]
-fn the_runtime_wanted_is_read_from_the_installers_errors() {
-    // What the installer says, in its own words, as Windows Installer writes them to its log.
+/// What the installer says when it refuses for want of the runtime, in its own words, for this processor.
+fn refusal(minor: u16) -> String {
     let words = include_str!("../../../../packaging/windows/runtime.wxl");
     let (_, said) = words.split_once(r#"Id="RefuseRuntime" Value=""#).unwrap();
     let said = said
         .split_once('"')
         .unwrap()
         .0
-        .replace("[SHELLGLOW_RUNTIME_ARCH]", "x64")
-        .replace("[SHELLGLOW_RUNTIME_NEEDED]", "14.53")
-        .replace("[SHELLGLOW_RUNTIME_FOUND]", "v14.44.35211.00")
-        .replace("[RUNTIMEADDRESS]", RUNTIME_ADDRESS);
-    let log = |text: &str| -> Vec<u8> {
-        format!("\u{feff}{text}").encode_utf16().flat_map(u16::to_le_bytes).collect()
-    };
-    let started = "=== Logging started: 27/12/2026  00:20:32 ===\r\n";
-    assert_eq!(runtime_wanted(&log(&format!("{started}{said}\r\n"))), Some((14, 53)));
-    let other = "Error 1925. You do not have sufficient privileges\r\n";
-    assert_eq!(runtime_wanted(&log(&format!("{started}{other}"))), None);
-    assert_eq!(runtime_wanted(&log(&said.replace("14.53", "soon"))), None);
+        .replace("[SHELLGLOW_RUNTIME_ARCH]", RUNTIME_ARCH)
+        .replace("[SHELLGLOW_RUNTIME_NEEDED]", &format!("14.{minor}"))
+        .replace("[RuntimeFound]", "v14.44.35211.00")
+        .replace("[RuntimeAddress]", RUNTIME_ADDRESS);
+    assert!(!said.contains('['), "the installer fills in something new: {said}");
+    said
+}
+
+/// A log of its errors, as Windows Installer writes it.
+fn error_log(lines: &[&str]) -> Vec<u8> {
+    let started = "=== Logging started: 27/12/2026  00:20:32 ===";
+    let stopped = "=== Logging stopped: 27/12/2026  00:20:33 ===";
+    let text: String =
+        [started].iter().chain(lines).chain(&[stopped]).map(|line| format!("{line}\r\n")).collect();
+    format!("\u{feff}{text}").encode_utf16().flat_map(u16::to_le_bytes).collect()
+}
+
+#[test]
+fn the_runtime_wanted_is_read_from_the_installers_errors() {
+    let said = refusal(53);
+    let other = "Error 1925. You do not have sufficient privileges";
+    assert_eq!(runtime_wanted(&error_log(&[&said])), Some(53));
+    assert_eq!(runtime_wanted(&error_log(&[other, &said, &said])), Some(53));
+    assert_eq!(runtime_wanted(&error_log(&[&said.replace("v14.44.35211.00", "none")])), Some(53));
+    // Not that line, or not the whole of it.
+    let elsewhere = if RUNTIME_ARCH == "x64" { "ARM64" } else { "x64" };
+    for wrong in [
+        other.to_string(),
+        said.replace("14.53", "soon"),
+        said.replace("14.53", "14.053"),
+        said.replace("14.53", "15.53"),
+        said.replace("14.53", "14.53.1"),
+        said.replace(&format!("({RUNTIME_ARCH})"), &format!("({elsewhere})")),
+        said.replace(RUNTIME_ADDRESS, "https://example.invalid/"),
+        said.replace(" or later. ", " or\r\nlater. "),
+        said.chars().take(100).collect(),
+        format!("{said} And more."),
+        format!("Before it: {said}"),
+    ] {
+        assert_eq!(runtime_wanted(&error_log(&[&wrong])), None, "{wrong}");
+    }
+    assert_eq!(runtime_wanted(&error_log(&[&said, &refusal(54)])), None, "two that differ");
+    // Damaged: half a letter at the end, half of a pair in the middle, or not UTF-16 at all.
+    let whole = error_log(&[&said]);
+    assert_eq!(runtime_wanted(whole.split_last().unwrap().1), None);
+    assert_eq!(runtime_wanted(&[whole.as_slice(), &[0x00, 0xD8, 0x41, 0x00]].concat()), None);
+    assert_eq!(runtime_wanted(said.as_bytes()), None);
     assert_eq!(runtime_wanted(b""), None);
+}
+
+/// The whole way from the installer's answer to what the next copy tells the person, with a program in the installer's
+/// place that ends with `code` after it has written `errors` where it was asked to.
+#[cfg(windows)]
+fn answered(folder: &Path, errors: Option<&[u8]>, code: i32) -> std::io::Result<()> {
+    let stand_in = folder.join("stand-in.cmd");
+    let write = errors.map_or("", |log| {
+        std::fs::write(folder.join("said.log"), log).unwrap();
+        // As msiexec: the option comes first, then the file.
+        "if /i \"%~1\"==\"/le\" copy /y \"%~dp0said.log\" \"%~2\" >nul\r\n"
+    });
+    std::fs::write(&stand_in, format!("@echo off\r\n{write}exit {code}\r\n")).unwrap();
+    run_installer(std::process::Command::new(&stand_in), folder)
+}
+
+#[cfg(windows)]
+#[test]
+fn what_the_installer_answers_reaches_the_copy_that_opens_next() {
+    let folder = made("installer-answer");
+    let log = error_log(&[&refusal(53)]);
+    answered(&folder, Some(&log), 1603).unwrap();
+    assert_eq!(std::fs::read_to_string(folder.join(INSTALLER_RESULT)).unwrap(), "1603 14.53\n");
+    assert_eq!(installer_answered(&folder), Some(InstallerSaid::Runtime { major: 14, minor: 53 }));
+    // The next attempt stops for another reason and writes nothing: what the first one said isn't its answer.
+    answered(&folder, None, 1603).unwrap();
+    assert_eq!(installer_answered(&folder), Some(InstallerSaid::Failed(1603)));
+    // The words count only with the exit code they belong to.
+    answered(&folder, Some(&log), 1618).unwrap();
+    assert_eq!(installer_answered(&folder), Some(InstallerSaid::Busy));
+    answered(&folder, Some(&log), 0).unwrap();
+    assert_eq!(installer_answered(&folder), None);
+    // Damaged errors leave the exit code.
+    answered(&folder, log.split_last().map(|(_, rest)| rest), 1603).unwrap();
+    assert_eq!(installer_answered(&folder), Some(InstallerSaid::Failed(1603)));
+    // An installer that can't be started at all.
+    run_installer(std::process::Command::new(folder.join("nowhere.exe")), &folder).unwrap();
+    assert_eq!(installer_answered(&folder), Some(InstallerSaid::Failed(-1)));
+    // The answer can't be written, under either name: that is an error, and nothing is told, not even what an earlier
+    // attempt left there.
+    let part = folder.join("installer-result.part");
+    std::fs::write(folder.join(INSTALLER_RESULT), "1603 14.50\n").unwrap();
+    std::fs::create_dir(&part).unwrap();
+    assert!(answered(&folder, Some(&log), 1603).is_err());
+    assert_eq!(installer_answered(&folder), None);
+    std::fs::remove_dir(&part).unwrap();
+    std::fs::create_dir_all(folder.join(INSTALLER_RESULT).join("in the way")).unwrap();
+    assert!(answered(&folder, Some(&log), 1603).is_err());
+    assert_eq!(installer_answered(&folder), None);
+    assert!(!part.exists(), "no half of it stays");
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn an_installers_answer_is_read_from_the_start_of_its_file_alone() {
+    let folder = made("installer-long");
+    assert_eq!(installer_answered(&folder), None, "nothing there");
+    let long = format!("1603 14.53\n{}", "x".repeat(1024 * 1024));
+    std::fs::write(folder.join(INSTALLER_RESULT), long).unwrap();
+    assert_eq!(installer_answered(&folder), Some(InstallerSaid::Failed(1603)));
+    std::fs::write(folder.join(INSTALLER_RESULT), b"1603 \xff\xfe").unwrap();
+    assert_eq!(installer_answered(&folder), Some(InstallerSaid::Failed(1603)));
+    let _ = std::fs::remove_dir_all(&folder);
 }
 
 #[test]
