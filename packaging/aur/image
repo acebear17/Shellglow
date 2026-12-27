@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The Arch Linux the recipes are read and built in, by its content: run.sh gives it every right on the machine, so
+# it only changes in a pull request. `pacman -Syu` brings it to Arch's newest state, signed by Arch, as it starts.
+# To renew it (when pacman no longer knows the signing keys, at the latest), put here the digest of
+#   docker buildx imagetools inspect archlinux:base-devel
+archlinux:base-devel@sha256:754e5935939a70ad97ee24578ecab61bd0d04575d9d6ad0a4063bda57c825d36

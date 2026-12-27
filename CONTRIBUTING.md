@@ -110,7 +110,8 @@ To add a language, say `it`:
 - copy `crates/shellglow-ui/help/en/` to `crates/shellglow-ui/help/it/` and translate it, keeping every `{#id}`;
 - add `it` to `LANGUAGES` in `crates/shellglow-ui/src/help.rs` and `crates/shellglow-ui/tests/i18n.rs`, and the folder to the `chapter!` macro;
 - map the setting and the system language to the folder in `language` and `folder_for` (`crates/shellglow-ui/src/ui.rs`);
-- add the value and its label to `ui.language` in `policy/schema.toml`, and regenerate the policy files.
+- add the value and its label to `ui.language` in `policy/schema.toml`, and regenerate the policy files;
+- copy `packaging/macos/en.lproj/InfoPlist.strings` to `packaging/macos/it.lproj/InfoPlist.strings`, translate it (using `-` for a region, such as `pt-PT`), and add `it` to the language list in `packaging/macos/check.sh`.
 
 ## Decisions
 

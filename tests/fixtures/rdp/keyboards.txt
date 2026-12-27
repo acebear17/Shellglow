@@ -1,0 +1,25 @@
+# What the keys of three keyboards type, and what of it reached a program in a session on xrdp 0.10.1 while Shift was
+# still held there as each character arrived. The session was told of a US keyboard. Each key was pressed and let go by
+# itself, with the one named here held for it.
+# Columns, a tab between them: keyboard, held, typed, arrived. A lone "-" is nothing.
+US	-	1234567890-=qwertyuiop[]asdfghjkl;'`\<zxcvbnm,./	1234567890-=qwertyuiop[]asdfghjkl;'`\<zxcvbnm,./
+US	Shift	!@#$%^&*()_+QWERTYUIOP{}ASDFGHJKL:"~|>ZXCVBNM<>?	!@#$%^&*()_QWERTYUIOP{}ASDFGHJKL:"~|>ZXCVBNM>>?
+US	AltGr	-	-
+German	-	1234567890ßqwertzuiopü+asdfghjklöä#<yxcvbnm,.-	1234567890qwertzuiop+asdfghjkl#<yxcvbnm,.-
+German	Shift	!"§$%&/()=?QWERTZUIOPÜ*ASDFGHJKLÖÄ'>YXCVBNM;:_	!"$%&?()+?QWERTZUIOP*ASDFGHJKL">YXCVBNM::_
+German	AltGr	{[]}\@€~|	{[]}\@~|
+Portuguese	-	1234567890'«qwertyuiop+asdfghjklçº\<zxcvbnm,.-	1234567890'qwertyuiop+asdfghjkl\<zxcvbnm,.-
+Portuguese	Shift	!"#$%&/()=?»QWERTYUIOP*ASDFGHJKLÇª|>ZXCVBNM;:_	!"#$%&?()+?QWERTYUIOP*ASDFGHJKL|>ZXCVBNM::_
+Portuguese	AltGr	@£½{[]}€	@{[]}
+US with Caps Lock	-	1234567890-=QWERTYUIOP[]ASDFGHJKL;'`\<ZXCVBNM,./	1234567890-=QWERTYUIOP[]ASDFGHJKL;'`\<ZXCVBNM,./
+US with Caps Lock	Shift	!@#$%^&*()_+qwertyuiop{}asdfghjkl:"~|>zxcvbnm<>?	!@#$%^&*()_QWERTYUIOP{}ASDFGHJKL:"~|>ZXCVBNM>>?
+US with Caps Lock	AltGr	-	-
+German with Caps Lock	-	1234567890ẞQWERTZUIOPÜ+ASDFGHJKLÖÄ#<YXCVBNM,.-	1234567890QWERTZUIOP+ASDFGHJKL#<YXCVBNM,.-
+German with Caps Lock	Shift	!"§$%&/()=?qwertzuiopü*asdfghjklöä'>yxcvbnm;:_	!"$%&?()+?QWERTZUIOP*ASDFGHJKL">YXCVBNM::_
+German with Caps Lock	AltGr	{[]}\@€~|	{[]}\@~|
+Portuguese with Caps Lock	-	1234567890'«QWERTYUIOP+ASDFGHJKLÇº\<ZXCVBNM,.-	1234567890'QWERTYUIOP+ASDFGHJKL\<ZXCVBNM,.-
+Portuguese with Caps Lock	Shift	!"#$%&/()=?»qwertyuiop*asdfghjklçª|>zxcvbnm;:_	!"#$%&?()+?QWERTYUIOP*ASDFGHJKL|>ZXCVBNM::_
+Portuguese with Caps Lock	AltGr	@£½{[]}€	@{[]}
+US International, a dead key first	-	é	-
+German, a dead key first	-	é	-
+Portuguese, a dead key first	-	é	-

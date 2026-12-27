@@ -13,6 +13,7 @@ This page is for whoever changes a workflow or has to read a failed one. `CONTRI
 | `winget.yml` | four times a day once `WINGET_SUBMIT` is `true`; by hand, as a dry run unless told to send; a pull request that changes the winget manifests, the installer's source or this workflow | sends a published release to winget's catalog, after winget itself installed, updated and removed it on x64 and ARM64: [winget.md](winget.md). On a pull request, the same with an installer built around made-up programs |
 | `ci-images.yml` | each Monday, and when its recipe changes | the Linux images the tests run in |
 | `scorecard.yml` | each merge to `main`, each Tuesday, when a branch rule changes, by hand | OpenSSF Scorecard: its findings go to the Security tab's code scanning (category `scorecard`), its score to scorecard.dev. Only reports |
+| `aur.yml` | every three hours once it is turned on, by hand, a pull request that changes it | builds the two packages of the Arch User Repository from the newest stable release and, once that is allowed too and approved, publishes what is missing there: [the AUR packages](aur.md) |
 
 ## What a failure means
 
@@ -28,7 +29,7 @@ This page is for whoever changes a workflow or has to read a failed one. `CONTRI
 | **`binding`** | the vault's binding with the real systemd-creds or keyring | `sh tests/linux-binding/run.sh <program>` |
 | `… performance` | a budget of ADR 0004 #1: more than 5 % worse than the commit it starts from, or a start of 300 ms | see `benches/README.md` |
 | `trial x64`, `trial arm64` (`winget.yml`) | the winget manifests don't validate, or winget with them installs, updates or removes Shellglow wrongly in some scope, or doesn't bring Microsoft's C++ runtime when they name it | in CI only: `packaging/winget/check.ps1` installs and removes Shellglow, and takes the runtime away |
-| `macos … (not required)` | never stops a merge. It shows whether the build and the tests pass on Apple silicon and Intel Macs | in CI only |
+| `macos … (not required)` | never stops a merge. It shows whether the build and the tests pass on Apple silicon and Intel Macs. Before tagging a release, the Apple silicon (`arm64`) job on `main` must have finished green; if no runner was free, start it again | in CI only |
 | `build …`, `check … on macos-26…` (`macos.yml`) | the app, its disk image, signature, Info.plist, icon, architecture, oldest macOS, libraries, or a start and an orderly quit through Launch Services; or the keychain binding on a keychain made for the run | `packaging/macos/` on a Mac: `bundle.sh`, `dmg.sh`, then `check.sh`; the keychain binding: `SHELLGLOW_TEST_BINDING=macos-keychain cargo test -p shellglow-osbind --lib -- macos::tests`, in an account or virtual Mac made for it, as `macos.yml` does |
 | `build x64`, `build arm64` (`windows.yml`) | the installer doesn't build, fails Windows Installer's checks (ICE), or installs, upgrades, repairs, removes or shows its pages wrongly in some scope | `packaging/windows/build.ps1`, then again with `-Version` set later and `-Out` elsewhere (the upgrade `check.ps1 -Next` takes), the two MSIs of 0.3.1 from that release (`-Legacy`, the folder holding both), and `check.ps1`, as the steps of `windows.yml` do, on a machine you can throw away: it installs and removes Shellglow, and makes and removes an account |
 | **`quality`** | a mistake in a workflow or script, a crate boundary an ADR decided, a missing licence line, a document that points to something that isn't there, a `Cargo.lock` that doesn't match, or a failing test of the quality or release scripts | `bash scripts/quality/lint.sh`, `python3 scripts/quality/architecture.py`, `python3 scripts/quality/docs.py`, `python3 -m unittest discover -s scripts/quality -p 'test_*.py'`, and the same with `-s scripts/release` |
@@ -58,7 +59,7 @@ Run `python3 scripts/quality/stability.py 5` locally. Set `STABILITY_LOG_DIR` to
 | Each Saturday (03:41 UTC) | |
 |---|---|
 | `packages` | every package as a release makes it, on Intel/AMD and ARM; not signed, not published |
-| `upgrade-windows`, `upgrade-linux` | the last release, then this build over it, then removed: the person's data must survive |
+| `upgrade-windows`, `upgrade-linux` | the last release, then this build over it, then removed: the person's data must survive. On Linux: Debian, Fedora, openSUSE Tumbleweed and openSUSE Leap, each in a container (`scripts/quality/upgrade.sh`). On openSUSE the `.rpm` goes in with the options Shellglow gives `zypper` when it updates itself |
 | `sizes` | each package against the last release; only reports |
 | `mutants` | changes to the code no test noticed; only reports |
 | `hygiene` | unused, duplicate and outdated dependencies, the largest parts of the program, the time CI took; only reports. Fails when the desktop entry or the metadata is wrong |
@@ -92,7 +93,7 @@ These are told apart: **no baseline** (said, nothing compared), **another compil
 
 ## What the documentation points to
 
-`python3 scripts/quality/docs.py` checks what can be decided by looking: links and their headings, paths named in documents and scripts, the crates and tests in `cargo` commands, ADR numbers and the index in `docs/adr/`, and that each workflow is on this page and each crate in `AGENTS.md` and `CONTRIBUTING.md`. An example that isn't meant to exist goes in `ACCEPTED`, with the reason.
+`python3 scripts/quality/docs.py` checks what can be decided by looking: links and their headings, paths named in documents and scripts, the crates and tests in `cargo` commands, ADR numbers and the index in `docs/adr/`, that each workflow is on this page and each crate in `AGENTS.md` and `CONTRIBUTING.md`, and that `packaging/macos/` and `packaging/macos/check.sh` have the same languages as the manual (`crates/shellglow-ui/src/help.rs`). An example that isn't meant to exist goes in `ACCEPTED`, with the reason.
 
 Whether a sentence is still true needs a reader. A pull request that changes what the app does changes the pages about it, and the reviewer looks for that. Links to other sites aren't tried: a site that is down shouldn't stop a merge.
 
@@ -108,6 +109,7 @@ Whether a sentence is still true needs a reader. A pull request that changes wha
 - A pull request's code never runs with a secret or a token that can write. So `pull_request_target` and `workflow_run` aren't used, and the lint refuses them.
 - The token for winget-pkgs is a secret of the `winget` environment. Only the `submit` job of `winget.yml` names it, and a maintainer approves that job.
 - The release key is a secret of the `release` environment. Only `release.yml` names it, in jobs a maintainer approves.
+- The AUR's key is a secret of the `aur` environment. Only the job `publish` of `aur.yml` names it, on `main` and after a maintainer's approval, and it runs nothing that was built.
 - Actions are pinned to a commit. Programs fetched by hand are checked against a SHA-256 beside their address.
 - GitHub keeps 10 GB of caches. The tests' and budgets' caches take about 7.8 GB of it and the two macOS caches most of the rest. New jobs don't cache.
 - Tests are run with `cargo test`. cargo-nextest was tried and not taken: see the end of this page.
