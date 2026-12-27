@@ -6,6 +6,7 @@ use crate::{Api, App, PolicyRow, Theme, Words};
 use i_slint_backend_testing::ElementHandle;
 use shellglow_core::access::SystemClock;
 use shellglow_core::engine::{Core, Parts};
+use shellglow_core::live::{Held, HeldAs, Live, State};
 use shellglow_core::secrets::MemoryKeychain;
 use shellglow_core::store::Store;
 use slint::{ComponentHandle, Model};
@@ -470,7 +471,8 @@ fn a_session_an_ai_program_used_is_marked_until_it_closes() {
     assert_eq!(labelled(&w.ui, "Used by Claude").len(), 1);
     let rows: Vec<_> = w.ui.app.global::<Api>().get_tabs().iter().map(|t| t.ai_used).collect();
     assert_eq!(rows, [false, true, false]);
-    // Closed by the AI program: the tab and its mark go.
+    // Closed by the AI program: the tab and its mark go. Core has ended it by the time it says so.
+    w.ui.core.close_session(&s.id);
     w.ui.event(shellglow_core::engine::Event::Closed(s.id.clone()));
     assert!(labelled(&w.ui, "Used by Claude").is_empty());
     assert_eq!(titles(&w.ui), ["one", "three"]);
@@ -544,6 +546,187 @@ fn a_tab_dragged_out_gets_its_own_window_and_can_come_back() {
     let win = *ui.wins.borrow().keys().next().unwrap();
     ui.window_closed(win);
     assert_eq!((titles(ui).len(), ui.wins.borrow().len()), (2, 0));
+}
+
+/// A terminal that is connected, in a tab of its own.
+fn connected(w: &World, name: &str) -> Arc<Live> {
+    let _in = w._rt.enter();
+    let link = shellglow_core::session::replay(vec![(9_000_000, Vec::new())]);
+    let s = w.ui.core.open_link(name, link, (80, 24));
+    s.set_state(State::Ready);
+    w.ui.show_session(&s);
+    s
+}
+/// Whether it goes on as it was: the same session, still connected.
+fn goes_on(ui: &Ui, s: &Arc<Live>) -> bool {
+    ui.core.session(&s.id).is_some_and(|now| Arc::ptr_eq(&now, s)) && s.state() == State::Ready
+}
+/// The tab this terminal is in front of.
+fn tab_of(ui: &Ui, s: &Live) -> String {
+    ui.state.borrow().tabs.iter().find(|t| t.active == s.id).expect("it is in front of no tab").id.clone()
+}
+/// What the window asks, if anything: the title and the words under it.
+fn question(ui: &Ui) -> Option<String> {
+    let a = ui.api();
+    a.get_prompt_open().then(|| format!("{} {}", a.get_prompt_title(), a.get_prompt_note()))
+}
+fn ask_before_closing(ui: &Ui, on: bool) {
+    ui.core.settings.set("terminal.confirm_close_running", shellglow_policy::Value::Bool(on)).unwrap();
+}
+const CLOSE_TAB: &str = "Close this tab? Something is still connected in it.";
+const CLOSE_PANE: &str = "Close this pane? Its terminal is still connected.";
+
+#[test]
+fn closing_a_connected_terminal_asks_first_unless_told_not_to() {
+    use slint::platform::{PointerEventButton as B, WindowEvent as E};
+    let w = world();
+    let ui = &w.ui;
+    let _in = w._rt.enter();
+    let one = connected(&w, "one");
+    let two = connected(&w, "two");
+    ui.app.show().unwrap();
+    let middle_click = || {
+        let tab = labelled(ui, "two")
+            .into_iter()
+            .find(|e| e.accessible_role() == Some(i_slint_backend_testing::AccessibleRole::Tab))
+            .expect("its tab");
+        let (p, size) = (tab.absolute_position(), tab.size());
+        let position = slint::LogicalPosition::new(p.x + 24.0, p.y + size.height / 2.0);
+        ui.app.window().dispatch_event(E::PointerPressed { position, button: B::Middle });
+        ui.app.window().dispatch_event(E::PointerReleased { position, button: B::Middle });
+    };
+    let menu = || {
+        ui.api().invoke_tab_menu(tab_of(ui, &two).into());
+        ui.api().set_menu_open(false);
+        ui.api().invoke_menu_pick("close".into());
+    };
+    let ways: [(&str, &dyn Fn()); 4] = [
+        ("the tab's ×", &|| press(ui, "Close tab: two")),
+        ("a middle click", &middle_click),
+        ("the tab's menu", &menu),
+        ("the pane", &|| ui.api().invoke_close_pane(two.id.as_str().into())),
+    ];
+    for (way, close) in ways {
+        close();
+        assert_eq!(question(ui).as_deref(), Some(CLOSE_TAB), "{way}");
+        ui.api().invoke_prompt_done(false);
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(100));
+        assert_eq!(titles(ui), ["one", "two"], "{way}: Cancel keeps the tab");
+        assert!(goes_on(ui, &two), "{way}: and the session in it");
+    }
+    // Yes ends that one alone.
+    press(ui, "Close tab: two");
+    ui.api().invoke_prompt_done(true);
+    assert_eq!(titles(ui), ["one"]);
+    assert!(ui.core.session(&two.id).is_none());
+    assert!(goes_on(ui, &one));
+    // Told not to ask, it closes at once.
+    ask_before_closing(ui, false);
+    press(ui, "Close tab: one");
+    assert_eq!(question(ui), None);
+    assert!(titles(ui).is_empty() && ui.core.sessions().is_empty());
+}
+
+#[test]
+fn closing_one_pane_of_a_split_asks_about_that_pane_only() {
+    let w = world();
+    let ui = &w.ui;
+    let _in = w._rt.enter();
+    let [one, two, three] = ["one", "two", "three"].map(|name| connected(&w, name));
+    ui.tab_into(&tab_of(ui, &one));
+    ui.tab_into(&tab_of(ui, &two));
+    let panes = || ui.api().get_panes().row_count();
+    assert_eq!((titles(ui).len(), panes()), (1, 3));
+    let close = |s: &Live| ui.api().invoke_close_pane(s.id.as_str().into());
+    close(&one);
+    assert_eq!(question(ui).as_deref(), Some(CLOSE_PANE));
+    ui.api().invoke_prompt_done(false);
+    assert_eq!(panes(), 3, "Cancel keeps the pane");
+    assert!([&one, &two, &three].into_iter().all(|s| goes_on(ui, s)), "and every session");
+    close(&one);
+    ui.api().invoke_prompt_done(true);
+    assert_eq!(panes(), 2);
+    assert!(ui.core.session(&one.id).is_none());
+    assert!(goes_on(ui, &two) && goes_on(ui, &three), "the others go on");
+    // Told not to ask, it closes at once.
+    ask_before_closing(ui, false);
+    close(&two);
+    assert_eq!((question(ui), panes()), (None, 1));
+    assert!(ui.core.session(&two.id).is_none() && goes_on(ui, &three));
+}
+
+#[test]
+fn closing_is_asked_about_once_and_ends_only_what_was_asked_about() {
+    let w = world();
+    let ui = &w.ui;
+    let _in = w._rt.enter();
+    let one = connected(&w, "one");
+    let two = connected(&w, "two");
+    let tab = tab_of(ui, &two);
+    ui.close_tab(&tab);
+    ui.close_tab(&tab);
+    assert_eq!(question(ui).as_deref(), Some(CLOSE_TAB));
+    // Put beside it before the answer, as it can be from another window.
+    ui.tab_into(&tab_of(ui, &one));
+    ui.api().invoke_prompt_done(true);
+    assert_eq!(question(ui), None, "the same question doesn't come twice");
+    assert!(ui.core.session(&two.id).is_none());
+    assert!(goes_on(ui, &one), "nobody said yes to closing this one");
+    assert_eq!(titles(ui).len(), 1);
+}
+
+#[test]
+fn what_has_no_connection_to_lose_closes_without_asking() {
+    let w = world();
+    let ui = &w.ui;
+    let _in = w._rt.enter();
+    let view = |name: &str| {
+        let s = connected(&w, name);
+        let program = Held { program: Some("claude".into()), name: "Claude".into(), kind: HeldAs::View };
+        s.hand_to(program, true).unwrap();
+        s
+    };
+    let (link, end) = shellglow_core::session::link();
+    let ended = ui.core.open_link("ended", link, (80, 24));
+    ui.show_session(&ended);
+    drop(end);
+    wait_for("the connection to end", &|| matches!(ended.state(), State::Ended(_)));
+    // Beside a view of what an AI program runs, which never had one.
+    let beside = view("beside");
+    ui.tab_into(&tab_of(ui, &ended));
+    ui.close_tab(&tab_of(ui, &ended));
+    assert_eq!(question(ui), None);
+    assert!(ui.core.session(&beside.id).is_none() && ui.core.sessions().is_empty());
+    // And a view alone.
+    let alone = view("alone");
+    ui.close_pane(&alone.id);
+    assert_eq!(question(ui), None);
+    assert!(titles(ui).is_empty() && ui.core.sessions().is_empty());
+}
+
+#[test]
+fn closing_a_window_of_its_own_asks_about_the_terminal_in_it() {
+    let w = world();
+    let ui = &w.ui;
+    let _in = w._rt.enter();
+    let [one, two, three] = ["one", "two", "three"].map(|name| connected(&w, name));
+    let own_window = |s: &Live| {
+        ui.detach_tab(&tab_of(ui, s), None);
+        *ui.wins.borrow().keys().next().unwrap()
+    };
+    let win = own_window(&two);
+    assert!(!ui.ask_close_window(win), "it stays until the answer");
+    assert_eq!(ui.within(win, || question(ui)).as_deref(), Some(CLOSE_TAB));
+    ui.within(win, || ui.prompt_done(false));
+    assert_eq!(ui.wins.borrow().len(), 1);
+    assert!(goes_on(ui, &two));
+    assert!(!ui.ask_close_window(win));
+    ui.within(win, || ui.prompt_done(true));
+    assert!(ui.wins.borrow().is_empty() && ui.core.session(&two.id).is_none());
+    ask_before_closing(ui, false);
+    assert!(ui.ask_close_window(own_window(&three)));
+    assert!(ui.wins.borrow().is_empty() && ui.core.session(&three.id).is_none());
+    assert!(goes_on(ui, &one));
 }
 
 #[test]
@@ -7281,6 +7464,8 @@ fn clicking_a_workspace_remove_button_removes_it_instead_of_opening_it() {
     let w = world();
     let ui = &w.ui;
     let _in = w._rt.enter();
+    // What closing asks isn't looked at here, and a shell of this computer is asked about once it runs.
+    ask_before_closing(ui, false);
     ui.local_shell();
     ui.workspace_save("teste 1");
     let tab_id = ui.api().get_tabs().row_data(0).expect("one open tab").id;

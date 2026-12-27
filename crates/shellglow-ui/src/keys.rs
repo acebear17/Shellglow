@@ -711,6 +711,8 @@ mod tests {
         assert_eq!(at("Ctrl+T", "hosts", false), Some("tabs.new"));
         assert_eq!(at("Ctrl+Shift+D", "terminal", false), Some("panes.split_right"));
         assert_eq!(at("Ctrl+Shift+D", "hosts", false), None);
+        assert_eq!(at("Ctrl+Shift+W", "terminal", true), Some("panes.close"));
+        assert_eq!(at("Ctrl+Shift+W", "hosts", false), None);
         // The terminal and the help window ask for their own.
         assert_eq!(at("Ctrl+Shift+C", "terminal", true), None);
         assert_eq!(terminal_action(&k, chord("Ctrl+Shift+C")).map(|a| a.id), Some("terminal.copy"));

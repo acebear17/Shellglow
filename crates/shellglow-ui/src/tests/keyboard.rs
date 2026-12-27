@@ -2,7 +2,9 @@
 //! Lists, grids, tabs and what they show of their state, driven by keys alone and read the way a screen reader
 //! reads them.
 
-use super::{World, labelled, press, three_tabs, titles, world};
+use super::{
+    World, ask_before_closing, connected, goes_on, has_keyboard, labelled, press, three_tabs, titles, world,
+};
 use crate::ui::Ui;
 use crate::{EditConflictData, JobRow, Keys};
 use i_slint_backend_testing::{AccessibleRole, ElementHandle, ElementQuery};
@@ -373,8 +375,79 @@ fn tabs_are_picked_renamed_and_closed_from_the_keyboard() {
     ui.go("keys");
     tab_to(ui, &tab_element(ui, "two"));
     let _in = w._rt.enter();
+    // What closing asks has a test of its own.
+    ask_before_closing(ui, false);
     key(ui, Key::Delete);
     assert_eq!(titles(ui), ["one", "three"]);
+}
+
+/// Closing the pane in view, and nothing that is out of it.
+#[test]
+fn ctrl_shift_w_closes_only_a_terminal_in_view() {
+    let w = world();
+    let ui = &w.ui;
+    let _in = w._rt.enter();
+    three_tabs(&w);
+    // Without the question, which would keep a terminal open as well.
+    ask_before_closing(ui, false);
+    for page in ["hosts", "files", "snippets", "settings"] {
+        ui.go(page);
+        with(ui, &[Key::Control, Key::Shift], "w");
+        assert_eq!(titles(ui), ["one", "two", "three"], "on {page}");
+        // The window does hear its keys there.
+        with(ui, &[Key::Control], "k");
+        assert!(ui.api().get_palette_open(), "on {page}");
+        with(ui, &[Key::Control], "k");
+        assert!(!ui.api().get_palette_open(), "on {page}");
+    }
+    ui.go("terminal");
+    with(ui, &[Key::Control, Key::Shift], "w");
+    assert_eq!(titles(ui), ["one", "two"]);
+}
+
+/// A new tab shows the hosts, and is closed with the same keys.
+#[test]
+fn ctrl_shift_w_closes_a_new_tab() {
+    let w = world();
+    let ui = &w.ui;
+    let _in = w._rt.enter();
+    three_tabs(&w);
+    press(ui, "New tab");
+    assert_eq!((titles(ui).len(), ui.api().get_page().as_str()), (4, "hosts"));
+    // Only these: what else works on the Terminals page doesn't start here.
+    with(ui, &[Key::Control, Key::Shift], "d");
+    assert_eq!((titles(ui).len(), ui.core.sessions().len()), (4, 3));
+    with(ui, &[Key::Control, Key::Shift], "w");
+    assert_eq!(titles(ui), ["one", "two", "three"]);
+    assert_eq!(ui.api().get_page(), "terminal");
+}
+
+#[test]
+fn closing_a_connected_terminal_is_asked_about_and_answered_from_the_keyboard() {
+    let w = world();
+    let ui = &w.ui;
+    let _in = w._rt.enter();
+    let s = connected(&w, "web");
+    assert!(has_keyboard(ui, &s.id, "Terminal web"));
+    let close = || with(ui, &[Key::Control, Key::Shift], "w");
+    close();
+    assert_eq!(ui.api().get_prompt_title(), "Close this tab?");
+    assert!(ui.api().get_prompt_open());
+    // The question has the keyboard: the same keys do nothing more, and Enter isn't yes.
+    close();
+    key(ui, "\n");
+    assert!(ui.api().get_prompt_open() && goes_on(ui, &s));
+    key(ui, Key::Escape);
+    assert!(!ui.api().get_prompt_open(), "it was asked once, and Escape is no");
+    assert!(goes_on(ui, &s));
+    assert!(has_keyboard(ui, &s.id, "Terminal web"), "the terminal has the keyboard again");
+    // Delete on its tab asks as well.
+    ui.go("keys");
+    tab_to(ui, &tab_element(ui, "web"));
+    key(ui, Key::Delete);
+    assert!(ui.api().get_prompt_open() && goes_on(ui, &s));
+    ui.api().invoke_prompt_done(true);
+    assert!(titles(ui).is_empty() && ui.core.session(&s.id).is_none());
 }
 
 /// The palette and the shortcuts page offer what the tab's menu does, so a terminal's keys can't keep it away.
