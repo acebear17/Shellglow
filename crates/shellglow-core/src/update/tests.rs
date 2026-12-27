@@ -611,51 +611,64 @@ fn what_the_windows_installer_answered_is_told() {
 
 #[test]
 fn an_update_refused_for_want_of_the_runtime_is_told() {
-    assert_eq!(installer_told("1603 14.53\n"), Some(InstallerSaid::Runtime { major: 14, minor: 53 }));
+    assert_eq!(installer_told("1603 14.53 x64\n"), Some(needs(53)));
+    assert_eq!(installer_told("1603 14.53 ARM64\n"), Some(needs_for(53, Runtime::Arm64)));
     // The first and the last a program can carry: one byte in its header, and never 0.
-    assert_eq!(installer_told("1603 14.1\n"), Some(InstallerSaid::Runtime { major: 14, minor: 1 }));
-    assert_eq!(installer_told("1603 14.255\n"), Some(InstallerSaid::Runtime { major: 14, minor: 255 }));
+    assert_eq!(installer_told("1603 14.1 x64\n"), Some(needs(1)));
+    assert_eq!(installer_told("1603 14.255 x64\n"), Some(needs(255)));
     // As copies up to 0.3.1 write it.
     assert_eq!(installer_told("1603"), Some(InstallerSaid::Failed(1603)));
     assert_eq!(installer_told("3010\n"), Some(InstallerSaid::Restart));
     assert_eq!(installer_told("0"), None);
     // Anything else after the exit code says nothing: cut short, with more behind it, or never written like that.
     for damaged in [
-        "1603 14.53",
+        "1603 14.53 x64",
         "1603 14.5 incomplete",
-        "1603 14.53\n1603 14.54\n",
-        "1603 14.53 \n",
-        "1603  14.53\n",
-        "1603 15.0\n",
-        "1603 14.053\n",
-        "1603 14.+53\n",
-        "1603 14.0\n",
-        "1603 14.256\n",
-        "1603 14.999\n",
-        "1603 14.99999\n",
-        "1603 14\n",
+        "1603 14.53 x64\n1603 14.54 x64\n",
+        "1603 14.53 x64 \n",
+        "1603  14.53 x64\n",
+        "1603 14.53  x64\n",
+        "1603 15.0 x64\n",
+        "1603 14.053 x64\n",
+        "1603 14.+53 x64\n",
+        "1603 14.0 x64\n",
+        "1603 14.256 x64\n",
+        "1603 14.999 x64\n",
+        "1603 14.99999 x64\n",
+        "1603 14 x64\n",
         "1603 soon\n",
+        // Which processor it is for isn't guessed.
+        "1603 14.53\n",
+        "1603 14.53 \n",
+        "1603 14.53 X64\n",
+        "1603 14.53 arm64\n",
+        "1603 14.53 x86\n",
+        "1603 14.53 https://example.invalid/\n",
     ] {
         assert_eq!(installer_told(damaged), Some(InstallerSaid::Failed(1603)), "{damaged:?}");
     }
-    assert_eq!(installer_told("1618 14.53\n"), Some(InstallerSaid::Busy));
-    assert_eq!(installer_told("0 14.53\n"), None);
+    assert_eq!(installer_told("1618 14.53 x64\n"), Some(InstallerSaid::Busy));
+    assert_eq!(installer_told("0 14.53 x64\n"), None);
     assert_eq!(installer_told(""), None);
     assert_eq!(installer_told("later"), None);
 }
 
 /// What the installer says when it refuses for want of the runtime, in its own words, for this processor.
 fn refusal(minor: u16) -> String {
+    refusal_for(minor, Runtime::X64)
+}
+
+fn refusal_for(minor: u16, runtime: Runtime) -> String {
     let words = include_str!("../../../../packaging/windows/runtime.wxl");
     let (_, said) = words.split_once(r#"Id="RefuseRuntime" Value=""#).unwrap();
     let said = said
         .split_once('"')
         .unwrap()
         .0
-        .replace("[SHELLGLOW_RUNTIME_ARCH]", RUNTIME_ARCH)
+        .replace("[SHELLGLOW_RUNTIME_ARCH]", runtime.name())
         .replace("[SHELLGLOW_RUNTIME_NEEDED]", &format!("14.{minor}"))
         .replace("[RuntimeFound]", "v14.44.35211.00")
-        .replace("[RuntimeAddress]", RUNTIME_ADDRESS);
+        .replace("[RuntimeAddress]", runtime.address());
     assert!(!said.contains('['), "the installer fills in something new: {said}");
     said
 }
@@ -673,13 +686,17 @@ fn error_log(lines: &[&str]) -> Vec<u8> {
 fn the_runtime_wanted_is_read_from_the_installers_errors() {
     let said = refusal(53);
     let other = "Error 1925. You do not have sufficient privileges";
-    assert_eq!(runtime_wanted(&error_log(&[&said])), Some(53));
-    assert_eq!(runtime_wanted(&error_log(&[other, &said, &said])), Some(53));
-    assert_eq!(runtime_wanted(&error_log(&[&said.replace("v14.44.35211.00", "none")])), Some(53));
-    assert_eq!(runtime_wanted(&error_log(&[&refusal(1)])), Some(1));
-    assert_eq!(runtime_wanted(&error_log(&[&refusal(255)])), Some(255));
+    let x64 = |minor: u16| Some((minor, Runtime::X64));
+    assert_eq!(runtime_wanted(&error_log(&[&said])), x64(53));
+    assert_eq!(runtime_wanted(&error_log(&[other, &said, &said])), x64(53));
+    assert_eq!(runtime_wanted(&error_log(&[&said.replace("v14.44.35211.00", "none")])), x64(53));
+    assert_eq!(runtime_wanted(&error_log(&[&refusal(1)])), x64(1));
+    assert_eq!(runtime_wanted(&error_log(&[&refusal(255)])), x64(255));
+    // The package says which processor it is for, whatever this program was built for.
+    let arm64 = refusal_for(53, Runtime::Arm64);
+    assert_eq!(runtime_wanted(&error_log(&[&arm64])), Some((53, Runtime::Arm64)));
+    assert_eq!(runtime_wanted(&error_log(&[&said, &arm64])), None, "two that differ");
     // Not that line, or not the whole of it.
-    let elsewhere = if RUNTIME_ARCH == "x64" { "ARM64" } else { "x64" };
     for wrong in [
         other.to_string(),
         said.replace("14.53", "soon"),
@@ -689,8 +706,11 @@ fn the_runtime_wanted_is_read_from_the_installers_errors() {
         refusal(0),
         refusal(256),
         refusal(999),
-        said.replace(&format!("({RUNTIME_ARCH})"), &format!("({elsewhere})")),
-        said.replace(RUNTIME_ADDRESS, "https://example.invalid/"),
+        // One processor's name with the other's address, or neither.
+        said.replace("(x64)", "(ARM64)"),
+        arm64.replace("(ARM64)", "(x64)"),
+        said.replace("(x64)", "(x86)"),
+        said.replace(Runtime::X64.address(), "https://example.invalid/"),
         said.replace(" or later. ", " or\r\nlater. "),
         said.chars().take(100).collect(),
         format!("{said} And more."),
@@ -747,7 +767,24 @@ fn on_record(store: &Store) -> usize {
 
 /// The installer stopped for want of this version of Microsoft's runtime.
 fn needs(minor: u16) -> InstallerSaid {
-    InstallerSaid::Runtime { major: 14, minor }
+    needs_for(minor, Runtime::X64)
+}
+
+fn needs_for(minor: u16, runtime: Runtime) -> InstallerSaid {
+    InstallerSaid::Runtime { major: 14, minor, runtime }
+}
+
+/// The two packages Microsoft offers, and no other address.
+#[test]
+fn each_processor_has_its_own_of_microsofts_packages() {
+    assert_eq!(Runtime::X64.address(), "https://aka.ms/vc14/vc_redist.x64.exe");
+    assert_eq!(Runtime::Arm64.address(), "https://aka.ms/vc14/vc_redist.arm64.exe");
+    for runtime in Runtime::ALL {
+        assert_eq!(Runtime::named(runtime.name()), Some(runtime));
+    }
+    for other in ["", "X64", "arm64", "x64 ", "x86", "https://aka.ms/vc14/vc_redist.x64.exe"] {
+        assert_eq!(Runtime::named(other), None, "{other:?}");
+    }
 }
 
 #[cfg(windows)]
@@ -768,7 +805,10 @@ fn what_the_installer_answers_is_told() {
         let attempt = attempts.begin(NOW).unwrap();
         answered(&folder, &attempt, errors, code).unwrap();
         if said == Some(needs(53)) {
-            assert_eq!(std::fs::read_to_string(folder.join(result_of(&attempt))).unwrap(), "1603 14.53\n");
+            assert_eq!(
+                std::fs::read_to_string(folder.join(result_of(&attempt))).unwrap(),
+                "1603 14.53 x64\n"
+            );
         }
         assert_eq!(told(&attempts), said.into_iter().collect::<Vec<_>>(), "{code}");
         assert!(!folder.join(result_of(&attempt)).exists());
@@ -786,20 +826,14 @@ fn what_the_installer_answers_is_told() {
 #[test]
 fn a_refusal_keeps_the_processor_its_package_is_for() {
     let (attempts, _, folder) = attempts("installer-processor");
-    let here = refusal(53);
-    for (name, address) in [
-        ("x64", "https://aka.ms/vc14/vc_redist.x64.exe"),
-        ("ARM64", "https://aka.ms/vc14/vc_redist.arm64.exe"),
-    ] {
-        let said = here
-            .replace(&format!("({RUNTIME_ARCH})"), &format!("({name})"))
-            .replace(RUNTIME_ADDRESS, address);
+    for (runtime, left) in [(Runtime::X64, "1603 14.53 x64\n"), (Runtime::Arm64, "1603 14.53 ARM64\n")] {
         let attempt = attempts.begin(NOW).unwrap();
-        answered(&folder, &attempt, Some(&error_log(&[&said])), 1603).unwrap();
-        let left = std::fs::read_to_string(folder.join(result_of(&attempt))).unwrap();
-        assert_eq!(left, format!("1603 14.53 {name}\n"));
-        let told = told(&attempts);
-        assert!(matches!(told.as_slice(), [InstallerSaid::Runtime { minor: 53, .. }]), "{name}: {told:?}");
+        answered(&folder, &attempt, Some(&error_log(&[&refusal_for(53, runtime)])), 1603).unwrap();
+        assert_eq!(std::fs::read_to_string(folder.join(result_of(&attempt))).unwrap(), left);
+        assert_eq!(told(&attempts), [needs_for(53, runtime)]);
+        // The next one fails for a reason of its own.
+        answered(&folder, &attempts.begin(NOW).unwrap(), None, 1603).unwrap();
+        assert_eq!(told(&attempts), [InstallerSaid::Failed(1603)]);
     }
     let _ = std::fs::remove_dir_all(&folder);
 }
@@ -901,7 +935,7 @@ fn an_installers_answer_is_read_from_the_start_of_its_file_alone() {
         std::fs::write(folder.join(result_of(&attempts.begin(NOW).unwrap())), text).unwrap();
         told(&attempts)
     };
-    let long = format!("1603 14.53\n{}", "x".repeat(1024 * 1024));
+    let long = format!("1603 14.53 x64\n{}", "x".repeat(1024 * 1024));
     assert_eq!(leave(long.as_bytes()), [InstallerSaid::Failed(1603)]);
     assert_eq!(leave(b"1603 \xff\xfe"), [InstallerSaid::Failed(1603)]);
     assert_eq!(leave(b""), []);
@@ -918,7 +952,7 @@ fn the_exit_code_an_older_copy_left_is_told() {
         ("1603", Some(InstallerSaid::Failed(1603))),
         ("0", None),
         // It never wrote more than that.
-        ("1603 14.51\n", None),
+        ("1603 14.51 x64\n", None),
         ("", None),
     ] {
         std::fs::write(&old, left).unwrap();
@@ -957,7 +991,7 @@ fn an_attempt_keeps_what_it_needs_until_it_was_told() {
         there.sort_by_key(|name| all.iter().position(|a| a == name));
         assert_eq!(there, all);
     }
-    std::fs::write(folder.join(result_of(&attempt)), "1603 14.53\n").unwrap();
+    std::fs::write(folder.join(result_of(&attempt)), "1603 14.53 x64\n").unwrap();
     let answer = attempts.next(NOW).unwrap().unwrap();
     assert_eq!(answer.said, Some(needs(53)));
     assert!(answer.installed_nothing(&attempt) && !answer.installed_nothing("another"));
@@ -983,7 +1017,7 @@ fn telling_one_answer_leaves_the_others() {
     assert_eq!(told(&attempts), [InstallerSaid::Busy]);
     attempts.clear().unwrap();
     assert!(folder.join(errors_of(&first)).exists(), "the first is still at work");
-    std::fs::write(folder.join(result_of(&first)), "1603 14.53\n").unwrap();
+    std::fs::write(folder.join(result_of(&first)), "1603 14.53 x64\n").unwrap();
     // An attempt that couldn't be started is no matter to it either.
     let third = attempts.begin(NOW).unwrap();
     attempts.forget(&third).unwrap();

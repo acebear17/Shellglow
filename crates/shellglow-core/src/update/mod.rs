@@ -782,13 +782,13 @@ fn run_installer(mut installer: std::process::Command, folder: &Path, attempt: &
         .ok()
         .and_then(|s| s.code())
         .unwrap_or(-1);
-    let runtime = if code == REFUSED {
+    let wanted = if code == REFUSED {
         read_start(&errors, LONGEST_ERRORS).ok().and_then(|log| runtime_wanted(&log))
     } else {
         None
     };
-    let text = match runtime {
-        Some(minor) => format!("{code} {RUNTIME_MAJOR}.{minor}\n"),
+    let text = match wanted {
+        Some((minor, runtime)) => format!("{code} {RUNTIME_MAJOR}.{minor} {}\n", runtime.name()),
         None => code.to_string(),
     };
     // Whole or not at all: under another name first.
@@ -809,8 +809,9 @@ fn read_start(file: &Path, limit: u64) -> std::io::Result<Vec<u8>> {
 }
 
 /// Where the copy that ran the Windows installer leaves its exit code, beside the downloaded file: this name and the
-/// attempt's (`result_of`). When the installer stopped for want of Microsoft's C++ runtime, the version it needs comes
-/// after it and ends the line: "1603 14.52\n". Copies up to 0.3.1 leave the exit code alone, under this name alone.
+/// attempt's (`result_of`). When the installer stopped for want of Microsoft's C++ runtime, the version it needs and
+/// the processor it is for come after it and end the line: "1603 14.52 ARM64\n". Copies up to 0.3.1 leave the exit
+/// code alone, under this name alone.
 pub(crate) const INSTALLER_RESULT: &str = "installer-result";
 
 /// Only a name `model::new_id` makes: it becomes part of a file's name.
@@ -821,23 +822,49 @@ fn is_attempt(name: &str) -> bool {
 /// The Windows installer's exit code when it refuses or fails.
 const REFUSED: i32 = 1603;
 
-/// The version of Microsoft's C++ runtime that `RUNTIME_ADDRESS` offers and the installer asks for: 14 and a number.
+/// The version of Microsoft's C++ runtime that its packages (`Runtime`) offer and the installer asks for: 14 and a
+/// number.
 const RUNTIME_MAJOR: u16 = 14;
 
 /// Its result is a few characters, and its errors a few lines. No more is read, whatever is there.
 const LONGEST_RESULT: u64 = 64;
 const LONGEST_ERRORS: u64 = 256 * 1024;
 
-/// The processor this copy was built for, as the installer's words name it.
-const RUNTIME_ARCH: &str = if cfg!(target_arch = "aarch64") { "ARM64" } else { "x64" };
+/// Microsoft's C++ runtime for one kind of processor. Which one is needed depends on the installer that was refused,
+/// not on the copy of Shellglow that says so: on an ARM64 computer, copies for either processor can share a profile.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Runtime {
+    X64,
+    Arm64,
+}
 
-/// Where Microsoft offers its C++ runtime for the processor this copy was built for, as the installer's page says it
-/// (`packaging/windows/runtime.wxs`).
-pub const RUNTIME_ADDRESS: &str = if cfg!(target_arch = "aarch64") {
-    "https://aka.ms/vc14/vc_redist.arm64.exe"
-} else {
-    "https://aka.ms/vc14/vc_redist.x64.exe"
-};
+impl Runtime {
+    pub const ALL: [Self; 2] = [Self::X64, Self::Arm64];
+
+    /// The processor, as the installer's words name it.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::X64 => "x64",
+            Self::Arm64 => "ARM64",
+        }
+    }
+
+    /// Only by exactly that name.
+    #[must_use]
+    pub fn named(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|runtime| runtime.name() == name)
+    }
+
+    /// Where Microsoft offers it, as the installer's page says it (`packaging/windows/runtime.wxs`).
+    #[must_use]
+    pub const fn address(self) -> &'static str {
+        match self {
+            Self::X64 => "https://aka.ms/vc14/vc_redist.x64.exe",
+            Self::Arm64 => "https://aka.ms/vc14/vc_redist.arm64.exe",
+        }
+    }
+}
 
 /// What the Windows installer answered, when the person should hear about it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -846,8 +873,8 @@ pub enum InstallerSaid {
     Restart,
     /// Another installation was running, so nothing was installed.
     Busy,
-    /// It needs this version of Microsoft's C++ runtime or a later one, so nothing was changed.
-    Runtime { major: u16, minor: u16 },
+    /// It needs this version of Microsoft's C++ runtime or a later one, for this processor, so nothing was changed.
+    Runtime { major: u16, minor: u16, runtime: Runtime },
     /// It stopped with this code; the version that was there stays.
     Failed(i32),
 }
@@ -856,17 +883,21 @@ pub enum InstallerSaid {
 /// `run_installer` writes for it; with anything else after the exit code, the exit code alone.
 fn installer_told(result: &str) -> Option<InstallerSaid> {
     let code = result.split_whitespace().next()?.parse().ok()?;
-    let version = result.strip_prefix("1603 14.").and_then(|r| r.strip_suffix('\n'));
-    match version.and_then(runtime_minor) {
-        Some(minor) => Some(InstallerSaid::Runtime { major: RUNTIME_MAJOR, minor }),
+    let wanted = result
+        .strip_prefix("1603 14.")
+        .and_then(|r| r.strip_suffix('\n'))
+        .and_then(|r| r.split_once(' '))
+        .and_then(|(minor, name)| Some((runtime_minor(minor)?, Runtime::named(name)?)));
+    match wanted {
+        Some((minor, runtime)) => Some(InstallerSaid::Runtime { major: RUNTIME_MAJOR, minor, runtime }),
         None => installer_said(code),
     }
 }
 
-/// The second number of the version of Microsoft's C++ runtime the installer asks for, when that is the error in its
-/// log. The line has to be whole, and be that of `RefuseRuntime` in `packaging/windows/runtime.wxl` for this processor:
-/// copies that are out there read what later installers write, so other words there leave them with the exit code.
-fn runtime_wanted(log: &[u8]) -> Option<u16> {
+/// Microsoft's C++ runtime the installer asks for, with the second number of its version, when that is the error in its
+/// log. The line has to be whole, and be that of `RefuseRuntime` in `packaging/windows/runtime.wxl`: copies that are out
+/// there read what later installers write, so other words there leave them with the exit code.
+fn runtime_wanted(log: &[u8]) -> Option<(u16, Runtime)> {
     // UTF-16, as Windows Installer writes it. With anything damaged in it, none of it counts.
     let (pairs, []) = log.as_chunks::<2>() else { return None };
     let units: Vec<u16> = pairs.iter().copied().map(u16::from_le_bytes).collect();
@@ -876,19 +907,20 @@ fn runtime_wanted(log: &[u8]) -> Option<u16> {
     wanted.all(|other| other == first).then_some(first)
 }
 
-/// The version a line of the installer's errors asks for, when it is the refusal for want of the runtime.
-fn refused_for(line: &str) -> Option<u16> {
+/// What a line of the installer's errors asks for, when it is the refusal for want of the runtime. The processor it
+/// names and the address have to belong together.
+fn refused_for(line: &str) -> Option<(u16, Runtime)> {
     let after = line
         .trim_start_matches('\u{feff}')
-        .strip_prefix("Shellglow needs the Microsoft Visual C++ v14 Redistributable (")?
-        .strip_prefix(RUNTIME_ARCH)?
-        .strip_prefix(") 14.")?;
+        .strip_prefix("Shellglow needs the Microsoft Visual C++ v14 Redistributable (")?;
+    let (name, after) = after.split_once(") 14.")?;
+    let runtime = Runtime::named(name)?;
     let (minor, after) = after.split_once(" or later. Found: ")?;
     let (_found, after) = after.split_once(". Nothing was changed. Install it as an administrator from ")?;
-    if after.strip_prefix(RUNTIME_ADDRESS)? != ", then try again." {
+    if after.strip_prefix(runtime.address())? != ", then try again." {
         return None;
     }
-    runtime_minor(minor)
+    Some((runtime_minor(minor)?, runtime))
 }
 
 /// The second number of the runtime's version, as the installer can ask for it: the compiler leaves it in one byte of a

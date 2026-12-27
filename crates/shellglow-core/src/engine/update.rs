@@ -640,7 +640,7 @@ mod tests {
     use crate::engine::Parts;
     use crate::secrets::MemoryKeychain;
     use crate::store::Store;
-    use crate::update::{Chunks, Fetched, INSTALLER_RESULT, Web, result_of};
+    use crate::update::{Chunks, Fetched, INSTALLER_RESULT, Runtime, Web, result_of};
 
     /// GitHub with one release, 9.0.0, that has nothing for any computer.
     struct OneRelease;
@@ -896,7 +896,7 @@ mod tests {
     }
 
     fn needs(minor: u16) -> Option<InstallerSaid> {
-        Some(InstallerSaid::Runtime { major: 14, minor })
+        Some(InstallerSaid::Runtime { major: 14, minor, runtime: Runtime::X64 })
     }
 
     #[tokio::test(flavor = "multi_thread")]
@@ -907,10 +907,10 @@ mod tests {
         let attempts = Attempts::new(store.clone(), kept.clone());
         let now = unix_now();
         let (one, other) = (attempts.begin(now - 2).unwrap(), attempts.begin(now - 1).unwrap());
-        std::fs::write(kept.join(result_of(&one)), "1603 14.53\n").unwrap();
-        std::fs::write(kept.join(result_of(&other)), "1603 14.54\n").unwrap();
+        std::fs::write(kept.join(result_of(&one)), "1603 14.53 x64\n").unwrap();
+        std::fs::write(kept.join(result_of(&other)), "1603 14.54 x64\n").unwrap();
         // Nobody's: it is cleared away, and never told.
-        std::fs::write(kept.join(result_of(&crate::model::new_id())), "1603 14.51\n").unwrap();
+        std::fs::write(kept.join(result_of(&crate::model::new_id())), "1603 14.51 x64\n").unwrap();
         // The first window reads one and clears away what is left. It is closed before it showed the other.
         let first = window(None, &store, &profile);
         looked(&first).await;
@@ -949,7 +949,7 @@ mod tests {
         assert_eq!(early.update_view().notice, None);
         assert!(msi.exists(), "the installer may still have to open it");
         drop(early);
-        std::fs::write(kept.join(result_of(&attempt)), "1603 14.53\n").unwrap();
+        std::fs::write(kept.join(result_of(&attempt)), "1603 14.53 x64\n").unwrap();
         let later = window(None, &store, &profile);
         looked(&later).await;
         assert_eq!(later.update_view().notice, needs(53));
@@ -963,7 +963,7 @@ mod tests {
         let kept = profile.join("updates");
         std::fs::create_dir_all(&kept).unwrap();
         let attempt = Attempts::new(store.clone(), kept.clone()).begin(unix_now()).unwrap();
-        std::fs::write(kept.join(result_of(&attempt)), "1603 14.53\n").unwrap();
+        std::fs::write(kept.join(result_of(&attempt)), "1603 14.53 x64\n").unwrap();
         drop(window(None, &store, &profile));
         let again = window(None, &store, &profile);
         looked(&again).await;
@@ -974,7 +974,7 @@ mod tests {
     #[tokio::test(flavor = "multi_thread")]
     async fn a_refusal_keeps_its_processor_until_a_window_tells_it() {
         // One of these is for another processor than the copy that reads it, whichever that is.
-        for left in ["1603 14.53 x64\n", "1603 14.53 ARM64\n"] {
+        for (left, runtime) in [("1603 14.53 x64\n", Runtime::X64), ("1603 14.53 ARM64\n", Runtime::Arm64)] {
             let (store, profile) = (Store::memory().unwrap(), new_profile());
             let kept = profile.join("updates");
             std::fs::create_dir_all(&kept).unwrap();
@@ -991,8 +991,10 @@ mod tests {
             drop(early);
             let c = window(None, &store, &profile);
             looked(&c).await;
-            let notice = c.update_view().notice;
-            assert!(matches!(notice, Some(InstallerSaid::Runtime { minor: 53, .. })), "{left:?}: {notice:?}");
+            assert_eq!(
+                c.update_view().notice,
+                Some(InstallerSaid::Runtime { major: 14, minor: 53, runtime })
+            );
             c.forget_update_notice();
             looked(&c).await;
             assert_eq!(c.update_view().notice, Some(InstallerSaid::Failed(1603)));
@@ -1008,7 +1010,7 @@ mod tests {
         std::fs::create_dir_all(&kept).unwrap();
         // Attempts of this window, which stays open: the person has something to save.
         for (left, notice, step) in [
-            ("1603 14.53\n", needs(53), UpdateStep::Idle),
+            ("1603 14.53 x64\n", needs(53), UpdateStep::Idle),
             ("1602", None, UpdateStep::Idle),
             ("0", None, UpdateStep::Close),
         ] {

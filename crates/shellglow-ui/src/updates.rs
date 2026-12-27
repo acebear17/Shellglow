@@ -5,12 +5,21 @@
 use crate::UpdateLine;
 use crate::ui::{Ui, model};
 use shellglow_core::engine::{UpdateStep, UpdateView};
-use shellglow_core::update::{InstallerSaid, LineKind};
+use shellglow_core::update::{InstallerSaid, LineKind, Runtime};
 use slint::Model as _;
 use std::rc::Rc;
 
-/// The action of the message that an update needs Microsoft's C++ runtime.
-pub(crate) const RUNTIME: &str = "runtime:get";
+/// How the action of the message starts that an update needs Microsoft's C++ runtime; the processor it is for follows.
+const RUNTIME: &str = "runtime:";
+
+fn runtime_action(runtime: Runtime) -> String {
+    format!("{RUNTIME}{}", runtime.name())
+}
+
+/// The runtime a message's action offers, when it is that one.
+pub(crate) fn runtime_offered(action: &str) -> Option<Runtime> {
+    Runtime::named(action.strip_prefix(RUNTIME)?)
+}
 
 /// The release notes as the window lists them.
 fn notes(view: &UpdateView) -> Vec<UpdateLine> {
@@ -70,9 +79,9 @@ impl Ui {
             match said {
                 InstallerSaid::Restart => self.toast(&self.say("update-restart", "", ""), 1),
                 InstallerSaid::Busy => self.toast(&self.say("update-busy", "", ""), 1),
-                InstallerSaid::Runtime { major, minor } => {
+                InstallerSaid::Runtime { major, minor, runtime } => {
                     let text = self.say("update-runtime", &format!("{major}.{minor}"), "");
-                    self.toast_with(&text, 2, &self.say("download", "", ""), RUNTIME);
+                    self.toast_with(&text, 2, &self.say("download", "", ""), &runtime_action(runtime));
                 }
                 InstallerSaid::Failed(code) => {
                     self.toast(&self.say("update-failed", &code.to_string(), ""), 2)
@@ -279,6 +288,24 @@ impl Ui {
             && let Err(e) = crate::outside::open_file(folder)
         {
             self.toast_error(&e);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_message_offers_the_runtime_of_the_refused_installer() {
+        for (runtime, address) in [
+            (Runtime::X64, "https://aka.ms/vc14/vc_redist.x64.exe"),
+            (Runtime::Arm64, "https://aka.ms/vc14/vc_redist.arm64.exe"),
+        ] {
+            assert_eq!(runtime_offered(&runtime_action(runtime)).map(Runtime::address), Some(address));
+        }
+        for other in ["runtime:", "runtime:get", "runtime:https://example.invalid/", "copy:x64", "x64"] {
+            assert_eq!(runtime_offered(other), None, "{other:?}");
         }
     }
 }

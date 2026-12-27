@@ -484,7 +484,7 @@ fn also(id: &str) -> &'static str {
 const KEPT: &str = "kept:";
 /// Whether the toast with this action stays until it is closed, rather than going by itself after a while.
 fn stays(action: &str) -> bool {
-    action.starts_with(KEPT) || action.starts_with(WHILE) || action == crate::updates::RUNTIME
+    action.starts_with(KEPT) || action.starts_with(WHILE) || crate::updates::runtime_offered(action).is_some()
 }
 /// How the action of a toast starts that is shown for as long as something is so; what it is about follows.
 const WHILE: &str = "while:";
@@ -1324,8 +1324,8 @@ impl Ui {
         if let Some(raised) = what.as_deref().and_then(|w| w.strip_prefix(crate::autonomy::LOWER)) {
             return self.ai_end_raised(raised);
         }
-        if what.as_deref() == Some(crate::updates::RUNTIME) {
-            if let Err(e) = crate::outside::open_link(shellglow_core::update::RUNTIME_ADDRESS) {
+        if let Some(runtime) = what.as_deref().and_then(crate::updates::runtime_offered) {
+            if let Err(e) = crate::outside::open_link(runtime.address()) {
                 self.toast_error(&e);
             }
             return;
