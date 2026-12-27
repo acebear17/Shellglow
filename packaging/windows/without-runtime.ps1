@@ -4,7 +4,7 @@
 # that shows it is really gone. It comes back as a person would bring it: from the address in the installer, while the
 # installer's page is open. If Microsoft offers less there than the installer asks for, this fails. It also goes away
 # while the installer's last page is open, whole or its registration alone, and the installer has to notice before it
-# changes anything.
+# changes anything. Or its registration alone is gone from the start.
 # Only for a machine that is thrown away; it refuses to run on any other than GitHub's own.
 param(
     [Parameter(Mandatory)] [string] $Version,
@@ -138,7 +138,18 @@ function Remove-Mark {
     if (-not (Test-Path -LiteralPath $library)) { throw 'the library went too' }
     Write-Host "renamed: $mark"
 }
-function Restore-Mark { Rename-Item "$mark-away" $Arch }
+function Restore-Mark { if (Test-Path "$mark-away") { Rename-Item "$mark-away" $Arch } }
+# One of several cases that don't need each other: they all run, and the end of this script says which failed.
+$script:failed = @()
+function Test-Case([string] $Name, [scriptblock] $Do) {
+    Write-Output "case: $Name"
+    try { & $Do } catch {
+        Write-Output "FAILED: $($Name): $_"
+        $script:failed += $Name
+        # The installer was stopped in the middle: Windows Installer needs a moment to end it.
+        Start-Sleep -Seconds 10
+    } finally { Restore-Mark }
+}
 
 $os = Get-CimInstance Win32_OperatingSystem
 Write-Output "$($os.Caption) $($os.Version), $env:PROCESSOR_ARCHITECTURE; vcruntime140.dll $((Get-Item -LiteralPath $library).VersionInfo.FileVersionRaw)"
@@ -256,30 +267,50 @@ Assert-NothingInstalled
 Install-Package $current
 & $pages -Msi $msi -AtReady { Remove-Mark } -Log "$work\ready-mark.log"
 Restore-Mark
-# The same where the script never answers: Windows Installer's own search waits until Install is pressed. It needs both the
-# library and its registration then, whatever was there when the pages opened.
+# The registration alone is missing before the installer is opened, as where only another processor's runtime is there.
+Test-Case 'not registered from the start' { Remove-Mark; & $pages -Msi $msi -Until Runtime -Address $address -Log "$work\page-mark.log" }
+Assert-NothingInstalled
+# Where the script never answers, Windows Installer's own search waits until Install is pressed. It needs both the library
+# and its registration then, whatever was there when the pages opened. Without them the page about the runtime comes, and
+# nobody gets past it: the library alone, known since the pages opened, doesn't count any more, and that search doesn't
+# look twice.
 foreach ($scope in 'user', 'machine') {
-    & $pages -Msi $broken -Blocked -Scope $scope -AtReady { Remove-Mark } -Log "$work\ready-blocked-mark-$scope.log"
-    Restore-Mark
-    & $pages -Msi $broken -Blocked -Scope $scope -AtReady { Remove-Runtime } -Log "$work\ready-blocked-$scope.log"
+    Test-Case "script fails, not registered from the start, $scope" { Remove-Mark; & $pages -Msi $broken -Blocked -Scope $scope -Until RuntimeLate -Address $address -Log "$work\late-mark-$scope.log" }
+    Test-Case "script fails, registration gone at the last page, $scope" { & $pages -Msi $broken -Blocked -Scope $scope -Until RuntimeLate -Address $address -AtReady { Remove-Mark } -Log "$work\ready-blocked-mark-$scope.log" }
+    Test-Case "script fails, runtime gone at the last page, $scope" { & $pages -Msi $broken -Blocked -Scope $scope -Until RuntimeLate -Address $address -AtReady { Remove-Runtime } -Log "$work\ready-blocked-$scope.log" }
     Assert-NothingInstalled
     Install-Package $current
 }
-& $pages -Msi $broken -Blocked -AtReady { Remove-Runtime; Install-Package $older } -Refusal 'Found: v14.' -Log "$work\ready-blocked-older.log"
+Test-Case 'script fails, an older runtime at the last page' { & $pages -Msi $broken -Blocked -Until RuntimeLate -Address $address -AtReady { Remove-Runtime; Install-Package $older } -Log "$work\ready-blocked-older.log" }
+Assert-NothingInstalled
+Install-Package $current
+# It is registered while that page is open: not even then does anybody get past it, but the installer opened again installs.
+Test-Case 'script fails, registered while the late page is open, then opened again' {
+    Remove-Mark
+    & $pages -Msi $broken -Blocked -Until RuntimeLate -Address $address -Runtime { Restore-Mark } -Log "$work\late-mark-back.log"
+    Assert-NothingInstalled
+    & $pages -Msi $broken -Blocked -Until Done -Log "$work\late-mark-again.log"
+    Get-Process shellglow -ErrorAction SilentlyContinue | Stop-Process -Force
+    Assert-Start $userFolder 'starts'
+    Invoke-Msi @('/x', "`"$broken`"", '/qn')
+}
 Assert-NothingInstalled
 foreach ($copy in @{ Msi = $oldUser; Scope = 'user'; Folder = $userFolder }, @{ Msi = $oldMachine; Scope = 'machine'; Folder = $machineFolder }) {
     Install-Package $current
     Invoke-Msi @('/i', "`"$($copy.Msi)`"", '/qn')
     Assert-Unchanged $copy.Folder { & $pages -Msi $Next -Locked $copy.Scope -AtReady { Remove-Runtime } -Log "$work\ready-update-$($copy.Scope).log" }
     Install-Package $current
-    # Where scripts are blocked the pages don't know which copies are there: the scope is chosen by hand.
-    Assert-Unchanged $copy.Folder { & $pages -Msi $brokenNext -Blocked -Scope $copy.Scope -AtReady { Remove-Mark } -Log "$work\ready-update-blocked-mark-$($copy.Scope).log" }
-    Restore-Mark
-    if ($copy.Scope -eq 'machine') { Assert-Unchanged $copy.Folder { & $pages -Msi $brokenNext -Blocked -Refusal 'already installed for everyone' -Log "$work\ready-update-blocked-beside.log" } }
-    Assert-Unchanged $copy.Folder { & $pages -Msi $brokenNext -Blocked -Scope $copy.Scope -AtReady { Remove-Runtime } -Log "$work\ready-update-blocked-$($copy.Scope).log" }
+    # Where scripts are blocked the pages don't know which copies are there: the scope is chosen by hand. Who chooses the
+    # other one is told which to choose, by the name it has on the scope page.
+    $other, $choose = if ($copy.Scope -eq 'machine') { 'user', 'Install for everyone' } else { 'machine', 'Install just for me' }
+    Test-Case "update, script fails, the other scope chosen, $($copy.Scope)" { Assert-Unchanged $copy.Folder { & $pages -Msi $brokenNext -Blocked -Scope $other -Refusal "open this installer again and choose $choose." -Log "$work\update-blocked-beside-$($copy.Scope).log" } }
+    Test-Case "update, script fails, not registered from the start, $($copy.Scope)" { Remove-Mark; Assert-Unchanged $copy.Folder { & $pages -Msi $brokenNext -Blocked -Scope $copy.Scope -Until RuntimeLate -Address $address -Log "$work\late-update-mark-$($copy.Scope).log" } }
+    Test-Case "update, script fails, registration gone at the last page, $($copy.Scope)" { Assert-Unchanged $copy.Folder { & $pages -Msi $brokenNext -Blocked -Scope $copy.Scope -Until RuntimeLate -Address $address -AtReady { Remove-Mark } -Log "$work\ready-update-blocked-mark-$($copy.Scope).log" } }
+    Test-Case "update, script fails, runtime gone at the last page, $($copy.Scope)" { Assert-Unchanged $copy.Folder { & $pages -Msi $brokenNext -Blocked -Scope $copy.Scope -Until RuntimeLate -Address $address -AtReady { Remove-Runtime } -Log "$work\ready-update-blocked-$($copy.Scope).log" } }
     Install-Package $current
     Assert-Start $copy.Folder 'starts'
     Invoke-Msi @('/x', "`"$($copy.Msi)`"", '/qn')
 }
 Assert-NothingInstalled
+if ($script:failed) { throw "$($script:failed.Count) cases failed: $($script:failed -join '; ')" }
 Write-Output "without Microsoft's runtime the $Arch installer says so, waits for it, and goes on once it is there"

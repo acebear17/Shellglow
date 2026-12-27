@@ -972,6 +972,35 @@ mod tests {
     }
 
     #[tokio::test(flavor = "multi_thread")]
+    async fn a_refusal_keeps_its_processor_until_a_window_tells_it() {
+        // One of these is for another processor than the copy that reads it, whichever that is.
+        for left in ["1603 14.53 x64\n", "1603 14.53 ARM64\n"] {
+            let (store, profile) = (Store::memory().unwrap(), new_profile());
+            let kept = profile.join("updates");
+            std::fs::create_dir_all(&kept).unwrap();
+            let attempts = Attempts::new(store.clone(), kept.clone());
+            let now = unix_now();
+            let (one, other) = (attempts.begin(now - 2).unwrap(), attempts.begin(now - 1).unwrap());
+            std::fs::write(kept.join(result_of(&one)), left).unwrap();
+            // It failed for a reason of its own.
+            std::fs::write(kept.join(result_of(&other)), "1603").unwrap();
+            // Closed before it looked, then after it read the answer and before it told it.
+            drop(window(None, &store, &profile));
+            let early = window(None, &store, &profile);
+            looked(&early).await;
+            drop(early);
+            let c = window(None, &store, &profile);
+            looked(&c).await;
+            let notice = c.update_view().notice;
+            assert!(matches!(notice, Some(InstallerSaid::Runtime { minor: 53, .. })), "{left:?}: {notice:?}");
+            c.forget_update_notice();
+            looked(&c).await;
+            assert_eq!(c.update_view().notice, Some(InstallerSaid::Failed(1603)));
+            let _ = std::fs::remove_dir_all(profile);
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
     async fn a_window_that_is_open_when_the_installer_ends_tells_its_answer() {
         let c = core(None);
         looked(&c).await;

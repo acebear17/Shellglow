@@ -227,13 +227,13 @@ Assert-Installed 'machine' $Version
 # ---- A second copy in the other scope is refused ------------------------------------------------------------------
 # Installed for everyone: an install for one person stops, and says how to update instead.
 Invoke-Msi @('/i', "`"$Next`"", '/qn') -Expect 1603 -Name beside-machine
-Assert-Logged 'already installed for everyone on this computer'
+Assert-Logged 'already installed for everyone on this computer. To update it, run this installer as an administrator with ALLUSERS=1.'
 Assert-Installed 'machine' $Version
 Invoke-Msi @('/x', "`"$msi`"", '/qn') -Name machine-remove
 # Installed for one person: an install for everyone stops.
 Invoke-Msi @('/i', "`"$msi`"", '/qn') -Name user
 Invoke-Msi @('/i', "`"$Next`"", 'ALLUSERS=1', '/qn') -Expect 1603 -Name beside-user
-Assert-Logged 'already installed just for this account'
+Assert-Logged 'already installed just for this account. Remove it in Settings, Apps first, then install it for everyone, or update it without ALLUSERS=1.'
 Assert-Installed 'user' $Version
 
 # ---- Upgrades and downgrades -------------------------------------------------------------------------------------

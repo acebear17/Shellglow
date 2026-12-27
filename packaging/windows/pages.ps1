@@ -11,28 +11,30 @@
 #   -Until Done            installs, and leaves "Start Shellglow now" ticked;
 #   -Until Runtime         cancels at the page about Microsoft's runtime, which has to come, show `Address`, and stay at
 #                          "Check Again".
+#   -Until RuntimeLate     the same page has to come when "Install" is pressed on the last page, instead of a message, and
+#                          stay at "Check Again", also after each script of -Runtime.
 #   -Until Refused         properties are given as if the pages had run: Windows Installer shows none, and the installer has
 #                          to say why it refuses;
-#   -Blocked               the installer's script doesn't work. With -Until Runtime that page has to say so, from the start,
+#   -Blocked               the installer's script doesn't work. The page about the runtime has to say so, from the start,
 #                          instead of that it looked.
 #   -Runtime {...}, {...}  the page about Microsoft's runtime (runtime.wxs) has to come, and to stay at "Check Again".
 #                          Each script runs while it is open. After the last one "Check Again" has to go on; after an
 #                          earlier one the page has to say that the runtime is too old.
 #   -AtWelcome {...}       runs while the first page is open.
 #   -AtReady {...}         runs while the last page before anything is installed is open, and takes the runtime away: then
-#                          "Install" has to be refused, because none is found.
+#                          "Install" has to be refused, because none is found (or, with -Until RuntimeLate, lead to the page).
 #   -Refusal "..."         "Install" has to be refused with a message that says this.
 #   -Typed                 properties given on the command line.
 #   -Maintenance Repair|Remove  opens the MSI of the version installed, which offers to repair or remove it.
 param(
     [Parameter(Mandatory)] [string] $Msi,
-    [ValidateSet('Ready', 'Done', 'Runtime', 'Refused')] [string] $Until = 'Ready',
+    [ValidateSet('Ready', 'Done', 'Runtime', 'RuntimeLate', 'Refused')] [string] $Until = 'Ready',
     [string] $Address,
     [switch] $Blocked,
     [scriptblock[]] $Runtime = @(),
     [scriptblock] $AtWelcome,
     [scriptblock] $AtReady,
-    [string] $Refusal = $(if ($AtReady) { 'Found: none.' }),
+    [string] $Refusal = $(if ($AtReady -and $Until -ne 'RuntimeLate') { 'Found: none.' }),
     [string[]] $Typed = @(),
     [ValidateSet('user', 'machine')] [string] $Scope = 'user',
     [ValidateSet('', 'user', 'machine')] [string] $Locked = '',
@@ -181,6 +183,26 @@ function Assert-Scope([string] $Chosen, [bool] $Open) {
     }
     Write-Output "scope page: $Chosen, $(if ($Open) { 'open' } else { 'locked' })"
 }
+# The page about the runtime is there, with its address and buttons, stays at "Check Again", and ends with Cancel.
+# "Check Again" is pressed twice, and once more after each script of `Meanwhile`.
+function Step-RuntimePage([string] $Never = '', [scriptblock[]] $Meanwhile = @()) {
+    $buttons = 'Download from Microsoft', 'Check Again', 'Cancel'
+    Assert-Page $runtimePage (@("doesn't have the Microsoft Visual C++ v14 Redistributable") + $buttons) -Never $Never
+    foreach ($button in $buttons) { if ([Pages]::State($msiexec.Id, $runtimePage, $button) -lt 2) { throw "'$button' can't be pressed" } }
+    $field = [Pages]::Fields($msiexec.Id) -join ' | '
+    if ($Address -and $field -cne $Address) { throw "the page sends people to '$field', not to $Address" }
+    # Nothing was checked again yet, but a script that doesn't work is known already.
+    Assert-NotShown (@($looked) + @(if (-not $Blocked) { $cannotLook }))
+    foreach ($do in @({}, {}) + $Meanwhile) {
+        & $do
+        if ($Blocked) { Assert-Page $runtimePage @($cannotLook) }
+        Step-Page $runtimePage 'Check Again'
+        if ($Blocked) { Start-Sleep -Seconds 1; Assert-NotShown $looked } else { Assert-Page $looked @($runtimePage); Assert-NotShown $cannotLook }
+    }
+    Assert-Page $runtimePage
+    Step-Page $runtimePage 'Cancel'
+    Step-Page 'interrupted' 'Finish'
+}
 
 try {
     if ($Maintenance) {
@@ -197,30 +219,20 @@ try {
     } elseif ($Until -eq 'Runtime') {
         if ($AtWelcome) { Assert-Page 'Welcome to the Shellglow'; & $AtWelcome }
         Step-Page 'Welcome to the Shellglow' 'Next'
-        Assert-Page $runtimePage @("doesn't have the Microsoft Visual C++ v14 Redistributable", 'Download from Microsoft', 'Check Again')
-        $field = [Pages]::Fields($msiexec.Id) -join ' | '
-        if ($Address -and $field -cne $Address) { throw "the page sends people to '$field', not to $Address" }
-        # Nothing was checked again yet, but a script that doesn't work is known already.
-        Assert-NotShown (@($looked) + @(if (-not $Blocked) { $cannotLook }))
-        foreach ($press in 1..2) {
-            if ($Blocked) { Assert-Page $runtimePage @($cannotLook) }
-            Step-Page $runtimePage 'Check Again'
-            if ($Blocked) { Start-Sleep -Seconds 1; Assert-NotShown $looked } else { Assert-Page $looked @($runtimePage); Assert-NotShown $cannotLook }
-        }
-        Assert-Page $runtimePage
-        Step-Page $runtimePage 'Cancel'
-        Step-Page 'interrupted' 'Finish'
+        Step-RuntimePage
     } else {
         if ($AtWelcome) { Assert-Page 'Welcome to the Shellglow'; & $AtWelcome }
         Step-Page 'Welcome to the Shellglow' 'Next'
-        if ($Runtime) {
-            Step-Page $runtimePage 'Check Again'
-            Assert-Page $looked @($runtimePage, "doesn't have the Microsoft Visual C++ v14 Redistributable")
-        }
-        for ($i = 0; $i -lt $Runtime.Count; $i++) {
-            & $Runtime[$i]
-            Step-Page $runtimePage 'Check Again'
-            if ($i -lt $Runtime.Count - 1) { Assert-Page 'has an older Microsoft Visual C++ v14 Redistributable' @($runtimePage) }
+        if ($Until -ne 'RuntimeLate') {
+            if ($Runtime) {
+                Step-Page $runtimePage 'Check Again'
+                Assert-Page $looked @($runtimePage, "doesn't have the Microsoft Visual C++ v14 Redistributable")
+            }
+            for ($i = 0; $i -lt $Runtime.Count; $i++) {
+                & $Runtime[$i]
+                Step-Page $runtimePage 'Check Again'
+                if ($i -lt $Runtime.Count - 1) { Assert-Page 'has an older Microsoft Visual C++ v14 Redistributable' @($runtimePage) }
+            }
         }
         if ($Locked) {
             Assert-Scope $Locked $false
@@ -258,9 +270,13 @@ try {
         if ($Refusal) {
             if ($AtReady) { & $AtReady }
             Step-Page 'Ready to install Shellglow' 'Install'
-            Assert-Page $Refusal @(if ($AtReady) { $refused; 'Nothing was changed.' }) 120 -Never 'Shellglow is ready'
+            Assert-Page $Refusal @(if ($AtReady) { $refused; 'Nothing was changed.' } else { 'so nothing was changed' }) 120 -Never 'Shellglow is ready'
             Step-Page $Refusal 'OK'
             Step-Page 'ended prematurely' 'Finish'
+        } elseif ($Until -eq 'RuntimeLate') {
+            if ($AtReady) { & $AtReady }
+            Step-Page 'Ready to install Shellglow' 'Install'
+            Step-RuntimePage -Never $refused -Meanwhile $Runtime
         } elseif ($Until -eq 'Ready') {
             Step-Page 'Ready to install Shellglow' 'Cancel'
             Step-Page 'Are you sure you want to cancel' 'Yes'

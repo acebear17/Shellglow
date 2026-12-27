@@ -781,6 +781,29 @@ fn what_the_installer_answers_is_told() {
     let _ = std::fs::remove_dir_all(&folder);
 }
 
+/// On an ARM64 computer, copies for either processor can share a profile, and each needs its own of Microsoft's packages.
+#[cfg(windows)]
+#[test]
+fn a_refusal_keeps_the_processor_its_package_is_for() {
+    let (attempts, _, folder) = attempts("installer-processor");
+    let here = refusal(53);
+    for (name, address) in [
+        ("x64", "https://aka.ms/vc14/vc_redist.x64.exe"),
+        ("ARM64", "https://aka.ms/vc14/vc_redist.arm64.exe"),
+    ] {
+        let said = here
+            .replace(&format!("({RUNTIME_ARCH})"), &format!("({name})"))
+            .replace(RUNTIME_ADDRESS, address);
+        let attempt = attempts.begin(NOW).unwrap();
+        answered(&folder, &attempt, Some(&error_log(&[&said])), 1603).unwrap();
+        let left = std::fs::read_to_string(folder.join(result_of(&attempt))).unwrap();
+        assert_eq!(left, format!("1603 14.53 {name}\n"));
+        let told = told(&attempts);
+        assert!(matches!(told.as_slice(), [InstallerSaid::Runtime { minor: 53, .. }]), "{name}: {told:?}");
+    }
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
 /// The answer can't be written, under either name: that is an error, and nothing is told, not even what is there from
 /// earlier attempts, now or later.
 #[cfg(windows)]
