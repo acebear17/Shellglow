@@ -1129,7 +1129,7 @@ impl Ui {
     /// first, by itself: it can be saved, which nothing else here can. Asked for again while it is asked about,
     /// it stays one question.
     fn ask_to_close(self: &Rc<Self>, mut close: ToClose) {
-        let Some(win) = self.still_there(&mut close) else { return };
+        let Some(win) = self.still_to_close(&mut close) else { return };
         self.within(win, || {
             if self.is_asking_to_close(&close) {
                 return;
@@ -1154,7 +1154,7 @@ impl Ui {
     }
     /// The rest of closing, once nothing unsaved in it stands in the way.
     fn close_saved(self: &Rc<Self>, mut close: ToClose) {
-        let Some(win) = self.still_there(&mut close) else { return };
+        let Some(win) = self.still_to_close(&mut close) else { return };
         // A pane alone in its tab is that tab.
         let beside_others = |id: &str| {
             let st = self.state.borrow();
@@ -1186,7 +1186,7 @@ impl Ui {
     /// Close this without asking: the questions were answered, or there were none. A tab goes with its last pane,
     /// and a window with its last tab.
     fn close_now(self: &Rc<Self>, mut close: ToClose) {
-        let Some(win) = self.still_there(&mut close) else { return };
+        let Some(win) = self.still_to_close(&mut close) else { return };
         self.within(win, || close.panes.iter().for_each(|p| self.close_pane_now(p)));
         let empty = !self.state.borrow().tabs.iter().any(|t| t.win == win);
         if empty && matches!(close.what, What::Window(_)) {
@@ -1195,7 +1195,7 @@ impl Ui {
     }
     /// Keeps in `close` only what is still there to close: not what has gone, nor what was taken out of that
     /// window or tab meanwhile. Returns the window it is in, or None when nothing is left of a tab or a pane.
-    fn still_there(&self, close: &mut ToClose) -> Option<u32> {
+    fn still_to_close(&self, close: &mut ToClose) -> Option<u32> {
         let what = &close.what;
         let panes = &mut close.panes;
         {
