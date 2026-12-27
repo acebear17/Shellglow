@@ -115,7 +115,7 @@ If a save doesn't work, a line above the text says why and your changes stay in 
 
 #### When the file changed somewhere else
 
-Before it saves, Shellglow checks that the file is still the one it read. If it was changed meanwhile, nothing is overwritten: a line above the text says so and offers:
+Before it saves, Shellglow checks whether the file is still the one it read. If it finds a change, it doesn't save: a line above the text says so and offers:
 
 - **Overwrite**: saves your text over the file as it is now.
 - **Read again**: takes the file as it is now. Your changes here are lost.
@@ -123,6 +123,8 @@ Before it saves, Shellglow checks that the file is still the one it read. If it 
 - **Save as**: keeps your text in another file on this computer.
 
 The cross closes the line and leaves everything as it is. If the file is no longer there, the line offers **Save** and **Save as**.
+
+This check can miss a change. And a change someone else makes after it, while your text is being saved, can be overwritten without a warning. That goes for every server, WebDAV, Azure Blob Storage and Google Cloud Storage included.
 
 #### Closing with changes that aren't saved
 
@@ -142,7 +144,7 @@ Opening a server's file reads it, and saving sends it back. Where your organisat
 
 Active edits appear in the **Open edits** panel on the **Files** page and in the terminal's file pane, showing each file's host, folder and status. From there you can reopen the file in your editor, send pending or failed changes again, save a copy on this computer, or close the editing session.
 
-If someone changed or removed the file on the server while you were editing, your save is not sent, so neither version is lost. Select **Resolve…** to choose whether to **Replace server file** (or **Re-create on server**), **Keep server version and reload**, **Save as a new file on server**, **Save a copy on this computer**, or **Decide later**.
+If Shellglow finds that someone changed or removed the file on the server while you were editing, it leaves the server's file as it is. Select **Resolve…** to choose whether to **Replace server file** (or **Re-create on server**), **Keep server version and reload**, **Save as a new file on server**, **Save a copy on this computer**, or **Decide later**. Here too, the check can miss a change, and one made after it can be overwritten without a warning.
 
 The copy is removed when you close the editing session. If Shellglow is closed while changes haven't reached the server yet, it asks before quitting; unsent copies stay in the **editing** folder of [Shellglow's data folder](#trouble-data) and reappear in **Open edits** the next time Shellglow starts so you can reopen, send, save a copy or discard them.
 

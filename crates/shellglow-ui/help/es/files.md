@@ -115,7 +115,7 @@ Si un guardado no funciona, una línea encima del texto indica por qué, y tus c
 
 #### Cuando el archivo ha cambiado en otro lugar
 
-Antes de guardar, Shellglow comprueba que el archivo sigue siendo el que leyó. Si cambió mientras tanto, no se sobrescribe nada: una línea encima del texto lo indica y ofrece:
+Antes de guardar, Shellglow comprueba si el archivo sigue siendo el que leyó. Si encuentra un cambio, no guarda: una línea encima del texto lo indica y ofrece:
 
 - **Sobrescribir**: guarda tu texto encima del archivo tal como está ahora.
 - **Volver a leer**: toma el archivo tal como está ahora. Tus cambios aquí se pierden.
@@ -123,6 +123,8 @@ Antes de guardar, Shellglow comprueba que el archivo sigue siendo el que leyó. 
 - **Guardar como**: conserva tu texto en otro archivo de este equipo.
 
 La cruz cierra la línea y deja todo como está. Si el archivo ya no existe, la línea ofrece **Guardar** y **Guardar como**.
+
+Esta comprobación puede pasar por alto un cambio. Y un cambio que otra persona haga después, mientras se guarda tu texto, puede sobrescribirse sin aviso. Esto vale para todos los servidores, incluidos WebDAV, Azure Blob Storage y Google Cloud Storage.
 
 #### Cerrar con cambios sin guardar
 
@@ -142,7 +144,7 @@ Abrir un archivo de un servidor lo lee, y guardarlo lo devuelve. Cuando tu organ
 
 Las ediciones activas aparecen en el panel **Ediciones abiertas** de la página **Archivos** y en el panel de archivos de la terminal, con el host, la carpeta y el estado de cada archivo. Desde ahí puedes volver a abrir el archivo en tu editor, enviar de nuevo los cambios pendientes o fallidos, guardar una copia en este equipo o cerrar la sesión de edición.
 
-Si alguien cambió o eliminó el archivo en el servidor mientras editabas, tu guardado no se envía, para que no se pierda ninguna de las dos versiones. Selecciona **Resolver…** para elegir entre **Reemplazar el archivo del servidor** (o **Volver a crear en el servidor**), **Conservar la versión del servidor y recargar**, **Guardar como archivo nuevo en el servidor**, **Guardar una copia en este ordenador** o **Decidir más tarde**.
+Si Shellglow detecta que alguien cambió o eliminó el archivo en el servidor mientras editabas, deja el archivo del servidor como está. Selecciona **Resolver…** para elegir entre **Reemplazar el archivo del servidor** (o **Volver a crear en el servidor**), **Conservar la versión del servidor y recargar**, **Guardar como archivo nuevo en el servidor**, **Guardar una copia en este ordenador** o **Decidir más tarde**. Aquí también, la comprobación puede pasar por alto un cambio, y uno hecho después puede sobrescribirse sin aviso.
 
 La copia se elimina al cerrar la sesión de edición. Si Shellglow se cierra cuando los cambios aún no han llegado al servidor, pregunta antes de salir; las copias no enviadas permanecen en la carpeta **editing** de [la carpeta de datos de Shellglow](#trouble-data) y vuelven a aparecer en **Ediciones abiertas** la próxima vez que se inicie Shellglow, para que puedas volver a abrirlas, enviarlas, guardar una copia o descartarlas.
 

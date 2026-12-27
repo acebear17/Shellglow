@@ -78,9 +78,13 @@ each `JobStatus` and `statistics()`.
   `Unavailable`; show the limitation when it is not `Reliable`.
 - `changed()` returns `ChangeState` without reading the contents: `Unchanged`, `Changed`, `Deleted`, or
   `Unknown`, which is never taken as unchanged.
-- `save(bytes, SaveOptions)` returns `Saved { version, atomic }` or `Conflict`. `atomic` says whether the old file was replaced in
-  one step. A file someone else changed is never overwritten
-  unless `overwrite_changed` is set. Saves go through a file beside the destination and keep permissions.
+- `save(bytes, SaveOptions)` returns `Saved { version, atomic }`, `SavedUnconfirmed` or `Conflict`. `atomic` says whether
+  the old file was replaced in one step. Before it writes, it compares the version there with the one that was read. A
+  change it finds is a `Conflict`, unless `overwrite_changed` is set. The comparison can miss a change, and one made after
+  it can be overwritten without a warning
+  ([capabilities.md](capabilities.md#when-somebody-else-changes-the-file-meanwhile)). The version in `Saved` is read once
+  the file is in place: it is for the next comparison and prevents nothing. Saves go through a file beside the
+  destination and keep permissions.
 - `save_as`, `reload`, and `diff_summary`. `version::compare_versions` compares two tokens.
 
 ## For scripts (Agent 3)
