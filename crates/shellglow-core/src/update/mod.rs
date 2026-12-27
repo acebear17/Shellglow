@@ -716,26 +716,32 @@ pub fn finish_update(file: &Path, then: &Path, started_with: &[std::ffi::OsStrin
     let folder = file.parent().unwrap_or(Path::new("."));
     let mut installer = std::process::Command::new(program);
     installer.args(args);
-    let told = run_installer(installer, folder);
-    // With the arguments it was started with (another profile, say).
-    std::process::Command::new(then)
-        .args(started_with)
-        .current_dir(then.parent().unwrap_or(folder))
-        .spawn()?;
+    let attempt = crate::model::new_id();
+    let told = run_installer(installer, folder, &attempt);
+    open_again(then, started_with, folder, &attempt).spawn()?;
     // Only now: Shellglow opens again whether or not it can say how the update went.
     told?;
     Ok(())
 }
 
+/// Shellglow as it opens again after an attempt: with the arguments it was started with (another profile, say) and the
+/// attempt's name. With the name even when no answer could be left: it then finds none, and takes no other for it.
+fn open_again(
+    then: &Path,
+    started_with: &[std::ffi::OsString],
+    folder: &Path,
+    attempt: &str,
+) -> std::process::Command {
+    let mut again = std::process::Command::new(then);
+    again.args(started_with).env(ATTEMPT, attempt).current_dir(then.parent().unwrap_or(folder));
+    again
+}
+
 /// Runs the Windows installer and leaves what it answered in `folder`, for the copy that opens next
-/// (`installer_answered`). When it can't be left there, nothing is: that copy then says nothing, rather than what an
-/// earlier attempt answered.
-fn run_installer(mut installer: std::process::Command, folder: &Path) -> std::io::Result<()> {
-    let errors = folder.join(INSTALLER_ERRORS);
-    let result = folder.join(INSTALLER_RESULT);
-    // What an earlier attempt left isn't this one's. A result that can't be removed is replaced below, or that fails.
-    let _ = forget(&result);
-    let own_errors = forget(&errors).is_ok();
+/// (`installer_answered`). The files carry the attempt's name, so nothing an earlier one left, or another one writes at
+/// the same time, is ever taken for this one's. When the answer can't be left there, that copy says nothing.
+fn run_installer(mut installer: std::process::Command, folder: &Path, attempt: &str) -> std::io::Result<()> {
+    let errors = folder.join(format!("installer-errors-{attempt}.log"));
     // Run from the download's folder, not the install folder, which the installer may need to remove.
     let code = installer
         // Its errors only: they name what was missing.
@@ -746,7 +752,7 @@ fn run_installer(mut installer: std::process::Command, folder: &Path) -> std::io
         .ok()
         .and_then(|s| s.code())
         .unwrap_or(-1);
-    let runtime = if code == REFUSED && own_errors {
+    let runtime = if code == REFUSED {
         read_start(&errors, LONGEST_ERRORS).ok().and_then(|log| runtime_wanted(&log))
     } else {
         None
@@ -756,20 +762,13 @@ fn run_installer(mut installer: std::process::Command, folder: &Path) -> std::io
         None => code.to_string(),
     };
     // Whole or not at all: under another name first.
-    let part = folder.join("installer-result.part");
-    let written = std::fs::write(&part, text).and_then(|()| std::fs::rename(&part, &result));
+    let part = folder.join(format!("{INSTALLER_RESULT}-{attempt}.part"));
+    let written =
+        std::fs::write(&part, text).and_then(|()| std::fs::rename(&part, folder.join(result_of(attempt))));
     if written.is_err() {
         let _ = std::fs::remove_file(&part);
     }
     written
-}
-
-/// Removes a file; one that isn't there is gone too.
-fn forget(file: &Path) -> std::io::Result<()> {
-    match std::fs::remove_file(file) {
-        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
-        _ => Ok(()),
-    }
 }
 
 /// The start of a file, at most `limit` bytes of it.
@@ -779,12 +778,29 @@ fn read_start(file: &Path, limit: u64) -> std::io::Result<Vec<u8>> {
     Ok(start)
 }
 
-/// Where the copy that ran the Windows installer leaves its exit code, beside the downloaded file. When the installer
-/// stopped for want of Microsoft's C++ runtime, the version it needs comes after it and ends the line: "1603 14.52\n".
-pub const INSTALLER_RESULT: &str = "installer-result";
+/// Where the copy that ran the Windows installer leaves its exit code, beside the downloaded file: this name and the
+/// attempt's (`result_of`). When the installer stopped for want of Microsoft's C++ runtime, the version it needs comes
+/// after it and ends the line: "1603 14.52\n". Copies up to 0.3.1 leave the exit code alone, under this name alone.
+pub(crate) const INSTALLER_RESULT: &str = "installer-result";
 
-/// Where the Windows installer writes its errors, beside the result.
-const INSTALLER_ERRORS: &str = "installer-errors.log";
+/// What names the attempt for the copy that is opened after it, in its environment: any other start has none.
+const ATTEMPT: &str = "SHELLGLOW_UPDATE_ATTEMPT";
+
+/// The file with the answer of one attempt.
+pub(crate) fn result_of(attempt: &str) -> String {
+    format!("{INSTALLER_RESULT}-{attempt}")
+}
+
+/// The attempt to update that this copy was opened after, if it was. Only a name `model::new_id` makes: it becomes part
+/// of a file's name.
+#[must_use]
+pub fn attempt_before_this() -> Option<String> {
+    std::env::var(ATTEMPT).ok().filter(|a| is_attempt(a))
+}
+
+fn is_attempt(name: &str) -> bool {
+    name.len() == 16 && name.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
 
 /// The Windows installer's exit code when it refuses or fails.
 const REFUSED: i32 = 1603;
@@ -821,19 +837,26 @@ pub enum InstallerSaid {
 }
 
 /// What the Windows installer answered, when it ran after the last copy closed and the person should hear about it.
-/// `folder` is where the update was downloaded to.
+/// `folder` is where the update was downloaded to. After an `attempt` only its own answer counts. Without one there can
+/// only be the exit code a copy up to 0.3.1 left.
 #[must_use]
-pub fn installer_answered(folder: &Path) -> Option<InstallerSaid> {
-    let result = read_start(&folder.join(INSTALLER_RESULT), LONGEST_RESULT).ok()?;
-    installer_told(&String::from_utf8_lossy(&result))
+pub fn installer_answered(folder: &Path, attempt: Option<&str>) -> Option<InstallerSaid> {
+    let read = |name: &str| {
+        let start = read_start(&folder.join(name), LONGEST_RESULT).ok()?;
+        Some(String::from_utf8_lossy(&start).into_owned())
+    };
+    match attempt {
+        Some(attempt) => installer_told(&read(&result_of(attempt))?),
+        None => installer_said(read(INSTALLER_RESULT)?.trim().parse().ok()?),
+    }
 }
 
-/// What the text in `INSTALLER_RESULT` means for the person. The runtime only when the text is exactly what
+/// What the text in an attempt's result means for the person. The runtime only when the text is exactly what
 /// `run_installer` writes for it; with anything else after the exit code, the exit code alone.
 fn installer_told(result: &str) -> Option<InstallerSaid> {
     let code = result.split_whitespace().next()?.parse().ok()?;
     let version = result.strip_prefix("1603 14.").and_then(|r| r.strip_suffix('\n'));
-    match version.and_then(whole_number) {
+    match version.and_then(runtime_minor) {
         Some(minor) => Some(InstallerSaid::Runtime { major: RUNTIME_MAJOR, minor }),
         None => installer_said(code),
     }
@@ -864,12 +887,13 @@ fn refused_for(line: &str) -> Option<u16> {
     if after.strip_prefix(RUNTIME_ADDRESS)? != ", then try again." {
         return None;
     }
-    whole_number(minor)
+    runtime_minor(minor)
 }
 
-/// A number written as this program writes it: no sign, no zero in front.
-fn whole_number(text: &str) -> Option<u16> {
-    text.parse().ok().filter(|n: &u16| n.to_string() == text)
+/// The second number of the runtime's version, as the installer can ask for it: the compiler leaves it in one byte of a
+/// program's header, and 0 is refused when the installer is built. No sign, no zero in front.
+fn runtime_minor(text: &str) -> Option<u16> {
+    text.parse().ok().filter(|n: &u16| (1..=255).contains(n) && n.to_string() == text)
 }
 
 /// What the Windows installer's exit code means for the person, when it isn't plain success.

@@ -5,7 +5,9 @@
 use super::{Core, Event};
 use crate::live::lock;
 use crate::tools::Cancel;
-use crate::update::{Install, InstallerSaid, Line, Offer, Updater, installer, installer_answered};
+use crate::update::{
+    Install, InstallerSaid, Line, Offer, Updater, attempt_before_this, installer, installer_answered,
+};
 use crate::{Error, Result};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -93,6 +95,8 @@ struct Now {
     /// The SHA-256 the file of `UpdateStep::Ready` checked out with, checked again right before installing.
     ready_sha256: Option<String>,
     notice: Option<InstallerSaid>,
+    /// The attempt to update this copy was opened after, whose answer the person hears about.
+    attempt: Option<String>,
     /// Installers kept from an earlier update have been cleared away this run.
     cleared: bool,
 }
@@ -127,7 +131,8 @@ impl Updates {
         let runs = updater
             .as_ref()
             .is_some_and(|u| installer(u.install(), Path::new("x"), &|p: &Path| p.exists()).is_some());
-        Self { updater: updater.map(Arc::new), now: Mutex::default(), chosen: Mutex::new(chosen), runs }
+        let now = Mutex::new(Now { attempt: attempt_before_this(), ..Now::default() });
+        Self { updater: updater.map(Arc::new), now, chosen: Mutex::new(chosen), runs }
     }
 }
 
@@ -246,7 +251,7 @@ impl Core {
     /// Called now and then: looks for a new version once a day. The first time, installers kept from an
     /// update that has happened since are cleared away.
     pub(super) fn updates_due(&self) {
-        let (clear, due) = {
+        let (clear, attempt, due) = {
             let mut now = lock(&self.updates.now);
             // Not while an install is being fetched into that folder.
             let busy = matches!(
@@ -259,7 +264,8 @@ impl Core {
             );
             let clear = !now.cleared && !busy;
             now.cleared |= clear;
-            (clear, now.next.is_none_or(|at| Instant::now() >= at))
+            let attempt = if clear { now.attempt.take() } else { None };
+            (clear, attempt, now.next.is_none_or(|at| Instant::now() >= at))
         };
         if clear {
             let kept = self.profile.join("updates");
@@ -267,7 +273,9 @@ impl Core {
             self.runtime.spawn(async move {
                 // What the Windows installer answered, when it ran after the last copy closed.
                 let folder = kept.clone();
-                let said = tokio::task::spawn_blocking(move || installer_answered(&folder)).await;
+                let said =
+                    tokio::task::spawn_blocking(move || installer_answered(&folder, attempt.as_deref()))
+                        .await;
                 let _ = tokio::fs::remove_dir_all(&kept).await;
                 let said = said.ok().flatten();
                 if let (Some(core), Some(said)) = (core, said) {
@@ -556,7 +564,7 @@ mod tests {
     use crate::engine::Parts;
     use crate::secrets::MemoryKeychain;
     use crate::store::Store;
-    use crate::update::{Chunks, Fetched, INSTALLER_RESULT, Web};
+    use crate::update::{Chunks, Fetched, INSTALLER_RESULT, Web, result_of};
 
     /// GitHub with one release, 9.0.0, that has nothing for any computer.
     struct OneRelease;
@@ -793,7 +801,12 @@ mod tests {
         let c = core(None);
         let kept = c.profile().join("updates");
         std::fs::create_dir_all(&kept).unwrap();
-        std::fs::write(kept.join(INSTALLER_RESULT), "1603 14.53\n").unwrap();
+        // What other attempts left says nothing about the one this copy was opened after.
+        let (this, other) = (crate::model::new_id(), crate::model::new_id());
+        std::fs::write(kept.join(result_of(&this)), "1603 14.53\n").unwrap();
+        std::fs::write(kept.join(result_of(&other)), "1603 14.51\n").unwrap();
+        std::fs::write(kept.join(INSTALLER_RESULT), "1618").unwrap();
+        lock(&c.updates.now).attempt = Some(this);
         c.updates_due();
         let view = until(&c, |v| v.notice.is_some()).await;
         assert_eq!(view.notice, Some(InstallerSaid::Runtime { major: 14, minor: 53 }));

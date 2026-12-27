@@ -709,15 +709,15 @@ fn the_runtime_wanted_is_read_from_the_installers_errors() {
 /// The whole way from the installer's answer to what the next copy tells the person, with a program in the installer's
 /// place that ends with `code` after it has written `errors` where it was asked to.
 #[cfg(windows)]
-fn answered(folder: &Path, errors: Option<&[u8]>, code: i32) -> std::io::Result<()> {
-    let stand_in = folder.join("stand-in.cmd");
-    let write = errors.map_or("", |log| {
-        std::fs::write(folder.join("said.log"), log).unwrap();
+fn answered(folder: &Path, attempt: &str, errors: Option<&[u8]>, code: i32) -> std::io::Result<()> {
+    let stand_in = folder.join(format!("stand-in-{attempt}.cmd"));
+    let write = errors.map_or(String::new(), |log| {
+        std::fs::write(folder.join(format!("said-{attempt}.log")), log).unwrap();
         // As msiexec: the option comes first, then the file.
-        "if /i \"%~1\"==\"/le\" copy /y \"%~dp0said.log\" \"%~2\" >nul\r\n"
+        format!("if /i \"%~1\"==\"/le\" copy /y \"%~dp0said-{attempt}.log\" \"%~2\" >nul\r\n")
     });
     std::fs::write(&stand_in, format!("@echo off\r\n{write}exit {code}\r\n")).unwrap();
-    run_installer(std::process::Command::new(&stand_in), folder)
+    run_installer(std::process::Command::new(&stand_in), folder, attempt)
 }
 
 #[cfg(windows)]
@@ -725,35 +725,72 @@ fn answered(folder: &Path, errors: Option<&[u8]>, code: i32) -> std::io::Result<
 fn what_the_installer_answers_reaches_the_copy_that_opens_next() {
     let folder = made("installer-answer");
     let log = error_log(&[&refusal(53)]);
-    answered(&folder, Some(&log), 1603).unwrap();
-    assert_eq!(std::fs::read_to_string(folder.join(INSTALLER_RESULT)).unwrap(), "1603 14.53\n");
-    assert_eq!(installer_answered(&folder), Some(InstallerSaid::Runtime { major: 14, minor: 53 }));
+    answered(&folder, "a1", Some(&log), 1603).unwrap();
+    assert_eq!(std::fs::read_to_string(folder.join(result_of("a1"))).unwrap(), "1603 14.53\n");
+    assert_eq!(
+        installer_answered(&folder, Some("a1")),
+        Some(InstallerSaid::Runtime { major: 14, minor: 53 })
+    );
     // The next attempt stops for another reason and writes nothing: what the first one said isn't its answer.
-    answered(&folder, None, 1603).unwrap();
-    assert_eq!(installer_answered(&folder), Some(InstallerSaid::Failed(1603)));
+    answered(&folder, "a2", None, 1603).unwrap();
+    assert_eq!(installer_answered(&folder, Some("a2")), Some(InstallerSaid::Failed(1603)));
     // The words count only with the exit code they belong to.
-    answered(&folder, Some(&log), 1618).unwrap();
-    assert_eq!(installer_answered(&folder), Some(InstallerSaid::Busy));
-    answered(&folder, Some(&log), 0).unwrap();
-    assert_eq!(installer_answered(&folder), None);
+    answered(&folder, "a3", Some(&log), 1618).unwrap();
+    assert_eq!(installer_answered(&folder, Some("a3")), Some(InstallerSaid::Busy));
+    answered(&folder, "a4", Some(&log), 0).unwrap();
+    assert_eq!(installer_answered(&folder, Some("a4")), None);
     // Damaged errors leave the exit code.
-    answered(&folder, log.split_last().map(|(_, rest)| rest), 1603).unwrap();
-    assert_eq!(installer_answered(&folder), Some(InstallerSaid::Failed(1603)));
+    answered(&folder, "a5", log.split_last().map(|(_, rest)| rest), 1603).unwrap();
+    assert_eq!(installer_answered(&folder, Some("a5")), Some(InstallerSaid::Failed(1603)));
     // An installer that can't be started at all.
-    run_installer(std::process::Command::new(folder.join("nowhere.exe")), &folder).unwrap();
-    assert_eq!(installer_answered(&folder), Some(InstallerSaid::Failed(-1)));
-    // The answer can't be written, under either name: that is an error, and nothing is told, not even what an earlier
-    // attempt left there.
-    let part = folder.join("installer-result.part");
-    std::fs::write(folder.join(INSTALLER_RESULT), "1603 14.50\n").unwrap();
-    std::fs::create_dir(&part).unwrap();
-    assert!(answered(&folder, Some(&log), 1603).is_err());
-    assert_eq!(installer_answered(&folder), None);
-    std::fs::remove_dir(&part).unwrap();
-    std::fs::create_dir_all(folder.join(INSTALLER_RESULT).join("in the way")).unwrap();
-    assert!(answered(&folder, Some(&log), 1603).is_err());
-    assert_eq!(installer_answered(&folder), None);
-    assert!(!part.exists(), "no half of it stays");
+    run_installer(std::process::Command::new(folder.join("nowhere.exe")), &folder, "a6").unwrap();
+    assert_eq!(installer_answered(&folder, Some("a6")), Some(InstallerSaid::Failed(-1)));
+    // Opened by hand later: none of these is an answer to it.
+    assert_eq!(installer_answered(&folder, None), None);
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+/// The answer can't be written, under either name: that is an error, and nothing is told, not even what is there from
+/// earlier attempts, now or later.
+#[cfg(windows)]
+#[test]
+fn an_answer_that_cannot_be_left_is_not_told() {
+    let folder = made("installer-unwritten");
+    let log = error_log(&[&refusal(53)]);
+    answered(&folder, "b1", Some(&error_log(&[&refusal(51)])), 1603).unwrap();
+    std::fs::write(folder.join(INSTALLER_RESULT), "1603").unwrap();
+    let part = |attempt: &str| folder.join(format!("{}.part", result_of(attempt)));
+    std::fs::create_dir(part("b2")).unwrap();
+    assert!(answered(&folder, "b2", Some(&log), 1603).is_err());
+    assert_eq!(installer_answered(&folder, Some("b2")), None);
+    std::fs::create_dir_all(folder.join(result_of("b3")).join("in the way")).unwrap();
+    assert!(answered(&folder, "b3", Some(&log), 1603).is_err());
+    assert_eq!(installer_answered(&folder, Some("b3")), None);
+    assert!(!part("b3").exists(), "no half of it stays");
+    std::fs::remove_dir(part("b2")).unwrap();
+    std::fs::remove_dir_all(folder.join(result_of("b3"))).unwrap();
+    for attempt in ["b2", "b3"] {
+        assert_eq!(installer_answered(&folder, Some(attempt)), None, "nothing is in the way any more");
+    }
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+#[cfg(windows)]
+#[test]
+fn two_attempts_at_once_keep_their_answers_apart() {
+    let folder = made("installer-twice");
+    std::thread::scope(|s| {
+        for (attempt, minor) in [("c1", 53), ("c2", 54)] {
+            let folder = &folder;
+            s.spawn(move || {
+                answered(folder, attempt, Some(&error_log(&[&refusal(minor)])), 1603).unwrap();
+            });
+        }
+    });
+    for (attempt, minor) in [("c1", 53), ("c2", 54)] {
+        let said = InstallerSaid::Runtime { major: 14, minor };
+        assert_eq!(installer_answered(&folder, Some(attempt)), Some(said));
+    }
     let _ = std::fs::remove_dir_all(&folder);
 }
 
@@ -763,31 +800,86 @@ fn what_the_installer_answers_reaches_the_copy_that_opens_next() {
 fn an_answer_that_cannot_be_removed_is_never_told_for_a_later_attempt() {
     use std::os::windows::fs::OpenOptionsExt as _;
     let folder = made("installer-held");
-    answered(&folder, Some(&error_log(&[&refusal(51)])), 1603).unwrap();
-    let earlier = Some(InstallerSaid::Runtime { major: 14, minor: 51 });
-    assert_eq!(installer_answered(&folder), earlier);
-    let held = std::fs::OpenOptions::new()
-        .read(true)
-        .share_mode(1 /* others may read it, no more */)
-        .open(folder.join(INSTALLER_RESULT))
-        .unwrap();
-    let _ = answered(&folder, Some(&error_log(&[&refusal(53)])), 1603);
-    assert_ne!(installer_answered(&folder), earlier, "while it is held");
+    answered(&folder, "d1", Some(&error_log(&[&refusal(51)])), 1603).unwrap();
+    std::fs::write(folder.join(INSTALLER_RESULT), "1603").unwrap();
+    // The answers of two earlier attempts, one of them by a copy up to 0.3.1.
+    let held = [result_of("d1"), INSTALLER_RESULT.to_string()].map(|name| {
+        let file = folder.join(name);
+        let held = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(1 /* others may read it, no more */)
+            .open(&file)
+            .unwrap();
+        assert!(std::fs::remove_file(&file).is_err(), "it can still be removed");
+        held
+    });
+    let needs = |minor| Some(InstallerSaid::Runtime { major: 14, minor });
+    answered(&folder, "d2", Some(&error_log(&[&refusal(53)])), 1603).unwrap();
+    // The answer of this one can't be left at all.
+    std::fs::create_dir_all(folder.join(result_of("d3")).join("in the way")).unwrap();
+    assert!(answered(&folder, "d3", Some(&error_log(&[&refusal(54)])), 1603).is_err());
+    let told = || ["d2", "d3"].map(|attempt| installer_answered(&folder, Some(attempt)));
+    assert_eq!(told(), [needs(53), None], "while they are held");
     drop(held);
-    assert_ne!(installer_answered(&folder), earlier, "once it is let go");
+    assert_eq!(told(), [needs(53), None], "once they are let go");
     let _ = std::fs::remove_dir_all(&folder);
 }
 
 #[test]
 fn an_installers_answer_is_read_from_the_start_of_its_file_alone() {
     let folder = made("installer-long");
-    assert_eq!(installer_answered(&folder), None, "nothing there");
-    let long = format!("1603 14.53\n{}", "x".repeat(1024 * 1024));
-    std::fs::write(folder.join(INSTALLER_RESULT), long).unwrap();
-    assert_eq!(installer_answered(&folder), Some(InstallerSaid::Failed(1603)));
-    std::fs::write(folder.join(INSTALLER_RESULT), b"1603 \xff\xfe").unwrap();
-    assert_eq!(installer_answered(&folder), Some(InstallerSaid::Failed(1603)));
+    let (file, told) = (folder.join(result_of("e1")), || installer_answered(&folder, Some("e1")));
+    assert_eq!(told(), None, "nothing there");
+    std::fs::write(&file, format!("1603 14.53\n{}", "x".repeat(1024 * 1024))).unwrap();
+    assert_eq!(told(), Some(InstallerSaid::Failed(1603)));
+    std::fs::write(&file, b"1603 \xff\xfe").unwrap();
+    assert_eq!(told(), Some(InstallerSaid::Failed(1603)));
     let _ = std::fs::remove_dir_all(&folder);
+}
+
+/// A copy up to 0.3.1 runs the installer of a later one and leaves the exit code alone. It has no name for the attempt.
+#[test]
+fn the_exit_code_an_older_copy_left_is_told() {
+    let folder = made("installer-older");
+    let old = folder.join(INSTALLER_RESULT);
+    for (left, told) in [
+        ("3010", Some(InstallerSaid::Restart)),
+        ("1603", Some(InstallerSaid::Failed(1603))),
+        ("0", None),
+        // It never wrote more than that.
+        ("1603 14.51\n", None),
+        ("", None),
+    ] {
+        std::fs::write(&old, left).unwrap();
+        assert_eq!(installer_answered(&folder, None), told, "{left:?}");
+        assert_eq!(installer_answered(&folder, Some("f1")), None, "another attempt's: {left:?}");
+    }
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn the_copy_opened_after_an_attempt_is_told_which_one() {
+    use std::ffi::{OsStr, OsString};
+    let with = ["--profile", "elsewhere"].map(OsString::from);
+    let again = open_again(Path::new("shellglow"), &with, Path::new("updates"), "0123456789abcdef");
+    let told: Vec<_> = again.get_envs().collect();
+    assert_eq!(told, [(OsStr::new(ATTEMPT), Some(OsStr::new("0123456789abcdef")))]);
+    assert_eq!(again.get_args().collect::<Vec<_>>(), with);
+}
+
+#[test]
+fn an_attempt_is_only_named_as_this_program_names_it() {
+    assert!(is_attempt(&crate::model::new_id()));
+    for wrong in [
+        "",
+        "0123456789abcde",
+        "0123456789abcdef0",
+        "0123456789ABCDEF",
+        "..\\..\\..\\..\\x.txt",
+        "/etc/../../etc/x",
+    ] {
+        assert!(!is_attempt(wrong), "{wrong}");
+    }
 }
 
 #[test]
