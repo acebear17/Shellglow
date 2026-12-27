@@ -41,7 +41,7 @@ $env:SHELLGLOW_RDP_PASSWORD = 'made up'
 cargo test -p shellglow-core --lib -- --ignored --nocapture a_real_server_gets
 ```
 
-It prints each row as it was typed and as it came. It fails when a character came as another one, or when one is missing that a US keyboard has. Characters a US keyboard lacks don't arrive on xrdp. On Windows they do: with `$env:SHELLGLOW_RDP_EXACTLY = '1'` it fails when any character is missing. The keys go through the core, not through the window. To tell a fault of Shellglow from one of the server, type the same keys there with another client, such as FreeRDP.
+It prints each row as it was typed and as it came. It fails when a character came as another one, or when one is missing that a US keyboard has. Characters a US keyboard lacks don't arrive on xrdp. On Windows they do: with `$env:SHELLGLOW_RDP_EXACTLY = '1'` it fails when any character is missing. Before typing into xrdp from the same PowerShell, clear that with `$env:SHELLGLOW_RDP_EXACTLY = $null`. The keys go through the core, not through the window. To tell a fault of Shellglow from one of the server, type the same keys there with another client, such as FreeRDP.
 
 Run so far against xrdp 0.10.1 on Debian 13, and against Windows 11 (24H2), where characters a US keyboard lacks arrive too.
 
