@@ -82,6 +82,9 @@ class Case(unittest.TestCase):
         # What a search finds, others that are open, and those from branches of the fork.
         self.searched, self.others, self.ours, self.incomplete = [], [], [], False
         self.answers, self.unlisted, self.most = {}, 0, 100
+        # What happens while the open ones are listed: closed before their page came, opened after it began, and what
+        # GitHub then tells of it, as (number, change), the first first.
+        self.closed, self.opened, self.asked, self.events = [], [], 0, []
         # What the package's folder has at the commit of a pull request.
         self.heads = {}
 
@@ -114,23 +117,33 @@ class Case(unittest.TestCase):
             return [{"name": v, "type": "dir"} for v in self.heads[int(m[1])]] or None
         if path == "graphql":
             self.assertEqual(query, winget.OPEN)
-            listed = [p for p in every.values() if p["state"] == "open"]
+            self.asked += after == "0"
+            # The list is asked for from the top a second time at the end.
+            listed = [*(self.opened if self.asked > 1 else []), *(p for p in every.values() if p["state"] == "open")]
             if int(asked) > self.most:
                 raise winget.Unanswered("HTTP 502")
             end = int(after) + int(asked)
             some = listed[int(after):end]
             kinds = {"added": "ADDED", "modified": "MODIFIED", "removed": "DELETED"}
             return {"data": {"repository": {"pullRequests": {
-                "totalCount": len(listed) + self.unlisted, "pageInfo": {"hasNextPage": end < len(listed), "endCursor": str(end)},
+                "totalCount": len(listed) + len(self.closed) + self.unlisted, "pageInfo": {"hasNextPage": end < len(listed), "endCursor": str(end)},
                 "nodes": [{"number": p["number"], "url": p["html_url"], "files": {
-                    "totalCount": len(p["files"]),
+                    "totalCount": p.get("changed_files", len(p["files"])),
                     "nodes": [{"path": f["filename"], "changeType": kinds[f["status"]]} for f in p["files"][:10]]}} for p in some]}}}}
         if m := re.fullmatch(rf"repos/{FORK}/git/matching-refs/heads/(.+)", path):
             return [{"ref": f"refs/heads/{p['head']['ref']}"} for p in self.ours if p["head"]["ref"].startswith(m[1])]
         if path.startswith(f"{catalog}/pulls?state=all&head="):
             return [p for p in self.ours if winget.quote(f"{SUBMITTER}:{p['head']['ref']}") == path.split("head=")[1]]
         if m := re.fullmatch(rf"{catalog}/pulls/(\d+)(/files\?per_page=100)?", whole):
-            return every[int(m[1])]["files"][first:first + 100] if m[2] else every[int(m[1])]
+            one = every.get(int(m[1])) or next(p for p in self.opened if p["number"] == int(m[1]))
+            return one["files"][first:first + 100] if m[2] else {"changed_files": len(one["files"])} | one
+        if whole == f"{catalog}/issues/events?per_page=100":
+            told = [*((n, "closed") for n in self.closed), *self.events, *((5, "labeled") for _ in range(130))]
+            told = [{"id": i, "event": what, "created_at": "2999-01-01T00:00:00Z",
+                     "issue": {"number": n, "html_url": f"https://example.com/{n}", "pull_request": {}}} for i, (n, what) in enumerate(told)]
+            # Before the start: not to be counted.
+            told.insert(0, told[0] | {"id": -1, "event": "closed", "created_at": "2020-01-01T00:00:00Z"})
+            return told[::-1][first:first + 100]
         raise AssertionError(f"asked for {path}")
 
     def plan(self, *args, **options):
@@ -226,9 +239,100 @@ class Plan(Case):
     def test_the_list_of_open_ones_has_to_be_whole(self):
         self.others = [pull(n, files=[("added", "manifests/o/Other/App/1.0/Other.App.yaml")]) for n in range(100, 150)]
         self.assertTrue(self.plan().send)
-        self.unlisted = 10
-        with self.assertRaisesRegex(winget.Unanswered, "only 50 of"):
+        for missing in 1, 10, -1:
+            self.unlisted, self.asked = missing, 0
+            with self.subTest(missing), self.assertRaisesRegex(winget.Unanswered, "50 were listed and 0 closed"):
+                self.plan()
+
+    def test_an_empty_last_page_hides_nothing(self):
+        # Ours would have been the last of 51.
+        def page(numbers, more):
+            files = {"totalCount": 1, "nodes": [{"path": "manifests/o/x", "changeType": "ADDED"}]}
+            return {"data": {"repository": {"pullRequests": {
+                "totalCount": 51, "pageInfo": {"hasNextPage": more, "endCursor": "50"},
+                "nodes": [{"number": n, "url": "", "files": files} for n in numbers]}}}}
+
+        real = self.get
+
+        def get(path, **fields):
+            if path != "graphql":
+                return real(path, **fields)
+            return page([], False) if "after" in fields else page(range(100, 150), True)
+
+        with self.assertRaisesRegex(winget.Unanswered, "of the catalog's 51"):
+            winget.plan(get, REPOSITORY)
+
+    def test_those_closed_meanwhile_are_accounted_for(self):
+        self.others = [pull(n, files=[("added", "manifests/o/Other/App/1.0/Other.App.yaml")]) for n in range(100, 160)]
+        self.closed = [120, 121, 122]
+        self.others = [p for p in self.others if p["number"] not in self.closed]
+        self.assertTrue(self.plan().send)
+        # One is missing, however many were closed.
+        self.unlisted, self.asked = 1, 0
+        with self.assertRaisesRegex(winget.Unanswered, "57 were listed and 3 closed"):
             self.plan()
+        # One that was opened and closed meanwhile wasn't among those counted. One closed after it was listed was.
+        self.unlisted, self.asked, self.events = 0, 0, [(900, "closed"), (130, "closed")]
+        self.assertTrue(self.plan().send)
+
+    def test_those_reopened_meanwhile_are_accounted_for(self):
+        self.others = [pull(n, files=[("added", "manifests/o/Other/App/1.0/Other.App.yaml")]) for n in range(100, 160)]
+        # 110 was closed at the start, and is listed now; 111 only had its checks started again.
+        self.events, self.unlisted = [(110, "reopened"), (111, "closed"), (111, "reopened")], -1
+        self.assertTrue(self.plan().send)
+        # It doesn't stand in for one that is missing.
+        self.unlisted, self.asked = 0, 0
+        with self.assertRaisesRegex(winget.Unanswered, "59 were listed and 0 closed"):
+            self.plan()
+        # Reopened after its page was read: not in the list, and looked at all the same.
+        self.events, self.asked = [(50, "reopened")], 0
+        self.ours = [pull(50, title="New things", state="closed")]
+        self.assertEqual(self.plan().pull, 50)
+        self.events, self.asked = [(50, "reopened"), (50, "closed")], 0
+        self.assertTrue(self.plan().send)
+
+    def test_one_opened_meanwhile_counts(self):
+        self.others = [pull(n, files=[("added", "manifests/o/Other/App/1.0/Other.App.yaml")]) for n in range(100, 160)]
+        self.opened = [pull(n, files=[("added", "manifests/o/Other/App/1.0/Other.App.yaml")]) for n in range(300, 360)]
+        self.assertTrue(self.plan().send)
+        self.opened, self.asked = [*self.opened, pull(200, title="New things")], 0
+        self.assertEqual(self.plan().pull, 200)
+
+    def test_a_list_of_files_cut_short_is_not_believed(self):
+        other = [{"status": "added", "filename": f"manifests/o/{n}", "sha": ""} for n in range(10)]
+        cut = pull(7, title="New things") | {"files": other, "changed_files": 13}
+        for where in "searched", "others":
+            self.searched, self.others = [], []
+            setattr(self, where, [cut])
+            self.heads = {7: ["0.5.0"]}
+            with self.subTest(where):
+                self.assertEqual((self.plan().send, self.plan().pull), (False, 7))
+                self.heads = {7: []}
+                self.assertTrue(self.plan().send)
+                self.heads = {}
+                with self.assertRaises(winget.Unanswered):
+                    self.plan()
+
+    def test_the_files_listed_and_those_counted_are_the_same(self):
+        # GraphQL counts 13, the other list has ten and says that is all.
+        self.others = [pull(7, title="New things", files=[("added", f"manifests/o/{n}") for n in range(10)])]
+        self.heads = {7: ["0.5.0"]}
+        real = self.get
+
+        def get(path, **fields):
+            answer = real(path, **fields)
+            if path == "graphql":
+                for node in answer["data"]["repository"]["pullRequests"]["nodes"]:
+                    node["files"]["totalCount"] = 13
+            return answer
+
+        self.assertEqual(winget.plan(get, REPOSITORY).pull, 7)
+
+    def test_a_search_that_gives_fewer_than_it_counts_is_no_answer(self):
+        self.searched = [pull(3, version="0.4.0")]
+        real = self.get
+        with self.assertRaisesRegex(winget.Unanswered, "gave 1 of 2"):
+            winget.plan(lambda path, **f: real(path, **f) | {"total_count": 2} if path.startswith("search/") else real(path, **f), REPOSITORY)
 
     def test_a_page_github_gives_up_on_is_asked_for_in_parts(self):
         self.others = [pull(n, files=[("added", "manifests/o/Other/App/1.0/Other.App.yaml")]) for n in range(100, 150)] + [pull(7, title="New")]
@@ -458,7 +562,7 @@ class Manifests(Case):
         text = "|-\n  Some people\n  and more"
         said = {"a line with #": "|-\n  Some people\n  # and others\n  and more", "an empty line": "|-\n  Some people\n\n  and more",
                 "deeper": "|-\n  Some people\n    and more", "a space at the end": "|-\n  Some people \n  and more",
-                "a line's end": "|\n  Some people\n  and more", "lines joined": ">-\n  Some people\n  and more",
+                "a line's end": "|\n  Some people\n  and more", "a line's end that is kept": "|+\n  Some people\n  and more", "lines joined": ">-\n  Some people\n  and more",
                 "a line's end for some": "|-\n  Some people\n  and more\u2028# and others"}
         signed = the_three() | {name: plain.replace("Some people", text)}
         self.write(signed, self.expected)
@@ -473,6 +577,19 @@ class Manifests(Case):
             with self.subTest(what, by="verify"), self.assertRaisesRegex(winget.Refused, "what its installers give|can't read"):
                 self.verify()
             self.write(signed)
+
+    def test_one_line_and_a_kept_end_are_not_the_same(self):
+        # Before another key, and as the last thing in the file.
+        name, plain = winget.FILES[1], the_three()[winget.FILES[1]]
+        line = "Publisher: Some people\n"
+        for said in "Publisher: |+\n  Some people\n", "Publisher: |\n  Some people\n", "Publisher: # Some people\n":
+            for changed in plain.replace(line, said), plain.replace(line, "") + said, plain.replace(line, "") + said.rstrip("\n"):
+                with self.subTest(changed, by="confirm"), self.assertRaisesRegex(winget.Refused, "doesn't say what was checked|can't read|nothing"):
+                    self.confirm(the_three() | {name: changed})
+                self.write({name: changed})
+                with self.subTest(changed, by="verify"), self.assertRaisesRegex(winget.Refused, "what its installers give|can't read|nothing"):
+                    self.verify()
+                self.write({name: plain})
 
     def test_only_our_pull_request_to_the_catalog_will_do(self):
         good, three = pull(9), pull(9)["files"]
@@ -489,6 +606,10 @@ class Manifests(Case):
                 self.confirm(**changes)
         with self.assertRaisesRegex(winget.Refused, "WINGET_SUBMITTER"):
             winget.confirm(self.get, "0.5.0", self.folder, 9, "")
+
+    def test_a_file_that_is_not_listed_is_missed(self):
+        with self.assertRaisesRegex(winget.Unanswered, "3 of the 4 files"):
+            self.confirm(changed_files=4)
 
     def test_one_that_moves_while_it_is_read_is_refused(self):
         self.confirm()
@@ -521,10 +642,11 @@ class Yaml(unittest.TestCase):
         self.assertEqual(winget_yaml.read("A: 'it''s'\nB: \"q\\\"\"\nC:\n- x\n"), {"A": "it's", "B": 'q"', "C": ["x"]})
         # What PyYAML gives for the same.
         for text, said in {"A: |-\n  x\n  # y\n\n    z \n\nB: 1\n": {"A": "x\n# y\n\n  z ", "B": "1"}, "A: |\n  x\n\n\n": {"A": "x\n"},
-                           "A: |+\n  x\n\n": {"A": "x\n\n"}, "A: |-\n\n  x\n# y\nB: 1\n": {"A": "\nx", "B": "1"},
+                           "A: |\n  x\nB: 1\n": {"A": "x\n", "B": "1"}, "A: |-\n  x\n\n\n": {"A": "x"},
+                           "A: |-\n\n  x\n# y\nB: 1\n": {"A": "\nx", "B": "1"},
                            "A:\n- B: |-\n    x\n  C: 1\n": {"A": [{"B": "x", "C": "1"}]}, "A: |-\r\n  x\r\n  y\r\n": {"A": "x\ny"}}.items():
             self.assertEqual(winget_yaml.read(text), said)
-        for text in ("A: >-\n  x\n", "A: |2-\n  x\n", "A: |-\nB: 1\n", "A: |-\n     \n  x\n", "A: |-\n  x\n y\n", "A: x\u2028# y\n", "A: x\u0085\n",
+        for text in ("A: |+\n  x\n", "A: |+\n  x\nB: 1\n", "A: |\n  x", "A: |-\n  x", "A: # x\n", "A: >-\n  x\n", "A: |2-\n  x\n", "A: |-\nB: 1\n", "A: |-\n     \n  x\n", "A: |-\n  x\n y\n", "A: x\u2028# y\n", "A: x\u0085\n",
                      "A:\tx\n", "A: null\n", "A: ~\n", "A:\n- - x\n", "---\nA: 1\n", "", "A: 1\nA: 2\n", "A: [1]\n", "A: &x 1\n", "A: 1 # why\n", "A: 'x\n", "A:\n", "A: 1\n  B: 2\n", "A: x\n  y\n", "- A: 1\nB: 2\n"):
             with self.subTest(text), self.assertRaises(ValueError):
                 winget_yaml.read(text)

@@ -21,11 +21,13 @@ It looks by itself because nothing can tell it. `release.yml` publishes with the
 
 **What is never sent:** a draft, a pre-release, a release GitHub doesn't mark immutable, one before 0.4.0, one without an installer for each processor, one older than the catalog's newest, one that is there already, or one whose manifests don't name Microsoft's runtime (see [Dependencies](#dependencies)). Each has a test in `scripts/release/test_winget.py`.
 
-**Trying again is safe.** Run the failed run again, or start a new one: it stops at what is already there. Whether it is there is decided by the files of a pull request, not by its title. `winget.py` first looks at the pull requests that name Shellglow and at those from our fork. If they give no reason to stop, it reads the files of every open pull request in winget-pkgs, which takes about fifteen minutes, before it says that a release is to be sent. `submit` does that again after the approval. If GitHub gives no whole answer, the run stops.
+**Trying again is safe.** Run the failed run again, or start a new one: it stops at what is already there. Whether it is there is decided by the files of a pull request, not by its title. `winget.py` first looks at the pull requests that name Shellglow and at those from our fork. If they give no reason to stop, it reads the files of every open pull request in winget-pkgs, which takes fifteen to twenty minutes, before it says that a release is to be sent. `submit` does that again after the approval.
+
+**Only a whole list counts.** Each open pull request GitHub counts at the start has to be listed, or be one that GitHub says was closed meanwhile. One opened or reopened meanwhile is read too. The files of each have to be as many as GitHub counts; otherwise the run looks at what is in Shellglow's folder at that pull request's commit. If one is missing, the run stops and sends nothing. Run it again, or wait for the next look.
 
 Two cases are left:
 
-- Someone can open one in the minutes between that look and ours. winget-pkgs then has two: close ours.
+- Someone can open one after the last look, which is at the end of that list, and before ours. winget-pkgs then has two: close ours.
 - One that was closed without merging and names Shellglow nowhere in its title, text or comments isn't found, so it doesn't stop ours.
 
 A run that finds a pull request open sends nothing and compares it with what was checked, so a failed `confirm` isn't passed over: each look fails until the pull request is right, closed or merged. That is for the newest release only. For an older one, run the workflow by hand with its `version`.

@@ -24,14 +24,14 @@ def word(text: str) -> str:
         except ValueError:
             raise ValueError(f"can't read: {text}") from None
     # Anchors, tags, lists and mappings on one line, a list in a list, a comment after a value, and nothing at all.
-    if (text[:1] in tuple("&*!%@`[]{}|>,") or text in ("", "-", "?", "~", "null", "Null", "NULL") or text[:2] in ("- ", "? ", ": ")
+    if (text[:1] in tuple("&*!%@`[]{}|>,#") or text in ("", "-", "?", "~", "null", "Null", "NULL") or text[:2] in ("- ", "? ", ": ")
             or " #" in text or ": " in text or text.endswith(":")):
         raise ValueError(f"can't read: {text}")
     return text
 
 
 def literal(lines: list[str], at: int, indent: int, end: str) -> tuple[str, int]:
-    """The text under a `|`, `|-` or `|+`, whose key stands at `indent`, as it is: a # or an empty line is part of it."""
+    """The text under a `|` or `|-`, whose key stands at `indent`, as it is: a # or an empty line is part of it."""
     first = next((n for n in range(at, len(lines)) if lines[n].strip(" ")), len(lines))
     deep = len(lines[first]) - len(lines[first].lstrip(" ")) if first < len(lines) else 0
     if deep <= indent or any(len(line) > deep for line in lines[at:first]):
@@ -40,10 +40,7 @@ def literal(lines: list[str], at: int, indent: int, end: str) -> tuple[str, int]
     while at < len(lines) and (not lines[at].strip(" ") or lines[at].startswith(" " * deep)):
         said.append(lines[at][deep:])
         at += 1
-    text = "\n".join(said)
-    if end != "+":
-        text = text.rstrip("\n") + ("" if end else "\n")
-    return text, at
+    return "\n".join(said).rstrip("\n") + ("" if end else "\n"), at
 
 
 def read(text: str) -> Any:
@@ -81,7 +78,9 @@ def read(text: str) -> Any:
             key = re.match(r"(\w+):(?: +(.*))?$", look(at)[1])
             if not key or key[1] in found:
                 raise ValueError(f"can't read, or there twice: {look(at)[1]}")
-            if start := re.fullmatch(r"\|([-+]?)", key[2] or ""):
+            # Not `|+`, which also keeps the empty lines at the end, nor a text in a file whose last line has no end:
+            # nobody writes them here, and what they say hangs on what can't be seen.
+            if (start := re.fullmatch(r"\|(-?)", key[2] or "")) and lines[-1] == "":
                 found[key[1]], at = literal(lines, at + 1, indent, start[1])
                 at = next_from(at)
                 continue
