@@ -3,6 +3,7 @@
 import base64
 import copy
 import io
+import itertools
 import os
 import random
 import re
@@ -139,7 +140,7 @@ class Case(unittest.TestCase):
             one = every[int(m[1])]
             return one["files"][first:first + 100] if m[2] else {"changed_files": len(one["files"])} | one
         if whole == f"{catalog}/issues/events?per_page=100":
-            return []
+            return [{"id": 1, "event": "labeled", "created_at": "2020-01-01T00:00:00Z", "issue": None}]
         raise AssertionError(f"asked for {path}")
 
     def plan(self, *args, **options):
@@ -417,7 +418,8 @@ class World:
             self.fault(order, self.asked[-1][1], answer)
             return {"data": {"repository": {"pullRequests": answer}}}
         if m := re.search(r"/issues/events\?per_page=100&page=(\d+)$", path):
-            return self.events[::-1][100 * int(m[1]) - 100:100 * int(m[1])]
+            old = {"id": -1, "event": "labeled", "created_at": winget.stamp(0), "issue": None}
+            return [*self.events[::-1], old][100 * int(m[1]) - 100:100 * int(m[1])]
         n = int(re.search(r"/pulls/(\d+)", path)[1])
         files = [{"status": c.lower(), "filename": f} for c, f in self.pulls[n]["files"]]
         return files if "/files" in path else {"changed_files": len(files)}
@@ -492,10 +494,59 @@ class Meanwhile(unittest.TestCase):
                 world = World(self.BEFORE, history)
                 world.fault = fault
                 # On one page nothing more follows, the last look has all of them again, and it is over before 30 is opened.
-                if page == 50 and not what.startswith(("the end", "all")):
+                if page == 50 and not what.startswith("all"):
                     continue
                 with self.subTest(what, page=page), self.assertRaises(winget.Unanswered):
                     world.look(page)
+
+    def test_what_was_listed_before_does_not_stand_for_a_list_that_is_short(self):
+        # All changed just now, so the last look is several pages, and is begun again. Then one that was read already
+        # gets our files and is on top, and the new list leaves it out: alone, with all others, or for one twice.
+        def nothing(nodes, more):
+            return [], False
+
+        def the_rest_of_the_page(nodes, more):
+            return nodes[1:], False
+
+        def the_rest_and_more(nodes, more):
+            return nodes[1:], more
+
+        def one_twice(nodes, more):
+            return [*nodes[1:], nodes[-1]], more
+
+        def too_early(nodes, more):
+            return nodes, False
+
+        for size, page in ((20, 3), (123, 50), (100, 50)):
+            for short, once in itertools.product((nothing, the_rest_of_the_page, the_rest_and_more, one_twice, too_early, None), (True, False)):
+                world, begun = World({n: World.OTHER for n in range(1, size + 1)}), []
+                for n, pull in world.pulls.items():
+                    pull["updated"] = 960 + n // 4
+
+                def fault(order, asked, answer, world=world, begun=begun, short=short, once=once):
+                    if order != "UPDATED_AT":
+                        return
+                    if asked == 1:
+                        begun.append(1)
+                    if len(begun) == 1 and not answer["pageInfo"]["hasNextPage"]:
+                        world.history = [(world.second + 1, 1, World.OURS)]
+                    elif asked == 1 and short and (len(begun) == 2 or len(begun) > 2 and not once):
+                        answer["nodes"], answer["pageInfo"]["hasNextPage"] = short(answer["nodes"], answer["pageInfo"]["hasNextPage"])
+
+                world.fault = fault
+                with self.subTest(short and short.__name__, size=size, once=once):
+                    if short and not once:
+                        try:
+                            self.assertEqual(world.look(page), {1})
+                        except winget.Unanswered:
+                            pass
+                    else:
+                        self.assertEqual(world.look(page), {1})
+                    self.assertGreater(len(begun), 1)
+
+    def test_events_that_stop_are_no_answer(self):
+        with self.assertRaisesRegex(winget.Unanswered, "stopped before its end"):
+            winget.changes_since(lambda path: [], winget.stamp(0))
 
     def test_a_list_that_repeats_itself_ends(self):
         for order in "CREATED_AT", "UPDATED_AT":

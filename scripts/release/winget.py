@@ -193,13 +193,19 @@ def stamp(moment: float) -> str:
 
 
 def open_page(get: Get, order: str, after: str) -> dict:
+    """One page, when it has as many as it says: each page by itself, as what one leaves out another may have had."""
     size = PAGE
     while True:
         try:
             answer = there(get, "graphql", query=OPEN, order=order, first=str(size), **({"after": after} if after else {}))
             listed = answer["data"]["repository"]["pullRequests"]
-            if listed["pageInfo"]["hasNextPage"] and len(listed["nodes"]) != size:
-                raise Unanswered(f"{len(listed['nodes'])} open pull requests on a page of {size}")
+            more, there_are = listed["pageInfo"]["hasNextPage"], listed["totalCount"]
+            different = len({node["number"] for node in listed["nodes"]})
+            # Only of the first page is it known whether others follow. The last one is up to who reads the list.
+            if (different != len(listed["nodes"]) or different > size or more and different != size
+                    or not after and (different != min(size, there_are) or more != (there_are > size))):
+                raise Unanswered(f"{different} of {there_are} open pull requests on a page of {size}, "
+                                 f"{'with' if more else 'without'} another to follow")
             return listed
         except Unanswered:
             # GitHub gives up on an answer after ten seconds, and some pages take longer than others.
@@ -233,7 +239,9 @@ def changes_since(get: Get, moment: str) -> dict[int, list[tuple[str, str]]]:
         for event in listed:
             if event["event"] in ("closed", "reopened") and event["created_at"] > moment and "pull_request" in (event["issue"] or {}):
                 found.setdefault(event["issue"]["number"], {})[event["id"]] = (event["created_at"], event["event"])
-        if not listed or listed[-1]["created_at"] <= moment:
+        if not listed:
+            raise Unanswered("the list of what happened in the catalog stopped before its end")
+        if listed[-1]["created_at"] <= moment:
             return {n: [events[i] for i in sorted(events)] for n, events in found.items()}
     raise Unanswered("the list of what happened in the catalog is too long")
 
@@ -277,14 +285,17 @@ def last_look(get: Get, sent: dict[int, set[str]], since: str, started: str, cou
     # list was begun is read again, until that is one page: a single answer, in which nothing can move.
     for _ in range(10):
         ended, left_open, latest, read = "", 0, "", 0
+        listed_now: set[int] = set()
         for listed in open_pages(get, "UPDATED_AT"):
             read += 1
             if not ended:
                 ended, left_open = stamp(now()), listed["totalCount"]
                 latest = max((node["updatedAt"] for node in listed["nodes"]), default="")
             recent |= {node["number"]: node for node in listed["nodes"]}
-            if not listed["pageInfo"]["hasNextPage"] and len(recent) < left_open:
-                raise Unanswered(f"only {len(recent)} of {left_open} open pull requests were listed by their last change")
+            # This time, not with those of the times before: they may have changed since.
+            listed_now |= {node["number"] for node in listed["nodes"]}
+            if not listed["pageInfo"]["hasNextPage"] and len(listed_now) < listed["totalCount"]:
+                raise Unanswered(f"only {len(listed_now)} of {listed['totalCount']} open pull requests were listed by their last change")
             # Those before that moment were read since they changed.
             if listed["nodes"] and listed["nodes"][-1]["updatedAt"] < since:
                 break
