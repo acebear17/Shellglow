@@ -23,7 +23,7 @@ It looks by itself because nothing can tell it. `release.yml` publishes with the
 
 **Trying again is safe.** Run the failed run again, or start a new one: it stops at what is already there. Whether it is there is decided by the files of a pull request, not by its title. `winget.py` first looks at the pull requests that name Shellglow and at those from our fork. If they give no reason to stop, it reads the files of every open pull request in winget-pkgs, which takes fifteen to twenty minutes, before it says that a release is to be sent. `submit` does that again after the approval.
 
-**Only a whole list counts.** Each open pull request GitHub counts at the start has to be listed, or be one that GitHub says was closed meanwhile. One opened or reopened meanwhile is read too. The files of each have to be as many as GitHub counts; otherwise the run looks at what is in Shellglow's folder at that pull request's commit. If one is missing, the run stops and sends nothing. Run it again, or wait for the next look.
+**Only a whole list counts.** Reading all open pull requests takes some minutes, and meanwhile others are opened, changed, closed and reopened. GitHub counts the open ones at the start and at the end, and both numbers have to be exactly those the run listed, allowing for those GitHub says were closed or reopened. At the end, the run reads again each one that changed since the start, also if it had read it before. The files of each have to be as many as GitHub counts; otherwise the run looks at what is in Shellglow's folder at that pull request's commit. If the numbers differ after three tries, or one about Shellglow was closed or merged meanwhile, the run stops and sends nothing. Run it again, or wait for the next look.
 
 Two cases are left:
 

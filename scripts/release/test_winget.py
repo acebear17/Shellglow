@@ -4,6 +4,7 @@ import base64
 import copy
 import io
 import os
+import random
 import re
 import shutil
 import subprocess
@@ -13,6 +14,7 @@ import unittest
 import zipfile
 from contextlib import redirect_stdout
 from pathlib import Path
+from unittest import mock
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -82,13 +84,14 @@ class Case(unittest.TestCase):
         # What a search finds, others that are open, and those from branches of the fork.
         self.searched, self.others, self.ours, self.incomplete = [], [], [], False
         self.answers, self.unlisted, self.most = {}, 0, 100
-        # What happens while the open ones are listed: closed before their page came, opened after it began, and what
-        # GitHub then tells of it, as (number, change), the first first.
-        self.closed, self.opened, self.asked, self.events = [], [], 0, []
+        # Nothing is waited for.
+        for patched in mock.patch.object(winget.time, "sleep"),:
+            patched.start()
+            self.addCleanup(patched.stop)
         # What the package's folder has at the commit of a pull request.
         self.heads = {}
 
-    def get(self, path, query="", first="", after="0"):
+    def get(self, path, query="", order="", first="", after="0"):
         asked = first
         if path in self.answers:
             return self.answers[path]
@@ -117,17 +120,15 @@ class Case(unittest.TestCase):
             return [{"name": v, "type": "dir"} for v in self.heads[int(m[1])]] or None
         if path == "graphql":
             self.assertEqual(query, winget.OPEN)
-            self.asked += after == "0"
-            # The list is asked for from the top a second time at the end.
-            listed = [*(self.opened if self.asked > 1 else []), *(p for p in every.values() if p["state"] == "open")]
+            listed = sorted((p for p in every.values() if p["state"] == "open"), key=lambda p: -p["number"])
             if int(asked) > self.most:
                 raise winget.Unanswered("HTTP 502")
             end = int(after) + int(asked)
             some = listed[int(after):end]
             kinds = {"added": "ADDED", "modified": "MODIFIED", "removed": "DELETED"}
             return {"data": {"repository": {"pullRequests": {
-                "totalCount": len(listed) + len(self.closed) + self.unlisted, "pageInfo": {"hasNextPage": end < len(listed), "endCursor": str(end)},
-                "nodes": [{"number": p["number"], "url": p["html_url"], "files": {
+                "totalCount": len(listed) + self.unlisted, "pageInfo": {"hasNextPage": end < len(listed), "endCursor": str(end)},
+                "nodes": [{"number": p["number"], "url": p["html_url"], "updatedAt": "2020-01-01T00:00:00Z", "files": {
                     "totalCount": p.get("changed_files", len(p["files"])),
                     "nodes": [{"path": f["filename"], "changeType": kinds[f["status"]]} for f in p["files"][:10]]}} for p in some]}}}}
         if m := re.fullmatch(rf"repos/{FORK}/git/matching-refs/heads/(.+)", path):
@@ -135,15 +136,10 @@ class Case(unittest.TestCase):
         if path.startswith(f"{catalog}/pulls?state=all&head="):
             return [p for p in self.ours if winget.quote(f"{SUBMITTER}:{p['head']['ref']}") == path.split("head=")[1]]
         if m := re.fullmatch(rf"{catalog}/pulls/(\d+)(/files\?per_page=100)?", whole):
-            one = every.get(int(m[1])) or next(p for p in self.opened if p["number"] == int(m[1]))
+            one = every[int(m[1])]
             return one["files"][first:first + 100] if m[2] else {"changed_files": len(one["files"])} | one
         if whole == f"{catalog}/issues/events?per_page=100":
-            told = [*((n, "closed") for n in self.closed), *self.events, *((5, "labeled") for _ in range(130))]
-            told = [{"id": i, "event": what, "created_at": "2999-01-01T00:00:00Z",
-                     "issue": {"number": n, "html_url": f"https://example.com/{n}", "pull_request": {}}} for i, (n, what) in enumerate(told)]
-            # Before the start: not to be counted.
-            told.insert(0, told[0] | {"id": -1, "event": "closed", "created_at": "2020-01-01T00:00:00Z"})
-            return told[::-1][first:first + 100]
+            return []
         raise AssertionError(f"asked for {path}")
 
     def plan(self, *args, **options):
@@ -240,63 +236,9 @@ class Plan(Case):
         self.others = [pull(n, files=[("added", "manifests/o/Other/App/1.0/Other.App.yaml")]) for n in range(100, 150)]
         self.assertTrue(self.plan().send)
         for missing in 1, 10, -1:
-            self.unlisted, self.asked = missing, 0
-            with self.subTest(missing), self.assertRaisesRegex(winget.Unanswered, "50 were listed and 0 closed"):
+            self.unlisted = missing
+            with self.subTest(missing), self.assertRaisesRegex(winget.Unanswered, "counted 5[1-9]|counted 60|counted 49|only 50 of"):
                 self.plan()
-
-    def test_an_empty_last_page_hides_nothing(self):
-        # Ours would have been the last of 51.
-        def page(numbers, more):
-            files = {"totalCount": 1, "nodes": [{"path": "manifests/o/x", "changeType": "ADDED"}]}
-            return {"data": {"repository": {"pullRequests": {
-                "totalCount": 51, "pageInfo": {"hasNextPage": more, "endCursor": "50"},
-                "nodes": [{"number": n, "url": "", "files": files} for n in numbers]}}}}
-
-        real = self.get
-
-        def get(path, **fields):
-            if path != "graphql":
-                return real(path, **fields)
-            return page([], False) if "after" in fields else page(range(100, 150), True)
-
-        with self.assertRaisesRegex(winget.Unanswered, "of the catalog's 51"):
-            winget.plan(get, REPOSITORY)
-
-    def test_those_closed_meanwhile_are_accounted_for(self):
-        self.others = [pull(n, files=[("added", "manifests/o/Other/App/1.0/Other.App.yaml")]) for n in range(100, 160)]
-        self.closed = [120, 121, 122]
-        self.others = [p for p in self.others if p["number"] not in self.closed]
-        self.assertTrue(self.plan().send)
-        # One is missing, however many were closed.
-        self.unlisted, self.asked = 1, 0
-        with self.assertRaisesRegex(winget.Unanswered, "57 were listed and 3 closed"):
-            self.plan()
-        # One that was opened and closed meanwhile wasn't among those counted. One closed after it was listed was.
-        self.unlisted, self.asked, self.events = 0, 0, [(900, "closed"), (130, "closed")]
-        self.assertTrue(self.plan().send)
-
-    def test_those_reopened_meanwhile_are_accounted_for(self):
-        self.others = [pull(n, files=[("added", "manifests/o/Other/App/1.0/Other.App.yaml")]) for n in range(100, 160)]
-        # 110 was closed at the start, and is listed now; 111 only had its checks started again.
-        self.events, self.unlisted = [(110, "reopened"), (111, "closed"), (111, "reopened")], -1
-        self.assertTrue(self.plan().send)
-        # It doesn't stand in for one that is missing.
-        self.unlisted, self.asked = 0, 0
-        with self.assertRaisesRegex(winget.Unanswered, "59 were listed and 0 closed"):
-            self.plan()
-        # Reopened after its page was read: not in the list, and looked at all the same.
-        self.events, self.asked = [(50, "reopened")], 0
-        self.ours = [pull(50, title="New things", state="closed")]
-        self.assertEqual(self.plan().pull, 50)
-        self.events, self.asked = [(50, "reopened"), (50, "closed")], 0
-        self.assertTrue(self.plan().send)
-
-    def test_one_opened_meanwhile_counts(self):
-        self.others = [pull(n, files=[("added", "manifests/o/Other/App/1.0/Other.App.yaml")]) for n in range(100, 160)]
-        self.opened = [pull(n, files=[("added", "manifests/o/Other/App/1.0/Other.App.yaml")]) for n in range(300, 360)]
-        self.assertTrue(self.plan().send)
-        self.opened, self.asked = [*self.opened, pull(200, title="New things")], 0
-        self.assertEqual(self.plan().pull, 200)
 
     def test_a_list_of_files_cut_short_is_not_believed(self):
         other = [{"status": "added", "filename": f"manifests/o/{n}", "sha": ""} for n in range(10)]
@@ -350,12 +292,6 @@ class Plan(Case):
         for has in [], ["0.4.0"]:
             self.heads = {7: has}
             self.assertTrue(self.plan().send)
-
-    def test_a_list_that_does_not_go_on_is_no_answer(self):
-        page = {"totalCount": 9, "pageInfo": {"hasNextPage": True, "endCursor": "x"}, "nodes": []}
-        self.answers["graphql"] = {"data": {"repository": {"pullRequests": page}}}
-        with self.assertRaisesRegex(winget.Unanswered, "doesn't go on"):
-            self.plan()
 
     def test_ours_is_found_by_its_branch(self):
         self.ours = [pull(8, state="closed", branch="Shellglow.Shellglow-0.5.0-0a1b")]
@@ -422,6 +358,204 @@ class Plan(Case):
             for value in ("true", "false", ""):
                 self.assertEqual(winget.main(["plan", "--version", "0.5.0", f"--again={value}"]), 0)
         self.assertEqual(given, [True, False, False])
+
+
+class World:
+    """winget-pkgs with a clock: each question takes a second, and pull requests change between any two of them.
+    `history` is (second, number, change), a change being open, close, reopen or the files it has from then on."""
+
+    OTHER, OURS = [("ADDED", "manifests/o/Other/App/1.0/Other.App.yaml")], [("ADDED", f"{winget.FOLDER}/0.5.0/{winget.FILES[0]}")]
+
+    def __init__(self, before, history=()):
+        self.second = 1000
+        self.pulls = {n: {"open": True, "files": files, "updated": n} for n, files in before.items()}
+        self.history, self.events, self.asked, self.truth = sorted(history, key=lambda change: change[0]), [], [], None
+        # Puts a fault into an answer of GraphQL: (which look, which page of it, answer).
+        self.fault = lambda order, page, answer: None
+
+    def now(self):
+        return float(self.second)
+
+    def sleep(self, seconds):
+        self.second += int(seconds)
+
+    def go_on(self):
+        self.second += 1
+        while self.history and self.history[0][0] <= self.second:
+            second, n, change = self.history.pop(0)
+            if change == "open":
+                self.pulls[n] = {"open": True, "files": self.OTHER}
+            elif change in ("close", "reopen"):
+                self.pulls[n]["open"] = change == "reopen"
+                self.events.append({"id": len(self.events), "event": {"close": "closed", "reopen": "reopened"}[change],
+                                    "created_at": winget.stamp(second), "issue": {"number": n, "pull_request": {}}})
+            else:
+                self.pulls[n]["files"] = change
+            self.pulls[n]["updated"] = second
+
+    def get(self, path, query="", order="", first="0", after=""):
+        self.go_on()
+        if path == "graphql":
+            def place(n):
+                return (self.pulls[n]["updated"], n) if order == "UPDATED_AT" else (n, n)
+
+            if not after:
+                self.asked.append([order, 0])
+                # Those open at the last look are the ones that count.
+                self.truth = {n for n, p in self.pulls.items() if p["open"] and p["files"] == self.OURS}
+            self.asked[-1][1] += 1
+            if self.asked[-1][1] > 200:
+                raise AssertionError("it never ends")
+            still = sorted((n for n, p in self.pulls.items() if p["open"]), key=place, reverse=True)
+            rest = [n for n in still if not after or place(n) < tuple(map(int, after.split()))]
+            some = rest[:int(first)]
+            answer = {"totalCount": len(still), "pageInfo": {
+                "hasNextPage": len(rest) > len(some), "endCursor": " ".join(map(str, place(some[-1]))) if some else None}, "nodes": [
+                {"number": n, "url": "", "updatedAt": winget.stamp(self.pulls[n]["updated"]), "files": {
+                    "totalCount": len(self.pulls[n]["files"]),
+                    "nodes": [{"changeType": c, "path": f} for c, f in self.pulls[n]["files"]]}} for n in some]}
+            self.fault(order, self.asked[-1][1], answer)
+            return {"data": {"repository": {"pullRequests": answer}}}
+        if m := re.search(r"/issues/events\?per_page=100&page=(\d+)$", path):
+            return self.events[::-1][100 * int(m[1]) - 100:100 * int(m[1])]
+        n = int(re.search(r"/pulls/(\d+)", path)[1])
+        files = [{"status": c.lower(), "filename": f} for c, f in self.pulls[n]["files"]]
+        return files if "/files" in path else {"changed_files": len(files)}
+
+    def look(self, page=3):
+        """The numbers of the pull requests found."""
+        with (mock.patch.object(winget, "PAGE", page), mock.patch.object(winget, "now", self.now),
+              mock.patch.object(winget.time, "sleep", self.sleep)):
+            return {pull["number"] for pull, _ in winget.every_open_one(self.get)}
+
+
+class Meanwhile(unittest.TestCase):
+    """What happens to the catalog's pull requests while all of them are read."""
+
+    BEFORE = {n: World.OTHER for n in range(10, 30)}
+
+    def test_changes_are_followed(self):
+        ours = World.OURS
+        for what, history, found in (
+            ("nothing", [], set()),
+            ("opened", [(1003, 30, "open"), (1003, 30, ours)], {30}),
+            ("closed before its page", [(1003, 11, "close")], set()),
+            ("closed after its page", [(1005, 28, "close")], set()),
+            ("one closed, one opened", [(1003, 11, "close"), (1003, 30, "open")], set()),
+            ("closed and reopened with other files", [(1004, 28, "close"), (1005, 28, ours), (1006, 28, "reopen")], {28}),
+            ("other files, never closed", [(1005, 28, ours)], {28}),
+            ("other files, and changed again during the last look", [(1005, 28, ours), (1010, 28, ours)], {28}),
+            ("ours no longer", [(1003, 11, ours), (1006, 11, World.OTHER)], set()),
+            ("opened and closed", [(1002, 30, "open"), (1004, 30, "close")], set()),
+        ):
+            with self.subTest(what):
+                self.assertEqual(World(self.BEFORE, history).look(), found)
+        # One that was closed at the start, and is reopened before or after its page.
+        for second in 1003, 1007:
+            world = World(self.BEFORE | {15: ours, 27: ours}, [(second, 15, "reopen"), (second, 27, "reopen")])
+            world.pulls[15]["open"] = world.pulls[27]["open"] = False
+            self.assertEqual(world.look(), {15, 27})
+
+    def test_one_merged_meanwhile_is_not_passed_over(self):
+        for number, second in (11, 1003), (28, 1006):
+            with self.subTest(number), self.assertRaisesRegex(winget.Unanswered, f"{number} is about .* closed or merged"):
+                World(self.BEFORE, [(second - 1, number, World.OURS), (second, number, "close")]).look()
+
+    def test_an_answer_that_leaves_something_out_is_no_answer(self):
+        def without(number, order):
+            def fault(asked, page, answer):
+                if asked == order:
+                    answer["nodes"] = [n for n in answer["nodes"] if n["number"] != number]
+            return fault
+
+        def empty_end(order):
+            def fault(asked, page, answer):
+                if asked == order and (not answer["pageInfo"]["hasNextPage"] or asked == "UPDATED_AT"):
+                    answer["nodes"], answer["pageInfo"]["hasNextPage"] = [], False
+            return fault
+
+        def ends_early(order):
+            def fault(asked, page, answer):
+                if asked == order:
+                    answer["pageInfo"]["hasNextPage"] = False
+                    for node in answer["nodes"]:
+                        node["updatedAt"] = winget.stamp(5000)
+            return fault
+
+        opened = [(1003, 30, "open"), (1003, 30, World.OURS)]
+        for what, fault, history in (
+            ("an old one", without(10, "CREATED_AT"), []), ("the new one", without(30, "UPDATED_AT"), opened),
+            ("the end of the first list", empty_end("CREATED_AT"), []), ("all of the last look", empty_end("UPDATED_AT"), opened),
+            ("the rest of the first list", ends_early("CREATED_AT"), []), ("the rest of the last look", ends_early("UPDATED_AT"), []),
+        ):
+            for page in 3, 50:
+                world = World(self.BEFORE, history)
+                world.fault = fault
+                # On one page nothing more follows, the last look has all of them again, and it is over before 30 is opened.
+                if page == 50 and not what.startswith(("the end", "all")):
+                    continue
+                with self.subTest(what, page=page), self.assertRaises(winget.Unanswered):
+                    world.look(page)
+
+    def test_a_list_that_repeats_itself_ends(self):
+        for order in "CREATED_AT", "UPDATED_AT":
+            for same in "cursor", "page", "both":
+                world, kept = World(self.BEFORE, [(1003, n, "open") for n in range(30, 90)]), {}
+
+                def fault(asked, page, answer, order=order, same=same, kept=kept):
+                    if asked == order:
+                        answer["pageInfo"]["hasNextPage"] = True
+                        if same != "page":
+                            answer["pageInfo"]["endCursor"] = kept.setdefault("cursor", answer["pageInfo"]["endCursor"])
+                        if same != "cursor":
+                            answer["nodes"] = kept.setdefault("nodes", answer["nodes"])
+
+                world.fault = fault
+                with self.subTest(order, same=same), self.assertRaises(winget.Unanswered):
+                    world.look()
+
+    def test_whatever_happens_an_open_one_is_never_missed(self):
+        # Made-up histories, the same in each run. Without a fault there has to be an answer, and the right one. With
+        # one left out of the lists there may be none, but not a wrong one.
+        chance = random.Random(1)
+        answers = 0
+        for run in range(1500):
+            before = {n: World.OTHER for n in range(10, 10 + chance.randint(1, 25))}
+            state, history, top = dict.fromkeys(before, True), [], max(before)
+            shut = {n for n in before if chance.random() < 0.2}
+            state |= dict.fromkeys(shut, False)
+            # One change of one pull request a second, up to the last look.
+            for second in sorted(chance.sample(range(1001, 1012), chance.randint(0, 8))):
+                kind = chance.choice(["open", "turn", "turn", "files", "files"])
+                n = chance.choice(sorted(state))
+                if kind == "open":
+                    top += 1
+                    n, state[top] = top, True
+                    history.append((second, n, "open"))
+                elif kind == "turn":
+                    history.append((second, n, "close" if state[n] else "reopen"))
+                    state[n] = not state[n]
+                else:
+                    history.append((second, n, chance.choice([World.OURS, World.OURS, World.OTHER])))
+            world, hidden = World(before, history), chance.choice(sorted(state)) if run % 2 else 0
+            for n in shut:
+                world.pulls[n]["open"] = False
+
+            def fault(order, page, answer, hidden=hidden, part=chance.choice(["CREATED_AT", "UPDATED_AT", ""])):
+                if part in ("", order):
+                    answer["nodes"] = [n for n in answer["nodes"] if n["number"] != hidden]
+
+            world.fault = fault
+            # Changes go on during the last look: what counts is that none is missed that was open when it began.
+            try:
+                found = world.look(chance.choice([3, 7, 50]))
+            except winget.Unanswered as e:
+                if not hidden:
+                    self.assertRegex(str(e), "closed or merged just now", f"run {run}: {history}")
+                continue
+            answers += 1
+            self.assertLessEqual(world.truth - {n for _, n, _ in world.history}, found, f"run {run}, without {hidden}: {before} {shut} {history}")
+        self.assertGreater(answers, 700)
 
 
 class Manifests(Case):

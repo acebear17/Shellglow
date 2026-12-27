@@ -35,7 +35,7 @@ import sys
 import time
 import zipfile
 from pathlib import Path
-from typing import Any, Callable, NamedTuple
+from typing import Any, Callable, Iterator, NamedTuple
 from urllib.parse import quote
 
 import winget_yaml
@@ -56,10 +56,11 @@ RUNTIME = "Microsoft.VCRedist.2015+."
 # Gives the answer of GitHub's API to a path, with fields for GraphQL, or None when there is nothing there.
 Get = Callable[..., Any]
 # A page of the catalog's open pull requests with the files of each.
-OPEN = """query($first: Int!, $after: String) { repository(owner: "%s", name: "%s") {
-  pullRequests(first: $first, after: $after, states: OPEN, orderBy: {field: CREATED_AT, direction: DESC}) {
+PAGE = 50
+OPEN = """query($first: Int!, $after: String, $order: IssueOrderField!) { repository(owner: "%s", name: "%s") {
+  pullRequests(first: $first, after: $after, states: OPEN, orderBy: {field: $order, direction: DESC}) {
     totalCount pageInfo { hasNextPage endCursor }
-    nodes { number url files(first: 10) { totalCount nodes { path changeType } } } } } }""" % tuple(CATALOG.split("/"))
+    nodes { number url updatedAt files(first: 10) { totalCount nodes { path changeType } } } } } }""" % tuple(CATALOG.split("/"))
 
 
 class Refused(Exception):
@@ -182,13 +183,24 @@ def version_in(path: str) -> str | None:
     return path[len(FOLDER) + 1:].split("/")[0] if path.lower().startswith(FOLDER.lower() + "/") else None
 
 
-def open_ones(get: Get, after: str = "") -> dict:
-    """One page of the catalog's open pull requests, the newest first."""
-    size = 50
+def now() -> float:
+    return time.time()
+
+
+def stamp(moment: float) -> str:
+    """A moment as GitHub writes it."""
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(moment))
+
+
+def open_page(get: Get, order: str, after: str) -> dict:
+    size = PAGE
     while True:
         try:
-            answer = there(get, "graphql", query=OPEN, first=str(size), **({"after": after} if after else {}))
-            return answer["data"]["repository"]["pullRequests"]
+            answer = there(get, "graphql", query=OPEN, order=order, first=str(size), **({"after": after} if after else {}))
+            listed = answer["data"]["repository"]["pullRequests"]
+            if listed["pageInfo"]["hasNextPage"] and len(listed["nodes"]) != size:
+                raise Unanswered(f"{len(listed['nodes'])} open pull requests on a page of {size}")
+            return listed
         except Unanswered:
             # GitHub gives up on an answer after ten seconds, and some pages take longer than others.
             if size < 10:
@@ -196,82 +208,130 @@ def open_ones(get: Get, after: str = "") -> dict:
             size //= 2
 
 
-def changes_since(get: Get, moment: str) -> dict[int, list[dict]]:
-    """What closed and reopened the catalog's pull requests after a moment, the first change of each first."""
-    found: dict[int, list[dict]] = {}
+def open_pages(get: Get, order: str) -> Iterator[dict]:
+    """The catalog's open pull requests page by page, the newest or the last changed first. A list that repeats itself
+    is no answer."""
+    after, seen = "", set()
+    while True:
+        listed = open_page(get, order, after)
+        yield listed
+        if not listed["pageInfo"]["hasNextPage"]:
+            return
+        numbers = {node["number"] for node in listed["nodes"]}
+        after = listed["pageInfo"]["endCursor"]
+        if not after or after in seen or numbers <= seen:
+            raise Unanswered("the list of the catalog's open pull requests doesn't go on")
+        seen |= numbers | {after}
+
+
+def changes_since(get: Get, moment: str) -> dict[int, list[tuple[str, str]]]:
+    """When the catalog's pull requests were closed and reopened after a moment: (time, change), the first one first."""
+    found: dict[int, dict[int, tuple[str, str]]] = {}
     for page in range(1, 101):
-        # The newest first.
+        # The newest first. A new event moves the others to the next page, and one is there twice.
         listed = there(get, f"repos/{CATALOG}/issues/events?per_page=100&page={page}")
         for event in listed:
             if event["event"] in ("closed", "reopened") and event["created_at"] > moment and "pull_request" in (event["issue"] or {}):
-                changes = found.setdefault(event["issue"]["number"], [])
-                # A new event moves the others to the next page, and one is there twice.
-                if event["id"] not in (c["id"] for c in changes):
-                    changes.insert(0, event)
+                found.setdefault(event["issue"]["number"], {})[event["id"]] = (event["created_at"], event["event"])
         if not listed or listed[-1]["created_at"] <= moment:
-            return found
+            return {n: [events[i] for i in sorted(events)] for n, events in found.items()}
     raise Unanswered("the list of what happened in the catalog is too long")
 
 
-def every_open_one(get: Get, now: Callable[[], str] = lambda: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())) -> list[tuple[dict, set[str]]]:
+def every_open_one(get: Get) -> list[tuple[dict, set[str]]]:
     """Every open pull request of the catalog that puts a version of this package into it, with the versions: also one
-    whose title and branch say nothing of it, which no search finds. Takes some minutes, and answers only when each one
-    that GitHub counted at the start is accounted for."""
-    found: dict[int, tuple[dict, set[str]]] = {}
-    seen: set[int] = set()
-
-    def look_at(node: dict) -> None:
-        pull = {"number": node["number"], "state": "open", "html_url": node["url"], "merged_at": None}
-        files = node["files"]
-        if files and files["nodes"] and len({f["path"] for f in files["nodes"]}) == files["totalCount"]:
-            sent = {v for f in files["nodes"] if f["changeType"] != "DELETED" and (v := version_in(f["path"]))}
-        else:
-            sent = versions_sent(get, pull, files["totalCount"] if files else None)
-        seen.add(node["number"])
-        if sent:
-            found[node["number"]] = (pull, sent)
-
-    listed = open_ones(get)
-    started, counted = now(), listed["totalCount"]
-    newest = max((node["number"] for node in listed["nodes"]), default=0)
-    while True:
-        before = len(seen)
+    whose title and branch say nothing of it, which no search finds. Takes some minutes, in which pull requests are
+    opened, changed, closed and reopened. It answers only when the numbers GitHub counted at the start and at the end
+    are exactly those listed and those it says were closed or reopened."""
+    sent: dict[int, set[str]] = {}
+    began = now()
+    started, counted, newest = "", 0, 0
+    for listed in open_pages(get, "CREATED_AT"):
+        if not started:
+            started, counted = stamp(now()), listed["totalCount"]
+            newest = max((node["number"] for node in listed["nodes"]), default=0)
         for node in listed["nodes"]:
-            look_at(node)
-        if not listed["pageInfo"]["hasNextPage"]:
+            sent[node["number"]] = versions_of(get, node)
+    # A minute more, should this clock and GitHub's differ.
+    since = stamp(began - 60)
+    for left in (2, 1, 0):
+        try:
+            changes = last_look(get, sent, since, started, counted, newest)
             break
-        if len(seen) == before:
-            raise Unanswered("the list of the catalog's open pull requests doesn't go on")
-        listed = open_ones(get, listed["pageInfo"]["endCursor"])
-    # Some are closed before their page is read, others reopened. The first change of each says what it was at the start.
-    changes = {n: c for n, c in changes_since(get, started).items() if n <= newest}
-    closed = {n for n, c in changes.items() if c[0]["event"] == "closed"} - seen
-    reopened = {n for n, c in changes.items() if c[0]["event"] == "reopened"} & seen
-    if len(seen) - len(reopened) + len(closed) != counted:
-        raise Unanswered(f"of the catalog's {counted} open pull requests {len(seen) - len(reopened)} were listed and "
-                         f"{len(closed)} closed meanwhile, which isn't all. Try again")
-    # Reopened after its page was read, or would have been.
-    for n in sorted(changes.keys() - seen):
-        if changes[n][-1]["event"] == "reopened":
-            look_at({"number": n, "url": changes[n][-1]["issue"]["html_url"], "files": None})
-    # Those opened meanwhile are on top.
-    listed = open_ones(get)
-    while True:
-        new = [node for node in listed["nodes"] if node["number"] > newest]
-        for node in new:
-            look_at(node)
-        if len(new) < len(listed["nodes"]) or not listed["pageInfo"]["hasNextPage"]:
-            break
-        if not new:
-            raise Unanswered("the list of the catalog's open pull requests doesn't go on")
-        listed = open_ones(get, listed["pageInfo"]["endCursor"])
-    return [found[n] for n in sorted(found)]
+        except Unanswered:
+            # GitHub can take a moment to tell of a change everywhere.
+            if not left:
+                raise
+            time.sleep(20)
+    ours = {n: versions for n, versions in sorted(sent.items()) if versions}
+    for n in ours:
+        if n in changes and changes[n][-1][1] == "closed":
+            raise Unanswered(f"{address(n)} is about {IDENTIFIER} and was closed or merged just now. Try again")
+    return [({"number": n, "state": "open", "html_url": address(n), "merged_at": None}, versions) for n, versions in ours.items()]
 
 
-def versions_sent(get: Get, pull: dict, counted: int | None = None) -> set[str]:
+def last_look(get: Get, sent: dict[int, set[str]], since: str, started: str, counted: int, newest: int) -> dict[int, list[tuple[str, str]]]:
+    """Reads again what changed while the open pull requests were listed, and sees whether all of them were."""
+    recent: dict[int, dict] = {}
+    # One that changes while this list is read goes to its top, past the pages still to come. So what changed since the
+    # list was begun is read again, until that is one page: a single answer, in which nothing can move.
+    for _ in range(10):
+        ended, left_open, latest, read = "", 0, "", 0
+        for listed in open_pages(get, "UPDATED_AT"):
+            read += 1
+            if not ended:
+                ended, left_open = stamp(now()), listed["totalCount"]
+                latest = max((node["updatedAt"] for node in listed["nodes"]), default="")
+            recent |= {node["number"]: node for node in listed["nodes"]}
+            if not listed["pageInfo"]["hasNextPage"] and len(recent) < left_open:
+                raise Unanswered(f"only {len(recent)} of {left_open} open pull requests were listed by their last change")
+            # Those before that moment were read since they changed.
+            if listed["nodes"] and listed["nodes"][-1]["updatedAt"] < since:
+                break
+        if read == 1:
+            break
+        since = latest
+    else:
+        raise Unanswered("the catalog's open pull requests change faster than they can be read")
+    changes = changes_since(get, started)
+
+    def was_open(n: int, moment: str) -> bool:
+        """The last change up to then says it; or the first one after, which changed it from what it was."""
+        before = [change for when, change in changes.get(n, []) if when <= moment]
+        after = [change for when, change in changes.get(n, []) if when > moment]
+        return before[-1] == "reopened" if before else after[0] == "closed" if after else n in sent or n in recent
+
+    top = max([newest, *recent])
+    known = sent.keys() | recent.keys() | changes.keys()
+    for when, moment, highest, count in (("start", started, newest, counted), ("end", ended, top, left_open)):
+        here = sum(was_open(n, moment) for n in known if n <= highest)
+        if here != count:
+            raise Unanswered(f"at the {when}, GitHub counted {count} open pull requests in the catalog, and {here} are "
+                             "accounted for. Try again")
+    for n, node in recent.items():
+        sent[n] = versions_of(get, node)
+    # Closed ones too: one may have been merged before it was read.
+    for n in changes.keys() - recent.keys():
+        sent[n] = versions_sent(get, n)
+    return changes
+
+
+def address(n: int) -> str:
+    return f"https://github.com/{CATALOG}/pull/{n}"
+
+
+def versions_of(get: Get, node: dict) -> set[str]:
+    """The same as versions_sent, from the list of open ones when that has all files."""
+    files = node["files"]
+    if files and files["nodes"] and len({f["path"] for f in files["nodes"]}) == files["totalCount"]:
+        return {v for f in files["nodes"] if f["changeType"] != "DELETED" and (v := version_in(f["path"]))}
+    return versions_sent(get, node["number"], files["totalCount"] if files else None)
+
+
+def versions_sent(get: Get, n: int, counted: int | None = None) -> set[str]:
     """The versions of this package a pull request puts into the catalog: by its files, as anyone can write a title.
     `counted` is how many files it has, where that was said before."""
-    path = f"repos/{CATALOG}/pulls/{pull['number']}"
+    path = f"repos/{CATALOG}/pulls/{n}"
     said = there(get, path)["changed_files"]
     try:
         files = pages(get, f"{path}/files", 30)
@@ -284,7 +344,7 @@ def versions_sent(get: Get, pull: dict, counted: int | None = None) -> set[str]:
         return {v for f in files if f["status"] != "removed" and (v := version_in(f["filename"]))}
     # What the package's folder has at its commit, then. That can be asked of any, and "nothing there" is an answer
     # once the commit is known to be there.
-    head = there(get, f"repos/{CATALOG}/git/ref/pull/{pull['number']}/head")["object"]["sha"]
+    head = there(get, f"repos/{CATALOG}/git/ref/pull/{n}/head")["object"]["sha"]
     there(get, f"repos/{CATALOG}/git/commits/{head}")
     return {entry["name"] for entry in get(f"repos/{CATALOG}/contents/{FOLDER}?ref={head}") or [] if entry["type"] == "dir"}
 
@@ -294,7 +354,7 @@ def reason_not_to_send(get: Get, version: str, catalog: list[str], again: bool, 
     if version in catalog:
         return f"winget's catalog has {version}", 0
     # Those that name it first: that is quick, and mostly the answer. Before anything is sent, all that are open.
-    named = [(p, sent) for p in pull_requests(get, version, submitter) if (sent := versions_sent(get, p))]
+    named = [(p, sent) for p in pull_requests(get, version, submitter) if (sent := versions_sent(get, p["number"]))]
     reason, pull = reason_among(named, version, catalog, again)
     return (reason, pull) if reason else reason_among(every_open_one(get), version, catalog, again)
 
