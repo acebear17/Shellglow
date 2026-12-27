@@ -181,12 +181,14 @@ there, checked, and covered by the same signature.
   - **What covers the files meanwhile.** `SHA256SUMS`, which is signed with the project's Ed25519 key, lists each
     download that holds them: the installer for each architecture, its copy under 0.3.1's name, and each portable
     zip. The three programs have no line of their own. The list covers them through the installer or zip they come
-    in, so a program already installed or unpacked can't be checked against it. The updater fetches the list and its
-    signature first. When the signature doesn't check out it doesn't fetch the installer, and it keeps no installer
-    that differs from its line in the list (ADR 0019 item 5). The copy under 0.3.1's name is compared with the
-    installer byte for byte (item 19, where "signed" means the signed list, which has a line for that name too, not
-    a signature in the file). The release is checked as a whole (item 21) and attested, with its bills of materials
-    (item 20), and the winget manifests carry each installer's SHA-256.
+    in, so a program already installed or unpacked can't be checked against it. The updater of a build made with the
+    release key fetches the list and its signature first. When the signature doesn't check out it doesn't fetch the
+    installer, and it keeps no installer that differs from its line in the list (ADR 0019 item 5). A build made
+    without the key has no signature to check: it compares the download with the list and never installs it from
+    the app (ADR 0019 item 4). The copy under 0.3.1's name is compared with the installer byte for byte (item 19,
+    where "signed" means the signed list, which has a line for that name too, not a signature in the file). The
+    release is checked as a whole (item 21) and attested, with its bills of materials (item 20), and the winget
+    manifests carry each installer's SHA-256.
   - **What people meet.** SmartScreen can warn when a downloaded installer or program is opened, and starts again
     with each version. Where Windows asks for an administrator, it names no verified publisher. Smart App Control
     can block the programs, and has no way to allow a single one. An organisation's rules by publisher can't name
