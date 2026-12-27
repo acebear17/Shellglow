@@ -15,16 +15,16 @@
 #   (e) a `sleep` a tab started ends within 10 seconds of the app, and so does one that ignores its terminal's
 #       hang-up. Two processes, each followed by its number: not everything a tab can start
 #
-# It asks sudo for a lock (/run/shellglow-check.lock: one trial on a computer at a time) and for (b) and (c): it
-# creates /etc/shellglow/policies/managed/check.json and the folders missing for it, never over a file that is
-# there, and keeps each of them open until it ends, so that it can tell them from anything put in their place.
-# On every way out it takes away what it created, and only while that is still as the check left it: what was
-# changed meanwhile stays, and the check fails. When it can't take something away, it fails and names what is
-# left. When it is killed outright (kill -9, the power), nothing is taken away: the lock stays, and so does the
-# file, which turns local shells off for every account while it is still root's (until (c)). It refuses to run as
-# root, where a managed policy is there already, beside another Shellglow, and in an account whose Flatpak has a
-# vault: the vault is the account's, whatever the data folder. Only made-up data, on a computer or in an account
-# that can be thrown away.
+# It asks sudo for a lock (/run/shellglow-check.lock: one trial on a computer at a time) and for (b) and (c), which
+# need /etc/shellglow/policies/managed/check.json and the folders missing for it. The file is made by this account
+# and kept open from then on; root gives it its name, which fails where anything has that name, and its owner. A
+# folder is root's, and kept open from the moment after it was made. On every way out the check takes away what
+# it made, and only while that is still as the check left it: what was changed meanwhile stays, and the check
+# fails. When it can't take something away, it fails and names what is left. When it is killed outright (kill -9,
+# the power), nothing is taken away: the lock stays, and so does the file, which turns local shells off for every
+# account while it is still root's (until (c)). It refuses to run as root, where a managed policy is there
+# already, beside another Shellglow, and in an account whose Flatpak has a vault: the vault is the account's,
+# whatever the data folder. Only made-up data, on a computer or in an account that can be thrown away.
 set -eu
 app=io.github.acebear17.Shellglow
 etc=/etc/shellglow
@@ -36,20 +36,20 @@ lock=/run/shellglow-check.lock
 me=$(id -u)
 
 work=""          # this trial's folder
+stage=""         # the folder the policy file is made in, before root gives it its name
 try=""           # the try that is on
-launcher=""      # its `flatpak run`, until the check is done with it
-launched=""      # when that process began; `gone` when it had ended at once; nothing when that couldn't be read
-instance=""      # the number Flatpak gave that start
+launcher=""      # its `flatpak run`, a child of this shell, until the check is done with it
+instance=""      # the number Flatpak gave that start, once it was read
 child_pid=""     # the process Flatpak ends for that number
 locked=""        # set while the lock is this trial's
-policy_pinned="" # device and inode of the policy file this trial created, which it keeps open on descriptor 9
-folders_made=""  # the folders this trial created, deepest first, each as folder=device:inode (kept open on 6 to 8)
-leftovers=""     # what this trial made and can't tell from another's any more, so it stays and is named
-probes_left=""   # the sleeps of (e) the way out couldn't end
+policy_pinned="" # device and inode of the policy file, kept open on descriptor 9, while the check answers for it
+policy_owner=""  # who owns that file as the check left it: this account, then root, then this account again
+folders_made=""  # the folders this trial made, deepest first, each as folder=device:inode (kept open on 6 to 8)
+left_running=""  # processes the check started and couldn't see ending
 summary=""       # what to say at the end, if the way out finds nothing wrong
 wrong=""         # what a result that was read isn't
 pinned=""
-held=""          # set between making something and noting that it was made: a signal waits that long
+held=""          # set between doing something and noting that it was done: a signal waits that long
 signalled=""
 
 fail() {
@@ -77,11 +77,14 @@ pin() {
     [ -n "$pinned" ]
 }
 
-# As root and in one go: looks whether the policy file is still what this trial created (the file it keeps open,
-# with what it wrote into it, root's or this account's), and only then does $1 to it. `check`: nothing more, and
-# it has to be root's. `own`: gives it to this account. `remove`. 0: done. 10: no file of that name. 11: it isn't
-# what the check created, or not as the check left it. Anything else: couldn't look, or couldn't do it.
+# As root and in one go: looks whether the name still leads to the file this trial made and keeps open, with what
+# the check wrote into it and the owner the check left it with, and only then does $1 to it. `root` and `account`
+# give it to root or to this account; `remove`. 0: done. 10: no file of that name. 11: it isn't the check's file,
+# or isn't as the check left it. Anything else: couldn't look, or couldn't do it. After 10 and 11 the check no
+# longer answers for what has the name, and nothing later touches it.
 policy_do() {
+    did=0
+    held=yes
     # shellcheck disable=SC2016 # expanded by root's shell
     sudo sh -c '
         if [ ! -e "$2" ] && [ ! -L "$2" ]; then exit 10; fi
@@ -89,22 +92,32 @@ policy_do() {
         now=$(stat -c %d:%i "$2") || exit 12
         [ "$now" = "$3" ] || exit 11
         owner=$(stat -c %u "$2") || exit 12
+        [ "$owner" = "$4" ] || exit 11
         inside=$(cat "$2") || exit 12
         [ "$inside" = "$5" ] || exit 11
         case "$1" in
-        check) [ "$owner" = 0 ] || exit 11 ;;
-        own)
-            [ "$owner" = 0 ] || exit 11
-            chown "$4" "$2"
-            ;;
+        root) chown 0:0 "$2" || exit 13 ;;
+        account) chown "$6" "$2" || exit 13 ;;
         remove)
-            [ "$owner" = 0 ] || [ "$owner" = "$4" ] || exit 11
-            rm -f "$2" && [ ! -e "$2" ] && [ ! -L "$2" ]
+            rm -f "$2" || exit 13
+            if [ -e "$2" ] || [ -L "$2" ]; then exit 13; fi
             ;;
-        esac' sh "$1" "$policy" "$policy_pinned" "$me" "$wanted"
+        esac' sh "$1" "$policy" "$policy_pinned" "$policy_owner" "$wanted" "$me" || did=$?
+    case "$did" in
+    0)
+        case "$1" in
+        root) policy_owner=0 ;;
+        account) policy_owner=$me ;;
+        remove) policy_pinned="" ;;
+        esac
+        ;;
+    10 | 11) policy_pinned="" ;;
+    esac
+    release
+    return "$did"
 }
 
-# The policy file and the folders this trial created, away again, and nothing else. What couldn't be taken away
+# The policy file and the folders this trial made, away again, and nothing else. What couldn't be taken away
 # stays noted, for another go on the way out. Not 0 when something stays, or isn't as the check left it.
 policy_away() {
     away=0
@@ -112,14 +125,10 @@ policy_away() {
         result=0
         policy_do remove || result=$?
         case "$result" in
-        0) policy_pinned="" ;;
-        10)
-            echo "::warning::$policy was gone before the check removed it" >&2
-            policy_pinned=""
-            ;;
+        0) ;;
+        10) echo "::warning::$policy was gone before the check removed it" >&2 ;;
         11)
-            echo "::error::$policy isn't what the check created any more (another file, other contents or another owner): left as it is" >&2
-            policy_pinned=""
+            echo "::error::$policy isn't what the check made any more (another file, other contents or another owner): left as it is" >&2
             away=1
             ;;
         *)
@@ -153,14 +162,14 @@ policy_away() {
         case "$result" in
         0 | 10) ;;
         11)
-            echo "::error::$folder isn't the folder the check created any more: left as it is" >&2
+            echo "::error::$folder isn't the folder the check made any more: left as it is" >&2
             away=1
             ;;
         12)
-            if [ -n "$policy_pinned" ] || [ -n "$kept" ] || [ -n "$leftovers" ]; then
+            if [ -n "$policy_pinned" ] || [ -n "$kept" ]; then
                 kept="$kept $entry"
             else
-                echo "::warning::$folder, which the check created, holds something that isn't the check's: left as it is" >&2
+                echo "::warning::$folder, which the check made, holds something that isn't the check's: left as it is" >&2
             fi
             ;;
         *)
@@ -174,13 +183,13 @@ policy_away() {
     return "$away"
 }
 
-# What Flatpak lists as running, a line each: instance, application, child process. Not 0 when it couldn't say.
-instances() { flatpak ps --columns=instance,application,child-pid; }
+# What Flatpak lists as running, a line each: instance, application, child process. Not 0 when it couldn't say,
+# or didn't within 20 seconds. It lists an instance for a few seconds after it ended, too.
+instances() { timeout 20 flatpak ps --columns=instance,application,child-pid; }
 
-# When process $1 began, in the kernel's ticks since the computer started: with its number, that names one process
-# and no other. 0: printed. 1: there is no such process, or only what is left of one that ended. 2: there may be
-# one, and what the kernel has on it couldn't be read: not known, which is never taken for "ended".
-began() {
+# What the kernel has on process $1, from its state on, in `line`. 0: read. 1: there is no such process. 2: there
+# may be one, and that couldn't be read or made sense of: not known, which is never taken for "ended".
+record() {
     [ -r /proc/self/stat ] || return 2
     line=""
     if ! { read -r line < "/proc/$1/stat"; } 2> /dev/null; then
@@ -191,6 +200,26 @@ began() {
     *") "*) line=${line##*) } ;;
     *) return 2 ;;
     esac
+}
+
+# Whether $1, which this shell started in the background, still runs. Its number is its own until the shell has
+# reaped it, and could be another process's after that: so the process has to be this shell's child as well,
+# which nothing but that start is while the check looks. 0: running. 1: ended. 2: not known.
+own_child() {
+    record "$1" || return
+    # shellcheck disable=SC2086 # one word for each field
+    set -- $line
+    [ "$#" -ge 2 ] || return 2
+    case "$1" in
+    Z | X) return 1 ;;
+    esac
+    [ "$2" = "$$" ] || return 1
+}
+
+# When process $1 began, in the kernel's ticks since the computer started: with its number, that names one process
+# and no other. 0: printed. 1: there is no such process, or only what is left of one that ended. 2: not known.
+began() {
+    record "$1" || return
     case "$line" in
     Z* | X*) return 1 ;;
     esac
@@ -213,54 +242,54 @@ same_process() {
     [ "$now" = "$2" ] || return 1
 }
 
-# The `flatpak run` of the try that is on, named by its number and when it began: a shell reaps its children when
-# it likes, after which the number alone could be another process's. 0: running. 1: ended. 2: not known.
-launcher_state() {
-    case "$launched" in
-    "") return 2 ;;
-    gone) return 1 ;;
-    esac
-    same_process "$launcher" "$launched"
-}
-
-# The instance of the try that is on, as Flatpak lists it. Leaves its number in `instance` and the process Flatpak
-# would end in `child_pid`. 0: listed with such a process, so `flatpak kill` can be given the number. 1: no number
-# yet, or not listed. 2: Flatpak couldn't say. 3: listed, with no process to end so far.
+# The instance of the try that is on, as Flatpak lists it. Its number stays in `instance` once it was read, and
+# the process Flatpak would end is left in `child_pid`. 0: listed, with such a process. 1: not listed. 2: couldn't
+# look. 3: listed, with no process to end. 4: Flatpak has given this start no number so far.
 instance_child() {
-    instance=""
     child_pid=""
-    { read -r instance < "$work/$try.instance"; } 2> /dev/null || true
-    case "$instance" in
-    "" | *[!0-9]*)
-        instance=""
-        return 1
-        ;;
-    esac
+    if [ -z "$instance" ]; then
+        [ -r "$work/$try.instance" ] || return 2
+        { read -r instance < "$work/$try.instance"; } 2> /dev/null || true
+        case "$instance" in
+        "" | *[!0-9]*)
+            instance=""
+            return 4
+            ;;
+        esac
+    fi
     list=$(instances) || return 2
     child_pid=$(printf '%s\n' "$list" | awk -v id="$instance" -v app="$app" \
         '$1 == id && $2 == app { print ($3 == "" ? "none" : $3); found = 1 } END { exit !found }') || return 1
-    # Flatpak writes that process down a moment after the instance. Until then there is none to end, and `kill`
-    # given 0 would end this check and everything started with it.
+    # Flatpak writes that process down a moment after the instance, and `kill` given 0 would end this check and
+    # everything started with it. A line that outlives its instance names a process that is gone.
     case "$child_pid" in
     "" | *[!0-9]* | 0 | 1) return 3 ;;
     esac
+    [ -e "/proc/$child_pid" ] || return 3
 }
 
-# Whether the app of the try that is on runs: Flatpak lists the instance of this start, with a process.
-# 0: yes. 1: no. 2: couldn't tell.
+# Whether the app of the try that is on runs: its start does, and Flatpak lists its instance with a process. A
+# look at the start that fails is made again, twice. 0: yes. 1: no. 2: couldn't tell.
 app_runs() {
+    looks=0
+    while :; do
+        runs=0
+        own_child "$launcher" || runs=$?
+        if [ "$runs" != 2 ] || [ "$looks" -ge 2 ]; then break; fi
+        sleep 1
+        looks=$((looks + 1))
+    done
     state=0
     instance_child || state=$?
-    case "$state" in
-    0 | 1) return "$state" ;;
-    *) return 2 ;;
-    esac
+    if [ "$runs" = 0 ] && [ "$state" = 0 ]; then return 0; fi
+    if [ "$runs" = 1 ] || [ "$state" = 1 ] || [ "$state" = 4 ]; then return 1; fi
+    return 2
 }
 
 # Ends the app this check started: by its instance number once Flatpak has a process for it, and as the process
-# this check started when there is no instance after 10 seconds and that process is seen to be the same. Never by
-# the application's name, which a Shellglow started by somebody else would share. Every wait has an end, and the
-# start is waited for only once it is seen ended. Not 0 when something may be left, which it says.
+# this check started when that hasn't worked after 10 seconds. Never by the application's name, which a Shellglow
+# started by somebody else would share. Ended is: the start is seen ended. What Flatpak lists shows it for no
+# start, and what can't be seen ending within 25 seconds is said and named. Not 0 when something may be left.
 end_app() {
     [ -n "$launcher" ] || return 0
     trouble=0
@@ -268,74 +297,61 @@ end_app() {
     waited=0
     while :; do
         runs=0
-        launcher_state || runs=$?
+        own_child "$launcher" || runs=$?
         [ "$runs" != 1 ] || break
         state=0
         instance_child || state=$?
-        if [ "$state" = 0 ]; then
-            flatpak kill "$instance" > /dev/null 2>&1 || true
-            told=instance
+        if [ "$state" = 0 ] && timeout 20 flatpak kill "$instance" > /dev/null 2>&1; then
+            told=yes
             break
         fi
         [ "$waited" -lt 10 ] || break
         sleep 1
         waited=$((waited + 1))
     done
+    # A signal goes to the start only straight after it was seen running, with nothing in between: the shell reaps
+    # a child only while it waits for something, and until then the number is that child's.
     if [ -z "$told" ] && [ "$runs" = 0 ]; then
-        echo "::warning::($try) Flatpak listed no instance to end for the start, so the start itself was ended" >&2
-        kill -TERM "$launcher" 2> /dev/null || true
-        told=start
+        echo "::warning::($try) Flatpak ended no instance for the start, so the start itself was told to end" >&2
+        if own_child "$launcher"; then kill -TERM "$launcher" 2> /dev/null || true; fi
     fi
-    # Ended is: the start is seen ended. When the start can't be looked for, its instance leaving Flatpak's list.
     waited=0
-    while :; do
-        runs=0
-        launcher_state || runs=$?
-        [ "$runs" != 1 ] || break
-        if [ "$runs" = 2 ] && [ "$told" = instance ]; then
-            state=0
-            instance_child || state=$?
-            [ "$state" != 1 ] || break
-        fi
-        if [ "$waited" -ge 20 ]; then
-            trouble=1
-            if [ "$runs" != 0 ]; then
-                echo "::error::($try) couldn't look for the start (process $launcher), and nothing shows that it ended: it may still be running" >&2
-                break
-            fi
-            echo "::error::($try) the start (process $launcher) hadn't ended 20 seconds after it was told to: killed" >&2
+    while [ "$runs" != 1 ] && [ "$waited" -lt 25 ]; do
+        if [ "$waited" = 20 ] && own_child "$launcher"; then
             kill -KILL "$launcher" 2> /dev/null || true
-            waited=0
-            while [ "$runs" = 0 ] && [ "$waited" -lt 5 ]; do
-                sleep 1
-                waited=$((waited + 1))
-                runs=0
-                launcher_state || runs=$?
-            done
-            break
+            echo "::error::($try) the start (process $launcher) hadn't ended 20 seconds after it was told to: killed" >&2
+            trouble=1
         fi
         sleep 1
         waited=$((waited + 1))
+        runs=0
+        own_child "$launcher" || runs=$?
     done
-    # Seen ended: this wait comes back at once. Anything else isn't waited for, which could last for ever.
-    if [ "$runs" = 1 ]; then wait "$launcher" 2> /dev/null || true; fi
+    if [ "$runs" = 1 ]; then
+        # Seen ended: this wait comes back at once.
+        wait "$launcher" 2> /dev/null || true
+    else
+        echo "::error::($try) nothing shows that the start (process $launcher) ended: it may still be running" >&2
+        left_running="$left_running process:$launcher"
+        trouble=1
+    fi
     launcher=""
-    # Its instance has to be off Flatpak's list as well, and a failed look isn't "gone".
+    # Flatpak has to stop listing the instance as well, which can take it a few seconds. Nothing more is ended on
+    # the strength of that list, and a failed look isn't "gone".
     waited=0
     while :; do
         state=0
         instance_child || state=$?
         case "$state" in
-        1) break ;;
+        1 | 4) break ;;
         2)
-            echo "::error::($try) flatpak ps failed, so whether instance $instance is gone isn't known" >&2
+            echo "::error::($try) couldn't look at what Flatpak lists, so whether instance $instance is gone isn't known" >&2
             trouble=1
             break
             ;;
-        0) flatpak kill "$instance" > /dev/null 2>&1 || true ;;
         esac
-        if [ "$waited" -ge 20 ]; then
-            echo "::error::($try) instance $instance was still listed 20 seconds after its start had ended" >&2
+        if [ "$waited" -ge 10 ]; then
+            echo "::error::($try) instance $instance was still listed 10 seconds after its start had ended" >&2
             trouble=1
             break
         fi
@@ -346,7 +362,8 @@ end_app() {
 }
 
 # Looks for the sleep of try $1, `sleep $2`: the process whose number the tab's shell wrote down, running as that
-# sleep. Leaves its number in `pid` and when it began in `at`, and writes the latter down for the way out.
+# sleep. Leaves its number in `pid` and when it began in `at`. That time is written down the first time only: a
+# process found under the number later that began at another time is another process, and not this check's.
 # 0: there. 1: not, or not yet. 2: there is such a process, and it couldn't be looked at.
 probe_seen() {
     pid=""
@@ -368,7 +385,13 @@ probe_seen() {
     status=0
     at=$(began "$pid") || status=$?
     [ "$status" = 0 ] || return "$status"
-    echo "$at" > "$work/$1.at"
+    first=""
+    { read -r first < "$work/$1.at"; } 2> /dev/null || true
+    if [ -z "$first" ]; then
+        echo "$at" > "$work/$1.at" || return 2
+    elif [ "$first" != "$at" ]; then
+        return 1
+    fi
 }
 
 # Ends the sleeps of (e) that weren't seen ending: found by what the tabs wrote down, not by what this check
@@ -377,7 +400,6 @@ probe_seen() {
 # the process that was looked at, and then looked for again. Not 0 when one may be left.
 probes_away() {
     away=0
-    probes_left=""
     [ -n "$work" ] || return 0
     for probe in e1:4243 e2:4244; do
         name=${probe%%:*}
@@ -410,7 +432,7 @@ probes_away() {
         fi
         if [ "$state" != 1 ]; then
             echo "::error::process $pid, a sleep that (e) started, may still be running: it couldn't be ended, or couldn't be looked at" >&2
-            probes_left="$probes_left process:$pid"
+            left_running="$left_running process:$pid"
             away=1
         fi
     done
@@ -424,6 +446,7 @@ cleanup() {
     # Nothing interrupts the way out, and every wait in it has an end.
     trap '' INT TERM HUP
     held=""
+    signalled=""
     policy_away || [ "$code" != 0 ] || code=1
     end_app || [ "$code" != 0 ] || code=1
     probes_away || [ "$code" != 0 ] || code=1
@@ -431,9 +454,11 @@ cleanup() {
     remains=""
     if [ -n "$policy_pinned" ]; then remains="$remains $policy"; fi
     for entry in $folders_made; do remains="$remains ${entry%%=*}"; done
-    remains="$remains $leftovers $probes_left"
+    remains="$remains $left_running"
     if [ -n "$locked" ]; then remains="$remains $lock"; fi
-    if [ -n "$work" ] && ! rm -rf "$work"; then remains="$remains $work"; fi
+    for folder in "$stage" "$work"; do
+        if [ -n "$folder" ] && ! rm -rf "$folder"; then remains="$remains $folder"; fi
+    done
     # shellcheck disable=SC2086 # one word for each thing
     set -- $remains
     if [ "$#" != 0 ]; then
@@ -455,17 +480,28 @@ flatpak info "$app" > /dev/null 2>&1 || fail "the Flatpak $app isn't installed f
     || fail "no session bus, which the Flatpak needs to start anything on the computer: run it inside dbus-run-session"
 [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] || fail "no display for the window: run it inside xvfb-run -a"
 [ -r /proc/self/stat ] || fail "no /proc, by which the check follows the processes it started"
-list=$(instances) || fail "flatpak ps failed, so whether a Shellglow is running isn't known"
-if printf '%s\n' "$list" | awk -v app="$app" '$2 == app { found = 1 } END { exit !found }'; then
-    fail "close Shellglow first: only one runs for an account"
-fi
-found=0
-pgrep -u "$me" -x shellglow > /dev/null || found=$?
-case "$found" in
-0) fail "close Shellglow first: only one runs for an account" ;;
-1) ;;
-*) fail "pgrep failed, so whether a Shellglow is running isn't known" ;;
-esac
+
+# Whether a Shellglow is open in this account: listed by Flatpak, or running outside it. A look that fails isn't
+# "none".
+shellglow_open() {
+    list=$(instances) || fail "flatpak ps failed, so whether a Shellglow is running isn't known"
+    if printf '%s\n' "$list" | awk -v app="$app" '$2 == app { found = 1 } END { exit !found }'; then return 0; fi
+    found=0
+    pgrep -u "$me" -x shellglow > /dev/null || found=$?
+    case "$found" in
+    0) return 0 ;;
+    1) return 1 ;;
+    *) fail "pgrep failed, so whether a Shellglow is running isn't known" ;;
+    esac
+}
+# One that has just ended (packages.yml runs this app for a picture right before) is still listed for a few
+# seconds: it gets ten to go. One that is open stays, and the check doesn't start beside it.
+waited=0
+while shellglow_open; do
+    [ "$waited" -lt 10 ] || fail "close Shellglow first: only one runs for an account"
+    sleep 1
+    waited=$((waited + 1))
+done
 
 # The account's home folder and shell as the computer's user database has them, which is where Shellglow asks.
 home=$(getent passwd "$me" | cut -d: -f6)
@@ -529,17 +565,12 @@ EOF
 start() {
     try=$1
     shift
+    instance=""
     mkdir "$work/profile-$try"
     held=yes
     flatpak run --instance-id-fd=3 "$app" --profile "$work/profile-$try" "$@" \
         > "$work/$try.log" 2>&1 3> "$work/$try.instance" 6<&- 7<&- 8<&- 9<&- &
     launcher=$!
-    status=0
-    launched=$(began "$launcher") || status=$?
-    case "$status" in
-    1) launched=gone ;;
-    2) launched="" ;;
-    esac
     release
 }
 
@@ -649,7 +680,6 @@ shell_refused() {
 }
 
 echo "(b) under root's policy that turns local shells off, the command leaves no trace"
-printf '%s\n' "$wanted" > "$work/check.json"
 policy_tree_clear
 number=6
 for folder in "$etc" "$policies" "$managed"; do
@@ -667,40 +697,32 @@ for folder in "$etc" "$policies" "$managed"; do
     fi
     number=$((number + 1))
 done
-# Created, never written over: a file of that name that appeared meanwhile is somebody else's and stays. When it
-# can't be filled, root's shell takes it away again while it still holds it (4), or says that it couldn't (5).
+# The file is the check's own from its first moment: made here, in a folder only this account can use, and kept
+# open from then on. Root gives it its name among the policies, a second name for the same file, which fails
+# where anything has that name; then the first name goes, and root makes the file its own. A second name needs
+# the same file system, so the folder is one this account can make on the policies' file system.
+there=$(stat -c %d "$managed") || fail "(b) couldn't look at $managed"
+for place in /var/tmp "$home"; do
+    if [ "$(stat -c %d "$place" 2> /dev/null)" = "$there" ] && stage=$(mktemp -d "$place/shellglow-check.XXXXXX"); then break; fi
+done
+[ -n "$stage" ] || fail "(b) neither /var/tmp nor $home is on the file system of $managed: this account has nowhere to make the file that root then names as a policy"
+(umask 022 && printf '%s\n' "$wanted" > "$stage/check.json") || fail "(b) couldn't write $stage/check.json"
+pin "$stage/check.json" 9 || fail "(b) couldn't keep $stage/check.json open"
 held=yes
-result=0
-# shellcheck disable=SC2016,SC2024 # expanded by root's shell; what is read here is this account's
-sudo sh -c '
-    umask 022
-    set -C
-    exec 3> "$1" || exit 3
-    if cat >&3; then exit 0; fi
-    if [ "$(stat -c %d:%i "$1")" = "$(stat -L -c %d:%i /dev/fd/3)" ] && rm -f "$1"; then exit 4; fi
-    exit 5' sh "$policy" < "$work/check.json" || result=$?
-case "$result" in
-0)
-    # Noted as left until it is kept open: should the shell stop at that, the way out still names the file.
-    leftovers=$policy
-    if pin "$policy" 9; then
-        policy_pinned=$pinned
-        leftovers=""
-    fi
-    ;;
-5) leftovers=$policy ;;
-esac
+if sudo ln -T "$stage/check.json" "$policy"; then
+    policy_pinned=$pinned
+    policy_owner=$me
+fi
 release
+[ -n "$policy_pinned" ] || fail "(b) couldn't give the file the name $policy (the reason is above). A file of that name is somebody else's, and stays"
+rm -f "$stage/check.json" || true
+result=0
+policy_do root || result=$?
 case "$result" in
 0) ;;
-4) fail "(b) couldn't fill $policy (the reason is above), and took it away again" ;;
-5) fail "(b) couldn't fill $policy (the reason is above), nor take it away again" ;;
-*) fail "(b) couldn't create $policy (the reason is above). A file of that name is somebody else's, and stays" ;;
+10 | 11) fail "(b) $policy isn't the file the check made any more, or not as the check left it: left as it is" ;;
+*) fail "(b) couldn't make $policy root's" ;;
 esac
-[ -n "$policy_pinned" ] || fail "(b) couldn't keep $policy open, so it can't be told from another file of that name later"
-result=0
-policy_do check || result=$?
-[ "$result" = 0 ] || fail "(b) $policy isn't the file the check has just created: left as it is"
 result=0
 shell_refused b || result=$?
 case "$result" in
@@ -722,10 +744,10 @@ esac
 # The check of (b) once more, where it has to fail: the same file isn't root's any more, so it isn't used.
 echo "(c) the same policy owned by this account is not used"
 result=0
-policy_do own || result=$?
+policy_do account || result=$?
 case "$result" in
 0) ;;
-10 | 11) fail "(c) $policy isn't the file the check created any more: left as it is" ;;
+10 | 11) fail "(c) $policy isn't the file the check made any more, or not as the check left it: left as it is" ;;
 *) fail "(c) couldn't give $policy to this account" ;;
 esac
 result=0
@@ -756,7 +778,7 @@ case "$result" in
     fail "(c) couldn't tell whether the app was running"
     ;;
 esac
-policy_away || fail "(c) what the check created for the policy couldn't be taken away"
+policy_away || fail "(c) what the check made for the policy couldn't be taken away"
 
 # BASH_VERSINFO is bash's own and can't come from the environment: another shell stops at that line.
 echo "(d) a script file is run by bash, on the computer"
