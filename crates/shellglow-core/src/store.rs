@@ -364,6 +364,23 @@ impl Store {
             Ok(found.is_some())
         })
     }
+    /// The settings whose key starts with `prefix`, each by what comes after that. One that can't be read is null.
+    pub(crate) fn settings_under(&self, prefix: &str) -> Result<Vec<(String, serde_json::Value)>> {
+        self.with(|db| {
+            // From the prefix to the last key that can start with it.
+            let mut q = db.prepare_cached(
+                "SELECT substr(key, length(?1) + 1), json FROM setting
+                 WHERE key >= ?1 AND key < ?1 || char(1114111)",
+            )?;
+            let rows = q.query_map([prefix], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
+            let mut out = Vec::new();
+            for r in rows {
+                let (name, json) = r?;
+                out.push((name, serde_json::from_str(&json).unwrap_or_default()));
+            }
+            Ok(out)
+        })
+    }
     pub fn settings(&self) -> Result<Vec<(String, serde_json::Value)>> {
         self.with(|db| {
             let mut q = db.prepare_cached("SELECT key, json FROM setting")?;
@@ -935,6 +952,13 @@ mod tests {
         let s = Store::memory().unwrap();
         s.set_setting("a", &5).unwrap();
         assert_eq!(s.setting::<i32>("a").unwrap(), Some(5));
+        s.set_setting("list.b", &6).unwrap();
+        s.set_setting("list.c", &"seven").unwrap();
+        s.set_setting("lists", &8).unwrap();
+        let mut under = s.settings_under("list.").unwrap();
+        under.sort_by(|(a, _), (b, _)| a.cmp(b));
+        let expected = [("b", serde_json::json!(6)), ("c", serde_json::json!("seven"))];
+        assert_eq!(under, expected.map(|(name, v)| (name.to_string(), v)));
         s.clear_setting("a").unwrap();
         assert_eq!(s.setting::<i32>("a").unwrap(), None);
     }

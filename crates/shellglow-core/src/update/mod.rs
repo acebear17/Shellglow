@@ -7,15 +7,18 @@
 //! GitHub gives one). A build made with the project's release key also requires `SHA256SUMS.sig`, an Ed25519
 //! signature of that list by the key, so a release can't be replaced by someone who only reached GitHub.
 
+mod attempts;
 mod web;
 
 #[cfg(test)]
 mod tests;
 
+pub(crate) use attempts::{Answer, Attempts, helper_of, result_of};
 pub use web::{Chunks, Fetched, GitHub, Web};
 
 use crate::tools::{Cancel, hex};
 use crate::{Error, Result};
+use attempts::errors_of;
 use base64::Engine as _;
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
@@ -688,11 +691,49 @@ fn link_end(text: &str) -> Option<usize> {
     Some(after + end + 1)
 }
 
+/// What a copy of Shellglow kept outside its install folder is asked to do, on its command line.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Finish {
+    /// The attempt this is, as the profile knows it (`attempts`).
+    pub(crate) attempt: String,
+    /// The Windows installer to run.
+    pub(crate) file: PathBuf,
+    /// The Shellglow to open after it.
+    pub(crate) then: PathBuf,
+    /// What the closed copy was started with; the one opened after it gets the same.
+    pub(crate) started_with: Vec<std::ffi::OsString>,
+}
+
+impl Finish {
+    /// The option that asks for it. It comes first.
+    pub const OPTION: &str = "--finish-update";
+
+    pub(crate) fn into_args(self) -> Vec<std::ffi::OsString> {
+        let mut all = vec![Self::OPTION.into(), self.attempt.into(), self.file.into(), self.then.into()];
+        all.extend(self.started_with);
+        all
+    }
+
+    /// Reads what comes after the option. A window of a version up to 0.3.1, whose program was replaced while it was
+    /// open, gives no name: the attempt then has one nobody asks for, and nothing is told about it.
+    #[must_use]
+    pub fn from_args(mut args: impl Iterator<Item = std::ffi::OsString>) -> Option<Self> {
+        let first = args.next()?;
+        let named = first.to_str().filter(|a| is_attempt(a)).map(String::from);
+        let (attempt, file) = match named {
+            Some(attempt) => (attempt, args.next()?),
+            None => (crate::model::new_id(), first),
+        };
+        Some(Self { attempt, file: file.into(), then: args.next()?.into(), started_with: args.collect() })
+    }
+}
+
 /// Run by a copy of Shellglow kept outside its install folder: waits for the window that started it to end
 /// (its input closes when that process is gone), runs the Windows installer, waits for it, then opens
 /// Shellglow again: the new version, or the one that was there when the install didn't happen (the person said
 /// no, or it failed). So nobody is left without it.
-pub fn finish_update(file: &Path, then: &Path, started_with: &[std::ffi::OsString]) -> Result<()> {
+pub fn finish_update(update: &Finish) -> Result<()> {
+    let Finish { attempt, file, then, started_with } = update;
     if !file.extension().is_some_and(|e| e.eq_ignore_ascii_case("msi")) {
         return Err(Error::Denied("only a Windows installer is run here".into()));
     }
@@ -716,32 +757,21 @@ pub fn finish_update(file: &Path, then: &Path, started_with: &[std::ffi::OsStrin
     let folder = file.parent().unwrap_or(Path::new("."));
     let mut installer = std::process::Command::new(program);
     installer.args(args);
-    let attempt = crate::model::new_id();
-    let told = run_installer(installer, folder, &attempt);
-    open_again(then, started_with, folder, &attempt).spawn()?;
+    let told = run_installer(installer, folder, attempt);
+    std::process::Command::new(then)
+        .args(started_with)
+        .current_dir(then.parent().unwrap_or(folder))
+        .spawn()?;
     // Only now: Shellglow opens again whether or not it can say how the update went.
     told?;
     Ok(())
 }
 
-/// Shellglow as it opens again after an attempt: with the arguments it was started with (another profile, say) and the
-/// attempt's name. With the name even when no answer could be left: it then finds none, and takes no other for it.
-fn open_again(
-    then: &Path,
-    started_with: &[std::ffi::OsString],
-    folder: &Path,
-    attempt: &str,
-) -> std::process::Command {
-    let mut again = std::process::Command::new(then);
-    again.args(started_with).env(ATTEMPT, attempt).current_dir(then.parent().unwrap_or(folder));
-    again
-}
-
-/// Runs the Windows installer and leaves what it answered in `folder`, for the copy that opens next
-/// (`installer_answered`). The files carry the attempt's name, so nothing an earlier one left, or another one writes at
-/// the same time, is ever taken for this one's. When the answer can't be left there, that copy says nothing.
+/// Runs the Windows installer and leaves what it answered in `folder`, for a window of the profile that has the attempt
+/// on record (`attempts`). The files carry the attempt's name, so nothing an earlier one left, or another one writes at
+/// the same time, is ever taken for this one's. When the answer can't be left there, nothing is told.
 fn run_installer(mut installer: std::process::Command, folder: &Path, attempt: &str) -> std::io::Result<()> {
-    let errors = folder.join(format!("installer-errors-{attempt}.log"));
+    let errors = folder.join(errors_of(attempt));
     // Run from the download's folder, not the install folder, which the installer may need to remove.
     let code = installer
         // Its errors only: they name what was missing.
@@ -762,7 +792,7 @@ fn run_installer(mut installer: std::process::Command, folder: &Path, attempt: &
         None => code.to_string(),
     };
     // Whole or not at all: under another name first.
-    let part = folder.join(format!("{INSTALLER_RESULT}-{attempt}.part"));
+    let part = folder.join(format!("{}.part", result_of(attempt)));
     let written =
         std::fs::write(&part, text).and_then(|()| std::fs::rename(&part, folder.join(result_of(attempt))));
     if written.is_err() {
@@ -783,21 +813,7 @@ fn read_start(file: &Path, limit: u64) -> std::io::Result<Vec<u8>> {
 /// after it and ends the line: "1603 14.52\n". Copies up to 0.3.1 leave the exit code alone, under this name alone.
 pub(crate) const INSTALLER_RESULT: &str = "installer-result";
 
-/// What names the attempt for the copy that is opened after it, in its environment: any other start has none.
-const ATTEMPT: &str = "SHELLGLOW_UPDATE_ATTEMPT";
-
-/// The file with the answer of one attempt.
-pub(crate) fn result_of(attempt: &str) -> String {
-    format!("{INSTALLER_RESULT}-{attempt}")
-}
-
-/// The attempt to update that this copy was opened after, if it was. Only a name `model::new_id` makes: it becomes part
-/// of a file's name.
-#[must_use]
-pub fn attempt_before_this() -> Option<String> {
-    std::env::var(ATTEMPT).ok().filter(|a| is_attempt(a))
-}
-
+/// Only a name `model::new_id` makes: it becomes part of a file's name.
 fn is_attempt(name: &str) -> bool {
     name.len() == 16 && name.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
@@ -834,21 +850,6 @@ pub enum InstallerSaid {
     Runtime { major: u16, minor: u16 },
     /// It stopped with this code; the version that was there stays.
     Failed(i32),
-}
-
-/// What the Windows installer answered, when it ran after the last copy closed and the person should hear about it.
-/// `folder` is where the update was downloaded to. After an `attempt` only its own answer counts. Without one there can
-/// only be the exit code a copy up to 0.3.1 left.
-#[must_use]
-pub fn installer_answered(folder: &Path, attempt: Option<&str>) -> Option<InstallerSaid> {
-    let read = |name: &str| {
-        let start = read_start(&folder.join(name), LONGEST_RESULT).ok()?;
-        Some(String::from_utf8_lossy(&start).into_owned())
-    };
-    match attempt {
-        Some(attempt) => installer_told(&read(&result_of(attempt))?),
-        None => installer_said(read(INSTALLER_RESULT)?.trim().parse().ok()?),
-    }
 }
 
 /// What the text in an attempt's result means for the person. The runtime only when the text is exactly what

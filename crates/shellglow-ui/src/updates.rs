@@ -65,7 +65,7 @@ impl Ui {
         self.state.borrow_mut().update_waiting = false;
         let view = self.core.update_view();
         if let Some(said) = view.notice {
-            // What the Windows installer answered after the last copy closed; told once.
+            // What the Windows installer answered to an attempt that was made before; told once.
             self.core.forget_update_notice();
             match said {
                 InstallerSaid::Restart => self.toast(&self.say("update-restart", "", ""), 1),
@@ -83,6 +83,10 @@ impl Ui {
             // Agreeing to close sessions held for that one install only.
             self.api().set_update_agreed(false);
             self.state.borrow_mut().update_gave_up.clear();
+        }
+        if view.step != UpdateStep::Close {
+            // Nothing was installed, or not yet: the next time closes the window again.
+            self.api().set_update_closing(false);
         }
         if view.step == UpdateStep::Close {
             if self.api().get_update_closing() {

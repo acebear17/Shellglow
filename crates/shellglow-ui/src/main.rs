@@ -97,19 +97,11 @@ fn main() {
     // Shellglow again (see `update::finish_update`).
     #[cfg(windows)]
     {
+        use shellglow_core::update::{Finish, finish_update};
         let mut args = std::env::args_os().skip(1);
-        if args.next().is_some_and(|a| a == "--finish-update") {
-            let (Some(file), Some(then)) = (args.next(), args.next()) else {
-                std::process::exit(2);
-            };
-            // What follows is what the closed copy was started with; the reopened one gets it.
-            let rest: Vec<std::ffi::OsString> = args.collect();
-            let done = shellglow_core::update::finish_update(
-                std::path::Path::new(&file),
-                std::path::Path::new(&then),
-                &rest,
-            );
-            std::process::exit(i32::from(done.is_err()));
+        if args.next().is_some_and(|a| a == Finish::OPTION) {
+            let Some(update) = Finish::from_args(args) else { std::process::exit(2) };
+            std::process::exit(i32::from(finish_update(&update).is_err()));
         }
     }
     // Until the settings are read, what is printed is in the system's language.
