@@ -159,6 +159,8 @@ pub struct Live {
     /// Connections made so far, the first and every one after a drop: what is typed once a session connects is
     /// for that connection only.
     pub links: std::sync::atomic::AtomicU64,
+    /// Counts what it was connected to ([`Live::connection_number`]).
+    connection: std::sync::atomic::AtomicU64,
     /// How many connections are still to type what the host types by itself when it connects (its start
     /// snippet or macro). While any is, an AI program that holds the terminal waits its turn.
     setup: std::sync::atomic::AtomicU32,
@@ -257,6 +259,7 @@ impl Live {
             typed: Mutex::new(None),
             runs: std::sync::atomic::AtomicU64::new(0),
             links: std::sync::atomic::AtomicU64::new(0),
+            connection: std::sync::atomic::AtomicU64::new(0),
             setup: std::sync::atomic::AtomicU32::new(0),
             monitors: std::sync::atomic::AtomicU64::new(0),
             read_only: AtomicBool::new(false),
@@ -924,6 +927,12 @@ impl Live {
         self.to_paint();
     }
 
+    /// Which connection it has, or had last, counted from 1: another number for each link it serves, however that
+    /// came about and whatever became of its host. 0 before the first.
+    pub fn connection_number(&self) -> u64 {
+        self.connection.load(Ordering::Acquire)
+    }
+
     /// Serve a link until it ends. Returns the exit code and the reason.
     pub async fn serve(
         &self,
@@ -945,6 +954,8 @@ impl Live {
         if shown {
             self.to_paint();
         }
+        // Before it is ready: whoever sees that it is connected sees which connection it is.
+        self.connection.fetch_add(1, Ordering::AcqRel);
         self.set_state(State::Ready);
         let mut closed = self.closed.subscribe();
         // When to tell the server the new size: the last change, plus a short settle.
@@ -1826,6 +1837,32 @@ mod tests {
         l.close();
         let _ = job.await;
         assert_eq!(change(&l, How::Run, Some(true)).await, Outcome::Refused(Refused::NotConnected));
+    }
+
+    #[tokio::test]
+    async fn every_connection_has_a_number_of_its_own_by_the_time_it_is_ready() {
+        // The number it has each time that it is said to be ready.
+        let said: Arc<Mutex<Vec<u64>>> = Arc::default();
+        let itself: Arc<std::sync::OnceLock<std::sync::Weak<Live>>> = Arc::default();
+        let (said2, itself2) = (said.clone(), itself.clone());
+        let tell: Tell = Arc::new(move |_, n| {
+            if n == Notice::State(State::Ready) {
+                lock(&said2).extend(itself2.get().and_then(|l| l.upgrade()).map(|l| l.connection_number()));
+            }
+        });
+        let l = Live::new("1", "t", None, Protocol::Shell, (40, 5), TermOptions::default(), tell);
+        itself.set(Arc::downgrade(&l)).unwrap();
+        assert_eq!(l.connection_number(), 0);
+        for n in 1..=3 {
+            l.set_state(State::Connecting(String::new()));
+            let (end, job) = connect(&l).await;
+            // Ready said again is the same connection.
+            l.set_state(State::Ready);
+            assert_eq!(std::mem::take(&mut *lock(&said)), [n, n]);
+            drop(end);
+            job.await.unwrap();
+            assert_eq!(l.connection_number(), n);
+        }
     }
 
     #[tokio::test]

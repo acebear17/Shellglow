@@ -16,7 +16,6 @@ use shellglow_core::terminal::{SelectKind, TermEvent, theme};
 use shellglow_core::workspace::{Area, Node, SavedPane, SavedTab, Split, Toward, Workspace, grid};
 use slint::{ComponentHandle, Image, Model, ModelRc, Rgb8Pixel, SharedPixelBuffer, VecModel};
 use std::rc::Rc;
-use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 /// What is done once every document that was to be saved has been ([`Ui::ask_unsaved`]).
@@ -1357,12 +1356,11 @@ impl Ui {
                 .filter_map(|p| self.content(p))
                 .any(|c| c.state() == LiveState::Ready || c.dirty())
     }
-    /// The connection of this terminal, as a number that is another one for the next: core counts what it connects
-    /// to and what it starts here. None when it isn't connected.
+    /// The connection of this terminal, as a number that is another one for the next. None when it isn't connected.
     fn connection(&self, id: &str) -> Option<u64> {
         // A view of what an AI program runs has no connection to lose.
         let s = self.core.session(id).filter(|s| s.state() == LiveState::Ready && !s.is_view())?;
-        Some(s.links.load(Ordering::Acquire) + s.runs.load(Ordering::Acquire))
+        Some(s.connection_number())
     }
     /// What closing this asks next, as a title and its words, and what that question is about: a yes is about
     /// that. None when nothing more would end. `stop` are the words for what is still connected; a remote desktop

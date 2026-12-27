@@ -950,10 +950,12 @@ fn a_terminal_connects_again_by_itself_while_it_is_asked_about(then: impl FnOnce
     let asks = || ui.within(win, || question(ui));
     assert!(!ui.ask_close_window(win));
     assert_eq!(asks().as_deref(), Some(CLOSE_TAB));
+    let asked_about = one.connection_number();
     drop(first);
     let waits = server.knock();
     then(ui, &host);
     let _again = server.let_in(waits, &one);
+    assert_eq!(one.connection_number(), asked_about + 1);
     assert_eq!(asks().as_deref(), Some(CLOSE_TAB), "still the question from before");
     ui.within(win, || ui.prompt_done(true));
     assert!(goes_on(ui, &one), "nobody was asked about this connection");

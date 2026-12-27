@@ -81,6 +81,8 @@ impl Ui {
                 return;
             }
             self.api().set_update_closing(true);
+            // First what is done in the background: a Replace all that ended just now is a change to ask about.
+            self.documents_take_in();
             // On Windows the installer waits for this copy to be gone. On Linux it has already installed: with
             // sessions opened meanwhile, they aren't closed under the person; Shellglow opens as the new
             // version once they close it.
