@@ -2,7 +2,8 @@
 # What the installer does on a Windows without Microsoft's Visual C++ runtime, or with an older one (ADR 0034). GitHub's
 # machines have the runtime, so it is taken away first; 0.3.1, which says nothing about it, then has to fail to start:
 # that shows it is really gone. It comes back as a person would bring it: from the address in the installer, while the
-# installer's page is open. If Microsoft offers less there than the installer asks for, this fails.
+# installer's page is open. If Microsoft offers less there than the installer asks for, this fails. It also goes away
+# while the installer's last page is open, and the installer has to notice before it changes anything.
 # Only for a machine that is thrown away; it refuses to run on any other than GitHub's own.
 param(
     [Parameter(Mandatory)] [string] $Version,
@@ -22,6 +23,7 @@ $Next = (Resolve-Path $Next).Path
 $oldUser = (Resolve-Path (Join-Path $Old "Shellglow-0.3.1-$Arch-user.msi")).Path
 $oldMachine = (Resolve-Path (Join-Path $Old "Shellglow-0.3.1-$Arch.msi")).Path
 $pages = Join-Path $PSScriptRoot 'pages.ps1'
+. (Join-Path $PSScriptRoot 'msi.ps1')
 $userFolder = Join-Path $env:LOCALAPPDATA 'Programs\Shellglow'
 $machineFolder = Join-Path $env:ProgramFiles 'Shellglow'
 $library = Join-Path $env:SystemRoot 'System32\vcruntime140.dll'
@@ -78,26 +80,18 @@ function Get-Copy([string] $Folder) {
     Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue |
         Where-Object DisplayName -eq 'Shellglow' | ForEach-Object { "$($_.PSChildName) $($_.DisplayVersion)" }
 }
-# An update that is refused changes nothing. `Words` are what the updater in Shellglow looks for, in the log it asks for.
-function Assert-Refused([string[]] $Update, [string] $Folder, [string] $Words) {
+# An update that is refused, here inside `Do`, changes nothing.
+function Assert-Unchanged([string] $Folder, [scriptblock] $Do) {
     $before = @(Get-Copy $Folder)
     if ($before.Count -lt 4) { throw "too little to compare in $($Folder): $before" }
-    Invoke-Msi (@('/i', "`"$Next`"") + $Update) 1603 $Words '/le'
+    & $Do
     $changed = Compare-Object $before @(Get-Copy $Folder)
     if ($changed) { throw "a refused update changed the copy: $($changed | Out-String)" }
     Write-Output "unchanged after a refused update: $Folder"
 }
-# What the installer itself says it needs, and where it sends people.
-function Get-MsiProperty([string] $Name) {
-    $installer = New-Object -ComObject WindowsInstaller.Installer
-    $call = { param($object, $method, $kind, $arguments) $object.GetType().InvokeMember($method, $kind, $null, $object, $arguments) }
-    $database = & $call $installer 'OpenDatabase' 'InvokeMethod' @($msi, 0)
-    $view = & $call $database 'OpenView' 'InvokeMethod' @(, "SELECT ``Value`` FROM ``Property`` WHERE ``Property`` = '$Name'")
-    $null = & $call $view 'Execute' 'InvokeMethod' $null
-    $record = & $call $view 'Fetch' 'InvokeMethod' $null
-    if (-not $record) { throw "$msi has no $Name" }
-    & $call $record 'StringData' 'GetProperty' @(, 1)
-    $record, $view, $database, $installer | ForEach-Object { $null = [Runtime.InteropServices.Marshal]::ReleaseComObject($_) }
+# `Words` are what the updater in Shellglow looks for, in the log it asks for.
+function Assert-Refused([string[]] $Update, [string] $Folder, [string] $Words) {
+    Assert-Unchanged $Folder { Invoke-Msi (@('/i', "`"$Next`"") + $Update) 1603 $Words '/le' }
 }
 # Fetches one of Microsoft's packages and makes sure it is theirs.
 function Get-Package([string] $Address, [string] $Name) {
@@ -140,8 +134,9 @@ function Remove-Runtime {
 
 $os = Get-CimInstance Win32_OperatingSystem
 Write-Output "$($os.Caption) $($os.Version), $env:PROCESSOR_ARCHITECTURE; vcruntime140.dll $((Get-Item -LiteralPath $library).VersionInfo.FileVersionRaw)"
-$needed = Get-MsiProperty 'SHELLGLOW_RUNTIME_NEEDED'
-$address = Get-MsiProperty 'RUNTIMEADDRESS'
+# What the installer itself says it needs, and where it sends people.
+$needed = Get-MsiProperty $msi 'SHELLGLOW_RUNTIME_NEEDED'
+$address = Get-MsiProperty $msi 'RuntimeAddress'
 if ($address -ne "https://aka.ms/vc14/vc_redist.$Arch.exe") { throw "the installer sends people to $address" }
 $current = Get-Package $address 'current.exe'
 # The last one of Visual Studio 2022, which Microsoft keeps at an address of its own: too old for these programs.
@@ -162,17 +157,45 @@ if (-not (Select-String -Path "$work\new\Shellglow\If Shellglow doesn't start.tx
 Invoke-Msi @('/i', "`"$msi`"", 'ALLUSERS=2', 'MSIINSTALLPERUSER=1', '/qn') 1603 "$($refusal)none. Nothing was changed. Install it as an administrator from $address"
 Invoke-Msi @('/i', "`"$msi`"", '/passive', '/norestart') 1603 "$($refusal)none."
 Invoke-Msi @('/i', "`"$msi`"", 'ALLUSERS=1', '/qn') 1603 "$($refusal)none."
-# What the installer looks for can't be typed instead: there is no way to install anyway.
-$typed = 'SHELLGLOW_RUNTIME_FILE=1', 'SHELLGLOW_RUNTIME_MARK=#1', 'SHELLGLOW_RUNTIME_NEEDED=14.0'
-foreach ($how in '/qn', '/passive') { Invoke-Msi (@('/i', "`"$msi`"") + $typed + $how) 1603 "$($refusal)none." }
+# Nothing of this can be typed instead: there is no way to install anyway, and no other address or version in the log.
+$typed = 'SHELLGLOW_RUNTIME_FILE=1', 'SHELLGLOW_RUNTIME_MARK=#1', 'SHELLGLOW_RUNTIME_NEEDED=14.0', 'SHELLGLOW_RUNTIME_ARCH=none', 'SHELLGLOW_RUNTIME_ANY=1',
+    'SHELLGLOW_RUNTIME_VERSION=v98.76', 'SHELLGLOW_RUNTIME_LOOK=ready', 'SHELLGLOW_RUNTIME_FOUND=v98.76', 'RUNTIMEFOUND=v98.76', 'RUNTIMEADDRESS=https://example.invalid/',
+    'RUNTIMESAID=01', 'RUNTIMEAGAIN=1', 'RUNTIMECHECKED=1', 'RUNTIMELANGUAGE=de'
+# As if the pages had run: Windows Installer then searches nothing itself, and opened by hand it shows no pages.
+$believed = $typed + 'SECONDSEQUENCE=1'
+foreach ($scope in 'ALLUSERS=2', 'ALLUSERS=1') {
+    Invoke-Msi (@('/i', "`"$msi`"", $scope) + $believed + '/qn') 1603 "$($refusal)none. Nothing was changed. Install it as an administrator from $address, then try again."
+    foreach ($how in '/qn', '/passive') { Invoke-Msi (@('/i', "`"$msi`"", $scope) + $typed + $how) 1603 "$($refusal)none. Nothing was changed. Install it as an administrator from $address, then try again." }
+}
 Assert-NothingInstalled
 Invoke-Msi @('/i', "`"$oldUser`"", '/qn')
 Assert-Refused @('/passive', '/norestart') $userFolder "$($refusal)none."
 Invoke-Msi @('/x', "`"$oldUser`"", '/qn')
 
 # Somebody there: cancelled at the page; then an older runtime and the current one, each installed while it is open.
-& $pages -Msi $msi -Until Runtime -Log "$work\page-cancel.log"
+& $pages -Msi $msi -Until Runtime -Address $address -Log "$work\page-cancel.log"
+& $pages -Msi $msi -Until Runtime -Address $address -Typed $typed -Log "$work\page-typed.log"
 Assert-NothingInstalled
+# The same installer with a script that stops when all it lacks is its answer. Nobody gets past the page, not even once the
+# runtime is there: from the first page, or at "Check Again". Opened again, the first search finds it without the script.
+$broken = Join-Path $work 'broken.msi'
+Copy-Item -LiteralPath $msi $broken
+Set-ItemProperty -LiteralPath $broken IsReadOnly $false
+$script = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'runtime.js'))
+$last = $script.LastIndexOf('Session.Property("SHELLGLOW_RUNTIME_LOOK")')
+Set-MsiScript $broken $script.Insert($last, 'throw new Error("stopped"); ')
+Invoke-Msi (@('/i', "`"$broken`"") + $believed + '/qn') 1603 "$($refusal)none."
+& $pages -Msi $broken -Until Runtime -Blocked -Address $address -Log "$work\page-blocked.log"
+& $pages -Msi $broken -Until Runtime -Blocked -Address $address -AtWelcome { Install-Package $current } -Log "$work\page-blocked-later.log"
+Assert-NothingInstalled
+& $pages -Msi $broken -Until Done -Log "$work\page-without-script.log"
+Get-Process shellglow -ErrorAction SilentlyContinue | Stop-Process -Force
+Assert-Start $userFolder 'starts'
+Invoke-Msi @('/x', "`"$broken`"", '/qn')
+Remove-Runtime
+# It comes while the first page is open: no page about it.
+& $pages -Msi $msi -Until Ready -AtWelcome { Install-Package $current } -Log "$work\page-welcome.log"
+Remove-Runtime
 & $pages -Msi $msi -Runtime { Install-Package $older }, { Install-Package $current } -Until Done -Log "$work\page.log"
 $found = (Get-Item -LiteralPath $library).VersionInfo.FileVersionRaw
 if ($found -lt [version]"$needed.0.0") { throw "Microsoft offers $found, less than the $needed the programs were built with" }
@@ -189,6 +212,7 @@ Assert-NothingInstalled
 Install-Package $older
 Invoke-Msi @('/i', "`"$msi`"", '/qn') 1603 "$($refusal)v14."
 Invoke-Msi (@('/i', "`"$msi`"") + $typed + '/qn') 1603 "$($refusal)v14."
+Invoke-Msi (@('/i', "`"$msi`"") + $believed + '/qn') 1603 "$($refusal)none."
 Assert-NothingInstalled
 foreach ($copy in @{ Msi = $oldUser; Update = @('/passive', '/norestart'); Folder = $userFolder }, @{ Msi = $oldMachine; Update = @('ALLUSERS=1', '/qn'); Folder = $machineFolder }) {
     Invoke-Msi @('/i', "`"$($copy.Msi)`"", '/qn')
@@ -198,5 +222,22 @@ foreach ($copy in @{ Msi = $oldUser; Update = @('/passive', '/norestart'); Folde
     Invoke-Msi @('/x', "`"$($copy.Msi)`"", '/qn')
 }
 Assert-NothingInstalled
+
+# The runtime goes while the last page is open: for a new copy and for an update, in either scope. Once it came while the
+# installer was open too. What the installer found before doesn't count then.
+Remove-Runtime
+& $pages -Msi $msi -Runtime { Install-Package $current } -AtReady { Remove-Runtime } -Log "$work\ready-user.log"
+Assert-NothingInstalled
 Install-Package $current
+& $pages -Msi $msi -Scope machine -AtReady { Remove-Runtime } -Log "$work\ready-machine.log"
+Assert-NothingInstalled
+foreach ($copy in @{ Msi = $oldUser; Scope = 'user'; Folder = $userFolder }, @{ Msi = $oldMachine; Scope = 'machine'; Folder = $machineFolder }) {
+    Install-Package $current
+    Invoke-Msi @('/i', "`"$($copy.Msi)`"", '/qn')
+    Assert-Unchanged $copy.Folder { & $pages -Msi $Next -Locked $copy.Scope -AtReady { Remove-Runtime } -Log "$work\ready-update-$($copy.Scope).log" }
+    Install-Package $current
+    Assert-Start $copy.Folder 'starts'
+    Invoke-Msi @('/x', "`"$($copy.Msi)`"", '/qn')
+}
+Assert-NothingInstalled
 Write-Output "without Microsoft's runtime the $Arch installer says so, waits for it, and goes on once it is there"

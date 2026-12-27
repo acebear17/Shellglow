@@ -9,15 +9,27 @@
 #                          choice has to be kept each time.
 #   -Until Ready           cancels at the last page before anything is installed, so it changes nothing;
 #   -Until Done            installs, and leaves "Start Shellglow now" ticked;
-#   -Until Runtime         cancels at the page about Microsoft's runtime, which has to come.
+#   -Until Runtime         cancels at the page about Microsoft's runtime, which has to come, show `Address`, and stay at
+#                          "Check Again".
+#   -Blocked               with -Until Runtime: the installer's script doesn't work, and that page has to say so, from the
+#                          start, instead of that it looked.
 #   -Runtime {...}, {...}  the page about Microsoft's runtime (runtime.wxs) has to come, and to stay at "Check Again".
 #                          Each script runs while it is open. After the last one "Check Again" has to go on; after an
 #                          earlier one the page has to say that the runtime is too old.
+#   -AtWelcome {...}       runs while the first page is open.
+#   -AtReady {...}         runs while the last page before anything is installed is open, and takes the runtime away: then
+#                          "Install" has to be refused.
+#   -Typed                 properties given on the command line.
 #   -Maintenance Repair|Remove  opens the MSI of the version installed, which offers to repair or remove it.
 param(
     [Parameter(Mandatory)] [string] $Msi,
     [ValidateSet('Ready', 'Done', 'Runtime')] [string] $Until = 'Ready',
+    [string] $Address,
+    [switch] $Blocked,
     [scriptblock[]] $Runtime = @(),
+    [scriptblock] $AtWelcome,
+    [scriptblock] $AtReady,
+    [string[]] $Typed = @(),
     [ValidateSet('user', 'machine')] [string] $Scope = 'user',
     [ValidateSet('', 'user', 'machine')] [string] $Locked = '',
     [switch] $Wander,
@@ -43,6 +55,7 @@ public static class Pages {
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr window, StringBuilder text, int size);
     [DllImport("user32.dll")] static extern bool PostMessage(IntPtr window, uint message, IntPtr w, IntPtr l);
     [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr window, uint message, IntPtr w, IntPtr l);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr window, uint message, IntPtr w, StringBuilder text);
     static string Words(IntPtr window) { var s = new StringBuilder(2048); GetWindowText(window, s, s.Capacity); return s.ToString().Replace("&", ""); }
     // Enabled, and so are the windows it sits in: a radio button of a disabled group can't be pressed. Only the
     // windows it sits in, up to its page: the page that opened a message is disabled while the message is open.
@@ -53,6 +66,16 @@ public static class Pages {
     }
     // What the installer's open pages show: a line for each piece of text or button that can be seen.
     public static List<string> Shown(uint process) { var all = new List<string>(); Walk(process, (w, words) => all.Add(words)); return all; }
+    // What is in the fields of the installer's open pages: Windows gives a field's text only when the field is asked.
+    public static List<string> Fields(uint process) {
+        var all = new List<string>();
+        Walk(process, (w, words) => {
+            var name = new StringBuilder(64); GetClassName(w, name, name.Capacity);
+            if (name.ToString().IndexOf("edit", StringComparison.OrdinalIgnoreCase) < 0) return;
+            var text = new StringBuilder(2048); SendMessage(w, 0x000D /* WM_GETTEXT */, (IntPtr)text.Capacity, text); all.Add(text.ToString());
+        });
+        return all;
+    }
     // The control with exactly these words on the page that also shows `on`; zero when there is none yet.
     static IntPtr Find(uint process, string on, string words) {
         IntPtr result = IntPtr.Zero;
@@ -99,6 +122,7 @@ public static class Pages {
 '@
 
 $arguments = @('/i', "`"$((Resolve-Path $Msi).Path)`"")
+$arguments += $Typed
 if ($Log) { $arguments += @('/l*v', "`"$Log`"") }
 $msiexec = Start-Process msiexec.exe -ArgumentList $arguments -PassThru
 $null = $msiexec.Handle # Without it the exit code can be lost.
@@ -113,11 +137,11 @@ function Step-Page([string] $On, [string] $Button, [int] $Seconds = 60) {
     }
     Write-Output "page: $On, $Button"
 }
-# Waits for the page with `On`, then checks that it shows each of `Words`.
-function Assert-Page([string] $On, [string[]] $Words, [int] $Seconds = 60) {
+# Waits for the page with `On`, then checks that it shows each of `Words`. A page with `Never` must not come before it.
+function Assert-Page([string] $On, [string[]] $Words = @(), [int] $Seconds = 60, [string] $Never = '') {
     $end = (Get-Date).AddSeconds($Seconds)
     while (-not ((Get-Shown) -match [regex]::Escape($On))) {
-        if ($msiexec.HasExited -or (Get-Date) -gt $end) { throw "no page with '$On'; shown: $(Get-Shown)" }
+        if ($msiexec.HasExited -or (Get-Date) -gt $end -or ($Never -and (Get-Shown) -match [regex]::Escape($Never))) { throw "no page with '$On'; shown: $(Get-Shown)" }
         Start-Sleep -Milliseconds 200
     }
     # A page's text can follow its title by a moment.
@@ -125,7 +149,13 @@ function Assert-Page([string] $On, [string[]] $Words, [int] $Seconds = 60) {
     $shown = Get-Shown
     foreach ($w in $Words) { if ($shown -notmatch [regex]::Escape($w)) { throw "'$On' doesn't show '$w'; shown: $shown" } }
 }
+function Assert-NotShown([string[]] $Words) {
+    $shown = Get-Shown
+    foreach ($w in $Words) { if ($shown -match [regex]::Escape($w)) { throw "the page shows '$w' too early; shown: $shown" } }
+}
 $runtimePage = "Shellglow needs Microsoft's Visual C++ runtime"
+$cannotLook = "didn't let the installer look again"
+$looked = 'Checked again'
 $scopePage = 'Who should use Shellglow'
 $me = 'Install just for me'
 $everyone = 'Install for everyone'
@@ -157,15 +187,27 @@ try {
         $last = if ($Maintenance -eq 'Repair') { 'Shellglow is ready' } else { 'Shellglow was removed' }
         Step-Page $last 'Finish' 300
     } elseif ($Until -eq 'Runtime') {
+        if ($AtWelcome) { Assert-Page 'Welcome to the Shellglow'; & $AtWelcome }
         Step-Page 'Welcome to the Shellglow' 'Next'
         Assert-Page $runtimePage @("doesn't have the Microsoft Visual C++ v14 Redistributable", 'Download from Microsoft', 'Check Again')
+        $field = [Pages]::Fields($msiexec.Id) -join ' | '
+        if ($Address -and $field -cne $Address) { throw "the page sends people to '$field', not to $Address" }
+        # Nothing was checked again yet, but a script that doesn't work is known already.
+        Assert-NotShown (@($looked) + @(if (-not $Blocked) { $cannotLook }))
+        foreach ($press in 1..2) {
+            if ($Blocked) { Assert-Page $runtimePage @($cannotLook) }
+            Step-Page $runtimePage 'Check Again'
+            if ($Blocked) { Start-Sleep -Seconds 1; Assert-NotShown $looked } else { Assert-Page $looked @($runtimePage); Assert-NotShown $cannotLook }
+        }
+        Assert-Page $runtimePage
         Step-Page $runtimePage 'Cancel'
         Step-Page 'interrupted' 'Finish'
     } else {
+        if ($AtWelcome) { Assert-Page 'Welcome to the Shellglow'; & $AtWelcome }
         Step-Page 'Welcome to the Shellglow' 'Next'
         if ($Runtime) {
             Step-Page $runtimePage 'Check Again'
-            Assert-Page 'Checked again' @($runtimePage, "doesn't have the Microsoft Visual C++ v14 Redistributable")
+            Assert-Page $looked @($runtimePage, "doesn't have the Microsoft Visual C++ v14 Redistributable")
         }
         for ($i = 0; $i -lt $Runtime.Count; $i++) {
             & $Runtime[$i]
@@ -205,7 +247,13 @@ try {
         Step-Page 'What leaves your computer' 'Next'
         $ready = if ($Scope -eq 'user') { 'will be installed just for you' } else { 'will be installed for everyone' }
         Assert-Page 'Ready to install Shellglow' @($ready)
-        if ($Until -eq 'Ready') {
+        if ($AtReady) {
+            & $AtReady
+            Step-Page 'Ready to install Shellglow' 'Install'
+            Assert-Page 'Shellglow needs the Microsoft Visual C++ v14 Redistributable' @('Found: none.', 'Nothing was changed.') 120 -Never 'Shellglow is ready'
+            Step-Page 'Shellglow needs the Microsoft Visual C++ v14 Redistributable' 'OK'
+            Step-Page 'ended prematurely' 'Finish'
+        } elseif ($Until -eq 'Ready') {
             Step-Page 'Ready to install Shellglow' 'Cancel'
             Step-Page 'Are you sure you want to cancel' 'Yes'
             Step-Page 'interrupted' 'Finish'
@@ -215,7 +263,7 @@ try {
         }
     }
     if (-not $msiexec.WaitForExit(60000)) { throw 'the installer stayed open' }
-    $expected = if ($Until -ne 'Done' -and -not $Maintenance) { 1602 } else { 0 }
+    $expected = if ($AtReady) { 1603 } elseif ($Until -ne 'Done' -and -not $Maintenance) { 1602 } else { 0 }
     if ($msiexec.ExitCode -ne $expected) { throw "the installer ended with $($msiexec.ExitCode), not $expected" }
 } finally {
     if (-not $msiexec.HasExited) { $msiexec.Kill() }

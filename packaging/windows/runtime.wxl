@@ -1,8 +1,9 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!-- The words of the page about Microsoft's runtime (runtime.wxs), in every language Shellglow speaks, and those of a
-     silent install that stops because of it. -->
+     silent install that stops because of it. Shellglow's updater reads RefuseRuntime from the log and knows it by its words
+     (update::refused_for): copies already out there show only the code if it changes. -->
 <WixLocalization Culture="en-US" xmlns="http://wixtoolset.org/schemas/v4/wxl">
-  <String Id="RefuseRuntime" Value="Shellglow needs the Microsoft Visual C++ v14 Redistributable ([SHELLGLOW_RUNTIME_ARCH]) [SHELLGLOW_RUNTIME_NEEDED] or later. Found: [SHELLGLOW_RUNTIME_FOUND]. Nothing was changed. Install it as an administrator from [RUNTIMEADDRESS], then try again." />
+  <String Id="RefuseRuntime" Value="Shellglow needs the Microsoft Visual C++ v14 Redistributable ([SHELLGLOW_RUNTIME_ARCH]) [SHELLGLOW_RUNTIME_NEEDED] or later. Found: [RuntimeFound]. Nothing was changed. Install it as an administrator from [RuntimeAddress], then try again." />
 
   <String Id="RuntimeTitle_en" Value="{\WixUI_Font_Title}Shellglow needs Microsoft's Visual C++ runtime" />
   <String Id="RuntimeDescription_en" Value="Windows doesn't include it, and Shellglow can't start without it." />
