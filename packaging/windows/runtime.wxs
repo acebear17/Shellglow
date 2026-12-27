@@ -13,7 +13,7 @@
   Without both, nothing is installed and no copy is updated. It stops before anything is changed, so a copy that is
   there stays whole:
   - opened by hand, a page after the welcome page explains it, and looks again when asked (runtime.js). The pages can
-    stay open for hours, so it looks once more after the last one;
+    stay open for hours, so it looks once more after the last one, and at Install in case the script can't;
   - silently or with /passive, it ends with 1603, and the log says what is needed and what was found. The updater in
     Shellglow reads that line (update::runtime_wanted).
   Repair and removal never require it.
@@ -33,9 +33,13 @@
   <!-- Once the script has answered, its answer counts alone; before that, or where it can't run, the first search's. -->
   <?define RuntimeReady = (SHELLGLOW_RUNTIME_LOOK = "ready" OR (NOT SHELLGLOW_RUNTIME_LOOK AND SHELLGLOW_RUNTIME_FILE AND SHELLGLOW_RUNTIME_MARK = "#1")) ?>
   <!-- The installation follows the pages, whose answers it takes over. SECONDSEQUENCE says so, but it can be typed, and
-       Windows Installer then believes it: it skips its search, and the pages. With /qn and /passive (levels 2 and 3) there
-       are no pages, and UILevel can't be typed, so nothing is taken over then. Opened by hand, the script still looks. -->
-  <?define RuntimeAfterPages = (SECONDSEQUENCE AND UILevel > 3) ?>
+       Windows Installer then believes it: it skips its search, and the pages. So the pages leave the number of their
+       process, which Windows Installer sets itself (CLIENTPROCESSID) and nobody knows before it starts. With /qn and
+       /passive (levels 2 and 3) there are no pages, and UILevel can't be typed. Without all of this nothing is taken
+       over, and what was typed is emptied. -->
+  <?define RuntimeAfterPages = (UILevel > 3 AND SHELLGLOW_RUNTIME_PAGES AND SHELLGLOW_RUNTIME_PAGES = CLIENTPROCESSID) ?>
+  <!-- With /qr (level 4) there are pages, but none that waits for a person. -->
+  <?define RuntimeAfterInstall = ($(var.RuntimeAfterPages) AND UILevel = 5) ?>
   <?define RuntimeOld = (RuntimeSaid = "old" OR (RuntimeSaid <> "missing" AND SHELLGLOW_RUNTIME_ANY AND SHELLGLOW_RUNTIME_VERSION)) ?>
   <Fragment>
     <Property Id="SHELLGLOW_RUNTIME_NEEDED" Value="$(var.RuntimeNeeded)" />
@@ -60,28 +64,37 @@
     </Property>
     <!-- What the script answers (runtime.js). It goes from the pages to the installation with the search's answers. -->
     <Property Id="SHELLGLOW_RUNTIME_LOOK" Secure="yes" />
+    <!-- What was found when Install was pressed, and the process of the pages. -->
+    <Property Id="SHELLGLOW_RUNTIME_NOW" Secure="yes" />
+    <Property Id="SHELLGLOW_RUNTIME_PAGES" Secure="yes" />
     <!-- Nothing of this can be given on the command line: a search that finds nothing would leave it as it was typed. -->
     <SetProperty Id="SHELLGLOW_RUNTIME_NEEDED" Value="$(var.RuntimeNeeded)" Sequence="both" Before="AppSearch" />
     <SetProperty Id="SHELLGLOW_RUNTIME_ARCH" Value="$(var.RuntimeName)" Sequence="both" Before="AppSearch" />
-    <?foreach Found in ANY;FILE;MARK;VERSION;LOOK ?>
+    <SetProperty Id="SHELLGLOW_RUNTIME_PAGES" Value="[CLIENTPROCESSID]" Sequence="ui" Before="AppSearch" />
+    <?foreach Found in ANY;FILE;MARK;VERSION;LOOK;NOW ?>
     <SetProperty Id="SHELLGLOW_RUNTIME_$(var.Found)" Action="EmptyRuntime$(var.Found)Pages" Value="{}" Sequence="ui" Before="AppSearch" />
     <SetProperty Id="SHELLGLOW_RUNTIME_$(var.Found)" Action="EmptyRuntime$(var.Found)" Value="{}" Sequence="execute" Before="AppSearch" Condition="NOT $(var.RuntimeAfterPages)" />
     <?endforeach ?>
 
-    <!-- After the pages Windows Installer repeats what it found when they opened, however long ago that was: none of its
-         own searches runs a second time. So the script looks. If it can't run at all, what the first search found has to
-         do, or nobody could install where scripts are blocked. If it could run while the pages were open, it has to
-         answer now too. -->
+    <!-- After the pages Windows Installer repeats what it found when they opened, however long ago that was: AppSearch
+         never runs a second time. So the script looks. If it could run while the pages were open, it has to answer now
+         too. If it never answered, what was found when Install was pressed counts instead: the library has to be there
+         and new enough at that moment. That is a search of Windows Installer's own (CCPSearch, ComplianceCheck in
+         shellglow.wxs), so people can install where scripts are blocked. It gives one answer for one file and can't read
+         the registration too, which is still the one from when the pages opened. -->
+    <SetProperty Id="SHELLGLOW_RUNTIME_FILE" Action="RuntimeAtInstall" Value="[SHELLGLOW_RUNTIME_NOW]" Sequence="execute" After="AppSearch" Condition="$(var.RuntimeAfterInstall)" />
     <SetProperty Id="SHELLGLOW_RUNTIME_LOOK" Action="ForgetRuntimeLook" Value="again" Sequence="execute" After="RefuseBesideUser" Condition="$(var.RuntimeAfterPages) AND SHELLGLOW_RUNTIME_LOOK" />
     <!-- For the log. -->
     <Property Id="RuntimeFound" Value="none" />
     <SetProperty Id="RuntimeFound" Value="[SHELLGLOW_RUNTIME_VERSION]" Sequence="execute" After="ForgetRuntimeLook" Condition="SHELLGLOW_RUNTIME_ANY AND SHELLGLOW_RUNTIME_VERSION" />
     <SetProperty Id="RuntimeFound" Action="RuntimeUnread" Value="unknown (it couldn't be read)" Sequence="execute" After="LookAgain" Condition="SHELLGLOW_RUNTIME_LOOK = &quot;again&quot; OR SHELLGLOW_RUNTIME_LOOK = &quot;unread&quot;" />
 
+    <SetProperty Id="RuntimeFound" Action="RuntimeGone" Value="none new enough" Sequence="execute" After="RuntimeUnread" Condition="$(var.RuntimeAfterInstall) AND NOT SHELLGLOW_RUNTIME_LOOK AND NOT SHELLGLOW_RUNTIME_FILE" />
+
     <CustomAction Id="RefuseRuntime" Error="!(loc.RefuseRuntime)" />
     <InstallExecuteSequence>
       <Custom Action="LookAgain" After="SetRuntimeFound" Condition="$(var.RuntimeAfterPages) AND NOT Installed" />
-      <Custom Action="RefuseRuntime" After="RuntimeUnread" Condition="NOT Installed AND NOT $(var.RuntimeReady)" />
+      <Custom Action="RefuseRuntime" After="RuntimeGone" Condition="NOT Installed AND NOT $(var.RuntimeReady)" />
     </InstallExecuteSequence>
 
     <!-- Windows Installer searches once in a session: AppSearch run again repeats its first answers. This looks anew.
@@ -132,6 +145,13 @@
       <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="ScopeDlg" Order="4" Condition="NOT Installed AND $(var.RuntimeReady)" />
       <?foreach Lang in en;de;es;fr;pt ?>
       <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="RuntimeDlg_$(var.Lang)" Order="5" Condition="NOT Installed AND NOT $(var.RuntimeReady) AND RuntimeLanguage = &quot;$(var.Lang)&quot;" />
+      <?endforeach ?>
+      <!-- At Install, right before the pages close. This search repeats its first answer when it runs again, so it only
+           runs when they do close. -->
+      <?define RuntimePagesClose = (OutOfDiskSpace <> 1 OR (OutOfNoRbDiskSpace = 0 AND PROMPTROLLBACKCOST = "D")) ?>
+      <?foreach Button in Install;InstallNoShield ?>
+      <Publish Dialog="ReadyDlg" Control="$(var.Button)" Event="DoAction" Value="CCPSearch" Order="1" Condition="$(var.RuntimePagesClose)" />
+      <Publish Dialog="ReadyDlg" Control="$(var.Button)" Property="SHELLGLOW_RUNTIME_NOW" Value="[CCP_Success]" Order="2" Condition="$(var.RuntimePagesClose)" />
       <?endforeach ?>
     </UI>
   </Fragment>

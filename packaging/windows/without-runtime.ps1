@@ -162,7 +162,7 @@ $typed = 'SHELLGLOW_RUNTIME_FILE=1', 'SHELLGLOW_RUNTIME_MARK=#1', 'SHELLGLOW_RUN
     'SHELLGLOW_RUNTIME_VERSION=v98.76', 'SHELLGLOW_RUNTIME_LOOK=ready', 'SHELLGLOW_RUNTIME_FOUND=v98.76', 'RUNTIMEFOUND=v98.76', 'RUNTIMEADDRESS=https://example.invalid/',
     'RUNTIMESAID=01', 'RUNTIMEAGAIN=1', 'RUNTIMECHECKED=1', 'RUNTIMELANGUAGE=de'
 # As if the pages had run: Windows Installer then searches nothing itself, and opened by hand it shows no pages.
-$believed = $typed + 'SECONDSEQUENCE=1'
+$believed = $typed + 'SHELLGLOW_RUNTIME_NOW=1' + 'SHELLGLOW_RUNTIME_PAGES=[CLIENTPROCESSID]' + 'CLIENTPROCESSID=1' + 'SECONDSEQUENCE=1'
 foreach ($scope in 'ALLUSERS=2', 'ALLUSERS=1') {
     Invoke-Msi (@('/i', "`"$msi`"", $scope) + $believed + '/qn') 1603 "$($refusal)none. Nothing was changed. Install it as an administrator from $address, then try again."
     foreach ($how in '/qn', '/passive') { Invoke-Msi (@('/i', "`"$msi`"", $scope) + $typed + $how) 1603 "$($refusal)none. Nothing was changed. Install it as an administrator from $address, then try again." }
@@ -176,15 +176,29 @@ Invoke-Msi @('/x', "`"$oldUser`"", '/qn')
 & $pages -Msi $msi -Until Runtime -Address $address -Log "$work\page-cancel.log"
 & $pages -Msi $msi -Until Runtime -Address $address -Typed $typed -Log "$work\page-typed.log"
 Assert-NothingInstalled
-# The same installer with a script that stops when all it lacks is its answer. Nobody gets past the page, not even once the
+# The same installers with a script that stops when all it lacks is its answer. Nobody gets past the page, not even once the
 # runtime is there: from the first page, or at "Check Again". Opened again, the first search finds it without the script.
-$broken = Join-Path $work 'broken.msi'
-Copy-Item -LiteralPath $msi $broken
-Set-ItemProperty -LiteralPath $broken IsReadOnly $false
 $script = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'runtime.js'))
 $last = $script.LastIndexOf('Session.Property("SHELLGLOW_RUNTIME_LOOK")')
-Set-MsiScript $broken $script.Insert($last, 'throw new Error("stopped"); ')
-Invoke-Msi (@('/i', "`"$broken`"") + $believed + '/qn') 1603 "$($refusal)none."
+$broken, $brokenNext = foreach ($m in $msi, $Next) {
+    $copy = Join-Path $work "broken-$(Split-Path $m -Leaf)"
+    Copy-Item -LiteralPath $m $copy
+    Set-ItemProperty -LiteralPath $copy IsReadOnly $false
+    Set-MsiScript $copy $script.Insert($last, 'throw new Error("stopped"); ')
+    $copy
+}
+# Typed as if the pages had run, with and without an answer of the script, which can't correct it here. The installer has
+# to refuse by itself: Windows Installer would fail a little later too, with the same 1603, opened by hand.
+$trusted = 'SECONDSEQUENCE=1', 'SHELLGLOW_RUNTIME_FILE=1', 'SHELLGLOW_RUNTIME_MARK=#1'
+foreach ($scope in 'ALLUSERS=2', 'ALLUSERS=1') {
+    foreach ($given in $trusted, $believed) {
+        foreach ($how in '/qn', '/passive') { Invoke-Msi (@('/i', "`"$broken`"", $scope) + $given + $how) 1603 "$($refusal)none." }
+        $log = "$work\refused-$($scope[-1])-$($given.Count).log"
+        & $pages -Msi $broken -Until Refused -Typed ($given + $scope) -Log $log
+        if (-not (Select-String -LiteralPath $log -SimpleMatch "$($refusal)none." -Quiet)) { throw "$log doesn't say why it refused" }
+    }
+}
+Assert-NothingInstalled
 & $pages -Msi $broken -Until Runtime -Blocked -Address $address -Log "$work\page-blocked.log"
 & $pages -Msi $broken -Until Runtime -Blocked -Address $address -AtWelcome { Install-Package $current } -Log "$work\page-blocked-later.log"
 Assert-NothingInstalled
@@ -231,10 +245,21 @@ Assert-NothingInstalled
 Install-Package $current
 & $pages -Msi $msi -Scope machine -AtReady { Remove-Runtime } -Log "$work\ready-machine.log"
 Assert-NothingInstalled
+# The same where the script never answers: Windows Installer looks for itself when Install is pressed.
+foreach ($scope in 'user', 'machine') {
+    Install-Package $current
+    & $pages -Msi $broken -Blocked -Scope $scope -AtReady { Remove-Runtime } -Log "$work\ready-blocked-$scope.log"
+    Assert-NothingInstalled
+}
+Install-Package $current
+& $pages -Msi $broken -Blocked -AtReady { Remove-Runtime; Install-Package $older } -Log "$work\ready-blocked-older.log"
+Assert-NothingInstalled
 foreach ($copy in @{ Msi = $oldUser; Scope = 'user'; Folder = $userFolder }, @{ Msi = $oldMachine; Scope = 'machine'; Folder = $machineFolder }) {
     Install-Package $current
     Invoke-Msi @('/i', "`"$($copy.Msi)`"", '/qn')
     Assert-Unchanged $copy.Folder { & $pages -Msi $Next -Locked $copy.Scope -AtReady { Remove-Runtime } -Log "$work\ready-update-$($copy.Scope).log" }
+    Install-Package $current
+    Assert-Unchanged $copy.Folder { & $pages -Msi $brokenNext -Blocked -Locked $copy.Scope -AtReady { Remove-Runtime } -Log "$work\ready-update-blocked-$($copy.Scope).log" }
     Install-Package $current
     Assert-Start $copy.Folder 'starts'
     Invoke-Msi @('/x', "`"$($copy.Msi)`"", '/qn')

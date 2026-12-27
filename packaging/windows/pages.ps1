@@ -11,8 +11,10 @@
 #   -Until Done            installs, and leaves "Start Shellglow now" ticked;
 #   -Until Runtime         cancels at the page about Microsoft's runtime, which has to come, show `Address`, and stay at
 #                          "Check Again".
-#   -Blocked               with -Until Runtime: the installer's script doesn't work, and that page has to say so, from the
-#                          start, instead of that it looked.
+#   -Until Refused         properties are given as if the pages had run: Windows Installer shows none, and the installer has
+#                          to say why it refuses;
+#   -Blocked               the installer's script doesn't work. With -Until Runtime that page has to say so, from the start,
+#                          instead of that it looked.
 #   -Runtime {...}, {...}  the page about Microsoft's runtime (runtime.wxs) has to come, and to stay at "Check Again".
 #                          Each script runs while it is open. After the last one "Check Again" has to go on; after an
 #                          earlier one the page has to say that the runtime is too old.
@@ -23,7 +25,7 @@
 #   -Maintenance Repair|Remove  opens the MSI of the version installed, which offers to repair or remove it.
 param(
     [Parameter(Mandatory)] [string] $Msi,
-    [ValidateSet('Ready', 'Done', 'Runtime')] [string] $Until = 'Ready',
+    [ValidateSet('Ready', 'Done', 'Runtime', 'Refused')] [string] $Until = 'Ready',
     [string] $Address,
     [switch] $Blocked,
     [scriptblock[]] $Runtime = @(),
@@ -153,6 +155,7 @@ function Assert-NotShown([string[]] $Words) {
     $shown = Get-Shown
     foreach ($w in $Words) { if ($shown -match [regex]::Escape($w)) { throw "the page shows '$w' too early; shown: $shown" } }
 }
+$refused = 'Shellglow needs the Microsoft Visual C++ v14 Redistributable'
 $runtimePage = "Shellglow needs Microsoft's Visual C++ runtime"
 $cannotLook = "didn't let the installer look again"
 $looked = 'Checked again'
@@ -186,6 +189,9 @@ try {
         Step-Page "Ready to $($Maintenance.ToLowerInvariant()) Shellglow" $button 60
         $last = if ($Maintenance -eq 'Repair') { 'Shellglow is ready' } else { 'Shellglow was removed' }
         Step-Page $last 'Finish' 300
+    } elseif ($Until -eq 'Refused') {
+        Assert-Page $refused @('Found: none.', 'Nothing was changed.') -Never 'Welcome to the Shellglow'
+        Step-Page $refused 'OK'
     } elseif ($Until -eq 'Runtime') {
         if ($AtWelcome) { Assert-Page 'Welcome to the Shellglow'; & $AtWelcome }
         Step-Page 'Welcome to the Shellglow' 'Next'
@@ -250,8 +256,9 @@ try {
         if ($AtReady) {
             & $AtReady
             Step-Page 'Ready to install Shellglow' 'Install'
-            Assert-Page 'Shellglow needs the Microsoft Visual C++ v14 Redistributable' @('Found: none.', 'Nothing was changed.') 120 -Never 'Shellglow is ready'
-            Step-Page 'Shellglow needs the Microsoft Visual C++ v14 Redistributable' 'OK'
+            $found = if ($Blocked) { 'Found: none new enough.' } else { 'Found: none.' }
+            Assert-Page $refused @($found, 'Nothing was changed.') 120 -Never 'Shellglow is ready'
+            Step-Page $refused 'OK'
             Step-Page 'ended prematurely' 'Finish'
         } elseif ($Until -eq 'Ready') {
             Step-Page 'Ready to install Shellglow' 'Cancel'
@@ -263,7 +270,7 @@ try {
         }
     }
     if (-not $msiexec.WaitForExit(60000)) { throw 'the installer stayed open' }
-    $expected = if ($AtReady) { 1603 } elseif ($Until -ne 'Done' -and -not $Maintenance) { 1602 } else { 0 }
+    $expected = if ($AtReady -or $Until -eq 'Refused') { 1603 } elseif ($Until -ne 'Done' -and -not $Maintenance) { 1602 } else { 0 }
     if ($msiexec.ExitCode -ne $expected) { throw "the installer ended with $($msiexec.ExitCode), not $expected" }
 } finally {
     if (-not $msiexec.HasExited) { $msiexec.Kill() }

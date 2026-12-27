@@ -72,6 +72,8 @@
     <CustomAction Id="RefuseBesideMachine" Error="!(loc.RefuseBesideMachine)" />
     <CustomAction Id="RefuseBesideUser" Error="!(loc.RefuseBesideUser)" />
     <InstallExecuteSequence>
+      <CCPSearch Suppress="yes" />
+      <RMCCPSearch Suppress="yes" />
       <Custom Action="RefuseSystemProfile" After="LaunchConditions" Condition="NOT Installed AND NOT ALLUSERS AND UserSID = &quot;S-1-5-18&quot;" />
       <Custom Action="RefuseBesideMachine" After="RefuseSystemProfile" Condition="NOT Installed AND NOT ALLUSERS AND SHELLGLOW_MACHINE_ANY AND NOT SHELLGLOW_USER_FOUND" />
       <Custom Action="RefuseBesideUser" After="RefuseBesideMachine" Condition="NOT Installed AND ALLUSERS AND SHELLGLOW_USER_FOUND AND NOT SHELLGLOW_MACHINE_ANY" />
@@ -80,6 +82,8 @@
          they would be those of the wrong scope. -->
     <InstallUISequence>
       <FindRelatedProducts Suppress="yes" />
+      <CCPSearch Suppress="yes" />
+      <RMCCPSearch Suppress="yes" />
     </InstallUISequence>
 
     <StandardDirectory Id="ProgramFiles64Folder">
@@ -147,5 +151,11 @@
     <UIRef Id="ShellglowPages" />
     <!-- Microsoft's runtime, which the programs need: found out before anything is installed (runtime.wxs). -->
     <UIRef Id="RuntimePages" />
+    <!-- Its library, looked for once more when Install is pressed, and only then: out of both sequences above. -->
+    <ComplianceCheck>
+      <DirectorySearch Id="RuntimeNowFolder" Path="[System64Folder]" Depth="0">
+        <FileSearch Id="RuntimeNowFile" Name="vcruntime140.dll" MinVersion="$(var.RuntimeBelow)" />
+      </DirectorySearch>
+    </ComplianceCheck>
   </Package>
 </Wix>
