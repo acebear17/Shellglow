@@ -53,8 +53,13 @@ VERSION = re.compile(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)")
 # manifests have to name it.
 RUNTIME = "Microsoft.VCRedist.2015+."
 
-# Gives the answer of GitHub's REST API to a path, or None when there is nothing there.
-Get = Callable[[str], Any]
+# Gives the answer of GitHub's API to a path, with fields for GraphQL, or None when there is nothing there.
+Get = Callable[..., Any]
+# A page of the catalog's open pull requests with the files of each.
+OPEN = """query($first: Int!, $after: String) { repository(owner: "%s", name: "%s") {
+  pullRequests(first: $first, after: $after, states: OPEN, orderBy: {field: CREATED_AT, direction: DESC}) {
+    totalCount pageInfo { hasNextPage endCursor }
+    nodes { number url files(first: 10) { totalCount nodes { path changeType } } } } } }""" % tuple(CATALOG.split("/"))
 
 
 class Refused(Exception):
@@ -75,10 +80,16 @@ class Plan(NamedTuple):
     pull: int = 0  # the open pull request for this version, if there is one
 
 
-def github(path: str) -> Any:
-    done = subprocess.run(["gh", "api", path], capture_output=True, text=True, encoding="utf-8", check=False)
-    if done.returncode == 0:
-        return json.loads(done.stdout)
+def github(path: str, **fields: str) -> Any:
+    given = [part for name, value in fields.items() for part in ("-F", f"{name}={value}")]
+    for left in (2, 1, 0):
+        done = subprocess.run(["gh", "api", path, *given], capture_output=True, text=True, encoding="utf-8", check=False)
+        if done.returncode == 0:
+            return json.loads(done.stdout)
+        # Out of a hundred questions one can meet a server that is busy.
+        if not left or not re.search(r"HTTP 5\d\d", done.stderr):
+            break
+        time.sleep(5)
     if "HTTP 404" in done.stderr:
         return None
     raise Unanswered(f"{path}: {done.stderr.strip()}")
@@ -90,9 +101,9 @@ def number(version: str) -> tuple[int, ...] | None:
     return tuple(int(n) for n in found.groups()) if found else None
 
 
-def there(get: Get, path: str) -> Any:
+def there(get: Get, path: str, **fields: str) -> Any:
     """The answer to a path that has to be there: nothing at all is no answer, and not an empty one."""
-    answer = get(path)
+    answer = get(path, **fields)
     if answer is None:
         raise Unanswered(f"{path}: nothing there")
     return answer
@@ -141,7 +152,7 @@ def installers(release: dict, version: str) -> dict[str, dict]:
 
 
 def pull_requests(get: Get, version: str, submitter: str) -> list[dict]:
-    """The catalog's pull requests that may be about this package, open and closed, whatever they are called."""
+    """The catalog's pull requests that name this package, open and closed, and our own."""
     found = {}
     # All that name it anywhere. A search only gives its first thousand.
     asked = quote(f"repo:{CATALOG} is:pr {IDENTIFIER.split('.')[1]}")
@@ -154,37 +165,87 @@ def pull_requests(get: Get, version: str, submitter: str) -> list[dict]:
         if page * 100 >= answer["total_count"]:
             break
     # A new one can take minutes to be found by a search. Ours are found by their branches, which wingetcreate names
-    # after the package and the version; other people's among the newest.
+    # after the package and the version.
     if submitter:
         ours = f"{submitter}/{CATALOG.split('/')[1]}"
         for branch in there(get, f"repos/{ours}/git/matching-refs/heads/{IDENTIFIER}-{version}-"):
             head = quote(f"{submitter}:{branch['ref'].removeprefix('refs/heads/')}")
             for pull in there(get, f"repos/{CATALOG}/pulls?state=all&head={head}"):
                 found[pull["number"]] = pull
-    for pull in pages(get, f"repos/{CATALOG}/pulls?state=open&sort=created&direction=desc", 3):
-        if IDENTIFIER.split(".")[1].lower() in f"{pull['title']} {pull['head']['ref']}".lower():
-            found[pull["number"]] = pull
     return [found[n] for n in sorted(found)]
+
+
+def version_in(path: str) -> str | None:
+    """The version of this package whose folder a file is in."""
+    return path[len(FOLDER) + 1:].split("/")[0] if path.lower().startswith(FOLDER.lower() + "/") else None
+
+
+def every_open_one(get: Get) -> list[tuple[dict, set[str]]]:
+    """Every open pull request of the catalog that puts a version of this package into it, with the versions: also one
+    whose title and branch say nothing of it, which no search finds. Takes some minutes."""
+    found, seen, after, size = [], set(), {}, 50
+    while True:
+        try:
+            answer = there(get, "graphql", query=OPEN, first=str(size), **after)
+        except Unanswered:
+            # GitHub gives up on an answer after ten seconds, and some pages take longer than others.
+            if size < 10:
+                raise
+            size //= 2
+            continue
+        size = 50
+        listed = answer["data"]["repository"]["pullRequests"]
+        before = len(seen)
+        for node in listed["nodes"]:
+            seen.add(node["number"])
+            pull = {"number": node["number"], "state": "open", "html_url": node["url"], "merged_at": None}
+            files = node["files"]
+            if files is None or not files["nodes"] or files["totalCount"] > len(files["nodes"]):
+                sent = versions_sent(get, pull)
+            else:
+                sent = {v for f in files["nodes"] if f["changeType"] != "DELETED" and (v := version_in(f["path"]))}
+            if sent:
+                found.append((pull, sent))
+        if not listed["pageInfo"]["hasNextPage"]:
+            break
+        if len(seen) == before:
+            raise Unanswered("the list of the catalog's open pull requests doesn't go on")
+        after = {"after": listed["pageInfo"]["endCursor"]}
+    # Some are closed while the list is read, but not one in twenty.
+    if len(seen) < listed["totalCount"] * 0.95:
+        raise Unanswered(f"only {len(seen)} of the catalog's {listed['totalCount']} open pull requests were listed")
+    return sorted(found, key=lambda one: one[0]["number"])
 
 
 def versions_sent(get: Get, pull: dict) -> set[str]:
     """The versions of this package a pull request puts into the catalog: by its files, as anyone can write a title."""
-    found = set()
-    files = pages(get, f"repos/{CATALOG}/pulls/{pull['number']}/files", 30)
-    if not files:
-        raise Unanswered(f"{pull['html_url']} has no files yet")
-    for file in files:
+    try:
+        files = pages(get, f"repos/{CATALOG}/pulls/{pull['number']}/files", 30)
+    except Unanswered:
+        files = []
+    # GitHub lists no more than 3000, and for a few pull requests none: "this diff is taking too long to generate".
+    if 0 < len(files) < 3000:
         # Taking a version out doesn't send it.
-        if file["status"] != "removed" and file["filename"].lower().startswith(FOLDER.lower() + "/"):
-            found.add(file["filename"][len(FOLDER) + 1:].split("/")[0])
-    return found
+        return {v for f in files if f["status"] != "removed" and (v := version_in(f["filename"]))}
+    # What the package's folder has at its commit, then. That can be asked of any, and "nothing there" is an answer
+    # once the commit is known to be there.
+    head = there(get, f"repos/{CATALOG}/git/ref/pull/{pull['number']}/head")["object"]["sha"]
+    there(get, f"repos/{CATALOG}/git/commits/{head}")
+    return {entry["name"] for entry in get(f"repos/{CATALOG}/contents/{FOLDER}?ref={head}") or [] if entry["type"] == "dir"}
 
 
 def reason_not_to_send(get: Get, version: str, catalog: list[str], again: bool, submitter: str) -> tuple[str | None, int]:
     """Why not, if so, and the open pull request for this version, if that is why."""
     if version in catalog:
         return f"winget's catalog has {version}", 0
-    pulls = [(p, sent) for p in pull_requests(get, version, submitter) if (sent := versions_sent(get, p))]
+    # Those that name it first: that is quick, and mostly the answer. Before anything is sent, all that are open.
+    named = [(p, sent) for p in pull_requests(get, version, submitter) if (sent := versions_sent(get, p))]
+    reason, pull = reason_among(named, version, catalog, again)
+    return (reason, pull) if reason else reason_among(every_open_one(get), version, catalog, again)
+
+
+def reason_among(pulls: list[tuple[dict, set[str]]], version: str, catalog: list[str], again: bool) -> tuple[str | None, int]:
+    """The same, from these pull requests with the versions each puts into the catalog."""
     same = [p for p, sent in pulls if version in sent]
     is_open = [p for p in same if p["state"] == "open"]
     if len(is_open) > 1:
@@ -240,9 +301,12 @@ def unpack(archive: Path, folder: Path) -> None:
     """Takes the manifests out of a release's winget-manifests.zip: the three files, in one folder, and nothing else."""
     try:
         with zipfile.ZipFile(archive) as z:
-            found = {i.filename.replace("\\", "/"): i for i in z.infolist() if not i.filename.endswith(("/", "\\"))}
-            if sorted(found) != sorted(f"winget/{name}" for name in FILES):
-                raise Refused(f"{archive.name} holds something else than the three manifests: {', '.join(sorted(found))}")
+            held = [(i.filename.replace("\\", "/"), i) for i in z.infolist() if not i.filename.endswith(("/", "\\"))]
+            # As a list, so that two of the same name are two: which one counts would depend on who unpacks it.
+            names = sorted(name for name, _ in held)
+            if names != sorted(f"winget/{name}" for name in FILES):
+                raise Refused(f"{archive.name} holds something else than the three manifests, once each: {', '.join(names)}")
+            found = dict(held)
             if any(i.file_size > 1_000_000 for i in found.values()):
                 raise Refused(f"{archive.name} holds a manifest of more than 1 MB")
             folder.mkdir(parents=True)

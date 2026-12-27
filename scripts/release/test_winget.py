@@ -79,14 +79,17 @@ class Case(unittest.TestCase):
     def setUp(self):
         self.releases = [release("0.3.1"), release("0.4.0"), release("0.5.0")]
         self.catalog = ["0.4.0"]
-        # What a search finds, the newest open ones, and those from branches of the fork.
-        self.searched, self.newest, self.ours, self.incomplete = [], [], [], False
-        self.answers = {}
+        # What a search finds, others that are open, and those from branches of the fork.
+        self.searched, self.others, self.ours, self.incomplete = [], [], [], False
+        self.answers, self.unlisted, self.most = {}, 0, 100
+        # What the package's folder has at the commit of a pull request.
+        self.heads = {}
 
-    def get(self, path):
+    def get(self, path, query="", first="", after="0"):
+        asked = first
         if path in self.answers:
             return self.answers[path]
-        every = {p["number"]: p for p in (*self.searched, *self.newest, *self.ours)}
+        every = {p["number"]: p for p in (*self.searched, *self.others, *self.ours)}
         catalog = f"repos/{winget.CATALOG}"
         whole, _, page = path.partition("&page=" if "&page=" in path else "\0")
         first = 100 * (int(page or 1) - 1)
@@ -103,8 +106,25 @@ class Case(unittest.TestCase):
             items = [{k: p[k] for k in ("number", "title", "state", "html_url")} | {"pull_request": {"merged_at": p["merged_at"]}}
                      for p in self.searched]
             return {"items": items[first:first + 100], "incomplete_results": self.incomplete, "total_count": len(items)}
-        if path.startswith(f"{catalog}/pulls?state=open"):
-            return self.newest[first:first + 100]
+        if m := re.fullmatch(rf"{catalog}/git/ref/pull/(\d+)/head", path):
+            return {"object": {"sha": f"head-{m[1]}"}} if int(m[1]) in self.heads else None
+        if m := re.fullmatch(rf"{catalog}/git/commits/head-(\d+)", path):
+            return {}
+        if m := re.fullmatch(rf"{catalog}/contents/{winget.FOLDER}\?ref=head-(\d+)", path):
+            return [{"name": v, "type": "dir"} for v in self.heads[int(m[1])]] or None
+        if path == "graphql":
+            self.assertEqual(query, winget.OPEN)
+            listed = [p for p in every.values() if p["state"] == "open"]
+            if int(asked) > self.most:
+                raise winget.Unanswered("HTTP 502")
+            end = int(after) + int(asked)
+            some = listed[int(after):end]
+            kinds = {"added": "ADDED", "modified": "MODIFIED", "removed": "DELETED"}
+            return {"data": {"repository": {"pullRequests": {
+                "totalCount": len(listed) + self.unlisted, "pageInfo": {"hasNextPage": end < len(listed), "endCursor": str(end)},
+                "nodes": [{"number": p["number"], "url": p["html_url"], "files": {
+                    "totalCount": len(p["files"]),
+                    "nodes": [{"path": f["filename"], "changeType": kinds[f["status"]]} for f in p["files"][:10]]}} for p in some]}}}}
         if m := re.fullmatch(rf"repos/{FORK}/git/matching-refs/heads/(.+)", path):
             return [{"ref": f"refs/heads/{p['head']['ref']}"} for p in self.ours if p["head"]["ref"].startswith(m[1])]
         if path.startswith(f"{catalog}/pulls?state=all&head="):
@@ -188,12 +208,54 @@ class Plan(Case):
         self.searched = [*others, pull(7)]
         self.assertEqual(self.plan().pull, 7)
 
-    def test_one_the_search_does_not_know_yet_counts(self):
-        self.newest = [pull(7)]
+    def test_one_that_no_search_finds_counts(self):
+        others = [pull(n, files=[("added", "manifests/o/Other/App/1.0/Other.App.yaml")]) for n in range(100, 330)]
+        unnamed = pull(7, title="New things", branch="patch-1", who="someone-else")
+        # Whether it is the newest or the oldest of them.
+        for listed in ([unnamed, *others], [*others, unnamed]):
+            self.others = listed
+            answer = self.plan(submitter=SUBMITTER)
+            self.assertEqual((answer.send, answer.pull), (False, 7))
+        # Its files after a lot of others.
+        self.others = [unnamed | {"files": [{"status": "added", "filename": f"manifests/o/{n}", "sha": ""} for n in range(150)] + unnamed["files"]}]
         self.assertEqual(self.plan().pull, 7)
-        # Ours, by its branch, however many came after it.
-        self.newest, self.ours = [], [pull(8, branch="Shellglow.Shellglow-0.5.0-0a1b")]
-        self.assertEqual(self.plan(submitter=SUBMITTER).pull, 8)
+        self.others = [pull(7, version="0.4.0", title="New things")]
+        self.catalog = []
+        self.assertRegex(self.plan().reason, "first pull request is still open")
+
+    def test_the_list_of_open_ones_has_to_be_whole(self):
+        self.others = [pull(n, files=[("added", "manifests/o/Other/App/1.0/Other.App.yaml")]) for n in range(100, 150)]
+        self.assertTrue(self.plan().send)
+        self.unlisted = 10
+        with self.assertRaisesRegex(winget.Unanswered, "only 50 of"):
+            self.plan()
+
+    def test_a_page_github_gives_up_on_is_asked_for_in_parts(self):
+        self.others = [pull(n, files=[("added", "manifests/o/Other/App/1.0/Other.App.yaml")]) for n in range(100, 150)] + [pull(7, title="New")]
+        self.most = 12
+        self.assertEqual(self.plan().pull, 7)
+        self.most = 0
+        with self.assertRaisesRegex(winget.Unanswered, "502"):
+            self.plan()
+
+    def test_one_whose_files_github_cannot_list_is_looked_at_itself(self):
+        self.others = [pull(7, title="New things") | {"files": []}]
+        self.heads = {7: ["0.4.0", "0.5.0"]}
+        self.assertEqual(self.plan().pull, 7)
+        # One that isn't about this package doesn't hold ours back.
+        for has in [], ["0.4.0"]:
+            self.heads = {7: has}
+            self.assertTrue(self.plan().send)
+
+    def test_a_list_that_does_not_go_on_is_no_answer(self):
+        page = {"totalCount": 9, "pageInfo": {"hasNextPage": True, "endCursor": "x"}, "nodes": []}
+        self.answers["graphql"] = {"data": {"repository": {"pullRequests": page}}}
+        with self.assertRaisesRegex(winget.Unanswered, "doesn't go on"):
+            self.plan()
+
+    def test_ours_is_found_by_its_branch(self):
+        self.ours = [pull(8, state="closed", branch="Shellglow.Shellglow-0.5.0-0a1b")]
+        self.assertRegex(self.plan(submitter=SUBMITTER).reason, "closed without merging")
         self.ours = [pull(8, version="0.5.0.1", branch="Shellglow.Shellglow-0.5.0.1-0a1b")]
         self.assertTrue(self.plan(submitter=SUBMITTER).send)
 
@@ -209,9 +271,9 @@ class Plan(Case):
         self.incomplete = False
         real = self.get
         catalog = f"repos/{winget.CATALOG}"
-        for asked in ("search/issues", f"{catalog}/pulls?state=open", f"repos/{FORK}/git/matching-refs", f"repos/{REPOSITORY}/releases?"):
-            def get(path, asked=asked):
-                return None if path.startswith(asked) else real(path)
+        for asked in ("search/issues", "graphql", f"repos/{FORK}/git/matching-refs", f"repos/{REPOSITORY}/releases?"):
+            def get(path, asked=asked, **fields):
+                return None if path.startswith(asked) else real(path, **fields)
             with self.subTest(asked), self.assertRaises(winget.Unanswered):
                 winget.plan(get, REPOSITORY, submitter=SUBMITTER)
         # A version that isn't in the catalog and a catalog that can't be read look the same, unless one asks.
@@ -219,6 +281,7 @@ class Plan(Case):
         with self.subTest("no catalog"), self.assertRaises(winget.Unanswered):
             self.plan()
         self.catalog, self.answers = ["0.4.0"], {}
+        # No files, and no commit to look at instead.
         self.searched = [pull(7) | {"files": []}]
         with self.subTest("no files yet"), self.assertRaises(winget.Unanswered):
             self.plan()
@@ -336,6 +399,16 @@ class Manifests(Case):
         three = [f"winget/{n}" for n in winget.FILES]
         winget.unpack(pack(["winget/", *three]), self.top / "out")
         self.assertEqual(tuple(sorted(p.name for p in (self.top / "out").iterdir())), winget.FILES)
+        with self.assertWarns(UserWarning):
+            pack([*three, three[0]])
+        with self.assertRaisesRegex(winget.Refused, "once each"):
+            winget.unpack(self.top / "winget-manifests.zip", self.top / "other")
+        # The same file for some programs, whichever comes last. zipfile writes "/" on Windows, so put in afterwards.
+        for names in ([*three, "winget#" + winget.FILES[0]], ["winget#" + winget.FILES[0], *three]):
+            path = pack(names)
+            path.write_bytes(path.read_bytes().replace(b"winget#", b"winget\\"))
+            with self.subTest(names), self.assertRaisesRegex(winget.Refused, "once each"):
+                winget.unpack(path, self.top / "other")
         for names in (three[:2], [*three, "winget/more.yaml"], [*three, "../out.yaml"], list(winget.FILES)):
             with self.subTest(names), self.assertRaisesRegex(winget.Refused, "something else"):
                 winget.unpack(pack(names), self.top / "other")
@@ -345,8 +418,8 @@ class Manifests(Case):
             winget.unpack(self.top / "winget-manifests.zip", self.top / "other")
 
     def confirm(self, texts=None, tries=1, **changes):
-        self.newest = [pull(9) | changes]
-        for file, text in zip(self.newest[0]["files"], (texts or the_three()).values()):
+        self.others = [pull(9) | changes]
+        for file, text in zip(self.others[0]["files"], (texts or the_three()).values()):
             self.answers[f"repos/{FORK}/contents/{file['filename']}?ref=c0ffee"] = {
                 "sha": file["sha"], "content": base64.b64encode(text.encode()).decode()}
         return winget.confirm(self.get, "0.5.0", self.folder, 9, SUBMITTER, tries, lambda _: None)
@@ -379,6 +452,27 @@ class Manifests(Case):
                 self.confirm(the_three() | {name: the_three()[name].replace(old, new)})
         with self.assertRaisesRegex(winget.Refused, "can't read"):
             self.confirm(the_three() | {winget.FILES[0]: whole.replace("Custom: ALLUSERS=1", "Custom: &a ALLUSERS=1")})
+
+    def test_no_text_is_lost_on_the_way(self):
+        name, plain = winget.FILES[1], the_three()[winget.FILES[1]]
+        text = "|-\n  Some people\n  and more"
+        said = {"a line with #": "|-\n  Some people\n  # and others\n  and more", "an empty line": "|-\n  Some people\n\n  and more",
+                "deeper": "|-\n  Some people\n    and more", "a space at the end": "|-\n  Some people \n  and more",
+                "a line's end": "|\n  Some people\n  and more", "lines joined": ">-\n  Some people\n  and more",
+                "a line's end for some": "|-\n  Some people\n  and more\u2028# and others"}
+        signed = the_three() | {name: plain.replace("Some people", text)}
+        self.write(signed, self.expected)
+        self.write(signed)
+        self.verify()
+        self.confirm(signed)
+        for what, other in said.items():
+            changed = signed | {name: plain.replace("Some people", other)}
+            with self.subTest(what, by="confirm"), self.assertRaisesRegex(winget.Refused, "doesn't say what was checked|can't read"):
+                self.confirm(changed)
+            self.write(changed)
+            with self.subTest(what, by="verify"), self.assertRaisesRegex(winget.Refused, "what its installers give|can't read"):
+                self.verify()
+            self.write(signed)
 
     def test_only_our_pull_request_to_the_catalog_will_do(self):
         good, three = pull(9), pull(9)["files"]
@@ -425,7 +519,13 @@ class Manifests(Case):
 class Yaml(unittest.TestCase):
     def test_what_it_does_not_know_is_refused(self):
         self.assertEqual(winget_yaml.read("A: 'it''s'\nB: \"q\\\"\"\nC:\n- x\n"), {"A": "it's", "B": 'q"', "C": ["x"]})
-        for text in ("", "A: 1\nA: 2\n", "A: [1]\n", "A: &x 1\n", "A: 1 # why\n", "A: 'x\n", "A:\n", "A: 1\n  B: 2\n", "A: x\n  y\n", "- A: 1\nB: 2\n"):
+        # What PyYAML gives for the same.
+        for text, said in {"A: |-\n  x\n  # y\n\n    z \n\nB: 1\n": {"A": "x\n# y\n\n  z ", "B": "1"}, "A: |\n  x\n\n\n": {"A": "x\n"},
+                           "A: |+\n  x\n\n": {"A": "x\n\n"}, "A: |-\n\n  x\n# y\nB: 1\n": {"A": "\nx", "B": "1"},
+                           "A:\n- B: |-\n    x\n  C: 1\n": {"A": [{"B": "x", "C": "1"}]}, "A: |-\r\n  x\r\n  y\r\n": {"A": "x\ny"}}.items():
+            self.assertEqual(winget_yaml.read(text), said)
+        for text in ("A: >-\n  x\n", "A: |2-\n  x\n", "A: |-\nB: 1\n", "A: |-\n     \n  x\n", "A: |-\n  x\n y\n", "A: x\u2028# y\n", "A: x\u0085\n",
+                     "A:\tx\n", "A: null\n", "A: ~\n", "A:\n- - x\n", "---\nA: 1\n", "", "A: 1\nA: 2\n", "A: [1]\n", "A: &x 1\n", "A: 1 # why\n", "A: 'x\n", "A:\n", "A: 1\n  B: 2\n", "A: x\n  y\n", "- A: 1\nB: 2\n"):
             with self.subTest(text), self.assertRaises(ValueError):
                 winget_yaml.read(text)
 
@@ -578,7 +678,7 @@ ManifestType: defaultLocale
         runtime = winget_source.with_needs(self.pkgs().get, self.catalog)["some.runtime+.x64"]
         self.assertEqual((runtime.version, runtime.codes), ("14.52.2.0", {"ProductCode": ["{9}"], "UpgradeCode": ["{8}"]}))
         version = runtime.manifest()["Data"]["Versions"][0]
-        self.assertEqual(version["DefaultLocale"]["Description"], "Two lines: one,\nand the other.")
+        self.assertEqual(version["DefaultLocale"]["Description"], "Two lines: one,\n\nand the other.")
         self.assertEqual((version["DefaultLocale"]["PackageName"], version["DefaultLocale"]["Moniker"]), ("Runtime (x64)", "runtime"))
         self.assertEqual((version["Installers"][0]["InstallerSuccessCodes"], version["Installers"][0]["Scope"]), ([3010], "machine"))
 

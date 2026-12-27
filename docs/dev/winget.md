@@ -21,7 +21,16 @@ It looks by itself because nothing can tell it. `release.yml` publishes with the
 
 **What is never sent:** a draft, a pre-release, a release GitHub doesn't mark immutable, one before 0.4.0, one without an installer for each processor, one older than the catalog's newest, one that is there already, or one whose manifests don't name Microsoft's runtime (see [Dependencies](#dependencies)). Each has a test in `scripts/release/test_winget.py`.
 
-**Trying again is safe.** Run the failed run again, or start a new one: it stops at what is already there. Whether it is there is decided by the files of a pull request, not by its title. If GitHub gives no whole answer, the run stops. A run that finds the pull request open sends nothing and compares it with what was checked, so a failed `confirm` isn't passed over: each look fails until the pull request is right, closed or merged. If winget-pkgs closed the pull request without merging it, the workflow doesn't send it again by itself. Read why, fix it, then run the workflow by hand with `submit` and `again`.
+**Trying again is safe.** Run the failed run again, or start a new one: it stops at what is already there. Whether it is there is decided by the files of a pull request, not by its title. `winget.py` first looks at the pull requests that name Shellglow and at those from our fork. If they give no reason to stop, it reads the files of every open pull request in winget-pkgs, which takes about fifteen minutes, before it says that a release is to be sent. `submit` does that again after the approval. If GitHub gives no whole answer, the run stops.
+
+Two cases are left:
+
+- Someone can open one in the minutes between that look and ours. winget-pkgs then has two: close ours.
+- One that was closed without merging and names Shellglow nowhere in its title, text or comments isn't found, so it doesn't stop ours.
+
+A run that finds a pull request open sends nothing and compares it with what was checked, so a failed `confirm` isn't passed over: each look fails until the pull request is right, closed or merged. That is for the newest release only. For an older one, run the workflow by hand with its `version`.
+
+If winget-pkgs closed the pull request without merging it, the workflow doesn't send it again by itself. Read why, fix it, then run the workflow by hand with `submit` and `again`.
 
 **When `confirm` fails,** the pull request is public already, and it says something other than what was checked, or isn't ours. Read what differs in the run's log, then:
 
