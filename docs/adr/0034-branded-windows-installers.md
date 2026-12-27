@@ -185,8 +185,8 @@ when someone chooses everyone. Copies already installed must keep their way forw
       every language Shellglow has, unlike the others, because people have to do something there; it follows the
       language Windows is shown in. Microsoft's installer can run while the page is open.
     - The pages can stay open for hours, so what was found when they opened never counts for the installation: it looks
-      again at their end, before anything is changed (item 27 says when). If the library or its registration went in the
-      meantime, a message says so and nothing is installed.
+      again at their end, before anything is changed (item 27 says when). If the library or its registration is missing
+      then, nothing is installed. A message says so, or that same page where the look is made before the pages close.
     - Silently (item 7) it ends with 1603. The log and the event log say what is needed, what was found and where it
       is.
 27. **Which look counts.** Windows Installer's usual search (`AppSearch`) finds both, the library and its registration.
@@ -204,38 +204,55 @@ when someone chooses everyone. Copies already installed must keep their way forw
       *Install* is pressed on the last page, and that answer decides: the library has to be there and new enough at that
       moment, and registered. So people can still install by hand where scripts are blocked. Until then the installer
       only knows whether the library is there and new enough, from another search of Windows Installer's own
-      (`CCPSearch`), which answers for one file and isn't used for anything else here. Without it the page about the
-      runtime comes, and nobody gets past that. It says at once that this computer didn't let the installer look, and to
-      open it again once the runtime is there. It is in English then, because the script finds the language too.
+      (`CCPSearch`), which answers for one file and isn't used for anything else here. Without the library the page
+      about the runtime comes after the welcome page. If only the registration is missing, or either went while the
+      pages were open, the same page comes when *Install* is pressed. Nobody gets past it: it says at once that this
+      computer didn't let the installer look, and to open it again once the runtime is there. *Check Again* counts
+      neither the library alone nor the search that has run, which would only repeat its answer. The script finds the
+      language too, so the page is in English where scripts are blocked; a script that fails may have found it before.
+    - **An exception to item 14, for the second way alone.** The installed copies of Shellglow are found by the same
+      search, so until *Install* is pressed the scope page can't show which scope is installed, nor keep it. It starts
+      with *Install just for me*, and either can be chosen. Whoever chooses the other scope than the installed one is
+      refused before anything is changed, so an upgrade still keeps its scope. The message names the choice to make when
+      the installer is opened again: *Install for everyone*, or *Install just for me*. Silent installs keep the messages
+      of item 16, which name the properties.
 
-    Silent installs, and those with `/passive`, have no pages and never run the script: Windows Installer's search runs in
-    the installation itself, right before it goes on.
+    Silent installs, and those with `/passive`, have no pages and never run the script: Windows Installer's search runs
+    in the installation itself, right before it goes on.
 28. **Shellglow's own updater** asks the installer for its errors in a log beside the download. If the runtime was the
-    reason, Shellglow says so and offers Microsoft's address. It names a version only if the log has the installer's whole
-    sentence for this processor and asks for 14.1 to 14.255; otherwise it tells the exit code.
+    reason, Shellglow says so and offers Microsoft's address. It names a version only if the log has the installer's
+    whole sentence, for a processor and with the address that belongs to it, and asks for 14.1 to 14.255; otherwise it
+    tells the exit code. The processor is kept with the answer, up to the button: on an ARM64 computer the window that
+    tells it can be a copy for the other processor than the installer that was refused. The button opens one of
+    Microsoft's two addresses, which are in the program, never one read from a file.
     - **The profile keeps which attempts wait to be told**, each with a name of its own, from before the installer runs.
-      The files an attempt leaves carry its name. The window that tells its answer needn't be the one opened after it: it
-      can be one that was already open, or one started later. It looks every 20 seconds while it is open. An attempt goes
-      off that record only when a window has shown its answer, so closing Shellglow before that loses nothing. If another
-      profile is open then, the answer waits until its own is.
+      The files an attempt leaves carry its name. The window that tells its answer needn't be the one opened after it:
+      it can be one that was already open, or one started later. It looks every 20 seconds while it is open. An answer
+      the person should hear goes off that record right before the window shows it, so closing Shellglow earlier loses
+      nothing. One with nothing to say goes off it when it is read: the update went in, or the person said no when
+      Windows asked for an administrator. If another profile is open then, the answer waits until its own is.
     - **What isn't on the record is never told**, whatever is left in the folder: not the answer of an earlier attempt
       whose file couldn't be removed, nor one that was told already. Updaters up to 0.3.1 leave an exit code without a
       name. It is told once, and not after an attempt with a name.
-    - **While an attempt has no answer, nothing in the folder is cleared away**, because its installer may still have to
-      open the download. Telling one answer removes the files of that attempt alone.
+    - **Two things are removed.** When an attempt goes off the record, its own files, and no others. And once while
+      Shellglow is open, everything earlier updates left in the folder, but for the answers nobody was told yet. That
+      isn't done while any attempt on the record has no answer, because its installer may still have to open the
+      download.
     - **It says nothing** when the answer couldn't be written or couldn't be read for a day after the attempt began, or
       when Windows stopped the copy that runs the installer.
     - The updaters up to 0.3.1 can only say that the installer stopped with 1603; the release notes, which they show
       before installing, and the install page name the runtime.
 29. **winget** gets the runtime as a dependency of each architecture. The portable zip has a text file that says what to
     do, named so that it answers Windows' own message.
-30. **Checks.** On GitHub's machines, x64 and ARM64, `without-runtime.ps1` takes the runtime away and tries the installer
-    and the zip, with Microsoft's package from the address the installer shows: silently and by hand, for one person and
-    for everyone, with properties typed, with a script that fails, with the runtime or only its registration gone at the
-    last page, and with that and the failing script together. It tries the combinations written there, not every one
-    there could be. It compares an installed copy before and after a refused update. `tests.ps1` tries what no whole
-    installer shows: programs with damaged headers or unknown libraries, and the script stopped at each of its steps.
-    winget itself and the updater's window aren't part of them; the updater's own steps have tests in `shellglow-core`.
+30. **Checks.** On GitHub's machines, x64 and ARM64, `without-runtime.ps1` takes the runtime away and tries the
+    installer and the zip, with Microsoft's package from the address the installer shows: silently and by hand, for one
+    person and for everyone, with properties typed, with a script that fails, with the runtime or only its registration
+    gone at the last page, with the registration missing from the start, and with each of these and the failing script
+    together, where it also chooses the other scope than the installed one. It tries the combinations written there, not
+    every one there could be. It compares an installed copy before and after a refused update. `tests.ps1` tries what no
+    whole installer shows: programs with damaged headers or unknown libraries, and the script stopped at each of its
+    steps. winget itself and the updater's window aren't part of them; the updater's own steps have tests in
+    `shellglow-core`.
 
 ## Why
 It tells people what they need to know before anything is installed, and leaves the risky part to Windows Installer.
@@ -297,15 +314,15 @@ there, checked, and covered by the same signature.
   - Where the script gives no answer, *Install* is the last moment the installer looks. It doesn't notice a library or a
     registration that goes after that, which can only be longer than a moment while Windows asks for an administrator.
     Windows Installer has no later look to offer: once pages have run, it skips its searches in the installation itself.
-  - The pages also know less there until *Install* is pressed. A missing registration is only noticed then, not on the
-    page about the runtime. And the scope page doesn't know which copies of Shellglow are installed, so it doesn't choose
-    and lock their scope: who chooses the other one gets the message of the silent install (item 7), and nothing is
-    changed.
+  - The pages also know less there until *Install* is pressed. A missing registration is only noticed then, so the page
+    about the runtime comes after the others instead of before them. And the scope page doesn't know which copies of
+    Shellglow are installed (item 27's exception to item 14): somebody with a copy for everyone who leaves *Install just
+    for me* chosen goes through the pages, is told what to choose, and has to open the installer again.
   - Somebody who gives Windows Installer's internal properties, as if the pages had run, is told that the runtime is
     missing, even where it is there. No ordinary way to install does that.
   - If GitHub's machines get a compiler whose first two numbers are above those of the runtime Microsoft offers,
-    `without-runtime.ps1` fails and nothing is released until Microsoft offers it: nobody could install such a version. A
-    later build with the same two numbers stops nothing.
+    `without-runtime.ps1` fails and nothing is released until Microsoft offers it: nobody could install such a version.
+    A later build with the same two numbers stops nothing.
 
 ## Other options
 - **A setup program of our own in place of the MSIs:** see Context.

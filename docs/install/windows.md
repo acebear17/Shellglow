@@ -75,10 +75,11 @@ On a computer that blocks scripts in installers:
 
 - The page is in English and can't check again. Once the runtime is installed, choose **Cancel** and open the installer
   again.
-- The check that counts is made when you choose **Install**, not after it. If the runtime isn't fully installed, you may
-  only be told then.
-- The installer doesn't show whether Shellglow is already installed for you or for everyone. Choose the same as before;
-  otherwise it stops and changes nothing.
+- The check that counts is made when you choose **Install**, not after it. If the runtime isn't fully installed, the page
+  may only come then.
+- The installer can't show whether Shellglow is already installed for you or for everyone, and starts with **Install just
+  for me**. Choose the same as before. Otherwise it stops, changes nothing and tells you which to choose when you open it
+  again.
 
 The installer compares only the first two numbers of the version, such as 14.52, so it can't tell an early 14.52 from a
 later one. An early one is accepted, but may lack fixes that Shellglow was built to expect. Microsoft's current download
@@ -106,7 +107,8 @@ Open the installer. After the welcome page it asks who should use Shellglow:
   for an administrator when you click **Install**. Shellglow doesn't update itself: whoever looks after the computer
   installs updates.
 
-If Shellglow is already installed, the installer keeps it that way and shows which.
+If Shellglow is already installed, the installer keeps it that way and shows which. On a computer that blocks scripts in
+installers it can't show it: [choose the same as before](#what-it-needs).
 
 The installer won't make a second copy beside one it finds for your account or for everyone. To switch, uninstall
 Shellglow in **Settings > Apps > Installed apps**, then install it the other way. Your hosts, settings and vault are
