@@ -98,6 +98,10 @@ A barra por cima da imagem indica como a ligação está protegida e contém as 
 - **Ecrã inteiro** (**Ctrl+Alt+Enter**): leve o ponteiro ao limite superior para a barra voltar.
 - **Ligar de novo**, **Desligar** e **Definições deste ambiente de trabalho**.
 
+#### Escrever
+
+Por RDP, o que escreve é enviado como caracteres, seja qual for o seu teclado. Alguns servidores, como o xrdp no Linux, só conseguem escrever o que existe num teclado dos EUA: um carácter como ç, ã ou € não chega lá. Um acento sozinho, como ^ ou ~ numa tecla que espera pela letra seguinte, não chega a nenhum servidor. Copie esses caracteres e cole-os; a **Área de transferência** tem de deixar o texto ir para o computador remoto. Numa sessão dessas, mantenha o esquema de teclado dos EUA: com outro, chegam outros caracteres.
+
 #### Certificados e encriptação
 
 Da primeira vez que se liga a um servidor RDP cujo certificado o seu computador ainda não reconhece como fidedigno, o Shellglow mostra a impressão digital do certificado e pergunta antes de iniciar sessão. Se esse certificado mudar mais tarde, o Shellglow avisa antes de enviar o que quer que seja, tal como faz com uma chave SSH que mudou. Aceite-o apenas se souber por que mudou.
@@ -119,7 +123,7 @@ As mesmas escolhas para todos os servidores estão nas Definições, em **Ambien
 
 O cliente RDP do próprio Shellglow inicia sessão com um nome e uma palavra-passe. Não passa por um Gateway de Ambiente de Trabalho Remoto, não inicia sessão com a conta do Windows que já está a usar, não se estende por vários monitores e não partilha unidades, impressoras, smart cards, som nem ficheiros. Para isso, escolha **O programa do sistema**. A sua organização pode decidir qual dos dois pode ser usado e o que a área de transferência pode fazer.
 
-@index: ambiente de trabalho remoto; RDP; VNC; ecrã inteiro; Ctrl+Alt+Del; área de transferência; certificado; impressão digital; só ver; escala; resolução; NLA; Gateway de Ambiente de Trabalho Remoto; teclas especiais
+@index: ambiente de trabalho remoto; RDP; VNC; ecrã inteiro; Ctrl+Alt+Del; área de transferência; certificado; impressão digital; só ver; escala; resolução; NLA; Gateway de Ambiente de Trabalho Remoto; teclas especiais; esquema de teclado; xrdp
 
 ## Grupos {#hosts-groups}
 
