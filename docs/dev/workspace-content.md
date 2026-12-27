@@ -69,12 +69,16 @@ Every method has a default except identity, `fill` and `close`. Implement what y
 - **Close confirmation**: closing a pane, a tab or a window asks your `closing()` question. The answer is about
   the panes that were there when closing was asked for: one that comes beside them meanwhile stays open. While the
   app is locked nothing is asked: what would ask stays open, and a window holding a `Ready` or `dirty()` content
-  is minimised instead of closed.
+  is minimised instead of closed. A terminal whose session the engine has ended goes at once, also while closing it
+  is asked about.
 - **Unsaved changes**: what answers `Closing::Unsaved` is asked about first and apart, with Save, Don't save
   and Cancel (`Ui::ask_unsaved`). Several are asked about in one question, and saved one after another, each
   shown while it is. A save that fails, or that isn't given a place, keeps everything open. What was
   typed while the others were saved is asked about again before anything closes, and what follows runs in
   the window that asked. Leaving Shellglow asks the same way before it asks about anything else.
+- **Changes while a question is open**: before a pane, a tab or a window closes, its contents are asked for their
+  `closing()` once more, after every answer. Don't save holds for the `revision()` there was when it was chosen: a
+  change made after that, or while the question about a connection was open, is asked about first.
 - **Closing Shellglow**: every way out (the window's close button, Quit in the tray, the lock screen, an update or
   installer) asks one question that counts what would end (`quit.rs`, `Ui::activity`). Each content whose
   `closing()` asks is counted: a remote desktop as a desktop, anything else as a document with unsaved changes.

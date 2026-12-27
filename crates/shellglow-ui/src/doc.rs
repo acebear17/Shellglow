@@ -814,7 +814,10 @@ impl Content for Doc {
     }
 
     fn closing(&self, ui: &Ui) -> Closing {
-        if self.view.get() == View::Text && self.dirty.get() {
+        // What the editor says now. The mark on the tab follows it one event after another, and the event before
+        // this document's own can be the end of a save that a close was waiting for.
+        let unsaved = |e: &mut EditorSession| e.document().is_dirty();
+        if self.view.get() == View::Text && self.with_editor_kept(ui, unsaved).unwrap_or(self.dirty.get()) {
             let name = self.label(ui);
             return Closing::Unsaved {
                 title: ui.say("doc-unsaved-title", &name, ""),
