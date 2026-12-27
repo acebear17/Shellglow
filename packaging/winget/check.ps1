@@ -3,7 +3,8 @@
 # removes Shellglow silently in both scopes, and looks at what Windows Installer then lists. What the installer does
 # with every property and page is packaging/windows/check.ps1's to check; this is what winget makes of it.
 # winget gets the manifests from a catalog, as it will from its own, only this one is on this machine and has nothing
-# else in it (scripts/release/winget_source.py).
+# else in it but what they depend on (scripts/release/winget_source.py; GH_TOKEN is only for that).
+# When they name Microsoft's C++ runtime, it is taken away too, to see winget bring it.
 # Runs on a throwaway CI machine: it installs and removes Shellglow, trusts a certificate it makes, and adds a catalog.
 param(
     [Parameter(Mandatory)] [string] $Manifests,
@@ -68,6 +69,7 @@ $agree = '--accept-package-agreements'
 $failed = '0x8A150049' # the installer said no: 1603
 $wrongHash = '0x8A150011'
 $nothingNewer = '0x8A15002B'
+$noDependency = '0x8A150104' # what it depends on can't be installed as asked
 
 Invoke-Winget @('--version')
 Invoke-Winget @('settings', '--enable', 'LocalManifestFiles')
@@ -77,7 +79,7 @@ $asked = Join-Path $env:RUNNER_TEMP 'winget-check-catalog.log'
 $serve = @((Join-Path $PSScriptRoot '..\..\scripts\release\winget_source.py'), '--manifests', $Manifests, '--certificate', $pem)
 if ($Files) { $serve += '--files', (Resolve-Path -LiteralPath $Files).Path }
 $server = Start-Process python -ArgumentList ($serve | ForEach-Object { "`"$_`"" }) -PassThru -WindowStyle Hidden -RedirectStandardOutput $asked -RedirectStandardError "$asked.err"
-$end = (Get-Date).AddSeconds(30)
+$end = (Get-Date).AddSeconds(60)
 while (-not (Select-String -LiteralPath $asked -SimpleMatch 'listening' -Quiet -ErrorAction SilentlyContinue)) {
     if ($server.HasExited -or (Get-Date) -gt $end) { throw "the catalog didn't start: $(Get-Content -Raw "$asked.err")" }
     Start-Sleep -Milliseconds 200
@@ -138,7 +140,73 @@ foreach ($folder in $From) {
         Assert-Only 'none'
     }
 }
+
+$arch = $new.Architecture
+$runtime = "Microsoft.VCRedist.2015+.$arch"
+if (Select-String -Path (Join-Path $Manifests '*.installer.yaml') -SimpleMatch "PackageIdentifier: $runtime" -Quiet) {
+    $library = Join-Path $env:SystemRoot 'System32\vcruntime140.dll'
+    $mark = "HKLM:\SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\$arch"
+    function Assert-Runtime([bool] $There) {
+        $marked = (Get-ItemProperty $mark -ErrorAction SilentlyContinue).Installed -eq 1
+        if ($marked -ne $There -or (Test-Path -LiteralPath $library) -ne $There) { throw "Microsoft's runtime: marked $marked, file $(Test-Path -LiteralPath $library); expected $There" }
+        Write-Host "  Microsoft's runtime: $(if ($There) { (Get-Item -LiteralPath $library).VersionInfo.FileVersionRaw } else { 'none' })"
+    }
+    # Microsoft's own setup first, then the packages Visual Studio keeps, by their UpgradeCodes, then what is left.
+    # Programs that run already have their copy of the file loaded, and it can be moved then too.
+    function Remove-Runtime {
+        Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue |
+            Where-Object { $_.DisplayName -match "^Microsoft Visual C\+\+ .*Redistributable \($arch\)" -and $_.BundleCachePath } | ForEach-Object {
+                $p = Start-Process -FilePath $_.BundleCachePath -ArgumentList '/uninstall', '/quiet', '/norestart' -PassThru -Wait
+                Write-Host "  removed $($_.DisplayName): $($p.ExitCode)"
+            }
+        $installer = New-Object -ComObject WindowsInstaller.Installer
+        foreach ($code in '{36F68A90-239C-34DF-B58C-64B30153CE35}', '{DC9BAE42-810B-423A-9E25-E4073F1C7B00}') {
+            foreach ($product in @($installer.RelatedProducts($code))) {
+                $p = Start-Process msiexec.exe -ArgumentList '/x', $product, 'IGNOREDEPENDENCIES=ALL', '/qn', '/norestart' -PassThru -Wait
+                Write-Host "  removed Microsoft's ${product}: $($p.ExitCode)"
+            }
+        }
+        if (Test-Path -LiteralPath $library) { Move-Item -LiteralPath $library -Destination "$library.$([guid]::NewGuid()).away" }
+        if (Test-Path $mark) { Remove-Item $mark -Recurse }
+        Assert-Runtime $false
+    }
+
+    Write-Host "== Without Microsoft's runtime: winget installs it first"
+    Remove-Runtime
+    # winget asks the runtime for the same scope, and there is only one for everyone. Nothing is installed then.
+    Invoke-Winget (@('install') + $package + @('--scope', 'user') + $quiet + $agree) -Expect $noDependency
+    Assert-Only 'none'
+    Assert-Runtime $false
+    Invoke-Winget (@('install') + $package + $quiet + $agree)
+    Assert-Only 'user' $new
+    Assert-Runtime $true
+    Invoke-Winget (@('uninstall') + $package + $quiet)
+    Assert-Only 'none'
+    # Others may need it: it stays.
+    Assert-Runtime $true
+    Remove-Runtime
+    Invoke-Winget (@('install') + $package + @('--scope', 'machine') + $quiet + $agree)
+    Assert-Only 'machine' $new
+    Assert-Runtime $true
+    Invoke-Winget (@('uninstall') + $package + $quiet)
+    Assert-Only 'none'
+    if ($From) {
+        Write-Host "== Without Microsoft's runtime: an update brings it too"
+        # The copy $starts ended with: the last folder's, for one person. The old one goes in while the runtime is there.
+        $start = $starts | Where-Object { $_.Scope -eq 'user' }
+        Invoke-Msiexec (@('/i', "`"$($start.Facts.Path)`"") + $start.Switches)
+        Assert-Only 'user' $start.Facts
+        Remove-Runtime
+        Invoke-Winget (@('upgrade') + $package + $quiet + $agree)
+        Assert-Only 'user' $new
+        Assert-Runtime $true
+        Invoke-Winget (@('uninstall') + $package + $quiet)
+        Assert-Only 'none'
+    }
+}
 if ((Get-Content -Raw -LiteralPath $keep).Trim() -ne 'made up by check.ps1') { throw "$keep changed" }
 Remove-Item -LiteralPath $keep
+# So it can run again on the same machine, with other manifests.
+Invoke-Winget @('source', 'remove', '--name', $catalog)
 Stop-Process $server
 Write-Host "winget installs, updates and removes Shellglow $($new.Version) ($($new.Architecture)) in both scopes"

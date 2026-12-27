@@ -27,7 +27,7 @@ It looks by itself because nothing can tell it. `release.yml` publishes with the
 ## Try it without sending
 
 - **A published release:** Actions, **winget**, **Run workflow**, with `submit` left empty. It does everything but `submit`, and needs no credential and no set-up. The manifests are the run's artifact `winget-manifests`. The summary says whether the release would be sent.
-- **A change to the manifests:** a pull request that touches them runs `trial`. It builds the installer from its real source around made-up programs, so it takes minutes, and updates from 0.3.1 as published.
+- **A change to the manifests:** a pull request that touches them runs `trial`. It builds the installer from its real source around made-up programs, so it takes minutes, and updates from 0.3.1 as published. It then does the same with a copy of the manifests that names Microsoft's C++ runtime (see [Dependencies](#dependencies)).
 - **On your computer,** nothing is installed by:
 
   ```powershell
@@ -62,6 +62,16 @@ The installer is for one person unless told otherwise, and so is `winget install
 Without `--scope machine`, a copy for everyone stays as it is: the installer refuses to put a second copy beside it, and winget reports that the installer failed (1603). The same happens with `winget upgrade --all`. To do better, the installer would have to find the scope by itself in a silent update, which is a decision for ADR 0034.
 
 winget refuses a second entry for the same processor when one has no scope, unless its type differs. So the middle one says `msi` and the others `wix`. Both are true.
+
+### Dependencies
+
+`make.ps1` names none yet. Shellglow's programs need Microsoft's Visual C++ runtime, and winget shows no installer pages, so the manifests are to name it: `Microsoft.VCRedist.2015+.x64` or `.arm64`, with the oldest version that will do. `check.ps1` is ready for that:
+
+- winget looks for a dependency only in the catalog the package is from. So the test catalog also has each package the manifests name, as winget-pkgs has it that day, and winget downloads it from Microsoft.
+- When they name the runtime, `check.ps1` also takes it away and has winget install and update Shellglow without it: winget has to bring it first, and leave it there when Shellglow goes.
+- `submit` compares the dependencies in the pull request too.
+
+**`--scope user` can't bring the runtime.** winget asks a dependency for the same scope, and Microsoft's installs only for everyone. On a computer without it, `winget install Shellglow.Shellglow --scope user` stops with `0x8A150104` and installs nothing. Without `--scope` it works, and Shellglow is still installed for one person. An organisation's own catalog must have the runtime as well.
 
 ## Set it up
 

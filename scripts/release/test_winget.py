@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """What winget.py answers for made-up releases and pull requests, and how winget.yml guards the token."""
+import base64
 import copy
 import io
 import os
@@ -245,6 +246,14 @@ class Manifests(Case):
         for text in (manifest().replace("ALLUSERS=1", "ALLUSERS=2"), "- Architecture".join(entries)):
             with self.assertRaisesRegex(winget.Refused, "doesn't say what was checked"):
                 self.sent(text)
+        # A dependency lost, or on another version.
+        needs = "  Dependencies:\n    PackageDependencies:\n    - PackageIdentifier: Some.Runtime\n      MinimumVersion: 14.52.0.0\n"
+        text = manifest().replace("  InstallerSwitches:\n", needs + "  InstallerSwitches:\n")
+        self.write(text)
+        self.assertEqual(self.sent(text), "https://example.com/9")
+        for other in (manifest(), text.replace("14.52", "14.0", 1)):
+            with self.assertRaisesRegex(winget.Refused, "doesn't say what was checked"):
+                self.sent(other)
         with self.assertRaisesRegex(winget.Refused, "other files"):
             self.sent(manifest(), names=(*winget.FILES, "more.yaml"))
 
@@ -280,7 +289,7 @@ Installers:
 """}.items():
             (Path(folder.name) / f"{name}.yaml").write_text(
                 f"PackageIdentifier: A.B\nPackageVersion: 1.2.3\n{text}ManifestType: {name}\nManifestVersion: 1.10.0\n", encoding="utf-8")
-        self.catalog = winget_source.Catalog(Path(folder.name))
+        self.catalog = winget_source.Catalog([p.read_text(encoding="utf-8") for p in Path(folder.name).glob("*.yaml")])
 
     def ask(self, field, word, kind="Inclusions", match="Exact"):
         return self.catalog.search({kind: [{"PackageMatchField": field, "RequestMatch": {"KeyWord": word, "MatchType": match}}]})
@@ -298,10 +307,79 @@ Installers:
         for field, word in (("ProductCode", "{4}"), ("UpgradeCode", "{3}"), ("PackageIdentifier", "a.b"),
                             ("NormalizedPackageNameAndPublisher", "shellglow")):
             for kind in ("Inclusions", "Filters"):
-                self.assertIsNotNone(self.ask(field, word, kind), (field, kind))
-                self.assertIsNone(self.ask(field, word + "x", kind), (field, kind))
-        self.assertIsNone(self.ask("Moniker", ""))
-        self.assertIsNotNone(self.ask("PackageName", "glow", match="Substring"))
+                self.assertTrue(self.ask(field, word, kind), (field, kind))
+                self.assertFalse(self.ask(field, word + "x", kind), (field, kind))
+        self.assertFalse(self.ask("Moniker", ""))
+        self.assertTrue(self.ask("PackageName", "glow", match="Substring"))
+
+    def pkgs(self, version="14.52.2.0"):
+        """winget-pkgs with a runtime, written as Microsoft's is, that needs another package."""
+        folder = f"repos/{winget.CATALOG}/contents/manifests/s/Some/Runtime+/x64"
+        name = "Some.Runtime+.x64"
+        about = f"# Created with a tool\n\nPackageIdentifier: {name}\nPackageVersion: {version}\n"
+        texts = {
+            f"{name}.yaml": "DefaultLocale: en-US\nManifestType: version\n",
+            f"{name}.installer.yaml": """InstallerType: burn
+Scope: machine
+InstallerSuccessCodes:
+- 3010
+ProductCode: '{9}'
+AppsAndFeaturesEntries:
+- UpgradeCode: '{8}'
+Installers:
+- Architecture: x64
+  InstallerUrl: https://example.com/r.exe
+ManifestType: installer
+""",
+            f"{name}.locale.en-US.yaml": """Publisher: Someone
+PackageName: "Runtime (x64)"
+Description: |-
+  Two lines: one,
+
+  and the other.
+Moniker: runtime
+ManifestType: defaultLocale
+""",
+        }
+        answers = {f"{folder}/{version}/{file}": {"content": base64.b64encode((about + text).encode()).decode()}
+                   for file, text in texts.items()}
+        answers[folder] = [{"name": v, "type": "dir"} for v in ("14.9.0.0", version, "x86")] + [{"name": "15.0", "type": "file"}]
+        return answers
+
+    def test_what_the_manifests_depend_on_is_there_too(self):
+        def refuse(path):
+            raise AssertionError(f"asked for {path}")
+
+        self.assertEqual(list(winget_source.with_needs(refuse, self.catalog)), ["a.b"])
+        self.catalog.needs = ["Some.Runtime+.x64"]
+        runtime = winget_source.with_needs(self.pkgs().get, self.catalog)["some.runtime+.x64"]
+        self.assertEqual((runtime.version, runtime.codes), ("14.52.2.0", {"ProductCode": ["{9}"], "UpgradeCode": ["{8}"]}))
+        version = runtime.manifest()["Data"]["Versions"][0]
+        self.assertEqual(version["DefaultLocale"]["Description"], "Two lines: one,\nand the other.")
+        self.assertEqual((version["DefaultLocale"]["PackageName"], version["DefaultLocale"]["Moniker"]), ("Runtime (x64)", "runtime"))
+        self.assertEqual((version["Installers"][0]["InstallerSuccessCodes"], version["Installers"][0]["Scope"]), ([3010], "machine"))
+
+    def test_a_dependency_winget_pkgs_does_not_have_is_refused(self):
+        self.catalog.needs = ["No.Such"]
+        with self.assertRaisesRegex(winget.Refused, "has no No.Such"):
+            winget_source.with_needs({}.get, self.catalog)
+
+    def test_dependencies_are_read_from_the_manifests(self):
+        text = """PackageIdentifier: A.B
+PackageVersion: 1.2.3
+Installers:
+- Architecture: x64
+  Dependencies:
+    PackageDependencies:
+    - PackageIdentifier: Some.Runtime+.x64
+      MinimumVersion: 14.52.0.0
+- Architecture: arm64
+ManifestType: installer
+"""
+        catalog = winget_source.Catalog([text, "PackageName: B\nPublisher: P\nManifestType: defaultLocale\n"])
+        self.assertEqual(catalog.needs, ["Some.Runtime+.x64"])
+        self.assertEqual(catalog.installers[0]["Dependencies"],
+                         {"PackageDependencies": [{"PackageIdentifier": "Some.Runtime+.x64", "MinimumVersion": "14.52.0.0"}]})
 
 
 class Workflow(unittest.TestCase):

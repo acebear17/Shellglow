@@ -41,10 +41,10 @@ FIRST = (0, 4, 0)
 RUNNERS = {"x64": "windows-latest", "arm64": "windows-11-arm"}
 FILES = (f"{IDENTIFIER}.installer.yaml", f"{IDENTIFIER}.locale.en-US.yaml", f"{IDENTIFIER}.yaml")
 VERSION = re.compile(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)")
-# What of the installer manifest decides what winget downloads and runs. The order counts: winget takes the first
+# What of the installer manifest decides what winget downloads and runs, dependencies among it. The order counts: winget takes the first
 # entry that fits.
 TELLING = ("Architecture", "InstallerType", "Scope", "InstallerUrl", "InstallerSha256", "Custom", "ProductCode",
-           "UpgradeCode", "ElevationRequirement")
+           "UpgradeCode", "ElevationRequirement", "PackageIdentifier", "MinimumVersion")
 
 # Gives the answer of GitHub's REST API to a path, or None when there is nothing there.
 Get = Callable[[str], Any]

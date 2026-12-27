@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""A catalog for winget with one package in it, on this machine alone: what packaging/winget/check.ps1 updates from.
+"""A catalog for winget with our package in it, on this machine alone: what packaging/winget/check.ps1 updates from.
 `winget upgrade` finds an installed copy through a catalog (its ProductCode, UpgradeCode, or name and publisher), and
 does less with manifests given as files.
 
@@ -9,9 +9,14 @@ does less with manifests given as files.
 It answers winget's REST interface (https://github.com/microsoft/winget-cli-restsource, version 1.7) at
 https://localhost:8765/api with the manifests make.ps1 wrote, and gives the files of `--files` at /files. winget only
 takes such a catalog over HTTPS: the certificate and its key are the caller's. Each question is printed.
+
+winget looks for what a package depends on in the catalog the package is from, and nowhere else. So the packages the
+manifests name under PackageDependencies are here too, as winget-pkgs has them today: that needs `gh` with a token
+that can read public repositories. Without such a name nothing is fetched.
 """
 
 import argparse
+import base64
 import json
 import re
 import ssl
@@ -21,11 +26,14 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import unquote, urlsplit
 
+import winget
+
 PORT = 8765
 
 
 def read(text: str) -> Any:
-    """The YAML make.ps1 writes, and no other: mappings, lists and plain or 'quoted' words, two spaces deeper."""
+    """The YAML make.ps1 and winget-pkgs write, and no other: mappings, lists, plain or quoted words, and text after a
+    `|-`, two spaces deeper."""
     lines = [(len(line) - len(line.lstrip()), line.strip()) for line in text.splitlines()
              if line.strip() and not line.lstrip().startswith("#")]
 
@@ -39,15 +47,21 @@ def read(text: str) -> Any:
                     lines[at] = (indent + 2, rest)
                     item, at = block(at, indent + 2)
                 else:
-                    item, at = rest.strip("'"), at + 1
+                    item, at = rest.strip("'\""), at + 1
                 items.append(item)
             return items, at
         found: dict[str, Any] = {}
         while at < len(lines) and lines[at][0] == indent and not lines[at][1].startswith("- "):
             key, _, value = lines[at][1].partition(":")
             at += 1
-            if value.strip():
-                found[key] = value.strip().strip("'")
+            if re.fullmatch(r" [|>][-+]?", value):
+                text = []
+                while at < len(lines) and lines[at][0] > indent:
+                    text.append(lines[at][1])
+                    at += 1
+                found[key] = "\n".join(text)
+            elif value.strip():
+                found[key] = value.strip().strip("'\"")
             else:
                 found[key], at = block(at, lines[at][0])
         return found, at
@@ -59,16 +73,23 @@ def read(text: str) -> Any:
 
 
 class Catalog:
-    def __init__(self, folder: Path):
-        said = [read(p.read_text(encoding="utf-8")) for p in sorted(folder.glob("*.yaml"))]
-        kinds = {m["ManifestType"]: m for m in said}
+    """One package, in the version its manifests are about."""
+
+    def __init__(self, manifests: list[str]):
+        kinds = {m["ManifestType"]: m for m in map(read, manifests)}
         installer = kinds["installer"]
         about = ("PackageIdentifier", "PackageVersion", "ManifestType", "ManifestVersion")
         shared = {k: v for k, v in installer.items() if k not in (*about, "Installers")}
         self.id, self.version = installer["PackageIdentifier"], installer["PackageVersion"]
         self.locale = {k: v for k, v in kinds["defaultLocale"].items() if k not in about}
         self.installers = [{**shared, **i} for i in installer["Installers"]]
-        entries = [e for i in self.installers for e in i["AppsAndFeaturesEntries"]]
+        for installer in self.installers:
+            # The one list of numbers winget reads, and it passes over words.
+            if codes := installer.get("InstallerSuccessCodes"):
+                installer["InstallerSuccessCodes"] = [int(c) for c in codes]
+        entries = [e for i in self.installers for e in (i, *i.get("AppsAndFeaturesEntries", []))]
+        self.needs = sorted({d["PackageIdentifier"] for i in self.installers
+                             for d in i.get("Dependencies", {}).get("PackageDependencies", [])})
         self.codes = {key: sorted({e[key] for e in entries if key in e}) for key in ("ProductCode", "UpgradeCode")}
 
     def fits(self, asked: dict) -> bool:
@@ -85,26 +106,56 @@ class Catalog:
         own = {"PackageIdentifier": self.id, "PackageName": name}.get(field, "").lower()
         return bool(own) and (word in own if match["MatchType"] == "Substring" else word == own)
 
-    def search(self, asked: dict) -> dict | None:
+    def search(self, asked: dict) -> list[dict]:
         query = asked.get("Query")
         any_of = [self.fits(i) for i in asked.get("Inclusions") or []]
         if query:
             any_of += [query["KeyWord"].lower() in (self.id.lower(), self.locale["PackageName"].lower())]
         if (any_of and not any(any_of)) or not all(self.fits(f) for f in asked.get("Filters") or []):
-            return None
+            return []
         version = {"PackageVersion": self.version, "ProductCodes": self.codes["ProductCode"], "UpgradeCodes": self.codes["UpgradeCode"]}
-        return {"Data": [{"PackageIdentifier": self.id, "PackageName": self.locale["PackageName"],
-                          "Publisher": self.locale["Publisher"], "Versions": [version]}]}
+        return [{"PackageIdentifier": self.id, "PackageName": self.locale["PackageName"],
+                 "Publisher": self.locale["Publisher"], "Versions": [version]}]
 
     def manifest(self) -> dict:
         version = {"PackageVersion": self.version, "DefaultLocale": self.locale, "Installers": self.installers}
         return {"Data": {"PackageIdentifier": self.id, "Versions": [version]}}
 
 
+def published(get: winget.Get, name: str) -> Catalog:
+    """A package of winget-pkgs, in its newest version."""
+    folder = f"manifests/{name[0].lower()}/{name.replace('.', '/')}"
+    versions = [e["name"] for e in get(f"repos/{winget.CATALOG}/contents/{folder}") or []
+                if e["type"] == "dir" and re.fullmatch(r"\d+(\.\d+)*", e["name"])]
+    if not versions:
+        raise winget.Refused(f"{winget.CATALOG} has no {name}, and the manifests name it as a dependency")
+    newest = max(versions, key=lambda v: [int(n) for n in v.split(".")])
+
+    def text(file: str) -> str:
+        found = get(f"repos/{winget.CATALOG}/contents/{folder}/{newest}/{file}")
+        if found is None:
+            raise winget.Refused(f"{winget.CATALOG} has no {file} for {name} {newest}")
+        return base64.b64decode(found["content"]).decode("utf-8-sig")
+
+    about = text(f"{name}.yaml")
+    return Catalog([about, text(f"{name}.installer.yaml"), text(f"{name}.locale.{read(about)['DefaultLocale']}.yaml")])
+
+
+def with_needs(get: winget.Get, first: Catalog) -> dict[str, Catalog]:
+    """The package and all it depends on, by lower-case identifier."""
+    found, left = {first.id.lower(): first}, list(first.needs)
+    while left:
+        name = left.pop()
+        if name.lower() not in found:
+            found[name.lower()] = package = published(get, name)
+            left += package.needs
+    return found
+
+
 INFORMATION = {"Data": {"SourceIdentifier": "shellglow-check", "ServerSupportedVersions": ["1.7.0"]}}
 
 
-def handler(catalog: Catalog, files: Path | None) -> type[BaseHTTPRequestHandler]:
+def handler(packages: dict[str, Catalog], files: Path | None) -> type[BaseHTTPRequestHandler]:
     class Handler(BaseHTTPRequestHandler):
         def answer(self, body: dict | None) -> None:
             data = json.dumps(body).encode() if body else b""
@@ -116,10 +167,11 @@ def handler(catalog: Catalog, files: Path | None) -> type[BaseHTTPRequestHandler
 
         def do_GET(self) -> None:
             path = unquote(urlsplit(self.path).path)
+            package = packages.get(path.lower().removeprefix("/api/packagemanifests/"))
             if path == "/api/information":
                 self.answer(INFORMATION)
-            elif path.lower() == f"/api/packagemanifests/{catalog.id}".lower():
-                self.answer(catalog.manifest())
+            elif package:
+                self.answer(package.manifest())
             else:
                 file = path.removeprefix("/files/")
                 # By the names there are, so nothing outside the folder can be asked for.
@@ -139,9 +191,9 @@ def handler(catalog: Catalog, files: Path | None) -> type[BaseHTTPRequestHandler
 
         def do_POST(self) -> None:
             asked = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-            found = catalog.search(asked) if self.path == "/api/manifestSearch" else None
-            print(f"{'found' if found else 'nothing'}: {json.dumps(asked)}", flush=True)
-            self.answer(found)
+            found = [p for c in packages.values() for p in c.search(asked)] if self.path == "/api/manifestSearch" else []
+            print(f"{', '.join(p['PackageIdentifier'] for p in found) or 'nothing'}: {json.dumps(asked)}", flush=True)
+            self.answer({"Data": found} if found else None)
 
     return Handler
 
@@ -152,12 +204,14 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--certificate", required=True, type=Path, help="for localhost, with its key, as PEM")
     parser.add_argument("--files", type=Path)
     args = parser.parse_args(argv)
-    server = ThreadingHTTPServer(("127.0.0.1", PORT), handler(Catalog(args.manifests), args.files))
+    ours = Catalog([p.read_text(encoding="utf-8") for p in sorted(args.manifests.glob("*.yaml"))])
+    packages = with_needs(winget.github, ours)
+    server = ThreadingHTTPServer(("127.0.0.1", PORT), handler(packages, args.files))
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     context.minimum_version = ssl.TLSVersion.TLSv1_2
     context.load_cert_chain(args.certificate)
     server.socket = context.wrap_socket(server.socket, server_side=True)
-    print(f"listening on {PORT}", flush=True)
+    print(f"listening on {PORT} with {', '.join(f'{p.id} {p.version}' for p in packages.values())}", flush=True)
     server.serve_forever()
     return 0
 

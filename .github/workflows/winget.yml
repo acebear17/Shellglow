@@ -192,7 +192,7 @@ jobs:
           - { arch: arm64, runner: windows-11-arm }
     name: trial ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 45
+    timeout-minutes: 60
     defaults: { run: { shell: pwsh } }
     env:
       ARCH: ${{ matrix.arch }}
@@ -211,10 +211,23 @@ jobs:
       - name: winget
         run: ./packaging/winget/client.ps1
       - name: Install, update and remove
+        env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           $trial = "$env:RUNNER_TEMP\trial"
           ./packaging/winget/make.ps1 -Version 9.0.1 -Dist "$trial\9.0.1" -Out "$trial\manifests" -Base 'https://localhost:8765/files'
           ./packaging/winget/check.ps1 -Manifests "$trial\manifests" -Msi "$trial\9.0.1\Shellglow-9.0.1-$env:ARCH.msi" -From "$trial\0.3.1", "$trial\9.0.0" -Files "$trial\9.0.1"
+      # The programs need Microsoft's C++ runtime, and make.ps1 doesn't name it yet. Until it does, a copy of the
+      # manifests that names it shows that this check and winget can deal with it; then the step above does.
+      - name: The same, depending on Microsoft's runtime
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          $trial = "$env:RUNNER_TEMP\trial"
+          $file = "$trial\manifests\Shellglow.Shellglow.installer.yaml"
+          $text = Get-Content -Raw -LiteralPath $file
+          if ($text -match 'PackageDependencies:') { Write-Output 'make.ps1 names it: tried above'; return }
+          $needs = "`$0`n  Dependencies:`n    PackageDependencies:`n    - PackageIdentifier: Microsoft.VCRedist.2015+.`$1`n      MinimumVersion: 14.52.0.0"
+          [IO.File]::WriteAllText($file, ($text -replace '(?m)^- Architecture: (\w+)$', $needs))
+          ./packaging/winget/check.ps1 -Manifests "$trial\manifests" -Msi "$trial\9.0.1\Shellglow-9.0.1-$env:ARCH.msi" -From "$trial\9.0.0" -Files "$trial\9.0.1"
       - name: What winget and the installers were doing
         if: failure()
         run: |

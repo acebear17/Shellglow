@@ -27,10 +27,10 @@ This page is for whoever changes a workflow or has to read a failed one. `CONTRI
 | **`commits`** | a missing sign-off or a title that isn't a Conventional Commit | `git commit -s` |
 | **`binding`** | the vault's binding with the real systemd-creds or keyring | `sh tests/linux-binding/run.sh <program>` |
 | `… performance` | a budget of ADR 0004 #1: more than 5 % worse than the commit it starts from, or a start of 300 ms | see `benches/README.md` |
+| `trial x64`, `trial arm64` (`winget.yml`) | the winget manifests don't validate, or winget with them installs, updates or removes Shellglow wrongly in some scope, or doesn't bring Microsoft's C++ runtime when they name it | in CI only: `packaging/winget/check.ps1` installs and removes Shellglow, and takes the runtime away |
 | `macos … (not required)` | never stops a merge. It shows whether the build and the tests pass on Apple silicon and Intel Macs | in CI only |
 | `build …`, `check … on macos-26…` (`macos.yml`) | the app, its disk image, signature, Info.plist, icon, architecture, oldest macOS, libraries, or a start and an orderly quit through Launch Services; or the keychain binding on a keychain made for the run | `packaging/macos/` on a Mac: `bundle.sh`, `dmg.sh`, then `check.sh`; the keychain binding: `SHELLGLOW_TEST_BINDING=macos-keychain cargo test -p shellglow-osbind --lib -- macos::tests`, in an account or virtual Mac made for it, as `macos.yml` does |
 | `build x64`, `build arm64` (`windows.yml`) | the installer doesn't build, fails Windows Installer's checks (ICE), or installs, upgrades, repairs, removes or shows its pages wrongly in some scope | `packaging/windows/build.ps1`, then again with `-Version` set later and `-Out` elsewhere (the upgrade `check.ps1 -Next` takes), the two MSIs of 0.3.1 from that release (`-Legacy`, the folder holding both), and `check.ps1`, as the steps of `windows.yml` do, on a machine you can throw away: it installs and removes Shellglow, and makes and removes an account |
-| `trial x64`, `trial arm64` (`winget.yml`) | the winget manifests don't validate, or winget with them installs, updates or removes Shellglow wrongly in some scope | in CI only: `check.ps1` installs and removes Shellglow |
 | **`quality`** | a mistake in a workflow or script, a crate boundary an ADR decided, a missing licence line, a document that points to something that isn't there, a `Cargo.lock` that doesn't match, or a failing test of the quality or release scripts | `bash scripts/quality/lint.sh`, `python3 scripts/quality/architecture.py`, `python3 scripts/quality/docs.py`, `python3 -m unittest discover -s scripts/quality -p 'test_*.py'`, and the same with `-s scripts/release` |
 
 **Advisory**: on a run's summary page, never as a comment, and never failing a check by what it finds: coverage (the `coverage` job), changed dependencies (`quality`), and the programs' size (`… performance`). `coverage` does fail when a test fails or the measurement is incomplete.
@@ -106,8 +106,8 @@ Whether a sentence is still true needs a reader. A pull request that changes wha
 ## Keeping it safe and small
 
 - A pull request's code never runs with a secret or a token that can write. So `pull_request_target` and `workflow_run` aren't used, and the lint refuses them.
+- The token for winget-pkgs is a secret of the `winget` environment. Only the `submit` job of `winget.yml` names it, and a maintainer approves that job.
 - The release key is a secret of the `release` environment. Only `release.yml` names it, in jobs a maintainer approves.
-- The token for winget-pkgs is a secret of the `winget` environment. Only the `submit` job of `winget.yml` names it, approved the same way.
 - Actions are pinned to a commit. Programs fetched by hand are checked against a SHA-256 beside their address.
 - GitHub keeps 10 GB of caches. The tests' and budgets' caches take about 7.8 GB of it and the two macOS caches most of the rest. New jobs don't cache.
 - Tests are run with `cargo test`. cargo-nextest was tried and not taken: see the end of this page.
