@@ -5,9 +5,12 @@ import copy
 import io
 import os
 import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
@@ -15,10 +18,13 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import winget  # noqa: E402
 import winget_source  # noqa: E402
-from test_workflow import ROOT, jobs, needs  # noqa: E402
+import winget_yaml  # noqa: E402
+from test_workflow import ROOT, job_condition, jobs, needs  # noqa: E402
 
 REPOSITORY = "example/app"
-OPEN = f"repos/{winget.CATALOG}/pulls?state=open&sort=created&direction=desc&per_page=100"
+SUBMITTER = "example-sender"
+FORK = f"{SUBMITTER}/winget-pkgs"
+RUNTIME = "14.52.0.0"
 
 
 def release(version, **changes):
@@ -28,48 +34,83 @@ def release(version, **changes):
     return {"tag_name": f"v{version}", "draft": False, "prerelease": False, "immutable": True, "assets": assets} | changes
 
 
-def pull(number, title, state="open", merged=None):
-    return {"number": number, "title": title, "state": state, "html_url": f"https://example.com/{number}",
-            "pull_request": {"merged_at": merged}}
+def pull(number, version="0.5.0", state="open", merged=None, title=None, files=None, branch="patch-1", who=SUBMITTER):
+    """A pull request of the catalog, with `files` as (status, path) when it doesn't just add the three."""
+    files = files or [("added", f"{winget.FOLDER}/{version}/{name}") for name in winget.FILES]
+    return {"number": number, "title": title or f"New version: Shellglow.Shellglow version {version}", "state": state,
+            "html_url": f"https://example.com/{number}", "merged_at": merged, "user": {"login": who},
+            "base": {"ref": "master", "repo": {"full_name": winget.CATALOG, "default_branch": "master"}},
+            "head": {"ref": branch, "sha": "c0ffee", "repo": {"full_name": f"{who}/winget-pkgs"}},
+            "files": [{"status": s, "filename": f, "sha": f"blob-{n}"} for n, (s, f) in enumerate(files)]}
 
 
 def manifest(version="0.5.0", quote="'"):
-    entry = """- Architecture: {arch}
-  InstallerType: wix
-  Scope: {scope}
+    """An installer manifest as make.ps1 writes it: three entries for each processor, in this order."""
+    text = f"PackageIdentifier: {winget.IDENTIFIER}\nPackageVersion: {version}\nInstallModes:\n- silent\nUpgradeBehavior: install\nInstallers:\n"
+    for arch, digit in (("x64", "A"), ("arm64", "B")):
+        for kind, scope, custom in (("wix", "user", "ALLUSERS=2"), ("msi", "", "ALLUSERS=2"), ("wix", "machine", "ALLUSERS=1")):
+            text += f"- Architecture: {arch}\n  InstallerType: {kind}\n" + (f"  Scope: {scope}\n" if scope else "") + f"""\
   InstallerUrl: https://github.com/example/app/releases/download/v{version}/Shellglow-{version}-{arch}.msi
-  InstallerSha256: {sha}
+  InstallerSha256: {digit * 64}
   InstallerSwitches:
     Custom: {custom}
-  ProductCode: {q}{{1}}{q}
+  ProductCode: {quote}{{{digit}}}{quote}
+  AppsAndFeaturesEntries:
+  - ProductCode: {quote}{{{digit}}}{quote}
+    UpgradeCode: {quote}{{1}}{quote}
+  - UpgradeCode: {quote}{{2}}{quote}
+  Dependencies:
+    PackageDependencies:
+    - PackageIdentifier: Microsoft.VCRedist.2015+.{arch}
+      MinimumVersion: {RUNTIME}
 """
-    text = f"PackageIdentifier: {winget.IDENTIFIER}\nPackageVersion: {version}\nInstallers:\n"
-    for arch, digit in (("x64", "A"), ("arm64", "B")):
-        for scope, custom in (("user", "ALLUSERS=2"), ("machine", "ALLUSERS=1")):
-            text += entry.format(arch=arch, scope=scope, version=version, sha=digit * 64, custom=custom, q=quote)
-    return text
+    return text + "ManifestType: installer\nManifestVersion: 1.10.0\n"
+
+
+def the_three(version="0.5.0"):
+    about = f"PackageIdentifier: {winget.IDENTIFIER}\nPackageVersion: {version}\n"
+    return dict(zip(winget.FILES, (
+        manifest(version),
+        about + "PackageLocale: en-US\nPublisher: Some people\nPackageName: Shellglow\nTags:\n- ssh\n- sftp\nManifestType: defaultLocale\nManifestVersion: 1.10.0\n",
+        about + "DefaultLocale: en-US\nManifestType: version\nManifestVersion: 1.10.0\n")))
 
 
 class Case(unittest.TestCase):
     def setUp(self):
         self.releases = [release("0.3.1"), release("0.4.0"), release("0.5.0")]
         self.catalog = ["0.4.0"]
-        self.searched, self.newest, self.incomplete = [], [], False
+        # What a search finds, the newest open ones, and those from branches of the fork.
+        self.searched, self.newest, self.ours, self.incomplete = [], [], [], False
         self.answers = {}
 
     def get(self, path):
         if path in self.answers:
             return self.answers[path]
-        if path == f"repos/{REPOSITORY}/releases?per_page=100":
-            return self.releases
+        every = {p["number"]: p for p in (*self.searched, *self.newest, *self.ours)}
+        catalog = f"repos/{winget.CATALOG}"
+        whole, _, page = path.partition("&page=" if "&page=" in path else "\0")
+        first = 100 * (int(page or 1) - 1)
+        if whole == f"repos/{REPOSITORY}/releases?per_page=100":
+            return self.releases[first:first + 100]
         if path.startswith(f"repos/{REPOSITORY}/releases/tags/"):
             return next((r for r in self.releases if path.endswith("/" + r["tag_name"])), None)
-        if path == f"repos/{winget.CATALOG}/contents/{winget.FOLDER}":
+        if path == catalog:
+            return {"full_name": winget.CATALOG}
+        if path == f"{catalog}/contents/{winget.FOLDER}":
             return [{"name": v, "type": "dir"} for v in self.catalog] or None
         if path.startswith("search/issues?q="):
-            return {"items": self.searched, "incomplete_results": self.incomplete}
-        if path == OPEN:
-            return self.newest
+            # A search says less than the list does.
+            items = [{k: p[k] for k in ("number", "title", "state", "html_url")} | {"pull_request": {"merged_at": p["merged_at"]}}
+                     for p in self.searched]
+            return {"items": items[first:first + 100], "incomplete_results": self.incomplete, "total_count": len(items)}
+        if path.startswith(f"{catalog}/pulls?state=open"):
+            return self.newest[first:first + 100]
+        if m := re.fullmatch(rf"repos/{FORK}/git/matching-refs/heads/(.+)", path):
+            return [{"ref": f"refs/heads/{p['head']['ref']}"} for p in self.ours if p["head"]["ref"].startswith(m[1])]
+        if path.startswith(f"{catalog}/pulls?state=all&head="):
+            return [p for p in self.ours if winget.quote(f"{SUBMITTER}:{p['head']['ref']}") == path.split("head=")[1]]
+        if m := re.fullmatch(rf"{catalog}/pulls/(\d+)(/files\?per_page=100)?", whole):
+            return every[int(m[1])]["files"][first:first + 100] if m[2] else every[int(m[1])]
         raise AssertionError(f"asked for {path}")
 
     def plan(self, *args, **options):
@@ -113,9 +154,11 @@ class Plan(Case):
         with self.assertRaisesRegex(winget.Refused, "immutable"):
             self.plan()
 
-    def test_only_the_architectures_there_are(self):
-        self.releases[-1]["assets"] = [a for a in self.releases[-1]["assets"] if "arm64" not in a["name"]]
-        self.assertEqual(self.plan().architectures, ("x64",))
+    def test_every_processor_has_an_installer_and_a_machine(self):
+        whole = self.releases[-1]["assets"]
+        self.releases[-1]["assets"] = [a for a in whole if "arm64" not in a["name"]]
+        with self.assertRaisesRegex(winget.Refused, "no Windows installer for arm64"):
+            self.plan()
         self.releases[-1]["assets"][0]["name"] = "Shellglow-0.5.0-riscv64.msi"
         with self.assertRaisesRegex(winget.Refused, "no machine to try riscv64"):
             self.plan()
@@ -129,31 +172,80 @@ class Plan(Case):
         self.assertRegex(self.plan("0.4.0").reason, "catalog has 0.4.0")
 
     def test_an_open_or_merged_pull_request_is_not_repeated(self):
-        title = "New version: Shellglow.Shellglow version 0.5.0"
-        for found in ([pull(7, title)], [pull(7, title, "closed", "2027-01-01T00:00:00Z")]):
-            self.searched = found
+        for found, number in (pull(7), 7), (pull(7, state="closed", merged="2027-01-01T00:00:00Z"), 0):
+            self.searched = [found]
             for again in (False, True):
-                p = self.plan(again=again)
-                self.assertFalse(p.send)
-                self.assertIn("https://example.com/7", p.reason)
+                answer = self.plan(again=again)
+                self.assertEqual((answer.send, answer.pull), (False, number))
 
-    def test_only_an_open_one_for_this_version_is_there_to_be_compared(self):
-        title = "New version: Shellglow.Shellglow version 0.5.0"
-        self.assertFalse(self.plan().open)
-        self.searched = [pull(7, title, "closed", "2027-01-01T00:00:00Z")]
-        self.assertFalse(self.plan().open)
-        self.searched = [pull(7, title)]
-        self.assertTrue(self.plan().open)
+    def test_it_is_found_whatever_it_is_called(self):
+        for title in "Update: Shellglow.Shellglow to v0.5.0", "Update Shellglow", "New things":
+            self.searched = [pull(7, title=title)]
+            self.assertEqual((self.plan().send, self.plan().pull), (False, 7), title)
 
-    def test_half_a_search_is_no_answer(self):
-        self.incomplete = True
-        with self.assertRaises(winget.Unanswered):
+    def test_every_page_of_a_search_counts(self):
+        others = [pull(n, files=[("added", "manifests/o/Other/App/1.0/Other.App.yaml")]) for n in range(100, 330)]
+        self.searched = [*others, pull(7)]
+        self.assertEqual(self.plan().pull, 7)
+
+    def test_one_the_search_does_not_know_yet_counts(self):
+        self.newest = [pull(7)]
+        self.assertEqual(self.plan().pull, 7)
+        # Ours, by its branch, however many came after it.
+        self.newest, self.ours = [], [pull(8, branch="Shellglow.Shellglow-0.5.0-0a1b")]
+        self.assertEqual(self.plan(submitter=SUBMITTER).pull, 8)
+        self.ours = [pull(8, version="0.5.0.1", branch="Shellglow.Shellglow-0.5.0.1-0a1b")]
+        self.assertTrue(self.plan(submitter=SUBMITTER).send)
+
+    def test_two_open_ones_are_for_a_person(self):
+        self.searched = [pull(7), pull(8, who="someone-else")]
+        with self.assertRaisesRegex(winget.Refused, "more than one"):
             self.plan()
+
+    def test_no_answer_is_not_an_empty_one(self):
+        with self.subTest("half a search"), self.assertRaises(winget.Unanswered):
+            self.incomplete = True
+            self.plan()
+        self.incomplete = False
+        real = self.get
+        catalog = f"repos/{winget.CATALOG}"
+        for asked in ("search/issues", f"{catalog}/pulls?state=open", f"repos/{FORK}/git/matching-refs", f"repos/{REPOSITORY}/releases?"):
+            def get(path, asked=asked):
+                return None if path.startswith(asked) else real(path)
+            with self.subTest(asked), self.assertRaises(winget.Unanswered):
+                winget.plan(get, REPOSITORY, submitter=SUBMITTER)
+        # A version that isn't in the catalog and a catalog that can't be read look the same, unless one asks.
+        self.catalog, self.answers = [], {catalog: None}
+        with self.subTest("no catalog"), self.assertRaises(winget.Unanswered):
+            self.plan()
+        self.catalog, self.answers = ["0.4.0"], {}
+        self.searched = [pull(7) | {"files": []}]
+        with self.subTest("no files yet"), self.assertRaises(winget.Unanswered):
+            self.plan()
+
+    def test_a_refused_one_waits_for_a_person(self):
+        self.searched = [pull(7, state="closed")]
+        self.assertRegex(self.plan().reason, "closed without merging")
+        self.assertTrue(self.plan(again=True).send)
+
+    def test_other_packages_versions_and_removals_do_not_count(self):
+        self.searched = [pull(1, files=[("added", "manifests/s/Shellglow/Other/0.5.0/Shellglow.Other.yaml")]),
+                         pull(2, version="0.4.0"), pull(3, version="0.5.0.1"),
+                         pull(4, files=[("removed", f"{winget.FOLDER}/0.5.0/{n}") for n in winget.FILES])]
+        self.assertTrue(self.plan().send)
+
+    def test_a_second_first_submission_waits(self):
+        self.catalog, self.searched = [], [pull(7, version="0.4.0")]
+        self.assertRegex(self.plan().reason, "first pull request is still open")
+
+    def test_an_older_one_than_the_catalog_has_is_not_sent(self):
+        self.catalog = ["0.5.0"]
+        self.assertRegex(self.plan("0.4.0").reason, "newer version: 0.5.0")
 
     def test_again_is_what_the_workflow_was_given(self):
         given = []
 
-        def plan(get, repository, version, again):
+        def plan(get, repository, version, again, submitter):
             given.append(again)
             return winget.Plan("", "", (), False, "", "")
 
@@ -164,60 +256,65 @@ class Plan(Case):
                 self.assertEqual(winget.main(["plan", "--version", "0.5.0", f"--again={value}"]), 0)
         self.assertEqual(given, [True, False, False])
 
-    def test_one_the_search_does_not_know_yet_counts(self):
-        self.newest = [pull(8, "Update: shellglow.shellglow to 0.5.0")]
-        self.assertFalse(self.plan().send)
-
-    def test_a_refused_one_waits_for_a_person(self):
-        self.searched = [pull(7, "New version: Shellglow.Shellglow version 0.5.0", "closed")]
-        self.assertRegex(self.plan().reason, "closed without merging")
-        self.assertTrue(self.plan(again=True).send)
-
-    def test_other_packages_versions_and_removals_do_not_count(self):
-        self.searched = [pull(1, "New version: Shellglow.Shellglow version 0.4.0", "closed", "2027-01-01T00:00:00Z"),
-                         pull(2, "New version: Shellglow.Shellglow.Beta version 0.5.0"),
-                         pull(3, "New version: Shellglow.Shellglow version 0.5.01"),
-                         pull(4, "Remove version: Shellglow.Shellglow version 0.5.0")]
-        self.assertTrue(self.plan().send)
-
-    def test_a_second_first_submission_waits(self):
-        self.catalog = []
-        self.searched = [pull(5, "New package: Shellglow.Shellglow version 0.4.0")]
-        self.assertRegex(self.plan().reason, "first pull request is still open")
-
-    def test_an_older_one_than_the_catalog_has_is_not_sent(self):
-        self.catalog = ["0.5.0"]
-        self.assertRegex(self.plan("0.4.0").reason, "newer version: 0.5.0")
-
 
 class Manifests(Case):
     def setUp(self):
         super().setUp()
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        self.folder = Path(folder.name)
-        self.write(manifest())
-        for name in winget.FILES[1:]:
-            (self.folder / name).write_text(f"PackageIdentifier: {winget.IDENTIFIER}\nPackageVersion: 0.5.0\n", encoding="utf-8")
+        self.top = Path(folder.name)
+        self.folder, self.expected = self.top / "signed", self.top / "expected"
+        for place in self.folder, self.expected:
+            place.mkdir()
+            self.write(the_three(), place)
 
-    def write(self, text):
-        (self.folder / winget.FILES[0]).write_text(text, encoding="utf-8")
+    def write(self, texts, place=None):
+        for name, text in texts.items():
+            ((place or self.folder) / name).write_text(text, encoding="utf-8")
+
+    def installer(self, text):
+        self.write({winget.FILES[0]: text})
 
     def verify(self):
-        winget.verify(self.get, REPOSITORY, "0.5.0", self.folder)
+        winget.verify(self.get, REPOSITORY, "0.5.0", self.folder, self.expected)
 
-    def test_the_published_installers_pass(self):
+    def test_the_manifests_of_the_release_pass(self):
         self.verify()
+        winget.verify(self.get, REPOSITORY, "0.5.0", self.folder)
 
     def test_another_file_address_version_or_architecture_is_refused(self):
         for old, new in (("A" * 64, "C" * 64), ("/v0.5.0/", "/latest/"), ("https://github.com/example", "https://example.com"),
                          ("PackageVersion: 0.5.0", "PackageVersion: 0.6.0"), ("Architecture: arm64", "Architecture: x64")):
             with self.subTest(new=new), self.assertRaises(winget.Refused):
-                self.write(manifest().replace(old, new))
+                self.installer(manifest().replace(old, new))
                 self.verify()
-        self.write(manifest().split("- Architecture: arm64")[0])
-        with self.assertRaisesRegex(winget.Refused, "arm64"):
+
+    def test_what_the_installers_do_not_give_is_refused(self):
+        whole = manifest()
+        entry = whole[whole.index("- Architecture"):whole.index("- Architecture", whole.index("- Architecture") + 1)]
+        first = whole.replace("  Scope: user\n", "", 1).replace("  InstallerType: msi\n", "  InstallerType: msi\n  Scope: user\n", 1)
+        for what, text in {"ProductCode": whole.replace("'{A}'", "'{F}'"), "a scope less": whole.replace(entry, "", 1),
+                           "order": first, "switches": whole.replace("ALLUSERS=1", "ALLUSERS=2"),
+                           "UpgradeCode": whole.replace("'{2}'", "'{3}'"), "runtime": whole.replace(RUNTIME, "14.40.0.0")}.items():
+            self.installer(text)
+            with self.subTest(what), self.assertRaisesRegex(winget.Refused, "what its installers give"):
+                self.verify()
+        self.write(the_three())
+        self.write({winget.FILES[1]: the_three()[winget.FILES[1]].replace("Some people", "Others")})
+        with self.assertRaisesRegex(winget.Refused, "Publisher"):
             self.verify()
+
+    def test_every_entry_depends_on_the_runtime_of_its_processor(self):
+        whole, x64, arm64 = manifest(), "Microsoft.VCRedist.2015+.x64", "Microsoft.VCRedist.2015+.arm64"
+        self.assertEqual(winget.runtime(winget_yaml.read(whole)), {"x64": RUNTIME, "arm64": RUNTIME})
+        none = re.sub(r"  Dependencies:\n.*\n.*\n.*\n", "", whole, count=1)
+        for what, text in {"none": none, "the other": whole.replace(arm64, x64, 1), "unlike": whole.replace(RUNTIME, "14.40.0.0", 1),
+                           "no version": whole.replace(f"      MinimumVersion: {RUNTIME}\n", "", 1), "something else": whole.replace(x64, "Other.App", 1)}.items():
+            # Even when the installers gave the same.
+            for place in self.folder, self.expected:
+                self.write({winget.FILES[0]: text}, place)
+            with self.subTest(what), self.assertRaisesRegex(winget.Refused, "installer [1-6] "):
+                self.verify()
 
     def test_a_file_more_or_a_prerelease_is_refused(self):
         self.releases[-1]["prerelease"] = True
@@ -228,40 +325,166 @@ class Manifests(Case):
         with self.assertRaisesRegex(winget.Refused, "three files"):
             self.verify()
 
-    def sent(self, text, names=winget.FILES):
-        self.newest = [pull(9, "New version: Shellglow.Shellglow version 0.5.0")]
-        self.answers[f"repos/{winget.CATALOG}/pulls/9"] = self.newest[0]
-        patch = "@@ -0,0 +1,9 @@\n" + "\n".join("+" + line for line in text.splitlines())
-        self.answers[f"repos/{winget.CATALOG}/pulls/9/files?per_page=100"] = [
-            {"filename": f"{winget.FOLDER}/0.5.0/{n}", "patch": patch} for n in names]
-        return winget.confirm(self.get, "0.5.0", self.folder, wait=lambda _: None)
+    def test_only_the_three_come_out_of_the_archive(self):
+        def pack(names):
+            path = self.top / "winget-manifests.zip"
+            with zipfile.ZipFile(path, "w") as z:
+                for name in names:
+                    z.writestr(name, "x")
+            return path
+
+        three = [f"winget/{n}" for n in winget.FILES]
+        winget.unpack(pack(["winget/", *three]), self.top / "out")
+        self.assertEqual(tuple(sorted(p.name for p in (self.top / "out").iterdir())), winget.FILES)
+        for names in (three[:2], [*three, "winget/more.yaml"], [*three, "../out.yaml"], list(winget.FILES)):
+            with self.subTest(names), self.assertRaisesRegex(winget.Refused, "something else"):
+                winget.unpack(pack(names), self.top / "other")
+            self.assertFalse((self.top / "other").exists())
+        (self.top / "winget-manifests.zip").write_text("no")
+        with self.assertRaisesRegex(winget.Refused, "ZIP"):
+            winget.unpack(self.top / "winget-manifests.zip", self.top / "other")
+
+    def confirm(self, texts=None, tries=1, **changes):
+        self.newest = [pull(9) | changes]
+        for file, text in zip(self.newest[0]["files"], (texts or the_three()).values()):
+            self.answers[f"repos/{FORK}/contents/{file['filename']}?ref=c0ffee"] = {
+                "sha": file["sha"], "content": base64.b64encode(text.encode()).decode()}
+        return winget.confirm(self.get, "0.5.0", self.folder, 9, SUBMITTER, tries, lambda _: None)
 
     def test_the_pull_request_holds_what_was_checked(self):
-        # wingetcreate writes the manifests again, with its own quotes and a line of its own on top.
-        self.assertEqual(self.sent("# Created using wingetcreate\n" + manifest(quote='"')), "https://example.com/9")
+        # wingetcreate writes them again: its own quotes, a line on top, keys in another order.
+        texts = the_three()
+        texts[winget.FILES[0]] = "# Created using wingetcreate\n\n" + manifest(quote='"').replace(
+            "InstallModes:\n- silent\nUpgradeBehavior: install\n", "UpgradeBehavior: install\nInstallModes:\n- silent\n")
+        self.assertEqual(self.confirm(texts), "https://example.com/9 at c0ffee")
+        self.assertEqual(self.confirm(texts, state="closed", merged_at="2027-01-01T00:00:00Z"), "https://example.com/9 at c0ffee")
 
     def test_a_pull_request_that_says_something_else_is_refused(self):
-        entries = manifest().split("- Architecture")
-        entries[1], entries[2] = entries[2], entries[1]
-        for text in (manifest().replace("ALLUSERS=1", "ALLUSERS=2"), "- Architecture".join(entries)):
-            with self.assertRaisesRegex(winget.Refused, "doesn't say what was checked"):
-                self.sent(text)
-        # A dependency lost, or on another version.
-        needs = "  Dependencies:\n    PackageDependencies:\n    - PackageIdentifier: Some.Runtime\n      MinimumVersion: 14.52.0.0\n"
-        text = manifest().replace("  InstallerSwitches:\n", needs + "  InstallerSwitches:\n")
-        self.write(text)
-        self.assertEqual(self.sent(text), "https://example.com/9")
-        for other in (manifest(), text.replace("14.52", "14.0", 1)):
-            with self.assertRaisesRegex(winget.Refused, "doesn't say what was checked"):
-                self.sent(other)
-        with self.assertRaisesRegex(winget.Refused, "other files"):
-            self.sent(manifest(), names=(*winget.FILES, "more.yaml"))
+        whole = manifest()
+        changed = {
+            "version": whole.replace("PackageVersion: 0.5.0", "PackageVersion: 0.5.1"),
+            "silent": whole.replace("    Custom:", "    Silent: /passive\n    Custom:"),
+            "upgrade": whole.replace("UpgradeBehavior: install", "UpgradeBehavior: uninstallPrevious"),
+            "scope of another entry": whole.replace("  Scope: user\n", "", 1).replace("  InstallerType: msi\n", "  InstallerType: msi\n  Scope: user\n", 1),
+            "switches": whole.replace("ALLUSERS=1", "ALLUSERS=2"),
+            "dependency": whole.replace("2015+.arm64", "2013.arm64"),
+            "dependency's version": whole.replace(RUNTIME, "14.0.0.0", 1),
+            "an entry less": whole[:whole.rindex("- Architecture")] + "ManifestType: installer\nManifestVersion: 1.10.0\n",
+        }
+        for what, text in changed.items():
+            with self.subTest(what), self.assertRaisesRegex(winget.Refused, "doesn't say what was checked"):
+                self.confirm(the_three() | {winget.FILES[0]: text})
+        for name, old, new in ((winget.FILES[1], "Some people", "Others"), (winget.FILES[2], "en-US", "de-DE")):
+            with self.subTest(name), self.assertRaisesRegex(winget.Refused, "doesn't say what was checked"):
+                self.confirm(the_three() | {name: the_three()[name].replace(old, new)})
+        with self.assertRaisesRegex(winget.Refused, "can't read"):
+            self.confirm(the_three() | {winget.FILES[0]: whole.replace("Custom: ALLUSERS=1", "Custom: &a ALLUSERS=1")})
 
-    def test_no_pull_request_is_refused(self):
+    def test_only_our_pull_request_to_the_catalog_will_do(self):
+        good, three = pull(9), pull(9)["files"]
+        other = {"full_name": "someone/winget-pkgs"}
+        for what, changes in {
+            "someone else's": {"user": {"login": "someone"}}, "another fork": {"head": good["head"] | {"repo": other}},
+            "no fork any more": {"head": good["head"] | {"repo": None}}, "closed": {"state": "closed"},
+            "another branch": {"base": good["base"] | {"ref": "other"}},
+            "another repository": {"base": good["base"] | {"repo": other | {"default_branch": "master"}}},
+            "a file more": {"files": [*three, {"status": "added", "filename": "more.yaml", "sha": "x"}]},
+            "a file less": {"files": three[:2]}, "changes one": {"files": [three[0] | {"status": "modified"}, *three[1:]]},
+        }.items():
+            with self.subTest(what), self.assertRaises(winget.Refused):
+                self.confirm(**changes)
+        with self.assertRaisesRegex(winget.Refused, "WINGET_SUBMITTER"):
+            winget.confirm(self.get, "0.5.0", self.folder, 9, "")
+
+    def test_one_that_moves_while_it_is_read_is_refused(self):
+        self.confirm()
+        asked, real = [], self.get
+
+        def get(path):
+            answer = real(path)
+            if path.endswith("/pulls/9"):
+                asked.append(path)
+                return answer if len(asked) == 1 else answer | {"head": answer["head"] | {"sha": "decaf"}}
+            return answer
+
+        with self.assertRaisesRegex(winget.Refused, "changed while"):
+            winget.confirm(get, "0.5.0", self.folder, 9, SUBMITTER)
+        blob = next(k for k in self.answers if "/contents/" in k)
+        self.answers[blob] = self.answers[blob] | {"sha": "other"}
+        with self.assertRaisesRegex(winget.Refused, "changed while"):
+            winget.confirm(real, "0.5.0", self.folder, 9, SUBMITTER)
+
+    def test_no_pull_request_is_no_answer(self):
         waited = []
-        with self.assertRaisesRegex(winget.Refused, "no open pull request"):
-            winget.confirm(self.get, "0.5.0", self.folder, tries=3, wait=waited.append)
+        self.answers[f"repos/{winget.CATALOG}/pulls/9"] = None
+        with self.assertRaises(winget.Unanswered):
+            winget.confirm(self.get, "0.5.0", self.folder, 9, SUBMITTER, tries=3, wait=waited.append)
         self.assertEqual(len(waited), 2)
+
+
+class Yaml(unittest.TestCase):
+    def test_what_it_does_not_know_is_refused(self):
+        self.assertEqual(winget_yaml.read("A: 'it''s'\nB: \"q\\\"\"\nC:\n- x\n"), {"A": "it's", "B": 'q"', "C": ["x"]})
+        for text in ("", "A: 1\nA: 2\n", "A: [1]\n", "A: &x 1\n", "A: 1 # why\n", "A: 'x\n", "A:\n", "A: 1\n  B: 2\n", "A: x\n  y\n", "- A: 1\nB: 2\n"):
+            with self.subTest(text), self.assertRaises(ValueError):
+                winget_yaml.read(text)
+
+
+@unittest.skipUnless(shutil.which("bash") and shutil.which("openssl"), "needs bash and openssl")
+class Published(unittest.TestCase):
+    """published.sh gives only files that the release key signed for."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.top = Path(folder.name)
+        self.files = self.top / "release"
+        self.files.mkdir()
+        self.run_in("openssl genpkey -algorithm ed25519 -outform DER -out key.der && openssl pkey -inform DER -in key.der -pubout -outform DER | tail -c 32 | base64 > public")
+        # Instead of gh: every file of the made-up release.
+        (self.top / "bin").mkdir()
+        (self.top / "bin" / "gh").write_text('#!/usr/bin/env bash\nwhile [ "$1" != --dir ]; do shift; done\nmkdir -p "$2"\ncp "$RELEASE"/* "$2"\n', newline="\n")
+        (self.top / "bin" / "gh").chmod(0o755)
+        self.publish({"a.zip": "one", "b.msi": "two"})
+
+    def run_in(self, command):
+        # The program found first: on Windows a bare "bash" could be another one.
+        done = subprocess.run([shutil.which("bash"), "-c", command], cwd=self.top, capture_output=True, text=True, check=False)
+        return done.returncode, done.stdout + done.stderr
+
+    def publish(self, files):
+        for name, text in files.items():
+            (self.files / name).write_text(text, newline="\n")
+        code, said = self.run_in(f"cd release && sha256sum {' '.join(files)} | sed 's/ \\*/  /' > SHA256SUMS && openssl pkeyutl -sign -keyform DER -inkey ../key.der -rawin -in SHA256SUMS | base64 > SHA256SUMS.sig")
+        self.assertEqual(code, 0, said)
+
+    def fetch(self, *names, key='"$(cat public)"'):
+        script = (ROOT / "scripts" / "release" / "published.sh").as_posix()
+        return self.run_in(f'rm -rf out; PATH="$PWD/bin:$PATH" RELEASE="$PWD/release" GITHUB_REPOSITORY=example/app SHELLGLOW_RELEASE_KEY={key} bash "{script}" 0.5.0 out {" ".join(names)}')
+
+    def test_signed_files_are_given_and_no_others(self):
+        code, said = self.fetch("a.zip", "b.msi")
+        self.assertEqual(code, 0, said)
+        self.assertEqual(sorted(p.name for p in (self.top / "out").iterdir()), ["a.zip", "b.msi"])
+
+    def refused(self, names, words, **options):
+        code, said = self.fetch(*names, **options)
+        self.assertNotEqual(code, 0)
+        self.assertIn(words, said)
+        self.assertFalse((self.top / "out").exists())
+
+    def test_a_changed_or_unlisted_file_is_refused(self):
+        (self.files / "c.msi").write_text("three")
+        self.refused(["c.msi"], "doesn't list c.msi")
+        (self.files / "a.zip").write_text("a stale one")
+        self.refused(["a.zip"], "FAILED")
+
+    def test_a_list_the_key_did_not_sign_is_refused(self):
+        # README's key, as nobody gave one, isn't the made-up release's either.
+        self.refused(["a.zip"], "isn't signed with the release key", key="")
+        with (self.files / "SHA256SUMS").open("a") as f:
+            f.write(f"{'0' * 64}  c.msi\n")
+        self.refused(["a.zip"], "isn't signed with the release key")
 
 
 class Source(unittest.TestCase):
@@ -405,11 +628,33 @@ class Workflow(unittest.TestCase):
             self.assertIn(part, condition)
         self.assertNotRegex(condition, r"always\(|failure\(|cancelled\(")
 
-    def test_both_looks_are_given_again_and_a_second_try_is_compared_too(self):
-        self.assertIn('"--again=$AGAIN"', "\n".join(self.jobs["plan"]))
-        submit = "\n".join(self.jobs["submit"])
-        self.assertIn('"--again=$env:AGAIN"', submit)
-        self.assertRegex(submit, r"if: steps\.still\.outputs\.send == 'true' \|\| steps\.still\.outputs\.open == 'true'\n.*\n.*winget\.py confirm")
+    def test_both_looks_are_given_the_same(self):
+        self.assertIn('"--again=$AGAIN" "--submitter=$SUBMITTER"', "\n".join(self.jobs["plan"]))
+        self.assertIn('"--again=$env:AGAIN" "--submitter=$env:SUBMITTER"', "\n".join(self.jobs["submit"]))
+
+    def test_one_that_is_there_is_compared_in_any_run(self):
+        # A run started again, or the next one, finds the pull request, sends nothing, and still has to compare it.
+        self.assertIn("      pull: ${{ steps.plan.outputs.pull }}", self.jobs["plan"])
+        self.assertIn("needs.plan.outputs.pull != ''", job_condition(self.jobs["manifests"]))
+        self.assertEqual(needs(self.jobs["confirm"]), {"plan", "manifests", "submit"})
+        self.assertEqual(job_condition(self.jobs["confirm"]), "!cancelled() && needs.manifests.result == 'success' "
+                         "&& (needs.plan.outputs.pull != '' || needs.submit.outputs.pull != '')")
+        self.assertIn("      pull: ${{ steps.sent.outputs.pull || steps.still.outputs.pull }}", self.jobs["submit"])
+
+    def test_what_is_sent_is_the_release_s_own_and_what_its_installers_give(self):
+        block = "\n".join(self.jobs["manifests"])
+        steps = [block.index(part) for part in ("names=(winget-manifests.zip)", "published.sh", "winget.py unpack", "winget validate",
+                                                "make.ps1", "--manifests manifests --expected made-again", "path: manifests/*")]
+        self.assertEqual(steps, sorted(steps))
+        # Nothing of a release is used that published.sh didn't check.
+        self.assertNotIn("gh release download", self.text)
+
+    def test_the_runtime_is_only_left_out_of_the_first_trial(self):
+        self.assertNotIn("NoRuntimeYet", "\n".join(self.jobs["check"]))
+        self.assertEqual("\n".join(self.jobs["trial"]).count("-NoRuntimeYet:(-not $named)"), 1)
+        script = (ROOT / "packaging" / "winget" / "check.ps1").read_text(encoding="utf-8")
+        self.assertNotIn("not tried", script)
+        self.assertRegex(script, r"\$found -ge \$least\) \{ throw")
 
     def test_nothing_can_write_to_this_repository(self):
         self.assertNotRegex(self.text, r":\s*write\b")

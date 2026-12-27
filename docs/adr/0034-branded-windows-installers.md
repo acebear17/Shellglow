@@ -167,10 +167,12 @@ when someone chooses everyone. Copies already installed must keep their way forw
     stays as it is.
 25. **CI sends releases to microsoft/winget-pkgs** as `Shellglow.Shellglow` (`winget.yml`, `docs/dev/winget.md`), from
     0.4.0 on. ADR 0004 M5 left that to the maintainer, who now approves each one instead. Only a published, immutable
-    full release is sent, once, after its installers were checked against the release key's signature and winget
-    installed, updated and removed it on x64 and ARM64.
+    full release is sent, once, with the manifests it was published with. The release key's signature covers them and
+    the installers, they have to say what the installers give when they are made again, and winget has to install,
+    update and remove Shellglow with them on x64 and ARM64.
 26. **`wingetcreate submit`**, Microsoft's tool, opens the pull request, pinned with its SHA-256. The manifests stay
-    ours (`packaging/winget/make.ps1`), read from the MSIs.
+    ours (`packaging/winget/make.ps1`), read from the MSIs. The tool writes them again, so the pull request is then
+    compared with what was checked, in full and without the token.
 27. **The token** is a classic one with `public_repo`, as winget-pkgs can be reached with no narrower one, of an
     account that has nothing else. It is a secret of an environment of its own, `winget`, limited to `main` and
     approved by a maintainer; the release key's environment isn't involved. Until the maintainer sets

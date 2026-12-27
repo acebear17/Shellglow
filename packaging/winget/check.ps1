@@ -4,8 +4,9 @@
 # with every property and page is packaging/windows/check.ps1's to check; this is what winget makes of it.
 # winget gets the manifests from a catalog, as it will from its own, only this one is on this machine and has nothing
 # else in it but what they depend on (scripts/release/winget_source.py; GH_TOKEN is only for that).
-# When they name Microsoft's C++ runtime, it is taken away too, to see winget bring it.
-# Runs on a throwaway CI machine: it installs and removes Shellglow, trusts a certificate it makes, and adds a catalog.
+# Microsoft's C++ runtime is taken away too, or an older one put in its place, to see winget bring what is needed.
+# Runs on a machine GitHub throws away, and on no other: it installs and removes Shellglow and Microsoft's runtime,
+# trusts a certificate it makes, and adds a catalog.
 param(
     [Parameter(Mandatory)] [string] $Manifests,
     # The installer the manifests name for this processor: Shellglow-<version>-<arch>.msi.
@@ -13,13 +14,24 @@ param(
     # Folders with the installers of earlier versions to update from: one MSI for either scope, or 0.3.1's two.
     [string[]] $From = @(),
     # The folder of the installers when they aren't published: manifests made with -Base https://localhost:8765/files.
-    [string] $Files
+    [string] $Files,
+    # The manifests don't name Microsoft's runtime, and nothing about it is tried. Without this they have to name it.
+    [switch] $NoRuntimeYet
 )
 $ErrorActionPreference = 'Stop'
-if (-not $env:GITHUB_ACTIONS) { throw 'this installs and removes Shellglow: it only runs on a throwaway CI machine' }
+if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'this removes a part of Windows that programs need: only for a machine GitHub throws away' }
 . (Join-Path $PSScriptRoot 'msi.ps1')
 $Manifests = (Resolve-Path -LiteralPath $Manifests).Path
 $new = Get-MsiFacts $Msi
+$arch = $new.Architecture
+$scripts = (Resolve-Path (Join-Path $PSScriptRoot '..\..\scripts\release')).Path
+if (-not $NoRuntimeYet) {
+    # Refused if a single entry doesn't name it, or names another processor's.
+    $said = python (Join-Path $scripts 'winget.py') runtime --manifests $Manifests
+    if ($LASTEXITCODE -ne 0) { throw "the manifests don't name the runtime the programs need" }
+    $least = [version]($said | ConvertFrom-Json).$arch
+    if (-not $least) { throw "the manifests name no runtime for $arch" }
+}
 $folders = @{ user = Join-Path $env:LOCALAPPDATA 'Programs\Shellglow'; machine = Join-Path $env:ProgramFiles 'Shellglow' }
 
 # The Shellglow products Windows Installer has for this account ("user") and for everyone ("machine").
@@ -76,7 +88,7 @@ Invoke-Winget @('settings', '--enable', 'LocalManifestFiles')
 Invoke-Winget @('validate', '--manifest', $Manifests)
 Assert-Only 'none'
 $asked = Join-Path $env:RUNNER_TEMP 'winget-check-catalog.log'
-$serve = @((Join-Path $PSScriptRoot '..\..\scripts\release\winget_source.py'), '--manifests', $Manifests, '--certificate', $pem)
+$serve = @((Join-Path $scripts 'winget_source.py'), '--manifests', $Manifests, '--certificate', $pem)
 if ($Files) { $serve += '--files', (Resolve-Path -LiteralPath $Files).Path }
 $server = Start-Process python -ArgumentList ($serve | ForEach-Object { "`"$_`"" }) -PassThru -WindowStyle Hidden -RedirectStandardOutput $asked -RedirectStandardError "$asked.err"
 $end = (Get-Date).AddSeconds(60)
@@ -130,7 +142,10 @@ foreach ($folder in $From) {
         if ($scope -eq 'machine') {
             # winget can't tell the scope of a copy an MSI installed (make.ps1): without --scope the installer says
             # no, rather than make a second copy, and what is installed stays.
-            Invoke-Winget (@('upgrade') + $package + $quiet + $agree) -Expect $failed
+            # 1603 could be anything: the installer's own log has to give this reason.
+            $log = Join-Path $env:RUNNER_TEMP "refused-$([guid]::NewGuid()).log"
+            Invoke-Winget (@('upgrade') + $package + @('--log', $log) + $quiet + $agree) -Expect $failed
+            if (-not (Select-String -LiteralPath $log -SimpleMatch 'Shellglow is already installed for everyone on this computer.' -Quiet)) { throw "the installer failed for another reason: $log" }
             Assert-Only $scope $start.Facts
             Invoke-Winget (@('upgrade') + $package + @('--scope', 'machine') + $quiet + $agree)
         } else {
@@ -142,34 +157,78 @@ foreach ($folder in $From) {
     }
 }
 
-$arch = $new.Architecture
-$runtime = "Microsoft.VCRedist.2015+.$arch"
-if (Select-String -Path (Join-Path $Manifests '*.installer.yaml') -SimpleMatch "PackageIdentifier: $runtime" -Quiet) {
+if ($NoRuntimeYet) {
+    Write-Host "::notice::Nothing was tried without Microsoft's runtime: these manifests don't name it"
+} else {
     $library = Join-Path $env:SystemRoot 'System32\vcruntime140.dll'
     $mark = "HKLM:\SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\$arch"
-    function Assert-Runtime([bool] $There) {
+    function Get-Runtime {
         $marked = (Get-ItemProperty $mark -ErrorAction SilentlyContinue).Installed -eq 1
-        if ($marked -ne $There -or (Test-Path -LiteralPath $library) -ne $There) { throw "Microsoft's runtime: marked $marked, file $(Test-Path -LiteralPath $library); expected $There" }
-        Write-Host "  Microsoft's runtime: $(if ($There) { (Get-Item -LiteralPath $library).VersionInfo.FileVersionRaw } else { 'none' })"
+        $there = Test-Path -LiteralPath $library
+        if ($marked -ne $there) { throw "half of Microsoft's runtime is there: marked $marked, file $there" }
+        if (-not $there) { return $null }
+        # A file that waits for a restart to be put in its place isn't the one programs get.
+        $waiting = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager' -ErrorAction SilentlyContinue).PendingFileRenameOperations
+        if ($waiting | Where-Object { $_ -match '\\System32\\vcruntime140\.dll$' }) { throw "Microsoft's runtime waits for a restart" }
+        (Get-Item -LiteralPath $library).VersionInfo.FileVersionRaw
+    }
+    function Assert-NoRuntime {
+        if ($found = Get-Runtime) { throw "Microsoft's runtime $found is there" }
+        Write-Host "  Microsoft's runtime: none"
+    }
+    # As new as the manifests ask for.
+    function Assert-Runtime {
+        $found = Get-Runtime
+        if (-not $found -or $found -lt $least) { throw "Microsoft's runtime is '$found', not $least or later" }
+        Write-Host "  Microsoft's runtime: $found"
+    }
+    # 3010: done, once Windows restarts. 1605: went with the one before it.
+    function Invoke-Removal([string] $File, [string[]] $Arguments, [string] $Name) {
+        $p = Start-Process -FilePath $File -ArgumentList $Arguments -PassThru -Wait
+        if ($p.ExitCode -notin 0, 3010, 1605) { throw "removing $Name ended with $($p.ExitCode)" }
+        Write-Host "  removed ${Name}: $($p.ExitCode)"
     }
     # Microsoft's own setup first, then the packages Visual Studio keeps, by their UpgradeCodes, then what is left.
     # Programs that run already have their copy of the file loaded, and it can be moved then too.
     function Remove-Runtime {
         Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue |
-            Where-Object { $_.DisplayName -match "^Microsoft Visual C\+\+ .*Redistributable \($arch\)" -and $_.BundleCachePath } | ForEach-Object {
-                $p = Start-Process -FilePath $_.BundleCachePath -ArgumentList '/uninstall', '/quiet', '/norestart' -PassThru -Wait
-                Write-Host "  removed $($_.DisplayName): $($p.ExitCode)"
-            }
+            Where-Object { $_.DisplayName -match "^Microsoft Visual C\+\+ (v14|2015|2017|2019|2022)\b.* Redistributable \($arch\)" -and $_.BundleCachePath } |
+            ForEach-Object { Invoke-Removal $_.BundleCachePath @('/uninstall', '/quiet', '/norestart') $_.DisplayName }
         $installer = New-Object -ComObject WindowsInstaller.Installer
         foreach ($code in '{36F68A90-239C-34DF-B58C-64B30153CE35}', '{DC9BAE42-810B-423A-9E25-E4073F1C7B00}') {
             foreach ($product in @($installer.RelatedProducts($code))) {
-                $p = Start-Process msiexec.exe -ArgumentList '/x', $product, 'IGNOREDEPENDENCIES=ALL', '/qn', '/norestart' -PassThru -Wait
-                Write-Host "  removed Microsoft's ${product}: $($p.ExitCode)"
+                Invoke-Removal 'msiexec.exe' @('/x', $product, 'IGNOREDEPENDENCIES=ALL', '/qn', '/norestart') "Microsoft's $product"
             }
         }
-        if (Test-Path -LiteralPath $library) { Move-Item -LiteralPath $library -Destination "$library.$([guid]::NewGuid()).away" }
-        if (Test-Path $mark) { Remove-Item $mark -Recurse }
-        Assert-Runtime $false
+        if (Test-Path -LiteralPath $library) {
+            Move-Item -LiteralPath $library -Destination "$library.$([guid]::NewGuid()).away"
+            Write-Host '  moved away: vcruntime140.dll'
+        }
+        if (Test-Path $mark) { Remove-Item $mark -Recurse; Write-Host "  removed $mark" }
+        Assert-NoRuntime
+    }
+    # The last one of Visual Studio 2019, from the address and with the SHA-256 winget-pkgs has for 14.29.30139.0. It
+    # has to be older than what the manifests ask for, or this shows nothing.
+    $old = @{
+        x64 = @{ Folder = 'b929b7fe-5c89-4553-9abe-6324631dcc3a'; Sha256 = '296F96CD102250636BCD23AB6E6CF70935337B1BBB3507FE8521D8D9CFAA932F' }
+        arm64 = @{ Folder = 'b929b7fe-5c89-4553-9abe-6324631dcc3a'; Sha256 = '71F6D2FAB64D23ADE47350555351FFE93E5AA06046C7DFEDB793308B46DF7845' }
+    }[$arch]
+    $older = Join-Path $env:RUNNER_TEMP 'older-runtime.exe'
+    Invoke-WebRequest "https://download.visualstudio.microsoft.com/download/pr/$($old.Folder)/$($old.Sha256)/VC_redist.$arch.exe" -OutFile $older
+    if ((Get-FileHash -Algorithm SHA256 -LiteralPath $older).Hash -ne $old.Sha256) { throw "the older runtime isn't the one expected" }
+    function Install-OlderRuntime {
+        Remove-Runtime
+        $p = Start-Process -FilePath $older -ArgumentList '/install', '/quiet', '/norestart' -PassThru -Wait
+        if ($p.ExitCode -notin 0, 3010) { throw "the older runtime ended with $($p.ExitCode)" }
+        $found = Get-Runtime
+        if (-not $found -or $found -ge $least) { throw "the older runtime is '$found', which isn't older than ${least}: name an older one here" }
+        Write-Host "  Microsoft's runtime: $found, older than $least"
+    }
+    # A copy for one person to update: the last folder's. It goes in while there is a good runtime.
+    function Install-Earlier {
+        $start = $starts | Where-Object { $_.Scope -eq 'user' }
+        Invoke-Msiexec (@('/i', "`"$($start.Facts.Path)`"") + $start.Switches)
+        Assert-Only 'user' $start.Facts
     }
 
     Write-Host "== Without Microsoft's runtime: winget installs it first"
@@ -177,54 +236,33 @@ if (Select-String -Path (Join-Path $Manifests '*.installer.yaml') -SimpleMatch "
     # winget asks the runtime for the same scope, and there is only one for everyone. Nothing is installed then.
     Invoke-Winget (@('install') + $package + @('--scope', 'user') + $quiet + $agree) -Expect $noDependency
     Assert-Only 'none'
-    Assert-Runtime $false
-    Invoke-Winget (@('install') + $package + $quiet + $agree)
-    Assert-Only 'user' $new
-    Assert-Runtime $true
-    Invoke-Winget (@('uninstall') + $package + $quiet)
-    Assert-Only 'none'
-    # Others may need it: it stays.
-    Assert-Runtime $true
-    Remove-Runtime
-    Invoke-Winget (@('install') + $package + @('--scope', 'machine') + $quiet + $agree)
-    Assert-Only 'machine' $new
-    Assert-Runtime $true
-    Invoke-Winget (@('uninstall') + $package + $quiet)
-    Assert-Only 'none'
-
-    Write-Host "== With an older runtime: winget updates it first"
-    $said = Get-Content -Raw -Path (Join-Path $Manifests '*.installer.yaml')
-    $least = [version][regex]::Match($said, "PackageIdentifier: $([regex]::Escape($runtime))\s+MinimumVersion: ([\d.]+)").Groups[1].Value
-    # The last one of Visual Studio 2022, which Microsoft keeps at an address of its own.
-    $older = Join-Path $env:RUNNER_TEMP 'older-runtime.exe'
-    Invoke-WebRequest "https://aka.ms/vs/17/release/vc_redist.$arch.exe" -OutFile $older
-    $signature = Get-AuthenticodeSignature -LiteralPath $older
-    if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch '(^|, )O=Microsoft Corporation(,|$)') { throw "the older runtime isn't signed by Microsoft: $($signature.Status)" }
-    Remove-Runtime
-    $p = Start-Process -FilePath $older -ArgumentList '/install', '/quiet', '/norestart' -PassThru -Wait
-    if ($p.ExitCode -notin 0, 3010) { throw "the older runtime ended with $($p.ExitCode)" }
-    Assert-Runtime $true
-    if ((Get-Item -LiteralPath $library).VersionInfo.FileVersionRaw -ge $least) {
-        Write-Host "  not tried: the manifests ask for $least, and Microsoft's older one will do"
-    } else {
-        Invoke-Winget (@('install') + $package + $quiet + $agree)
-        Assert-Only 'user' $new
-        Assert-Runtime $true
-        $now = (Get-Item -LiteralPath $library).VersionInfo.FileVersionRaw
-        if ($now -lt $least) { throw "Microsoft's runtime is still $now, not $least" }
+    Assert-NoRuntime
+    foreach ($case in @(@('user'), @('machine', '--scope', 'machine'))) {
+        $scope, $option = $case
+        Remove-Runtime
+        Invoke-Winget (@('install') + $package + @($option | Where-Object { $_ }) + $quiet + $agree)
+        Assert-Only $scope $new
+        Assert-Runtime
         Invoke-Winget (@('uninstall') + $package + $quiet)
         Assert-Only 'none'
+        # Others may need it: it stays.
+        Assert-Runtime
     }
-    if ($From) {
-        Write-Host "== Without Microsoft's runtime: an update brings it too"
-        # The copy $starts ended with: the last folder's, for one person. The old one goes in while the runtime is there.
-        $start = $starts | Where-Object { $_.Scope -eq 'user' }
-        Invoke-Msiexec (@('/i', "`"$($start.Facts.Path)`"") + $start.Switches)
-        Assert-Only 'user' $start.Facts
-        Remove-Runtime
+    Write-Host "== With an older runtime: winget updates it first"
+    Install-OlderRuntime
+    Invoke-Winget (@('install') + $package + $quiet + $agree)
+    Assert-Only 'user' $new
+    Assert-Runtime
+    Invoke-Winget (@('uninstall') + $package + $quiet)
+    Assert-Only 'none'
+    if (-not $From) { throw 'there is no earlier version to update from: give -From' }
+    foreach ($runtime in 'none', 'an older one') {
+        Write-Host "== An update of Shellglow, with this runtime: $runtime"
+        Install-Earlier
+        if ($runtime -eq 'none') { Remove-Runtime } else { Install-OlderRuntime }
         Invoke-Winget (@('upgrade') + $package + $quiet + $agree)
         Assert-Only 'user' $new
-        Assert-Runtime $true
+        Assert-Runtime
         Invoke-Winget (@('uninstall') + $package + $quiet)
         Assert-Only 'none'
     }

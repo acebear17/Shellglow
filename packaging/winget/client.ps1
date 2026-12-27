@@ -3,7 +3,7 @@
 # its SHA-256 (update the version and the three sums together: https://github.com/microsoft/winget-cli/releases).
 $ErrorActionPreference = 'Stop'
 if (Get-Command winget -ErrorAction SilentlyContinue) { Write-Output "winget $(winget --version) is here"; return }
-if (-not $env:GITHUB_ACTIONS) { throw 'this installs winget for everyone: it only runs on a throwaway CI machine' }
+if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'this installs winget for everyone: only for a machine GitHub throws away' }
 $version = 'v1.30.320'
 $files = @{
     'Microsoft.DesktopAppInstaller_8wekyb3d8bbwe.msixbundle' = 'B2E5161A4E767B18965712A709DDB1B9C01E277A315DEB0E125637FA2E627A3C'

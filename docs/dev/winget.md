@@ -12,15 +12,23 @@ How a release reaches winget's catalog, [microsoft/winget-pkgs](https://github.c
 | Job | Does | Credential |
 |---|---|---|
 | `plan` | Picks the release and asks winget-pkgs whether it has it, or a pull request for it (`scripts/release/winget.py`) | the run's own, reading only |
-| `manifests` | Downloads the published installers, checks them against the signed `SHA256SUMS`, reads the MSIs and writes the manifests (`packaging/winget/make.ps1`), then runs `winget validate` | the same |
-| `check` | On x64 and on ARM64, winget itself installs, updates from the release before, and removes Shellglow with them (`packaging/winget/check.ps1`) | the same |
-| `submit` | Waits for a maintainer's approval, asks again whether it is still needed, opens the pull request with wingetcreate, and compares what it says with what was checked | the `winget` environment's token |
+| `manifests` | Takes the release's own `winget-manifests.zip` and its installers, checked against the signed `SHA256SUMS` (`scripts/release/published.sh`). Makes the manifests again from those installers (`packaging/winget/make.ps1`) and stops if the two differ in anything they say. Runs `winget validate` | the same |
+| `check` | On x64 and on ARM64, winget itself installs, updates from the release before, and removes Shellglow with them (`packaging/winget/check.ps1`). Every installer it runs was checked against its release's signed list | the same |
+| `submit` | Waits for a maintainer's approval, asks again whether it is still needed, and opens the pull request with wingetcreate | the `winget` environment's token |
+| `confirm` | Reads the three files of that one pull request, whole and at its commit, and compares all they say with what was checked. It has to be ours, for the catalog's main branch, and add nothing else | the run's own, reading only |
 
 It looks by itself because nothing can tell it. `release.yml` publishes with the repository's own token, and GitHub starts no workflow for what that token does, so `on: release` would never run. See [Sending sooner](#sending-sooner).
 
-**What is never sent:** a draft, a pre-release, a release GitHub doesn't mark immutable, one before 0.4.0, one older than the catalog's newest, or one that is there already. Each has a test in `scripts/release/test_winget.py`.
+**What is never sent:** a draft, a pre-release, a release GitHub doesn't mark immutable, one before 0.4.0, one without an installer for each processor, one older than the catalog's newest, one that is there already, or one whose manifests don't name Microsoft's runtime (see [Dependencies](#dependencies)). Each has a test in `scripts/release/test_winget.py`.
 
-**Trying again is safe.** Run the failed run again, or start a new one: it stops at what is already there. A failed run that is run again still compares an open pull request with what was checked. If winget-pkgs closed the pull request without merging it, the workflow doesn't send it again by itself. Read why, fix it, then run the workflow by hand with `submit` and `again`.
+**Trying again is safe.** Run the failed run again, or start a new one: it stops at what is already there. Whether it is there is decided by the files of a pull request, not by its title. If GitHub gives no whole answer, the run stops. A run that finds the pull request open sends nothing and compares it with what was checked, so a failed `confirm` isn't passed over: each look fails until the pull request is right, closed or merged. If winget-pkgs closed the pull request without merging it, the workflow doesn't send it again by itself. Read why, fix it, then run the workflow by hand with `submit` and `again`.
+
+**When `confirm` fails,** the pull request is public already, and it says something other than what was checked, or isn't ours. Read what differs in the run's log, then:
+
+- **To withdraw it,** close it on GitHub as the account that sent it, with a line that says why. If it was merged already, open an issue or a pull request in winget-pkgs that removes the version. Don't change the files of our release: they can't change.
+- **To repair it,** correct its files on its branch as the same account, or close it and run the workflow by hand with `submit` and `again`. The next look compares it again.
+- If a winget-pkgs moderator changed it, decide whether the change is right. If it is, it belongs in `make.ps1` for the next release, and `confirm` keeps failing for this one until it is merged.
+- If somebody else sent the version, `confirm` says so. Look at it in winget-pkgs before anything else.
 
 **One at a time.** A run that waits for approval holds back the next one, a newer release's too, and GitHub keeps only one more waiting: a third cancels the second. So approve or reject the waiting run before you start another with `submit`.
 
@@ -36,14 +44,14 @@ It looks by itself because nothing can tell it. `release.yml` publishes with the
   winget validate --manifest manifests
   ```
 
-`check.ps1` installs and removes Shellglow, so it refuses to run outside GitHub Actions.
+`check.ps1` installs and removes Shellglow and Microsoft's runtime, so it refuses to run anywhere but on a machine GitHub hosts and throws away.
 
 ## What the manifests say
 
 | | |
 |---|---|
 | Identifier | `Shellglow.Shellglow`, for good: winget knows the package by it |
-| Processors | those the release has an MSI for (x64 and ARM64 today), as each MSI says of itself |
+| Processors | x64 and ARM64, as each MSI says of itself |
 | Addresses | `releases/download/v<version>/…`, on an immutable release, so never `latest` |
 | ProductCode | read from each MSI; a new one with each version |
 | UpgradeCode | `{3F1E9B52-8C47-4F0A-B2D6-6A9E0C1D4B85}`, and `{7D0C5F0E-6A5B-4D5E-9A0C-5E1D6C8B7A31}` of the installer for everyone up to 0.3.1. `make.ps1` refuses an MSI without them |
@@ -65,11 +73,12 @@ winget refuses a second entry for the same processor when one has no scope, unle
 
 ### Dependencies
 
-`make.ps1` names none yet. Shellglow's programs need Microsoft's Visual C++ runtime, and winget shows no installer pages, so the manifests are to name it: `Microsoft.VCRedist.2015+.x64` or `.arm64`, with the oldest version that will do. `check.ps1` is ready for that:
+`make.ps1` names none yet, and **nothing is sent until it does**: `winget.py` refuses manifests in which any of the entries doesn't name the runtime of its own processor. Shellglow's programs need Microsoft's Visual C++ runtime, and winget shows no installer pages, so the manifests are to name it: `Microsoft.VCRedist.2015+.x64` or `.arm64`, with the oldest version that will do. `check.ps1` is ready for that:
 
 - winget looks for a dependency only in the catalog the package is from. So the test catalog also has each package the manifests name, as winget-pkgs has it that day, and winget downloads it from Microsoft.
-- When they name the runtime, `check.ps1` also takes it away and has winget install and update Shellglow without it: winget has to bring it first, and leave it there when Shellglow goes. It does the same with an older runtime, which winget has to update.
-- `submit` compares the dependencies in the pull request too.
+- When they name the runtime, `check.ps1` also takes it away and has winget install and update Shellglow without it: winget has to bring it first, and leave it there when Shellglow goes. It does the same with an older runtime, pinned with its SHA-256, which winget has to update. If that one isn't older than what the manifests ask for, the check fails and doesn't skip.
+- `confirm` compares the dependencies in the pull request too.
+- Until `make.ps1` names it, the first step of `trial` is given `-NoRuntimeYet`, which leaves these cases out and says so. A real release is never checked with it.
 
 **`--scope user` can't bring the runtime.** winget asks a dependency for the same scope, and Microsoft's installs only for everyone. On a computer without it, `winget install Shellglow.Shellglow --scope user` stops with `0x8A150104` and installs nothing. Without `--scope` it works, and Shellglow is still installed for one person. An organisation's own catalog must have the runtime as well.
 
@@ -83,9 +92,10 @@ Once, by the maintainer. A release that has the single installer (0.4.0 or later
 4. **An environment** in this repository, Settings, Environments, named `winget`: yourself as a required reviewer, and *Selected branches and tags* with only the branch `main`.
 5. **The token as a secret of that environment**, not of the repository: `WINGET_CREATE_GITHUB_TOKEN`.
 6. **A dry run** of the published release, as above. Read the manifests.
-7. **Switch it on:** the repository variable `WINGET_SUBMIT` set to `true`. The next look, or a run by hand with `submit`, waits for your approval. Approve it.
-8. **Follow the first pull request** in winget-pkgs. Microsoft's bot asks the account to accept its contributor licence agreement once. A moderator reads a new package, and may ask for changes there.
-9. When it is merged, change what `docs/install/windows.md` says about winget's catalog.
+7. **Whose pull requests they are:** the repository variable `WINGET_SUBMITTER`, the name of that account. Without it nothing is sent.
+8. **Switch it on:** the repository variable `WINGET_SUBMIT` set to `true`. The next look, or a run by hand with `submit`, waits for your approval. Approve it.
+9. **Follow the first pull request** in winget-pkgs. Microsoft's bot asks the account to accept its contributor licence agreement once. A moderator reads a new package, and may ask for changes there.
+10. When it is merged, change what `docs/install/windows.md` says about winget's catalog.
 
 **To stop it,** set `WINGET_SUBMIT` to anything else. **When the token ends,** make a new one and replace the secret. If it leaks, revoke it first, then look at the account's recent activity.
 
@@ -123,4 +133,4 @@ A failure in winget then never makes a release look failed, and the token still 
 | YamlCreate, in winget-pkgs | yes, by hand | by hand | winget-pkgs' moderators | none of its own |
 | Our own calls to GitHub | yes | as we write it | us | the same |
 
-`make.ps1` was already there: each release has carried its manifests since before this workflow. It gives the first version and every later one the same way, from the MSI and not from what the catalog said last, and the result can be tried before anyone has a credential. What it can't do is fork, branch and open the pull request, and there Microsoft's own tool is the one its catalog expects. It is pinned with its SHA-256. It writes the manifests again before it sends them, which is why `submit` compares the pull request with what was checked.
+`make.ps1` was already there: each release has carried its manifests since before this workflow. It gives the first version and every later one the same way, from the MSI and not from what the catalog said last, and the result can be tried before anyone has a credential. What it can't do is fork, branch and open the pull request, and there Microsoft's own tool is the one its catalog expects. It is pinned with its SHA-256. It writes the manifests again before it sends them, which is why `confirm` compares the pull request with what was checked.

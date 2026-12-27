@@ -27,49 +27,9 @@ from typing import Any
 from urllib.parse import unquote, urlsplit
 
 import winget
+from winget_yaml import read
 
 PORT = 8765
-
-
-def read(text: str) -> Any:
-    """The YAML make.ps1 and winget-pkgs write, and no other: mappings, lists, plain or quoted words, and text after a
-    `|-`, two spaces deeper."""
-    lines = [(len(line) - len(line.lstrip()), line.strip()) for line in text.splitlines()
-             if line.strip() and not line.lstrip().startswith("#")]
-
-    def block(at: int, indent: int) -> tuple[Any, int]:
-        if lines[at][1].startswith("- "):
-            items = []
-            while at < len(lines) and lines[at][0] == indent and lines[at][1].startswith("- "):
-                rest = lines[at][1][2:]
-                if re.match(r"\w+:( |$)", rest):
-                    # The first key of a mapping stands beside the dash.
-                    lines[at] = (indent + 2, rest)
-                    item, at = block(at, indent + 2)
-                else:
-                    item, at = rest.strip("'\""), at + 1
-                items.append(item)
-            return items, at
-        found: dict[str, Any] = {}
-        while at < len(lines) and lines[at][0] == indent and not lines[at][1].startswith("- "):
-            key, _, value = lines[at][1].partition(":")
-            at += 1
-            if re.fullmatch(r" [|>][-+]?", value):
-                text = []
-                while at < len(lines) and lines[at][0] > indent:
-                    text.append(lines[at][1])
-                    at += 1
-                found[key] = "\n".join(text)
-            elif value.strip():
-                found[key] = value.strip().strip("'\"")
-            else:
-                found[key], at = block(at, lines[at][0])
-        return found, at
-
-    whole, end = block(0, 0)
-    if end != len(lines):
-        raise ValueError(f"can't read: {lines[end][1]}")
-    return whole
 
 
 class Catalog:
