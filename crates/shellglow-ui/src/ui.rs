@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The adapter's heart: holds what is on screen and passes messages both ways.
 
-use crate::term::{PaneView, Tab};
+use crate::term::{PaneView, Tab, ToClose};
 use crate::{
     Api, App, AskData, AskField, Crumb, GroupRow, HostRow, Look, PaletteRow, PlainRow, TabRow, TabWindow,
     TagRow, Theme, ToastRow, Words,
@@ -75,6 +75,8 @@ pub struct Asked {
     bad: bool,
     /// What is typed is a recovery code.
     mono: bool,
+    /// What a yes goes on to close, when it asks about that.
+    closing: Option<ToClose>,
     then: Then,
 }
 
@@ -194,8 +196,9 @@ pub struct State {
     pub cd_offers: HashMap<i32, crate::sides::CdTo>,
     pub next: i32,
     pub ask: Vec<Secret>,
-    /// What each window's question and menu are about.
-    pub prompt: BTreeMap<u32, Then>,
+    /// What each window's question and menu are about: what the question closes, if it does, and what its answer
+    /// does.
+    pub prompt: BTreeMap<u32, (Option<ToClose>, Then)>,
     /// How many matches the search in the terminal of each window found.
     pub find_total: BTreeMap<u32, usize>,
     /// Questions asked while another was open in the same window, asked in turn.
@@ -1364,18 +1367,54 @@ impl Ui {
             bad: false,
             mono: false,
             must: false,
+            closing: None,
             then,
         });
     }
     pub fn prompt_other(self: &Rc<Self>) {
         self.api().set_prompt_open(false);
         let then = self.state.borrow_mut().prompt.remove(&self.win.get());
-        if let Some(f) = then {
+        if let Some((_, f)) = then {
             f(self, false, OTHER.into());
         }
         self.next_prompt();
         // A question held back while it was open (it waits again for a prompt that comes next).
         self.show_question();
+    }
+    /// Ask before something closes. With `lose`, a yes saves it first, and `lose` is the button that closes it
+    /// without; that one answers `(false, OTHER)`.
+    pub fn prompt_closing(
+        &self,
+        closing: Option<ToClose>,
+        title: &str,
+        note: &str,
+        yes: &str,
+        lose: Option<&str>,
+        then: Then,
+    ) {
+        self.ask_or_wait(Asked {
+            title: title.into(),
+            note: note.into(),
+            field: None,
+            yes: yes.into(),
+            danger: lose.is_none(),
+            other: lose.map(String::from),
+            secret: false,
+            held: false,
+            bad: false,
+            mono: false,
+            must: false,
+            closing,
+            then,
+        });
+    }
+    /// Whether the window being worked in asks about closing this already, on screen or behind another question.
+    pub fn is_asking_to_close(&self, close: &ToClose) -> bool {
+        let win = self.win.get();
+        let st = self.state.borrow();
+        let shown = st.prompt.get(&win).and_then(|(closing, _)| closing.as_ref());
+        let waiting = st.prompts_waiting.get(&win).into_iter().flatten().filter_map(|a| a.closing.as_ref());
+        shown.into_iter().chain(waiting).any(|c| c.same(close))
     }
     /// Ask for a line of text, or a yes.
     pub fn prompt(&self, title: &str, note: &str, field: Option<&str>, yes: &str, danger: bool, then: Then) {
@@ -1391,6 +1430,7 @@ impl Ui {
             bad: false,
             mono: false,
             must: false,
+            closing: None,
             then,
         });
     }
@@ -1408,6 +1448,7 @@ impl Ui {
             bad: false,
             mono: false,
             must: false,
+            closing: None,
             then,
         });
     }
@@ -1425,6 +1466,7 @@ impl Ui {
             bad: false,
             mono: false,
             must: false,
+            closing: None,
             then,
         });
     }
@@ -1442,6 +1484,7 @@ impl Ui {
             bad: true,
             mono: false,
             must: false,
+            closing: None,
             then,
         });
     }
@@ -1459,6 +1502,7 @@ impl Ui {
             bad: problem,
             mono: true,
             must: false,
+            closing: None,
             then,
         });
     }
@@ -1491,7 +1535,7 @@ impl Ui {
             st.prompts_waiting.entry(win).or_default().push_back(asked);
             return;
         }
-        st.prompt.insert(win, asked.then);
+        st.prompt.insert(win, (asked.closing, asked.then));
         drop(st);
         self.show_prompt(&asked.title, &asked.note, asked.field.as_deref(), &asked.yes, asked.danger);
         if locked {
@@ -1550,7 +1594,7 @@ impl Ui {
         self.api().set_prompt_open(false);
         self.api().set_prompt_text("".into());
         let then = self.state.borrow_mut().prompt.remove(&self.win.get());
-        if let Some(f) = then {
+        if let Some((_, f)) = then {
             f(self, yes, text);
         }
         self.next_prompt();
@@ -1737,6 +1781,7 @@ impl Ui {
                 bad: false,
                 mono: false,
                 must,
+                closing: None,
                 then,
             });
         });

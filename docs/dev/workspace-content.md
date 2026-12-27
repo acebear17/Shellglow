@@ -66,8 +66,10 @@ Every method has a default except identity, `fill` and `close`. Implement what y
 
 - **Tabs and panes**: `ui.add_content_tab(content)` opens a tab. Splitting, dragging a pane to another tab
   or window, swapping panes, focus mode and closing work as for terminals.
-- **Close confirmation**: closing a pane, a tab or a window asks your `closing()` question. While the app is
-  locked nothing is asked, and a window holding a `Ready` or `dirty()` content is minimised instead of closed.
+- **Close confirmation**: closing a pane, a tab or a window asks your `closing()` question. The answer is about
+  the panes that were there when closing was asked for: one that comes beside them meanwhile stays open. While the
+  app is locked nothing is asked: what would ask stays open, and a window holding a `Ready` or `dirty()` content
+  is minimised instead of closed.
 - **Unsaved changes**: what answers `Closing::Unsaved` is asked about first and apart, with Save, Don't save
   and Cancel (`Ui::ask_unsaved`). Several are asked about in one question, and saved one after another, each
   shown while it is. A save that fails, or that isn't given a place, keeps everything open. What was
