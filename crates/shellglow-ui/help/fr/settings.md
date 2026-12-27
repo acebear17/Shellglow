@@ -78,7 +78,7 @@ L'apparence des terminaux et le comportement du copier-coller. Voir aussi [Termi
 - **Accès au presse-papiers par les programmes distants** : si les programmes d'un terminal peuvent mettre du texte dans votre presse-papiers. **Désactivé** ou **Copie seulement** (par défaut). Ils ne peuvent jamais le lire : **Copier et coller** agit comme **Copie seulement**. Les bureaux à distance ont leur propre réglage du presse-papiers.
 - **Liens cliquables** : rend cliquables les liens de la sortie. Activé par défaut.
 - **Marquer les onglets avec une nouvelle sortie** : place une marque sur les onglets en arrière-plan qui ont une nouvelle sortie. Activé par défaut.
-- **Confirmer avant de fermer une session en cours** : demande confirmation avant de fermer un onglet encore connecté. Activé par défaut.
+- **Confirmer avant de fermer une session en cours** : demande confirmation avant de fermer un onglet ou un volet dont le terminal est encore connecté. Activé par défaut.
 
 @index: police; taille de police; historique de défilement; curseur; jeu de couleurs; copier-coller; collage dangereux; presse-papiers
 

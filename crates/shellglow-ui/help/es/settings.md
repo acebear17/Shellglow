@@ -78,7 +78,7 @@ Cómo se ven las terminales y cómo se comportan copiar y pegar. Consulta tambi�
 - **Acceso al portapapeles por parte de programas remotos**: si los programas de una terminal pueden poner texto en tu portapapeles. **Desactivado** o **Solo copiar** (el predeterminado). Nunca pueden leerlo: **Copiar y pegar** funciona igual que **Solo copiar**. Los escritorios remotos tienen su propio ajuste de portapapeles.
 - **Enlaces en los que se puede hacer clic**: hace clicables los enlaces de la salida. Activado por defecto.
 - **Marcar las pestañas con salida nueva**: pone una marca en las pestañas en segundo plano que tienen salida nueva. Activado por defecto.
-- **Confirmar antes de cerrar una sesión en ejecución**: pregunta antes de cerrar una pestaña que sigue conectada. Activado por defecto.
+- **Confirmar antes de cerrar una sesión en ejecución**: pregunta antes de cerrar una pestaña o un panel cuya terminal sigue conectada. Activado por defecto.
 
 @index: fuente; tamaño de fuente; historial de desplazamiento; cursor; esquema de color; copiar y pegar; pegado peligroso; portapapeles
 

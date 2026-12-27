@@ -21,6 +21,11 @@ use std::time::{Duration, Instant};
 /// What is done once every document that was to be saved has been ([`Ui::ask_unsaved`]).
 type AfterAll = Box<dyn FnOnce(&Rc<Ui>)>;
 
+/// The words that ask about closing what is still connected: the title and the text, for a tab (or a window) and
+/// for one pane of several.
+const STOP_TAB: [&str; 2] = ["stop-title", "stop-text"];
+const STOP_PANE: [&str; 2] = ["stop-pane-title", "stop-pane-text"];
+
 /// The place of a pane that is alone in its tab, or shown alone.
 const WHOLE: Area = Area { x: 0.0, y: 0.0, w: 1.0, h: 1.0 };
 
@@ -1098,7 +1103,7 @@ impl Ui {
             self.within(win, || self.ask_unsaved(&panes, move |ui| ui.close_window_asked(win)));
             return false;
         }
-        let Some(question) = self.closing_question(&panes) else {
+        let Some(question) = self.closing_question(&panes, STOP_TAB) else {
             self.window_closed(win);
             return true;
         };
@@ -1111,7 +1116,7 @@ impl Ui {
             let st = self.state.borrow();
             st.tabs.iter().filter(|t| t.win == win).flat_map(|t| t.layout.panes()).collect()
         };
-        match self.closing_question(&panes) {
+        match self.closing_question(&panes, STOP_TAB) {
             Some(question) => self.within(win, || self.ask_stop(question, move |ui| ui.window_closed(win))),
             None => self.window_closed(win),
         }
@@ -1202,13 +1207,18 @@ impl Ui {
                 .any(|c| c.state() == LiveState::Ready || c.dirty())
     }
     /// What closing these panes asks first, as a title and its words: nothing when nothing is lost, or
-    /// while the app is locked.
-    fn closing_question(&self, panes: &[Id]) -> Option<(String, String)> {
+    /// while the app is locked. `stop` are the words for a terminal that is still connected; what isn't a
+    /// terminal has its own.
+    fn closing_question(&self, panes: &[Id], stop: [&str; 2]) -> Option<(String, String)> {
         if self.is_locked() {
             return None;
         }
-        if self.terminals_running(panes) && self.core.settings.bool("terminal.confirm_close_running") {
-            return Some((self.say("stop-title", "", ""), self.say("stop-text", "", "")));
+        // A view of what an AI program runs has no connection to lose.
+        let connected =
+            |p: &Id| self.core.session(p).is_some_and(|s| s.state() == LiveState::Ready && !s.is_view());
+        if self.core.settings.bool("terminal.confirm_close_running") && panes.iter().any(connected) {
+            let [title, text] = stop.map(|id| self.say(id, "", ""));
+            return Some((title, text));
         }
         match self.content_closing(panes) {
             Closing::Ask { title, text } => Some((title, text)),
@@ -1229,6 +1239,14 @@ impl Ui {
                 }
             }),
         );
+    }
+    /// Asks that before these panes close. Yes closes them and nothing else: a tab put beside them meanwhile
+    /// stays. Asking again while the same question is open doesn't ask it twice.
+    fn ask_stop_panes(&self, question: (String, String), panes: Vec<Id>) {
+        if self.is_asking(self.win.get(), &question.0) {
+            return;
+        }
+        self.ask_stop(question, move |ui| panes.iter().for_each(|p| ui.close_pane_now(p)));
     }
     /// The person closed a window: that closes its tabs.
     pub fn window_closed(self: &Rc<Self>, win: u32) {
@@ -1397,23 +1415,10 @@ impl Ui {
     fn close_tab_asked(self: &Rc<Self>, id: &str) {
         let Some(i) = self.tab_index(id) else { return };
         let panes = self.state.borrow().tabs.get(i).map(|t| t.layout.panes()).unwrap_or_default();
-        // One terminal in a tab closes like a page in a browser; several at once are asked about.
-        // What isn't a terminal says for itself whether it asks, even alone.
-        let question = if panes.len() > 1 {
-            self.closing_question(&panes)
-        } else if self.is_locked() {
-            None
-        } else {
-            match self.content_closing(&panes) {
-                Closing::Ask { title, text } => Some((title, text)),
-                Closing::Unsaved { .. } | Closing::Free => None,
-            }
-        };
-        if let Some(question) = question {
-            let id = id.to_string();
-            return self.ask_stop(question, move |ui| ui.drop_tab(&id));
+        match self.closing_question(&panes, STOP_TAB) {
+            Some(question) => self.ask_stop_panes(question, panes),
+            None => self.drop_tab(id),
         }
-        self.drop_tab(id);
     }
     fn drop_tab(self: &Rc<Self>, id: &str) {
         let Some(i) = self.tab_index(id) else { return };
@@ -1486,6 +1491,11 @@ impl Ui {
     pub fn active(&self) -> Option<Id> {
         let st = self.state.borrow();
         st.tabs.get(st.at(self.win.get())).map(|t| t.active.clone())
+    }
+    /// Whether the tab in front is a new one, which shows the hosts until one is chosen.
+    pub fn new_tab_in_front(&self) -> bool {
+        let st = self.state.borrow();
+        st.tabs.get(st.at(self.win.get())).is_some_and(|t| t.blank)
     }
     /// How many panes the tab in front has.
     pub fn active_panes(&self) -> usize {
@@ -2149,14 +2159,11 @@ impl Ui {
             let tid = self.state.borrow().tabs.get(i).map(|t| t.id.clone()).unwrap_or_default();
             return self.close_tab_asked(&tid);
         }
-        // What isn't a terminal says for itself whether it asks first.
-        if !self.is_locked()
-            && let Some(Closing::Ask { title, text }) = self.content(id).map(|c| c.closing(self))
-        {
-            let id = id.to_string();
-            return self.ask_stop((title, text), move |ui| ui.close_pane_now(&id));
+        let pane = vec![id.to_string()];
+        match self.closing_question(&pane, STOP_PANE) {
+            Some(question) => self.ask_stop_panes(question, pane),
+            None => self.close_pane_now(id),
         }
-        self.close_pane_now(id);
     }
     /// Close a pane without asking: the question was answered, or there is none.
     pub fn close_pane_now(self: &Rc<Self>, id: &str) {

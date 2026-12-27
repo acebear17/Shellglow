@@ -545,7 +545,8 @@ pub static ACTIONS: &[Action] = &[
         "Save workspace",
         "Saves the open tabs and panes as a workspace."
     ),
-    act!("panes.close", Panes, Window, Some("Ctrl+Shift+W"), "Close pane", "Closes the pane you are in."),
+    // In a new tab too, which shows the hosts: the window sees to that.
+    act!("panes.close", Panes, Terminals, Some("Ctrl+Shift+W"), "Close pane", "Closes the pane you are in."),
     act!(
         "panes.split_right",
         Panes,

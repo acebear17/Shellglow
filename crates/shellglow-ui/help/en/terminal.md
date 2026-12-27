@@ -32,7 +32,8 @@ A tab's mark has a shape as well as a colour: a full dot when connected, a ring 
 - **Ctrl+T** or the **+** button (**New tab**) opens a new tab with your hosts, ready for you to pick one or type an address.
 - **Ctrl+Shift+T** opens a terminal on this computer.
 - Close a tab with its **×** (**Close tab**), a middle click, or **Close** in its menu. If something is still connected, Shellglow asks **Close this tab?** first.
-- **Ctrl+Shift+W** closes the pane you are in.
+- **Ctrl+Shift+W** closes the pane you are in, on the Terminals page and in a new tab.
+- A terminal on this computer counts as connected until its shell ends; a view of an AI program's commands doesn't count. To close without being asked, turn off **Confirm before closing a running session** in [Settings › Terminal](#settings-terminal).
 
 #### Moving between tabs
 
@@ -82,7 +83,7 @@ Each pane has a title bar. Drag it:
 - onto the tabs to make it a tab of its own (**Own tab**);
 - out of the window to give it a window of its own (**Own window**).
 
-Close a pane with the **×** on its title bar. When a tab holds only one pane, the title bar is hidden.
+Close a pane with the **×** on its title bar. If its terminal is still connected, Shellglow asks **Close this pane?** first. When a tab holds only one pane, the title bar is hidden.
 
 @index: split panes; split right; split down; four panes; grid; Ctrl+Shift+D; Ctrl+Shift+E; move pane
 

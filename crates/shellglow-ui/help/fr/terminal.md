@@ -32,7 +32,8 @@ La marque d'un onglet se distingue par sa forme autant que par sa couleur : un p
 - **Ctrl+T** ou le bouton **+** (**Nouvel onglet**) ouvre un nouvel onglet avec vos hôtes, prêt pour que vous en choisissiez un ou saisissiez une adresse.
 - **Ctrl+Maj+T** ouvre un terminal sur cet ordinateur.
 - Fermez un onglet avec son **×** (**Fermer l'onglet**), un clic du milieu, ou **Fermer** dans son menu. Si quelque chose est encore connecté, Shellglow demande d'abord **Fermer cet onglet ?**.
-- **Ctrl+Maj+W** ferme le volet où vous vous trouvez.
+- **Ctrl+Maj+W** ferme le volet où vous vous trouvez, sur la page Terminaux et dans un nouvel onglet.
+- Un terminal sur cet ordinateur compte comme connecté jusqu'à la fin de son shell ; une vue des commandes d'un programme d'IA ne compte pas. Pour fermer sans confirmation, désactivez **Confirmer avant de fermer une session en cours** dans [Paramètres › Terminal](#settings-terminal).
 
 #### Passer d'un onglet à l'autre
 
@@ -82,7 +83,7 @@ Chaque volet a une barre de titre. Faites-la glisser :
 - sur les onglets pour en faire un onglet à part (**Onglet séparé**) ;
 - hors de la fenêtre pour lui donner sa propre fenêtre (**Fenêtre séparée**).
 
-Fermez un volet avec le **×** de sa barre de titre. Quand un onglet ne contient qu'un seul volet, la barre de titre est masquée.
+Fermez un volet avec le **×** de sa barre de titre. Si son terminal est encore connecté, Shellglow demande d'abord **Fermer ce volet ?**. Quand un onglet ne contient qu'un seul volet, la barre de titre est masquée.
 
 @index: volets divisés; diviser à droite; diviser en bas; quatre volets; grille; Ctrl+Maj+D; Ctrl+Maj+E; déplacer un volet
 

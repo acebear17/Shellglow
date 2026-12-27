@@ -3674,6 +3674,14 @@ msgctxt "Words"
 msgid "Something is still connected in it."
 msgstr "Todavía hay algo conectado en ella."
 
+msgctxt "Words"
+msgid "Close this pane?"
+msgstr "¿Cerrar este panel?"
+
+msgctxt "Words"
+msgid "Its terminal is still connected."
+msgstr "La terminal de este panel sigue conectada."
+
 #: ui\api.slint:1576
 msgctxt "Words"
 msgid "Close"

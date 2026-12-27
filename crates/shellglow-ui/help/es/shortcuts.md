@@ -44,7 +44,7 @@ Estos funcionan en cualquier parte de la ventana principal.
 - **Ctrl+-**: reduce el tamaño del texto de la terminal (en la página Terminales).
 - **Ctrl** y la rueda del ratón sobre una terminal: aumenta o reduce su texto.
 
-Las teclas para dividir, mover y cambiar el tamaño funcionan en la página Terminales. El tamaño del texto que eliges así es el ajuste **Tamaño de fuente de la terminal**.
+Las teclas para dividir, mover y cambiar el tamaño funcionan en la página Terminales. **Ctrl+Mayús+W** también, y además cierra una pestaña nueva. El tamaño del texto que eliges así es el ajuste **Tamaño de fuente de la terminal**.
 
 @index: pestañas; paneles; dividir; Ctrl+T; Ctrl+Tab; Alt+1; zoom; tamaño del texto
 

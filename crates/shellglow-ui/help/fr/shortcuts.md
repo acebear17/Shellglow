@@ -44,7 +44,7 @@ Ces raccourcis fonctionnent partout dans la fenêtre principale.
 - **Ctrl+-** : réduit le texte du terminal (sur la page Terminaux).
 - **Ctrl** et la molette de la souris au-dessus d'un terminal : agrandit ou réduit son texte.
 
-Les touches de division, de déplacement et de redimensionnement fonctionnent sur la page Terminaux. La taille de texte choisie ainsi est le paramètre **Taille de police du terminal**.
+Les touches de division, de déplacement et de redimensionnement fonctionnent sur la page Terminaux. **Ctrl+Maj+W** aussi, et il ferme également un nouvel onglet. La taille de texte choisie ainsi est le paramètre **Taille de police du terminal**.
 
 @index: onglets; volets; diviser; Ctrl+T; Ctrl+Tab; Alt+1; zoom; taille du texte
 
