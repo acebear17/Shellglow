@@ -68,7 +68,7 @@ winget refuses a second entry for the same processor when one has no scope, unle
 `make.ps1` names none yet. Shellglow's programs need Microsoft's Visual C++ runtime, and winget shows no installer pages, so the manifests are to name it: `Microsoft.VCRedist.2015+.x64` or `.arm64`, with the oldest version that will do. `check.ps1` is ready for that:
 
 - winget looks for a dependency only in the catalog the package is from. So the test catalog also has each package the manifests name, as winget-pkgs has it that day, and winget downloads it from Microsoft.
-- When they name the runtime, `check.ps1` also takes it away and has winget install and update Shellglow without it: winget has to bring it first, and leave it there when Shellglow goes.
+- When they name the runtime, `check.ps1` also takes it away and has winget install and update Shellglow without it: winget has to bring it first, and leave it there when Shellglow goes. It does the same with an older runtime, which winget has to update.
 - `submit` compares the dependencies in the pull request too.
 
 **`--scope user` can't bring the runtime.** winget asks a dependency for the same scope, and Microsoft's installs only for everyone. On a computer without it, `winget install Shellglow.Shellglow --scope user` stops with `0x8A150104` and installs nothing. Without `--scope` it works, and Shellglow is still installed for one person. An organisation's own catalog must have the runtime as well.

@@ -191,6 +191,30 @@ if (Select-String -Path (Join-Path $Manifests '*.installer.yaml') -SimpleMatch "
     Assert-Runtime $true
     Invoke-Winget (@('uninstall') + $package + $quiet)
     Assert-Only 'none'
+
+    Write-Host "== With an older runtime: winget updates it first"
+    $said = Get-Content -Raw -Path (Join-Path $Manifests '*.installer.yaml')
+    $least = [version][regex]::Match($said, "PackageIdentifier: $([regex]::Escape($runtime))\s+MinimumVersion: ([\d.]+)").Groups[1].Value
+    # The last one of Visual Studio 2022, which Microsoft keeps at an address of its own.
+    $older = Join-Path $env:RUNNER_TEMP 'older-runtime.exe'
+    Invoke-WebRequest "https://aka.ms/vs/17/release/vc_redist.$arch.exe" -OutFile $older
+    $signature = Get-AuthenticodeSignature -LiteralPath $older
+    if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch '(^|, )O=Microsoft Corporation(,|$)') { throw "the older runtime isn't signed by Microsoft: $($signature.Status)" }
+    Remove-Runtime
+    $p = Start-Process -FilePath $older -ArgumentList '/install', '/quiet', '/norestart' -PassThru -Wait
+    if ($p.ExitCode -notin 0, 3010) { throw "the older runtime ended with $($p.ExitCode)" }
+    Assert-Runtime $true
+    if ((Get-Item -LiteralPath $library).VersionInfo.FileVersionRaw -ge $least) {
+        Write-Host "  not tried: the manifests ask for $least, and Microsoft's older one will do"
+    } else {
+        Invoke-Winget (@('install') + $package + $quiet + $agree)
+        Assert-Only 'user' $new
+        Assert-Runtime $true
+        $now = (Get-Item -LiteralPath $library).VersionInfo.FileVersionRaw
+        if ($now -lt $least) { throw "Microsoft's runtime is still $now, not $least" }
+        Invoke-Winget (@('uninstall') + $package + $quiet)
+        Assert-Only 'none'
+    }
     if ($From) {
         Write-Host "== Without Microsoft's runtime: an update brings it too"
         # The copy $starts ended with: the last folder's, for one person. The old one goes in while the runtime is there.
