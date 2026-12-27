@@ -5,6 +5,8 @@
 - **Date:** 2026-12-11, rewritten 2026-12-13
 - **Amended:** 2026-12-20 — one MSI per architecture for both scopes, chosen on a page; the release's bills of
   materials in one archive, and the release checked as a whole (items 13 to 23).
+- **Amended:** 2026-12-27 — v0.4.0 goes out without a publisher's signature on its Windows files, for that one
+  release (*Costs and risks*). ADR 0007 R3 isn't changed.
 - **Relates to:** ADR 0004 (M5 Windows packaging, M6 updates), ADR 0007 (R3 release integrity, R5 translation), ADR 0019 (updates, items 4 and 5), ADR 0021 (R9 unsafe code, R11), ADR 0067 (macOS)
 - **Replaces:** this ADR's first version, which put a setup program (`setup.exe`) of our own in place of the MSIs. None of it was built.
 
@@ -170,6 +172,27 @@ there, checked, and covered by the same signature.
 - Silent installs, the portable zip and Linux don't show what leaves the computer. `PRIVACY.md` and the README do.
 - Each MSI grows by about 2.5 MB, mostly the pictures, which Windows Installer needs uncompressed.
 - The MSIs are still unsigned, so SmartScreen can warn (`ROADMAP.md`, "Code signing").
+- **Amended 2026-12-27: v0.4.0 goes out without a publisher's signature on its Windows files.**
+  By the maintainer's decision of 2026-12-26, accepted the day after, the Windows files of v0.4.0 carry none, as
+  those of 0.3.1 carried none: the installer for each architecture, and `shellglow.exe`, `shellglow-mcp.exe` and
+  `shellglow-script-worker.exe` in each installer and each portable zip. Certificates and signing services from
+  outside aren't part of v0.4.0. This is an exception to ADR 0007 R3 for that one release. R3 isn't changed and stays
+  the aim, and a later release goes out this way only if the maintainer says so again.
+  - **What covers the files meanwhile.** `SHA256SUMS`, which is signed with the project's Ed25519 key, lists each
+    download that holds them: the installer for each architecture, its copy under 0.3.1's name, and each portable
+    zip. The three programs have no line of their own. The list covers them through the installer or zip they come
+    in, so a program already installed or unpacked can't be checked against it. The updater of a build made with the
+    release key fetches the list and its signature first. When the signature doesn't check out it doesn't fetch the
+    installer, and it keeps no installer that differs from its line in the list (ADR 0019 item 5). A build made
+    without the key has no signature to check: it compares the download with the list and never installs it from
+    the app (ADR 0019 item 4). The copy under 0.3.1's name is compared with the installer byte for byte (item 19,
+    where "signed" means the signed list, which has a line for that name too, not a signature in the file). The
+    release is checked as a whole (item 21) and attested, with its bills of materials (item 20), and the winget
+    manifests carry each installer's SHA-256.
+  - **What people meet.** SmartScreen can warn when a downloaded installer or program is opened, and starts again
+    with each version. Where Windows asks for an administrator, it names no verified publisher. Smart App Control
+    can block the programs, and has no way to allow a single one. An organisation's rules by publisher can't name
+    Shellglow. `docs/install/windows.md` says what each of them does, and how to check a download.
 - **Amended 2026-12-20:**
   - An old MSI for everyone (0.3.1 or earlier) run over a newer copy installed for everyone isn't refused. Its
     UpgradeCode is not the new one, so it doesn't see it. Those MSIs are run by administrators.
