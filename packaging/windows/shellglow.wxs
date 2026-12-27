@@ -108,6 +108,9 @@
       <Component Id="Licence" Guid="ae39f306-4aea-4b9a-9cc8-8d9100050fbf">
         <File Id="Licence" Source="../../LICENSE" KeyPath="yes" />
       </Component>
+      <Component Id="Notices" Guid="592f018f-bad7-49cc-9458-c3c745fe48ea">
+        <File Id="Notices" Source="../../THIRD-PARTY-NOTICES.txt" KeyPath="yes" />
+      </Component>
       <Component Id="Fonts" Guid="f9c05209-63b8-448f-b883-70120e602a2f" Directory="FontsDir">
         <File Id="Fonts" Source="../../assets/fonts/OFL-JetBrainsMono.txt" KeyPath="yes" />
       </Component>

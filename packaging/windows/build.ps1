@@ -63,7 +63,7 @@ if ($LASTEXITCODE -ne 0) { throw 'the installer did not pass validation' }
 $stage = Join-Path ([System.IO.Path]::GetTempPath()) "shellglow-portable-$Arch"
 if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
 New-Item -ItemType Directory -Force "$stage\Shellglow\fonts" | Out-Null
-Copy-Item "$bin\shellglow.exe", "$bin\shellglow-mcp.exe", "$bin\shellglow-script-worker.exe", ..\..\LICENSE "$stage\Shellglow\"
+Copy-Item "$bin\shellglow.exe", "$bin\shellglow-mcp.exe", "$bin\shellglow-script-worker.exe", ..\..\LICENSE, ..\..\THIRD-PARTY-NOTICES.txt "$stage\Shellglow\"
 Copy-Item ..\..\assets\fonts\*.txt "$stage\Shellglow\fonts\"
 # A Shellglow-Data folder beside the program makes the copy keep its settings there, not in the account.
 New-Item -ItemType Directory -Force "$stage\Shellglow\Shellglow-Data" | Out-Null

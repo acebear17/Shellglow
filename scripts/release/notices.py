@@ -5,8 +5,8 @@
     python3 scripts/release/notices.py            writes the file
     python3 scripts/release/notices.py --check    stops when the file isn't what this writes
 
-Run it when the version, a dependency, one of its features or packaging/notices changes, and commit the file. Nothing is
-compiled; cargo downloads the crates it hasn't got.
+Run it when the version, a dependency, one of its features or packaging/notices changes, and commit the file: every
+package takes it from the repository. Nothing is compiled; cargo downloads the crates it hasn't got.
 
 `cargo tree` says which crates are compiled into the programs, and with which features, for each target in deny.toml.
 Their archives are read, if they are the ones Cargo.lock names: files with a licence or with the names of others, and what

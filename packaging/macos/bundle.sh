@@ -61,6 +61,7 @@ for lang in "$here"/*.lproj; do
     plutil -lint "$app/Contents/Resources/$(basename "$lang")/InfoPlist.strings" > /dev/null
 done
 install -m 644 LICENSE "$app/Contents/Resources/LICENSE"
+install -m 644 THIRD-PARTY-NOTICES.txt "$app/Contents/Resources/THIRD-PARTY-NOTICES.txt"
 mkdir -p "$app/Contents/Resources/fonts"
 install -m 644 assets/fonts/*.txt "$app/Contents/Resources/fonts/"
 

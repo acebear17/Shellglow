@@ -1906,5 +1906,33 @@ class Repository(unittest.TestCase):
                 self.assertNotEqual(found, [], f"{before} became {after}")
 
 
+class Recipes(unittest.TestCase):
+    """Every package has the file, in the folder where it has LICENSE."""
+
+    # The recipe of each package, and how it takes FILE from the top of the repository. The group is where to.
+    TAKES = {
+        "the .deb": ("crates/shellglow-ui/Cargo.toml", r'^ +\["\.\./\.\./FILE", "(.+)", "644"\],$'),
+        "the .rpm": ("crates/shellglow-ui/Cargo.toml", r'^ +\{ source = "FILE", dest = "(.+/)FILE", mode = "644" \},$'),
+        "the installer": ("packaging/windows/shellglow.wxs", r'^ +<Component Id="\w+" Guid="[0-9a-f-]{36}"(.*)>\n'
+                                                             r' +<File Id="\w+" Source="\.\./\.\./FILE" KeyPath="yes" />$'),
+        "the portable copy": ("packaging/windows/build.ps1",
+                              r'^Copy-Item (?:.+, )?\.\.\\\.\.\\FILE(?:, .+)? "(\$stage\\.+)"$'),
+        "the AppImage": ("packaging/linux/appimage.sh", r'^install -m 644 FILE "(\$app/.+/)FILE"$'),
+        "the Flatpak": ("packaging/flatpak/io.github.acebear17.Shellglow.yml",
+                        r"^ +- install -Dm644 -t (/app/\S+) (?:\S+ )*usr/share/doc/shellglow/FILE(?: \S+)*$"),
+        "the Arch package": ("packaging/arch/PKGBUILD", r'^ +install -Dm644 FILE "(\$pkgdir/.+/)FILE"$'),
+        "the disk image": ("packaging/macos/bundle.sh", r'^install -m 644 FILE "(\$app/.+/)FILE"$'),
+    }
+
+    def test_every_recipe_takes_the_file_to_where_the_license_goes(self):
+        for package, (recipe, takes) in self.TAKES.items():
+            text = (notices.ROOT / recipe).read_text(encoding="utf-8")
+            license, ours = (re.findall(takes.replace("FILE", re.escape(file)), text, re.MULTILINE)
+                             for file in ("LICENSE", notices.FILE))
+            with self.subTest(package):
+                self.assertEqual(len(license), 1, f"{recipe} takes LICENSE in a way this test doesn't know")
+                self.assertEqual(ours, license)
+
+
 if __name__ == "__main__":
     unittest.main()
