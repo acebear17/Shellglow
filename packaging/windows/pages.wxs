@@ -2,7 +2,8 @@
 <!--
   The pages a person sees when they open the MSI (ADR 0034): welcome, who it is for, licence, what leaves
   your computer, ready, progress, done. Welcome, progress and the error pages are WiX's own with Shellglow's pictures;
-  the rest are here. The words are in en-US.wxl. /quiet and /passive (how updates install) show none of them.
+  the rest are here, and the one about Microsoft's runtime in runtime.wxs. The words are in en-US.wxl. /quiet and
+  /passive (how updates install) show none of them.
 -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Fragment>
@@ -177,7 +178,7 @@
         <Control Id="RemovedDescription" Type="Text" X="135" Y="80" Width="220" Height="80" Transparent="yes" NoPrefix="yes" Hidden="yes" Text="!(loc.RemovedDescription)" ShowCondition="REMOVE ~= &quot;ALL&quot; OR WixUI_InstallMode = &quot;Remove&quot;" />
       </Dialog>
 
-      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="ScopeDlg" Condition="NOT Installed" />
+      <!-- Where Next on the welcome page leads for a new installation is in runtime.wxs. -->
       <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="VerifyReadyDlg" Condition="Installed AND PATCH" />
       <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="MaintenanceTypeDlg" Order="2" Condition="Installed AND NOT PATCH" />
       <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="3" Condition="Installed AND PATCH" />

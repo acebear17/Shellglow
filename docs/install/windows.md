@@ -3,7 +3,7 @@
 
 Shellglow for Windows is one installer per kind of processor. It installs either for you alone or for everyone on
 the computer, as you choose. A portable zip needs no installing at all. The decisions behind it are in
-[ADR 0034](../adr/0034-branded-windows-installers.md) (amended 2026-12-20).
+[ADR 0034](../adr/0034-branded-windows-installers.md) (amended 2026-12-20 and 2026-12-27).
 
 The single installer and `Shellglow-<version>-SBOM.zip` start with 0.4.0. In 0.3.1, `-<arch>-user.msi` installs for
 you alone, `-<arch>.msi` installs for everyone, and bills of materials are separate files.
@@ -21,6 +21,38 @@ Download the installer, `SHA256SUMS` and `SHA256SUMS.sig` from the
 [latest release](https://github.com/acebear17/Shellglow/releases/latest), then follow
 [Verify a download](../../README.md#verify-a-download). The installer isn't code-signed, so SmartScreen may warn
 you when you open it.
+
+## What it needs
+
+The **Microsoft Visual C++ v14 Redistributable** for the computer's processor. Windows doesn't include it, but many
+programs bring it, so it is often there already. Shellglow needs the version it was built with or a later one; the
+installer knows which.
+
+| Processor | Microsoft's download |
+|---|---|
+| Intel or AMD | <https://aka.ms/vc14/vc_redist.x64.exe> |
+| ARM (Snapdragon and others) | <https://aka.ms/vc14/vc_redist.arm64.exe> |
+
+From 0.4.0, if it is missing or too old, the installer says so after its welcome page, before anything is installed.
+**Download from Microsoft** opens the address in your browser. Run the file, come back and choose **Check Again**.
+Installing the runtime needs an administrator, even if you install Shellglow just for you. Shellglow's installer
+doesn't download or start it for you, and doesn't go on without it.
+
+This page is in English, German, Spanish, French or Portuguese, after the language Windows is shown in, and in English
+for any other. **Check Again** is a small script inside the installer. On a computer that blocks scripts in installers,
+the page is in English and can't look again: once the runtime is installed, choose **Cancel** and open the installer
+again.
+
+The installer compares the first two numbers of the version, such as 14.52: Shellglow's programs record no more of the
+version they were built with. So it can't tell an early 14.52 from a later one. Microsoft's current download is the one
+to have.
+
+An update stops too when the runtime is missing or too old, and leaves the version you have as it is. From 0.4.0,
+Shellglow then names the runtime and offers Microsoft's download. **Up to 0.3.1** it can only say that the Windows
+installer stopped with code 1603: install the runtime from the table, then update again.
+
+The portable zip can't check. If Windows says that `VCRUNTIME140.dll` wasn't found, install the runtime from the table
+and start Shellglow again.
 
 ## Install
 
@@ -60,6 +92,12 @@ Without a property it installs for the account that runs it.
 
 Add `/l*v install.log` to keep a log, or use `/passive` instead of `/qn` to show progress.
 
+- **Deploy Microsoft's runtime first** ([what it needs](#what-it-needs)): `vc_redist.x64.exe /install /quiet
+  /norestart`, as an administrator. Without it, or with one that is too old, a silent install shows nothing, changes
+  nothing and ends with 1603. The log and the Application event log (source `MsiInstaller`) say what is needed, what was
+  found and where to get it: look for `Shellglow needs the Microsoft Visual C++ v14 Redistributable`. The same goes for
+  an update, and the installed version stays as it was. Update the runtime before Shellglow: a new version may need a
+  newer one. Repair and uninstall never look at it.
 - **The defaults** (`SHELLGLOW_UPDATES_CHECK`, `SHELLGLOW_AI_ACCESS`, `SHELLGLOW_LANGUAGE`) are written as recommended
   policy only when installing for everyone. Give them again with each update, or set them by Group Policy instead.
   The [policy reference](../policy-reference.md) lists the values.
@@ -72,15 +110,25 @@ Add `/l*v install.log` to keep a log, or use `/passive` instead of `/qn` to show
 - **Intune:** as a Windows app (Win32), use the commands above, with install behaviour *System* and `ALLUSERS=1`, or
   *User* without it. To detect it, look for the value `App` = `1` under
   `HKEY_LOCAL_MACHINE\SOFTWARE\Shellglow\Installed` (everyone) or `HKEY_CURRENT_USER\Software\Shellglow\Installed`
-  (one account). The product code changes with each version, so don't detect by product code.
+  (one account). The product code changes with each version, so don't detect by product code. Add Microsoft's runtime
+  as a Windows app (Win32) of its own, with install behaviour *System*, and make it a
+  [dependency](https://learn.microsoft.com/en-us/intune/intune-service/apps/apps-win32-add#step-5-dependencies) of
+  Shellglow, set to install automatically. To detect it, use the file `%SystemRoot%\System32\vcruntime140.dll` with a
+  version of at least the one Shellglow's log names, not associated with a 32-bit app. Only Win32 apps can have
+  dependencies: a line-of-business app (`.msi`) can't.
 - **Group Policy software installation** takes no command line. Give it a transform (`.mst`) that sets `ALLUSERS` to
-  `1`, made with any MSI table editor (Orca, for example).
-- **winget:** `winget install Shellglow.Shellglow --scope user` or `--scope machine`. The manifests come with each
-  release (`winget-manifests.zip`). Whether they are in winget's own catalog is up to the project's maintainer.
+  `1`, made with any MSI table editor (Orca, for example). It has no dependencies either: deploy Microsoft's runtime
+  before, with a startup script, for example.
+- **winget:** `winget install Shellglow.Shellglow` for one person, with `--scope machine` for everyone. The manifests
+  come with each release (`winget-manifests.zip`). Whether they are in winget's own catalog is up to the project's
+  maintainer. They name Microsoft's runtime as a dependency, so winget installs it first, and Windows asks for an
+  administrator then. Don't add `--scope user`: winget asks the same of the runtime, which is only for everyone, and
+  stops. A catalog of your own needs Microsoft's runtime in it too: winget looks for it nowhere else.
 
 The release checks run these commands on throwaway machines (`packaging/windows/check.ps1`): as an administrator, as
-SYSTEM, and the install for one account as an ordinary account. Intune, Group Policy and winget themselves aren't part
-of those checks.
+SYSTEM, and the install for one account as an ordinary account. They then take Microsoft's runtime away, or put an older
+one there, and try installing, updating, repairing and removing again (`packaging/windows/without-runtime.ps1`). Intune,
+Group Policy and winget themselves aren't part of those checks. Blocked scripts were tried by hand, on x64 only.
 
 ## Coming from 0.3.1 or earlier
 

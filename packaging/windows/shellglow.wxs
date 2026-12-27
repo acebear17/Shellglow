@@ -145,5 +145,7 @@
     </ComponentGroup>
     <Feature Id="Main"><ComponentGroupRef Id="Files" /></Feature>
     <UIRef Id="ShellglowPages" />
+    <!-- Microsoft's runtime, which the programs need: found out before anything is installed (runtime.wxs). -->
+    <UIRef Id="RuntimePages" />
   </Package>
 </Wix>

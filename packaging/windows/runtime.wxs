@@ -1,0 +1,117 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!--
+  Microsoft's Visual C++ runtime (ADR 0034). Shellglow's programs need it and Windows doesn't bring it. Setup finds out
+  whether it is there and says where Microsoft offers it. It never fetches, holds or starts Microsoft's installer.
+
+  There and new enough means both:
+  - vcruntime140.dll in System32 has at least the version of the compiler that built the programs. build.ps1 reads that
+    from the programs (RuntimeNeeded, "14.52"). RuntimeBelow is the highest version that is too old: Windows Installer
+    also compares languages when two versions are equal, so the search asks for more than that one. Only the first two
+    numbers count, because Microsoft's current package can have a lower build number than the compiler.
+  - Microsoft's package for this processor is registered. On ARM64 the file alone could be the one for x64 programs.
+
+  Without both, nothing is installed and no copy is updated. It stops before anything is changed, so a copy that is
+  there stays whole:
+  - opened by hand, a page after the welcome page explains it, and looks again when asked (runtime.js);
+  - silently or with /passive, it ends with 1603, and the log says what is needed and what was found. The updater in
+    Shellglow reads that line (update::runtime_wanted).
+  Repair and removal never look at it.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <?if $(sys.BUILDARCH) = arm64 ?>
+  <?define RuntimeArch = arm64 ?>
+  <?define RuntimeName = ARM64 ?>
+  <?else ?>
+  <?define RuntimeArch = x64 ?>
+  <?define RuntimeName = x64 ?>
+  <?endif ?>
+  <?define RuntimeAddress = "https://aka.ms/vc14/vc_redist.$(var.RuntimeArch).exe" ?>
+  <?define RuntimeReady = (SHELLGLOW_RUNTIME_FILE AND SHELLGLOW_RUNTIME_MARK = "#1") ?>
+  <Fragment>
+    <Property Id="SHELLGLOW_RUNTIME_NEEDED" Value="$(var.RuntimeNeeded)" />
+    <Property Id="SHELLGLOW_RUNTIME_ARCH" Value="$(var.RuntimeName)" />
+    <Property Id="RUNTIMEADDRESS" Value="$(var.RuntimeAddress)" />
+    <Property Id="SHELLGLOW_RUNTIME_ANY" Secure="yes">
+      <DirectorySearch Id="RuntimeAnyFolder" Path="[System64Folder]" Depth="0">
+        <FileSearch Id="RuntimeAny" Name="vcruntime140.dll" />
+      </DirectorySearch>
+    </Property>
+    <Property Id="SHELLGLOW_RUNTIME_FILE" Secure="yes">
+      <DirectorySearch Id="RuntimeFolder" Path="[System64Folder]" Depth="0">
+        <FileSearch Id="RuntimeFile" Name="vcruntime140.dll" MinVersion="$(var.RuntimeBelow)" />
+      </DirectorySearch>
+    </Property>
+    <Property Id="SHELLGLOW_RUNTIME_MARK" Secure="yes">
+      <RegistrySearch Id="RuntimeMark" Root="HKLM" Key="SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\$(var.RuntimeArch)" Name="Installed" Type="raw" Bitness="always64" />
+    </Property>
+    <!-- "v14.44.35211.00", for the log. -->
+    <Property Id="SHELLGLOW_RUNTIME_VERSION" Secure="yes">
+      <RegistrySearch Id="RuntimeVersion" Root="HKLM" Key="SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\$(var.RuntimeArch)" Name="Version" Type="raw" Bitness="always64" />
+    </Property>
+    <!-- Nothing of this can be given on the command line: a search that finds nothing would leave it as it was typed. In
+         the sequence that comes first alone, because the installation takes over what the pages found. -->
+    <SetProperty Id="SHELLGLOW_RUNTIME_NEEDED" Value="$(var.RuntimeNeeded)" Sequence="first" Before="AppSearch" />
+    <SetProperty Id="SHELLGLOW_RUNTIME_ARCH" Value="$(var.RuntimeName)" Sequence="first" Before="AppSearch" />
+    <?foreach Found in ANY;FILE;MARK;VERSION ?>
+    <SetProperty Id="SHELLGLOW_RUNTIME_$(var.Found)" Value="{}" Sequence="first" Before="AppSearch" />
+    <?endforeach ?>
+    <Property Id="SHELLGLOW_RUNTIME_FOUND" Value="none" />
+    <SetProperty Id="SHELLGLOW_RUNTIME_FOUND" Value="[SHELLGLOW_RUNTIME_VERSION]" Sequence="execute" After="RefuseBesideUser" Condition="SHELLGLOW_RUNTIME_ANY AND SHELLGLOW_RUNTIME_VERSION" />
+
+    <CustomAction Id="RefuseRuntime" Error="!(loc.RefuseRuntime)" />
+    <InstallExecuteSequence>
+      <Custom Action="RefuseRuntime" After="SetSHELLGLOW_RUNTIME_FOUND" Condition="NOT Installed AND NOT $(var.RuntimeReady)" />
+    </InstallExecuteSequence>
+
+    <!-- Windows Installer searches once in a session: AppSearch run again repeats its first answers. This looks anew.
+         What the first search found is forgotten before: if the script is blocked or fails, the answer is no. -->
+    <Binary Id="RuntimeScript" SourceFile="runtime.js" />
+    <CustomAction Id="LookAgain" BinaryRef="RuntimeScript" JScriptCall="" Execute="immediate" Return="ignore" Bitness="always64" />
+    <!-- Through Explorer, so the browser opens as the person's own, never with an administrator's rights. -->
+    <CustomAction Id="OpenRuntimeDownload" Directory="TARGETDIR" ExeCommand="&quot;[WindowsFolder]explorer.exe&quot; &quot;$(var.RuntimeAddress)&quot;" Return="asyncNoWait" />
+
+    <UI Id="RuntimePages">
+      <!-- The same page in each of Shellglow's languages. The other pages are in English (ADR 0034 item 10). -->
+      <?foreach Lang in en;de;es;fr;pt ?>
+      <Dialog Id="RuntimeDlg_$(var.Lang)" Width="370" Height="270" Title="!(loc.SetupTitle)">
+        <Control Id="Download" Type="PushButton" X="10" Y="243" Width="140" Height="17" Default="yes" Text="!(loc.RuntimeDownload_$(var.Lang))">
+          <Publish Event="DoAction" Value="OpenRuntimeDownload" />
+        </Control>
+        <Control Id="Again" Type="PushButton" X="196" Y="243" Width="96" Height="17" Text="!(loc.RuntimeAgain_$(var.Lang))">
+          <Publish Property="RUNTIMECHECKED" Value="{}" Order="1" />
+          <Publish Property="SHELLGLOW_RUNTIME_FILE" Value="{}" Order="2" />
+          <Publish Property="SHELLGLOW_RUNTIME_MARK" Value="{}" Order="3" />
+          <Publish Event="DoAction" Value="LookAgain" Order="4" />
+          <Publish Property="RUNTIMESAID" Value="0[RUNTIMECHECKED]" Order="5" />
+          <Publish Event="NewDialog" Value="ScopeDlg" Order="6" Condition="$(var.RuntimeReady) AND RUNTIMECHECKED = &quot;1&quot;" />
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="!(loc.RuntimeCancel_$(var.Lang))">
+          <Publish Event="EndDialog" Value="Exit" />
+        </Control>
+        <Control Id="Banner" Type="Bitmap" X="0" Y="0" Width="370" Height="44" TabSkip="no" Text="WixUI_Bmp_Banner" />
+        <Control Id="BannerLine" Type="Line" X="0" Y="44" Width="370" Height="0" />
+        <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
+        <Control Id="Title" Type="Text" X="15" Y="6" Width="300" Height="15" Transparent="yes" NoPrefix="yes" Text="!(loc.RuntimeTitle_$(var.Lang))" />
+        <Control Id="Description" Type="Text" X="15" Y="22" Width="310" Height="15" Transparent="yes" NoPrefix="yes" Text="!(loc.RuntimeDescription_$(var.Lang))" />
+        <Control Id="Missing" Type="Text" X="15" Y="56" Width="340" Height="30" NoPrefix="yes" Hidden="yes" Text="!(loc.RuntimeMissing_$(var.Lang))" ShowCondition="NOT SHELLGLOW_RUNTIME_ANY OR NOT SHELLGLOW_RUNTIME_VERSION" HideCondition="SHELLGLOW_RUNTIME_ANY AND SHELLGLOW_RUNTIME_VERSION" />
+        <Control Id="Old" Type="Text" X="15" Y="56" Width="340" Height="30" NoPrefix="yes" Hidden="yes" Text="!(loc.RuntimeOld_$(var.Lang))" ShowCondition="SHELLGLOW_RUNTIME_ANY AND SHELLGLOW_RUNTIME_VERSION" HideCondition="NOT SHELLGLOW_RUNTIME_ANY OR NOT SHELLGLOW_RUNTIME_VERSION" />
+        <Control Id="Steps" Type="Text" X="15" Y="92" Width="340" Height="42" NoPrefix="yes" Text="!(loc.RuntimeSteps_$(var.Lang))" />
+        <!-- A field, so the address can be copied for somebody else or another computer. -->
+        <Control Id="Address" Type="Edit" X="15" Y="140" Width="340" Height="16" Property="RUNTIMEADDRESS" Text="{120}" />
+        <Control Id="Still" Type="Text" X="15" Y="170" Width="340" Height="36" NoPrefix="yes" Hidden="yes" Text="!(loc.RuntimeStill_$(var.Lang))" ShowCondition="RUNTIMESAID = &quot;01&quot;" HideCondition="RUNTIMESAID &lt;&gt; &quot;01&quot;" />
+        <!-- The script says when it has looked. It didn't get that far. -->
+        <Control Id="Blocked" Type="Text" X="15" Y="170" Width="340" Height="36" NoPrefix="yes" Hidden="yes" Text="!(loc.RuntimeBlocked_$(var.Lang))" ShowCondition="RUNTIMESAID = &quot;0&quot;" HideCondition="RUNTIMESAID &lt;&gt; &quot;0&quot;" />
+      </Dialog>
+      <?endforeach ?>
+      <!-- After the welcome page. -->
+      <Publish Dialog="WelcomeDlg" Control="Next" Property="SHELLGLOW_RUNTIME_FILE" Value="{}" Order="1" Condition="NOT Installed AND NOT $(var.RuntimeReady)" />
+      <Publish Dialog="WelcomeDlg" Control="Next" Property="SHELLGLOW_RUNTIME_MARK" Value="{}" Order="2" Condition="NOT Installed AND NOT $(var.RuntimeReady)" />
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="DoAction" Value="LookAgain" Order="3" Condition="NOT Installed AND NOT $(var.RuntimeReady)" />
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="ScopeDlg" Order="4" Condition="NOT Installed AND $(var.RuntimeReady)" />
+      <?foreach Lang in de;es;fr;pt ?>
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="RuntimeDlg_$(var.Lang)" Order="5" Condition="NOT Installed AND NOT $(var.RuntimeReady) AND RUNTIMELANGUAGE = &quot;$(var.Lang)&quot;" />
+      <?endforeach ?>
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="RuntimeDlg_en" Order="6" Condition="NOT Installed AND NOT $(var.RuntimeReady) AND RUNTIMELANGUAGE &lt;&gt; &quot;de&quot; AND RUNTIMELANGUAGE &lt;&gt; &quot;es&quot; AND RUNTIMELANGUAGE &lt;&gt; &quot;fr&quot; AND RUNTIMELANGUAGE &lt;&gt; &quot;pt&quot;" />
+    </UI>
+  </Fragment>
+</Wix>
