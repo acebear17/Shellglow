@@ -9,6 +9,9 @@ use shellglow_core::update::{InstallerSaid, LineKind};
 use slint::Model as _;
 use std::rc::Rc;
 
+/// The action of the message that an update needs Microsoft's C++ runtime.
+pub(crate) const RUNTIME: &str = "runtime:get";
+
 /// The release notes as the window lists them.
 fn notes(view: &UpdateView) -> Vec<UpdateLine> {
     view.notes
@@ -64,12 +67,17 @@ impl Ui {
         if let Some(said) = view.notice {
             // What the Windows installer answered after the last copy closed; told once.
             self.core.forget_update_notice();
-            let (text, kind) = match said {
-                InstallerSaid::Restart => (self.say("update-restart", "", ""), 1),
-                InstallerSaid::Busy => (self.say("update-busy", "", ""), 1),
-                InstallerSaid::Failed(code) => (self.say("update-failed", &code.to_string(), ""), 2),
-            };
-            self.toast(&text, kind);
+            match said {
+                InstallerSaid::Restart => self.toast(&self.say("update-restart", "", ""), 1),
+                InstallerSaid::Busy => self.toast(&self.say("update-busy", "", ""), 1),
+                InstallerSaid::Runtime { major, minor } => {
+                    let text = self.say("update-runtime", &format!("{major}.{minor}"), "");
+                    self.toast_with(&text, 2, &self.say("update-runtime-get", "", ""), RUNTIME);
+                }
+                InstallerSaid::Failed(code) => {
+                    self.toast(&self.say("update-failed", &code.to_string(), ""), 2)
+                }
+            }
         }
         if !matches!(view.step, UpdateStep::Ready(_) | UpdateStep::Installing | UpdateStep::Close) {
             // Agreeing to close sessions held for that one install only.

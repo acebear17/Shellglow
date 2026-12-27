@@ -33,7 +33,7 @@ Sind noch Sitzungen verbunden, schließt Shellglow sie nicht ungefragt. Es biete
 
 #### Wie es installiert wird
 
-- Unter Windows ersetzt der Windows Installer Shellglow und öffnet es dann wieder. Braucht Windows einen Neustart, um fertig zu werden, sagt Shellglow es Ihnen.
+- Unter Windows ersetzt der Windows Installer Shellglow und öffnet es dann wieder. Braucht Windows einen Neustart, um fertig zu werden, sagt Shellglow es Ihnen. Braucht das Update eine neuere Visual C++-Runtime von Microsoft, als der Computer hat, wird es nicht installiert, und Sie behalten Ihre Version. Shellglow sagt es dann, und **Von Microsoft herunterladen** öffnet den Download in Ihrem Browser. Die Installation der Runtime braucht einen Administrator.
 - Unter Debian, Ubuntu, Fedora, RHEL und openSUSE installiert es die Paketverwaltung des Systems, nachdem sie nach Ihrem Systempasswort gefragt hat.
 - Unter macOS kann sich Shellglow nicht selbst ersetzen. **Herunterladen** speichert das neue Disk-Image, sobald es geprüft ist; beenden Sie Shellglow, öffnen Sie das Disk-Image und ziehen Sie Shellglow auf **Programme**. macOS fragt eventuell erneut, ob Sie es erlauben, und fragt einmal nach Ihrem Anmeldepasswort für den Tresor.
 - Im Flatpak kann sich Shellglow ebenfalls nicht selbst ersetzen. **Herunterladen** speichert das neue Paket, sobald es geprüft ist; installieren Sie es mit **flatpak install --user** und der Datei. Beenden Sie Shellglow dann, auch im Infobereich, falls es dort bleibt, und öffnen Sie es wieder.

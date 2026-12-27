@@ -6,7 +6,7 @@ use super::{Core, Event};
 use crate::live::lock;
 use crate::tools::Cancel;
 use crate::update::{
-    INSTALLER_RESULT, Install, InstallerSaid, Line, Offer, Updater, installer, installer_said,
+    INSTALLER_RESULT, Install, InstallerSaid, Line, Offer, Updater, installer, installer_told,
 };
 use crate::{Error, Result};
 use std::path::{Path, PathBuf};
@@ -270,7 +270,7 @@ impl Core {
                 // What the Windows installer answered, when it ran after the last copy closed.
                 let said = tokio::fs::read_to_string(kept.join(INSTALLER_RESULT)).await.ok();
                 let _ = tokio::fs::remove_dir_all(&kept).await;
-                let said = said.and_then(|code| code.trim().parse().ok()).and_then(installer_said);
+                let said = said.as_deref().and_then(installer_told);
                 if let (Some(core), Some(said)) = (core, said) {
                     lock(&core.updates.now).notice = Some(said);
                     core.tell(Event::Update);

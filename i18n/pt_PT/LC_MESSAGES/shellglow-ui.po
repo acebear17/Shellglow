@@ -1989,6 +1989,14 @@ msgid "The update didn't install (the Windows installer stopped with code {}). Y
 msgstr "A atualização não foi instalada (o instalador do Windows parou com o código {}). Continua com a versão que tinha."
 
 msgctxt "Words"
+msgid "The update didn't install: it needs Microsoft's Visual C++ runtime {} or later. You still have the version you had. Install the runtime, then update again."
+msgstr "A atualização não foi instalada: precisa do Visual C++ da Microsoft {} ou posterior. Continua com a versão que tinha. Instale-o e volte a atualizar."
+
+msgctxt "Words"
+msgid "Download from Microsoft"
+msgstr "Transferir da Microsoft"
+
+msgctxt "Words"
 msgid "Shellglow {} is installed. It opens as the new version the next time you start it."
 msgstr "O Shellglow {} está instalado. Abre na nova versão da próxima vez que o iniciar."
 
