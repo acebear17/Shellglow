@@ -12,6 +12,8 @@ on:
   pull_request:
     paths:
       - "packaging/windows/**"
+      # How the programs are linked, and so which libraries they need.
+      - ".cargo/config.toml"
       - ".github/workflows/windows.yml"
 permissions:
   contents: read
@@ -99,17 +101,18 @@ jobs:
         working-directory: packaging/windows
       - run: ./packaging/windows/build.ps1 -Arch $env:ARCH
       - run: ./packaging/windows/build.ps1 -Arch $env:ARCH -Version "${{ steps.version.outputs.next }}" -Out "$env:RUNNER_TEMP\next"
-      # The two installers of 0.3.1, the last release that had one for each scope, as published: checked against the
-      # release's SHA256SUMS, and that against its signature, as the app checks an update.
+      # The two installers of 0.3.1, the last release that had one for each scope, and its portable zip, as published:
+      # checked against the release's SHA256SUMS, and that against its signature, as the app checks an update.
       - name: The installers of 0.3.1
         env: { GH_TOKEN: "${{ github.token }}" }
         shell: bash
         run: |
           gh release download v0.3.1 --repo "$GITHUB_REPOSITORY" --dir legacy \
-            --pattern "Shellglow-0.3.1-$ARCH.msi" --pattern "Shellglow-0.3.1-$ARCH-user.msi" --pattern SHA256SUMS --pattern SHA256SUMS.sig
+            --pattern "Shellglow-0.3.1-$ARCH.msi" --pattern "Shellglow-0.3.1-$ARCH-user.msi" \
+            --pattern "Shellglow-0.3.1-windows-$ARCH.zip" --pattern SHA256SUMS --pattern SHA256SUMS.sig
           cd legacy
-          grep -E " Shellglow-0\.3\.1-$ARCH(-user)?\.msi$" SHA256SUMS > wanted
-          [ "$(wc -l < wanted)" -eq 2 ]
+          grep -E " Shellglow-0\.3\.1-($ARCH(-user)?\.msi|windows-$ARCH\.zip)$" SHA256SUMS > wanted
+          [ "$(wc -l < wanted)" -eq 3 ]
           sha256sum --check --strict wanted
           if [ -n "$SHELLGLOW_RELEASE_KEY" ]; then
             { printf '\x30\x2a\x30\x05\x06\x03\x2b\x65\x70\x03\x21\x00'; printf '%s' "$SHELLGLOW_RELEASE_KEY" | base64 -d; } > "$RUNNER_TEMP/public.der"
@@ -150,3 +153,14 @@ jobs:
             dist/*.cdx.json
             dist/shellglow.admx
             dist/en-US/*.adml
+      # Last, because it takes Microsoft's C++ runtime away from this machine and brings it back.
+      - name: Without Microsoft's runtime, or with an older one
+        timeout-minutes: 30
+        run: |
+          ./packaging/windows/without-runtime.ps1 -Version '${{ steps.version.outputs.version }}' -Arch $env:ARCH -Old legacy `
+            -Next "$env:RUNNER_TEMP\next\Shellglow-${{ steps.version.outputs.next }}-$env:ARCH.msi"
+      - name: What the installers were doing without it
+        if: failure()
+        run: |
+          Get-ChildItem "$env:RUNNER_TEMP\without-runtime\*.log" -ErrorAction SilentlyContinue |
+            ForEach-Object { "== $($_.Name)"; Get-Content -Tail 60 -LiteralPath $_.FullName }

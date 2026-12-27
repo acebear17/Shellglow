@@ -8,11 +8,16 @@
 #   -Wander                Back and Next across the scope page, changing the choice, before choosing -Scope: the
 #                          choice has to be kept each time.
 #   -Until Ready           cancels at the last page before anything is installed, so it changes nothing;
-#   -Until Done            installs, and leaves "Start Shellglow now" ticked.
+#   -Until Done            installs, and leaves "Start Shellglow now" ticked;
+#   -Until Runtime         cancels at the page about Microsoft's runtime, which has to come.
+#   -Runtime {...}, {...}  the page about Microsoft's runtime (runtime.wxs) has to come, and to stay at "Check Again".
+#                          Each script runs while it is open. After the last one "Check Again" has to go on; after an
+#                          earlier one the page has to say that the runtime is too old.
 #   -Maintenance Repair|Remove  opens the MSI of the version installed, which offers to repair or remove it.
 param(
     [Parameter(Mandatory)] [string] $Msi,
-    [ValidateSet('Ready', 'Done')] [string] $Until = 'Ready',
+    [ValidateSet('Ready', 'Done', 'Runtime')] [string] $Until = 'Ready',
+    [scriptblock[]] $Runtime = @(),
     [ValidateSet('user', 'machine')] [string] $Scope = 'user',
     [ValidateSet('', 'user', 'machine')] [string] $Locked = '',
     [switch] $Wander,
@@ -120,6 +125,7 @@ function Assert-Page([string] $On, [string[]] $Words, [int] $Seconds = 60) {
     $shown = Get-Shown
     foreach ($w in $Words) { if ($shown -notmatch [regex]::Escape($w)) { throw "'$On' doesn't show '$w'; shown: $shown" } }
 }
+$runtimePage = "Shellglow needs Microsoft's Visual C++ runtime"
 $scopePage = 'Who should use Shellglow'
 $me = 'Install just for me'
 $everyone = 'Install for everyone'
@@ -150,8 +156,22 @@ try {
         Step-Page "Ready to $($Maintenance.ToLowerInvariant()) Shellglow" $button 60
         $last = if ($Maintenance -eq 'Repair') { 'Shellglow is ready' } else { 'Shellglow was removed' }
         Step-Page $last 'Finish' 300
+    } elseif ($Until -eq 'Runtime') {
+        Step-Page 'Welcome to the Shellglow' 'Next'
+        Assert-Page $runtimePage @("doesn't have the Microsoft Visual C++ v14 Redistributable", 'Download from Microsoft', 'Check Again')
+        Step-Page $runtimePage 'Cancel'
+        Step-Page 'interrupted' 'Finish'
     } else {
         Step-Page 'Welcome to the Shellglow' 'Next'
+        if ($Runtime) {
+            Step-Page $runtimePage 'Check Again'
+            Assert-Page 'Checked again' @($runtimePage, "doesn't have the Microsoft Visual C++ v14 Redistributable")
+        }
+        for ($i = 0; $i -lt $Runtime.Count; $i++) {
+            & $Runtime[$i]
+            Step-Page $runtimePage 'Check Again'
+            if ($i -lt $Runtime.Count - 1) { Assert-Page 'has an older Microsoft Visual C++ v14 Redistributable' @($runtimePage) }
+        }
         if ($Locked) {
             Assert-Scope $Locked $false
             $kept = if ($Locked -eq 'user') { 'already installed just for you' } else { 'already installed for everyone' }
@@ -195,7 +215,7 @@ try {
         }
     }
     if (-not $msiexec.WaitForExit(60000)) { throw 'the installer stayed open' }
-    $expected = if ($Until -eq 'Ready' -and -not $Maintenance) { 1602 } else { 0 }
+    $expected = if ($Until -ne 'Done' -and -not $Maintenance) { 1602 } else { 0 }
     if ($msiexec.ExitCode -ne $expected) { throw "the installer ended with $($msiexec.ExitCode), not $expected" }
 } finally {
     if (-not $msiexec.HasExited) { $msiexec.Kill() }
