@@ -26,8 +26,10 @@ nothing it needs for that has been set up.
    it is compared with the tag's commit.
 3. **Only a release with its texts**: the licence, `THIRD-PARTY-NOTICES.txt` and those of the fonts, in the source and
    in both packages. Older releases are for trials.
-4. **Nothing is replaced unseen.** Not a newer version, not another content under the same number, and nothing in the
-   AUR that the workflow didn't write itself.
+4. **Nothing is replaced unseen.** Not a newer version, not another content under the same number, and no change made
+   in the AUR since the workflow's last commit. That commit names its recipe's SHA-256, which finds a change nobody
+   meant to hide. It isn't a signature: another person who may write to the package can work it out again. Who may is
+   decided in the AUR.
 5. **Two switches, both off.** `AUR_PUBLISH` allows publishing at all, by hand too. `AUR_SCHEDULE` lets the workflow
    look for a new release by itself.
 6. **A person approves each publication.** The key is only in the environment `aur`, for `main` alone, with a required
@@ -45,10 +47,15 @@ nothing it needs for that has been set up.
 - **By hand for each release.** No key in GitHub, but sums and `.SRCINFO` are then copied by a person each time.
 - **Only `shellglow-bin`.** No long compile in the workflow, but people who want to compile it themselves have to find
   the recipe in the release.
+- **Called by `release.yml`** (`workflow_call`) instead of looking every three hours. It would start at once. But a
+  called workflow runs on the release's tag, and the environment is for `main` alone, so it could only try, not
+  publish, unless release tags were let in too. A failure would also show in the release's own run. Nothing calls it
+  today, so it has no such trigger. It is the choice to make together with the schedule in 5.
 
 ## Questions for the maintainer
 
-1. Is publishing to the AUR from a workflow wanted at all, and in this way?
+1. Is publishing to the AUR from a workflow wanted at all, and in this way? By a schedule of its own, or called by
+   `release.yml`?
 2. The recipes carry GPL-3.0-only. Arch recommends 0BSD, and asks for it before a package can move to its official
    repositories. Stay, or change?
 3. The recipes name a GitHub address that takes no mail as the maintainer's. Which address should people reach?

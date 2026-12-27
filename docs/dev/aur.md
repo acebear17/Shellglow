@@ -19,7 +19,7 @@ Only one of the two can be installed: `shellglow-bin` provides `shellglow` and c
 
 **What may be published**: a release that GitHub can't change any more, with the licence, `THIRD-PARTY-NOTICES.txt` and the texts of the fonts. 0.3.1 has no `THIRD-PARTY-NOTICES.txt`, so it is only for trials.
 
-**What it never replaces**: anything in the AUR it didn't write itself. Each of its commits there names the recipe's content (`Recipe-SHA256`). Another file, a link, or a changed line stops it before it writes. It looks when it is about to publish; a run with nothing to publish doesn't read the files.
+**What it doesn't replace**: a change somebody made in the AUR in between. Each of its commits there names the recipe's content (`Recipe-SHA256`). Another file, a link, or a changed line stops it before it writes. This finds changes nobody meant to hide. It doesn't prove who wrote a commit: somebody else who may write to the package can work the line out again. It looks when it is about to publish; a run with nothing to publish doesn't read the files.
 
 It starts:
 
