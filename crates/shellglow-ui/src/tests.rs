@@ -857,6 +857,68 @@ fn nothing_connected_is_closed_when_the_app_locks_before_it_can_ask() {
     assert_eq!(question(ui), None);
 }
 
+/// Core ends this session and says so afterwards, as it does when the program that holds a terminal closes it.
+fn ends_by_itself(ui: &Rc<Ui>, s: &Live) {
+    ui.core.close_session(&s.id);
+    ui.event(shellglow_core::engine::Event::Closed(s.id.clone()));
+}
+
+/// Closing a terminal's tab is asked about, and its session ends by itself before the answer. Its tab goes at
+/// once, and the answer, whatever it is, reaches no other terminal.
+fn a_session_ends_while_closing_it_is_asked_about(yes: bool) {
+    let w = world();
+    let ui = &w.ui;
+    let _in = w._rt.enter();
+    let other = connected(&w, "other");
+    let one = connected(&w, "one");
+    ui.close_tab(&tab_of(ui, &one));
+    assert_eq!(question(ui).as_deref(), Some(CLOSE_TAB));
+    ends_by_itself(ui, &one);
+    assert_eq!(titles(ui), ["other"], "its tab goes with it");
+    assert_eq!(ui.pane_win(&one.id), None);
+    assert!(!ui.state.borrow().views.contains_key(&one.id));
+    // Another is opened in its place before the answer.
+    let next = connected(&w, "next");
+    ui.api().invoke_prompt_done(yes);
+    assert_eq!(question(ui), None);
+    assert!(goes_on(ui, &other) && goes_on(ui, &next), "nobody asked about these");
+    assert_eq!(titles(ui).len(), 2);
+}
+
+#[test]
+fn a_session_that_ends_while_closing_it_is_asked_about_is_gone_after_cancel() {
+    a_session_ends_while_closing_it_is_asked_about(false);
+}
+
+#[test]
+fn a_session_that_ends_while_closing_it_is_asked_about_is_gone_after_yes() {
+    a_session_ends_while_closing_it_is_asked_about(true);
+}
+
+#[test]
+fn a_pane_and_a_window_go_with_a_session_that_ends_while_they_are_asked_about() {
+    let w = world();
+    let ui = &w.ui;
+    let _in = w._rt.enter();
+    let [one, two, three] = ["one", "two", "three"].map(|name| connected(&w, name));
+    // One pane of a split: the one beside it stays, also after yes.
+    ui.tab_into(&tab_of(ui, &one));
+    ui.close_pane(&one.id);
+    assert_eq!(question(ui).as_deref(), Some(CLOSE_PANE));
+    ends_by_itself(ui, &one);
+    assert_eq!(ui.pane_win(&one.id), None, "its pane goes with it");
+    ui.api().invoke_prompt_done(true);
+    assert_eq!(question(ui), None);
+    assert!(goes_on(ui, &two) && goes_on(ui, &three));
+    // A window with nothing else in it goes, and its question with it.
+    let win = own_window(ui, &two);
+    assert!(!ui.ask_close_window(win));
+    ends_by_itself(ui, &two);
+    assert!(ui.wins.borrow().is_empty());
+    assert_eq!(question(ui), None);
+    assert!(goes_on(ui, &three));
+}
+
 #[test]
 fn the_ssh_preview_can_be_inspected_cancelled_and_applied() {
     let w = world();
