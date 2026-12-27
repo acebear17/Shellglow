@@ -45,14 +45,16 @@ if [ "$said" = current ]; then
 fi
 [ "$said" = publish ] || { echo "::error::aur.py compare said '$said'"; exit 1; }
 
+# With it, the next run sees whether anybody changed something in between.
+content=$(python3 "$root/scripts/release/aur.py" digest "$recipe")
 cd "$clone"
-git rm -r --quiet --ignore-unmatch .
+# compare saw that these three files are all there is, or that there is nothing.
 cp "$recipe/PKGBUILD" "$recipe/.SRCINFO" "$recipe/LICENSE" .
 chmod 644 PKGBUILD .SRCINFO LICENSE
 git add --force PKGBUILD .SRCINFO LICENSE
 git -c user.name=acebear17 -c user.email=121527825+acebear17@users.noreply.github.com -c commit.gpgsign=false \
-  commit --quiet --message "Update to $version"
-git show --stat --format='%an <%ae>%n%s' HEAD
+  commit --quiet --message "Update to $version" --message "Recipe-SHA256: $content"
+git show --stat --format='%an <%ae>%n%B' HEAD
 # Never forced: the AUR refuses it if somebody else pushed since.
 git push --quiet origin HEAD:refs/heads/master
 [ "$(git ls-remote origin refs/heads/master | cut -f1)" = "$(git rev-parse HEAD)" ] || {

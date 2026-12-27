@@ -4,10 +4,10 @@
 # nothing and needs no account. Only for the throwaway container run.sh starts: it changes the system it runs on,
 # and lets the account that builds become root.
 #
-#   packaging/aur/check.sh <recipe folder> <the release's source tree>
+#   packaging/aur/check.sh <recipe folder> <the release's source tree> [--trial]
 #
 # Of the source tree only LICENSE, THIRD-PARTY-NOTICES.txt, assets/fonts/*.txt and crates/shellglow-ui/Cargo.toml
-# are read.
+# are read. What the package has to hold of it, and what --trial leaves out, is in contents.py.
 set -euo pipefail
 recipe=$(realpath "${1:?usage: check.sh <recipe folder> <source tree>}")
 source=$(realpath "${2:?usage: check.sh <recipe folder> <source tree>}")
@@ -73,15 +73,7 @@ bsdtar -xf "$file" -C "$inside"
 (cd "$inside" && find . -type f -printf '%M %s %P\n')
 others=$(cd "$inside" && find . -mindepth 1 -maxdepth 1 ! -name usr ! -name '.*' -printf '%P ')
 [ -z "$others" ] || fail "outside /usr: $others"
-[ "$(ls "$inside/usr/share/licenses")" = "$package" ] || fail "its licences aren't in /usr/share/licenses/$package"
-# Every text the release has to be passed on with, by its content: a release may name or place them otherwise.
-kept=$(find "$inside/usr/share/licenses/$package" -type f -exec sha256sum {} + | cut -d' ' -f1)
-for text in "$source/LICENSE" "$source/THIRD-PARTY-NOTICES.txt" "$source"/assets/fonts/*.txt; do
-  [ -f "$text" ] || continue
-  grep -qx "$(sha256sum < "$text" | cut -d' ' -f1)" <<< "$kept" || fail "the package lacks ${text#"$source"/}"
-  echo "has ${text#"$source"/}"
-done
-grep -qx "$(sha256sum < "$source/LICENSE" | cut -d' ' -f1)" <<< "$kept" || fail "the package lacks LICENSE"
+python3 "$(dirname "$0")/contents.py" ${3:+"$3"} "$package" "$source" "$inside" || fail "it isn't what the release has to hold"
 if [ "$package" = shellglow-bin ]; then
   released=$(mktemp -d "$work/released.XXXXXX")
   rpm=("$build"/*.x86_64.rpm)

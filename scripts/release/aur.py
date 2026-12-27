@@ -10,12 +10,18 @@
     python3 scripts/release/aur.py check --version 0.4.0 recipes/*
     python3 scripts/release/aur.py compare --ours recipes/shellglow --published <clone of the AUR's repository>
 
+`gate` refuses unless the environment that holds the AUR's key asks a person and is for `main` alone.
 `select` says which release and which packages: only the newest stable release, never a draft or a pre-release. With
-`--publish` it asks the AUR and leaves out what is there already.
+`--publish` it asks the AUR and leaves out what is there already. With `--expect` it refuses any other release than the
+one the recipes were made of.
 `render` writes the recipes, with the SHA-256 of what they download. It refuses files that aren't the release's: the
-list of sums has to carry the release key's signature, and the source archive has to be the tag's commit.
+list of sums has to carry the release key's signature, the source archive has to hold exactly the files of the tag's
+commit, and its recipe has to be the one in the signed list. Without `--trial` the release has to be one that may be
+published: it can't be changed any more, and it has every text it is passed on with.
 `check` reads a finished recipe, as text, and refuses one that isn't this release's.
-`compare` says `publish` or `current`, and refuses to go back or to change what is published under the same number.
+`digest` names the content of a finished recipe.
+`compare` says `publish` or `current`. It refuses to go back, to change what is published under the same number, and to
+replace anything this script didn't write.
 
     exit 0   done
     exit 1   refused, with the reason
@@ -34,7 +40,7 @@ import tarfile
 import tempfile
 import urllib.parse
 import urllib.request
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parents[2]
 REPOSITORY = "acebear17/Shellglow"
@@ -44,10 +50,17 @@ PACKAGES = ("shellglow", "shellglow-bin")
 ARCHES = ("x86_64", "aarch64")
 TEMPLATE = ROOT / "packaging" / "aur" / "PKGBUILD-bin.in"
 RECIPE = "packaging/arch/PKGBUILD"
+REPAIRS = ROOT / "packaging" / "aur" / "repairs"
 MAINTAINER = "# Maintainer: acebear17 <121527825+acebear17@users.noreply.github.com>\n"
 # What a package's folder in the AUR holds.
 FILES = (".SRCINFO", "LICENSE", "PKGBUILD")
-# What check.sh compares a finished package with. Older releases have no THIRD-PARTY-NOTICES.txt.
+# The line of a commit in the AUR that says which recipe this script made it of.
+TRAILER = "Recipe-SHA256"
+# The environment of the job that has the AUR's key.
+ENVIRONMENT = "aur"
+# The texts a release is passed on with, besides those of its fonts. Up to 0.3.1 there is no list of notices.
+TEXTS = ("LICENSE", "THIRD-PARTY-NOTICES.txt")
+# What contents.py compares a finished package with.
 TREE = re.compile(r"LICENSE|THIRD-PARTY-NOTICES\.txt|assets/fonts/[\w.-]+\.txt|crates/shellglow-ui/Cargo\.toml")
 STABLE = re.compile(r"v((?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))")
 SHA256 = re.compile(r"[0-9a-f]{64}")
@@ -76,6 +89,43 @@ def full(text: str) -> tuple[tuple[int, ...], int]:
 def names(version: str) -> dict[str, str]:
     """The release's .rpm for each architecture."""
     return {arch: f"shellglow-{version}-1.{arch}.rpm" for arch in ARCHES}
+
+
+# gate -----------------------------------------------------------------------------------------------------------------
+
+def ask_github(path: str) -> dict:
+    return json.loads(subprocess.check_output(["gh", "api", path], timeout=90))
+
+
+def gated(environments: list[dict], branches: list[dict]) -> None:
+    """The environment with the key asks a person each time, and only `main` can use it. Its name in the workflow
+    promises neither: GitHub makes an environment without any rule when a job names one that isn't there."""
+    found = next((e for e in environments if e["name"] == ENVIRONMENT), None)
+    if found is None:
+        raise Refused(f"there is no environment {ENVIRONMENT!r}")
+    rules = found.get("protection_rules") or []
+    if not any(r["type"] == "required_reviewers" and r.get("reviewers") for r in rules):
+        raise Refused(f"the environment {ENVIRONMENT!r} has no required reviewer")
+    if found.get("can_admins_bypass") is not False:
+        raise Refused(f"the environment {ENVIRONMENT!r} lets administrators skip its rules")
+    if [(b["name"], b["type"]) for b in branches] != [("main", "branch")]:
+        raise Refused(f"the environment {ENVIRONMENT!r} isn't for the branch main alone")
+
+
+def gate(args: argparse.Namespace) -> None:
+    there = f"repos/{REPOSITORY}/environments"
+    environments = ask_github(f"{there}?per_page=100")["environments"]
+    named = next((e for e in environments if e["name"] == ENVIRONMENT), {})
+    own = (named.get("deployment_branch_policy") or {}).get("custom_branch_policies")
+    branches = ask_github(f"{there}/{ENVIRONMENT}/deployment-branch-policies")["branch_policies"] if own else []
+    try:
+        gated(environments, branches)
+    except Refused as e:
+        if not args.trial:
+            raise
+        print(f"::notice::nothing could be published now: {e}")
+        return
+    print(f"the environment {ENVIRONMENT!r} asks a person, and is for main alone")
 
 
 # select ---------------------------------------------------------------------------------------------------------------
@@ -155,13 +205,22 @@ def select(args: argparse.Namespace) -> None:
     version = release["tag_name"][1:]
     if args.publish:
         packages = due(ask_aur(packages), packages, version, args.pkgrel, args.first)
+    kept = identity(release, ask_github(f"repos/{REPOSITORY}/commits/refs/tags/{release['tag_name']}"))
+    sealed = hashlib.sha256(kept.encode()).hexdigest()
+    if args.expect and args.expect != sealed:
+        raise Refused(f"{release['tag_name']} isn't what the recipes were made of any more: start again")
     if args.save:
-        commit = json.loads(subprocess.check_output(
-            ["gh", "api", f"repos/{REPOSITORY}/commits/{release['tag_name']}"], timeout=90))["sha"]
-        kept = {"tag": release["tag_name"], "commit": commit,
-                "assets": {a["name"]: a.get("digest") for a in release["assets"]}}
-        args.save.write_text(json.dumps(kept, indent=2) + "\n", encoding="utf-8")
-    output(tag=release["tag_name"], version=version, packages=json.dumps(packages))
+        args.save.write_text(kept, encoding="utf-8")
+    output(tag=release["tag_name"], version=version, packages=json.dumps(packages), release=sealed)
+
+
+def identity(release: dict, commit: dict) -> str:
+    """All that decides what the recipes are made of, always written the same way."""
+    return json.dumps({
+        "id": release["id"], "tag": release["tag_name"], "immutable": release.get("immutable") is True,
+        "commit": commit["sha"], "tree": commit["commit"]["tree"]["sha"],
+        "assets": {a["name"]: a.get("digest") for a in release["assets"]},
+    }, indent=2, sort_keys=True) + "\n"
 
 
 # render ---------------------------------------------------------------------------------------------------------------
@@ -237,8 +296,8 @@ def signed(sums: bytes, signature: str, public: str) -> None:
         raise Refused(f"SHA256SUMS isn't signed with the release key: {(done.stdout + done.stderr).strip()}")
 
 
-def listed(sums: bytes, assets: dict[str, str], version: str) -> dict[str, str]:
-    """The sums of the .rpm files, which GitHub has under the same SHA-256."""
+def listed(sums: bytes, assets: dict[str, str], wanted: list[str]) -> dict[str, str]:
+    """The sums of these files of the release, which GitHub has under the same SHA-256."""
     lines = {}
     for line in sums.decode("utf-8").splitlines():
         # As `sha256sum` writes it, in text or in binary mode.
@@ -246,7 +305,7 @@ def listed(sums: bytes, assets: dict[str, str], version: str) -> dict[str, str]:
             raise Refused(f"SHA256SUMS has a line that isn't one file's SHA-256: {line!r}")
         lines[m[2]] = m[1]
     found = {}
-    for name in names(version).values():
+    for name in wanted:
         if name not in lines:
             raise Refused(f"SHA256SUMS doesn't list {name}")
         if assets.get(name) != f"sha256:{lines[name]}":
@@ -255,21 +314,78 @@ def listed(sums: bytes, assets: dict[str, str], version: str) -> dict[str, str]:
     return found
 
 
-def unpack(archive: Path, version: str, commit: str) -> dict[str, bytes]:
-    """The files needed here from GitHub's archive of the tag, which has to be of the tag's commit."""
-    top = f"Shellglow-{version}/"
-    found = {}
+def git_object(kind: str, data: bytes) -> bytes:
+    # Git's own name for it. SHA-1 is what the repository uses.
+    return hashlib.sha1(f"{kind} {len(data)}\0".encode() + data, usedforsecurity=False).digest()
+
+
+def tree_of(files: dict[str, tuple[str, bytes]]) -> str:
+    """The name Git gives a folder of these files: path to (mode, content)."""
+    folders: dict[str, dict[str, tuple[str, bytes]]] = {}
+    entries = []
+    for path, (mode, data) in files.items():
+        first, slash, rest = path.partition("/")
+        if slash:
+            folders.setdefault(first, {})[rest] = (mode, data)
+        else:
+            entries.append((first.encode(), mode, git_object("blob", data)))
+    entries += [(name.encode() + b"/", "40000", bytes.fromhex(tree_of(inside))) for name, inside in folders.items()]
+    # Git sorts a folder as if its name ended in a slash.
+    return git_object("tree", b"".join(mode.encode() + b" " + name.removesuffix(b"/") + b"\0" + oid
+                                       for name, mode, oid in sorted(entries))).hex()
+
+
+def unpack(archive: Path, version: str, tree: str) -> dict[str, bytes]:
+    """The files needed here from GitHub's archive of the tag, which has to hold what the tag's commit holds: every
+    file, its mode and its content, and nothing else. What the archive says of itself doesn't count."""
+    top = f"Shellglow-{version}"
+    held: dict[str, tuple[str, bytes]] = {}
+    folders = set()
     with tarfile.open(archive, "r:gz") as tar:
-        if tar.pax_headers.get("comment") != commit:
-            raise Refused(f"{archive.name} is of commit {tar.pax_headers.get('comment')}, the tag of {commit}")
         for member in tar:
-            name = member.name.removeprefix(top)
-            if member.isfile() and (name == RECIPE or TREE.fullmatch(name)):
-                found[name] = tar.extractfile(member).read()
+            first, _, name = member.name.partition("/")
+            if first != top or any(part in ("", ".", "..") for part in name.split("/")) and member.name != top:
+                raise Refused(f"{archive.name} holds {member.name!r}, outside {top}")
+            if member.isdir():
+                folders.add(name)
+                continue
+            if name in held:
+                raise Refused(f"{archive.name} holds {name} twice")
+            if member.type in (tarfile.REGTYPE, tarfile.AREGTYPE):
+                held[name] = ("100755" if member.mode & 0o100 else "100644", tar.extractfile(member).read())
+            elif member.issym():
+                held[name] = ("120000", member.linkname.encode())
+            else:
+                raise Refused(f"{archive.name} holds {name}, which is no file")
+    if empty := folders - {str(p) for name in held for p in PurePosixPath(name).parents} - {""}:
+        raise Refused(f"{archive.name} holds an empty folder: {', '.join(sorted(empty))}")
+    if (found := tree_of(held)) != tree:
+        raise Refused(f"{archive.name} doesn't hold the files of the tag's commit: its tree is {found}, not {tree}")
+    files = {name: data for name, (mode, data) in held.items()
+             if mode != "120000" and (name == RECIPE or TREE.fullmatch(name))}
     for name in (RECIPE, "LICENSE", "crates/shellglow-ui/Cargo.toml"):
-        if name not in found:
+        if name not in files:
             raise Refused(f"{archive.name} has no {name}")
-    return found
+    return files
+
+
+def publishable(release: dict, files: dict[str, bytes]) -> None:
+    """Whether this release may be passed on through the AUR, by either package."""
+    if release["immutable"] is not True:
+        raise Refused(f"{release['tag']} can still be changed: only an immutable release is published")
+    missing = [name for name in TEXTS if not files.get(name, b"").strip()]
+    if not any(name.startswith("assets/fonts/") for name in files):
+        missing.append("assets/fonts/*.txt")
+    if missing:
+        raise Refused(f"{release['tag']} is only for trials: it has no {', '.join(missing)}")
+
+
+def repair(version: str) -> str:
+    """The recipe of a packaging fix. The one in the tag can't change, and main's is soon the next version's."""
+    path = REPAIRS / f"PKGBUILD-{version}"
+    if not path.is_file():
+        raise Refused(f"a pkgrel above 1 takes the recipe {path.relative_to(ROOT).as_posix()}, which isn't there")
+    return path.read_text(encoding="utf-8")
 
 
 def render(args: argparse.Namespace) -> None:
@@ -280,24 +396,26 @@ def render(args: argparse.Namespace) -> None:
     public = os.environ.get("SHELLGLOW_RELEASE_KEY", "")
     if public:
         signed(sums, (args.files / "SHA256SUMS.sig").read_text(encoding="utf-8"), public)
-    elif args.trial:
+    elif args.trial and args.unsigned:
         print("::warning::no release key: the signature wasn't checked in this trial")
     else:
         raise Refused("SHELLGLOW_RELEASE_KEY isn't set: the release's signature can't be checked")
     archive = args.files / "source.tar.gz"
-    files = unpack(archive, version, release["commit"])
-    recipe = files.pop(RECIPE).decode("utf-8")
+    files = unpack(archive, version, release["tree"])
+    if not args.trial:
+        publishable(release, files)
+    recipe = files.pop(RECIPE)
+    # The release has its recipe beside the archive too, in the signed list.
+    if hashlib.sha256(recipe).hexdigest() != listed(sums, release["assets"], ["PKGBUILD"])["PKGBUILD"]:
+        raise Refused(f"the archive's {RECIPE} isn't the PKGBUILD of the signed list")
     recipes = {}
     if "shellglow" in args.package:
-        if args.pkgrel > 1:
-            # A packaging fix of a version that is out. The recipe in the tag can't change, so it is the one here,
-            # which has to be of that version still.
-            recipe = (ROOT / RECIPE).read_text(encoding="utf-8")
-        recipes["shellglow"] = source_recipe(recipe, version, args.pkgrel,
+        text = repair(version) if args.pkgrel > 1 else recipe.decode("utf-8")
+        recipes["shellglow"] = source_recipe(text, version, args.pkgrel,
                                              hashlib.sha256(archive.read_bytes()).hexdigest())
     if "shellglow-bin" in args.package:
         recipes["shellglow-bin"] = bin_recipe(TEMPLATE.read_text(encoding="utf-8"), version, args.pkgrel,
-                                              listed(sums, release["assets"], version))
+                                              listed(sums, release["assets"], list(names(version).values())))
     for package, text in recipes.items():
         folder = args.out / package
         folder.mkdir(parents=True, exist_ok=True)
@@ -332,13 +450,21 @@ def sources(package: str, version: str) -> dict[str, list[str]]:
     return {f"source_{arch}": [f"{URL}/releases/download/v{version}/{name}"] for arch, name in names(version).items()}
 
 
-def check(folder: Path, version: str, pkgrel: int) -> None:
+def digest(folder: Path) -> str:
+    """The content of a recipe's files, as `sha256sum .SRCINFO LICENSE PKGBUILD | sha256sum` says it."""
+    lines = "".join(f"{hashlib.sha256((folder / name).read_bytes()).hexdigest()}  {name}\n" for name in FILES)
+    return hashlib.sha256(lines.encode()).hexdigest()
+
+
+def check(folder: Path, version: str, pkgrel: int, expected_digest: str = "") -> str:
     package = folder.name
     if package not in PACKAGES:
         raise Refused(f"{folder} isn't named after a package")
     there = tuple(sorted(p.name for p in folder.iterdir()))
     if there != FILES or any((folder / name).is_symlink() or not (folder / name).is_file() for name in FILES):
         raise Refused(f"{package} holds {', '.join(there)}, not the files {', '.join(FILES)}")
+    if expected_digest and digest(folder) != expected_digest:
+        raise Refused(f"{package} isn't the recipe that was made and built")
     recipe = settled((folder / "PKGBUILD").read_bytes().decode("utf-8"))
     if not recipe.startswith(MAINTAINER):
         raise Refused(f"{package}: the PKGBUILD doesn't start with its maintainer")
@@ -366,22 +492,46 @@ def check(folder: Path, version: str, pkgrel: int) -> None:
     if not info.get("depends"):
         raise Refused(f"{package} depends on nothing")
     print(f"{package} {version}-{pkgrel}: the recipe is this release's")
+    return digest(folder)
 
 
 # compare --------------------------------------------------------------------------------------------------------------
+
+def git(folder: Path, *args: str) -> str:
+    return subprocess.run(["git", "-C", str(folder), *args], check=True, capture_output=True, text=True,
+                          timeout=60).stdout
+
+
+def written_here(package: str, published: Path) -> None:
+    """What the AUR has is what this script put there last: these files, plain ones, and unchanged since. Anything
+    else is somebody's work, and is kept until a person has looked at it."""
+    held = {}
+    for entry in git(published, "ls-tree", "-r", "-z", "HEAD").split("\0")[:-1]:
+        about, _, name = entry.partition("\t")
+        held[name] = about.split(" ")[0]
+    if other := sorted(set(held) ^ set(FILES)):
+        raise Refused(f"{package} in the AUR doesn't hold just this script's files ({', '.join(other)}): "
+                      "look at it by hand")
+    if odd := sorted(name for name, mode in held.items() if mode != "100644"):
+        raise Refused(f"{package} in the AUR has {', '.join(odd)} as something else than a plain file: "
+                      "look at it by hand")
+    said = git(published, "log", "-1", f"--format=%(trailers:key={TRAILER},valueonly)", "HEAD").strip()
+    if said != digest(published):
+        raise Refused(f"{package} in the AUR was changed since this script wrote it: look at it by hand")
+
 
 def compare(ours: Path, published: Path, first: bool) -> str:
     """`publish` or `current`. `published` is a clone of the package's repository in the AUR, only read here."""
     package = ours.name
     new = srcinfo((ours / ".SRCINFO").read_text(encoding="utf-8"))
     version, pkgrel = new["pkgver"][0], int(new["pkgrel"][0])
-    there = {str(p.relative_to(published)): p for p in published.rglob("*")
-             if ".git" not in p.relative_to(published).parts and (p.is_symlink() or not p.is_dir())}
-    if not there:
+    if not git(published, "for-each-ref"):
         if not first:
             raise Refused(f"{package} isn't in the AUR yet. Its first publication is started by hand: docs/dev/aur.md")
         return "publish"
-    old = srcinfo(there[".SRCINFO"].read_text(encoding="utf-8")) if ".SRCINFO" in there else {}
+    # Before anything else, and whatever the version: a push replaces all of it.
+    written_here(package, published)
+    old = srcinfo((published / ".SRCINFO").read_text(encoding="utf-8"))
     if old.get("pkgbase") != [package] or "epoch" in old or not old.get("pkgver") or not old.get("pkgrel"):
         raise Refused(f"{package} in the AUR isn't what this script writes: look at it by hand")
     now = f"{old['pkgver'][0]}-{old['pkgrel'][0]}"
@@ -389,8 +539,7 @@ def compare(ours: Path, published: Path, first: bool) -> str:
         return "publish"
     if full(now)[1] > pkgrel:
         raise Refused(f"the AUR has {now}, which is newer than {version}-{pkgrel}: nothing goes back")
-    if set(there) != set(FILES) or any(
-            path.is_symlink() or path.read_bytes() != (ours / name).read_bytes() for name, path in there.items()):
+    if digest(published) != digest(ours):
         raise Refused(f"the AUR has another {now}: publish the change with a higher pkgrel")
     return "current"
 
@@ -398,21 +547,26 @@ def compare(ours: Path, published: Path, first: bool) -> str:
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     commands = parser.add_subparsers(dest="command", required=True)
+    zero = commands.add_parser("gate", help="whether publishing asks a person")
+    zero.add_argument("--trial", action="store_true", help="only say what is missing")
     one = commands.add_parser("select", help="which release, and which packages")
     one.add_argument("--tag", default="", help="refuse unless this is the newest stable release")
     one.add_argument("--package", choices=("both", *PACKAGES), default="both")
     one.add_argument("--publish", action="store_true", help="ask the AUR, and leave out what is there")
     one.add_argument("--first", action="store_true", help="also a package the AUR doesn't have")
     one.add_argument("--save", type=Path, help="write what `render` needs to know of the release")
+    one.add_argument("--expect", default="", help="refuse unless this is the release an earlier `select` named so")
     two = commands.add_parser("render", help="write the recipes")
     two.add_argument("--release", required=True, type=Path, help="what `select --save` wrote")
     two.add_argument("--files", required=True, type=Path, help="holds SHA256SUMS, SHA256SUMS.sig and source.tar.gz")
     two.add_argument("--package", nargs="+", choices=PACKAGES, default=PACKAGES, help="only these")
     two.add_argument("--out", required=True, type=Path)
     two.add_argument("--tree", required=True, type=Path, help="where to put the release's files check.sh reads")
-    two.add_argument("--trial", action="store_true", help="go on without the release key, where nothing is published")
+    two.add_argument("--trial", action="store_true", help="nothing is published: also a release that can't be")
+    two.add_argument("--unsigned", action="store_true", help="in a trial, go on without the release key")
     three = commands.add_parser("check", help="read finished recipes")
     three.add_argument("--version", required=True)
+    three.add_argument("--digest", default="", help="refuse unless the recipe is the one `digest` named so")
     three.add_argument("folders", nargs="+", type=Path)
     for command in (one, two, three):
         command.add_argument("--pkgrel", type=int, default=1, help="above 1: a packaging fix of the same version")
@@ -420,17 +574,25 @@ def main(argv: list[str]) -> int:
     four.add_argument("--ours", required=True, type=Path)
     four.add_argument("--published", required=True, type=Path)
     four.add_argument("--first", action="store_true")
+    five = commands.add_parser("digest", help="name the content of a finished recipe")
+    five.add_argument("folder", type=Path)
     args = parser.parse_args(argv)
     if getattr(args, "pkgrel", 1) < 1:
         parser.error("pkgrel starts at 1")
+    if getattr(args, "digest", "") and len(args.folders) != 1:
+        parser.error("--digest is of one recipe")
     try:
-        if args.command == "select":
+        if args.command == "gate":
+            gate(args)
+        elif args.command == "select":
             select(args)
         elif args.command == "render":
             render(args)
         elif args.command == "check":
-            for folder in args.folders:
-                check(folder, args.version, args.pkgrel)
+            output(digests=json.dumps({folder.name: check(folder, args.version, args.pkgrel, args.digest)
+                                       for folder in args.folders}))
+        elif args.command == "digest":
+            print(digest(args.folder))
         else:
             print(compare(args.ours, args.published, args.first))
     except Refused as e:
