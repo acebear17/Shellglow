@@ -785,10 +785,7 @@ pub fn installer_told(result: &str) -> Option<InstallerSaid> {
 /// those of `RefuseRuntime` in `packaging/windows/runtime.wxl`; the log is UTF-16.
 #[must_use]
 pub fn runtime_wanted(log: &[u8]) -> Option<(u16, u16)> {
-    let units: Vec<u16> = log
-        .chunks_exact(2)
-        .filter_map(|pair| <[u8; 2]>::try_from(pair).ok().map(u16::from_le_bytes))
-        .collect();
+    let units: Vec<u16> = log.as_chunks().0.iter().copied().map(u16::from_le_bytes).collect();
     let text = String::from_utf16_lossy(&units);
     let (_, after) = text.split_once("Shellglow needs the Microsoft Visual C++ v14 Redistributable (")?;
     let (_, after) = after.split_once(") ")?;
