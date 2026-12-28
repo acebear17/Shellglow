@@ -1596,11 +1596,34 @@ pub(super) fn port_of_its_own() -> u16 {
 /// copy of the socket asked with until it runs (between fork and exec). On Unix a copy that never listened and lets
 /// its address be used again keeps no server from the port; one that listened would.
 fn can_be_had(port: u16) -> bool {
+    ask_for(port).is_some()
+}
+
+/// What `port` was asked with, if nothing has it.
+fn ask_for(port: u16) -> Option<impl Sized> {
     let socket = tokio::net::TcpSocket::new_v4().unwrap();
     // On Windows this would let the port be taken from a server that has it.
     #[cfg(unix)]
     socket.set_reuseaddr(true).unwrap();
-    socket.bind((Ipv4Addr::UNSPECIFIED, port).into()).is_ok()
+    socket.bind((Ipv4Addr::UNSPECIFIED, port).into()).ok()?;
+    Some(socket)
+}
+
+/// Held here for as long as the server starts, as a program that another test starts may hold its copy. Not on
+/// Windows, where no program gets a copy, and listening for other computers makes Windows ask about the test.
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread")]
+async fn what_a_port_was_asked_with_keeps_no_server_from_it() {
+    let place = Place::new();
+    let port = port_of_its_own();
+    let _copy = ask_for(port).expect("the port was free a moment ago");
+    let mut config = place.config(ServerKind::Http);
+    // On every address, as in the tests that need such a port.
+    (config.bind, config.port) = (IpAddr::V4(Ipv4Addr::UNSPECIFIED), port);
+    match start(config, for_others()).await {
+        Ok(server) => server.stop().await,
+        Err(refused) => panic!("{refused}"),
+    }
 }
 
 /// Everyone may connect, whatever happened meanwhile.
