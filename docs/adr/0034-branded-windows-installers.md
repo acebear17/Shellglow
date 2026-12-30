@@ -8,7 +8,7 @@
 - **Amended:** 2026-12-27 — v0.4.0 goes out without a publisher's signature on its Windows files, for that one
   release (*Costs and risks*). ADR 0007 R3 isn't changed.
 - **Amended:** 2026-12-27 — the installer looks for Microsoft's C++ runtime and has a page for it (items 24 to 30).
-  Proposed: the maintainer has to accept it before it is merged.
+  Status: Proposed.
 - **Relates to:** ADR 0004 (M5 Windows packaging, M6 updates), ADR 0007 (R3 release integrity, R5 translation), ADR 0019 (updates, items 4 and 5), ADR 0021 (R9 unsafe code, R11), ADR 0067 (macOS)
 - **Replaces:** this ADR's first version, which put a setup program (`setup.exe`) of our own in place of the MSIs. None of it was built.
 
