@@ -107,9 +107,10 @@ Add `/l*v install.log` to keep a log, or use `/passive` instead of `/qn` to show
   once, with `winget settings --enable LocalManifestFiles`. Add `--scope machine` to install for everyone, and again to
   update such a copy: without it winget tries to install for one person, and the installer refuses.
 
-The release checks run these commands on throwaway machines (`packaging/windows/check.ps1`): as an administrator, as
-SYSTEM, and the install for one account as an ordinary account. Intune and Group Policy themselves aren't part of those
-checks.
+The release checks run the `msiexec` commands on throwaway machines (`packaging/windows/check.ps1`): as an
+administrator, as SYSTEM, and the install for one account as an ordinary account. Separate winget checks
+(`packaging/winget/check.ps1`) install, update, and remove Shellglow against a local catalog under the CI runner
+account, not as SYSTEM or an ordinary account. Intune and Group Policy themselves aren't part of those checks.
 
 ## Coming from 0.3.1 or earlier
 

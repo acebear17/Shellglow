@@ -542,13 +542,17 @@ def confirm(get: Get, version: str, folder: Path, wanted: int, submitter: str, t
             if not left:
                 raise
             wait(10)
-    where, base, head = pull["html_url"], pull["base"], pull["head"]
-    if base["repo"]["full_name"] != CATALOG or base["ref"] != base["repo"]["default_branch"]:
-        raise Refused(f"{where} is for {base['repo']['full_name']}, {base['ref']}")
-    if pull["state"] != "open" and not pull["merged_at"]:
-        raise Refused(f"{where} was closed")
-    if (pull["user"]["login"].lower(), ((head["repo"] or {}).get("full_name") or "").lower()) != (submitter.lower(), fork.lower()):
-        raise Refused(f"{where} isn't from {submitter}, from {fork}: someone else sent {version}")
+    def check_pull(candidate: dict) -> tuple[str, dict]:
+        where, base, head = candidate["html_url"], candidate["base"], candidate["head"]
+        if base["repo"]["full_name"] != CATALOG or base["ref"] != base["repo"]["default_branch"]:
+            raise Refused(f"{where} is for {base['repo']['full_name']}, {base['ref']}")
+        if candidate["state"] != "open" and not candidate["merged_at"]:
+            raise Refused(f"{where} was closed")
+        if (candidate["user"]["login"].lower(), ((head["repo"] or {}).get("full_name") or "").lower()) != (submitter.lower(), fork.lower()):
+            raise Refused(f"{where} isn't from {submitter}, from {fork}: someone else sent {version}")
+        return where, head
+
+    where, head = check_pull(pull)
     paths = {f"{FOLDER}/{version}/{name}": name for name in FILES}
     if sorted((f["status"], f["filename"]) for f in files) != sorted(("added", path) for path in paths):
         raise Refused(f"{where} doesn't just add the three files: {', '.join(f['status'] + ' ' + f['filename'] for f in files)}")
@@ -562,7 +566,9 @@ def confirm(get: Get, version: str, folder: Path, wanted: int, submitter: str, t
         theirs[name] = understood(name, base64.b64decode(blob["content"]).decode("utf-8"))
     if different := differences(manifests(folder), theirs):
         raise Refused(f"{where} doesn't say what was checked: {'; '.join(different)}")
-    if there(get, f"repos/{CATALOG}/pulls/{wanted}")["head"]["sha"] != head["sha"]:
+    after = there(get, f"repos/{CATALOG}/pulls/{wanted}")
+    _, after_head = check_pull(after)
+    if after_head["sha"] != head["sha"]:
         raise Refused(f"{where} changed while it was read")
     return f"{where} at {head['sha']}"
 

@@ -814,6 +814,39 @@ class Manifests(Case):
         with self.assertRaisesRegex(winget.Refused, "changed while"):
             winget.confirm(real, "0.5.0", self.folder, 9, SUBMITTER)
 
+    def test_one_that_changes_state_or_target_while_read_is_revalidated(self):
+        self.confirm()
+        real = self.get
+        other = {"full_name": "someone/winget-pkgs", "default_branch": "master"}
+
+        def run_with_final(changes):
+            asked = []
+
+            def get(path):
+                answer = real(path)
+                if path.endswith("/pulls/9"):
+                    asked.append(path)
+                    return answer if len(asked) == 1 else answer | changes
+                return answer
+
+            return winget.confirm(get, "0.5.0", self.folder, 9, SUBMITTER)
+
+        base = pull(9)["base"]
+        head = pull(9)["head"]
+        for what, changes in {
+            "closed unmerged": {"state": "closed", "merged_at": None},
+            "retargeted branch": {"base": base | {"ref": "other"}},
+            "retargeted repo": {"base": base | {"repo": other}},
+            "other user": {"user": {"login": "someone"}},
+            "other fork": {"head": head | {"repo": other}},
+        }.items():
+            with self.subTest(what), self.assertRaises(winget.Refused):
+                run_with_final(changes)
+
+        # Positive controls: unchanged open PR and a PR merged while being read stay accepted.
+        self.assertIn(f"at {head['sha']}", run_with_final({}))
+        self.assertIn(f"at {head['sha']}", run_with_final({"state": "closed", "merged_at": "2026-12-30T13:00:00Z"}))
+
     def test_no_pull_request_is_no_answer(self):
         waited = []
         self.answers[f"repos/{winget.CATALOG}/pulls/9"] = None
