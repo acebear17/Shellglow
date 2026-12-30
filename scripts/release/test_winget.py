@@ -332,6 +332,24 @@ class Plan(Case):
         self.assertRegex(self.plan().reason, "closed without merging")
         self.assertTrue(self.plan(again=True).send)
 
+    def test_a_closed_named_one_does_not_mask_an_open_unnamed_one(self):
+        self.searched = [pull(7, state="closed")]
+        self.others = [pull(8, title="New things")]
+        answer = self.plan()
+        self.assertFalse(answer.send)
+        self.assertEqual(answer.pull, 8)
+        self.assertRegex(answer.reason, "is open")
+        # With again=True, the unnamed open PR still blocks duplicate submission and triggers confirm.
+        retry = self.plan(again=True)
+        self.assertFalse(retry.send)
+        self.assertEqual(retry.pull, 8)
+        # Without an unnamed open PR, the closed-unmerged refusal still holds.
+        self.others = []
+        closed = self.plan()
+        self.assertFalse(closed.send)
+        self.assertEqual(closed.pull, 0)
+        self.assertRegex(closed.reason, "closed without merging")
+
     def test_other_packages_versions_and_removals_do_not_count(self):
         self.searched = [pull(1, files=[("added", "manifests/s/Shellglow/Other/0.5.0/Shellglow.Other.yaml")]),
                          pull(2, version="0.4.0"), pull(3, version="0.5.0.1"),
