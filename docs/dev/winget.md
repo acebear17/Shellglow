@@ -40,7 +40,7 @@ If winget-pkgs closed the pull request without merging it, scheduled runs do not
 
 ## Try it without sending
 
-- **A published release:** a `workflow_dispatch` dry run (default `submit: false`) runs `plan`, `manifests`, and `check` without credentials, uploads `winget-manifests`, and reports in the summary whether the release would be submitted.
+- **A published release:** a `workflow_dispatch` dry run (default `submit: false`) uses the workflow's read-only token, does not submit a package, and reports in the `plan` summary whether the release would be submitted. When `manifests` passes verification, it uploads the `winget-manifests` artifact and `check` runs against it; currently generated manifests fail verification because they omit the runtime dependency (see [Dependencies](#dependencies)).
 - **A change to the manifests:** a pull request that touches them runs `trial`. It builds the installer from its real source around made-up programs, so it takes minutes, and updates from 0.3.1 as published. It then does the same with a copy of the manifests that names Microsoft's C++ runtime (see [Dependencies](#dependencies)).
 - **On your computer,** nothing is installed by:
 
