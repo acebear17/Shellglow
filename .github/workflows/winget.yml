@@ -162,7 +162,7 @@ jobs:
           AGAIN: ${{ inputs.again }}
           SUBMITTER: ${{ vars.WINGET_SUBMITTER }}
         run: |
-          if (-not $env:SUBMITTER) { throw 'WINGET_SUBMITTER is not set: see docs/dev/winget.md' }
+          if (-not $env:SUBMITTER) { throw 'WINGET_SUBMITTER is not set' }
           python scripts/release/winget.py plan --version $env:VERSION "--again=$env:AGAIN" "--submitter=$env:SUBMITTER"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python scripts/release/winget.py verify --version $env:VERSION --manifests manifests
@@ -181,7 +181,7 @@ jobs:
           WINGET_CREATE_GITHUB_TOKEN: ${{ secrets.WINGET_CREATE_GITHUB_TOKEN }}
           TITLE: ${{ needs.plan.outputs.title }}
         run: |
-          if (-not $env:WINGET_CREATE_GITHUB_TOKEN) { throw 'the winget environment has no WINGET_CREATE_GITHUB_TOKEN: see docs/dev/winget.md' }
+          if (-not $env:WINGET_CREATE_GITHUB_TOKEN) { throw 'the winget environment has no WINGET_CREATE_GITHUB_TOKEN' }
           & "$env:RUNNER_TEMP\wingetcreate.exe" submit --no-open --prtitle $env:TITLE manifests | Tee-Object -Variable said
           if ($LASTEXITCODE -ne 0) { throw "wingetcreate ended with $LASTEXITCODE" }
           # It can end well without one, when GitHub refuses it.

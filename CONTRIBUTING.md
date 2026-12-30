@@ -144,7 +144,7 @@ Because a release tag can't be moved or deleted, a release that fails spends its
 
 After publishing, open the release page for the published tag (and, for a full release, check that the latest-release link in `README.md` reaches it) and try the download link for each file in the download table once.
 
-`winget.yml` sends a full release to winget's catalog afterwards, once it is set up and you approve it: [docs/dev/winget.md](docs/dev/winget.md).
+`winget.yml` checks and submits full releases to winget's catalog through the `winget` environment when enabled: [docs/dev/winget.md](docs/dev/winget.md).
 
 ## Commit messages
 

@@ -6,7 +6,7 @@
 - **Amended:** 2026-12-20 — one MSI per architecture for both scopes, chosen on a page; the release's bills of
   materials in one archive, and the release checked as a whole (items 13 to 23).
 - **Amended:** 2026-12-26 — three winget entries per architecture instead of two, and releases sent to winget's
-  catalog by CI (items 22 and 24 to 27). Proposed: accepted when the maintainer merges it.
+  catalog by CI (items 22 and 24 to 27). Proposed.
 - **Amended:** 2026-12-27 — v0.4.0 goes out without a publisher's signature on its Windows files, for that one
   release (*Costs and risks*). ADR 0007 R3 isn't changed.
 - **Relates to:** ADR 0004 (M5 Windows packaging, M6 updates), ADR 0007 (R3 release integrity, R5 translation), ADR 0019 (updates, items 4 and 5), ADR 0021 (R9 unsafe code, R11), ADR 0067 (macOS)
@@ -177,8 +177,8 @@ when someone chooses everyone. Copies already installed must keep their way forw
     compared with what was checked, in full and without the token.
 27. **The token** is a classic one with `public_repo`, as winget-pkgs can be reached with no narrower one, of an
     account that has nothing else. It is a secret of an environment of its own, `winget`, limited to `main` and
-    approved by a maintainer; the release key's environment isn't involved. Until the maintainer sets
-    `WINGET_SUBMIT`, nothing is sent.
+    approved by a maintainer; the release key's environment isn't involved. Nothing is sent unless `WINGET_SUBMIT` is
+    set to `true`.
 
 ## Why
 It tells people what they need to know before anything is installed, and leaves the risky part to Windows Installer.

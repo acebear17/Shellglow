@@ -530,7 +530,7 @@ def confirm(get: Get, version: str, folder: Path, wanted: int, submitter: str, t
             wait: Callable[[float], None] = time.sleep) -> str:
     """The pull request and the commit that were compared with the manifests, when they say the same."""
     if not submitter:
-        raise Refused("whose pull request it has to be isn't set: WINGET_SUBMITTER (docs/dev/winget.md)")
+        raise Refused("whose pull request it has to be isn't set: WINGET_SUBMITTER")
     fork = f"{submitter}/{CATALOG.split('/')[1]}"
     for left in reversed(range(tries)):
         # GitHub can take a moment to know a new pull request everywhere.
