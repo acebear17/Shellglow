@@ -305,6 +305,17 @@ class Plan(Case):
         with self.assertRaisesRegex(winget.Refused, "more than one"):
             self.plan()
 
+    def test_named_and_unnamed_open_ones_are_both_found(self):
+        self.searched = [pull(7)]
+        self.others = [pull(8, title="New things")]
+        with self.assertRaisesRegex(winget.Refused, "more than one"):
+            self.plan()
+        # Same PR appearing in both named search and full open scan is not a duplicate.
+        self.others = [pull(7)]
+        same = self.plan()
+        self.assertFalse(same.send)
+        self.assertEqual(same.pull, 7)
+
     def test_no_answer_is_not_an_empty_one(self):
         with self.subTest("half a search"), self.assertRaises(winget.Unanswered):
             self.incomplete = True
@@ -359,6 +370,12 @@ class Plan(Case):
     def test_a_second_first_submission_waits(self):
         self.catalog, self.searched = [], [pull(7, version="0.4.0")]
         self.assertRegex(self.plan().reason, "first pull request is still open")
+        # An unnamed open PR for the requested version must not be masked by a named open PR for another version.
+        self.others = [pull(8, title="New things")]
+        answer = self.plan()
+        self.assertFalse(answer.send)
+        self.assertEqual(answer.pull, 8)
+        self.assertRegex(answer.reason, "is open")
 
     def test_an_older_one_than_the_catalog_has_is_not_sent(self):
         self.catalog = ["0.5.0"]

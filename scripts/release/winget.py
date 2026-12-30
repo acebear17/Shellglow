@@ -364,13 +364,9 @@ def reason_not_to_send(get: Get, version: str, catalog: list[str], again: bool, 
     """Why not, if so, and the open pull request for this version, if that is why."""
     if version in catalog:
         return f"winget's catalog has {version}", 0
-    # Those that name it first: that is quick, and mostly the answer. Before anything is sent or a closed one masks an
-    # open one that doesn't name the package, all that are open.
-    named = [(p, sent) for p in pull_requests(get, version, submitter) if (sent := versions_sent(get, p["number"]))]
-    reason, pull = reason_among(named, version, catalog, again=True)
-    if reason:
-        return reason, pull
-    seen = {p["number"]: (p, sent) for p, sent in named}
+    # Named and fork PRs cover closed and merged ones; every_open_one covers all open PRs, including unnamed ones.
+    seen = {p["number"]: (p, sent) for p in pull_requests(get, version, submitter)
+            if (sent := versions_sent(get, p["number"]))}
     for p, sent in every_open_one(get):
         seen[p["number"]] = (p, sent)
     return reason_among(list(seen.values()), version, catalog, again)
