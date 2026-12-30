@@ -839,6 +839,7 @@ class Manifests(Case):
             "retargeted repo": {"base": base | {"repo": other}},
             "other user": {"user": {"login": "someone"}},
             "other fork": {"head": head | {"repo": other}},
+            "changed file count": {"changed_files": 4},
         }.items():
             with self.subTest(what), self.assertRaises(winget.Refused):
                 run_with_final(changes)

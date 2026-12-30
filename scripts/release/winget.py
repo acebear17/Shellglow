@@ -568,7 +568,7 @@ def confirm(get: Get, version: str, folder: Path, wanted: int, submitter: str, t
         raise Refused(f"{where} doesn't say what was checked: {'; '.join(different)}")
     after = there(get, f"repos/{CATALOG}/pulls/{wanted}")
     _, after_head = check_pull(after)
-    if after_head["sha"] != head["sha"]:
+    if after_head["sha"] != head["sha"] or after.get("changed_files") != len(files):
         raise Refused(f"{where} changed while it was read")
     return f"{where} at {head['sha']}"
 
