@@ -186,7 +186,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "wingetcreate ended with $LASTEXITCODE" }
           # It can end well without one, when GitHub refuses it.
           $pulls = @([regex]::Matches(($said -join "`n"), 'https://github\.com/microsoft/winget-pkgs/pull/(\d+)') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique)
-          if ($pulls.Count -ne 1) { throw "wingetcreate named $($pulls.Count) pull requests, not one. Look at winget-pkgs, then run this again: it finds one that is there" }
+          if ($pulls.Count -ne 1) { throw "wingetcreate named $($pulls.Count) pull requests, not one" }
           "pull=$($pulls[0])" | Out-File -Append -Encoding utf8 $env:GITHUB_OUTPUT
   # The pull request says what was checked, all of it. Without a credential, and apart from sending: also in a run that
   # finds a pull request already there, so neither starting again nor the next look passes over this.

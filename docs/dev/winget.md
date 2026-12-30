@@ -21,18 +21,18 @@ It looks by itself because nothing can tell it. `release.yml` publishes with the
 
 **What is never sent:** a draft, a pre-release, a release GitHub doesn't mark immutable, one before 0.4.0, one without an installer for each processor, one older than the catalog's newest, one that is there already, or one whose manifests don't name Microsoft's runtime (see [Dependencies](#dependencies)). Each has a test in `scripts/release/test_winget.py`.
 
-**Trying again is safe.** Run the failed run again, or start a new one: it stops at what is already there. Whether it is there is decided by the files of a pull request, not by its title. `winget.py` first looks at the pull requests that name Shellglow and at those from our fork. If they give no reason to stop, it reads the files of every open pull request in winget-pkgs, which takes fifteen to twenty minutes, before it says that a release is to be sent. `submit` does that again after the environment gate.
+**Idempotent runs.** Re-running a failed run or starting a new run stops if the version or a pull request for it is already present. Whether it is there is decided by the files of a pull request, not by its title. `winget.py` first looks at the pull requests that name Shellglow and at those from our fork. If they give no reason to stop, it reads the files of every open pull request in winget-pkgs, which takes fifteen to twenty minutes, before it says that a release is to be sent. `submit` does that again after the environment gate.
 
-**Only a whole list counts.** Reading all open pull requests takes some minutes, and meanwhile others are opened, changed, closed and reopened. GitHub counts the open ones at the start and at the end, and both numbers have to be exactly those the run listed, allowing for those GitHub says were closed or reopened. At the end, the run reads again each one that changed since the start, also if it had read it before. The files of each have to be as many as GitHub counts; otherwise the run looks at what is in Shellglow's folder at that pull request's commit. If the numbers differ after three tries, or one about Shellglow was closed or merged meanwhile, the run stops and sends nothing. Run it again, or wait for the next look.
+**Only a whole list counts.** Reading all open pull requests takes some minutes, and meanwhile others are opened, changed, closed and reopened. GitHub counts the open ones at the start and at the end, and both numbers have to be exactly those the run listed, allowing for those GitHub says were closed or reopened. At the end, the run reads again each one that changed since the start, also if it had read it before. The files of each have to be as many as GitHub counts; otherwise the run looks at what is in Shellglow's folder at that pull request's commit. If the numbers differ after three tries, or one about Shellglow was closed or merged meanwhile, the run stops and sends nothing.
 
 Two cases are left:
 
 - Someone can open one after the last look, which is at the end of that list, and before ours, leaving two open pull requests for the same version in winget-pkgs.
 - One that was closed without merging and names Shellglow nowhere in its title, text or comments isn't found, so it doesn't stop ours.
 
-A run that finds a pull request open sends nothing and compares it with what was checked, so a failed `confirm` isn't passed over: each look fails until the pull request is right, closed or merged. That is for the newest release only. For an older one, run the workflow by hand with its `version`.
+A run that finds a pull request open sends nothing and compares it with what was checked, so a failed `confirm` isn't passed over: each look fails until the pull request is right, closed or merged. That is for the newest release only; checking an older release requires passing its `version` input.
 
-If winget-pkgs closed the pull request without merging it, the workflow doesn't submit it again automatically; manual dispatch requires `submit` and `again`.
+If winget-pkgs closed the pull request without merging it, scheduled runs do not resubmit it; overriding that check requires the `again` input.
 
 **When `confirm` fails,** the pull request is already public in winget-pkgs and either differs from the verified manifests, targets the wrong repository or branch, adds unexpected files, or does not match `WINGET_SUBMITTER`. The run log lists the exact differences.
 
@@ -40,7 +40,7 @@ If winget-pkgs closed the pull request without merging it, the workflow doesn't 
 
 ## Try it without sending
 
-- **A published release:** Actions, **winget**, **Run workflow**, with `submit` left empty. It does everything but `submit`, and needs no credential. The manifests are the run's artifact `winget-manifests`. The summary says whether the release would be sent.
+- **A published release:** a `workflow_dispatch` dry run (default `submit: false`) runs `plan`, `manifests`, and `check` without credentials, uploads `winget-manifests`, and reports in the summary whether the release would be submitted.
 - **A change to the manifests:** a pull request that touches them runs `trial`. It builds the installer from its real source around made-up programs, so it takes minutes, and updates from 0.3.1 as published. It then does the same with a copy of the manifests that names Microsoft's C++ runtime (see [Dependencies](#dependencies)).
 - **On your computer,** nothing is installed by:
 
@@ -79,7 +79,7 @@ winget refuses a second entry for the same processor when one has no scope, unle
 
 ### Dependencies
 
-`winget.py` refuses manifests in which any entry omits the Visual C++ runtime dependency for its architecture (`Microsoft.VCRedist.2015+.x64` or `.arm64`, with a minimum version). Because `make.ps1` does not emit `Dependencies` entries yet, `verify` rejects current manifests for submission. Shellglow's programs need Microsoft's Visual C++ runtime, and winget shows no installer pages, so the manifests declare it. `check.ps1` handles that dependency:
+Shellglow's programs need Microsoft's Visual C++ runtime, and winget shows no installer pages, so submitted manifests are required to declare the runtime dependency for each architecture (`Microsoft.VCRedist.2015+.x64` or `.arm64`, with a minimum version). `winget.py` enforces this rule in `verify` and refuses any manifest entry that omits it. Currently, `make.ps1` does not yet emit `Dependencies` entries, so `verify` rejects manifests generated by `make.ps1` until runtime dependency emission is added. `check.ps1` already supports verifying that dependency:
 
 - winget looks for a dependency only in the catalog the package is from. So the test catalog also has each package the manifests name, as winget-pkgs has it that day, and winget downloads it from Microsoft.
 - When they name the runtime, `check.ps1` also takes it away and has winget install and update Shellglow without it: winget has to bring it first, and leave it there when Shellglow goes. It does the same with an older runtime, pinned with its SHA-256, which winget has to update. If that one isn't older than what the manifests ask for, the check fails and doesn't skip.

@@ -274,7 +274,7 @@ def every_open_one(get: Get) -> list[tuple[dict, set[str]]]:
     ours = {n: versions for n, versions in sorted(sent.items()) if versions}
     for n in ours:
         if n in changes and changes[n][-1][1] == "closed":
-            raise Unanswered(f"{address(n)} is about {IDENTIFIER} and was closed or merged just now. Try again")
+            raise Unanswered(f"{address(n)} is about {IDENTIFIER} and was closed or merged just now")
     return [({"number": n, "state": "open", "html_url": address(n), "merged_at": None}, versions) for n, versions in ours.items()]
 
 
@@ -318,7 +318,7 @@ def last_look(get: Get, sent: dict[int, set[str]], since: str, started: str, cou
         here = sum(was_open(n, moment) for n in known if n <= highest)
         if here != count:
             raise Unanswered(f"at the {when}, GitHub counted {count} open pull requests in the catalog, and {here} are "
-                             "accounted for. Try again")
+                             "accounted for")
     for n, node in recent.items():
         sent[n] = versions_of(get, node)
     # Closed ones too: one may have been merged before it was read.
@@ -375,16 +375,14 @@ def reason_among(pulls: list[tuple[dict, set[str]]], version: str, catalog: list
     same = [p for p, sent in pulls if version in sent]
     is_open = [p for p in same if p["state"] == "open"]
     if len(is_open) > 1:
-        raise Refused(f"{version} has more than one open pull request: {', '.join(p['html_url'] for p in is_open)}. "
-                      "Close all but one")
+        raise Refused(f"{version} has more than one open pull request: {', '.join(p['html_url'] for p in is_open)}")
     if is_open:
         return f"a pull request for {version} is open: {is_open[0]['html_url']}", is_open[0]["number"]
     for pull in same:
         if pull["merged_at"]:
             return f"the pull request for {version} was merged: {pull['html_url']}", 0
     if same and not again:
-        return (f"the pull request for {version} was closed without merging: {same[-1]['html_url']}. Read why, then "
-                "run winget.yml by hand with `again`"), 0
+        return f"the pull request for {version} was closed without merging: {same[-1]['html_url']}", 0
     newer = [v for v in catalog if (number(v) or ()) > (number(version) or ())]
     if newer:
         return f"winget's catalog has a newer version: {newer[-1]}", 0
@@ -559,13 +557,13 @@ def confirm(get: Get, version: str, folder: Path, wanted: int, submitter: str, t
         # Whole, and at that commit: a branch can move while it is read.
         blob = there(get, f"repos/{fork}/contents/{file['filename']}?ref={head['sha']}")
         if blob["sha"] != file["sha"]:
-            raise Refused(f"{where} changed while it was read. Try again")
+            raise Refused(f"{where} changed while it was read")
         name = paths[file["filename"]]
         theirs[name] = understood(name, base64.b64decode(blob["content"]).decode("utf-8"))
     if different := differences(manifests(folder), theirs):
-        raise Refused(f"{where} doesn't say what was checked: {'; '.join(different)}. Close it, or correct it there")
+        raise Refused(f"{where} doesn't say what was checked: {'; '.join(different)}")
     if there(get, f"repos/{CATALOG}/pulls/{wanted}")["head"]["sha"] != head["sha"]:
-        raise Refused(f"{where} changed while it was read. Try again")
+        raise Refused(f"{where} changed while it was read")
     return f"{where} at {head['sha']}"
 
 
