@@ -542,6 +542,28 @@ fn rename_asks_nothing_after_filtering_out_the_only_choice() {
 }
 
 #[test]
+fn shift_up_starts_at_the_frame_after_hiding_the_anchor_dotfile() {
+    let w = world();
+    let dir = Folder::new();
+    let a = w.ui.api();
+    files_with_dotfile(&w, &dir);
+    w.ui.file_cursor(1, 0, false, false);
+    check_file_choice(&w, &[".draft"]);
+    w.ui.file_cursor(1, 3, true, false);
+    assert_eq!(a.get_right().cursor, 3);
+    check_file_choice(&w, &[".draft"]);
+
+    w.ui.file_hidden(1);
+    assert_eq!(right_file_names(&w), ["a.txt", "keep.txt", "skip.log"]);
+    assert_eq!(a.get_right().cursor, 2);
+
+    // Shift-Up starts at "skip.log". The old anchor row now holds "a.txt".
+    w.ui.file_cursor(1, 1, false, true);
+    assert_eq!(a.get_right().cursor, 1);
+    check_file_choice(&w, &["keep.txt", "skip.log"]);
+}
+
+#[test]
 fn what_is_typed_as_permissions_is_read_strictly() {
     use crate::sides::{mode_start, parse_mode};
     assert_eq!(parse_mode("644"), Some(0o644));
