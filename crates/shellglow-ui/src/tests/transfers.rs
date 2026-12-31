@@ -370,28 +370,34 @@ fn check_file_choice(w: &World, expected: &[&str]) {
     assert_eq!(side.chosen, expected.len() as i32);
 }
 
+// Capture and cancel even a prompt that should never have opened.
+fn cancel_file_prompt(w: &World) -> Option<(String, Option<String>, bool)> {
+    let a = w.ui.api();
+    if !a.get_prompt_open() {
+        return None;
+    }
+    let title = a.get_prompt_title().to_string();
+    let field = a.get_prompt_field().then(|| a.get_prompt_text().to_string());
+    let danger = a.get_prompt_danger();
+    w.ui.prompt_done(false);
+    assert!(!a.get_prompt_open());
+    Some((title, field, danger))
+}
+
+fn expected_rename_prompt(name: &str) -> (String, Option<String>, bool) {
+    ("Rename".to_string(), Some(name.to_string()), false)
+}
+
 fn check_delete_and_rename(w: &World, target: Option<&str>) {
     let a = w.ui.api();
-    // Capture and cancel both prompts, including any that should never have opened.
-    let cancel = || {
-        if !a.get_prompt_open() {
-            return None;
-        }
-        let title = a.get_prompt_title().to_string();
-        let field = a.get_prompt_field().then(|| a.get_prompt_text().to_string());
-        let danger = a.get_prompt_danger();
-        w.ui.prompt_done(false);
-        assert!(!a.get_prompt_open());
-        Some((title, field, danger))
-    };
     assert!(!a.get_prompt_open());
     let count_before_actions = a.get_right().chosen;
     w.ui.file_remove(1);
-    let delete = cancel();
+    let delete = cancel_file_prompt(w);
     w.ui.side_action(1, "rename");
-    let rename = cancel();
+    let rename = cancel_file_prompt(w);
     let expected_delete = target.map(|name| (format!("Delete {name} for good?"), None, true));
-    let expected_rename = target.map(|name| ("Rename".to_string(), Some(name.to_string()), false));
+    let expected_rename = target.map(expected_rename_prompt);
     assert_eq!((delete, rename), (expected_delete, expected_rename));
     assert_eq!(count_before_actions, target.as_slice().len() as i32);
     check_file_choice(w, target.as_slice());
@@ -456,6 +462,79 @@ fn delete_and_rename_keep_the_selected_match_when_filtering() {
     w.ui.file_filter(1, ".log");
     assert_eq!(right_file_names(&w), ["skip.log"]);
     check_delete_and_rename(&w, None);
+}
+
+// Exercise Rename before any other action can change the selection or the frame.
+fn check_rename_first(w: &World, target: Option<&str>) {
+    let a = w.ui.api();
+    assert!(!a.get_prompt_open());
+    let count_before = a.get_right().chosen;
+    w.ui.side_action(1, "rename");
+    let rename = cancel_file_prompt(w);
+    assert_eq!(rename, target.map(expected_rename_prompt));
+    assert_eq!(count_before, target.as_slice().len() as i32);
+    check_file_choice(w, target.as_slice());
+}
+
+#[test]
+fn rename_uses_the_visible_choice_after_hiding_dotfiles() {
+    let w = world();
+    let dir = Folder::new();
+    files_with_dotfile(&w, &dir);
+    w.ui.file_pick(1, 2, false, false);
+    w.ui.file_pick(1, 0, true, false);
+    check_file_choice(&w, &[".draft", "keep.txt"]);
+    w.ui.file_hidden(1);
+    assert_eq!(right_file_names(&w), ["a.txt", "keep.txt", "skip.log"]);
+    assert_eq!(w.ui.api().get_right().cursor, 0);
+    check_rename_first(&w, Some("keep.txt"));
+}
+
+#[test]
+fn rename_asks_nothing_after_hiding_the_only_chosen_dotfile() {
+    let w = world();
+    let dir = Folder::new();
+    files_with_dotfile(&w, &dir);
+    w.ui.file_pick(1, 0, false, false);
+    check_file_choice(&w, &[".draft"]);
+    w.ui.file_hidden(1);
+    assert_eq!(right_file_names(&w), ["a.txt", "keep.txt", "skip.log"]);
+    check_rename_first(&w, None);
+}
+
+#[test]
+fn rename_uses_the_selected_match_after_filtering_out_another_choice() {
+    let w = world();
+    let dir = Folder::new();
+    files_with_dotfile(&w, &dir);
+    w.ui.file_pick(1, 2, false, false);
+    w.ui.file_pick(1, 3, true, false);
+    check_file_choice(&w, &["keep.txt", "skip.log"]);
+    w.ui.file_filter(1, ".txt");
+    assert_eq!(right_file_names(&w), ["a.txt", "keep.txt"]);
+    assert_eq!(w.ui.api().get_right().cursor, 0);
+    check_rename_first(&w, Some("keep.txt"));
+}
+
+#[test]
+fn rename_asks_nothing_after_filtering_out_the_only_choice() {
+    let w = world();
+    let dir = Folder::new();
+    files_with_dotfile(&w, &dir);
+    w.ui.file_pick(1, 2, false, false);
+    check_file_choice(&w, &["keep.txt"]);
+    w.ui.file_filter(1, ".log");
+    assert_eq!(right_file_names(&w), ["skip.log"]);
+    check_rename_first(&w, None);
+
+    // The same filtered row can be renamed when it was explicitly chosen.
+    w.ui.file_filter(1, "");
+    check_file_choice(&w, &[]);
+    w.ui.file_pick(1, 3, false, false);
+    check_file_choice(&w, &["skip.log"]);
+    w.ui.file_filter(1, ".log");
+    assert_eq!(right_file_names(&w), ["skip.log"]);
+    check_rename_first(&w, Some("skip.log"));
 }
 
 #[test]
