@@ -253,6 +253,48 @@ fn shift_selection_follows_the_anchor_file_after_sorting() {
 }
 
 #[test]
+fn keyboard_selection_keeps_its_anchor_across_sorting_and_ctrl_moves() {
+    let w = world();
+    let dir = Folder::new();
+    let a = w.ui.api();
+    let rows = || a.get_right().files.iter().map(|f| f.name.to_string()).collect::<Vec<_>>();
+    let check = |cursor: i32, expected: &[&str]| {
+        let side = a.get_right();
+        assert_eq!(side.cursor, cursor);
+        let chosen: Vec<_> = side.files.iter().filter(|f| f.chosen).map(|f| f.name.to_string()).collect();
+        assert_eq!(chosen.as_slice(), expected, "cursor at row {cursor}");
+        assert_eq!(side.chosen, expected.len() as i32);
+    };
+    let entries = ["f", "e", "d", "c", "a", "b"].into_iter().map(|n| file(n, 0o100644)).collect();
+    chosen_on(&w, &dir.0.join("right"), true, entries);
+    w.ui.show_side(1);
+    assert_eq!(rows(), ["a", "b", "c", "d", "e", "f"]);
+    w.ui.file_cursor(1, 1, false, false);
+    check(1, &["b"]);
+    w.ui.file_sort(1, 0);
+    assert_eq!(rows(), ["f", "e", "d", "c", "b", "a"]);
+    check(4, &["b"]);
+
+    // Ctrl-Up frames "c". Shift-Up still starts at "b", whose old row now holds "e".
+    w.ui.file_cursor(1, 3, true, false);
+    check(3, &["b"]);
+    w.ui.file_cursor(1, 2, false, true);
+    check(2, &["d", "c", "b"]);
+    w.ui.file_cursor(1, 1, false, true);
+    check(1, &["e", "d", "c", "b"]);
+    w.ui.file_cursor(1, 2, false, true);
+    check(2, &["d", "c", "b"]);
+
+    // Plain End starts a new range at "a". Ctrl-Up moves the frame back to the old anchor.
+    w.ui.file_cursor(1, 5, false, false);
+    check(5, &["a"]);
+    w.ui.file_cursor(1, 4, true, false);
+    check(4, &["a"]);
+    w.ui.file_cursor(1, 3, false, true);
+    check(3, &["c", "b", "a"]);
+}
+
+#[test]
 fn what_is_typed_as_permissions_is_read_strictly() {
     use crate::sides::{mode_start, parse_mode};
     assert_eq!(parse_mode("644"), Some(0o644));
