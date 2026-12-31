@@ -295,6 +295,52 @@ fn keyboard_selection_keeps_its_anchor_across_sorting_and_ctrl_moves() {
 }
 
 #[test]
+fn shift_click_starts_at_the_frame_when_a_filter_hides_the_anchor() {
+    let w = world();
+    let dir = Folder::new();
+    let a = w.ui.api();
+    let rows = || a.get_right().files.iter().map(|f| f.name.to_string()).collect::<Vec<_>>();
+    let check = |cursor: i32, expected: &[&str]| {
+        let side = a.get_right();
+        assert_eq!(side.cursor, cursor);
+        let chosen: Vec<_> = side.files.iter().filter(|f| f.chosen).map(|f| f.name.to_string()).collect();
+        assert_eq!(chosen.as_slice(), expected, "cursor at row {cursor}");
+        assert_eq!(side.chosen, expected.len() as i32);
+    };
+    let all = ["a.txt", "b.log", "c.txt", "d.txt", "e.txt", "f.txt", "g.txt", "h.txt"];
+    let entries = all.into_iter().rev().map(|name| file(name, 0o100644)).collect();
+    chosen_on(&w, &dir.0.join("right"), true, entries);
+    w.ui.show_side(1);
+    let hide_anchor = || {
+        assert_eq!(rows(), all);
+        w.ui.file_pick(1, 1, false, false);
+        check(1, &["b.log"]);
+        w.ui.file_cursor(1, 6, true, false);
+        check(6, &["b.log"]);
+        w.ui.file_filter(1, ".txt");
+        assert_eq!(rows(), ["a.txt", "c.txt", "d.txt", "e.txt", "f.txt", "g.txt", "h.txt"]);
+        check(5, &[]);
+    };
+
+    // The frame follows "g.txt". Starting at the old row 1 would select "c.txt" through "e.txt".
+    hide_anchor();
+    w.ui.file_pick(1, 3, false, true);
+    check(3, &["e.txt", "f.txt", "g.txt"]);
+    w.ui.file_filter(1, "");
+    check(4, &["e.txt", "f.txt", "g.txt"]);
+
+    // Bring "b.log" back before Shift-clicking. The frame can still move freely with Ctrl.
+    hide_anchor();
+    w.ui.file_filter(1, "");
+    assert_eq!(rows(), all);
+    check(6, &[]);
+    w.ui.file_cursor(1, 5, true, false);
+    check(5, &[]);
+    w.ui.file_pick(1, 3, false, true);
+    check(3, &["d.txt", "e.txt", "f.txt"]);
+}
+
+#[test]
 fn what_is_typed_as_permissions_is_read_strictly() {
     use crate::sides::{mode_start, parse_mode};
     assert_eq!(parse_mode("644"), Some(0o644));
