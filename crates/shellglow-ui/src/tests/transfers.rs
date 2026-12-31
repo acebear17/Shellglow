@@ -384,8 +384,8 @@ fn cancel_file_prompt(w: &World) -> Option<(String, Option<String>, bool)> {
     Some((title, field, danger))
 }
 
-fn expected_rename_prompt(name: &str) -> (String, Option<String>, bool) {
-    ("Rename".to_string(), Some(name.to_string()), false)
+fn expected_rename_prompt(w: &World, name: &str) -> (String, Option<String>, bool) {
+    (w.ui.say("rename", "", ""), Some(name.to_string()), false)
 }
 
 fn check_delete_and_rename(w: &World, target: Option<&str>) {
@@ -396,8 +396,12 @@ fn check_delete_and_rename(w: &World, target: Option<&str>) {
     let delete = cancel_file_prompt(w);
     w.ui.side_action(1, "rename");
     let rename = cancel_file_prompt(w);
-    let expected_delete = target.map(|name| (format!("Delete {name} for good?"), None, true));
-    let expected_rename = target.map(expected_rename_prompt);
+    let expected_delete = target.map(|name| {
+        let title = w.ui.say("remove-files", name, "");
+        assert!(title.contains(name), "the translated question {title:?} must name {name:?}");
+        (title, None, true)
+    });
+    let expected_rename = target.map(|name| expected_rename_prompt(w, name));
     assert_eq!((delete, rename), (expected_delete, expected_rename));
     assert_eq!(count_before_actions, target.as_slice().len() as i32);
     check_file_choice(w, target.as_slice());
@@ -471,7 +475,7 @@ fn check_rename_first(w: &World, target: Option<&str>) {
     let count_before = a.get_right().chosen;
     w.ui.side_action(1, "rename");
     let rename = cancel_file_prompt(w);
-    assert_eq!(rename, target.map(expected_rename_prompt));
+    assert_eq!(rename, target.map(|name| expected_rename_prompt(w, name)));
     assert_eq!(count_before, target.as_slice().len() as i32);
     check_file_choice(w, target.as_slice());
 }
