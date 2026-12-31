@@ -161,23 +161,24 @@ fn permissions_and_copy_leave_filtered_files_alone() {
     two_sides(&w, &dir);
 
     // Permissions: sort downwards first so pruning runs while visible indices are still in order, then
-    // filter to one chosen file; only the visible file is asked about and changed.
-    let entries = vec![file("a", 0o100644), file("b", 0o100755), file("c", 0o100755)];
+    // filter to a non-zero entry; only that visible file is asked about and changed.
+    let entries = vec![file("a", 0o100644), file("b", 0o100644), file("c", 0o100755)];
     let fs = chosen_on(&w, &dir.0.join("right"), true, entries);
     w.ui.file_sort(1, 0);
-    w.ui.file_filter(1, "a");
+    w.ui.file_filter(1, "c");
     w.ui.side_action(1, "mode");
     assert!(a.get_prompt_open());
     assert_eq!(a.get_prompt_title(), "Permissions");
-    assert_eq!(a.get_prompt_text(), "644");
+    assert_eq!(a.get_prompt_text(), "755");
     assert_eq!(a.get_right().chosen, 1);
     super::answer(&w.ui, "600", true);
-    super::wait_until(|| !fs.set.lock().unwrap().is_empty());
+    // Install the next fixture so side 1 drops `fs` and the wait covers the whole worker loop.
+    let all = chosen_on(&w, &dir.0.join("right"), true, vec![file("a", 0o100644), file("b", 0o100644)]);
+    super::wait_until(|| Arc::strong_count(&fs) == 1);
     let set = fs.set.lock().unwrap().clone();
-    assert_eq!(set, vec![(dir.at("right/a"), 0o600)]);
+    assert_eq!(set, vec![(dir.at("right/c"), 0o600)]);
 
     // Control: without a filter, permissions still apply to every chosen file even when sorted downwards.
-    let all = chosen_on(&w, &dir.0.join("right"), true, vec![file("a", 0o100644), file("b", 0o100644)]);
     w.ui.file_filter(1, "");
     assert_eq!(a.get_right().chosen, 2);
     w.ui.side_action(1, "mode");
@@ -185,30 +186,34 @@ fn permissions_and_copy_leave_filtered_files_alone() {
     assert_eq!(a.get_prompt_title(), "Permissions of 2 items");
     assert_eq!(a.get_prompt_text(), "644");
     super::answer(&w.ui, "600", true);
-    super::wait_until(|| all.set.lock().unwrap().len() == 2);
+    // Install the copy fixture so side 1 drops `all` and the wait covers the whole worker loop.
+    chosen_on(&w, &dir.0.join("right"), true, vec![file("a", 0o100644), file("b", 0o100755)]);
+    super::wait_until(|| Arc::strong_count(&all) == 1);
     let set = all.set.lock().unwrap().clone();
     assert_eq!(set, vec![(dir.at("right/a"), 0o600), (dir.at("right/b"), 0o600)]);
 
-    // Copy: with a filter active, only the matching chosen file is queued.
-    chosen_on(&w, &dir.0.join("right"), true, vec![file("a", 0o100644), file("b", 0o100755)]);
-    w.ui.file_filter(1, "a");
+    // Copy: with a filter active on a later entry, only the matching chosen file is queued.
+    w.ui.file_filter(1, "b");
     assert_eq!(a.get_right().chosen, 1);
     w.ui.file_copy(1);
-    assert_eq!(targets(&w), vec![dir.at("left/a")]);
+    assert_eq!(targets(&w), vec![dir.at("left/b")]);
 
     // Clearing the filter brings hidden rows back without restoring them to the choice.
     chosen_on(&w, &dir.0.join("right"), true, vec![file("a", 0o100644), file("b", 0o100755)]);
-    w.ui.file_filter(1, "a");
+    w.ui.file_filter(1, "b");
     w.ui.file_filter(1, "");
     assert_eq!(a.get_right().files.row_count(), 2);
     assert_eq!(a.get_right().chosen, 1);
+    let chosen: Vec<String> =
+        a.get_right().files.iter().filter(|f| f.chosen).map(|f| f.name.to_string()).collect();
+    assert_eq!(chosen, ["b"]);
 
     // Control: without a filter, copy queues every chosen file.
     chosen_on(&w, &dir.0.join("right"), true, vec![file("c", 0o100644), file("d", 0o100755)]);
     w.ui.file_filter(1, "");
     assert_eq!(a.get_right().chosen, 2);
     w.ui.file_copy(1);
-    assert_eq!(targets(&w), vec![dir.at("left/a"), dir.at("left/c"), dir.at("left/d")]);
+    assert_eq!(targets(&w), vec![dir.at("left/b"), dir.at("left/c"), dir.at("left/d")]);
     w.ui.core.transfers.close();
 }
 
