@@ -350,6 +350,114 @@ fn shift_click_starts_at_the_frame_when_a_filter_hides_the_anchor() {
     check(5, &["f.txt", "g.txt", "h.txt"]);
 }
 
+fn right_file_names(w: &World) -> Vec<String> {
+    w.ui.api().get_right().files.iter().map(|f| f.name.to_string()).collect()
+}
+
+fn files_with_dotfile(w: &World, dir: &Folder) {
+    let names = [".draft", "skip.log", "a.txt", "keep.txt"];
+    let entries = names.into_iter().map(|name| file(name, 0o100644)).collect();
+    chosen_on(w, &dir.0.join("right"), true, entries);
+    w.ui.file_hidden(1);
+    assert!(w.ui.api().get_right().hidden);
+    assert_eq!(right_file_names(w), [".draft", "a.txt", "keep.txt", "skip.log"]);
+}
+
+fn check_file_choice(w: &World, expected: &[&str]) {
+    let side = w.ui.api().get_right();
+    let chosen: Vec<_> = side.files.iter().filter(|f| f.chosen).map(|f| f.name.to_string()).collect();
+    assert_eq!(chosen.as_slice(), expected);
+    assert_eq!(side.chosen, expected.len() as i32);
+}
+
+fn check_delete_and_rename(w: &World, target: Option<&str>) {
+    let a = w.ui.api();
+    // Capture and cancel both prompts, including any that should never have opened.
+    let cancel = || {
+        if !a.get_prompt_open() {
+            return None;
+        }
+        let title = a.get_prompt_title().to_string();
+        let field = a.get_prompt_field().then(|| a.get_prompt_text().to_string());
+        let danger = a.get_prompt_danger();
+        w.ui.prompt_done(false);
+        assert!(!a.get_prompt_open());
+        Some((title, field, danger))
+    };
+    assert!(!a.get_prompt_open());
+    let count_before_actions = a.get_right().chosen;
+    w.ui.file_remove(1);
+    let delete = cancel();
+    w.ui.side_action(1, "rename");
+    let rename = cancel();
+    let expected_delete = target.map(|name| (format!("Delete {name} for good?"), None, true));
+    let expected_rename = target.map(|name| ("Rename".to_string(), Some(name.to_string()), false));
+    assert_eq!((delete, rename), (expected_delete, expected_rename));
+    assert_eq!(count_before_actions, target.as_slice().len() as i32);
+    check_file_choice(w, target.as_slice());
+}
+
+#[test]
+fn delete_and_rename_keep_only_the_visible_choice_when_dotfiles_are_hidden() {
+    let w = world();
+    let dir = Folder::new();
+    files_with_dotfile(&w, &dir);
+    w.ui.file_pick(1, 2, false, false);
+    w.ui.file_pick(1, 0, true, false);
+    check_file_choice(&w, &[".draft", "keep.txt"]);
+
+    // The frame falls back to "a.txt" when ".draft" disappears. Only "keep.txt" was also chosen.
+    w.ui.file_hidden(1);
+    assert_eq!(right_file_names(&w), ["a.txt", "keep.txt", "skip.log"]);
+    assert_eq!(w.ui.api().get_right().cursor, 0);
+    check_delete_and_rename(&w, Some("keep.txt"));
+    w.ui.file_hidden(1);
+    assert_eq!(right_file_names(&w), [".draft", "a.txt", "keep.txt", "skip.log"]);
+    check_file_choice(&w, &["keep.txt"]);
+}
+
+#[test]
+fn delete_and_rename_ask_nothing_when_the_only_choice_is_hidden() {
+    let w = world();
+    let dir = Folder::new();
+    files_with_dotfile(&w, &dir);
+    w.ui.file_pick(1, 0, false, false);
+    check_file_choice(&w, &[".draft"]);
+    w.ui.file_hidden(1);
+    assert_eq!(right_file_names(&w), ["a.txt", "keep.txt", "skip.log"]);
+    check_delete_and_rename(&w, None);
+    w.ui.file_hidden(1);
+    assert_eq!(right_file_names(&w), [".draft", "a.txt", "keep.txt", "skip.log"]);
+    check_file_choice(&w, &[]);
+}
+
+#[test]
+fn delete_and_rename_keep_the_selected_match_when_filtering() {
+    let w = world();
+    let dir = Folder::new();
+    files_with_dotfile(&w, &dir);
+    w.ui.file_pick(1, 2, false, false);
+    w.ui.file_filter(1, ".txt");
+    assert_eq!(right_file_names(&w), ["a.txt", "keep.txt"]);
+    check_delete_and_rename(&w, Some("keep.txt"));
+
+    // Repeat with a second chosen file that the filter excludes.
+    w.ui.file_filter(1, "");
+    w.ui.file_pick(1, 3, true, false);
+    check_file_choice(&w, &["keep.txt", "skip.log"]);
+    w.ui.file_filter(1, ".txt");
+    assert_eq!(right_file_names(&w), ["a.txt", "keep.txt"]);
+    check_delete_and_rename(&w, Some("keep.txt"));
+    w.ui.file_filter(1, "");
+    assert_eq!(right_file_names(&w), [".draft", "a.txt", "keep.txt", "skip.log"]);
+    check_file_choice(&w, &["keep.txt"]);
+
+    // "skip.log" is visible again but has lost its selection. Now hide the only remaining choice.
+    w.ui.file_filter(1, ".log");
+    assert_eq!(right_file_names(&w), ["skip.log"]);
+    check_delete_and_rename(&w, None);
+}
+
 #[test]
 fn what_is_typed_as_permissions_is_read_strictly() {
     use crate::sides::{mode_start, parse_mode};
