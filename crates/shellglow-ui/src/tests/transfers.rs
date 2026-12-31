@@ -564,6 +564,26 @@ fn shift_up_starts_at_the_frame_after_hiding_the_anchor_dotfile() {
 }
 
 #[test]
+fn copy_queues_only_matching_files_when_names_are_sorted_descending() {
+    let w = world();
+    let dir = Folder::new();
+    two_sides(&w, &dir);
+    let entries = vec![file("a.txt", 0o100644), file("b.log", 0o100644), file("c.txt", 0o100644)];
+    chosen_on(&w, &dir.0.join("right"), true, entries);
+    w.ui.file_sort(1, 0);
+    w.ui.file_filter(1, ".txt");
+    let shown = right_file_names(&w);
+
+    w.ui.file_copy(1);
+    let queued = targets(&w);
+    w.ui.core.transfers.close();
+
+    // The visible rows refer to entries 2 and 0. Copy queues them in the original file order.
+    assert_eq!(queued, vec![dir.at("left/a.txt"), dir.at("left/c.txt")]);
+    assert_eq!(shown, ["c.txt", "a.txt"]);
+}
+
+#[test]
 fn what_is_typed_as_permissions_is_read_strictly() {
     use crate::sides::{mode_start, parse_mode};
     assert_eq!(parse_mode("644"), Some(0o644));
