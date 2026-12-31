@@ -330,14 +330,24 @@ fn shift_click_starts_at_the_frame_when_a_filter_hides_the_anchor() {
     check(4, &["e.txt", "f.txt", "g.txt"]);
 
     // Bring "b.log" back before Shift-clicking. The frame can still move freely with Ctrl.
-    hide_anchor();
-    w.ui.file_filter(1, "");
-    assert_eq!(rows(), all);
-    check(6, &[]);
+    let hide_then_clear = || {
+        hide_anchor();
+        w.ui.file_filter(1, "");
+        assert_eq!(rows(), all);
+        check(6, &[]);
+    };
+    hide_then_clear();
     w.ui.file_cursor(1, 5, true, false);
     check(5, &[]);
     w.ui.file_pick(1, 3, false, true);
     check(3, &["d.txt", "e.txt", "f.txt"]);
+
+    // Click the old filtered row 5 from "h.txt". A stale row anchor would choose only "f.txt".
+    hide_then_clear();
+    w.ui.file_cursor(1, 7, true, false);
+    check(7, &[]);
+    w.ui.file_pick(1, 5, false, true);
+    check(5, &["f.txt", "g.txt", "h.txt"]);
 }
 
 #[test]
