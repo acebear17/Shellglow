@@ -584,6 +584,29 @@ fn copy_queues_only_matching_files_when_names_are_sorted_descending() {
 }
 
 #[test]
+fn permissions_change_only_matching_files_when_names_are_sorted_descending() {
+    let w = world();
+    let dir = Folder::new();
+    let right = dir.0.join("right");
+    let entries = vec![file("a.txt", 0o100644), file("b.log", 0o100644), file("c.txt", 0o100644)];
+    let fs = chosen_on(&w, &right, true, entries);
+    w.ui.file_sort(1, 0);
+    w.ui.file_filter(1, ".txt");
+    let shown = right_file_names(&w);
+
+    w.ui.side_action(1, "mode");
+    super::answer(&w.ui, "600", true);
+
+    // Drop the side's reference and wait for the worker to finish every chmod before reading the log.
+    chosen_on(&w, &right, true, Vec::new());
+    super::wait_until(|| Arc::strong_count(&fs) == 1);
+    // A poisoned log means the fake failed while recording a call.
+    let set = fs.set.lock().unwrap().clone();
+    assert_eq!(set, vec![(dir.at("right/a.txt"), 0o600), (dir.at("right/c.txt"), 0o600)]);
+    assert_eq!(shown, ["c.txt", "a.txt"]);
+}
+
+#[test]
 fn what_is_typed_as_permissions_is_read_strictly() {
     use crate::sides::{mode_start, parse_mode};
     assert_eq!(parse_mode("644"), Some(0o644));
