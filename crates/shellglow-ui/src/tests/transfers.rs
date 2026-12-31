@@ -218,6 +218,41 @@ fn permissions_and_copy_leave_filtered_files_alone() {
 }
 
 #[test]
+fn shift_selection_follows_the_anchor_file_after_sorting() {
+    let w = world();
+    let dir = Folder::new();
+    let a = w.ui.api();
+    let rows = || a.get_right().files.iter().map(|f| f.name.to_string()).collect::<Vec<_>>();
+    let chosen =
+        || a.get_right().files.iter().filter(|f| f.chosen).map(|f| f.name.to_string()).collect::<Vec<_>>();
+    let entries = ["f", "e", "d", "c", "a", "b"].into_iter().map(|n| file(n, 0o100644)).collect();
+    chosen_on(&w, &dir.0.join("right"), true, entries);
+    w.ui.show_side(1);
+    assert_eq!(rows(), ["a", "b", "c", "d", "e", "f"]);
+
+    // Select "b" at ascending row 1 (backing index 5), then reverse the sort so "e" occupies row 1
+    // while "b" moves to row 4; Shift-selecting "d" at row 2 must span "d".."b" and leave "e" out.
+    w.ui.file_pick(1, 1, false, false);
+    assert_eq!(a.get_right().chosen, 1);
+    assert_eq!(chosen(), ["b"]);
+    w.ui.file_sort(1, 0);
+    assert_eq!(rows(), ["f", "e", "d", "c", "b", "a"]);
+    assert_eq!(a.get_right().chosen, 1);
+    assert_eq!(chosen(), ["b"]);
+    w.ui.file_pick(1, 2, false, true);
+    assert_eq!(a.get_right().chosen, 3);
+    assert_eq!(chosen(), ["d", "c", "b"]);
+
+    // Control: a plain click in the reversed list sets a fresh anchor for a later Shift-click.
+    w.ui.file_pick(1, 1, false, false);
+    assert_eq!(a.get_right().chosen, 1);
+    assert_eq!(chosen(), ["e"]);
+    w.ui.file_pick(1, 3, false, true);
+    assert_eq!(a.get_right().chosen, 3);
+    assert_eq!(chosen(), ["e", "d", "c"]);
+}
+
+#[test]
 fn what_is_typed_as_permissions_is_read_strictly() {
     use crate::sides::{mode_start, parse_mode};
     assert_eq!(parse_mode("644"), Some(0o644));
