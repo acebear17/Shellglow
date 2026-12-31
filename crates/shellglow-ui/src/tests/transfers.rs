@@ -154,6 +154,65 @@ fn permissions_of_several_items_start_from_what_they_share_and_are_set_on_each()
 }
 
 #[test]
+fn permissions_and_copy_leave_filtered_files_alone() {
+    let w = world();
+    let dir = Folder::new();
+    let a = w.ui.api();
+    two_sides(&w, &dir);
+
+    // Permissions: sort downwards first so pruning runs while visible indices are still in order, then
+    // filter to one chosen file; only the visible file is asked about and changed.
+    let entries = vec![file("a", 0o100644), file("b", 0o100755), file("c", 0o100755)];
+    let fs = chosen_on(&w, &dir.0.join("right"), true, entries);
+    w.ui.file_sort(1, 0);
+    w.ui.file_filter(1, "a");
+    w.ui.side_action(1, "mode");
+    assert!(a.get_prompt_open());
+    assert_eq!(a.get_prompt_title(), "Permissions");
+    assert_eq!(a.get_prompt_text(), "644");
+    assert_eq!(a.get_right().chosen, 1);
+    super::answer(&w.ui, "600", true);
+    super::wait_until(|| !fs.set.lock().unwrap().is_empty());
+    let set = fs.set.lock().unwrap().clone();
+    assert_eq!(set, vec![(dir.at("right/a"), 0o600)]);
+
+    // Control: without a filter, permissions still apply to every chosen file even when sorted downwards.
+    let all = chosen_on(&w, &dir.0.join("right"), true, vec![file("a", 0o100644), file("b", 0o100644)]);
+    w.ui.file_filter(1, "");
+    assert_eq!(a.get_right().chosen, 2);
+    w.ui.side_action(1, "mode");
+    assert!(a.get_prompt_open());
+    assert_eq!(a.get_prompt_title(), "Permissions of 2 items");
+    assert_eq!(a.get_prompt_text(), "644");
+    super::answer(&w.ui, "600", true);
+    super::wait_until(|| all.set.lock().unwrap().len() == 2);
+    let set = all.set.lock().unwrap().clone();
+    assert_eq!(set, vec![(dir.at("right/a"), 0o600), (dir.at("right/b"), 0o600)]);
+
+    // Copy: with a filter active, only the matching chosen file is queued.
+    chosen_on(&w, &dir.0.join("right"), true, vec![file("a", 0o100644), file("b", 0o100755)]);
+    w.ui.file_filter(1, "a");
+    assert_eq!(a.get_right().chosen, 1);
+    w.ui.file_copy(1);
+    assert_eq!(targets(&w), vec![dir.at("left/a")]);
+
+    // Clearing the filter brings hidden rows back without restoring them to the choice.
+    chosen_on(&w, &dir.0.join("right"), true, vec![file("a", 0o100644), file("b", 0o100755)]);
+    w.ui.file_filter(1, "a");
+    w.ui.file_filter(1, "");
+    assert_eq!(a.get_right().files.row_count(), 2);
+    assert_eq!(a.get_right().chosen, 1);
+
+    // Control: without a filter, copy queues every chosen file.
+    chosen_on(&w, &dir.0.join("right"), true, vec![file("c", 0o100644), file("d", 0o100755)]);
+    w.ui.file_filter(1, "");
+    assert_eq!(a.get_right().chosen, 2);
+    w.ui.file_copy(1);
+    assert_eq!(targets(&w), vec![dir.at("left/a"), dir.at("left/c"), dir.at("left/d")]);
+    w.ui.core.transfers.close();
+}
+
+#[test]
 fn what_is_typed_as_permissions_is_read_strictly() {
     use crate::sides::{mode_start, parse_mode};
     assert_eq!(parse_mode("644"), Some(0o644));
