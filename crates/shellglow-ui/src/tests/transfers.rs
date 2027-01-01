@@ -695,6 +695,35 @@ fn shift_selection_keeps_a_visible_anchor_when_filtering_moves_it() {
 }
 
 #[test]
+fn the_first_shift_selection_starts_at_the_frame_after_a_ctrl_move() {
+    let w = world();
+    let fresh_list = || {
+        let files = ["f", "e", "d", "c", "b", "a"].into_iter().map(|name| file(name, 0o100644)).collect();
+        let side = crate::ui::Side { files, ..Default::default() };
+        w.ui.state.borrow_mut().sides.insert(1, side);
+        w.ui.show_side(1);
+        assert_eq!(right_file_names(&w), ["a", "b", "c", "d", "e", "f"]);
+        assert_eq!(w.ui.api().get_right().cursor, 0);
+        check_file_choice(&w, &[]);
+    };
+
+    // With the frame untouched, the first range to d includes the top row.
+    fresh_list();
+    w.ui.file_cursor(1, 3, false, true);
+    assert_eq!(w.ui.api().get_right().cursor, 3);
+    check_file_choice(&w, &["a", "b", "c", "d"]);
+
+    // Ctrl moves the frame to e without choosing a file. Shift-Up to d starts at e.
+    fresh_list();
+    w.ui.file_cursor(1, 4, true, false);
+    assert_eq!(w.ui.api().get_right().cursor, 4);
+    check_file_choice(&w, &[]);
+    w.ui.file_cursor(1, 3, false, true);
+    assert_eq!(w.ui.api().get_right().cursor, 3);
+    check_file_choice(&w, &["d", "e"]);
+}
+
+#[test]
 fn what_is_typed_as_permissions_is_read_strictly() {
     use crate::sides::{mode_start, parse_mode};
     assert_eq!(parse_mode("644"), Some(0o644));
