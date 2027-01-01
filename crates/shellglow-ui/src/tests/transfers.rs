@@ -607,6 +607,67 @@ fn permissions_change_only_matching_files_when_names_are_sorted_descending() {
 }
 
 #[test]
+fn filtering_enables_edit_only_for_one_visible_choice() {
+    let w = world();
+    let dir = Folder::new();
+    let entries = vec![file("a.log", 0o100644), file("b.txt", 0o100644)];
+    chosen_on(&w, &dir.0.join("right"), true, entries);
+    w.ui.show_side(1);
+    let both = ["a.log", "b.txt"];
+    let filter = |text: &str, visible: &[&str]| {
+        w.ui.file_filter(1, text);
+        assert_eq!(right_file_names(&w).as_slice(), visible);
+        let side = w.ui.api().get_right();
+        let chosen: Vec<_> = side.files.iter().filter(|f| f.chosen).map(|f| f.name.to_string()).collect();
+        (side.can_edit, side.chosen, chosen)
+    };
+
+    check_file_choice(&w, &both);
+    assert!(!w.ui.api().get_right().can_edit);
+    let kept = filter(".txt", &["b.txt"]);
+    let kept_after_clear = filter("", &both);
+
+    // Choose only a.log, then hide it with the same filter. The remaining row is unselected.
+    w.ui.file_pick(1, 0, false, false);
+    check_file_choice(&w, &["a.log"]);
+    assert!(w.ui.api().get_right().can_edit);
+    let hidden = filter(".txt", &["b.txt"]);
+    let hidden_after_clear = filter("", &both);
+
+    let one = (true, 1, vec!["b.txt".to_string()]);
+    let none = (false, 0, Vec::<String>::new());
+    assert_eq!(kept, one);
+    assert_eq!(kept_after_clear, one);
+    assert_eq!(hidden, none);
+    assert_eq!(hidden_after_clear, none);
+}
+
+#[test]
+fn filtering_out_the_chosen_folder_removes_the_terminal_destination() {
+    let w = world();
+    let dir = Folder::new();
+    let folder = |name| Entry { kind: EntryKind::Folder, ..file(name, 0o40755) };
+    chosen_on(&w, &dir.0.join("right"), true, vec![folder("docs"), folder("logs")]);
+    // The destination lookup only needs a session ID. No terminal is opened.
+    w.ui.state.borrow_mut().sides.entry(1).or_default().session = Some(shellglow_core::model::new_id());
+    w.ui.show_side(1);
+    assert_eq!(right_file_names(&w), ["docs", "logs"]);
+    w.ui.file_pick(1, 0, false, false);
+    check_file_choice(&w, &["docs"]);
+    assert!(w.ui.cd_to(1).is_some());
+
+    w.ui.file_filter(1, "logs");
+    assert_eq!(right_file_names(&w), ["logs"]);
+    let filtered = w.ui.cd_to(1);
+    w.ui.file_filter(1, "");
+    assert_eq!(right_file_names(&w), ["docs", "logs"]);
+    let after_clear = w.ui.cd_to(1);
+    assert!(filtered.is_none());
+    assert!(after_clear.is_none());
+    check_file_choice(&w, &[]);
+}
+
+#[test]
 fn what_is_typed_as_permissions_is_read_strictly() {
     use crate::sides::{mode_start, parse_mode};
     assert_eq!(parse_mode("644"), Some(0o644));
