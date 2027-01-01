@@ -3,7 +3,8 @@
 //! reads them.
 
 use super::{
-    World, ask_before_closing, connected, goes_on, has_keyboard, labelled, press, three_tabs, titles, world,
+    World, ask_before_closing, connected, goes_on, has_keyboard, labelled, press, three_tabs, titles,
+    wait_for, world,
 };
 use crate::ui::Ui;
 use crate::{EditConflictData, JobRow, Keys};
@@ -448,6 +449,71 @@ fn closing_a_connected_terminal_is_asked_about_and_answered_from_the_keyboard() 
     assert!(ui.api().get_prompt_open() && goes_on(ui, &s));
     ui.api().invoke_prompt_done(true);
     assert!(titles(ui).is_empty() && ui.core.session(&s.id).is_none());
+}
+
+/// The question takes the keyboard from the tab. Away from the Terminals page no terminal takes it after that,
+/// so a tab that stays has it again: that tab, not the one in front.
+#[test]
+fn a_tab_that_stays_open_has_the_keyboard_again() {
+    let w = world();
+    let ui = &w.ui;
+    let _in = w._rt.enter();
+    let one = connected(&w, "one");
+    let two = connected(&w, "two");
+    ui.go("keys");
+    tab_to(ui, &tab_element(ui, "two"));
+    key(ui, Key::LeftArrow);
+    let ask = |when: &str| {
+        key(ui, Key::Delete);
+        assert!(ui.api().get_prompt_open(), "{when}: Delete doesn't reach the tab");
+    };
+    let kept = || !ui.api().get_prompt_open() && goes_on(ui, &one) && goes_on(ui, &two);
+    ask("at first");
+    key(ui, Key::Escape);
+    assert!(kept(), "Escape is no");
+    ask("after Escape");
+    tab_to(ui, controls(ui, "Cancel").first().unwrap());
+    key(ui, "\n");
+    assert!(kept(), "Cancel is no");
+    ask("after Cancel");
+    ui.api().invoke_prompt_done(true);
+    assert_eq!(titles(ui), ["two"], "the same tab was asked about each time");
+    assert!(goes_on(ui, &two));
+}
+
+/// Nothing was asked, so there is nothing to come back from: a question about something else, later, doesn't
+/// give the keyboard to a tab, where the next Delete would close it.
+#[test]
+fn a_tab_closed_at_once_gives_no_other_tab_the_keyboard_later() {
+    let w = world();
+    let ui = &w.ui;
+    let _in = w._rt.enter();
+    let (link, end) = shellglow_core::session::link();
+    let ended = ui.core.open_link("ended", link, (80, 24));
+    ui.show_session(&ended);
+    drop(end);
+    wait_for("the connection to end", &|| matches!(ended.state(), shellglow_core::live::State::Ended(_)));
+    connected(&w, "one");
+    connected(&w, "two");
+    ui.go("keys");
+    let first_closes_at_once = |why: &str, left: &[&str]| {
+        tab_to(ui, &tab_element(ui, "two"));
+        key(ui, Key::Home);
+        key(ui, Key::Delete);
+        assert!(!ui.api().get_prompt_open(), "{why}: it was asked about");
+        assert_eq!(titles(ui), left, "{why}");
+        ui.prompt("Rename this?", "", Some("old"), "Rename", false, Box::new(|_, _, _| {}));
+        shown(ui, "Rename this?");
+        key(ui, Key::Escape);
+        assert!(!ui.api().get_prompt_open(), "{why}");
+        key(ui, Key::Delete);
+        assert!(!ui.api().get_prompt_open(), "{why}: a tab has the keyboard");
+        assert_eq!(titles(ui), left, "{why}: a tab has the keyboard");
+        window_keys_answer(ui, why);
+    };
+    first_closes_at_once("nothing to lose", &["one", "two"]);
+    ask_before_closing(ui, false);
+    first_closes_at_once("told not to ask", &["two"]);
 }
 
 /// The palette and the shortcuts page offer what the tab's menu does, so a terminal's keys can't keep it away.
