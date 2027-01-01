@@ -668,6 +668,33 @@ fn filtering_out_the_chosen_folder_removes_the_terminal_destination() {
 }
 
 #[test]
+fn shift_selection_keeps_a_visible_anchor_when_filtering_moves_it() {
+    let w = world();
+    let dir = Folder::new();
+    let names = ["a.log", "b.log", "c.txt", "d.txt", "e.txt", "f.txt", "g.txt"];
+    let entries = names.into_iter().map(|name| file(name, 0o100644)).collect();
+    chosen_on(&w, &dir.0.join("right"), true, entries);
+    w.ui.show_side(1);
+    assert_eq!(right_file_names(&w), names);
+    let check = |cursor: i32, selected: &[&str]| {
+        assert_eq!(w.ui.api().get_right().cursor, cursor);
+        check_file_choice(&w, selected);
+    };
+
+    w.ui.file_cursor(1, 2, false, false);
+    check(2, &["c.txt"]);
+    w.ui.file_cursor(1, 5, true, false);
+    check(5, &["c.txt"]);
+    w.ui.file_filter(1, ".txt");
+    assert_eq!(right_file_names(&w), ["c.txt", "d.txt", "e.txt", "f.txt", "g.txt"]);
+    check(3, &["c.txt"]);
+
+    // Shift-Up from f.txt still starts at c.txt, now at row 0. Its old row 2 holds e.txt.
+    w.ui.file_cursor(1, 2, false, true);
+    check(2, &["c.txt", "d.txt", "e.txt"]);
+}
+
+#[test]
 fn what_is_typed_as_permissions_is_read_strictly() {
     use crate::sides::{mode_start, parse_mode};
     assert_eq!(parse_mode("644"), Some(0o644));
