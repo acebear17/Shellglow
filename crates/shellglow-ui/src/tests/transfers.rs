@@ -694,33 +694,56 @@ fn shift_selection_keeps_a_visible_anchor_when_filtering_moves_it() {
     check(3, &["c.txt", "d.txt", "e.txt"]);
 }
 
+fn fresh_right_file_list(w: &World) {
+    let files = ["f", "e", "d", "c", "b", "a"].into_iter().map(|name| file(name, 0o100644)).collect();
+    let side = crate::ui::Side { files, ..Default::default() };
+    w.ui.state.borrow_mut().sides.insert(1, side);
+    w.ui.show_side(1);
+    assert_eq!(right_file_names(w), ["a", "b", "c", "d", "e", "f"]);
+    assert_eq!(w.ui.api().get_right().cursor, 0);
+    check_file_choice(w, &[]);
+}
+
 #[test]
 fn the_first_shift_selection_starts_at_the_frame_after_a_ctrl_move() {
     let w = world();
-    let fresh_list = || {
-        let files = ["f", "e", "d", "c", "b", "a"].into_iter().map(|name| file(name, 0o100644)).collect();
-        let side = crate::ui::Side { files, ..Default::default() };
-        w.ui.state.borrow_mut().sides.insert(1, side);
-        w.ui.show_side(1);
-        assert_eq!(right_file_names(&w), ["a", "b", "c", "d", "e", "f"]);
-        assert_eq!(w.ui.api().get_right().cursor, 0);
-        check_file_choice(&w, &[]);
+    // The current default can also mean row zero. Check that Ctrl hasn't set the anchor to e.
+    let check_default_last = || {
+        let last = w.ui.state.borrow().sides.get(&1).map(|side| side.last);
+        assert_eq!(last, Some(crate::ui::Side::default().last));
     };
 
     // With the frame untouched, the first range to d includes the top row.
-    fresh_list();
+    fresh_right_file_list(&w);
+    check_default_last();
     w.ui.file_cursor(1, 3, false, true);
     assert_eq!(w.ui.api().get_right().cursor, 3);
     check_file_choice(&w, &["a", "b", "c", "d"]);
 
     // Ctrl moves the frame to e without choosing a file. Shift-Up to d starts at e.
-    fresh_list();
+    fresh_right_file_list(&w);
     w.ui.file_cursor(1, 4, true, false);
     assert_eq!(w.ui.api().get_right().cursor, 4);
     check_file_choice(&w, &[]);
+    check_default_last();
     w.ui.file_cursor(1, 3, false, true);
     assert_eq!(w.ui.api().get_right().cursor, 3);
     check_file_choice(&w, &["d", "e"]);
+}
+
+#[test]
+fn shift_selection_keeps_an_explicit_first_row_anchor_after_a_ctrl_move() {
+    let w = world();
+    fresh_right_file_list(&w);
+    w.ui.file_cursor(1, 0, false, false);
+    assert_eq!(w.ui.api().get_right().cursor, 0);
+    check_file_choice(&w, &["a"]);
+    w.ui.file_cursor(1, 4, true, false);
+    assert_eq!(w.ui.api().get_right().cursor, 4);
+    check_file_choice(&w, &["a"]);
+    w.ui.file_cursor(1, 3, false, true);
+    assert_eq!(w.ui.api().get_right().cursor, 3);
+    check_file_choice(&w, &["a", "b", "c", "d"]);
 }
 
 #[test]
