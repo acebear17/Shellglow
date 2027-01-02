@@ -39,7 +39,7 @@ If winget-pkgs closed the pull request without merging it, scheduled runs do not
 
 **One at a time.** Submission runs share the `winget-submit` concurrency group without `cancel-in-progress`, so a run waiting on the `winget` environment gate queues the next one and GitHub retains at most one queued run.
 
-**Switching it off.** When `WINGET_SUBMIT` is anything but `true`, no run started after that sends. One that has started may not see the change, also while it waits at the gate: it has to be cancelled or rejected.
+**Switching it off.** When `WINGET_SUBMIT` is anything but `true`, in small letters or capitals, no run started after that sends. One that has started may not see the change, also while it waits at the gate or when it is started again: it has to be cancelled or rejected.
 
 ## Try it without sending
 

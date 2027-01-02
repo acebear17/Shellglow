@@ -1486,7 +1486,12 @@ class Workflow(unittest.TestCase):
         before, steps = block[:block.index("    steps:")], self.steps("submit")
         self.assertEqual([name for name, step in steps.items() if re.search(r"secrets\b|WINGET_CREATE_GITHUB_TOKEN", "\n".join(step))], ["The pull request"])
         self.assertNotRegex("\n".join(before), r"secrets\b|WINGET_CREATE_GITHUB_TOKEN")
-        self.assertIn("          WINGET_CREATE_GITHUB_TOKEN: ${{ secrets.WINGET_CREATE_GITHUB_TOKEN }}", steps["The pull request"])
+        # It is given, and looked at once to see that it is there. Nothing prints it, keeps it or passes it on.
+        self.assertEqual([line.strip() for line in steps["The pull request"] if "WINGET_CREATE_GITHUB_TOKEN" in line], [
+            "WINGET_CREATE_GITHUB_TOKEN: ${{ secrets.WINGET_CREATE_GITHUB_TOKEN }}",
+            "if (-not $env:WINGET_CREATE_GITHUB_TOKEN) { throw 'the winget environment has no WINGET_CREATE_GITHUB_TOKEN' }"])
+        # What reads the step is a program too, and could be one of ours.
+        self.assertIn("    defaults: { run: { shell: pwsh } }", before)
         # And that step runs nothing of ours, in whatever way, nor an action.
         self.assertNotRegex("\n".join(steps["The pull request"]), r"uses:|python|\.ps1|scripts/|packaging/")
         self.assertEqual(re.findall(r"^        (\w[\w-]*):", "\n".join(steps["The pull request"]), re.MULTILINE), ["id", "if", "env", "run"])
@@ -1502,8 +1507,9 @@ class Workflow(unittest.TestCase):
             file.write_text(self.script("submit", "The pull request"), encoding="utf-8")
             done = subprocess.run([POWERSHELL, "-NoProfile", "-NonInteractive", "-Command", parse], env=os.environ | {"SCRIPT": str(file)},
                                   capture_output=True, text=True, check=True, timeout=60)
-        self.assertEqual([c for c in done.stdout.split("\n") if c.strip() and c.strip() not in ("Tee-Object", "ForEach-Object", "Select-Object", "Out-File")],
-                         [r'"$env:RUNNER_TEMP\wingetcreate.exe"', "[regex]::Matches"])
+        # All of them, each as often as it is there.
+        self.assertEqual(sorted(filter(None, map(str.strip, done.stdout.split("\n")))), sorted([
+            r'"$env:RUNNER_TEMP\wingetcreate.exe"', "Tee-Object", "[regex]::Matches", "ForEach-Object", "Select-Object", "Out-File"]))
 
     def test_no_failure_is_passed_over(self):
         # Not in the jobs before it either: `submit` needs them to have passed.
