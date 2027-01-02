@@ -665,7 +665,7 @@ async fn the_shells_of_this_computer_are_followed() {
         };
         let shown = || s.with(|t| t.all_text());
         // Typed only once it listens.
-        prompt_after(&s, "").await;
+        first_prompt(&s, &name).await;
         assert!(in_folder(&root).await, "{name} starts elsewhere: {:?}", s.folder());
         let mut before = shown();
         // Not typed in full: without a UTF-8 locale, or in one burst to PowerShell on Linux, a shell misreads the é.
@@ -714,6 +714,31 @@ async fn prompt_after(s: &Live, before: &str) {
     let at_prompt = || s.with(|t| t.input_area().is_some_and(|a| ends(&a.before)));
     let back = || s.quiet_for() > shellglow_core::assist::screen::QUIET && s.with(|t| t.all_text()) != before;
     until_so(s, "its prompt is back", async || back() && at_prompt()).await;
+}
+
+/// Wait until `shell`, which just started, takes what is typed. PowerShell shows its first prompt before it reads any
+/// key, and outside Windows an Enter that comes so soon is lost. So it is sent numbered comments until the newest one
+/// has run, as then no older one is still on its way. The app has the same gap when it types there by itself, and these
+/// tests don't cover that.
+async fn first_prompt(s: &Live, shell: &str) {
+    prompt_after(s, "").await;
+    if !shell.starts_with("PowerShell") {
+        return;
+    }
+    let prompt = s.with(|t| t.question_text());
+    let (mut newest, mut sent) = (0, std::time::Instant::now());
+    until_so(s, "PowerShell runs what is typed", async || {
+        if s.with(|t| t.all_text()).ends_with(&format!("#{newest}\n{prompt}")) {
+            return s.quiet_for() > shellglow_core::assist::screen::QUIET;
+        }
+        // Not while it is busy with the last one.
+        if newest == 0 || sent.elapsed().min(s.quiet_for()) > Duration::from_secs(1) {
+            (newest, sent) = (newest + 1, std::time::Instant::now());
+            assert!(s.send(format!("#{newest}\r").into_bytes()));
+        }
+        false
+    })
+    .await;
 }
 
 /// The shells of this computer that these tests know, with those that are only listed for somebody who has one for
@@ -892,13 +917,14 @@ async fn the_shells_of_this_computer_change_folder_for_the_person() {
             std::fs::create_dir(&folder).unwrap();
             p.folder = Some(root.clone());
             let marks_pastes = ["Bash", "Git Bash", "Zsh", "Fish"].contains(&p.label.as_str());
-            let s = w.core.open_program(p, (160, 30)).unwrap();
+            let s = w.core.open_program(p.clone(), (160, 30)).unwrap();
             if !marks_pastes && follow {
                 // As a program leaves it that asked for pastes to be marked, and was cut off. The shell never does.
                 s.feed(b"\x1b[?2004h");
             }
             // Below Windows' list of drives the file pane writes a path with a `/` before it.
             let folder = if cfg!(windows) && follow { format!("/{folder}") } else { folder };
+            first_prompt(&s, &p.label).await;
             goes_to(&w, &s, w.core.local_files(), &folder, &asks).await;
             w.core.close_session(&s.id);
         }
@@ -993,8 +1019,8 @@ async fn a_shell_s_marks_tell_its_prompt_from_a_further_line_of_a_command() {
             std::fs::create_dir(&folder).unwrap();
             p.folder = Some(root.clone());
             let ahead = further.is_empty() && p.label != "Command Prompt";
-            let s = w.core.open_program(p, (160, 30)).unwrap();
-            prompt_after(&s, "").await;
+            let s = w.core.open_program(p.clone(), (160, 30)).unwrap();
+            first_prompt(&s, &p.label).await;
             if ahead {
                 // A command is begun and sent before the prompt it is typed at is shown: another one still runs.
                 assert!(s.send(b"sleep 1\r(\r".to_vec()));
@@ -1175,13 +1201,13 @@ async fn a_folder_s_name_is_text_also_in_a_command_that_goes_on() {
         let there = || std::fs::read_dir(&from).unwrap().count();
         let before = there();
         p.folder = Some(format!("{root}/{n}"));
-        let s = w.core.open_program(p, (160, 30)).unwrap();
+        let s = w.core.open_program(p.clone(), (160, 30)).unwrap();
         let sends = async |keys: &str| {
             let before = s.with(|t| t.all_text());
             assert!(s.send(keys.as_bytes().to_vec()));
             prompt_after(&s, &before).await;
         };
-        prompt_after(&s, "").await;
+        first_prompt(&s, &p.label).await;
         // Zsh marks its prompts by itself from version 5.10 on, so there the line isn't typed.
         if s.with(|t| *t.shell_mark() != ShellMark::None) {
             w.core.close_session(&s.id);
@@ -1287,8 +1313,8 @@ async fn a_macro_keeps_a_line_that_goes_on_in_further_rows() {
         }
         n += 1;
         p.folder = Some(root.clone());
-        let s = w.core.open_program(p, (100, 30)).unwrap();
-        prompt_after(&s, "").await;
+        let s = w.core.open_program(p.clone(), (100, 30)).unwrap();
+        first_prompt(&s, &p.label).await;
         // Its first row ends in a blank, where Fish breaks a line itself, and the last one ends in the middle.
         let first = 99 - s.with(|t| t.input_area().unwrap_or_default().col);
         let line = format!("{} {}", "x".repeat(first.max(1)), "y".repeat(150));
