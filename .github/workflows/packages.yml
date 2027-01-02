@@ -96,6 +96,7 @@ jobs:
   flatpak:
     needs: linux
     strategy:
+      fail-fast: false
       matrix:
         include:
           - { runner: ubuntu-24.04, arch: x86_64 }
@@ -185,6 +186,12 @@ jobs:
           timeout 60s dbus-run-session -- xvfb-run -a flatpak run io.github.acebear17.Shellglow --screenshot "$PWD/installed.png"
           test -s installed.png
           mkdir -p out && mv "$bundle" out/
+      # The installed program itself, started as a person starts it (item 13): a tab's shell is the account's own on
+      # the computer, a command leaves no trace under root's policy and runs under the account's, and a sleep that a
+      # tab started ends with the app. A bundle that fails here isn't uploaded. The script says what it changes on
+      # the machine, and fails when it can't take that away again.
+      - name: Try the shell, the policy and the ending through the installed program
+        run: dbus-run-session -- xvfb-run -a sh packaging/flatpak/check.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: "linux-flatpak-${{ matrix.arch }}", path: out/*.flatpak }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -57,24 +57,32 @@ pub fn default_source() -> Box<dyn Source + Send + Sync> {
     {
         #[cfg(target_os = "linux")]
         if Path::new("/.flatpak-info").is_file() {
-            return Box::new(FlatpakSource);
+            return Box::new(FlatpakSource { host_etc: HOST_ETC.into(), owner: owner_on_the_computer });
         }
         Box::new(FileSource::new("/etc/shellglow/policies"))
     }
 }
+
+/// Where a Flatpak sees the `/etc` of the computer it runs on.
+#[cfg(target_os = "linux")]
+const HOST_ETC: &str = "/run/host/etc";
 
 /// The policy of the computer a Flatpak runs on (ADR 0017, item 9): the same folders, which the sandbox sees at
 /// `/run/host/etc`. There every account but the person's own shows one owner, so the real owner of each folder
 /// and file is asked of the computer. When the sandbox can't see the computer's `/etc` at all, that is said
 /// instead of taking the computer for one without policy.
 #[cfg(target_os = "linux")]
-struct FlatpakSource;
+struct FlatpakSource {
+    /// Where the sandbox sees the computer's `/etc`.
+    host_etc: PathBuf,
+    /// Who owns a folder or file there, as the computer says: none when it doesn't.
+    owner: fn(&Path) -> Option<u32>,
+}
 
 #[cfg(target_os = "linux")]
 impl Source for FlatpakSource {
     fn read(&self, layer: Layer) -> BTreeMap<String, RawValue> {
-        const HOST_ETC: &str = "/run/host/etc";
-        if !Path::new(HOST_ETC).is_dir() {
+        if !self.host_etc.is_dir() {
             let mut values = BTreeMap::new();
             if layer == Layer::MachineManaged {
                 let why = "the Flatpak can't see this computer's /etc, so its policy can't be read";
@@ -88,13 +96,13 @@ impl Source for FlatpakSource {
             Layer::UserManaged | Layer::UserRecommended => None,
         };
         if let Some(kind) = kind
-            && let Some(link) = linked_policy(Path::new(HOST_ETC), kind)
+            && let Some(link) = linked_policy(&self.host_etc, kind)
         {
             let why = "it is a link, which the Flatpak can't follow, so its policy can't be read";
             return BTreeMap::from([(link, RawValue::Invalid(why.to_owned()))]);
         }
-        let mut files = FileSource::new(Path::new(HOST_ETC).join("shellglow/policies"));
-        files.real_owner = Some(owner_on_the_computer);
+        let mut files = FileSource::new(self.host_etc.join("shellglow/policies"));
+        files.real_owner = Some(self.owner);
         files.read(layer)
     }
 }
@@ -128,7 +136,7 @@ fn owner_on_the_computer(path: &Path) -> Option<u32> {
 /// One question for [`owner_on_the_computer`]. What the computer runs for it ends when it is given up.
 #[cfg(target_os = "linux")]
 fn owner_asked(path: &Path) -> Option<u32> {
-    let there = Path::new("/etc").join(path.strip_prefix("/run/host/etc").ok()?);
+    let there = Path::new("/etc").join(path.strip_prefix(HOST_ETC).ok()?);
     let mut child = std::process::Command::new("/usr/bin/flatpak-spawn")
         .args(["--host", "--watch-bus", "/bin/sh", "-c", r#"exec stat -L -c %u "$1""#, "shellglow-owner"])
         .arg(there)
@@ -470,5 +478,76 @@ mod owner_tests {
         std::os::unix::fs::symlink("/elsewhere", etc.join("shellglow")).unwrap();
         assert_eq!(linked_policy(&etc, "managed").as_deref(), Some("/etc/shellglow"));
         let _ = std::fs::remove_dir_all(&etc);
+    }
+
+    /// What a Flatpak reads of one layer, where it sees the computer's `/etc` at `etc` and the computer answers
+    /// `owner` when asked who owns a folder or a file.
+    #[cfg(target_os = "linux")]
+    fn in_a_flatpak(etc: &Path, owner: fn(&Path) -> Option<u32>, layer: Layer) -> BTreeMap<String, RawValue> {
+        FlatpakSource { host_etc: etc.to_path_buf(), owner }.read(layer)
+    }
+
+    /// Why the policy at `place` wasn't used, or nothing when it was.
+    #[cfg(target_os = "linux")]
+    fn refused(values: &BTreeMap<String, RawValue>, place: &Path) -> String {
+        match values.get(&place.display().to_string()) {
+            Some(RawValue::Invalid(why)) => why.clone(),
+            _ => String::new(),
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn in_a_flatpak_the_computers_policy_is_read_only_from_root() {
+        use std::os::unix::fs::PermissionsExt;
+        let etc = std::env::temp_dir().join(format!("shellglow-flatpak-{}", std::process::id()));
+        let folder = etc.join("shellglow/policies/managed");
+        let file = folder.join("check.json");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(&file, r#"{"sessions.disable_local_shell": true}"#).unwrap();
+        // As an administrator's are, whatever this account's umask is: a group that may write is refused first.
+        std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(0o755)).unwrap();
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).unwrap();
+        let key = "sessions.disable_local_shell";
+
+        // Root's folder and root's file: the value, read from below the folder the Flatpak was given.
+        let roots = in_a_flatpak(&etc, |_| Some(0), Layer::MachineManaged);
+        assert_eq!(roots, BTreeMap::from([(key.to_owned(), RawValue::Bool(true))]));
+        // Root's folder, another account's file: named, and not used.
+        let file_of_another = in_a_flatpak(
+            &etc,
+            |p| Some(if p.extension().is_some() { 1000 } else { 0 }),
+            Layer::MachineManaged,
+        );
+        assert!(!file_of_another.contains_key(key), "{file_of_another:?}");
+        assert!(refused(&file_of_another, &file).contains("user 1000"), "{file_of_another:?}");
+        // Another account's folder: nothing in it is read.
+        let folder_of_another = in_a_flatpak(&etc, |_| Some(1000), Layer::MachineManaged);
+        assert!(!folder_of_another.contains_key(key), "{folder_of_another:?}");
+        assert!(refused(&folder_of_another, &folder).contains("user 1000"), "{folder_of_another:?}");
+        // An owner the computer doesn't give is never taken for root.
+        let nobody_says = in_a_flatpak(&etc, |_| None, Layer::MachineManaged);
+        assert!(!nobody_says.contains_key(key), "{nobody_says:?}");
+        assert!(refused(&nobody_says, &folder).contains("can't be checked"), "{nobody_says:?}");
+        // The other layers have nothing here: one account's policy isn't a file.
+        for layer in [Layer::UserManaged, Layer::MachineRecommended, Layer::UserRecommended] {
+            assert_eq!(in_a_flatpak(&etc, |_| Some(0), layer), BTreeMap::new(), "{layer:?}");
+        }
+        let _ = std::fs::remove_dir_all(&etc);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn in_a_flatpak_without_the_computers_etc_that_is_said() {
+        let etc = std::env::temp_dir().join(format!("shellglow-no-etc-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&etc);
+        // Said once, for the layer that outranks the rest, under the name the computer has for the folder.
+        let managed = in_a_flatpak(&etc, |_| Some(0), Layer::MachineManaged);
+        assert_eq!(managed.len(), 1, "{managed:?}");
+        let why = refused(&managed, Path::new("/etc/shellglow/policies"));
+        assert!(why.contains("can't see this computer's /etc"), "{managed:?}");
+        for layer in [Layer::UserManaged, Layer::MachineRecommended, Layer::UserRecommended] {
+            assert_eq!(in_a_flatpak(&etc, |_| Some(0), layer), BTreeMap::new(), "{layer:?}");
+        }
     }
 }
