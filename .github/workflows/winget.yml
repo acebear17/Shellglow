@@ -45,7 +45,13 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
-      - id: plan
+      # GitHub makes an environment without any rule when a job names one that isn't there, so its name promises nothing.
+      - name: Sending asks a person
+        if: github.event_name == 'schedule' || inputs.submit
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: python3 scripts/release/aur.py gate --environment winget
+      - name: The release
+        id: plan
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
@@ -54,36 +60,60 @@ jobs:
         run: |
           python3 scripts/release/winget.py plan --version "$VERSION" "--again=$AGAIN" "--submitter=$SUBMITTER"
   # The release's own manifests, as its key signed them. They have to be what its published installers give, too: made
-  # again here, and compared in full. Everything after this uses this one set.
+  # again here by the release's own script, and compared in full. Everything after this uses this one set, by its digest.
   manifests:
     needs: plan
     if: needs.plan.outputs.version != '' && (needs.plan.outputs.send == 'true' || needs.plan.outputs.pull != '' || github.event_name == 'workflow_dispatch')
     runs-on: windows-latest
     timeout-minutes: 30
+    permissions: { contents: read, attestations: read }
+    outputs:
+      digest: ${{ steps.manifests.outputs.digest }}
     env:
       VERSION: ${{ needs.plan.outputs.version }}
-      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - name: What was published
         shell: bash
         env:
+          GH_TOKEN: ${{ github.token }}
           SHELLGLOW_RELEASE_KEY: ${{ vars.SHELLGLOW_RELEASE_KEY }}
           MACHINES: ${{ needs.plan.outputs.machines }}
         run: |
           names=(winget-manifests.zip)
           for arch in $(jq -r '.[].arch' <<< "$MACHINES" | tr -d '\r'); do names+=("Shellglow-$VERSION-$arch.msi"); done
           bash scripts/release/published.sh "$VERSION" published "${names[@]}"
+      # make.ps1 may have changed on main since, which says nothing about this release. So the one that made these
+      # manifests makes them again. release.yml attested this very file for the commit it ran at, so that commit is
+      # known from the file, and not only from what the tag points to now.
+      - name: The commit it was made of
+        id: source
+        shell: bash
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          commit=$(gh attestation verify published/winget-manifests.zip --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" --source-ref "refs/tags/v$VERSION" --deny-self-hosted-runners --format json --jq '.[].verificationResult.signature.certificate.sourceRepositoryDigest' | tr -d '\r' | sort -u)
+          [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::winget-manifests.zip of $VERSION isn't attested for one commit: '$commit'"; exit 1; }
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+      - name: The release's own script
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false, ref: "${{ steps.source.outputs.commit }}", path: released, sparse-checkout: packaging/winget }
+      # Their digest is taken before that script runs: whatever it does, no others can be sent.
       - name: The manifests
+        id: manifests
         shell: pwsh
         run: |
           python scripts/release/winget.py unpack --archive published/winget-manifests.zip --manifests manifests
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python scripts/release/winget.py digest --manifests manifests
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           winget validate --manifest manifests
           if ($LASTEXITCODE -ne 0) { throw 'winget validate failed' }
-          ./packaging/winget/make.ps1 -Version $env:VERSION -Dist published -Out made-again
+      - name: Made again, as the release did
+        shell: pwsh
+        run: ./released/packaging/winget/make.ps1 -Version $env:VERSION -Dist published -Out made-again
       - name: They are for exactly the published installers
+        env: { GH_TOKEN: "${{ github.token }}" }
         run: python scripts/release/winget.py verify --version $env:VERSION --manifests manifests --expected made-again
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: winget-manifests, path: manifests/*, if-no-files-found: error }
@@ -104,6 +134,11 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: winget-manifests, path: manifests }
+      - name: The same manifests
+        shell: pwsh
+        env:
+          DIGEST: ${{ needs.manifests.outputs.digest }}
+        run: python scripts/release/winget.py digest --manifests manifests "--same=$env:DIGEST"
       - name: winget
         shell: pwsh
         run: ./packaging/winget/client.ps1
@@ -153,16 +188,23 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: winget-manifests, path: manifests }
-      # Asked again: hours may have passed until the approval, and someone may have sent it meanwhile. A run started
-      # again after it failed halfway stops here too.
+      # Asked again: days may have passed until the approval. Someone may have sent it meanwhile, a newer release may be
+      # out, or sending switched off. A run started again after it failed halfway stops here too.
       - name: Still to be sent
         id: still
         env:
           GH_TOKEN: ${{ github.token }}
           AGAIN: ${{ inputs.again }}
           SUBMITTER: ${{ vars.WINGET_SUBMITTER }}
+          ALLOWED: ${{ vars.WINGET_SUBMIT == 'true' }}
+          DIGEST: ${{ needs.manifests.outputs.digest }}
         run: |
+          if ($env:ALLOWED -ne 'true') { throw 'sending is off: WINGET_SUBMIT is not true' }
           if (-not $env:SUBMITTER) { throw 'WINGET_SUBMITTER is not set' }
+          python scripts/release/winget.py digest --manifests manifests "--same=$env:DIGEST"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python scripts/release/aur.py gate --environment winget
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python scripts/release/winget.py plan --version $env:VERSION "--again=$env:AGAIN" "--submitter=$env:SUBMITTER"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python scripts/release/winget.py verify --version $env:VERSION --manifests manifests
@@ -202,12 +244,16 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: winget-manifests, path: manifests }
-      - env:
+      - name: As it was checked
+        env:
           GH_TOKEN: ${{ github.token }}
+          DIGEST: ${{ needs.manifests.outputs.digest }}
           VERSION: ${{ needs.plan.outputs.version }}
           PULL: ${{ needs.submit.outputs.pull || needs.plan.outputs.pull }}
           SUBMITTER: ${{ vars.WINGET_SUBMITTER }}
-        run: python3 scripts/release/winget.py confirm --version "$VERSION" --manifests manifests --pull "$PULL" "--submitter=$SUBMITTER"
+        run: |
+          python3 scripts/release/winget.py digest --manifests manifests "--same=$DIGEST"
+          python3 scripts/release/winget.py confirm --version "$VERSION" --manifests manifests --pull "$PULL" "--submitter=$SUBMITTER"
   # A pull request here has no release to try. The installer's real source, around made-up programs, takes seconds to
   # build instead of an hour, and winget can't tell: two later versions, and 0.3.1 as published to update from.
   trial:

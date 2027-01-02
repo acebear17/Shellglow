@@ -12,14 +12,14 @@ The first release `winget.yml` can send is 0.4.0: up to 0.3.1 there was a separa
 | Job | Does | Credential |
 |---|---|---|
 | `plan` | Picks the release and asks winget-pkgs whether it has it, or a pull request for it (`scripts/release/winget.py`) | the run's own, reading only |
-| `manifests` | Takes the release's own `winget-manifests.zip` and its installers, checked against the signed `SHA256SUMS` (`scripts/release/published.sh`). Makes the manifests again from those installers (`packaging/winget/make.ps1`) and stops if the two differ in anything they say. Runs `winget validate` | the same |
+| `manifests` | Takes the release's own `winget-manifests.zip` and its installers, checked against the signed `SHA256SUMS` (`scripts/release/published.sh`). Makes the manifests again from those installers, with the `packaging/winget/make.ps1` of the commit `release.yml` attested them for, and stops if the two differ in anything they say. Runs `winget validate` | the same |
 | `check` | On x64 and on ARM64, winget itself installs, updates from the release before, and removes Shellglow with them (`packaging/winget/check.ps1`). Every installer it runs was checked against its release's signed list | the same |
 | `submit` | Waits for the `winget` environment gate, asks again whether it is still needed, and opens the pull request with wingetcreate | the `winget` environment's token |
 | `confirm` | Reads the three files of that one pull request, whole and at its commit, and compares all they say with what was checked. It has to be ours, for the catalog's main branch, and add nothing else | the run's own, reading only |
 
 It looks by itself because nothing can tell it. `release.yml` publishes with the repository's own token, and GitHub starts no workflow for what that token does, so `on: release` would never run. See [Sending sooner](#sending-sooner).
 
-**What is never sent:** a draft, a pre-release, a release GitHub doesn't mark immutable, one before 0.4.0, one without an installer for each processor, one older than the catalog's newest, one that is there already, or one whose manifests don't name Microsoft's runtime (see [Dependencies](#dependencies)). Each has a test in `scripts/release/test_winget.py`.
+**What is never sent:** a draft, a pre-release, a release GitHub doesn't mark immutable, one before 0.4.0, one without an installer for each processor, one older than the newest release or than the catalog's newest, one that is there already, or one whose manifests don't name Microsoft's runtime (see [Dependencies](#dependencies)). Each has a test in `scripts/release/test_winget.py`.
 
 **Idempotent runs.** Re-running a failed run or starting a new run stops if the version or a pull request for it is already present. Whether it is there is decided by the files of a pull request, not by its title, and in whatever capitals the folder is written: winget-pkgs has some folders in two spellings. `winget.py` combines matching pull requests that name Shellglow or come from our fork (covering closed and merged ones) with a scan of every open pull request in winget-pkgs, which takes fifteen to twenty minutes, whenever the version is not yet in the catalog. A search of more than one page is read twice, and both readings have to give the same pull requests. When `WINGET_SUBMITTER` is set, `plan` queries `<submitter>/winget-pkgs` for matching branches and fails with an unanswered error if that fork repository does not exist. `submit` runs that check again after the environment gate.
 
@@ -91,7 +91,7 @@ Shellglow's programs need Microsoft's Visual C++ runtime, and winget shows no in
 
 ## Sending sooner
 
-A release waits up to six hours for the next look. To start at once, `release.yml` can start the workflow itself after `publish`: starting a workflow is the one thing GitHub lets a run's own token do that starts another. That file is shared, so this is a proposal and not part of it:
+A release waits for the next look, often longer than the six hours between two: GitHub starts scheduled runs late, and may leave one out. To start at once, `release.yml` can start the workflow itself after `publish`: starting a workflow is the one thing GitHub lets a run's own token do that starts another. That file is shared, so this is a proposal and not part of it:
 
 ```yaml
   winget:
