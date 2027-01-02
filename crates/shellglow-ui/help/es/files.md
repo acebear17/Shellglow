@@ -205,7 +205,7 @@ Solo cambian los archivos que elegiste, no lo que hay dentro de una carpeta, y n
 
 #### Eliminar
 
-Elige los archivos y haz clic en **Eliminar** (el botón de la papelera), o elige **Eliminar** en el menú. Shellglow pregunta si quieres eliminarlos para siempre, porque **Esto no se puede deshacer.** Los archivos ocultos en la lista no están elegidos, así que no se eliminan.
+Elige los archivos y haz clic en **Eliminar** (el botón de la papelera), o elige **Eliminar** en el menú. Shellglow pregunta si quieres eliminarlos para siempre, porque **Esto no se puede deshacer.** Los archivos que la lista no muestra no están elegidos, así que no se eliminan.
 
 @index: permisos; chmod; 644; 755; cambiar nombre; nueva carpeta; eliminar archivos
 

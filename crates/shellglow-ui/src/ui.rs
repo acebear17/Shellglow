@@ -93,6 +93,7 @@ pub struct Side {
     pub down: bool,
     pub busy: bool,
     pub problem: String,
+    /// The entry a run with Shift starts at.
     pub last: Option<usize>,
     /// The entry the keyboard is on.
     pub cursor: Option<usize>,
