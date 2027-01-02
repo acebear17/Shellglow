@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 use super::*;
+use crate::store::Store;
 use std::collections::HashMap;
 use std::sync::Mutex;
 
@@ -80,6 +81,13 @@ fn updater(web: Fake, install: Install, arch: &str, key: Option<[u8; 32]>) -> (U
 fn folder(name: &str) -> PathBuf {
     let f = std::env::temp_dir().join(format!("shellglow-update-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&f);
+    f
+}
+
+/// The same, already there.
+fn made(name: &str) -> PathBuf {
+    let f = folder(name);
+    std::fs::create_dir_all(&f).unwrap();
     f
 }
 
@@ -602,11 +610,490 @@ fn what_the_windows_installer_answered_is_told() {
 }
 
 #[test]
+fn an_update_refused_for_want_of_the_runtime_is_told() {
+    assert_eq!(installer_told("1603 14.53 x64\n"), Some(needs(53)));
+    assert_eq!(installer_told("1603 14.53 ARM64\n"), Some(needs_for(53, Runtime::Arm64)));
+    // The first and the last a program can carry: one byte in its header, and never 0.
+    assert_eq!(installer_told("1603 14.1 x64\n"), Some(needs(1)));
+    assert_eq!(installer_told("1603 14.255 x64\n"), Some(needs(255)));
+    // As copies up to 0.3.1 write it.
+    assert_eq!(installer_told("1603"), Some(InstallerSaid::Failed(1603)));
+    assert_eq!(installer_told("3010\n"), Some(InstallerSaid::Restart));
+    assert_eq!(installer_told("0"), None);
+    // Anything else after the exit code says nothing: cut short, with more behind it, or never written like that.
+    for damaged in [
+        "1603 14.53 x64",
+        "1603 14.5 incomplete",
+        "1603 14.53 x64\n1603 14.54 x64\n",
+        "1603 14.53 x64 \n",
+        "1603  14.53 x64\n",
+        "1603 14.53  x64\n",
+        "1603 15.0 x64\n",
+        "1603 14.053 x64\n",
+        "1603 14.+53 x64\n",
+        "1603 14.0 x64\n",
+        "1603 14.256 x64\n",
+        "1603 14.999 x64\n",
+        "1603 14.99999 x64\n",
+        "1603 14 x64\n",
+        "1603 soon\n",
+        // Which processor it is for isn't guessed.
+        "1603 14.53\n",
+        "1603 14.53 \n",
+        "1603 14.53 X64\n",
+        "1603 14.53 arm64\n",
+        "1603 14.53 x86\n",
+        "1603 14.53 https://example.invalid/\n",
+    ] {
+        assert_eq!(installer_told(damaged), Some(InstallerSaid::Failed(1603)), "{damaged:?}");
+    }
+    assert_eq!(installer_told("1618 14.53 x64\n"), Some(InstallerSaid::Busy));
+    assert_eq!(installer_told("0 14.53 x64\n"), None);
+    assert_eq!(installer_told(""), None);
+    assert_eq!(installer_told("later"), None);
+}
+
+/// What the installer says when it refuses for want of the runtime, in its own words, for this processor.
+fn refusal(minor: u16) -> String {
+    refusal_for(minor, Runtime::X64)
+}
+
+fn refusal_for(minor: u16, runtime: Runtime) -> String {
+    let words = include_str!("../../../../packaging/windows/runtime.wxl");
+    let (_, said) = words.split_once(r#"Id="RefuseRuntime" Value=""#).unwrap();
+    let said = said
+        .split_once('"')
+        .unwrap()
+        .0
+        .replace("[SHELLGLOW_RUNTIME_ARCH]", runtime.name())
+        .replace("[SHELLGLOW_RUNTIME_NEEDED]", &format!("14.{minor}"))
+        .replace("[RuntimeFound]", "v14.44.35211.00")
+        .replace("[RuntimeAddress]", runtime.address());
+    assert!(!said.contains('['), "the installer fills in something new: {said}");
+    said
+}
+
+/// A log of its errors, as Windows Installer writes it.
+fn error_log(lines: &[&str]) -> Vec<u8> {
+    let started = "=== Logging started: 27/12/2026  00:20:32 ===";
+    let stopped = "=== Logging stopped: 27/12/2026  00:20:33 ===";
+    let text: String =
+        [started].iter().chain(lines).chain(&[stopped]).map(|line| format!("{line}\r\n")).collect();
+    format!("\u{feff}{text}").encode_utf16().flat_map(u16::to_le_bytes).collect()
+}
+
+#[test]
+fn the_runtime_wanted_is_read_from_the_installers_errors() {
+    let said = refusal(53);
+    let other = "Error 1925. You do not have sufficient privileges";
+    let x64 = |minor: u16| Some((minor, Runtime::X64));
+    assert_eq!(runtime_wanted(&error_log(&[&said])), x64(53));
+    assert_eq!(runtime_wanted(&error_log(&[other, &said, &said])), x64(53));
+    assert_eq!(runtime_wanted(&error_log(&[&said.replace("v14.44.35211.00", "none")])), x64(53));
+    assert_eq!(runtime_wanted(&error_log(&[&refusal(1)])), x64(1));
+    assert_eq!(runtime_wanted(&error_log(&[&refusal(255)])), x64(255));
+    // The package says which processor it is for, whatever this program was built for.
+    let arm64 = refusal_for(53, Runtime::Arm64);
+    assert_eq!(runtime_wanted(&error_log(&[&arm64])), Some((53, Runtime::Arm64)));
+    assert_eq!(runtime_wanted(&error_log(&[&said, &arm64])), None, "two that differ");
+    // Not that line, or not the whole of it.
+    for wrong in [
+        other.to_string(),
+        said.replace("14.53", "soon"),
+        said.replace("14.53", "14.053"),
+        said.replace("14.53", "15.53"),
+        said.replace("14.53", "14.53.1"),
+        refusal(0),
+        refusal(256),
+        refusal(999),
+        // One processor's name with the other's address, or neither.
+        said.replace("(x64)", "(ARM64)"),
+        arm64.replace("(ARM64)", "(x64)"),
+        said.replace("(x64)", "(x86)"),
+        said.replace(Runtime::X64.address(), "https://example.invalid/"),
+        said.replace(" or later. ", " or\r\nlater. "),
+        said.chars().take(100).collect(),
+        format!("{said} And more."),
+        format!("Before it: {said}"),
+    ] {
+        assert_eq!(runtime_wanted(&error_log(&[&wrong])), None, "{wrong}");
+    }
+    assert_eq!(runtime_wanted(&error_log(&[&said, &refusal(54)])), None, "two that differ");
+    // Damaged: half a letter at the end, half of a pair in the middle, or not UTF-16 at all.
+    let whole = error_log(&[&said]);
+    assert_eq!(runtime_wanted(whole.split_last().unwrap().1), None);
+    assert_eq!(runtime_wanted(&[whole.as_slice(), &[0x00, 0xD8, 0x41, 0x00]].concat()), None);
+    assert_eq!(runtime_wanted(said.as_bytes()), None);
+    assert_eq!(runtime_wanted(b""), None);
+}
+
+/// Runs a program in the installer's place, which ends with `code` after it has written `errors` where it was asked to.
+#[cfg(windows)]
+fn answered(folder: &Path, attempt: &str, errors: Option<&[u8]>, code: i32) -> std::io::Result<()> {
+    let stand_in = folder.join(format!("stand-in-{attempt}.cmd"));
+    let write = errors.map_or(String::new(), |log| {
+        std::fs::write(folder.join(format!("said-{attempt}.log")), log).unwrap();
+        // As msiexec: the option comes first, then the file.
+        format!("if /i \"%~1\"==\"/le\" copy /y \"%~dp0said-{attempt}.log\" \"%~2\" >nul\r\n")
+    });
+    std::fs::write(&stand_in, format!("@echo off\r\n{write}exit {code}\r\n")).unwrap();
+    run_installer(std::process::Command::new(&stand_in), folder, attempt)
+}
+
+/// A new profile's attempts, what they are kept in, and its folder for updates.
+fn attempts(name: &str) -> (Attempts, Store, PathBuf) {
+    let (store, folder) = (Store::memory().unwrap(), made(name));
+    (Attempts::new(store.clone(), folder.clone()), store, folder)
+}
+
+/// When a window looks at them, in the tests: a little after they began.
+const NOW: u64 = 1_800_000_000;
+const DAY: u64 = 24 * 60 * 60;
+
+/// What a window of that profile tells the person now, in turn.
+fn told(attempts: &Attempts) -> Vec<InstallerSaid> {
+    let mut all = Vec::new();
+    while let Some(answer) = attempts.next(NOW).unwrap() {
+        attempts.done(&answer).unwrap();
+        all.extend(answer.said);
+    }
+    all
+}
+
+/// How many attempts still wait to be told.
+fn on_record(store: &Store) -> usize {
+    store.settings_under("updates.attempt.").unwrap().len()
+}
+
+/// The installer stopped for want of this version of Microsoft's runtime.
+fn needs(minor: u16) -> InstallerSaid {
+    needs_for(minor, Runtime::X64)
+}
+
+fn needs_for(minor: u16, runtime: Runtime) -> InstallerSaid {
+    InstallerSaid::Runtime { major: 14, minor, runtime }
+}
+
+/// The two packages Microsoft offers, and no other address.
+#[test]
+fn each_processor_has_its_own_of_microsofts_packages() {
+    assert_eq!(Runtime::X64.address(), "https://aka.ms/vc14/vc_redist.x64.exe");
+    assert_eq!(Runtime::Arm64.address(), "https://aka.ms/vc14/vc_redist.arm64.exe");
+    for runtime in Runtime::ALL {
+        assert_eq!(Runtime::named(runtime.name()), Some(runtime));
+    }
+    for other in ["", "X64", "arm64", "x64 ", "x86", "https://aka.ms/vc14/vc_redist.x64.exe"] {
+        assert_eq!(Runtime::named(other), None, "{other:?}");
+    }
+}
+
+#[cfg(windows)]
+#[test]
+fn what_the_installer_answers_is_told() {
+    let (attempts, store, folder) = attempts("installer-answer");
+    let log = error_log(&[&refusal(53)]);
+    for (errors, code, said) in [
+        (Some(log.as_slice()), 1603, Some(needs(53))),
+        // The next attempt stops for another reason and writes nothing: what the first one said isn't its answer.
+        (None, 1603, Some(InstallerSaid::Failed(1603))),
+        // The words count only with the exit code they belong to.
+        (Some(log.as_slice()), 1618, Some(InstallerSaid::Busy)),
+        (Some(log.as_slice()), 0, None),
+        // Damaged errors leave the exit code.
+        (log.split_last().map(|(_, rest)| rest), 1603, Some(InstallerSaid::Failed(1603))),
+    ] {
+        let attempt = attempts.begin(NOW).unwrap();
+        answered(&folder, &attempt, errors, code).unwrap();
+        if said == Some(needs(53)) {
+            assert_eq!(
+                std::fs::read_to_string(folder.join(result_of(&attempt))).unwrap(),
+                "1603 14.53 x64\n"
+            );
+        }
+        assert_eq!(told(&attempts), said.into_iter().collect::<Vec<_>>(), "{code}");
+        assert!(!folder.join(result_of(&attempt)).exists());
+    }
+    // An installer that can't be started at all.
+    let attempt = attempts.begin(NOW).unwrap();
+    run_installer(std::process::Command::new(folder.join("nowhere.exe")), &folder, &attempt).unwrap();
+    assert_eq!(told(&attempts), [InstallerSaid::Failed(-1)]);
+    assert_eq!(on_record(&store), 0);
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+/// On an ARM64 computer, copies for either processor can share a profile, and each needs its own of Microsoft's packages.
+#[cfg(windows)]
+#[test]
+fn a_refusal_keeps_the_processor_its_package_is_for() {
+    let (attempts, _, folder) = attempts("installer-processor");
+    for (runtime, left) in [(Runtime::X64, "1603 14.53 x64\n"), (Runtime::Arm64, "1603 14.53 ARM64\n")] {
+        let attempt = attempts.begin(NOW).unwrap();
+        answered(&folder, &attempt, Some(&error_log(&[&refusal_for(53, runtime)])), 1603).unwrap();
+        assert_eq!(std::fs::read_to_string(folder.join(result_of(&attempt))).unwrap(), left);
+        assert_eq!(told(&attempts), [needs_for(53, runtime)]);
+        // The next one fails for a reason of its own.
+        answered(&folder, &attempts.begin(NOW).unwrap(), None, 1603).unwrap();
+        assert_eq!(told(&attempts), [InstallerSaid::Failed(1603)]);
+    }
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+/// The answer can't be written, under either name: that is an error, and nothing is told, not even what is there from
+/// earlier attempts, now or later.
+#[cfg(windows)]
+#[test]
+fn an_answer_that_cannot_be_left_is_not_told() {
+    let (attempts, store, folder) = attempts("installer-unwritten");
+    let log = error_log(&[&refusal(53)]);
+    let earlier = attempts.begin(NOW).unwrap();
+    assert_eq!(told(&attempts), []);
+    attempts.forget(&earlier).unwrap();
+    answered(&folder, &earlier, Some(&error_log(&[&refusal(51)])), 1603).unwrap();
+    std::fs::write(folder.join(INSTALLER_RESULT), "1603").unwrap();
+    let part = |attempt: &str| folder.join(format!("{}.part", result_of(attempt)));
+    let (one, other) = (attempts.begin(NOW).unwrap(), attempts.begin(NOW).unwrap());
+    std::fs::create_dir(part(&one)).unwrap();
+    assert!(answered(&folder, &one, Some(&log), 1603).is_err());
+    std::fs::create_dir_all(folder.join(result_of(&other)).join("in the way")).unwrap();
+    assert!(answered(&folder, &other, Some(&log), 1603).is_err());
+    assert!(!part(&other).exists(), "no half of it stays");
+    assert_eq!(told(&attempts), []);
+    std::fs::remove_dir(part(&one)).unwrap();
+    std::fs::remove_dir_all(folder.join(result_of(&other))).unwrap();
+    assert_eq!(told(&attempts), [], "nothing is in the way any more");
+    // They don't wait for ever.
+    assert_eq!(on_record(&store), 2);
+    assert_eq!(attempts.next(NOW + DAY).unwrap(), None);
+    assert_eq!(on_record(&store), 0);
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+#[cfg(windows)]
+#[test]
+fn two_attempts_at_once_keep_their_answers_apart() {
+    let (attempts, _, folder) = attempts("installer-twice");
+    let both = [(attempts.begin(NOW - 2).unwrap(), 53), (attempts.begin(NOW - 1).unwrap(), 54)];
+    std::thread::scope(|s| {
+        for (attempt, minor) in &both {
+            let folder = &folder;
+            s.spawn(move || {
+                answered(folder, attempt, Some(&error_log(&[&refusal(*minor)])), 1603).unwrap();
+            });
+        }
+    });
+    assert_eq!(told(&attempts), [needs(53), needs(54)]);
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+/// Another program may hold a file so that it can be read, and neither removed nor replaced.
+#[cfg(windows)]
+#[test]
+fn an_answer_that_cannot_be_removed_is_never_told_for_a_later_attempt() {
+    use std::os::windows::fs::OpenOptionsExt as _;
+    let (attempts, store, folder) = attempts("installer-held");
+    let first = attempts.begin(NOW).unwrap();
+    answered(&folder, &first, Some(&error_log(&[&refusal(51)])), 1603).unwrap();
+    std::fs::write(folder.join(INSTALLER_RESULT), "1603").unwrap();
+    // The answers of two earlier attempts, one of them by a copy up to 0.3.1.
+    let held = [result_of(&first), INSTALLER_RESULT.to_string()].map(|name| {
+        let file = folder.join(name);
+        let held = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(1 /* others may read it, no more */)
+            .open(&file)
+            .unwrap();
+        assert!(std::fs::remove_file(&file).is_err(), "it can still be removed");
+        held
+    });
+    assert_eq!(told(&attempts), [needs(51)], "its own attempt is told it, once");
+    assert!(folder.join(result_of(&first)).exists());
+    let second = attempts.begin(NOW).unwrap();
+    answered(&folder, &second, Some(&error_log(&[&refusal(53)])), 1603).unwrap();
+    // The answer of this one can't be left at all.
+    let third = attempts.begin(NOW).unwrap();
+    std::fs::create_dir_all(folder.join(result_of(&third)).join("in the way")).unwrap();
+    assert!(answered(&folder, &third, Some(&error_log(&[&refusal(54)])), 1603).is_err());
+    assert_eq!(told(&attempts), [needs(53)], "while they are held");
+    drop(held);
+    assert_eq!(told(&attempts), [], "once they are let go");
+    // The same for the one without a name, when it was told and there was no other attempt.
+    let (alone, file) =
+        (Attempts::new(Store::memory().unwrap(), folder.clone()), folder.join(INSTALLER_RESULT));
+    let held = std::fs::OpenOptions::new().read(true).share_mode(1).open(&file).unwrap();
+    assert_eq!(told(&alone), [InstallerSaid::Failed(1603)]);
+    drop(held);
+    assert!(file.exists());
+    assert_eq!(told(&alone), []);
+    assert_eq!(on_record(&store), 1, "the third waits until a day has gone");
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn an_installers_answer_is_read_from_the_start_of_its_file_alone() {
+    let (attempts, _, folder) = attempts("installer-long");
+    let leave = |text: &[u8]| {
+        std::fs::write(folder.join(result_of(&attempts.begin(NOW).unwrap())), text).unwrap();
+        told(&attempts)
+    };
+    let long = format!("1603 14.53 x64\n{}", "x".repeat(1024 * 1024));
+    assert_eq!(leave(long.as_bytes()), [InstallerSaid::Failed(1603)]);
+    assert_eq!(leave(b"1603 \xff\xfe"), [InstallerSaid::Failed(1603)]);
+    assert_eq!(leave(b""), []);
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+/// A copy up to 0.3.1 runs the installer of a later one and leaves the exit code alone. It has no name for the attempt.
+#[test]
+fn the_exit_code_an_older_copy_left_is_told() {
+    let folder = made("installer-older");
+    let old = folder.join(INSTALLER_RESULT);
+    for (left, said) in [
+        ("3010", Some(InstallerSaid::Restart)),
+        ("1603", Some(InstallerSaid::Failed(1603))),
+        ("0", None),
+        // It never wrote more than that.
+        ("1603 14.51 x64\n", None),
+        ("", None),
+    ] {
+        std::fs::write(&old, left).unwrap();
+        let named = Attempts::new(Store::memory().unwrap(), folder.clone());
+        named.begin(NOW).unwrap();
+        assert_eq!(told(&named), [], "another attempt's: {left:?}");
+        let attempts = Attempts::new(Store::memory().unwrap(), folder.clone());
+        assert_eq!(told(&attempts), said.into_iter().collect::<Vec<_>>(), "{left:?}");
+        assert_eq!(told(&attempts), [], "once: {left:?}");
+    }
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn an_attempt_keeps_what_it_needs_until_it_was_told() {
+    let (attempts, store, folder) = attempts("attempt-waits");
+    let names = || {
+        let mut all: Vec<_> = std::fs::read_dir(&folder)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .collect();
+        all.sort();
+        all
+    };
+    let leave = |name: &str| std::fs::write(folder.join(name), "x").unwrap();
+    let attempt = attempts.begin(NOW).unwrap();
+    let all = [errors_of(&attempt), "Shellglow-9.0.0-x64.msi".into(), helper_of(&attempt)];
+    for name in &all {
+        leave(name);
+    }
+    // Opened before the installer ended, more than once: it may not even have opened the download yet.
+    for _ in 0..2 {
+        assert_eq!(attempts.next(NOW).unwrap(), None);
+        attempts.clear().unwrap();
+        let mut there = names();
+        there.sort_by_key(|name| all.iter().position(|a| a == name));
+        assert_eq!(there, all);
+    }
+    std::fs::write(folder.join(result_of(&attempt)), "1603 14.53 x64\n").unwrap();
+    let answer = attempts.next(NOW).unwrap().unwrap();
+    assert_eq!(answer.said, Some(needs(53)));
+    assert!(answer.installed_nothing(&attempt) && !answer.installed_nothing("another"));
+    // Not told yet, so the answer stays, and nothing else.
+    leave(&result_of("0123456789abcdef"));
+    attempts.clear().unwrap();
+    assert_eq!(names(), [result_of(&attempt)]);
+    assert_eq!(attempts.next(NOW).unwrap(), Some(answer.clone()), "whoever asks next is given the same");
+    attempts.done(&answer).unwrap();
+    assert_eq!((attempts.next(NOW).unwrap(), on_record(&store)), (None, 0));
+    attempts.clear().unwrap();
+    assert!(!folder.exists());
+}
+
+#[test]
+fn telling_one_answer_leaves_the_others() {
+    let (attempts, store, folder) = attempts("attempts-apart");
+    let first = attempts.begin(NOW - 2).unwrap();
+    let second = attempts.begin(NOW - 1).unwrap();
+    // The later one ends first.
+    std::fs::write(folder.join(result_of(&second)), "1618").unwrap();
+    std::fs::write(folder.join(errors_of(&first)), "x").unwrap();
+    assert_eq!(told(&attempts), [InstallerSaid::Busy]);
+    attempts.clear().unwrap();
+    assert!(folder.join(errors_of(&first)).exists(), "the first is still at work");
+    std::fs::write(folder.join(result_of(&first)), "1603 14.53 x64\n").unwrap();
+    // An attempt that couldn't be started is no matter to it either.
+    let third = attempts.begin(NOW).unwrap();
+    attempts.forget(&third).unwrap();
+    assert_eq!(told(&attempts), [needs(53)]);
+    assert_eq!(on_record(&store), 0);
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn an_attempt_without_an_answer_waits_for_a_day() {
+    let (attempts, store, folder) = attempts("attempt-day");
+    for (looked_at, waits) in [(NOW + DAY - 1, 1), (NOW + DAY, 0), (NOW - DAY + 1, 1), (NOW - DAY, 0)] {
+        let attempt = attempts.begin(NOW).unwrap();
+        assert_eq!(attempts.next(looked_at).unwrap(), None);
+        assert_eq!(on_record(&store), waits, "{looked_at}");
+        attempts.forget(&attempt).unwrap();
+    }
+    // One that is there is told however late, and what isn't an attempt is no matter.
+    store.set_setting("updates.attempt...\\..\\x", &1).unwrap();
+    let attempt = attempts.begin(NOW).unwrap();
+    std::fs::write(folder.join(result_of(&attempt)), "1603").unwrap();
+    let late = attempts.next(NOW + 30 * DAY).unwrap().unwrap();
+    assert_eq!(late.said, Some(InstallerSaid::Failed(1603)));
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn the_copy_that_finishes_an_update_is_told_which_one() {
+    use std::ffi::OsString;
+    let words = |all: &[&str]| all.iter().map(OsString::from).collect::<Vec<_>>();
+    let update = || Finish {
+        attempt: "0123456789abcdef".into(),
+        file: "updates/x.msi".into(),
+        then: "shellglow.exe".into(),
+        started_with: words(&["--profile", "elsewhere"]),
+    };
+    let mut args = update().into_args().into_iter();
+    assert_eq!(args.next(), Some(Finish::OPTION.into()));
+    assert_eq!(Finish::from_args(args), Some(update()));
+    // As a copy up to 0.3.1 starts it: without a name, so with one of its own.
+    let old =
+        Finish::from_args(words(&["updates/x.msi", "shellglow.exe", "--dpi", "2"]).into_iter()).unwrap();
+    assert!(is_attempt(&old.attempt));
+    assert_eq!((old.file, old.then), ("updates/x.msi".into(), "shellglow.exe".into()));
+    assert_eq!(old.started_with, words(&["--dpi", "2"]));
+    let too_short: [&[&str]; 4] = [&[], &["x.msi"], &["0123456789abcdef"], &["0123456789abcdef", "x.msi"]];
+    for short in too_short {
+        assert_eq!(Finish::from_args(words(short).into_iter()), None, "{short:?}");
+    }
+}
+
+#[test]
+fn an_attempt_is_only_named_as_this_program_names_it() {
+    assert!(is_attempt(&crate::model::new_id()));
+    for wrong in [
+        "",
+        "0123456789abcde",
+        "0123456789abcdef0",
+        "0123456789ABCDEF",
+        "..\\..\\..\\..\\x.txt",
+        "/etc/../../etc/x",
+    ] {
+        assert!(!is_attempt(wrong), "{wrong}");
+    }
+}
+
+#[test]
 fn finishing_runs_only_a_windows_installer() {
-    assert!(finish_update(Path::new("/tmp/x.deb"), Path::new("/usr/bin/true"), &[]).is_err());
+    let finish = |file: &str, then: &Path| {
+        let (attempt, started_with) = (crate::model::new_id(), Vec::new());
+        finish_update(&Finish { attempt, file: file.into(), then: then.into(), started_with })
+    };
+    assert!(finish("/tmp/x.deb", Path::new("/usr/bin/true")).is_err());
     // An installer for a copy it didn't put in place (portable, or one of the system's packages) is never run.
     let elsewhere = std::env::temp_dir().join("shellglow-not-installed").join("shellglow.exe");
-    assert!(matches!(finish_update(Path::new("x.msi"), &elsewhere, &[]), Err(Error::Denied(_))));
+    assert!(matches!(finish("x.msi", &elsewhere), Err(Error::Denied(_))));
 }
 
 #[test]

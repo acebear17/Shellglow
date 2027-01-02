@@ -1,0 +1,62 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- The words of the page about Microsoft's runtime (runtime.wxs), in every language Shellglow speaks, and those of a
+     silent install that stops because of it. Shellglow's updater reads RefuseRuntime from the log and knows it by its words
+     (update::refused_for): copies already out there show only the code if it changes. -->
+<WixLocalization Culture="en-US" xmlns="http://wixtoolset.org/schemas/v4/wxl">
+  <String Id="RefuseRuntime" Value="Shellglow needs the Microsoft Visual C++ v14 Redistributable ([SHELLGLOW_RUNTIME_ARCH]) [SHELLGLOW_RUNTIME_NEEDED] or later. Found: [RuntimeFound]. Nothing was changed. Install it as an administrator from [RuntimeAddress], then try again." />
+
+  <String Id="RuntimeTitle_en" Value="{\WixUI_Font_Title}Shellglow needs Microsoft's Visual C++ runtime" />
+  <String Id="RuntimeDescription_en" Value="Windows doesn't include it, and Shellglow can't start without it." />
+  <String Id="RuntimeMissing_en" Value="This computer doesn't have the Microsoft Visual C++ v14 Redistributable ([SHELLGLOW_RUNTIME_ARCH]) in version [SHELLGLOW_RUNTIME_NEEDED] or later." />
+  <String Id="RuntimeOld_en" Value="This computer has an older Microsoft Visual C++ v14 Redistributable ([SHELLGLOW_RUNTIME_ARCH]). Shellglow needs version [SHELLGLOW_RUNTIME_NEEDED] or later." />
+  <String Id="RuntimeSteps_en" Value="1. Download it from Microsoft. Your browser opens the address below.&#10;2. Run the file. Windows asks for an administrator.&#10;3. Come back here and check again." />
+  <String Id="RuntimeStill_en" Value="Checked again: it isn't there yet. If Microsoft's setup asked for a restart, restart Windows, then open this installer again." />
+  <String Id="RuntimeBlocked_en" Value="This computer didn't let the installer look again. Once the runtime is installed, choose Cancel and open this installer again." />
+  <String Id="RuntimeDownload_en" Value="&amp;Download from Microsoft" />
+  <String Id="RuntimeAgain_en" Value="Check &amp;Again" />
+  <String Id="RuntimeCancel_en" Value="Cancel" />
+
+  <String Id="RuntimeTitle_de" Value="{\WixUI_Font_Title}Shellglow braucht die Visual C++-Runtime von Microsoft" />
+  <String Id="RuntimeDescription_de" Value="Windows enthält sie nicht, und ohne sie startet Shellglow nicht." />
+  <String Id="RuntimeMissing_de" Value="Auf diesem Computer fehlt das Microsoft Visual C++ v14 Redistributable ([SHELLGLOW_RUNTIME_ARCH]) in Version [SHELLGLOW_RUNTIME_NEEDED] oder neuer." />
+  <String Id="RuntimeOld_de" Value="Auf diesem Computer ist ein älteres Microsoft Visual C++ v14 Redistributable ([SHELLGLOW_RUNTIME_ARCH]). Shellglow braucht Version [SHELLGLOW_RUNTIME_NEEDED] oder neuer." />
+  <String Id="RuntimeSteps_de" Value="1. Laden Sie es von Microsoft herunter. Ihr Browser öffnet die Adresse unten.&#10;2. Führen Sie die Datei aus. Windows fragt nach einem Administrator.&#10;3. Kommen Sie hierher zurück und prüfen Sie erneut." />
+  <String Id="RuntimeStill_de" Value="Erneut geprüft: Es ist noch nicht da. Wenn das Setup von Microsoft einen Neustart verlangt hat, starten Sie Windows neu und öffnen Sie dann dieses Installationsprogramm wieder." />
+  <String Id="RuntimeBlocked_de" Value="Dieser Computer hat das erneute Prüfen nicht zugelassen. Wenn die Runtime installiert ist, wählen Sie Abbrechen und öffnen Sie dieses Installationsprogramm wieder." />
+  <String Id="RuntimeDownload_de" Value="Von Microsoft &amp;herunterladen" />
+  <String Id="RuntimeAgain_de" Value="&amp;Erneut prüfen" />
+  <String Id="RuntimeCancel_de" Value="Abbrechen" />
+
+  <String Id="RuntimeTitle_es" Value="{\WixUI_Font_Title}Shellglow necesita Visual C++ de Microsoft" />
+  <String Id="RuntimeDescription_es" Value="Windows no lo incluye, y Shellglow no puede iniciarse sin él." />
+  <String Id="RuntimeMissing_es" Value="Este equipo no tiene Microsoft Visual C++ v14 Redistributable ([SHELLGLOW_RUNTIME_ARCH]) en la versión [SHELLGLOW_RUNTIME_NEEDED] o posterior." />
+  <String Id="RuntimeOld_es" Value="Este equipo tiene una versión anterior de Microsoft Visual C++ v14 Redistributable ([SHELLGLOW_RUNTIME_ARCH]). Shellglow necesita la versión [SHELLGLOW_RUNTIME_NEEDED] o posterior." />
+  <String Id="RuntimeSteps_es" Value="1. Descárgalo de Microsoft. Tu navegador abre la dirección de abajo.&#10;2. Ejecuta el archivo. Windows pide un administrador.&#10;3. Vuelve aquí y compruébalo de nuevo." />
+  <String Id="RuntimeStill_es" Value="Comprobado de nuevo: todavía no está. Si el instalador de Microsoft pidió reiniciar, reinicia Windows y vuelve a abrir este instalador." />
+  <String Id="RuntimeBlocked_es" Value="Este equipo no permitió comprobarlo de nuevo. Cuando esté instalado, elige Cancelar y vuelve a abrir este instalador." />
+  <String Id="RuntimeDownload_es" Value="&amp;Descargar de Microsoft" />
+  <String Id="RuntimeAgain_es" Value="Comprobar de &amp;nuevo" />
+  <String Id="RuntimeCancel_es" Value="Cancelar" />
+
+  <String Id="RuntimeTitle_fr" Value="{\WixUI_Font_Title}Shellglow a besoin de Visual C++ de Microsoft" />
+  <String Id="RuntimeDescription_fr" Value="Windows ne l'inclut pas, et Shellglow ne peut pas démarrer sans lui." />
+  <String Id="RuntimeMissing_fr" Value="Microsoft Visual C++ v14 Redistributable ([SHELLGLOW_RUNTIME_ARCH]) en version [SHELLGLOW_RUNTIME_NEEDED] ou ultérieure n'est pas sur cet ordinateur." />
+  <String Id="RuntimeOld_fr" Value="Cet ordinateur a une version antérieure de Microsoft Visual C++ v14 Redistributable ([SHELLGLOW_RUNTIME_ARCH]). Shellglow a besoin de la version [SHELLGLOW_RUNTIME_NEEDED] ou ultérieure." />
+  <String Id="RuntimeSteps_fr" Value="1. Téléchargez-le chez Microsoft. Votre navigateur ouvre l'adresse ci-dessous.&#10;2. Exécutez le fichier. Windows demande un administrateur.&#10;3. Revenez ici et vérifiez à nouveau." />
+  <String Id="RuntimeStill_fr" Value="Vérifié à nouveau : il n'est pas encore là. Si l'installateur de Microsoft a demandé un redémarrage, redémarrez Windows, puis rouvrez cet installateur." />
+  <String Id="RuntimeBlocked_fr" Value="Cet ordinateur n'a pas permis de vérifier à nouveau. Une fois Visual C++ installé, choisissez Annuler, puis rouvrez cet installateur." />
+  <String Id="RuntimeDownload_fr" Value="&amp;Télécharger chez Microsoft" />
+  <String Id="RuntimeAgain_fr" Value="&amp;Vérifier à nouveau" />
+  <String Id="RuntimeCancel_fr" Value="Annuler" />
+
+  <String Id="RuntimeTitle_pt" Value="{\WixUI_Font_Title}O Shellglow precisa do Visual C++ da Microsoft" />
+  <String Id="RuntimeDescription_pt" Value="O Windows não o inclui, e o Shellglow não consegue arrancar sem ele." />
+  <String Id="RuntimeMissing_pt" Value="Este computador não tem o Microsoft Visual C++ v14 Redistributable ([SHELLGLOW_RUNTIME_ARCH]) na versão [SHELLGLOW_RUNTIME_NEEDED] ou posterior." />
+  <String Id="RuntimeOld_pt" Value="Este computador tem uma versão anterior do Microsoft Visual C++ v14 Redistributable ([SHELLGLOW_RUNTIME_ARCH]). O Shellglow precisa da versão [SHELLGLOW_RUNTIME_NEEDED] ou posterior." />
+  <String Id="RuntimeSteps_pt" Value="1. Transfira-o da Microsoft. O seu navegador abre o endereço abaixo.&#10;2. Execute o ficheiro. O Windows pede um administrador.&#10;3. Volte aqui e verifique de novo." />
+  <String Id="RuntimeStill_pt" Value="Verificado de novo: ainda não está instalado. Se o instalador da Microsoft pediu para reiniciar, reinicie o Windows e volte a abrir este instalador." />
+  <String Id="RuntimeBlocked_pt" Value="Este computador não permitiu verificar de novo. Quando estiver instalado, escolha Cancelar e volte a abrir este instalador." />
+  <String Id="RuntimeDownload_pt" Value="&amp;Transferir da Microsoft" />
+  <String Id="RuntimeAgain_pt" Value="&amp;Verificar de novo" />
+  <String Id="RuntimeCancel_pt" Value="Cancelar" />
+</WixLocalization>

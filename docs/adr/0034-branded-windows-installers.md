@@ -7,6 +7,8 @@
   materials in one archive, and the release checked as a whole (items 13 to 23).
 - **Amended:** 2026-12-27 — v0.4.0 goes out without a publisher's signature on its Windows files, for that one
   release (*Costs and risks*). ADR 0007 R3 isn't changed.
+- **Amended:** 2026-12-27 — the installer looks for Microsoft's C++ runtime and has a page for it (items 24 to 30).
+  Status: Proposed.
 - **Relates to:** ADR 0004 (M5 Windows packaging, M6 updates), ADR 0007 (R3 release integrity, R5 translation), ADR 0019 (updates, items 4 and 5), ADR 0021 (R9 unsafe code, R11), ADR 0067 (macOS)
 - **Replaces:** this ADR's first version, which put a setup program (`setup.exe`) of our own in place of the MSIs. None of it was built.
 
@@ -73,7 +75,8 @@ when someone chooses everyone. Copies already installed must keep their way forw
 9. **Uninstall** in Windows Settings removes straight away (`ARPNOMODIFY`): there are no parts to choose from. The
    profile (hosts, settings, vault, logs) stays, as before.
 10. **The words** of our own pages are in `en-US.wxl`, apart from the pages, so they can be translated (ADR 0007 R5).
-   An MSI has one language; for now that is English.
+   An MSI has one language; for now that is English. **Amended 2026-12-27:** the page about Microsoft's runtime is in
+   every language Shellglow has (item 26).
 11. **One build-time dependency:** WiX's UI extension, with its standard pages. `build.ps1` pins it to the version of
     WiX in use and checks its SHA-256. It has WiX's own licence (MS-RL), and nothing is added to the app.
 12. **Checks.** `check.ps1`, in the release workflow, opens the per-user MSI, goes through every page and installs. It
@@ -156,6 +159,101 @@ when someone chooses everyone. Copies already installed must keep their way forw
     the pages; installing over an open Shellglow; and the portable zip. The updater's tests check the choice of file
     against the files a release publishes, both as this version chooses and as 0.3.1 chooses.
 
+### Amended 2026-12-27 — Microsoft's C++ runtime
+
+24. **The programs stay linked to Microsoft's Visual C++ runtime**, which Windows doesn't include: on a computer without
+    it, 0.3.1 installed and then didn't start. The installer now looks for it. It never downloads, contains or starts
+    Microsoft's installer, and no package of ours has a file of Microsoft's runtime in it. There is still no setup
+    program around the MSI.
+25. **What it looks for** is `vcruntime140.dll` in System32, of at least the version of the linker that made the
+    programs, and the mark Microsoft's package for this processor leaves in the registry. A program's header names its
+    linker in two numbers (14.52), those of Microsoft's build tools it came with, and Microsoft supports no runtime
+    older than the tools. `build.ps1` reads them from the three programs and takes the highest, so nobody has to keep a
+    number up to date. It builds nothing if a header can't be read, a file is cut short, or a program is for another
+    processor or names a linker other than 14.1 to 14.255. Only the two numbers are compared: Microsoft's current
+    package can have a lower build number than the tools. The file alone isn't enough, because on ARM64 it could be
+    another processor's; the mark alone isn't, because it outlives the file. `check.ps1` fails if a program ever needs
+    a library that isn't on a list of names: Windows' own and this one.
+26. **Without it nothing is installed and nothing is updated**, whoever starts the installer. It stops before anything
+    is changed, so an installed copy stays whole. An older runtime counts as none: that a program starts with it
+    doesn't mean Microsoft supports it. Nothing offers to install anyway, and nothing given as a property counts as an
+    answer: what the installer looks for, finds and says has a name that can't be given, or is set or emptied before it
+    searches. What its pages found counts only if they ran. The pages leave the number of their process for that, which
+    Windows Installer sets itself. Repair and removal never require the runtime.
+    - Opened by hand, a page comes after the welcome page: *Download from Microsoft* opens Microsoft's address in the
+      person's own browser, *Check Again* looks anew, *Cancel* ends. With the runtime there, there is no page. It is in
+      every language Shellglow has, unlike the others, because people have to do something there; it follows the
+      language Windows is shown in. Microsoft's installer can run while the page is open.
+    - The pages can stay open for hours, so what was found when they opened never counts for the installation: it looks
+      again at their end, before anything is changed (item 27 says when). If the library or its registration is missing
+      then, nothing is installed. A message says so, or that same page where the look is made before the pages close.
+    - Silently (item 7) it ends with 1603. The log and the event log say what is needed, what was found and where it
+      is.
+27. **Which look counts.** Windows Installer's usual search (`AppSearch`) finds both, the library and its registration.
+    But it runs once: its first answer is repeated from then on, and after the pages it isn't run at all in the
+    installation itself. So opened by hand, the installer looks in one of two ways:
+    - **With a script in the MSI** (`runtime.js`), run by Windows' own script engine. It reads the same two places with
+      Windows Installer's own functions: when the installer opens, before the page about the runtime comes, at *Check
+      Again*, and after the last page, each time as the person who opened the installer. That last answer decides, right
+      before anything is changed and after an administrator has agreed. The script uses no network, starts nothing, asks
+      for no rights and writes nothing. Its last answer is forgotten before each run, and it gives the new one as the
+      last thing it does. What can't be read counts as no runtime, and the log calls it unknown. A registry key that may
+      not be read is the exception: Windows Installer gives the same answer for it as for one that isn't there. If the
+      script answered while the pages were open and doesn't any more, nothing is installed.
+    - **Where the script gives no answer,** because it is blocked or fails, Windows Installer's search waits until
+      *Install* is pressed on the last page, and that answer decides: the library has to be there and new enough at that
+      moment, and registered. So people can still install by hand where scripts are blocked. Until then the installer
+      only knows whether the library is there and new enough, from another search of Windows Installer's own
+      (`CCPSearch`), which answers for one file and isn't used for anything else here. Without the library the page
+      about the runtime comes after the welcome page. If only the registration is missing, or either went while the
+      pages were open, the same page comes when *Install* is pressed. Nobody gets past it: it says at once that this
+      computer didn't let the installer look, and to open it again once the runtime is there. *Check Again* counts
+      neither the library alone nor the search that has run, which would only repeat its answer. The script finds the
+      language too, so the page is in English where scripts are blocked; a script that fails may have found it before.
+    - **An exception to item 14, for the second way alone.** The installed copies of Shellglow are found by the same
+      search, so until *Install* is pressed the scope page can't show which scope is installed, nor keep it. It starts
+      with *Install just for me*, and either can be chosen. Whoever chooses the other scope than the installed one is
+      refused before anything is changed, so an upgrade still keeps its scope. The message names the choice to make when
+      the installer is opened again: *Install for everyone*, or *Install just for me*. Silent installs keep the messages
+      of item 16, which name the properties.
+
+    Silent installs, and those with `/passive`, have no pages and never run the script: Windows Installer's search runs
+    in the installation itself, right before it goes on.
+28. **Shellglow's own updater** asks the installer for its errors in a log beside the download. If the runtime was the
+    reason, Shellglow says so and offers Microsoft's address. It names a version only if the log has the installer's
+    whole sentence, for a processor and with the address that belongs to it, and asks for 14.1 to 14.255; otherwise it
+    tells the exit code. The processor is kept with the answer, up to the button: on an ARM64 computer the window that
+    tells it can be a copy for the other processor than the installer that was refused. The button opens one of
+    Microsoft's two addresses, which are in the program, never one read from a file.
+    - **The profile keeps which attempts wait to be told**, each with a name of its own, from before the installer runs.
+      The files an attempt leaves carry its name. The window that tells its answer needn't be the one opened after it:
+      it can be one that was already open, or one started later. It looks every 20 seconds while it is open. An answer
+      the person should hear goes off that record right before the window shows it, so closing Shellglow earlier loses
+      nothing. One with nothing to say goes off it when it is read: the update went in, or the person said no when
+      Windows asked for an administrator. If another profile is open then, the answer waits until its own is.
+    - **What isn't on the record is never told**, whatever is left in the folder: not the answer of an earlier attempt
+      whose file couldn't be removed, nor one that was told already. Updaters up to 0.3.1 leave an exit code without a
+      name. It is told once, and not after an attempt with a name.
+    - **Two things are removed.** When an attempt goes off the record, its own files, and no others. And once while
+      Shellglow is open, everything earlier updates left in the folder, but for the answers nobody was told yet. That
+      isn't done while any attempt on the record has no answer, because its installer may still have to open the
+      download.
+    - **It says nothing** when the answer couldn't be written or couldn't be read for a day after the attempt began, or
+      when Windows stopped the copy that runs the installer.
+    - The updaters up to 0.3.1 can only say that the installer stopped with 1603; the release notes, which they show
+      before installing, and the install page name the runtime.
+29. **winget** gets the runtime as a dependency of each architecture. The portable zip has a text file that says what to
+    do, named so that it answers Windows' own message.
+30. **Checks.** On GitHub's machines, x64 and ARM64, `without-runtime.ps1` takes the runtime away and tries the
+    installer and the zip, with Microsoft's package from the address the installer shows: silently and by hand, for one
+    person and for everyone, with properties typed, with a script that fails, with the runtime or only its registration
+    gone at the last page, with the registration missing from the start, and with each of these and the failing script
+    together, where it also chooses the other scope than the installed one. It tries the combinations written there, not
+    every one there could be. It compares an installed copy before and after a refused update. `tests.ps1` tries what no
+    whole installer shows: programs with damaged headers or unknown libraries, and the script stopped at each of its
+    steps. winget itself and the updater's window aren't part of them; the updater's own steps have tests in
+    `shellglow-core`.
+
 ## Why
 It tells people what they need to know before anything is installed, and leaves the risky part to Windows Installer.
 Managed deployment doesn't change at all.
@@ -206,6 +304,25 @@ there, checked, and covered by the same signature.
     they are the same bytes, under the same signature.
   - WiX warns (WIX1008) that the scope page suppresses `FindRelatedProducts` before the scope is known. It runs once
     the scope is chosen. `wix msi validate` (ICE) passes.
+- **Amended 2026-12-27:**
+  - On a computer without the runtime, somebody without an administrator's rights can't install Shellglow, not even for
+    themselves, nor use the portable zip. An update can need a newer runtime than the installed copy did.
+  - Two builds of one version, such as 14.52, aren't told apart, because a program's header doesn't say which built it.
+    An early 14.52 passes for programs built with a later one. They would most likely start, but could lack a fix they
+    count on, and the installer can't vouch for more. That was so when this was written: GitHub's machines had
+    14.52.37029, and Microsoft offered 14.52.37025, with which the programs started on x64 and ARM64.
+  - Where the script gives no answer, *Install* is the last moment the installer looks. It doesn't notice a library or a
+    registration that goes after that, which can only be longer than a moment while Windows asks for an administrator.
+    Windows Installer has no later look to offer: once pages have run, it skips its searches in the installation itself.
+  - The pages also know less there until *Install* is pressed. A missing registration is only noticed then, so the page
+    about the runtime comes after the others instead of before them. And the scope page doesn't know which copies of
+    Shellglow are installed (item 27's exception to item 14): somebody with a copy for everyone who leaves *Install just
+    for me* chosen goes through the pages, is told what to choose, and has to open the installer again.
+  - Somebody who gives Windows Installer's internal properties, as if the pages had run, is told that the runtime is
+    missing, even where it is there. No ordinary way to install does that.
+  - If GitHub's machines get a compiler whose first two numbers are above those of the runtime Microsoft offers,
+    `without-runtime.ps1` fails and nothing is released until Microsoft offers it: nobody could install such a version.
+    A later build with the same two numbers stops nothing.
 
 ## Other options
 - **A setup program of our own in place of the MSIs:** see Context.
@@ -222,3 +339,15 @@ there, checked, and covered by the same signature.
     upgrade in place, and an old MSI for one person wouldn't refuse a downgrade.
   - **Leave the bills of materials loose, or publish one per platform.** Loose was the problem. One per platform is
     still six files for something few people open.
+- **Amended 2026-12-27:**
+  - **Link the runtime into the programs, or put its files beside them.** Shellglow would distribute Microsoft's runtime
+    itself, and every fix to it would need a release of ours.
+  - **A setup program that installs the runtime first.** One more program to build, test and explain, and it still needs
+    an administrator.
+  - **Let an update go on with an older runtime.** It would often start, and nobody supports it.
+  - **Only the script to look again.** Where it can't run, either the first answer would have to do, however old it is,
+    or nobody could install by hand.
+  - **Windows' own `reg.exe` to read the registration** where scripts are blocked. The installer would start a program,
+    a console window would flash up, and it doesn't run where an organisation has blocked the registry tools.
+  - **A program or library of our own to look again,** instead of a script: more unsigned code in the installer, one for
+    each processor, to read two places.

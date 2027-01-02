@@ -33,7 +33,7 @@ Se ainda houver sessões ligadas, o Shellglow não as fecha sem perguntar. Prop�
 
 #### Como é instalada
 
-- No Windows, o instalador do Windows substitui o Shellglow e depois volta a abri-lo. Se o Windows precisar de reiniciar para terminar, o Shellglow avisa.
+- No Windows, o instalador do Windows substitui o Shellglow e depois volta a abri-lo. Se o Windows precisar de reiniciar para terminar, o Shellglow avisa. Se a atualização precisar de uma versão do Visual C++ da Microsoft mais recente do que a do computador, não é instalada e continua com a versão que tinha. O Shellglow avisa, e **Transferir** obtém o Visual C++ da Microsoft com o seu navegador. A instalação precisa de um administrador.
 - No Debian, Ubuntu, Fedora, RHEL e openSUSE, o gestor de pacotes do sistema instala-a, depois de pedir a palavra-passe do sistema.
 - No macOS, o Shellglow não se consegue substituir a si próprio. **Transferir** guarda a nova imagem de disco depois de verificada; saia do Shellglow, abra a imagem de disco e arraste o Shellglow para **Aplicações**. O macOS pode voltar a pedir que o autorize, e pede uma vez a sua palavra-passe de início de sessão para o cofre.
 - No Flatpak, o Shellglow também não se consegue substituir a si próprio. **Transferir** guarda o novo pacote depois de verificado; instale-o com **flatpak install --user** seguido do ficheiro; depois feche o Shellglow, também a partir da área de notificação se lá ficar, e abra-o de novo.

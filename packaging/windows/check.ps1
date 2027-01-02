@@ -26,6 +26,7 @@ $Next = (Resolve-Path $Next).Path
 $legacyUser = (Resolve-Path (Join-Path $Legacy "Shellglow-0.3.1-$Arch-user.msi")).Path
 $legacyMachine = (Resolve-Path (Join-Path $Legacy "Shellglow-0.3.1-$Arch.msi")).Path
 $logs = $env:RUNNER_TEMP
+. (Join-Path $PSScriptRoot 'imports.ps1')
 $userFolder = Join-Path $env:LOCALAPPDATA 'Programs\Shellglow'
 $machineFolder = Join-Path $env:ProgramFiles 'Shellglow'
 $userMenu = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Shellglow.lnk'
@@ -56,20 +57,47 @@ function Get-Entries([string] $Scope) {
         Where-Object DisplayName -eq 'Shellglow')
 }
 
-function Test-Starts([string] $Exe) {
-    if (-not (Test-Path -LiteralPath $Exe)) { throw "not installed: $Exe" }
-    # Scripts run in the worker, which Shellglow looks for beside itself.
-    $worker = Join-Path (Split-Path -Parent $Exe) 'shellglow-script-worker.exe'
-    if (-not (Test-Path -LiteralPath $worker)) { throw "not installed: $worker" }
-    # A windowed program: its output is only seen when redirected.
-    $file = Join-Path $logs 'version.txt'
-    $p = Start-Process -FilePath $Exe -ArgumentList '--version' -RedirectStandardOutput $file -Wait -PassThru -NoNewWindow
-    $out = Get-Content -Raw -LiteralPath $file
-    if ($p.ExitCode -ne 0 -or "$out" -notmatch [regex]::Escape(($Version -split '-')[0])) {
-        throw "$Exe --version said '$out'"
+# Starts a program without input and gives what it wrote. It has to end by itself, with `Expect`. A windowed program's
+# output is only seen when redirected.
+function Invoke-Program([string] $Exe, [string[]] $Arguments = @(), [int] $Expect = 0, [int] $Seconds = 30) {
+    $in = Join-Path $logs 'nothing.txt'
+    $file = Join-Path $logs 'output.txt'
+    [IO.File]::WriteAllText($in, '')
+    $more = if ($Arguments) { @{ ArgumentList = $Arguments } } else { @{} }
+    $p = Start-Process -FilePath $Exe @more -RedirectStandardInput $in -RedirectStandardOutput $file -PassThru -NoNewWindow
+    $null = $p.Handle # Without it the exit code can be lost.
+    if (-not $p.WaitForExit($Seconds * 1000)) {
+        $p.Kill()
+        $null = $p.WaitForExit(10000) # Until then it holds the two files.
+        throw "$Exe $Arguments did not end within $Seconds seconds"
     }
+    # 0xC0000135: Windows found no file for a library the program names.
+    if ($p.ExitCode -eq -1073741515) { throw "$Exe did not start: a library it needs isn't on this computer" }
+    if ($p.ExitCode -ne $Expect) { throw "$Exe $Arguments ended with $($p.ExitCode), not $Expect" }
+    Get-Content -Raw -LiteralPath $file
+}
+
+# The three programs beside each other need only what Windows brings or the installer looks for, and start.
+function Test-Starts([string] $Exe) {
+    $folder = Split-Path -Parent $Exe
+    $bridge = Join-Path $folder 'shellglow-mcp.exe'
+    # Scripts run in the worker, which Shellglow looks for beside itself.
+    $worker = Join-Path $folder 'shellglow-script-worker.exe'
+    foreach ($program in $Exe, $bridge, $worker) {
+        if (-not (Test-Path -LiteralPath $program)) { throw "not installed: $program" }
+        # This machine has more than a new Windows: that the programs start here doesn't show what they need.
+        Assert-Libraries $program $Arch
+        # The same check without the runtime on its list has to find it: what it says is worth something.
+        if ('vcruntime140.dll' -notin (Get-OtherLibraries $program $Arch -Runtime @())) { throw "${program}: Microsoft's runtime wasn't seen among its libraries" }
+    }
+    foreach ($program in $Exe, $bridge) {
+        $out = Invoke-Program $program '--version'
+        if ("$out" -notmatch [regex]::Escape(($Version -split '-')[0])) { throw "$program --version said '$out'" }
+    }
+    # Without a script to run it ends with 2 (shellglow_script::worker).
+    $null = Invoke-Program $worker -Expect 2
     # --version exits before loading the window system. Render a real window too, with made-up
-    # screenshot data, so missing runtime libraries and packaging problems fail the release.
+    # screenshot data, so packaging problems fail the release.
     $picture = Join-Path $logs ("shellglow-installed-" + [guid]::NewGuid() + '.png')
     $p = Start-Process -FilePath $Exe -ArgumentList @('--screenshot', "`"$picture`"") -PassThru -WindowStyle Hidden
     if (-not $p.WaitForExit(30000)) {
@@ -199,13 +227,13 @@ Assert-Installed 'machine' $Version
 # ---- A second copy in the other scope is refused ------------------------------------------------------------------
 # Installed for everyone: an install for one person stops, and says how to update instead.
 Invoke-Msi @('/i', "`"$Next`"", '/qn') -Expect 1603 -Name beside-machine
-Assert-Logged 'already installed for everyone on this computer'
+Assert-Logged 'already installed for everyone on this computer. To update it, run this installer as an administrator with ALLUSERS=1.'
 Assert-Installed 'machine' $Version
 Invoke-Msi @('/x', "`"$msi`"", '/qn') -Name machine-remove
 # Installed for one person: an install for everyone stops.
 Invoke-Msi @('/i', "`"$msi`"", '/qn') -Name user
 Invoke-Msi @('/i', "`"$Next`"", 'ALLUSERS=1', '/qn') -Expect 1603 -Name beside-user
-Assert-Logged 'already installed just for this account'
+Assert-Logged 'already installed just for this account. Remove it in Settings, Apps first, then install it for everyone, or update it without ALLUSERS=1.'
 Assert-Installed 'user' $Version
 
 # ---- Upgrades and downgrades -------------------------------------------------------------------------------------

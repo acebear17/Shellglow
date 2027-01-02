@@ -35,9 +35,12 @@
   <String Id="DoneStart" Value="&amp;Start Shellglow now" />
   <String Id="RemovedTitle" Value="{\WixUI_Font_Bigger}Shellglow was removed" />
   <String Id="RemovedDescription" Value="Your hosts, settings, vault and logs are still in %APPDATA%\Shellglow. Delete that folder if you don't want to keep them." />
-  <!-- Shown by a silent install that is refused (shellglow.wxs), and in its log. -->
+  <!-- Shown by an install that is refused (shellglow.wxs), and in its log. Those with "Pages" for somebody at the
+       pages, with the words of the scope page; the others for a silent install. -->
   <String Id="Downgrade" Value="A newer Shellglow is installed." />
   <String Id="RefuseSystemProfile" Value="Shellglow can't be installed for the SYSTEM account alone. To install it for everyone on this computer, add ALLUSERS=1 to the command line." />
   <String Id="RefuseBesideMachine" Value="Shellglow is already installed for everyone on this computer. To update it, run this installer as an administrator with ALLUSERS=1." />
+  <String Id="RefuseBesideMachinePages" Value="Shellglow is already installed for everyone on this computer, so nothing was changed. To update it, open this installer again and choose Install for everyone." />
   <String Id="RefuseBesideUser" Value="Shellglow is already installed just for this account. Remove it in Settings, Apps first, then install it for everyone, or update it without ALLUSERS=1." />
+  <String Id="RefuseBesideUserPages" Value="Shellglow is already installed just for you, so nothing was changed. To update it, open this installer again and choose Install just for me. To install it for everyone instead, first remove it in Settings, Apps." />
 </WixLocalization>

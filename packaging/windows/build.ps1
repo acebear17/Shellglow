@@ -52,7 +52,12 @@ $ui = (Resolve-Path obj\wix-ui\wixext5\WixToolset.UI.wixext.dll).Path
 # 0.4 (-user.msi), is removed first, so only what this build made can be uploaded.
 Get-ChildItem $Out -Filter "Shellglow-*-$Arch*.msi" | Remove-Item -Force
 $msi = Join-Path $Out "Shellglow-$version-$Arch.msi"
-dotnet wix build shellglow.wxs pages.wxs -loc en-US.wxl -culture en-US -ext $ui -arch $Arch -d Version=$numbers -d "Bin=$bin" -d Art=obj/art -o $msi
+# The version of Microsoft's runtime the installer asks for (runtime.wxs), read from the programs. Never written down here:
+# it changes with GitHub's machines.
+. ./imports.ps1
+$needed = Get-RuntimeNeeded ('shellglow.exe', 'shellglow-mcp.exe', 'shellglow-script-worker.exe' | ForEach-Object { Join-Path $bin $_ }) $Arch
+$runtime = @('-d', "RuntimeNeeded=$needed", '-d', "RuntimeBelow=14.$($needed.Minor - 1).65535.65535")
+dotnet wix build shellglow.wxs pages.wxs runtime.wxs -loc en-US.wxl -loc runtime.wxl -culture en-US -ext $ui -arch $Arch -d Version=$numbers -d "Bin=$bin" -d Art=obj/art @runtime -o $msi
 if ($LASTEXITCODE -ne 0) { throw 'wix build failed' }
 Remove-Item -Force -ErrorAction SilentlyContinue ([System.IO.Path]::ChangeExtension($msi, '.wixpdb'))
 # Windows Installer's own checks of the package, ICE105 among them: a package for both scopes must pass it.
@@ -69,6 +74,9 @@ Copy-Item ..\..\assets\fonts\*.txt "$stage\Shellglow\fonts\"
 New-Item -ItemType Directory -Force "$stage\Shellglow\Shellglow-Data" | Out-Null
 $note = "This copy of Shellglow keeps its settings, hosts and logs in this folder, so it can be moved or run from a USB drive.`r`nPasswords and keys stay in the encrypted vault in your own account, never here.`r`nDelete this folder to keep the settings in your account instead.`r`n"
 [System.IO.File]::WriteAllText("$stage\Shellglow\Shellglow-Data\README.txt", $note)
+# Nothing checks for Microsoft's runtime here, and without it Windows only names a missing file.
+$note = "If Windows says that VCRUNTIME140.dll wasn't found, this computer needs Microsoft's Visual C++ runtime.`r`n`r`n1. Download it from Microsoft: https://aka.ms/vc14/vc_redist.$Arch.exe`r`n2. Run it. Windows asks for an administrator.`r`n3. Start shellglow.exe again.`r`n`r`nShellglow needs version $needed or later (Microsoft Visual C++ v14 Redistributable, $Arch).`r`n"
+[System.IO.File]::WriteAllText("$stage\Shellglow\If Shellglow doesn't start.txt", $note)
 $zip = Join-Path $Out "Shellglow-$version-windows-$Arch.zip"
 if (Test-Path $zip) { Remove-Item -Force $zip }
 Compress-Archive -Path "$stage\Shellglow" -DestinationPath $zip

@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Shellglow VERSION\n"
-"POT-Creation-Date: 2026-12-23 22:37+0000\n"
+"POT-Creation-Date: 2026-12-27 03:30+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -5920,55 +5920,62 @@ msgstr ""
 #: ui\api.slint:1977
 msgctxt "Words"
 msgid ""
+"The update didn't install: it needs Microsoft's Visual C++ runtime {} or "
+"later. You still have the version you had."
+msgstr ""
+
+#: ui\api.slint:1978
+msgctxt "Words"
+msgid ""
 "Shellglow {} is installed. It opens as the new version the next time you "
 "start it."
 msgstr ""
 
-#: ui\api.slint:1985
+#: ui\api.slint:1986
 msgctxt "Words"
 msgid "Change Directory Here"
 msgstr ""
 
-#: ui\api.slint:1986
+#: ui\api.slint:1987
 msgctxt "Words"
 msgid "{} isn't a folder."
 msgstr ""
 
-#: ui\api.slint:1988
+#: ui\api.slint:1989
 msgctxt "Words"
 msgid ""
 "The path {} can't be typed safely into this shell. Change to it there "
 "yourself."
 msgstr ""
 
-#: ui\api.slint:1989
+#: ui\api.slint:1990
 msgctxt "Words"
 msgid "Shellglow can't change to network folders without a drive letter."
 msgstr ""
 
-#: ui\api.slint:1990
+#: ui\api.slint:1991
 msgctxt "Words"
 msgid ""
 "Something may already be typed in the terminal. Press Enter or Ctrl+C there "
 "first."
 msgstr ""
 
-#: ui\api.slint:1991
+#: ui\api.slint:1992
 msgctxt "Words"
 msgid "Something is still running in the terminal. Try again once it has ended."
 msgstr ""
 
-#: ui\api.slint:1992
+#: ui\api.slint:1993
 msgctxt "Words"
 msgid "Shellglow can't tell whether the terminal is waiting for a command."
 msgstr ""
 
-#: ui\api.slint:1993
+#: ui\api.slint:1994
 msgctxt "Words"
 msgid "Type it"
 msgstr ""
 
-#: ui\api.slint:1994
+#: ui\api.slint:1995
 msgctxt "Words"
 msgid "Copy command"
 msgstr ""
@@ -14339,197 +14346,197 @@ msgctxt "SettingWords"
 msgid "Spanish"
 msgstr ""
 
-#: ui\setting-words.slint:15
+#: ui\setting-words.slint:16
 msgctxt "SettingWords"
 msgid "Colour theme"
 msgstr ""
 
-#: ui\setting-words.slint:16
+#: ui\setting-words.slint:17
 msgctxt "SettingWords"
 msgid "Colours of the window. Auto follows the system."
 msgstr ""
 
-#: ui\setting-words.slint:17
+#: ui\setting-words.slint:18
 msgctxt "SettingWords"
 msgid "Dark"
 msgstr ""
 
-#: ui\setting-words.slint:18
+#: ui\setting-words.slint:19
 msgctxt "SettingWords"
 msgid "Light"
 msgstr ""
 
-#: ui\setting-words.slint:19
+#: ui\setting-words.slint:20
 msgctxt "SettingWords"
 msgid "High contrast"
 msgstr ""
 
-#: ui\setting-words.slint:20
+#: ui\setting-words.slint:21
 msgctxt "SettingWords"
 msgid "Accent colour"
 msgstr ""
 
-#: ui\setting-words.slint:21
+#: ui\setting-words.slint:22
 msgctxt "SettingWords"
 msgid ""
 "Colour of buttons, selections and other highlights, as #RRGGBB. Empty uses "
 "the theme's own. One that would be hard to read is adjusted."
 msgstr ""
 
-#: ui\setting-words.slint:22
+#: ui\setting-words.slint:23
 msgctxt "SettingWords"
 msgid "Theme's own"
 msgstr ""
 
-#: ui\setting-words.slint:23
+#: ui\setting-words.slint:24
 msgctxt "SettingWords"
 msgid "Blue"
 msgstr ""
 
-#: ui\setting-words.slint:24
+#: ui\setting-words.slint:25
 msgctxt "SettingWords"
 msgid "Teal"
 msgstr ""
 
-#: ui\setting-words.slint:25
+#: ui\setting-words.slint:26
 msgctxt "SettingWords"
 msgid "Green"
 msgstr ""
 
-#: ui\setting-words.slint:26
+#: ui\setting-words.slint:27
 msgctxt "SettingWords"
 msgid "Purple"
 msgstr ""
 
-#: ui\setting-words.slint:27
+#: ui\setting-words.slint:28
 msgctxt "SettingWords"
 msgid "Pink"
 msgstr ""
 
-#: ui\setting-words.slint:28
+#: ui\setting-words.slint:29
 msgctxt "SettingWords"
 msgid "Reduce motion"
 msgstr ""
 
-#: ui\setting-words.slint:29
+#: ui\setting-words.slint:30
 msgctxt "SettingWords"
 msgid ""
 "Turns off interface animations. The operating system setting is always "
 "honoured as well."
 msgstr ""
 
-#: ui\setting-words.slint:30
+#: ui\setting-words.slint:31
 msgctxt "SettingWords"
 msgid "When the window is closed"
 msgstr ""
 
-#: ui\setting-words.slint:31
+#: ui\setting-words.slint:32
 msgctxt "SettingWords"
 msgid ""
 "Shellglow can keep running in the system tray, so connections, forwarding "
 "and servers stay on."
 msgstr ""
 
-#: ui\setting-words.slint:32
+#: ui\setting-words.slint:33
 msgctxt "SettingWords"
 msgid "Ask"
 msgstr ""
 
-#: ui\setting-words.slint:33
+#: ui\setting-words.slint:34
 msgctxt "SettingWords"
 msgid "Keep running in the tray"
 msgstr ""
 
-#: ui\setting-words.slint:34
+#: ui\setting-words.slint:35
 msgctxt "SettingWords"
 msgid "Quit"
 msgstr ""
 
-#: ui\setting-words.slint:35
+#: ui\setting-words.slint:36
 msgctxt "SettingWords"
 msgid "Reduce transparency"
 msgstr ""
 
-#: ui\setting-words.slint:36
+#: ui\setting-words.slint:37
 msgctxt "SettingWords"
 msgid ""
 "Replaces see-through surfaces with solid ones. The Windows setting for this "
 "is always honoured as well."
 msgstr ""
 
-#: ui\setting-words.slint:37
+#: ui\setting-words.slint:38
 msgctxt "SettingWords"
 msgid "Text size"
 msgstr ""
 
-#: ui\setting-words.slint:38
+#: ui\setting-words.slint:39
 msgctxt "SettingWords"
 msgid ""
 "Size of interface text. An organisation may set any size from 80 to 200 "
 "percent."
 msgstr ""
 
-#: ui\setting-words.slint:39
+#: ui\setting-words.slint:40
 msgctxt "SettingWords"
 msgid "Small"
 msgstr ""
 
-#: ui\setting-words.slint:40
+#: ui\setting-words.slint:41
 msgctxt "SettingWords"
 msgid "Medium"
 msgstr ""
 
-#: ui\setting-words.slint:41
+#: ui\setting-words.slint:42
 msgctxt "SettingWords"
 msgid "Large"
 msgstr ""
 
-#: ui\setting-words.slint:42
+#: ui\setting-words.slint:43
 msgctxt "SettingWords"
 msgid "Extra large"
 msgstr ""
 
-#: ui\setting-words.slint:43
+#: ui\setting-words.slint:44
 msgctxt "SettingWords"
 msgid "Terminal"
 msgstr ""
 
-#: ui\setting-words.slint:44
+#: ui\setting-words.slint:45
 msgctxt "SettingWords"
 msgid "Terminal font"
 msgstr ""
 
-#: ui\setting-words.slint:45
+#: ui\setting-words.slint:46
 msgctxt "SettingWords"
 msgid "Font used in terminals."
 msgstr ""
 
-#: ui\setting-words.slint:46
+#: ui\setting-words.slint:47
 msgctxt "SettingWords"
 msgid "Terminal font size"
 msgstr ""
 
-#: ui\setting-words.slint:47
+#: ui\setting-words.slint:48
 msgctxt "SettingWords"
 msgid "Size of terminal text, in points."
 msgstr ""
 
-#: ui\setting-words.slint:48
+#: ui\setting-words.slint:49
 msgctxt "SettingWords"
 msgid "Scrollback lines"
 msgstr ""
 
-#: ui\setting-words.slint:49
+#: ui\setting-words.slint:50
 msgctxt "SettingWords"
 msgid "How many lines each terminal keeps after they scroll off the top."
 msgstr ""
 
-#: ui\setting-words.slint:50
+#: ui\setting-words.slint:51
 msgctxt "SettingWords"
 msgid "Scrollback memory"
 msgstr ""
 
-#: ui\setting-words.slint:51
+#: ui\setting-words.slint:52
 msgctxt "SettingWords"
 msgid ""
 "How much memory the scrollback of all terminals together may take, in MB. "
@@ -14537,147 +14544,147 @@ msgid ""
 "are the oldest lines let go."
 msgstr ""
 
-#: ui\setting-words.slint:52
+#: ui\setting-words.slint:53
 msgctxt "SettingWords"
 msgid "Cursor shape"
 msgstr ""
 
-#: ui\setting-words.slint:53
+#: ui\setting-words.slint:54
 msgctxt "SettingWords"
 msgid "Shape of the terminal cursor."
 msgstr ""
 
-#: ui\setting-words.slint:54
+#: ui\setting-words.slint:55
 msgctxt "SettingWords"
 msgid "Block"
 msgstr ""
 
-#: ui\setting-words.slint:55
+#: ui\setting-words.slint:56
 msgctxt "SettingWords"
 msgid "Bar"
 msgstr ""
 
-#: ui\setting-words.slint:56
+#: ui\setting-words.slint:57
 msgctxt "SettingWords"
 msgid "Underline"
 msgstr ""
 
-#: ui\setting-words.slint:57
+#: ui\setting-words.slint:58
 msgctxt "SettingWords"
 msgid "Blinking cursor"
 msgstr ""
 
-#: ui\setting-words.slint:58
+#: ui\setting-words.slint:59
 msgctxt "SettingWords"
 msgid "Makes the terminal cursor blink."
 msgstr ""
 
-#: ui\setting-words.slint:59
+#: ui\setting-words.slint:60
 msgctxt "SettingWords"
 msgid "Terminal colour scheme"
 msgstr ""
 
-#: ui\setting-words.slint:60
+#: ui\setting-words.slint:61
 msgctxt "SettingWords"
 msgid "Colours used in terminals. Auto matches the interface theme."
 msgstr ""
 
-#: ui\setting-words.slint:61
+#: ui\setting-words.slint:62
 msgctxt "SettingWords"
 msgid "Copy on select"
 msgstr ""
 
-#: ui\setting-words.slint:62
+#: ui\setting-words.slint:63
 msgctxt "SettingWords"
 msgid "Copies text to the clipboard as soon as it is selected."
 msgstr ""
 
-#: ui\setting-words.slint:63
+#: ui\setting-words.slint:64
 msgctxt "SettingWords"
 msgid "Paste with right click"
 msgstr ""
 
-#: ui\setting-words.slint:64
+#: ui\setting-words.slint:65
 msgctxt "SettingWords"
 msgid ""
 "Pastes the clipboard when the right mouse button is pressed, instead of "
 "opening a menu."
 msgstr ""
 
-#: ui\setting-words.slint:65
+#: ui\setting-words.slint:66
 msgctxt "SettingWords"
 msgid "Warn before pasting several lines"
 msgstr ""
 
-#: ui\setting-words.slint:66
+#: ui\setting-words.slint:67
 msgctxt "SettingWords"
 msgid "Asks for confirmation before pasting text that has more than one line."
 msgstr ""
 
-#: ui\setting-words.slint:67
+#: ui\setting-words.slint:68
 msgctxt "SettingWords"
 msgid "Warn about dangerous pastes"
 msgstr ""
 
-#: ui\setting-words.slint:68
+#: ui\setting-words.slint:69
 msgctxt "SettingWords"
 msgid ""
 "Asks for confirmation before pasting text that looks like a destructive "
 "command or hides control characters."
 msgstr ""
 
-#: ui\setting-words.slint:69
+#: ui\setting-words.slint:70
 msgctxt "SettingWords"
 msgid "Delay between pasted lines (ms)"
 msgstr ""
 
-#: ui\setting-words.slint:70
+#: ui\setting-words.slint:71
 msgctxt "SettingWords"
 msgid ""
 "Wait after each pasted line, in milliseconds. Helps slow serial devices keep "
 "up."
 msgstr ""
 
-#: ui\setting-words.slint:71
+#: ui\setting-words.slint:72
 msgctxt "SettingWords"
 msgid "Bracketed paste"
 msgstr ""
 
-#: ui\setting-words.slint:72
+#: ui\setting-words.slint:73
 msgctxt "SettingWords"
 msgid ""
 "Marks pasted text so that programs supporting it do not run it as typed "
 "input."
 msgstr ""
 
-#: ui\setting-words.slint:73
+#: ui\setting-words.slint:74
 msgctxt "SettingWords"
 msgid "Show bold text in bright colours"
 msgstr ""
 
-#: ui\setting-words.slint:74
+#: ui\setting-words.slint:75
 msgctxt "SettingWords"
 msgid "Uses the bright variant of a colour for bold text."
 msgstr ""
 
-#: ui\setting-words.slint:75
+#: ui\setting-words.slint:76
 msgctxt "SettingWords"
 msgid "Highlight keywords"
 msgstr ""
 
-#: ui\setting-words.slint:76
+#: ui\setting-words.slint:77
 msgctxt "SettingWords"
 msgid ""
 "Colours words such as \"error\" and \"warning\", and addresses, in terminal "
 "output. Turned off by policy, no host or session can turn it on."
 msgstr ""
 
-#: ui\setting-words.slint:77
+#: ui\setting-words.slint:78
 msgctxt "SettingWords"
 msgid "Clipboard access by remote programs"
 msgstr ""
 
-#: ui\setting-words.slint:78
+#: ui\setting-words.slint:79
 msgctxt "SettingWords"
 msgid ""
 "Whether programs in a terminal may put text on the local clipboard (OSC 52). "
@@ -14685,210 +14692,210 @@ msgid ""
 "Remote desktops have their own clipboard setting."
 msgstr ""
 
-#: ui\setting-words.slint:79
+#: ui\setting-words.slint:80
 msgctxt "SettingWords"
 msgid "Off"
 msgstr ""
 
-#: ui\setting-words.slint:80
+#: ui\setting-words.slint:81
 msgctxt "SettingWords"
 msgid "Copy only"
 msgstr ""
 
-#: ui\setting-words.slint:81
+#: ui\setting-words.slint:82
 msgctxt "SettingWords"
 msgid "Copy and paste"
 msgstr ""
 
-#: ui\setting-words.slint:82
+#: ui\setting-words.slint:83
 msgctxt "SettingWords"
 msgid "Clickable links"
 msgstr ""
 
-#: ui\setting-words.slint:83
+#: ui\setting-words.slint:84
 msgctxt "SettingWords"
 msgid "Makes links in terminal output clickable."
 msgstr ""
 
-#: ui\setting-words.slint:84
+#: ui\setting-words.slint:85
 msgctxt "SettingWords"
 msgid "Mark tabs with new output"
 msgstr ""
 
-#: ui\setting-words.slint:85
+#: ui\setting-words.slint:86
 msgctxt "SettingWords"
 msgid "Shows a marker on background tabs that have new output."
 msgstr ""
 
-#: ui\setting-words.slint:86
+#: ui\setting-words.slint:87
 msgctxt "SettingWords"
 msgid "Confirm before closing a running session"
 msgstr ""
 
-#: ui\setting-words.slint:87
+#: ui\setting-words.slint:88
 msgctxt "SettingWords"
 msgid "Asks before closing a tab whose session is still running."
 msgstr ""
 
-#: ui\setting-words.slint:88
+#: ui\setting-words.slint:89
 msgctxt "SettingWords"
 msgid "Logs"
 msgstr ""
 
-#: ui\setting-words.slint:89
+#: ui\setting-words.slint:90
 msgctxt "SettingWords"
 msgid "Log terminal output"
 msgstr ""
 
-#: ui\setting-words.slint:90
+#: ui\setting-words.slint:91
 msgctxt "SettingWords"
 msgid "Saves the output of every terminal to a file."
 msgstr ""
 
-#: ui\setting-words.slint:91
+#: ui\setting-words.slint:92
 msgctxt "SettingWords"
 msgid "Terminal log folder"
 msgstr ""
 
-#: ui\setting-words.slint:92
+#: ui\setting-words.slint:93
 msgctxt "SettingWords"
 msgid "Folder for terminal logs. Empty uses the Shellglow data folder."
 msgstr ""
 
-#: ui\setting-words.slint:93
+#: ui\setting-words.slint:94
 msgctxt "SettingWords"
 msgid "Timestamps in terminal logs"
 msgstr ""
 
-#: ui\setting-words.slint:94
+#: ui\setting-words.slint:95
 msgctxt "SettingWords"
 msgid "Adds the time to each logged line."
 msgstr ""
 
-#: ui\setting-words.slint:95
+#: ui\setting-words.slint:96
 msgctxt "SettingWords"
 msgid "SSH"
 msgstr ""
 
-#: ui\setting-words.slint:96
+#: ui\setting-words.slint:97
 msgctxt "SettingWords"
 msgid "Keep-alive interval (seconds)"
 msgstr ""
 
-#: ui\setting-words.slint:97
+#: ui\setting-words.slint:98
 msgctxt "SettingWords"
 msgid "How often to send a keep-alive message. 0 turns it off."
 msgstr ""
 
-#: ui\setting-words.slint:98
+#: ui\setting-words.slint:99
 msgctxt "SettingWords"
 msgid "Reconnect automatically"
 msgstr ""
 
-#: ui\setting-words.slint:99
+#: ui\setting-words.slint:100
 msgctxt "SettingWords"
 msgid "Reconnects when a connection drops."
 msgstr ""
 
-#: ui\setting-words.slint:100
+#: ui\setting-words.slint:101
 msgctxt "SettingWords"
 msgid "Longest wait between reconnects (seconds)"
 msgstr ""
 
-#: ui\setting-words.slint:101
+#: ui\setting-words.slint:102
 msgctxt "SettingWords"
 msgid "Waits get longer after each failed attempt, up to this limit."
 msgstr ""
 
-#: ui\setting-words.slint:102
+#: ui\setting-words.slint:103
 msgctxt "SettingWords"
 msgid "Post-quantum key exchange"
 msgstr ""
 
-#: ui\setting-words.slint:103
+#: ui\setting-words.slint:104
 msgctxt "SettingWords"
 msgid "Prefers key exchange methods that resist future quantum computers."
 msgstr ""
 
-#: ui\setting-words.slint:104
+#: ui\setting-words.slint:105
 msgctxt "SettingWords"
 msgid "Allow legacy algorithms"
 msgstr ""
 
-#: ui\setting-words.slint:105
+#: ui\setting-words.slint:106
 msgctxt "SettingWords"
 msgid "Lets users turn on old, weaker algorithms for hosts that need them."
 msgstr ""
 
-#: ui\setting-words.slint:106
+#: ui\setting-words.slint:107
 msgctxt "SettingWords"
 msgid "Unknown host keys"
 msgstr ""
 
-#: ui\setting-words.slint:107
+#: ui\setting-words.slint:108
 msgctxt "SettingWords"
 msgid ""
 "What to do with a host key not seen before. A changed key is never accepted "
 "silently."
 msgstr ""
 
-#: ui\setting-words.slint:108
+#: ui\setting-words.slint:109
 msgctxt "SettingWords"
 msgid "Ask each time"
 msgstr ""
 
-#: ui\setting-words.slint:109
+#: ui\setting-words.slint:110
 msgctxt "SettingWords"
 msgid "Trust new servers"
 msgstr ""
 
-#: ui\setting-words.slint:110
+#: ui\setting-words.slint:111
 msgctxt "SettingWords"
 msgid "Known servers only"
 msgstr ""
 
-#: ui\setting-words.slint:111
+#: ui\setting-words.slint:112
 msgctxt "SettingWords"
 msgid "SSH agent"
 msgstr ""
 
-#: ui\setting-words.slint:112
+#: ui\setting-words.slint:113
 msgctxt "SettingWords"
 msgid "Which SSH agent supplies keys."
 msgstr ""
 
-#: ui\setting-words.slint:113
+#: ui\setting-words.slint:114
 msgctxt "SettingWords"
 msgid "System agent"
 msgstr ""
 
-#: ui\setting-words.slint:114
+#: ui\setting-words.slint:115
 msgctxt "SettingWords"
 msgid "Forward the SSH agent"
 msgstr ""
 
-#: ui\setting-words.slint:115
+#: ui\setting-words.slint:116
 msgctxt "SettingWords"
 msgid "Lets remote hosts use keys from the local agent."
 msgstr ""
 
-#: ui\setting-words.slint:116
+#: ui\setting-words.slint:117
 msgctxt "SettingWords"
 msgid "X11 forwarding"
 msgstr ""
 
-#: ui\setting-words.slint:117
+#: ui\setting-words.slint:118
 msgctxt "SettingWords"
 msgid ""
 "Shows remote graphical programs on an X server installed on this computer."
 msgstr ""
 
-#: ui\setting-words.slint:118
+#: ui\setting-words.slint:119
 msgctxt "SettingWords"
 msgid "Untrusted X11 forwarding"
 msgstr ""
 
-#: ui\setting-words.slint:119
+#: ui\setting-words.slint:120
 msgctxt "SettingWords"
 msgid ""
 "Limits what forwarded graphical programs can do on this computer. This is "
@@ -14898,49 +14905,49 @@ msgid ""
 "forwarded when the limit cannot be set up."
 msgstr ""
 
-#: ui\setting-words.slint:120
+#: ui\setting-words.slint:121
 msgctxt "SettingWords"
 msgid "Compression"
 msgstr ""
 
-#: ui\setting-words.slint:121
+#: ui\setting-words.slint:122
 msgctxt "SettingWords"
 msgid "Compresses SSH traffic. Useful on slow links."
 msgstr ""
 
-#: ui\setting-words.slint:122
+#: ui\setting-words.slint:123
 msgctxt "SettingWords"
 msgid "Remote monitoring"
 msgstr ""
 
-#: ui\setting-words.slint:123
+#: ui\setting-words.slint:124
 msgctxt "SettingWords"
 msgid "Shows processor, memory, disk and network use of the connected host."
 msgstr ""
 
-#: ui\setting-words.slint:124
+#: ui\setting-words.slint:125
 msgctxt "SettingWords"
 msgid "Monitoring interval (seconds)"
 msgstr ""
 
-#: ui\setting-words.slint:125
+#: ui\setting-words.slint:126
 msgctxt "SettingWords"
 msgid ""
 "How often remote monitoring figures are refreshed. Left alone, a little over "
 "once a second."
 msgstr ""
 
-#: ui\setting-words.slint:126
+#: ui\setting-words.slint:127
 msgctxt "SettingWords"
 msgid "Remote desktops"
 msgstr ""
 
-#: ui\setting-words.slint:127
+#: ui\setting-words.slint:128
 msgctxt "SettingWords"
 msgid "Open RDP and VNC in"
 msgstr ""
 
-#: ui\setting-words.slint:128
+#: ui\setting-words.slint:129
 msgctxt "SettingWords"
 msgid ""
 "Where remote desktops open: in a tab, with Shellglow's own client, or in the "
@@ -14948,461 +14955,461 @@ msgid ""
 "can choose for itself."
 msgstr ""
 
-#: ui\setting-words.slint:129
+#: ui\setting-words.slint:130
 msgctxt "SettingWords"
 msgid "In a Shellglow tab"
 msgstr ""
 
-#: ui\setting-words.slint:130
+#: ui\setting-words.slint:131
 msgctxt "SettingWords"
 msgid "The system's program"
 msgstr ""
 
-#: ui\setting-words.slint:131
+#: ui\setting-words.slint:132
 msgctxt "SettingWords"
 msgid "Require encryption"
 msgstr ""
 
-#: ui\setting-words.slint:132
+#: ui\setting-words.slint:133
 msgctxt "SettingWords"
 msgid ""
 "Refuses a remote desktop that is neither encrypted nor reached through SSH. "
 "RDP is always encrypted; this is about VNC."
 msgstr ""
 
-#: ui\setting-words.slint:133
+#: ui\setting-words.slint:134
 msgctxt "SettingWords"
 msgid "Require sign-in before the session (NLA)"
 msgstr ""
 
-#: ui\setting-words.slint:134
+#: ui\setting-words.slint:135
 msgctxt "SettingWords"
 msgid ""
 "Refuses RDP servers that only sign in on their own screen, after the session "
 "has started."
 msgstr ""
 
-#: ui\setting-words.slint:135
+#: ui\setting-words.slint:136
 msgctxt "SettingWords"
 msgid "Only certificates this computer trusts"
 msgstr ""
 
-#: ui\setting-words.slint:136
+#: ui\setting-words.slint:137
 msgctxt "SettingWords"
 msgid ""
 "Refuses an RDP server whose certificate the system doesn't trust, instead of "
 "asking whether to accept it."
 msgstr ""
 
-#: ui\setting-words.slint:137
+#: ui\setting-words.slint:138
 msgctxt "SettingWords"
 msgid "Clipboard with remote desktops"
 msgstr ""
 
-#: ui\setting-words.slint:138
+#: ui\setting-words.slint:139
 msgctxt "SettingWords"
 msgid ""
 "Which way copied text may go between this computer and a remote desktop. "
 "Only text is shared, never files or pictures."
 msgstr ""
 
-#: ui\setting-words.slint:139
+#: ui\setting-words.slint:140
 msgctxt "SettingWords"
 msgid "To the remote computer"
 msgstr ""
 
-#: ui\setting-words.slint:140
+#: ui\setting-words.slint:141
 msgctxt "SettingWords"
 msgid "From the remote computer"
 msgstr ""
 
-#: ui\setting-words.slint:141
+#: ui\setting-words.slint:142
 msgctxt "SettingWords"
 msgid "Both ways"
 msgstr ""
 
-#: ui\setting-words.slint:142
+#: ui\setting-words.slint:143
 msgctxt "SettingWords"
 msgid "Show the remote screen"
 msgstr ""
 
-#: ui\setting-words.slint:143
+#: ui\setting-words.slint:144
 msgctxt "SettingWords"
 msgid "How a remote screen is shown when it isn't the size of its pane."
 msgstr ""
 
-#: ui\setting-words.slint:144
+#: ui\setting-words.slint:145
 msgctxt "SettingWords"
 msgid "Fit the pane"
 msgstr ""
 
-#: ui\setting-words.slint:145
+#: ui\setting-words.slint:146
 msgctxt "SettingWords"
 msgid "Actual size"
 msgstr ""
 
-#: ui\setting-words.slint:146
+#: ui\setting-words.slint:147
 msgctxt "SettingWords"
 msgid "Stretch to fill"
 msgstr ""
 
-#: ui\setting-words.slint:147
+#: ui\setting-words.slint:148
 msgctxt "SettingWords"
 msgid "Remote screen size"
 msgstr ""
 
-#: ui\setting-words.slint:148
+#: ui\setting-words.slint:149
 msgctxt "SettingWords"
 msgid ""
 "window makes the remote screen the size of its pane and follows it; or a "
 "fixed size such as 1920x1080."
 msgstr ""
 
-#: ui\setting-words.slint:149
+#: ui\setting-words.slint:150
 msgctxt "SettingWords"
 msgid "Reconnect remote desktops automatically"
 msgstr ""
 
-#: ui\setting-words.slint:150
+#: ui\setting-words.slint:151
 msgctxt "SettingWords"
 msgid ""
 "Connects again when a remote desktop's connection drops, waiting longer "
 "after each try."
 msgstr ""
 
-#: ui\setting-words.slint:151
+#: ui\setting-words.slint:152
 msgctxt "SettingWords"
 msgid "Remote desktop connection timeout"
 msgstr ""
 
-#: ui\setting-words.slint:152
+#: ui\setting-words.slint:153
 msgctxt "SettingWords"
 msgid "How many seconds each step of connecting to a remote desktop may take."
 msgstr ""
 
-#: ui\setting-words.slint:153
+#: ui\setting-words.slint:154
 msgctxt "SettingWords"
 msgid "Ask before closing a connected desktop"
 msgstr ""
 
-#: ui\setting-words.slint:154
+#: ui\setting-words.slint:155
 msgctxt "SettingWords"
 msgid "Asks before a tab or pane with a connected remote desktop is closed."
 msgstr ""
 
-#: ui\setting-words.slint:155
+#: ui\setting-words.slint:156
 msgctxt "SettingWords"
 msgid "Keep the Windows key on this computer"
 msgstr ""
 
-#: ui\setting-words.slint:156
+#: ui\setting-words.slint:157
 msgctxt "SettingWords"
 msgid ""
 "The Windows (or Super) key acts on this computer instead of being sent to "
 "the remote desktop."
 msgstr ""
 
-#: ui\setting-words.slint:157
+#: ui\setting-words.slint:158
 msgctxt "SettingWords"
 msgid "RDP colours"
 msgstr ""
 
-#: ui\setting-words.slint:158
+#: ui\setting-words.slint:159
 msgctxt "SettingWords"
 msgid ""
 "How many colours an RDP server is asked for. Fewer needs less of the network."
 msgstr ""
 
-#: ui\setting-words.slint:159
+#: ui\setting-words.slint:160
 msgctxt "SettingWords"
 msgid "32-bit"
 msgstr ""
 
-#: ui\setting-words.slint:160
+#: ui\setting-words.slint:161
 msgctxt "SettingWords"
 msgid "24-bit"
 msgstr ""
 
-#: ui\setting-words.slint:161
+#: ui\setting-words.slint:162
 msgctxt "SettingWords"
 msgid "16-bit"
 msgstr ""
 
-#: ui\setting-words.slint:162
+#: ui\setting-words.slint:163
 msgctxt "SettingWords"
 msgid "RDP quality"
 msgstr ""
 
-#: ui\setting-words.slint:163
+#: ui\setting-words.slint:164
 msgctxt "SettingWords"
 msgid ""
 "What an RDP server is asked to draw: wallpaper, animations and smooth fonts "
 "cost bandwidth."
 msgstr ""
 
-#: ui\setting-words.slint:164
+#: ui\setting-words.slint:165
 msgctxt "SettingWords"
 msgid "Best"
 msgstr ""
 
-#: ui\setting-words.slint:165
+#: ui\setting-words.slint:166
 msgctxt "SettingWords"
 msgid "Balanced"
 msgstr ""
 
-#: ui\setting-words.slint:166
+#: ui\setting-words.slint:167
 msgctxt "SettingWords"
 msgid "Low bandwidth"
 msgstr ""
 
-#: ui\setting-words.slint:167
+#: ui\setting-words.slint:168
 msgctxt "SettingWords"
 msgid "VNC colours"
 msgstr ""
 
-#: ui\setting-words.slint:168
+#: ui\setting-words.slint:169
 msgctxt "SettingWords"
 msgid ""
 "How many colours a VNC server is asked for. Fewer needs less of the network."
 msgstr ""
 
-#: ui\setting-words.slint:169
+#: ui\setting-words.slint:170
 msgctxt "SettingWords"
 msgid "Millions of colours"
 msgstr ""
 
-#: ui\setting-words.slint:170
+#: ui\setting-words.slint:171
 msgctxt "SettingWords"
 msgid "Thousands of colours"
 msgstr ""
 
-#: ui\setting-words.slint:171
+#: ui\setting-words.slint:172
 msgctxt "SettingWords"
 msgid "256 colours"
 msgstr ""
 
-#: ui\setting-words.slint:172
+#: ui\setting-words.slint:173
 msgctxt "SettingWords"
 msgid "VNC encoding"
 msgstr ""
 
-#: ui\setting-words.slint:173
+#: ui\setting-words.slint:174
 msgctxt "SettingWords"
 msgid ""
 "The picture encoding asked for first. Automatic prefers the best "
 "compression; Raw is the least work on a fast local network."
 msgstr ""
 
-#: ui\setting-words.slint:174
+#: ui\setting-words.slint:175
 msgctxt "SettingWords"
 msgid "Automatic"
 msgstr ""
 
-#: ui\setting-words.slint:175
+#: ui\setting-words.slint:176
 msgctxt "SettingWords"
 msgid "ZRLE"
 msgstr ""
 
-#: ui\setting-words.slint:176
+#: ui\setting-words.slint:177
 msgctxt "SettingWords"
 msgid "TRLE"
 msgstr ""
 
-#: ui\setting-words.slint:177
+#: ui\setting-words.slint:178
 msgctxt "SettingWords"
 msgid "Hextile"
 msgstr ""
 
-#: ui\setting-words.slint:178
+#: ui\setting-words.slint:179
 msgctxt "SettingWords"
 msgid "Zlib"
 msgstr ""
 
-#: ui\setting-words.slint:179
+#: ui\setting-words.slint:180
 msgctxt "SettingWords"
 msgid "Raw"
 msgstr ""
 
-#: ui\setting-words.slint:180
+#: ui\setting-words.slint:181
 msgctxt "SettingWords"
 msgid "File transfer"
 msgstr ""
 
-#: ui\setting-words.slint:181
+#: ui\setting-words.slint:182
 msgctxt "SettingWords"
 msgid "Parallel transfers"
 msgstr ""
 
-#: ui\setting-words.slint:182
+#: ui\setting-words.slint:183
 msgctxt "SettingWords"
 msgid "How many files are transferred at the same time."
 msgstr ""
 
-#: ui\setting-words.slint:183
+#: ui\setting-words.slint:184
 msgctxt "SettingWords"
 msgid "Keep file dates"
 msgstr ""
 
-#: ui\setting-words.slint:184
+#: ui\setting-words.slint:185
 msgctxt "SettingWords"
 msgid "Keeps modification dates when transferring files."
 msgstr ""
 
-#: ui\setting-words.slint:185
+#: ui\setting-words.slint:186
 msgctxt "SettingWords"
 msgid "Confirm before overwriting"
 msgstr ""
 
-#: ui\setting-words.slint:186
+#: ui\setting-words.slint:187
 msgctxt "SettingWords"
 msgid "Asks before replacing a file that already exists."
 msgstr ""
 
-#: ui\setting-words.slint:187
+#: ui\setting-words.slint:188
 msgctxt "SettingWords"
 msgid "Show hidden files"
 msgstr ""
 
-#: ui\setting-words.slint:188
+#: ui\setting-words.slint:189
 msgctxt "SettingWords"
 msgid "Shows hidden files in the file browser."
 msgstr ""
 
-#: ui\setting-words.slint:189
+#: ui\setting-words.slint:190
 msgctxt "SettingWords"
 msgid "Follow the terminal folder"
 msgstr ""
 
-#: ui\setting-words.slint:190
+#: ui\setting-words.slint:191
 msgctxt "SettingWords"
 msgid "Moves the file browser to the folder the terminal is in."
 msgstr ""
 
-#: ui\setting-words.slint:191
+#: ui\setting-words.slint:192
 msgctxt "SettingWords"
 msgid "Keep transfers across restarts"
 msgstr ""
 
-#: ui\setting-words.slint:192
+#: ui\setting-words.slint:193
 msgctxt "SettingWords"
 msgid ""
 "Keeps the transfer queue on this computer so unfinished transfers can go on "
 "after Shellglow restarts. Passwords are never kept."
 msgstr ""
 
-#: ui\setting-words.slint:193
+#: ui\setting-words.slint:194
 msgctxt "SettingWords"
 msgid "Days to keep the transfer history"
 msgstr ""
 
-#: ui\setting-words.slint:194
+#: ui\setting-words.slint:195
 msgctxt "SettingWords"
 msgid "How long finished transfers stay in the history. 0 keeps none."
 msgstr ""
 
-#: ui\setting-words.slint:195
+#: ui\setting-words.slint:196
 msgctxt "SettingWords"
 msgid "Parallel transfers for each server"
 msgstr ""
 
-#: ui\setting-words.slint:196
+#: ui\setting-words.slint:197
 msgctxt "SettingWords"
 msgid ""
 "How many files are transferred at the same time with one server. 0 means no "
 "limit of its own."
 msgstr ""
 
-#: ui\setting-words.slint:197
+#: ui\setting-words.slint:198
 msgctxt "SettingWords"
 msgid "Speed limit for all transfers (KiB/s)"
 msgstr ""
 
-#: ui\setting-words.slint:198
+#: ui\setting-words.slint:199
 msgctxt "SettingWords"
 msgid "The most all transfers together may use. 0 means no limit."
 msgstr ""
 
-#: ui\setting-words.slint:199
+#: ui\setting-words.slint:200
 msgctxt "SettingWords"
 msgid "Speed limit for uploads (KiB/s)"
 msgstr ""
 
-#: ui\setting-words.slint:200
+#: ui\setting-words.slint:201
 msgctxt "SettingWords"
 msgid "The most all uploads together may use. 0 means no limit."
 msgstr ""
 
-#: ui\setting-words.slint:201
+#: ui\setting-words.slint:202
 msgctxt "SettingWords"
 msgid "Speed limit for downloads (KiB/s)"
 msgstr ""
 
-#: ui\setting-words.slint:202
+#: ui\setting-words.slint:203
 msgctxt "SettingWords"
 msgid "The most all downloads together may use. 0 means no limit."
 msgstr ""
 
-#: ui\setting-words.slint:203
+#: ui\setting-words.slint:204
 msgctxt "SettingWords"
 msgid "Speed limit for each server (KiB/s)"
 msgstr ""
 
-#: ui\setting-words.slint:204
+#: ui\setting-words.slint:205
 msgctxt "SettingWords"
 msgid ""
 "The most the transfers with one server may use together. 0 means no limit."
 msgstr ""
 
-#: ui\setting-words.slint:205
+#: ui\setting-words.slint:206
 msgctxt "SettingWords"
 msgid "Check copied files"
 msgstr ""
 
-#: ui\setting-words.slint:206
+#: ui\setting-words.slint:207
 msgctxt "SettingWords"
 msgid ""
 "The least checking every copied file gets. Always reads each copy back and "
 "compares its SHA-256; a file that cannot be checked counts as failed."
 msgstr ""
 
-#: ui\setting-words.slint:207
+#: ui\setting-words.slint:208
 msgctxt "SettingWords"
 msgid "Only when asked"
 msgstr ""
 
-#: ui\setting-words.slint:208
+#: ui\setting-words.slint:209
 msgctxt "SettingWords"
 msgid "When the server allows it"
 msgstr ""
 
-#: ui\setting-words.slint:209
+#: ui\setting-words.slint:210
 msgctxt "SettingWords"
 msgid "Always"
 msgstr ""
 
-#: ui\setting-words.slint:210
+#: ui\setting-words.slint:211
 msgctxt "SettingWords"
 msgid "Automatic retries"
 msgstr ""
 
-#: ui\setting-words.slint:211
+#: ui\setting-words.slint:212
 msgctxt "SettingWords"
 msgid ""
 "How many times a transfer that failed because of the connection is tried "
 "again, waiting longer each time. 0 never retries."
 msgstr ""
 
-#: ui\setting-words.slint:212
+#: ui\setting-words.slint:213
 msgctxt "SettingWords"
 msgid "Documents"
 msgstr ""
 
-#: ui\setting-words.slint:213
+#: ui\setting-words.slint:214
 msgctxt "SettingWords"
 msgid "Open files in Shellglow"
 msgstr ""
 
-#: ui\setting-words.slint:214
+#: ui\setting-words.slint:215
 msgctxt "SettingWords"
 msgid ""
 "Opens a file from the Files page in a tab in Shellglow. When off, it opens "
@@ -15410,201 +15417,201 @@ msgid ""
 "in the file's menu either way."
 msgstr ""
 
-#: ui\setting-words.slint:215
+#: ui\setting-words.slint:216
 msgctxt "SettingWords"
 msgid "Wrap long lines"
 msgstr ""
 
-#: ui\setting-words.slint:216
+#: ui\setting-words.slint:217
 msgctxt "SettingWords"
 msgid ""
 "Wraps lines that are wider than the pane when a document opens. Each "
 "document can be changed from its toolbar."
 msgstr ""
 
-#: ui\setting-words.slint:217
+#: ui\setting-words.slint:218
 msgctxt "SettingWords"
 msgid "Show line numbers"
 msgstr ""
 
-#: ui\setting-words.slint:218
+#: ui\setting-words.slint:219
 msgctxt "SettingWords"
 msgid "Numbers the lines of a document."
 msgstr ""
 
-#: ui\setting-words.slint:219
+#: ui\setting-words.slint:220
 msgctxt "SettingWords"
 msgid "Tab width"
 msgstr ""
 
-#: ui\setting-words.slint:220
+#: ui\setting-words.slint:221
 msgctxt "SettingWords"
 msgid "How many columns a tab takes in a document."
 msgstr ""
 
-#: ui\setting-words.slint:221
+#: ui\setting-words.slint:222
 msgctxt "SettingWords"
 msgid "Indent with spaces"
 msgstr ""
 
-#: ui\setting-words.slint:222
+#: ui\setting-words.slint:223
 msgctxt "SettingWords"
 msgid ""
 "The Tab key adds spaces in a new document. When off, it adds a tab. A file "
 "that already has its own indentation keeps it."
 msgstr ""
 
-#: ui\setting-words.slint:223
+#: ui\setting-words.slint:224
 msgctxt "SettingWords"
 msgid "Port forwarding"
 msgstr ""
 
-#: ui\setting-words.slint:224
+#: ui\setting-words.slint:225
 msgctxt "SettingWords"
 msgid "Allow forwards reachable from the network"
 msgstr ""
 
-#: ui\setting-words.slint:225
+#: ui\setting-words.slint:226
 msgctxt "SettingWords"
 msgid "Allows forwarded ports to listen on addresses other computers can reach."
 msgstr ""
 
-#: ui\setting-words.slint:226
+#: ui\setting-words.slint:227
 msgctxt "SettingWords"
 msgid "Start saved forwards automatically"
 msgstr ""
 
-#: ui\setting-words.slint:227
+#: ui\setting-words.slint:228
 msgctxt "SettingWords"
 msgid ""
 "Starts saved port forwards that are marked to start with the application."
 msgstr ""
 
-#: ui\setting-words.slint:228
+#: ui\setting-words.slint:229
 msgctxt "SettingWords"
 msgid "History"
 msgstr ""
 
-#: ui\setting-words.slint:229
+#: ui\setting-words.slint:230
 msgctxt "SettingWords"
 msgid "Keep connection and command history"
 msgstr ""
 
-#: ui\setting-words.slint:230
+#: ui\setting-words.slint:231
 msgctxt "SettingWords"
 msgid "Keeps a local history of connections and commands."
 msgstr ""
 
-#: ui\setting-words.slint:231
+#: ui\setting-words.slint:232
 msgctxt "SettingWords"
 msgid "Keep session logs"
 msgstr ""
 
-#: ui\setting-words.slint:232
+#: ui\setting-words.slint:233
 msgctxt "SettingWords"
 msgid "Keeps a local list of the sessions that were opened, for History."
 msgstr ""
 
-#: ui\setting-words.slint:233
+#: ui\setting-words.slint:234
 msgctxt "SettingWords"
 msgid "Delete logs after (days)"
 msgstr ""
 
-#: ui\setting-words.slint:234
+#: ui\setting-words.slint:235
 msgctxt "SettingWords"
 msgid "Logs older than this are removed. 0 keeps them forever."
 msgstr ""
 
-#: ui\setting-words.slint:235
+#: ui\setting-words.slint:236
 msgctxt "SettingWords"
 msgid "Keep logs at least (days)"
 msgstr ""
 
-#: ui\setting-words.slint:236
+#: ui\setting-words.slint:237
 msgctxt "SettingWords"
 msgid ""
 "Logs younger than this can't be deleted, by hand, by age or to make room. 0 "
 "lets them be deleted at any time."
 msgstr ""
 
-#: ui\setting-words.slint:237
+#: ui\setting-words.slint:238
 msgctxt "SettingWords"
 msgid "Space for all logs (MB)"
 msgstr ""
 
-#: ui\setting-words.slint:238
+#: ui\setting-words.slint:239
 msgctxt "SettingWords"
 msgid "How much all session logs together may take. 0 means no limit."
 msgstr ""
 
-#: ui\setting-words.slint:239
+#: ui\setting-words.slint:240
 msgctxt "SettingWords"
 msgid "When the space is full"
 msgstr ""
 
-#: ui\setting-words.slint:240
+#: ui\setting-words.slint:241
 msgctxt "SettingWords"
 msgid ""
 "Logs younger than the days to keep, and bookmarked ones, are never deleted "
 "to make room."
 msgstr ""
 
-#: ui\setting-words.slint:241
+#: ui\setting-words.slint:242
 msgctxt "SettingWords"
 msgid "Delete the oldest logs"
 msgstr ""
 
-#: ui\setting-words.slint:242
+#: ui\setting-words.slint:243
 msgctxt "SettingWords"
 msgid "Stop recording"
 msgstr ""
 
-#: ui\setting-words.slint:243
+#: ui\setting-words.slint:244
 msgctxt "SettingWords"
 msgid "Network tools"
 msgstr ""
 
-#: ui\setting-words.slint:244
+#: ui\setting-words.slint:245
 msgctxt "SettingWords"
 msgid "Allow the port scanner"
 msgstr ""
 
-#: ui\setting-words.slint:245
+#: ui\setting-words.slint:246
 msgctxt "SettingWords"
 msgid "Allows scanning a host for open ports."
 msgstr ""
 
-#: ui\setting-words.slint:246
+#: ui\setting-words.slint:247
 msgctxt "SettingWords"
 msgid "Allow the network scanner"
 msgstr ""
 
-#: ui\setting-words.slint:247
+#: ui\setting-words.slint:248
 msgctxt "SettingWords"
 msgid "Allows scanning a network for hosts."
 msgstr ""
 
-#: ui\setting-words.slint:248
+#: ui\setting-words.slint:249
 msgctxt "SettingWords"
 msgid "Allow Wake-on-LAN"
 msgstr ""
 
-#: ui\setting-words.slint:249
+#: ui\setting-words.slint:250
 msgctxt "SettingWords"
 msgid "Allows sending Wake-on-LAN packets."
 msgstr ""
 
-#: ui\setting-words.slint:250
+#: ui\setting-words.slint:251
 msgctxt "SettingWords"
 msgid "Local servers"
 msgstr ""
 
-#: ui\setting-words.slint:251
+#: ui\setting-words.slint:252
 msgctxt "SettingWords"
 msgid "Enable local servers"
 msgstr ""
 
-#: ui\setting-words.slint:252
+#: ui\setting-words.slint:253
 msgctxt "SettingWords"
 msgid ""
 "Allows the local servers in Tools, where you can make this computer a "
@@ -15612,156 +15619,156 @@ msgid ""
 "its own switch, and nothing runs until you start it."
 msgstr ""
 
-#: ui\setting-words.slint:253
+#: ui\setting-words.slint:254
 msgctxt "SettingWords"
 msgid "Let other computers connect"
 msgstr ""
 
-#: ui\setting-words.slint:254
+#: ui\setting-words.slint:255
 msgctxt "SettingWords"
 msgid "When off, only programs on this computer can reach your servers."
 msgstr ""
 
-#: ui\setting-words.slint:255
+#: ui\setting-words.slint:256
 msgctxt "SettingWords"
 msgid "Enable the HTTP server"
 msgstr ""
 
-#: ui\setting-words.slint:256
+#: ui\setting-words.slint:257
 msgctxt "SettingWords"
 msgid "Lets you start it from Local Servers. It shares a folder as a web page."
 msgstr ""
 
-#: ui\setting-words.slint:257
+#: ui\setting-words.slint:258
 msgctxt "SettingWords"
 msgid "Enable the TFTP server"
 msgstr ""
 
-#: ui\setting-words.slint:258
+#: ui\setting-words.slint:259
 msgctxt "SettingWords"
 msgid "Lets you start it from Local Servers. It sends files to network devices."
 msgstr ""
 
-#: ui\setting-words.slint:259
+#: ui\setting-words.slint:260
 msgctxt "SettingWords"
 msgid "Enable the FTP server"
 msgstr ""
 
-#: ui\setting-words.slint:260
+#: ui\setting-words.slint:261
 msgctxt "SettingWords"
 msgid "Lets you start it from Local Servers. It shares a folder over FTP."
 msgstr ""
 
-#: ui\setting-words.slint:261
+#: ui\setting-words.slint:262
 msgctxt "SettingWords"
 msgid "Enable the SSH server"
 msgstr ""
 
-#: ui\setting-words.slint:262
+#: ui\setting-words.slint:263
 msgctxt "SettingWords"
 msgid "Lets you start it from Local Servers. It shares a folder over SFTP."
 msgstr ""
 
-#: ui\setting-words.slint:263
+#: ui\setting-words.slint:264
 msgctxt "SettingWords"
 msgid "Enable the Telnet server"
 msgstr ""
 
-#: ui\setting-words.slint:264
+#: ui\setting-words.slint:265
 msgctxt "SettingWords"
 msgid ""
 "Lets you start it from Local Servers. It opens a terminal on this computer, "
 "unencrypted."
 msgstr ""
 
-#: ui\setting-words.slint:265
+#: ui\setting-words.slint:266
 msgctxt "SettingWords"
 msgid "Enable the scheduler"
 msgstr ""
 
-#: ui\setting-words.slint:266
+#: ui\setting-words.slint:267
 msgctxt "SettingWords"
 msgid "Lets you start it from Local Servers. It runs commands at set times."
 msgstr ""
 
-#: ui\setting-words.slint:267
+#: ui\setting-words.slint:268
 msgctxt "SettingWords"
 msgid "Enable the DHCP server"
 msgstr ""
 
-#: ui\setting-words.slint:268
+#: ui\setting-words.slint:269
 msgctxt "SettingWords"
 msgid ""
 "Lets you start it from Local Servers. It hands addresses to devices on your "
 "network."
 msgstr ""
 
-#: ui\setting-words.slint:269
+#: ui\setting-words.slint:270
 msgctxt "SettingWords"
 msgid "Enable the DNS server"
 msgstr ""
 
-#: ui\setting-words.slint:270
+#: ui\setting-words.slint:271
 msgctxt "SettingWords"
 msgid "Lets you start it from Local Servers. It answers names from a list."
 msgstr ""
 
-#: ui\setting-words.slint:271
+#: ui\setting-words.slint:272
 msgctxt "SettingWords"
 msgid "Enable the speed test server"
 msgstr ""
 
-#: ui\setting-words.slint:272
+#: ui\setting-words.slint:273
 msgctxt "SettingWords"
 msgid ""
 "Lets you start it from Local Servers. Another Shellglow can measure the "
 "network with it."
 msgstr ""
 
-#: ui\setting-words.slint:273
+#: ui\setting-words.slint:274
 msgctxt "SettingWords"
 msgid "Enable the NTP server"
 msgstr ""
 
-#: ui\setting-words.slint:274
+#: ui\setting-words.slint:275
 msgctxt "SettingWords"
 msgid ""
 "Lets you start it from Local Servers. It tells devices this computer's time."
 msgstr ""
 
-#: ui\setting-words.slint:275
+#: ui\setting-words.slint:276
 msgctxt "SettingWords"
 msgid "Enable the syslog server"
 msgstr ""
 
-#: ui\setting-words.slint:276
+#: ui\setting-words.slint:277
 msgctxt "SettingWords"
 msgid ""
 "Lets you start it from Local Servers. Devices send it their log lines, which "
 "are kept in a file."
 msgstr ""
 
-#: ui\setting-words.slint:277
+#: ui\setting-words.slint:278
 msgctxt "SettingWords"
 msgid "Vault"
 msgstr ""
 
-#: ui\setting-words.slint:278
+#: ui\setting-words.slint:279
 msgctxt "SettingWords"
 msgid "Lock the vault after (minutes)"
 msgstr ""
 
-#: ui\setting-words.slint:279
+#: ui\setting-words.slint:280
 msgctxt "SettingWords"
 msgid "Locks the vault after this long without use, or never."
 msgstr ""
 
-#: ui\setting-words.slint:280
+#: ui\setting-words.slint:281
 msgctxt "SettingWords"
 msgid "Ask for the master password the first time Shellglow opens"
 msgstr ""
 
-#: ui\setting-words.slint:281
+#: ui\setting-words.slint:282
 msgctxt "SettingWords"
 msgid ""
 "Each time Shellglow starts, the first unlock needs the master password; the "
@@ -15769,41 +15776,41 @@ msgid ""
 "when it starts."
 msgstr ""
 
-#: ui\setting-words.slint:282
+#: ui\setting-words.slint:283
 msgctxt "SettingWords"
 msgid "Ask for the master password again after (hours)"
 msgstr ""
 
-#: ui\setting-words.slint:283
+#: ui\setting-words.slint:284
 msgctxt "SettingWords"
 msgid ""
 "After this many hours since the master password was typed, the PIN stops "
 "working until the master password is typed again."
 msgstr ""
 
-#: ui\setting-words.slint:284
+#: ui\setting-words.slint:285
 msgctxt "SettingWords"
 msgid "Never expire"
 msgstr ""
 
-#: ui\setting-words.slint:285
+#: ui\setting-words.slint:286
 msgctxt "SettingWords"
 msgid ""
 "The PIN keeps working however long ago the master password was typed. An "
 "organisation that sets the hours turns this off unless it sets it too."
 msgstr ""
 
-#: ui\setting-words.slint:286
+#: ui\setting-words.slint:287
 msgctxt "SettingWords"
 msgid "Hosts"
 msgstr ""
 
-#: ui\setting-words.slint:287
+#: ui\setting-words.slint:288
 msgctxt "SettingWords"
 msgid "Show which hosts are offline"
 msgstr ""
 
-#: ui\setting-words.slint:288
+#: ui\setting-words.slint:289
 msgctxt "SettingWords"
 msgid ""
 "Now and then, Shellglow opens one connection to each saved host's port to "
@@ -15812,12 +15819,12 @@ msgid ""
 "and this computer's shells are never checked."
 msgstr ""
 
-#: ui\setting-words.slint:289
+#: ui\setting-words.slint:290
 msgctxt "SettingWords"
 msgid "Keep passwords from password managers"
 msgstr ""
 
-#: ui\setting-words.slint:290
+#: ui\setting-words.slint:291
 msgctxt "SettingWords"
 msgid ""
 "Seconds a password read from a password manager stays in memory, so it isn't "
@@ -15825,42 +15832,42 @@ msgid ""
 "closes, and never written anywhere."
 msgstr ""
 
-#: ui\setting-words.slint:291
+#: ui\setting-words.slint:292
 msgctxt "SettingWords"
 msgid "Save passwords"
 msgstr ""
 
-#: ui\setting-words.slint:292
+#: ui\setting-words.slint:293
 msgctxt "SettingWords"
 msgid "Whether passwords typed when connecting are saved in the vault."
 msgstr ""
 
-#: ui\setting-words.slint:293
+#: ui\setting-words.slint:294
 msgctxt "SettingWords"
 msgid "Never"
 msgstr ""
 
-#: ui\setting-words.slint:294
+#: ui\setting-words.slint:295
 msgctxt "SettingWords"
 msgid "AI access"
 msgstr ""
 
-#: ui\setting-words.slint:295
+#: ui\setting-words.slint:296
 msgctxt "SettingWords"
 msgid "Allow AI access"
 msgstr ""
 
-#: ui\setting-words.slint:296
+#: ui\setting-words.slint:297
 msgctxt "SettingWords"
 msgid "Lets AI tools use Shellglow through MCP."
 msgstr ""
 
-#: ui\setting-words.slint:297
+#: ui\setting-words.slint:298
 msgctxt "SettingWords"
 msgid "How much AI programs do on their own"
 msgstr ""
 
-#: ui\setting-words.slint:298
+#: ui\setting-words.slint:299
 msgctxt "SettingWords"
 msgid ""
 "Assisted: you review and approve actions before the AI makes changes. Semi-"
@@ -15869,27 +15876,27 @@ msgid ""
 "act independently within your permissions and configured safety limits."
 msgstr ""
 
-#: ui\setting-words.slint:299
+#: ui\setting-words.slint:300
 msgctxt "SettingWords"
 msgid "Assisted"
 msgstr ""
 
-#: ui\setting-words.slint:300
+#: ui\setting-words.slint:301
 msgctxt "SettingWords"
 msgid "Semi-autonomous"
 msgstr ""
 
-#: ui\setting-words.slint:301
+#: ui\setting-words.slint:302
 msgctxt "SettingWords"
 msgid "Fully autonomous"
 msgstr ""
 
-#: ui\setting-words.slint:302
+#: ui\setting-words.slint:303
 msgctxt "SettingWords"
 msgid "Where AI programs work"
 msgstr ""
 
-#: ui\setting-words.slint:303
+#: ui\setting-words.slint:304
 msgctxt "SettingWords"
 msgid ""
 "Background: run authorized operations without opening additional terminal "
@@ -15898,190 +15905,190 @@ msgid ""
 "new terminal, use a selected session or work in the background."
 msgstr ""
 
-#: ui\setting-words.slint:304
+#: ui\setting-words.slint:305
 msgctxt "SettingWords"
 msgid "Background"
 msgstr ""
 
-#: ui\setting-words.slint:305
+#: ui\setting-words.slint:306
 msgctxt "SettingWords"
 msgid "Dedicated terminal"
 msgstr ""
 
-#: ui\setting-words.slint:306
+#: ui\setting-words.slint:307
 msgctxt "SettingWords"
 msgid "Ask me"
 msgstr ""
 
-#: ui\setting-words.slint:307
+#: ui\setting-words.slint:308
 msgctxt "SettingWords"
 msgid "Switch to a new AI terminal when it opens"
 msgstr ""
 
-#: ui\setting-words.slint:308
+#: ui\setting-words.slint:309
 msgctxt "SettingWords"
 msgid "Off: it opens in a tab beside yours and you stay where you are."
 msgstr ""
 
-#: ui\setting-words.slint:309
+#: ui\setting-words.slint:310
 msgctxt "SettingWords"
 msgid "Use the same AI terminal again"
 msgstr ""
 
-#: ui\setting-words.slint:310
+#: ui\setting-words.slint:311
 msgctxt "SettingWords"
 msgid ""
 "An AI program keeps one tab for each host instead of opening a new one every "
 "time."
 msgstr ""
 
-#: ui\setting-words.slint:311
+#: ui\setting-words.slint:312
 msgctxt "SettingWords"
 msgid "Keep AI views open afterwards"
 msgstr ""
 
-#: ui\setting-words.slint:312
+#: ui\setting-words.slint:313
 msgctxt "SettingWords"
 msgid ""
 "Off: a view of an AI program's commands closes a few minutes after the last "
 "one ended. Terminals are never closed for you."
 msgstr ""
 
-#: ui\setting-words.slint:313
+#: ui\setting-words.slint:314
 msgctxt "SettingWords"
 msgid "Show when an AI program is working"
 msgstr ""
 
-#: ui\setting-words.slint:314
+#: ui\setting-words.slint:315
 msgctxt "SettingWords"
 msgid ""
 "A mark on the tab while it does something. Who a terminal listens to is "
 "always shown."
 msgstr ""
 
-#: ui\setting-words.slint:315
+#: ui\setting-words.slint:316
 msgctxt "SettingWords"
 msgid "Let me share my terminals with AI programs"
 msgstr ""
 
-#: ui\setting-words.slint:316
+#: ui\setting-words.slint:317
 msgctxt "SettingWords"
 msgid ""
 "You share a terminal from its tab menu and confirm it each time. Off: AI "
 "programs type only into terminals they opened."
 msgstr ""
 
-#: ui\setting-words.slint:317
+#: ui\setting-words.slint:318
 msgctxt "SettingWords"
 msgid "Time an AI program may work on its own (minutes)"
 msgstr ""
 
-#: ui\setting-words.slint:318
+#: ui\setting-words.slint:319
 msgctxt "SettingWords"
 msgid ""
 "Counted from its first change you weren't asked about. Then it is paused "
 "until you let it go on."
 msgstr ""
 
-#: ui\setting-words.slint:319
+#: ui\setting-words.slint:320
 msgctxt "SettingWords"
 msgid "Changes an AI program may make in that time"
 msgstr ""
 
-#: ui\setting-words.slint:320
+#: ui\setting-words.slint:321
 msgctxt "SettingWords"
 msgid ""
 "Only changes you weren't asked about count; looking never does. At the limit "
 "it is paused until you let it go on."
 msgstr ""
 
-#: ui\setting-words.slint:321
+#: ui\setting-words.slint:322
 msgctxt "SettingWords"
 msgid "Changes an AI program may make in a minute"
 msgstr ""
 
-#: ui\setting-words.slint:322
+#: ui\setting-words.slint:323
 msgctxt "SettingWords"
 msgid "More than this are refused until the minute has room again."
 msgstr ""
 
-#: ui\setting-words.slint:323
+#: ui\setting-words.slint:324
 msgctxt "SettingWords"
 msgid "Failed changes in a row before an AI program is paused"
 msgstr ""
 
-#: ui\setting-words.slint:324
+#: ui\setting-words.slint:325
 msgctxt "SettingWords"
 msgid ""
 "A change that couldn't be carried out counts. A command that ran and "
 "reported an error doesn't."
 msgstr ""
 
-#: ui\setting-words.slint:325
+#: ui\setting-words.slint:326
 msgctxt "SettingWords"
 msgid "Hosts an AI program may change at once"
 msgstr ""
 
-#: ui\setting-words.slint:326
+#: ui\setting-words.slint:327
 msgctxt "SettingWords"
 msgid ""
 "While it changes something on this many hosts, changes on another are "
 "refused."
 msgstr ""
 
-#: ui\setting-words.slint:327
+#: ui\setting-words.slint:328
 msgctxt "SettingWords"
 msgid "Raise a profile for at most (minutes)"
 msgstr ""
 
-#: ui\setting-words.slint:328
+#: ui\setting-words.slint:329
 msgctxt "SettingWords"
 msgid ""
 "The longest one AI program can be given a higher profile on one host. It "
 "ends by itself."
 msgstr ""
 
-#: ui\setting-words.slint:329
+#: ui\setting-words.slint:330
 msgctxt "SettingWords"
 msgid "Highest AI permission"
 msgstr ""
 
-#: ui\setting-words.slint:330
+#: ui\setting-words.slint:331
 msgctxt "SettingWords"
 msgid "The most an AI tool may ever be given."
 msgstr ""
 
-#: ui\setting-words.slint:331
+#: ui\setting-words.slint:332
 msgctxt "SettingWords"
 msgid "Look only"
 msgstr ""
 
-#: ui\setting-words.slint:332
+#: ui\setting-words.slint:333
 msgctxt "SettingWords"
 msgid "Ask once per session"
 msgstr ""
 
-#: ui\setting-words.slint:333
+#: ui\setting-words.slint:334
 msgctxt "SettingWords"
 msgid "Allow"
 msgstr ""
 
-#: ui\setting-words.slint:334
+#: ui\setting-words.slint:335
 msgctxt "SettingWords"
 msgid "AI tools allowed"
 msgstr ""
 
-#: ui\setting-words.slint:335
+#: ui\setting-words.slint:336
 msgctxt "SettingWords"
 msgid "What AI tools may use. * means everything. Empty means nothing."
 msgstr ""
 
-#: ui\setting-words.slint:336
+#: ui\setting-words.slint:337
 msgctxt "SettingWords"
 msgid "Kinds of AI tools allowed"
 msgstr ""
 
-#: ui\setting-words.slint:337
+#: ui\setting-words.slint:338
 msgctxt "SettingWords"
 msgid ""
 "read: tools that only look. act: tools that run commands, type into "
@@ -16089,169 +16096,169 @@ msgid ""
 "tools that write, send, fetch or delete files."
 msgstr ""
 
-#: ui\setting-words.slint:338
+#: ui\setting-words.slint:339
 msgctxt "SettingWords"
 msgid "Read"
 msgstr ""
 
-#: ui\setting-words.slint:339
+#: ui\setting-words.slint:340
 msgctxt "SettingWords"
 msgid "Act"
 msgstr ""
 
-#: ui\setting-words.slint:340
+#: ui\setting-words.slint:341
 msgctxt "SettingWords"
 msgid "Transfer"
 msgstr ""
 
-#: ui\setting-words.slint:341
+#: ui\setting-words.slint:342
 msgctxt "SettingWords"
 msgid "AI programs allowed"
 msgstr ""
 
-#: ui\setting-words.slint:342
+#: ui\setting-words.slint:343
 msgctxt "SettingWords"
 msgid ""
 "The AI programs that may use Shellglow. Other programs: those set up with "
 "the command by hand. Assistants on the web have their own setting."
 msgstr ""
 
-#: ui\setting-words.slint:343
+#: ui\setting-words.slint:344
 msgctxt "SettingWords"
 msgid "Claude Code"
 msgstr ""
 
-#: ui\setting-words.slint:344
+#: ui\setting-words.slint:345
 msgctxt "SettingWords"
 msgid "Claude Desktop"
 msgstr ""
 
-#: ui\setting-words.slint:345
+#: ui\setting-words.slint:346
 msgctxt "SettingWords"
 msgid "Codex"
 msgstr ""
 
-#: ui\setting-words.slint:346
+#: ui\setting-words.slint:347
 msgctxt "SettingWords"
 msgid "Cursor"
 msgstr ""
 
-#: ui\setting-words.slint:347
+#: ui\setting-words.slint:348
 msgctxt "SettingWords"
 msgid "Gemini CLI"
 msgstr ""
 
-#: ui\setting-words.slint:348
+#: ui\setting-words.slint:349
 msgctxt "SettingWords"
 msgid "LM Studio"
 msgstr ""
 
-#: ui\setting-words.slint:349
+#: ui\setting-words.slint:350
 msgctxt "SettingWords"
 msgid "VS Code"
 msgstr ""
 
-#: ui\setting-words.slint:350
+#: ui\setting-words.slint:351
 msgctxt "SettingWords"
 msgid "Windsurf"
 msgstr ""
 
-#: ui\setting-words.slint:351
+#: ui\setting-words.slint:352
 msgctxt "SettingWords"
 msgid "Other programs"
 msgstr ""
 
-#: ui\setting-words.slint:352
+#: ui\setting-words.slint:353
 msgctxt "SettingWords"
 msgid "Folders on this computer AI may send from and fetch to"
 msgstr ""
 
-#: ui\setting-words.slint:353
+#: ui\setting-words.slint:354
 msgctxt "SettingWords"
 msgid ""
 "Uploads must come from, and downloads go into, one of these folders. Empty "
 "means none."
 msgstr ""
 
-#: ui\setting-words.slint:354
+#: ui\setting-words.slint:355
 msgctxt "SettingWords"
 msgid "Hosts AI may reach"
 msgstr ""
 
-#: ui\setting-words.slint:355
+#: ui\setting-words.slint:356
 msgctxt "SettingWords"
 msgid "Hosts AI tools may reach. * means every host. Empty means none."
 msgstr ""
 
-#: ui\setting-words.slint:356
+#: ui\setting-words.slint:357
 msgctxt "SettingWords"
 msgid "Commands AI may never run"
 msgstr ""
 
-#: ui\setting-words.slint:357
+#: ui\setting-words.slint:358
 msgctxt "SettingWords"
 msgid "Commands AI tools may never run. * matches any text."
 msgstr ""
 
-#: ui\setting-words.slint:358
+#: ui\setting-words.slint:359
 msgctxt "SettingWords"
 msgid "Turn AI access off after (minutes)"
 msgstr ""
 
-#: ui\setting-words.slint:359
+#: ui\setting-words.slint:360
 msgctxt "SettingWords"
 msgid ""
 "AI access stays on until you turn it off. A smaller number turns it off by "
 "itself after that long; 525600 is a year."
 msgstr ""
 
-#: ui\setting-words.slint:360
+#: ui\setting-words.slint:361
 msgctxt "SettingWords"
 msgid "Tell me when an AI program is waiting"
 msgstr ""
 
-#: ui\setting-words.slint:361
+#: ui\setting-words.slint:362
 msgctxt "SettingWords"
 msgid ""
 "Shows a notification of the system when an AI program asks for something and "
 "Shellglow isn't in front. The question is answered in Shellglow."
 msgstr ""
 
-#: ui\setting-words.slint:362
+#: ui\setting-words.slint:363
 msgctxt "SettingWords"
 msgid "Allow assistants on the web"
 msgstr ""
 
-#: ui\setting-words.slint:363
+#: ui\setting-words.slint:364
 msgctxt "SettingWords"
 msgid ""
 "Lets assistants you use in a web browser connect through a tunnel you open. "
 "Off until you turn it on. Each still needs your rules and your answers."
 msgstr ""
 
-#: ui\setting-words.slint:364
+#: ui\setting-words.slint:365
 msgctxt "SettingWords"
 msgid "Port for assistants on the web"
 msgstr ""
 
-#: ui\setting-words.slint:365
+#: ui\setting-words.slint:366
 msgctxt "SettingWords"
 msgid ""
 "Where Shellglow listens on this computer for your tunnel. Nothing outside "
 "this computer can reach it without one."
 msgstr ""
 
-#: ui\setting-words.slint:366
+#: ui\setting-words.slint:367
 msgctxt "SettingWords"
 msgid "Assist"
 msgstr ""
 
-#: ui\setting-words.slint:367
+#: ui\setting-words.slint:368
 msgctxt "SettingWords"
 msgid "AI Assist in the terminal"
 msgstr ""
 
-#: ui\setting-words.slint:368
+#: ui\setting-words.slint:369
 msgctxt "SettingWords"
 msgid ""
 "Suggests how to finish what you type and remarks on commands, through an AI "
@@ -16259,46 +16266,46 @@ msgid ""
 "unless you press Enter."
 msgstr ""
 
-#: ui\setting-words.slint:369
+#: ui\setting-words.slint:370
 msgctxt "SettingWords"
 msgid "Suggestions as you type"
 msgstr ""
 
-#: ui\setting-words.slint:370
+#: ui\setting-words.slint:371
 msgctxt "SettingWords"
 msgid ""
 "Shows how a command could go on, in lighter text after the cursor. Right "
 "Arrow takes it."
 msgstr ""
 
-#: ui\setting-words.slint:371
+#: ui\setting-words.slint:372
 msgctxt "SettingWords"
 msgid "Remarks under the line"
 msgstr ""
 
-#: ui\setting-words.slint:372
+#: ui\setting-words.slint:373
 msgctxt "SettingWords"
 msgid "Shows a short note under the line when a command looks wrong or failed."
 msgstr ""
 
-#: ui\setting-words.slint:373
+#: ui\setting-words.slint:374
 msgctxt "SettingWords"
 msgid "Lines of output sent with a request"
 msgstr ""
 
-#: ui\setting-words.slint:374
+#: ui\setting-words.slint:375
 msgctxt "SettingWords"
 msgid ""
 "How many lines above the prompt go with each request, after secrets are "
 "taken out. 0 sends only the line you type."
 msgstr ""
 
-#: ui\setting-words.slint:375
+#: ui\setting-words.slint:376
 msgctxt "SettingWords"
 msgid "Only on hosts I choose"
 msgstr ""
 
-#: ui\setting-words.slint:376
+#: ui\setting-words.slint:377
 msgctxt "SettingWords"
 msgid ""
 "AI Assist works only on the hosts you pick below. The robot button in a "
@@ -16306,58 +16313,58 @@ msgid ""
 "counts as one."
 msgstr ""
 
-#: ui\setting-words.slint:377
+#: ui\setting-words.slint:378
 msgctxt "SettingWords"
 msgid "Keep what was sent in the AI record"
 msgstr ""
 
-#: ui\setting-words.slint:378
+#: ui\setting-words.slint:379
 msgctxt "SettingWords"
 msgid ""
 "Writes each request and answer, with secrets taken out, into the record of "
 "AI use. Without it the record keeps only sizes."
 msgstr ""
 
-#: ui\setting-words.slint:379
+#: ui\setting-words.slint:380
 msgctxt "SettingWords"
 msgid "Updates"
 msgstr ""
 
-#: ui\setting-words.slint:380
+#: ui\setting-words.slint:381
 msgctxt "SettingWords"
 msgid "Check for updates"
 msgstr ""
 
-#: ui\setting-words.slint:381
+#: ui\setting-words.slint:382
 msgctxt "SettingWords"
 msgid ""
 "Looks for a new version on the project's GitHub page once a day, and offers "
 "it in the title bar."
 msgstr ""
 
-#: ui\setting-words.slint:382
+#: ui\setting-words.slint:383
 msgctxt "SettingWords"
 msgid "Scripting"
 msgstr ""
 
-#: ui\setting-words.slint:383
+#: ui\setting-words.slint:384
 msgctxt "SettingWords"
 msgid "Allow lasting approvals"
 msgstr ""
 
-#: ui\setting-words.slint:384
+#: ui\setting-words.slint:385
 msgctxt "SettingWords"
 msgid ""
 "Lets you approve one exact version of a script for good. Turned off, every "
 "run that needs a permission asks."
 msgstr ""
 
-#: ui\setting-words.slint:385
+#: ui\setting-words.slint:386
 msgctxt "SettingWords"
 msgid "Run scripts in a separate process"
 msgstr ""
 
-#: ui\setting-words.slint:386
+#: ui\setting-words.slint:387
 msgctxt "SettingWords"
 msgid ""
 "Where Shellglow's script process is installed beside it, every script "
@@ -16368,54 +16375,54 @@ msgid ""
 "ever run in that process."
 msgstr ""
 
-#: ui\setting-words.slint:387
+#: ui\setting-words.slint:388
 msgctxt "SettingWords"
 msgid "Longest script run"
 msgstr ""
 
-#: ui\setting-words.slint:388
+#: ui\setting-words.slint:389
 msgctxt "SettingWords"
 msgid "How long a script may run, in seconds, before it is stopped."
 msgstr ""
 
-#: ui\setting-words.slint:389
+#: ui\setting-words.slint:390
 msgctxt "SettingWords"
 msgid "Most memory for a script"
 msgstr ""
 
-#: ui\setting-words.slint:390
+#: ui\setting-words.slint:391
 msgctxt "SettingWords"
 msgid "How much memory one script may use, in megabytes."
 msgstr ""
 
-#: ui\setting-words.slint:391
+#: ui\setting-words.slint:392
 msgctxt "SettingWords"
 msgid "Most hosts for a script"
 msgstr ""
 
-#: ui\setting-words.slint:392
+#: ui\setting-words.slint:393
 msgctxt "SettingWords"
 msgid "How many hosts one run of a script may reach."
 msgstr ""
 
-#: ui\setting-words.slint:393
+#: ui\setting-words.slint:394
 msgctxt "SettingWords"
 msgid "Most output from a script"
 msgstr ""
 
-#: ui\setting-words.slint:394
+#: ui\setting-words.slint:395
 msgctxt "SettingWords"
 msgid ""
 "How much a script may write to its output, in kilobytes, before it is "
 "stopped."
 msgstr ""
 
-#: ui\setting-words.slint:395
+#: ui\setting-words.slint:396
 msgctxt "SettingWords"
 msgid "Keep script history"
 msgstr ""
 
-#: ui\setting-words.slint:396
+#: ui\setting-words.slint:397
 msgctxt "SettingWords"
 msgid ""
 "How many days the list of finished runs is kept. It holds no output. 0 keeps "

@@ -67,19 +67,30 @@
 
     <!-- A silent install that would make a second copy, or put Shellglow in the profile of the account Windows itself
          runs as (Intune, Configuration Manager and Group Policy install as it), stops before it changes anything. The
-         scope page never lets a person get here. ALLUSERS is 1 for everyone and empty for one person by now. -->
+         scope page doesn't let a person get here, except where scripts are blocked: it doesn't know yet which copies are
+         there then (runtime.wxs). With pages (level 5) the message says what to choose there, else what to put on the
+         command line. ALLUSERS is 1 for everyone and empty for one person by now. -->
     <CustomAction Id="RefuseSystemProfile" Error="!(loc.RefuseSystemProfile)" />
     <CustomAction Id="RefuseBesideMachine" Error="!(loc.RefuseBesideMachine)" />
+    <CustomAction Id="RefuseBesideMachinePages" Error="!(loc.RefuseBesideMachinePages)" />
     <CustomAction Id="RefuseBesideUser" Error="!(loc.RefuseBesideUser)" />
+    <CustomAction Id="RefuseBesideUserPages" Error="!(loc.RefuseBesideUserPages)" />
     <InstallExecuteSequence>
+      <CCPSearch Suppress="yes" />
+      <RMCCPSearch Suppress="yes" />
       <Custom Action="RefuseSystemProfile" After="LaunchConditions" Condition="NOT Installed AND NOT ALLUSERS AND UserSID = &quot;S-1-5-18&quot;" />
-      <Custom Action="RefuseBesideMachine" After="RefuseSystemProfile" Condition="NOT Installed AND NOT ALLUSERS AND SHELLGLOW_MACHINE_ANY AND NOT SHELLGLOW_USER_FOUND" />
-      <Custom Action="RefuseBesideUser" After="RefuseBesideMachine" Condition="NOT Installed AND ALLUSERS AND SHELLGLOW_USER_FOUND AND NOT SHELLGLOW_MACHINE_ANY" />
+      <?define BesideMachine = (NOT Installed AND NOT ALLUSERS AND SHELLGLOW_MACHINE_ANY AND NOT SHELLGLOW_USER_FOUND) ?>
+      <?define BesideUser = (NOT Installed AND ALLUSERS AND SHELLGLOW_USER_FOUND AND NOT SHELLGLOW_MACHINE_ANY) ?>
+      <Custom Action="RefuseBesideMachinePages" After="RefuseSystemProfile" Condition="$(var.BesideMachine) AND UILevel = 5" />
+      <Custom Action="RefuseBesideMachine" After="RefuseBesideMachinePages" Condition="$(var.BesideMachine) AND UILevel &lt;&gt; 5" />
+      <Custom Action="RefuseBesideUserPages" After="RefuseBesideMachine" Condition="$(var.BesideUser) AND UILevel = 5" />
+      <Custom Action="RefuseBesideUser" After="RefuseBesideUserPages" Condition="$(var.BesideUser) AND UILevel &lt;&gt; 5" />
     </InstallExecuteSequence>
     <!-- Upgrades are looked for once the scope is known, in the installation itself: found before the scope page,
          they would be those of the wrong scope. -->
     <InstallUISequence>
       <FindRelatedProducts Suppress="yes" />
+      <RMCCPSearch Suppress="yes" />
     </InstallUISequence>
 
     <StandardDirectory Id="ProgramFiles64Folder">
@@ -145,5 +156,13 @@
     </ComponentGroup>
     <Feature Id="Main"><ComponentGroupRef Id="Files" /></Feature>
     <UIRef Id="ShellglowPages" />
+    <!-- Microsoft's runtime, which the programs need: found out before anything is installed (runtime.wxs). -->
+    <UIRef Id="RuntimePages" />
+    <!-- Its library, for the pages where scripts are blocked. -->
+    <ComplianceCheck>
+      <DirectorySearch Id="RuntimeHintFolder" Path="[System64Folder]" Depth="0">
+        <FileSearch Id="RuntimeHintFile" Name="vcruntime140.dll" MinVersion="$(var.RuntimeBelow)" />
+      </DirectorySearch>
+    </ComplianceCheck>
   </Package>
 </Wix>

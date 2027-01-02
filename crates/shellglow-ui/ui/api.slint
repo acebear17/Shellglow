@@ -1974,6 +1974,7 @@ export global Words {
         if (id == "update-restart") { return @tr("Shellglow was updated. Restart Windows to finish replacing the files that were in use."); }
         if (id == "update-busy") { return @tr("The update didn't install: another installation was running. Try again once it has finished."); }
         if (id == "update-failed") { return @tr("The update didn't install (the Windows installer stopped with code {}). You still have the version you had.", a); }
+        if (id == "update-runtime") { return @tr("The update didn't install: it needs Microsoft's Visual C++ runtime {} or later. You still have the version you had.", a); }
         if (id == "update-installed") { return @tr("Shellglow {} is installed. It opens as the new version the next time you start it.", a); }
         return self.say-cd(id, a, b);
     }

@@ -6,7 +6,7 @@ use super::{Core, Event};
 use crate::live::lock;
 use crate::tools::Cancel;
 use crate::update::{
-    INSTALLER_RESULT, Install, InstallerSaid, Line, Offer, Updater, installer, installer_said,
+    Answer, Attempts, Finish, Install, InstallerSaid, Line, Offer, Updater, helper_of, installer,
 };
 use crate::{Error, Result};
 use std::path::{Path, PathBuf};
@@ -76,7 +76,7 @@ pub struct UpdateView {
     pub drag: bool,
     /// The download under way is for installing, not only for keeping.
     pub installing: bool,
-    /// What the Windows installer answered after the last copy closed, to be told once.
+    /// What the Windows installer answered to an attempt that was made before, to be told once.
     pub notice: Option<InstallerSaid>,
     pub step: UpdateStep,
     /// The title bar offers it (not skipped, not put off for later).
@@ -94,7 +94,14 @@ struct Now {
     installing: bool,
     /// The SHA-256 the file of `UpdateStep::Ready` checked out with, checked again right before installing.
     ready_sha256: Option<String>,
-    notice: Option<InstallerSaid>,
+    /// What the Windows installer answered to an attempt that is on record.
+    answer: Option<Answer>,
+    /// The window told the person that answer.
+    told: bool,
+    /// The record is being looked at.
+    looking: bool,
+    /// The attempt this window made last.
+    made: Option<String>,
     /// Installers kept from an earlier update have been cleared away this run.
     cleared: bool,
 }
@@ -165,7 +172,7 @@ impl Core {
             current: env!("CARGO_PKG_VERSION").to_string(),
             step: now.step.clone(),
             installing: now.installing,
-            notice: now.notice,
+            notice: now.answer.as_ref().filter(|_| !now.told).and_then(|a| a.said),
             ..UpdateView::default()
         };
         let Some(offer) = &now.offer else { return view };
@@ -245,11 +252,33 @@ impl Core {
         });
     }
 
-    /// Called now and then: looks for a new version once a day. The first time, installers kept from an
-    /// update that has happened since are cleared away.
+    /// Called now and then: looks for a new version once a day, and each time for what the Windows installer
+    /// answered.
     pub(super) fn updates_due(&self) {
-        let (clear, due) = {
+        self.look_for_answers();
+        let due = lock(&self.updates.now).next.is_none_or(|at| Instant::now() >= at);
+        if due && self.updates_allowed() {
+            self.check_updates(false);
+        }
+    }
+
+    /// The attempts to update on Windows that this profile has on record.
+    fn attempts(&self) -> Attempts {
+        Attempts::new(self.store.clone(), self.profile.join("updates"))
+    }
+
+    /// Looks for what the Windows installer answered to an attempt nobody was told about yet. Not only at the start:
+    /// this window may have been open before the installer ended, and it is the one that is brought forward then. The
+    /// first time, installers kept from an update that has happened since are cleared away.
+    fn look_for_answers(&self) {
+        let Ok(core) = self.arc() else { return };
+        let (told, made, clear) = {
             let mut now = lock(&self.updates.now);
+            // One at a time: the next one once the person was told this one.
+            if now.looking || (now.answer.is_some() && !now.told) {
+                return;
+            }
+            now.looking = true;
             // Not while an install is being fetched into that folder.
             let busy = matches!(
                 now.step,
@@ -261,25 +290,39 @@ impl Core {
             );
             let clear = !now.cleared && !busy;
             now.cleared |= clear;
-            (clear, now.next.is_none_or(|at| Instant::now() >= at))
+            (now.answer.clone(), now.made.clone(), clear)
         };
-        if clear {
-            let kept = self.profile.join("updates");
-            let core = self.arc().ok();
-            self.runtime.spawn(async move {
-                // What the Windows installer answered, when it ran after the last copy closed.
-                let said = tokio::fs::read_to_string(kept.join(INSTALLER_RESULT)).await.ok();
-                let _ = tokio::fs::remove_dir_all(&kept).await;
-                let said = said.and_then(|code| code.trim().parse().ok()).and_then(installer_said);
-                if let (Some(core), Some(said)) = (core, said) {
-                    lock(&core.updates.now).notice = Some(said);
-                    core.tell(Event::Update);
+        self.runtime.spawn_blocking(move || {
+            let attempts = core.attempts();
+            let found = next_to_tell(&attempts, told.as_ref(), made.as_deref());
+            if clear && let Err(e) = attempts.clear() {
+                log::warn!("what earlier updates left couldn't be cleared away: {e}");
+            }
+            let changed = {
+                let mut now = lock(&core.updates.now);
+                now.looking = false;
+                match found {
+                    Ok((answer, in_vain)) => {
+                        // This window stayed open, and is the version it was: it can be updated again.
+                        let again = in_vain && now.step == UpdateStep::Close;
+                        if again {
+                            now.step = UpdateStep::Idle;
+                        }
+                        now.answer = answer;
+                        now.told = false;
+                        again || now.answer.is_some()
+                    }
+                    // What was told stays told; both are tried again at the next beat.
+                    Err(e) => {
+                        log::warn!("what the Windows installer answered couldn't be looked for: {e}");
+                        false
+                    }
                 }
-            });
-        }
-        if due && self.updates_allowed() {
-            self.check_updates(false);
-        }
+            };
+            if changed {
+                core.tell(Event::Update);
+            }
+        });
     }
 
     /// Downloads the offered file and checks it. With `install`, it then waits (`UpdateStep::Ready`) for the
@@ -375,9 +418,16 @@ impl Core {
         }
     }
 
-    /// The window told what the installer answered.
+    /// The window told what the installer answered. Only now does it go off the record.
     pub fn forget_update_notice(&self) {
-        lock(&self.updates.now).notice = None;
+        {
+            let mut now = lock(&self.updates.now);
+            if now.answer.is_none() || now.told {
+                return;
+            }
+            now.told = true;
+        }
+        self.look_for_answers();
     }
 
     /// The person wants to keep working: the downloaded update waits for another time (the checked file stays,
@@ -407,12 +457,32 @@ impl Core {
         let Some((program, args)) = installer(install, file, &|p: &Path| p.exists()) else {
             return UpdateStep::Saved(file.to_path_buf());
         };
-        match run_installer(install, file, &program, &args).await {
+        let started = if matches!(install, Install::Msi | Install::MsiUser) {
+            self.hand_over(file).await
+        } else {
+            run_installer(&program, &args).await
+        };
+        match started {
             Ok(()) => UpdateStep::Close,
             // The person said no to the password prompt: back to the offer.
             Err(Error::Cancelled) => UpdateStep::Idle,
             Err(e) => UpdateStep::Failed(e.to_string()),
         }
+    }
+
+    /// Leaves the update to a copy of Shellglow that installs it once this one has closed. The attempt is on record
+    /// from before that copy runs, so whichever window is open when it is done can tell how it went.
+    async fn hand_over(&self, file: &Path) -> Result<()> {
+        let attempts = self.attempts();
+        let attempt = attempts.begin(unix_now())?;
+        lock(&self.updates.now).made = Some(attempt.clone());
+        let started = start_finisher(&attempt, file).await;
+        if started.is_err()
+            && let Err(e) = attempts.forget(&attempt)
+        {
+            log::warn!("an update that didn't start stays on record for a day: {e}");
+        }
+        started
     }
 
     /// Stops a download, or lets go of one that waits to be installed.
@@ -457,45 +527,58 @@ impl Core {
     }
 }
 
-/// Starts the installer.
-///
-/// On Windows the installer replaces the running program, so a copy of Shellglow kept beside the downloaded
-/// file runs it once this one has closed, and then opens Shellglow again (`update::finish_update`). On Linux the
-/// package manager asks for the system password and installs while Shellglow waits; then Shellglow opens again
-/// once this copy has ended, with the same arguments.
-async fn run_installer(
-    install: Install,
-    file: &Path,
-    program: &Path,
-    args: &[std::ffi::OsString],
-) -> Result<()> {
-    let quiet = |command: &mut std::process::Command| {
-        command
-            .stdin(std::process::Stdio::null())
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null());
-    };
-    if matches!(install, Install::Msi | Install::MsiUser) {
-        let me = std::env::current_exe()?;
-        let folder = file.parent().ok_or_else(|| Error::NotFound("the installer's folder".into()))?;
-        let helper = folder.join(format!("shellglow-update-{}.exe", std::process::id()));
-        tokio::fs::copy(&me, &helper).await?;
-        let mut command = std::process::Command::new(&helper);
-        // The profile options this copy was started with go along, so the new one opens the same profile.
-        command
-            .arg("--finish-update")
-            .arg(file)
-            .arg(&me)
-            .args(crate::cli::kept_options(std::env::args_os().skip(1)))
-            .current_dir(folder);
-        quiet(&mut command);
-        // Its input stays open as long as this process runs: that is how it knows when to start.
-        command.stdin(std::process::Stdio::piped());
-        let mut child =
-            command.spawn().map_err(|e| Error::Unsupported(format!("the installer didn't start: {e}")))?;
-        *lock(&FINISHER) = child.stdin.take();
-        return Ok(());
+/// The next answer the person should hear, after the one that was `told`; and whether the attempt this window `made` was
+/// among those looked at and installed nothing. Answers with nothing to say go off the record at once.
+fn next_to_tell(
+    attempts: &Attempts,
+    told: Option<&Answer>,
+    made: Option<&str>,
+) -> Result<(Option<Answer>, bool)> {
+    if let Some(told) = told {
+        attempts.done(told)?;
     }
+    let mut in_vain = false;
+    while let Some(answer) = attempts.next(unix_now())? {
+        in_vain |= made.is_some_and(|made| answer.installed_nothing(made));
+        if answer.said.is_some() {
+            return Ok((Some(answer), in_vain));
+        }
+        attempts.done(&answer)?;
+    }
+    Ok((None, in_vain))
+}
+
+/// Starts what installs an update on Windows. The installer replaces the running program, so a copy of Shellglow kept
+/// beside the downloaded file runs it once this one has closed, and then opens Shellglow again
+/// (`update::finish_update`).
+async fn start_finisher(attempt: &str, file: &Path) -> Result<()> {
+    let me = std::env::current_exe()?;
+    let folder = file.parent().ok_or_else(|| Error::NotFound("the installer's folder".into()))?;
+    let helper = folder.join(helper_of(attempt));
+    tokio::fs::copy(&me, &helper).await?;
+    let update = Finish {
+        attempt: attempt.into(),
+        file: file.into(),
+        then: me,
+        // The profile options this copy was started with go along, so the new one opens the same profile.
+        started_with: crate::cli::kept_options(std::env::args_os().skip(1)),
+    };
+    let mut child = std::process::Command::new(&helper)
+        .args(update.into_args())
+        .current_dir(folder)
+        // Its input stays open as long as this process runs: that is how it knows when to start.
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .map_err(|e| Error::Unsupported(format!("the installer didn't start: {e}")))?;
+    *lock(&FINISHER) = child.stdin.take();
+    Ok(())
+}
+
+/// Starts the installer on Linux: the package manager asks for the system password and installs while Shellglow waits;
+/// then Shellglow opens again once this copy has ended, with the same arguments.
+async fn run_installer(program: &Path, args: &[std::ffi::OsString]) -> Result<()> {
     let mut command = tokio::process::Command::new(program);
     command
         .args(args)
@@ -557,7 +640,7 @@ mod tests {
     use crate::engine::Parts;
     use crate::secrets::MemoryKeychain;
     use crate::store::Store;
-    use crate::update::{Chunks, Fetched, Web};
+    use crate::update::{Chunks, Fetched, INSTALLER_RESULT, Runtime, Web, result_of};
 
     /// GitHub with one release, 9.0.0, that has nothing for any computer.
     struct OneRelease;
@@ -592,8 +675,18 @@ mod tests {
     }
 
     fn core(web: Option<Arc<dyn Web>>) -> Arc<Core> {
+        // Its own folder: the first check clears the profile's "updates" folder.
+        window(web, &Store::memory().unwrap(), &new_profile())
+    }
+
+    fn new_profile() -> PathBuf {
+        std::env::temp_dir().join("shellglow-update-test").join(crate::model::new_id())
+    }
+
+    /// A Shellglow on this profile.
+    fn window(web: Option<Arc<dyn Web>>, store: &Store, profile: &Path) -> Arc<Core> {
         Core::new(Parts {
-            store: Store::memory().unwrap(),
+            store: store.clone(),
             policy: Default::default(),
             keychain: Arc::new(MemoryKeychain::new()),
             vault: crate::secrets::VaultPlace::pretend(
@@ -602,8 +695,7 @@ mod tests {
             runner: Arc::new(crate::secrets::NoRunner),
             dialer: Arc::new(crate::session::net::Tcp::default()),
             clock: Arc::new(SystemClock::new()),
-            // Its own folder: the first check clears the profile's "updates" folder.
-            profile: std::env::temp_dir().join("shellglow-update-test").join(crate::model::new_id()),
+            profile: profile.into(),
             claims: None,
             tell: Arc::new(|_| {}),
             runtime: tokio::runtime::Handle::current(),
@@ -779,13 +871,181 @@ mod tests {
         let view = until(&c, |v| v.notice.is_some()).await;
         assert_eq!(view.notice, Some(InstallerSaid::Restart));
         assert_eq!(view.step, UpdateStep::Idle, "installed: nothing failed");
-        assert!(!kept.exists());
         c.forget_update_notice();
         assert_eq!(c.update_view().notice, None);
+        looked(&c).await;
+        assert!(!kept.join(INSTALLER_RESULT).exists());
+        assert_eq!(c.update_view().notice, None, "once");
         // Nothing waits to be installed, so holding and installing do nothing.
         c.hold_update();
         c.install_ready();
         assert_eq!(c.update_view().step, UpdateStep::Idle);
+        let _ = std::fs::remove_dir_all(c.profile());
+    }
+
+    /// The window looked for answers once more, and is done with it.
+    async fn looked(c: &Core) {
+        c.updates_due();
+        for _ in 0..200 {
+            if !lock(&c.updates.now).looking {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        panic!("it is still looking");
+    }
+
+    fn needs(minor: u16) -> Option<InstallerSaid> {
+        Some(InstallerSaid::Runtime { major: 14, minor, runtime: Runtime::X64 })
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn an_answer_that_was_not_told_waits_for_the_next_window() {
+        let (store, profile) = (Store::memory().unwrap(), new_profile());
+        let kept = profile.join("updates");
+        std::fs::create_dir_all(&kept).unwrap();
+        let attempts = Attempts::new(store.clone(), kept.clone());
+        let now = unix_now();
+        let (one, other) = (attempts.begin(now - 2).unwrap(), attempts.begin(now - 1).unwrap());
+        std::fs::write(kept.join(result_of(&one)), "1603 14.53 x64\n").unwrap();
+        std::fs::write(kept.join(result_of(&other)), "1603 14.54 x64\n").unwrap();
+        // Nobody's: it is cleared away, and never told.
+        std::fs::write(kept.join(result_of(&crate::model::new_id())), "1603 14.51 x64\n").unwrap();
+        // The first window reads one and clears away what is left. It is closed before it showed the other.
+        let first = window(None, &store, &profile);
+        looked(&first).await;
+        assert_eq!(first.update_view().notice, needs(53));
+        assert_eq!(std::fs::read_dir(&kept).unwrap().count(), 2, "both are kept until they are told");
+        looked(&first).await;
+        assert_eq!(first.update_view().notice, needs(53), "it waits for the window to say it");
+        first.forget_update_notice();
+        looked(&first).await;
+        drop(first);
+        // Started by hand: nothing told it that there was an attempt.
+        let second = window(None, &store, &profile);
+        looked(&second).await;
+        assert_eq!(second.update_view().notice, needs(54));
+        second.forget_update_notice();
+        looked(&second).await;
+        assert_eq!(second.update_view().notice, None);
+        let third = window(None, &store, &profile);
+        looked(&third).await;
+        assert_eq!(third.update_view().notice, None);
+        assert!(!kept.exists());
+        let _ = std::fs::remove_dir_all(profile);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_window_opened_before_the_installer_ended_leaves_the_attempt_alone() {
+        let (store, profile) = (Store::memory().unwrap(), new_profile());
+        let kept = profile.join("updates");
+        std::fs::create_dir_all(&kept).unwrap();
+        let attempt = Attempts::new(store.clone(), kept.clone()).begin(unix_now()).unwrap();
+        let msi = kept.join("Shellglow-9.0.0-x64.msi");
+        std::fs::write(&msi, b"new").unwrap();
+        // Opened by the person while the installer runs, and closed again.
+        let early = window(None, &store, &profile);
+        looked(&early).await;
+        assert_eq!(early.update_view().notice, None);
+        assert!(msi.exists(), "the installer may still have to open it");
+        drop(early);
+        std::fs::write(kept.join(result_of(&attempt)), "1603 14.53 x64\n").unwrap();
+        let later = window(None, &store, &profile);
+        looked(&later).await;
+        assert_eq!(later.update_view().notice, needs(53));
+        assert!(!msi.exists());
+        let _ = std::fs::remove_dir_all(profile);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_window_closed_before_it_looked_loses_nothing() {
+        let (store, profile) = (Store::memory().unwrap(), new_profile());
+        let kept = profile.join("updates");
+        std::fs::create_dir_all(&kept).unwrap();
+        let attempt = Attempts::new(store.clone(), kept.clone()).begin(unix_now()).unwrap();
+        std::fs::write(kept.join(result_of(&attempt)), "1603 14.53 x64\n").unwrap();
+        drop(window(None, &store, &profile));
+        let again = window(None, &store, &profile);
+        looked(&again).await;
+        assert_eq!(again.update_view().notice, needs(53));
+        let _ = std::fs::remove_dir_all(profile);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_refusal_keeps_its_processor_until_a_window_tells_it() {
+        // One of these is for another processor than the copy that reads it, whichever that is.
+        for (left, runtime) in [("1603 14.53 x64\n", Runtime::X64), ("1603 14.53 ARM64\n", Runtime::Arm64)] {
+            let (store, profile) = (Store::memory().unwrap(), new_profile());
+            let kept = profile.join("updates");
+            std::fs::create_dir_all(&kept).unwrap();
+            let attempts = Attempts::new(store.clone(), kept.clone());
+            let now = unix_now();
+            let (one, other) = (attempts.begin(now - 2).unwrap(), attempts.begin(now - 1).unwrap());
+            std::fs::write(kept.join(result_of(&one)), left).unwrap();
+            // It failed for a reason of its own.
+            std::fs::write(kept.join(result_of(&other)), "1603").unwrap();
+            // Closed before it looked, then after it read the answer and before it told it.
+            drop(window(None, &store, &profile));
+            let early = window(None, &store, &profile);
+            looked(&early).await;
+            drop(early);
+            let c = window(None, &store, &profile);
+            looked(&c).await;
+            assert_eq!(
+                c.update_view().notice,
+                Some(InstallerSaid::Runtime { major: 14, minor: 53, runtime })
+            );
+            c.forget_update_notice();
+            looked(&c).await;
+            assert_eq!(c.update_view().notice, Some(InstallerSaid::Failed(1603)));
+            let _ = std::fs::remove_dir_all(profile);
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_window_that_is_open_when_the_installer_ends_tells_its_answer() {
+        let c = core(None);
+        looked(&c).await;
+        let kept = c.profile().join("updates");
+        std::fs::create_dir_all(&kept).unwrap();
+        // Attempts of this window, which stays open: the person has something to save.
+        for (left, notice, step) in [
+            ("1603 14.53 x64\n", needs(53), UpdateStep::Idle),
+            ("1602", None, UpdateStep::Idle),
+            ("0", None, UpdateStep::Close),
+        ] {
+            let attempt = c.attempts().begin(unix_now()).unwrap();
+            {
+                let mut now = lock(&c.updates.now);
+                now.made = Some(attempt.clone());
+                now.step = UpdateStep::Close;
+            }
+            looked(&c).await;
+            assert_eq!((c.update_view().notice, c.update_view().step), (None, UpdateStep::Close));
+            std::fs::write(kept.join(result_of(&attempt)), left).unwrap();
+            looked(&c).await;
+            let view = c.update_view();
+            assert_eq!((view.notice, view.step), (notice, step), "{left:?}");
+            c.forget_update_notice();
+            looked(&c).await;
+            assert!(!kept.join(result_of(&attempt)).exists());
+        }
+        // The answer to another window's attempt says nothing about the one this window makes.
+        let other = c.attempts().begin(unix_now()).unwrap();
+        std::fs::write(kept.join(result_of(&other)), "1618").unwrap();
+        looked(&c).await;
+        let view = c.update_view();
+        assert_eq!((view.notice, view.step), (Some(InstallerSaid::Busy), UpdateStep::Close));
+        let _ = std::fs::remove_dir_all(c.profile());
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn an_attempt_that_never_ran_is_not_waited_for() {
+        let c = core(None);
+        let nowhere = c.profile().join("nowhere").join("Shellglow-9.0.0-x64.msi");
+        assert!(c.hand_over(&nowhere).await.is_err());
+        assert!(lock(&c.updates.now).made.is_some(), "it was on record before anything was started");
+        assert!(c.store.settings_under("updates.attempt.").unwrap().is_empty());
         let _ = std::fs::remove_dir_all(c.profile());
     }
 

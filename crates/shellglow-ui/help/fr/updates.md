@@ -33,7 +33,7 @@ Si des sessions sont encore connectées, Shellglow ne les ferme pas sans demande
 
 #### Comment elle est installée
 
-- Sous Windows, le programme d'installation Windows remplace Shellglow, puis le rouvre. Si Windows a besoin d'un redémarrage pour terminer, Shellglow le dit.
+- Sous Windows, le programme d'installation Windows remplace Shellglow, puis le rouvre. Si Windows a besoin d'un redémarrage pour terminer, Shellglow le dit. Si la mise à jour a besoin d'une version de Visual C++ de Microsoft plus récente que celle de l'ordinateur, elle ne s'installe pas et vous gardez votre version. Shellglow le dit, et **Télécharger** récupère Visual C++ chez Microsoft avec votre navigateur. Son installation demande un administrateur.
 - Sous Debian, Ubuntu, Fedora, RHEL et openSUSE, le gestionnaire de paquets du système l'installe, après avoir demandé le mot de passe de votre système.
 - Sous macOS, Shellglow ne peut pas se remplacer lui-même. **Télécharger** enregistre la nouvelle image disque une fois vérifiée ; quittez Shellglow, ouvrez l'image disque et faites glisser Shellglow sur **Applications**. macOS peut vous demander de l'autoriser à nouveau, et demande une fois votre mot de passe de session pour le coffre.
 - Dans le Flatpak, Shellglow ne peut pas non plus se remplacer lui-même. **Télécharger** enregistre le nouveau paquet une fois vérifié ; installez-le avec **flatpak install --user** suivi du fichier, puis quittez Shellglow, aussi depuis la zone de notification s'il y reste, et rouvrez-le.

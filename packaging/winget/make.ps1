@@ -18,12 +18,28 @@ $scopes = [ordered]@{
     user = @{ Switches = 'ALLUSERS=2 MSIINSTALLPERUSER=1'; Elevation = $null }
     machine = @{ Switches = 'ALLUSERS=1'; Elevation = 'elevatesSelf' }
 }
+# The version of Microsoft's C++ runtime an MSI asks for, such as 14.52 (packaging/windows/runtime.wxs), as it says itself.
+function Get-RuntimeNeeded([string] $Msi) {
+    $call = { param($object, $name, $kind, $arguments) $object.GetType().InvokeMember($name, $kind, $null, $object, $arguments) }
+    $installer = New-Object -ComObject WindowsInstaller.Installer
+    # 0: read only.
+    $database = & $call $installer 'OpenDatabase' 'InvokeMethod' @((Resolve-Path -LiteralPath $Msi).ProviderPath, 0)
+    $view = & $call $database 'OpenView' 'InvokeMethod' @(, "SELECT ``Value`` FROM ``Property`` WHERE ``Property`` = 'SHELLGLOW_RUNTIME_NEEDED'")
+    $null = & $call $view 'Execute' 'InvokeMethod' $null
+    $record = & $call $view 'Fetch' 'InvokeMethod' $null
+    $needed = if ($record) { & $call $record 'StringData' 'GetProperty' @(, 1) }
+    # The file stays open until each is let go.
+    $record, $view, $database, $installer | Where-Object { $_ } | ForEach-Object { $null = [Runtime.InteropServices.Marshal]::ReleaseComObject($_) }
+    if ("$needed" -notmatch '^\d+\.\d+$') { throw "$Msi asks for no version of Microsoft's C++ runtime: '$needed'" }
+    $needed
+}
 $lines = @()
 foreach ($arch in @('x64', 'arm64')) {
     $file = "Shellglow-$Version-$arch.msi"
     $path = Join-Path $Dist $file
     if (-not (Test-Path -LiteralPath $path)) { throw "missing $file" }
     $sha = (Get-FileHash -Algorithm SHA256 -LiteralPath $path).Hash.ToUpperInvariant()
+    $needed = Get-RuntimeNeeded $path
     foreach ($scope in $scopes.Keys) {
         $lines += "- Architecture: $arch"
         $lines += "  Scope: $scope"
@@ -32,6 +48,11 @@ foreach ($arch in @('x64', 'arm64')) {
         $lines += '  InstallerSwitches:'
         $lines += "    Custom: $($scopes[$scope].Switches)"
         if ($scopes[$scope].Elevation) { $lines += "  ElevationRequirement: $($scopes[$scope].Elevation)" }
+        # winget shows no pages, so without this the installer would only refuse (ADR 0034).
+        $lines += '  Dependencies:'
+        $lines += '    PackageDependencies:'
+        $lines += "    - PackageIdentifier: Microsoft.VCRedist.2015+.$arch"
+        $lines += "      MinimumVersion: $needed.0.0"
     }
 }
 New-Item -ItemType Directory -Force $Out | Out-Null
