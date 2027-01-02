@@ -205,7 +205,7 @@ Solo cambian los archivos que elegiste, no lo que hay dentro de una carpeta, y n
 
 #### Eliminar
 
-Elige los archivos y haz clic en **Eliminar** (el botón de la papelera), o elige **Eliminar** en el menú. Shellglow pregunta si quieres eliminarlos para siempre, porque **Esto no se puede deshacer.**
+Elige los archivos y haz clic en **Eliminar** (el botón de la papelera), o elige **Eliminar** en el menú. Shellglow pregunta si quieres eliminarlos para siempre, porque **Esto no se puede deshacer.** Los archivos ocultos en la lista no están elegidos, así que no se eliminan.
 
 @index: permisos; chmod; 644; 755; cambiar nombre; nueva carpeta; eliminar archivos
 
@@ -217,7 +217,7 @@ En Linux y sistemas parecidos, los archivos cuyo nombre empieza por un punto (co
 
 #### Filtrar
 
-Escribe parte de un nombre en el cuadro **Filtrar** para mostrar solo los archivos cuyo nombre lo contenga. Borra el cuadro para volver a ver todo.
+Escribe parte de un nombre en el cuadro **Filtrar** para mostrar solo los archivos cuyo nombre lo contenga. Borra el cuadro para volver a ver todo. Cuando el filtro o el botón del ojo oculta un archivo elegido, este deja de estar elegido, incluso cuando vuelve a mostrarse.
 
 #### Ordenar
 
