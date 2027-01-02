@@ -647,6 +647,21 @@ class Crates(MadeUp):
         self.assertIn("Copyright (C) 1994-2026 Lua.org, PUC-Rio.", text)
         self.assertNotIn("1994-2012", text)
 
+    def test_what_is_left_out_of_a_crate_that_a_step_reads_is_left_out_there_too(self):
+        """`built` reads the archive of the crate that says which folder is compiled, for a second time."""
+        for data in "By Ida Example\n".encode("utf-16"), b"By Ida Example\x1a":
+            for left in "ways", "ways@1.0.0":
+                self.crates.clear()
+                self.write(notices.LIST, "")
+                self.crate("ways", {"LICENSE": MIT, "NOTICE": data, "src/ways.rs": 'const TABLES: &str = "5";\n'})
+                self.crate("tool", {"tables-5/a.c": "int a;\n"}, linked=(), building=LINUX)
+                self.row("carries", {"crate": "tool", "where": ["tables-"], "what": "Tables.",
+                                     "built": [{"crate": "ways", "file": "src/ways.rs", "pattern": 'TABLES: &str = "(.+)"'}]})
+                with self.subTest(data=data, left=left):
+                    self.refused(r"^ways 1\.0\.0: NOTICE isn't (?:UTF-8|a text): ")
+                    self.row("left-out", {"crates": [left], "files": ["NOTICE"], "why": "Nobody can read it."})
+                    self.assertIn(f"\nNOTICE of {left}\n    Nobody can read it.\n", self.make())
+
     def test_a_build_tool_that_puts_nothing_in_the_programs_is_not_named(self):
         self.crate("tool", {}, linked=(), building=LINUX)
         self.assertNotIn("tool 1.0.0", self.make())

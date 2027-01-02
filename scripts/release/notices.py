@@ -25,15 +25,17 @@ licence KNOWN has no words of. It judges no licence: which are allowed is for de
 
 It passes over some files of a crate without a word: the settings of cargo and of other tools (SETTINGS), and what is in a
 folder for tests, benchmarks, examples or documentation (ASIDE). In READMEs and other pages it looks for copyright and SPDX
-lines, but doesn't ask about other licences they name: they compare them. Of a tool of the build it reads the folders that
-parts.toml says go into the programs, and no others.
+lines, but doesn't ask about other licences they name: they compare them. The source code and other texts of a tool of the
+build it looks through only in the folders that parts.toml says go into the programs. The licence files of the tool are read
+all the same, and stop it when they aren't texts; so does what the tool carries and parts.toml doesn't know.
 
 Of source code it reads the SPDX-License-Identifier lines, wherever they stand, and the comments that start a line: with //
-or /*, or with #, ; or -- and a blank; and those in <!-- --> and <copyright>. It doesn't read a comment that stands after code
-or a form feed on its line, what follows the first */ of a nested one, one that another language starts in another way, such
-as @ in ARM's assembly or --[[ in Lua, or text that isn't in a comment, such as strings or the <desc> of an SVG.
+or /*, or with #, ; or -- and a blank; and those in <!-- --> and <copyright>. It is no full reader of every language and every
+kind of page. What stands in another place can pass without a word: among others a comment after code or a form feed on its
+line, what follows the first */ of a nested one, a comment that another language starts in another way, such as @ in ARM's
+assembly or --[[ in Lua, and text that isn't in a comment, such as strings or the <desc> of an SVG.
 
-Nor does it see that a quote ends too early:
+A quote that ends too early can pass without a word too, among others:
 - at a ".", "!" or "?" that isn't the sentence's, as in an abbreviation or in vec!;
 - where a paragraph ends: at a line without a word, at one that starts with TODO, FIXME or XXX, and at one that starts with
   //, /// or //! when the line before doesn't start with the same;
@@ -696,12 +698,10 @@ class Notices:
             asked = {read["file"] for row in self.rows["part"] + self.rows["note"] for read in row.get("read", [])
                      if self.names(read.get("crate"), crate)}
             asked |= {row["file"] for row in self.rows["origin"] if self.names(row["crate"], crate)}
-            leave = {file for row in self.rows["left-out"] for name in row["crates"]
-                     if self.names(name, crate) for file in row["files"]}
             folders = None if crate.linked else self.folders.get(crate.name, [])
             quotes = {unmarked(row["says"]) for row in self.rows["origin"] if row["crate"].split("@")[0] == crate.name}
             try:
-                self.contents[crate] = look(crate, folders, asked, leave, quotes)
+                self.contents[crate] = look(crate, folders, asked, self.unread(crate), quotes)
             except Refused as e:
                 self.wrong.append(str(e))
         self.stop()
@@ -716,6 +716,11 @@ class Notices:
         """An entry names a crate at one version, name@version, or at any, name."""
         return said in (crate.name, crate.key)
 
+    def unread(self, crate: Crate) -> set[str]:
+        """The files of a crate that [[left-out]] names."""
+        return {file for row in self.rows["left-out"] for name in row["crates"]
+                if self.names(name, crate) for file in row["files"]}
+
     def seen(self, step: dict, pattern: re.Pattern[str], crates: list[Crate]) -> list[tuple[str, str]]:
         """Where a step of `built` looks: the places, and what is there. The features of a crate, one on a line, are in one
         place for each target. Of the repository's files, only those the pattern finds something in."""
@@ -725,8 +730,8 @@ class Notices:
                      "\n".join(sorted(name for at, name in crate.features if at == target)))
                     for crate in there for target in crate.linked or crate.building]
         if "crate" in step:
-            return [(f"{step['file']} of {crate}", look(crate, [], {step["file"]}, set(), set()).asked.get(step["file"], ""))
-                    for crate in there]
+            return [(f"{step['file']} of {crate}",
+                     look(crate, [], {step["file"]}, self.unread(crate), set()).asked.get(step["file"], "")) for crate in there]
         files = [(path.relative_to(self.root).as_posix(), plain(path.read_bytes()))
                  for path in self.root.glob(step["file"]) if path.is_file()]
         return [(path, text) for path, text in files if pattern.search(text)]
