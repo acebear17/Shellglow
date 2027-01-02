@@ -45,7 +45,7 @@ Funcionam em qualquer sítio da janela principal.
 - **Ctrl+-**: diminui o texto do terminal (na página Terminais).
 - **Ctrl** e a roda do rato sobre um terminal: aumenta ou diminui o texto.
 
-As teclas de dividir, de mudar de painel e de o redimensionar funcionam na página Terminais. O tamanho de texto escolhido assim é a definição **Tamanho de letra do terminal**.
+As teclas de dividir, de mudar de painel e de o redimensionar funcionam na página Terminais. **Ctrl+Shift+W** também, e fecha ainda um novo separador. O tamanho de texto escolhido assim é a definição **Tamanho de letra do terminal**.
 
 @index: separadores; painéis; dividir; Ctrl+T; Ctrl+Tab; Alt+1; zoom; tamanho do texto
 

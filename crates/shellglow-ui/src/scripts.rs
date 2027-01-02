@@ -92,6 +92,8 @@ pub struct Link {
     pub builtin: bool,
     /// A run of it was asked for and has not ended.
     pub busy: bool,
+    /// How often a run of it was asked for here: which run it is that hasn't ended.
+    pub runs: u64,
     /// The execution its panel shows, from the moment the engine named it.
     pub exec: Option<String>,
     /// Stop was pressed before the engine had named the execution.
@@ -1492,7 +1494,9 @@ impl Ui {
     fn script_busy(&self, doc: &Doc, busy: bool) {
         if let Some(link) = doc.script.borrow_mut().as_mut() {
             link.busy = busy;
-            if !busy {
+            if busy {
+                link.runs += 1;
+            } else {
                 link.stop = false;
             }
         }

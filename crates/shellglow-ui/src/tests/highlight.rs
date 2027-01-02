@@ -2,7 +2,7 @@
 //! Settings › Highlighting, and the profile each terminal gets (ADR 0054), driven as a person would. What
 //! profiles and rules are is tested in the core.
 
-use super::{World, labelled, press, world, world_with};
+use super::{World, ask_before_closing, labelled, press, world, world_with};
 use crate::ui::Ui;
 use crate::{Highlight, HlForm, HlRule};
 use shellglow_core::engine::Event;
@@ -290,7 +290,8 @@ fn a_session_takes_its_own_profile_then_its_host_s_then_the_default() {
     assert!(!has(&drawn(ui, &s), PINK));
     ui.highlight_session(&s.id, &pink);
     assert!(has(&drawn(ui, &s), PINK));
-    // It goes with the session.
+    // It goes with the session. Closing isn't what this is about, so it asks nothing.
+    ask_before_closing(ui, false);
     ui.close_pane(&s.id);
     assert!(ui.state.borrow().highlight_sessions.is_empty());
 }

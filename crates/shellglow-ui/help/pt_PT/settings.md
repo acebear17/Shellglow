@@ -78,7 +78,7 @@ O aspeto dos terminais e o comportamento de copiar e colar. Consulte também [Te
 - **Acesso à área de transferência por programas remotos**: se os programas num terminal podem pôr texto na sua área de transferência. **Desligado** ou **Só copiar** (o predefinido). Nunca a podem ler: **Copiar e colar** funciona como **Só copiar**. Os ambientes de trabalho remotos têm a sua própria definição de área de transferência.
 - **Ligações clicáveis**: torna clicáveis as ligações na saída. Ligado por predefinição.
 - **Marcar separadores com saída nova**: põe uma marca nos separadores em segundo plano com saída nova. Ligado por predefinição.
-- **Confirmar antes de fechar uma sessão em curso**: pergunta antes de fechar um separador ainda ligado. Ligado por predefinição.
+- **Confirmar antes de fechar uma sessão em curso**: pergunta antes de fechar um separador ou painel com um terminal ainda ligado. Ligado por predefinição.
 
 @index: tipo de letra; tamanho de letra; histórico do ecrã; cursor; esquema de cores; copiar e colar; colagem perigosa; área de transferência
 

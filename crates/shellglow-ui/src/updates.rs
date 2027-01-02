@@ -49,12 +49,14 @@ impl Ui {
             return;
         }
         self.state.borrow_mut().update_told = false;
+        // Open before the window comes forward, which already acts on what covers the tabs: with the lock just gone
+        // and nothing else over them yet, a tab that lent the keyboard would take it back too early, and only once.
+        self.api().set_update_open(true);
         // Brought forward only when the person is already in the main window: never over another window or
         // program being typed in, which would take the keyboard from it.
         if self.focused_win.get() == Some(0) {
             self.show_main();
         }
-        self.api().set_update_open(true);
     }
 
     /// Shows what the core knows about updates.
@@ -81,6 +83,8 @@ impl Ui {
                 return;
             }
             self.api().set_update_closing(true);
+            // First what is done in the background: a Replace all that ended just now is a change to ask about.
+            self.documents_take_in();
             // On Windows the installer waits for this copy to be gone. On Linux it has already installed: with
             // sessions opened meanwhile, they aren't closed under the person; Shellglow opens as the new
             // version once they close it.

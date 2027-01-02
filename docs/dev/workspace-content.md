@@ -40,7 +40,7 @@ Every method has a default except identity, `fill` and `close`. Implement what y
 | State | `state()` | `live::State`. A document is always `Ready`. Drives the tab's dot and the pane's banner. |
 | | `can_retry()`, `retry(ui)` | "Connect again" in the banner. |
 | | `dirty()` | Unsaved changes. Counts as "still running" when a window is closed while locked. |
-| | `revision(ui)` | A number that is another one once anything it holds was changed. An answer to lose its changes holds for the changes that were there when it was given (an update asks again about what was typed since). |
+| | `revision(ui)` | A number that is another one once anything it holds was changed, and never one it had before, not even after its file is read again. An answer to lose its changes holds for one such state (an update asks again about what was typed since). |
 | Drawing | `fill(ui, row)` | Put what your kind shows into the pane's row. The generic fields are already filled. |
 | | `resized(ui, w, h, scale)` | The pane's body has this size (logical units, and device pixels per unit). |
 | | `fills_screen()` | `true`: it may fill the screen, as its own toolbar has the way back out of that. |
@@ -53,7 +53,8 @@ Every method has a default except identity, `fill` and `close`. Implement what y
 | | `key(ui, key)`, `pointer(ui, at)`, `wheel(ui, dx, dy, x, y)` | Input, from `Api.content-key` / `content-pointer` / `content-wheel`. |
 | Clipboard | `clipboard()` | Whether Copy and Paste apply now. |
 | | `copy(ui)`, `paste(ui, text)` | Called by the generic Copy and Paste actions. |
-| Ending | `closing(ui)` | `Closing::Free`; `Closing::Ask { title, text }` to confirm first (a live session); or `Closing::Unsaved { name, title, text }` when it holds changes that were never saved. |
+| Ending | `closing(ui)` | `Closing::Unsaved { name, title, text }` while it holds changes that were never saved. Otherwise what `ends()` gives, as the default does: `Closing::Ask { title, text }`, or `Closing::Free` for `None`. The question before a pane, a tab or a window closes comes from `ends()`: with an `Ask` made here alone, it closes without one. |
+| | `ends(ui)` | What closing it ends that isn't an unsaved change: an `Ending` with the question's title and words, `which` (the number of this connection or run: another one for the next) and `connected` (it is a connection, as a terminal has). Say it also while something is unsaved. `None` by default. |
 | | `save_then(ui, then)` | Asked of what answered `Closing::Unsaved`, when the person chose to save: save, then call `then` with whether it went well. `false` keeps everything open. |
 | | `close(ui)` | Release everything: connection, pictures, memory. Called once, after the pane left its tab. |
 | | `locked(ui, locked)` | The app locked or unlocked. Drop anything sensitive you show. |
@@ -66,13 +67,23 @@ Every method has a default except identity, `fill` and `close`. Implement what y
 
 - **Tabs and panes**: `ui.add_content_tab(content)` opens a tab. Splitting, dragging a pane to another tab
   or window, swapping panes, focus mode and closing work as for terminals.
-- **Close confirmation**: closing a pane, a tab or a window asks your `closing()` question. While the app is
-  locked nothing is asked, and a window holding a `Ready` or `dirty()` content is minimised instead of closed.
+- **Close confirmation**: closing a pane, a tab or a window asks your `ends()` question. The answer is about
+  the panes that were there when closing was asked for: one that comes beside them meanwhile stays open. A yes is
+  about what the question was about: one content by its own question, or every connected terminal and
+  `connected` content at once, when a terminal or more than one of them is. While the
+  app is locked nothing is asked: what would ask stays open, and a window holding a `Ready` or `dirty()` content
+  is minimised instead of closed. A terminal whose session the engine has ended goes at once, also while closing it
+  is asked about.
 - **Unsaved changes**: what answers `Closing::Unsaved` is asked about first and apart, with Save, Don't save
   and Cancel (`Ui::ask_unsaved`). Several are asked about in one question, and saved one after another, each
   shown while it is. A save that fails, or that isn't given a place, keeps everything open. What was
   typed while the others were saved is asked about again before anything closes, and what follows runs in
   the window that asked. Leaving Shellglow asks the same way before it asks about anything else.
+- **Changes while a question is open**: before a pane, a tab or a window closes, its contents are asked for their
+  `closing()` and `ends()` once more, after every answer. Don't save holds for the `revision()` there was when it was
+  asked, and a yes for the `which` there was: a later change, connection or run is asked about by itself. Both are
+  read one after another with nothing happening in between, so neither may take in finished work or tell anyone
+  anything (a document reads its editor with `look_at_editor`).
 - **Closing Shellglow**: every way out (the window's close button, Quit in the tray, the lock screen, an update or
   installer) asks one question that counts what would end (`quit.rs`, `Ui::activity`). Each content whose
   `closing()` asks is counted: a remote desktop as a desktop, anything else as a document with unsaved changes.
@@ -100,7 +111,7 @@ These are the only changes to shared types. All are additive.
 | `shellglow_core::workspace::SavedPane` | `kind: String` (empty = terminal) and `data: BTreeMap<String, String>`, both skipped when empty, so older workspaces read and write unchanged. |
 | `shellglow_core::live::Notice` | `Clipboard` variant. |
 | `shellglow_core::shortcuts::Scope` | `Desktop` variant: actions a key-capturing content answers itself. `Document` variant: a document's own actions (`editor.save`…), in the area `Area::Editor`. |
-| `Content` (`content.rs`) | `takes_text`, `save_then`, `revision`, and `Closing::Unsaved`, each with a default that changes nothing for other kinds. `fills_screen`, which a kind says yes to if it has the way back out of full screen. |
+| `Content` (`content.rs`) | `takes_text`, `save_then`, `revision`, `ends`, and `Closing::Unsaved`, each with a default that changes nothing for other kinds. `fills_screen`, which a kind says yes to if it has the way back out of full screen. |
 | `PaneRow` (`ui/api.slint`) | `kind: string` (empty = terminal), `desk: DeskData` and `doc: DocData`. A new kind adds its own struct field the same way. |
 | `Api` (`ui/api.slint`) | `pane-kind`, `fullscreen`, `content-key`, `content-pointer`, `content-wheel`, `content-action`. |
 | `ui/terminal.slint` | The panes loop picks the component by `p.kind`. |

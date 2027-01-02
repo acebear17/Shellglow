@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Tabs, panes, keys, mouse and painting.
 
-use crate::content::{Closing, Content};
+use crate::content::{Content, Ending, Unsaved};
 use crate::dots::number;
 use crate::ui::{Ui, model, strings, with_ui};
 use crate::{DividerRow, MeterRow, PaneRow, PlainRow, TabRow};
@@ -20,6 +20,48 @@ use std::time::{Duration, Instant};
 
 /// What is done once every document that was to be saved has been ([`Ui::ask_unsaved`]).
 type AfterAll = Box<dyn FnOnce(&Rc<Ui>)>;
+
+/// The words that ask about closing what is still connected: the title and the text, for a tab (or a window) and
+/// for one pane of several.
+const STOP_TAB: [&str; 2] = ["stop-title", "stop-text"];
+const STOP_PANE: [&str; 2] = ["stop-pane-title", "stop-pane-text"];
+
+/// A pane, and which of what it held one after another: a state of its text, a connection or a run. An answer is
+/// about one of them, and never about the next.
+type Which = (Id, u64);
+
+/// What the person closes, by its id.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum What {
+    Window(u32),
+    Tab(String),
+    Pane(Id),
+}
+
+/// What is to be closed, with the panes it had when that was asked for. Every question on the way is about these
+/// panes, and its answer closes these: nobody was asked about what comes beside them meanwhile.
+#[derive(Clone, Debug)]
+pub struct ToClose {
+    what: What,
+    panes: Vec<Id>,
+    /// What the person chose to lose: the pane, and which state of it they were asked about
+    /// ([`Content::revision`]). What is changed in it after that is asked about.
+    given_up: Vec<Which>,
+    /// What the person agreed to end: the pane, and which connection or run in it they were asked about
+    /// ([`Ui::connection`], [`Ending::which`]). What connected or began to run after that is asked about.
+    agreed: Vec<Which>,
+}
+
+impl ToClose {
+    fn new(what: What, panes: Vec<Id>) -> Self {
+        Self { what, panes, given_up: Vec::new(), agreed: Vec::new() }
+    }
+    /// Whether both ask for the same: one window, tab or pane, or the same panes (a window and its only tab).
+    pub fn same(&self, other: &Self) -> bool {
+        self.what == other.what
+            || self.panes.len() == other.panes.len() && self.panes.iter().all(|p| other.panes.contains(p))
+    }
+}
 
 /// The place of a pane that is alone in its tab, or shown alone.
 const WHOLE: Area = Area { x: 0.0, y: 0.0, w: 1.0, h: 1.0 };
@@ -1093,27 +1135,122 @@ impl Ui {
             }
             return false;
         }
-        // What isn't saved is asked about first, by itself: it can be saved, which nothing else here can.
-        if !self.unsaved_in(&panes).is_empty() {
-            self.within(win, || self.ask_unsaved(&panes, move |ui| ui.close_window_asked(win)));
-            return false;
-        }
-        let Some(question) = self.closing_question(&panes) else {
-            self.window_closed(win);
-            return true;
-        };
-        self.within(win, || self.ask_stop(question, move |ui| ui.window_closed(win)));
-        false
+        self.ask_to_close(ToClose::new(What::Window(win), panes));
+        !self.state.borrow().tabs.iter().any(|t| t.win == win)
     }
-    /// The rest of closing a window, once nothing unsaved in it stands in the way.
-    fn close_window_asked(self: &Rc<Self>, win: u32) {
-        let panes: Vec<Id> = {
+    /// Close this, after asking about what would be lost, in the window it is in. Asked for again while it is
+    /// asked about, it stays one question.
+    fn ask_to_close(self: &Rc<Self>, mut close: ToClose) {
+        // First what is done in the background: a save that ended may be what this was waiting for already.
+        self.documents_take_in();
+        let Some(win) = self.still_to_close(&mut close) else { return };
+        if !self.within(win, || self.is_asking_to_close(&close)) {
+            self.close_or_ask(win, &close);
+        }
+    }
+    /// Goes on with closing this after an answer.
+    fn go_on_closing(self: &Rc<Self>, mut close: ToClose) {
+        // First what is done in the background, such as a Replace all that ended while the question was open.
+        self.documents_take_in();
+        if let Some(win) = self.still_to_close(&mut close) {
+            self.close_or_ask(win, &close);
+        }
+    }
+    /// Asks the next thing there is to ask about closing this, or closes it when nothing is left. Things change
+    /// while a question is open, so what is there now is looked at each time: an answer is about what the person
+    /// was asked about, and about nothing else. A tab goes with its last pane, and a window with its last tab.
+    fn close_or_ask(self: &Rc<Self>, win: u32, close: &ToClose) {
+        if self.within(win, || self.asks_before_closing(close)) {
+            return;
+        }
+        self.within(win, || close.panes.iter().for_each(|p| self.close_pane_now(p)));
+        let empty = !self.state.borrow().tabs.iter().any(|t| t.win == win);
+        if empty && matches!(close.what, What::Window(_)) {
+            self.drop_window(win);
+        }
+    }
+    /// Asks the next thing there is to ask before this closes, in the window being worked in. True when it can't
+    /// close yet, false once nothing is left to ask.
+    fn asks_before_closing(self: &Rc<Self>, close: &ToClose) -> bool {
+        // What isn't saved is asked about first, by itself: it can be saved, which nothing else here can.
+        let unsaved = self.unsaved_still(close);
+        if !unsaved.is_empty() {
+            // Nothing unsaved is thrown away behind the lock, and nobody is there to ask: it stays open.
+            if !self.is_locked() {
+                self.ask_save_then_close(unsaved, close.clone());
+            }
+            return true;
+        }
+        // A pane alone in its tab is that tab.
+        let beside_others = |id: &str| {
             let st = self.state.borrow();
-            st.tabs.iter().filter(|t| t.win == win).flat_map(|t| t.layout.panes()).collect()
+            st.tabs.iter().any(|t| holds(&t.layout, id) && t.layout.panes().len() > 1)
         };
-        match self.closing_question(&panes) {
-            Some(question) => self.within(win, || self.ask_stop(question, move |ui| ui.window_closed(win))),
-            None => self.window_closed(win),
+        let stop = match &close.what {
+            What::Pane(id) if beside_others(id) => STOP_PANE,
+            What::Window(_) | What::Tab(_) | What::Pane(_) => STOP_TAB,
+        };
+        let Some((title, text, about)) = self.closing_question(close, stop) else { return false };
+        let yes = self.say("close", "", "");
+        let mut next = close.clone();
+        self.prompt_closing(
+            Some(close.clone()),
+            &title,
+            &text,
+            &yes,
+            None,
+            Box::new(move |ui, yes, _| {
+                if yes {
+                    next.agreed.extend(about);
+                    ui.go_on_closing(next);
+                }
+            }),
+        );
+        true
+    }
+    /// Asks what becomes of these unsaved changes, then goes on with closing.
+    fn ask_save_then_close(self: &Rc<Self>, unsaved: Vec<Unsaved>, mut close: ToClose) {
+        let state = |u: &Unsaved| Some((u.id.clone(), self.content(&u.id)?.revision(self)));
+        let asked: Vec<Which> = unsaved.iter().filter_map(state).collect();
+        self.ask_save(unsaved, Some(close.clone()), move |ui, saved| {
+            if saved {
+                // Saving takes a while, and the window can be used meanwhile: what was typed since, and what is
+                // connected now, is asked about before anything closes.
+                close.agreed.clear();
+                ui.ask_to_close(close);
+            } else {
+                // They gave up the changes they were asked about, not those made while the question was open.
+                close.given_up.extend(asked);
+                ui.go_on_closing(close);
+            }
+        });
+    }
+    /// What closing this would lose that the person hasn't chosen to lose.
+    fn unsaved_still(&self, close: &ToClose) -> Vec<Unsaved> {
+        let given_up = |u: &Unsaved| {
+            let now = self.content(&u.id).map(|c| c.revision(self));
+            close.given_up.iter().any(|(id, then)| *id == u.id && Some(*then) == now)
+        };
+        self.unsaved_in(&close.panes).into_iter().filter(|u| !given_up(u)).collect()
+    }
+    /// Keeps in `close` only what is still there to close: not what has gone, nor what was taken out of that
+    /// window or tab meanwhile. Returns the window it is in, or None when nothing is left of a tab or a pane.
+    fn still_to_close(&self, close: &mut ToClose) -> Option<u32> {
+        let what = &close.what;
+        let panes = &mut close.panes;
+        {
+            let st = self.state.borrow();
+            panes.retain(|p| {
+                st.tabs.iter().find(|t| holds(&t.layout, p)).is_some_and(|t| match what {
+                    What::Window(win) => t.win == *win,
+                    What::Tab(id) => t.id == *id,
+                    What::Pane(_) => true,
+                })
+            });
+        }
+        match what {
+            What::Window(win) => Some(*win),
+            What::Tab(_) | What::Pane(_) => panes.first().and_then(|p| self.pane_win(p)),
         }
     }
     /// What these panes hold and never saved is asked about before they close: save it, lose it, or stay.
@@ -1133,34 +1270,52 @@ impl Ui {
         if self.is_locked() {
             return;
         }
-        let (title, text, yes) = self.unsaved_question(&unsaved);
-        if self.is_asking(self.win.get(), &title) {
+        let (title, ..) = self.unsaved_question(&unsaved);
+        if self.is_asking(win, &title) {
             return;
         }
-        let ids: Vec<Id> = unsaved.into_iter().map(|u| u.id).collect();
         let panes = panes.to_vec();
+        self.ask_save(unsaved, None, move |ui, saved| {
+            ui.within(win, || {
+                if saved {
+                    // Saving takes a while, and asks where to: what was typed meanwhile into a document
+                    // that was saved already, or had nothing to save, is asked about before anything closes.
+                    ui.ask_unsaved_then(&panes, then);
+                } else {
+                    then(ui);
+                }
+            });
+        });
+    }
+    /// Asks what becomes of what isn't saved. `then` runs, with true once all of it was saved and with false when
+    /// the person chose to lose it; not after Cancel, nor after a save that failed or wasn't given a place.
+    /// `closing` is what closes after it, unless that is all of Shellglow.
+    fn ask_save(
+        self: &Rc<Self>,
+        unsaved: Vec<Unsaved>,
+        closing: Option<ToClose>,
+        then: impl FnOnce(&Rc<Self>, bool) + 'static,
+    ) {
+        let (title, text, yes) = self.unsaved_question(&unsaved);
         let lose = self.say("doc-lose", "", "");
-        self.prompt_with_other(
+        let ids: Vec<Id> = unsaved.into_iter().map(|u| u.id).collect();
+        self.prompt_closing(
+            closing,
             &title,
             &text,
             &yes,
-            &lose,
+            Some(&lose),
             Box::new(move |ui, yes, other| {
                 if yes {
-                    // Saving takes a while, and asks where to: what was typed meanwhile into a document
-                    // that was saved already, or had nothing to save, is asked about before anything closes.
-                    ui.save_each(
-                        ids,
-                        Box::new(move |ui| ui.within(win, || ui.ask_unsaved_then(&panes, then))),
-                    );
+                    ui.save_each(ids, Box::new(move |ui| then(ui, true)));
                 } else if other == crate::ui::OTHER {
-                    ui.within(win, || then(ui));
+                    then(ui, false);
                 }
             }),
         );
     }
     /// The words of that question: about the one document by its name, about several by their names in a list.
-    pub fn unsaved_question(&self, unsaved: &[crate::content::Unsaved]) -> (String, String, String) {
+    pub fn unsaved_question(&self, unsaved: &[Unsaved]) -> (String, String, String) {
         match unsaved {
             [one] => (one.title.clone(), one.text.clone(), self.say("doc-do-save", "", "")),
             many => {
@@ -1201,45 +1356,34 @@ impl Ui {
                 .filter_map(|p| self.content(p))
                 .any(|c| c.state() == LiveState::Ready || c.dirty())
     }
-    /// What closing these panes asks first, as a title and its words: nothing when nothing is lost, or
-    /// while the app is locked.
-    fn closing_question(&self, panes: &[Id]) -> Option<(String, String)> {
-        if self.is_locked() {
-            return None;
-        }
-        if self.terminals_running(panes) && self.core.settings.bool("terminal.confirm_close_running") {
-            return Some((self.say("stop-title", "", ""), self.say("stop-text", "", "")));
-        }
-        match self.content_closing(panes) {
-            Closing::Ask { title, text } => Some((title, text)),
-            Closing::Unsaved { .. } | Closing::Free => None,
-        }
+    /// The connection of this terminal, as a number that is another one for the next. None when it isn't connected.
+    fn connection(&self, id: &str) -> Option<u64> {
+        // A view of what an AI program runs has no connection to lose.
+        let s = self.core.session(id).filter(|s| s.state() == LiveState::Ready && !s.is_view())?;
+        Some(s.connection_number())
     }
-    fn ask_stop(&self, (title, text): (String, String), then: impl FnOnce(&Rc<Self>) + 'static) {
-        let word = |id: &str| self.say(id, "", "");
-        self.prompt(
-            &title,
-            &text,
-            None,
-            &word("close"),
-            true,
-            Box::new(move |ui, yes, _| {
-                if yes {
-                    then(ui);
-                }
-            }),
-        );
-    }
-    /// The person closed a window: that closes its tabs.
-    pub fn window_closed(self: &Rc<Self>, win: u32) {
-        let ids: Vec<String> = {
-            let st = self.state.borrow();
-            st.tabs.iter().filter(|t| t.win == win).map(|t| t.id.clone()).collect()
+    /// What closing this asks next, as a title and its words, and what that question is about: a yes is about
+    /// that. None when nothing more would end. `stop` are the words for what is still connected; a remote desktop
+    /// by itself has its own, which name it, and so has what isn't connected. Behind the lock the question isn't
+    /// put to anyone, so what it is about stays open.
+    fn closing_question(&self, close: &ToClose, stop: [&str; 2]) -> Option<(String, String, Vec<Which>)> {
+        let ask = self.core.settings.bool("terminal.confirm_close_running");
+        let terminal = |p: &Id| Some((p.clone(), self.connection(p).filter(|_| ask)?));
+        let content = |p: &Id| {
+            let e: Ending = self.content(p)?.ends(self)?;
+            Some(((p.clone(), e.which), e))
         };
-        for id in &ids {
-            self.drop_tab(id);
+        let new = |about: &Which| !close.agreed.contains(about);
+        let terminals: Vec<_> = close.panes.iter().filter_map(terminal).filter(new).collect();
+        let contents: Vec<_> =
+            close.panes.iter().filter_map(content).filter(|(about, _)| new(about)).collect();
+        let connected = contents.iter().filter(|(_, e)| e.connected).map(|(about, _)| about);
+        let connected: Vec<_> = terminals.iter().chain(connected).cloned().collect();
+        if !terminals.is_empty() || connected.len() > 1 {
+            let [title, text] = stop.map(|id| self.say(id, "", ""));
+            return Some((title, text, connected));
         }
-        self.drop_window(win);
+        contents.into_iter().next().map(|(about, e)| (e.title, e.text, vec![about]))
     }
     fn drop_window(&self, win: u32) {
         // Before the window goes: what its documents drew in it goes to the windows their tabs are in now.
@@ -1390,30 +1534,7 @@ impl Ui {
     pub fn close_tab(self: &Rc<Self>, id: &str) {
         let Some(i) = self.tab_index(id) else { return };
         let panes = self.state.borrow().tabs.get(i).map(|t| t.layout.panes()).unwrap_or_default();
-        let id = id.to_string();
-        self.ask_unsaved(&panes, move |ui| ui.close_tab_asked(&id));
-    }
-    /// The rest of closing a tab, once nothing unsaved in it stands in the way.
-    fn close_tab_asked(self: &Rc<Self>, id: &str) {
-        let Some(i) = self.tab_index(id) else { return };
-        let panes = self.state.borrow().tabs.get(i).map(|t| t.layout.panes()).unwrap_or_default();
-        // One terminal in a tab closes like a page in a browser; several at once are asked about.
-        // What isn't a terminal says for itself whether it asks, even alone.
-        let question = if panes.len() > 1 {
-            self.closing_question(&panes)
-        } else if self.is_locked() {
-            None
-        } else {
-            match self.content_closing(&panes) {
-                Closing::Ask { title, text } => Some((title, text)),
-                Closing::Unsaved { .. } | Closing::Free => None,
-            }
-        };
-        if let Some(question) = question {
-            let id = id.to_string();
-            return self.ask_stop(question, move |ui| ui.drop_tab(&id));
-        }
-        self.drop_tab(id);
+        self.ask_to_close(ToClose::new(What::Tab(id.into()), panes));
     }
     fn drop_tab(self: &Rc<Self>, id: &str) {
         let Some(i) = self.tab_index(id) else { return };
@@ -1486,6 +1607,11 @@ impl Ui {
     pub fn active(&self) -> Option<Id> {
         let st = self.state.borrow();
         st.tabs.get(st.at(self.win.get())).map(|t| t.active.clone())
+    }
+    /// Whether the tab in front is a new one, which shows the hosts until one is chosen.
+    pub fn new_tab_in_front(&self) -> bool {
+        let st = self.state.borrow();
+        st.tabs.get(st.at(self.win.get())).is_some_and(|t| t.blank)
     }
     /// How many panes the tab in front has.
     pub fn active_panes(&self) -> usize {
@@ -2131,32 +2257,13 @@ impl Ui {
         self.refresh_panes();
     }
     pub fn close_pane(self: &Rc<Self>, id: &str) {
-        let id = id.to_string();
-        self.ask_unsaved(std::slice::from_ref(&id), {
-            let id = id.clone();
-            move |ui| ui.close_pane_asked(&id)
-        });
-    }
-    /// The rest of closing a pane, once nothing unsaved in it stands in the way.
-    fn close_pane_asked(self: &Rc<Self>, id: &str) {
-        let tab = {
-            let st = self.state.borrow();
-            st.tabs.iter().position(|t| holds(&t.layout, id))
-        };
-        let Some(i) = tab else { return };
-        let single = self.state.borrow().tabs.get(i).is_some_and(|t| t.layout.panes().len() == 1);
-        if single {
-            let tid = self.state.borrow().tabs.get(i).map(|t| t.id.clone()).unwrap_or_default();
-            return self.close_tab_asked(&tid);
+        // Its session has ended already (an AI program closed it, for one): nothing is left to ask about, and
+        // the pane goes now, also while the person is asked whether to close it.
+        if self.core.session(id).is_none() && self.content(id).is_none() {
+            let Some(win) = self.pane_win(id) else { return };
+            return self.within(win, || self.close_pane_now(id));
         }
-        // What isn't a terminal says for itself whether it asks first.
-        if !self.is_locked()
-            && let Some(Closing::Ask { title, text }) = self.content(id).map(|c| c.closing(self))
-        {
-            let id = id.to_string();
-            return self.ask_stop((title, text), move |ui| ui.close_pane_now(&id));
-        }
-        self.close_pane_now(id);
+        self.ask_to_close(ToClose::new(What::Pane(id.into()), vec![id.into()]));
     }
     /// Close a pane without asking: the question was answered, or there is none.
     pub fn close_pane_now(self: &Rc<Self>, id: &str) {

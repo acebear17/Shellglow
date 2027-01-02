@@ -78,7 +78,7 @@ How terminals look and how copying and pasting behave. See also [Terminals](#ter
 - **Clipboard access by remote programs**: whether programs in a terminal may put text on your clipboard. **Off** or **Copy only** (the default). They can never read it: **Copy and paste** works the same as **Copy only**. Remote desktops have their own clipboard setting.
 - **Clickable links**: makes links in the output clickable. On by default.
 - **Mark tabs with new output**: puts a marker on background tabs with new output. On by default.
-- **Confirm before closing a running session**: asks before closing a tab that is still connected. On by default.
+- **Confirm before closing a running session**: asks before closing a tab or pane whose terminal is still connected. On by default.
 
 @index: font; font size; scrollback; cursor; colour scheme; copy and paste; dangerous paste; clipboard
 

@@ -280,7 +280,14 @@ impl Ui {
         let here = typing.clone().or_else(|| {
             (page == "terminal").then(|| self.active().and_then(|id| self.content(&id))).flatten()
         });
-        match action_here(&keys, chord, &page, in_terminal) {
+        let start = action_here(&keys, chord, &page, in_terminal).or_else(|| {
+            // A new tab shows the hosts. Closing it is all that works there of what the Terminals page has.
+            (page == "hosts" && self.new_tab_in_front())
+                .then(|| action_here(&keys, chord, "terminal", in_terminal))
+                .flatten()
+                .filter(|a| a.id == "panes.close")
+        });
+        match start {
             Some(a) => {
                 if let Some(c) = &here {
                     // Where text is typed, the keys that move through it stay the text's, unless the person
@@ -711,6 +718,8 @@ mod tests {
         assert_eq!(at("Ctrl+T", "hosts", false), Some("tabs.new"));
         assert_eq!(at("Ctrl+Shift+D", "terminal", false), Some("panes.split_right"));
         assert_eq!(at("Ctrl+Shift+D", "hosts", false), None);
+        assert_eq!(at("Ctrl+Shift+W", "terminal", true), Some("panes.close"));
+        assert_eq!(at("Ctrl+Shift+W", "hosts", false), None);
         // The terminal and the help window ask for their own.
         assert_eq!(at("Ctrl+Shift+C", "terminal", true), None);
         assert_eq!(terminal_action(&k, chord("Ctrl+Shift+C")).map(|a| a.id), Some("terminal.copy"));

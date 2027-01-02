@@ -45,7 +45,7 @@ Diese funktionieren überall im Hauptfenster.
 - **Strg+-**: verkleinert die Terminalschrift (auf der Seite Terminals).
 - **Strg** und das Mausrad über einem Terminal: vergrößert oder verkleinert seine Schrift.
 
-Die Tasten zum Teilen, Wechseln und Ändern der Größe funktionieren auf der Seite Terminals. Die so gewählte Schriftgröße ist die Einstellung **Schriftgröße im Terminal**.
+Die Tasten zum Teilen, Wechseln und Ändern der Größe funktionieren auf der Seite Terminals. **Strg+Umschalt+W** ebenso, und es schließt auch einen neuen Tab. Die so gewählte Schriftgröße ist die Einstellung **Schriftgröße im Terminal**.
 
 @index: Tabs; Bereiche; teilen; Strg+T; Strg+Tab; Alt+1; Zoom; Schriftgröße; Textgröße
 

@@ -2,7 +2,7 @@
 //! A remote desktop (RDP or VNC) as a pane's content (ADR 0038): its picture, its pointer, its keys, its
 //! clipboard and its toolbar. The connection is the engine's `Desktop`; this is only how the window shows it.
 
-use crate::content::{ClipboardUse, Closing, Content, ContentAction, KeyPress, PointerAt, PointerKind};
+use crate::content::{ClipboardUse, Content, ContentAction, Ending, KeyPress, PointerAt, PointerKind};
 use crate::ui::{Ui, with_ui};
 use crate::{DeskData, PaneRow, PlainRow};
 use shellglow_core::desktop::keys::{Key, Mods, Pressed};
@@ -613,14 +613,14 @@ impl Content for Desk {
         self.offer_clipboard(ui, true);
     }
 
-    fn closing(&self, ui: &Ui) -> Closing {
-        if self.d.state() == State::Ready && ui.core.settings.bool("desktop.confirm_close") {
-            return Closing::Ask {
-                title: ui.say("desk-close-title", &self.d.title(), ""),
-                text: ui.say("desk-close-text", "", ""),
-            };
-        }
-        Closing::Free
+    fn ends(&self, ui: &Ui) -> Option<Ending> {
+        let asks = self.d.state() == State::Ready && ui.core.settings.bool("desktop.confirm_close");
+        asks.then(|| Ending {
+            title: ui.say("desk-close-title", &self.d.title(), ""),
+            text: ui.say("desk-close-text", "", ""),
+            which: self.d.connection_number(),
+            connected: true,
+        })
     }
     fn close(&self, ui: &Ui) {
         ui.core.close_desktop(&self.d.id);

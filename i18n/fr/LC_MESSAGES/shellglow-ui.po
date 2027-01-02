@@ -1257,6 +1257,14 @@ msgid "Something is still connected in it."
 msgstr "Quelque chose y est encore connecté."
 
 msgctxt "Words"
+msgid "Close this pane?"
+msgstr "Fermer ce volet ?"
+
+msgctxt "Words"
+msgid "Its terminal is still connected."
+msgstr "Son terminal est encore connecté."
+
+msgctxt "Words"
 msgid "Close"
 msgstr "Fermer"
 

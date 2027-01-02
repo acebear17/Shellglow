@@ -448,6 +448,13 @@ impl Core {
         lock(&self.updates.now).offer = Some(Offer::example());
     }
 
+    /// Say that an update is at this step, for tests of what the window does then. It downloads, installs and
+    /// starts nothing.
+    #[doc(hidden)]
+    pub fn update_step_for_test(&self, step: UpdateStep) {
+        lock(&self.updates.now).step = step;
+    }
+
     /// A finished or failed step isn't shown again once the window was closed.
     pub fn forget_update_step(&self) {
         let mut now = lock(&self.updates.now);

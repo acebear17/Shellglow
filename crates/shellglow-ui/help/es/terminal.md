@@ -32,7 +32,8 @@ La marca de una pestaña tiene forma además de color: un punto lleno cuando est
 - **Ctrl+T** o el botón **+** (**Nueva pestaña**) abre una pestaña nueva con tus hosts, lista para que elijas uno o escribas una dirección.
 - **Ctrl+Mayús+T** abre una terminal en este equipo.
 - Cierra una pestaña con su **×** (**Cerrar pestaña**), con un clic del botón central, o con **Cerrar** en su menú. Si algo sigue conectado, Shellglow pregunta antes **¿Cerrar esta pestaña?**.
-- **Ctrl+Mayús+W** cierra el panel en el que estás.
+- **Ctrl+Mayús+W** cierra el panel en el que estás, en la página Terminales y en una pestaña nueva.
+- Una terminal de este equipo cuenta como conectada hasta que termina su shell; una vista de los comandos de un programa de IA no cuenta. Para cerrar sin que se te pregunte, desactiva **Confirmar antes de cerrar una sesión en ejecución** en [Ajustes › Terminal](#settings-terminal).
 
 #### Moverse entre pestañas
 
@@ -82,7 +83,7 @@ Cada panel tiene una barra de título. Arrástrala:
 - sobre las pestañas para convertirlo en una pestaña propia (**Pestaña propia**);
 - fuera de la ventana para darle una ventana propia (**Ventana propia**).
 
-Cierra un panel con la **×** de su barra de título. Cuando una pestaña tiene un solo panel, la barra de título se oculta.
+Cierra un panel con la **×** de su barra de título. Si su terminal sigue conectada, Shellglow pregunta antes **¿Cerrar este panel?**. Cuando una pestaña tiene un solo panel, la barra de título se oculta.
 
 @index: paneles divididos; dividir a la derecha; dividir abajo; cuatro paneles; cuadrícula; Ctrl+Mayús+D; Ctrl+Mayús+E; mover panel
 

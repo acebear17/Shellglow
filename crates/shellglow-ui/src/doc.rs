@@ -12,7 +12,7 @@
 //! keeps only where a document's file is. And while Shellglow is locked a document's session is in no window
 //! at all, so nothing of it is drawn and nothing reaches it.
 
-use crate::content::{AfterSave, Closing, Content, ContentAction};
+use crate::content::{AfterSave, Closing, Content, ContentAction, Ending};
 use crate::docfs::{FsProvider, name_of};
 use crate::hubs::{Heard, Session, Sessions};
 use crate::ui::Ui;
@@ -239,6 +239,9 @@ pub struct Doc {
     /// It was opened only to be read: nothing of it can be changed.
     read_only: Cell<bool>,
     dirty: Cell<bool>,
+    /// The text its revision was last asked of, as the editor numbers texts and the changes to each, and the
+    /// number that was given for it.
+    revised: Cell<((u64, u64), u64)>,
     /// A comparison's files are being read.
     busy: Cell<bool>,
     /// Why there is nothing to show.
@@ -321,6 +324,7 @@ impl Doc {
             covered: Cell::new(false),
             read_only: Cell::new(false),
             dirty: Cell::new(false),
+            revised: Cell::default(),
             busy: Cell::new(false),
             note: RefCell::default(),
             waiting: RefCell::default(),
@@ -518,6 +522,15 @@ impl Doc {
             return Some(f(editor));
         }
         self.with_editor(ui, f)
+    }
+
+    /// Reads the editor wherever it is kept, as it is at this moment. Nothing is taken in and nothing is heard
+    /// because of it: what several documents say, one after another, is how they all are at one time.
+    fn look<R>(&self, ui: &Ui, f: impl FnOnce(&EditorSession) -> R) -> Option<R> {
+        if let Some(Session::Editor(editor)) = self.parked.borrow().as_ref() {
+            return Some(f(editor));
+        }
+        self.hub(ui)?.look_at_editor(&self.id, f)
     }
 
     /// A save that was asked for isn't going to happen: no place was given, or it can't be done now. Whatever
@@ -746,7 +759,15 @@ impl Content for Doc {
         self.dirty.get()
     }
     fn revision(&self, ui: &Ui) -> u64 {
-        self.with_editor_kept(ui, |e| e.document().version()).unwrap_or(0)
+        // The editor counts the changes to each text, and a file that is read again is another text: its count
+        // starts over. The two together never come back, so each pair has a number of its own here.
+        let now = self.look(ui, |e| (e.document().epoch(), e.document().version())).unwrap_or_default();
+        let (before, number) = self.revised.get();
+        if now == before {
+            return number;
+        }
+        self.revised.set((now, number + 1));
+        number + 1
     }
 
     fn fill(&self, ui: &Ui, row: &mut PaneRow) {
@@ -814,7 +835,10 @@ impl Content for Doc {
     }
 
     fn closing(&self, ui: &Ui) -> Closing {
-        if self.view.get() == View::Text && self.dirty.get() {
+        // What the editor says now. The mark on the tab follows it one event after another, and the event before
+        // this document's own can be the end of a save that a close was waiting for.
+        let unsaved = self.look(ui, |e| e.document().is_dirty()).unwrap_or(self.dirty.get());
+        if self.view.get() == View::Text && unsaved {
             let name = self.label(ui);
             return Closing::Unsaved {
                 title: ui.say("doc-unsaved-title", &name, ""),
@@ -822,15 +846,18 @@ impl Content for Doc {
                 text: ui.say("doc-unsaved-text", "", ""),
             };
         }
+        self.ends(ui).map_or(Closing::Free, Closing::from)
+    }
+    fn ends(&self, ui: &Ui) -> Option<Ending> {
         // Closing the tab of a script that runs stops it: said first, since what a server did stays done.
-        if self.busy_script().is_some() {
-            let name = self.label(ui);
-            return Closing::Ask {
-                title: ui.script_word("close-running", &name, ""),
-                text: ui.script_word("close-running-note", "", ""),
-            };
-        }
-        Closing::Free
+        let which = self.script.borrow().as_ref().filter(|link| link.busy).map(|link| link.runs)?;
+        let name = self.label(ui);
+        Some(Ending {
+            title: ui.script_word("close-running", &name, ""),
+            text: ui.script_word("close-running-note", "", ""),
+            which,
+            connected: false,
+        })
     }
     fn save_then(&self, ui: &Rc<Ui>, then: AfterSave) {
         if self.view.get() != View::Text || !self.dirty.get() {

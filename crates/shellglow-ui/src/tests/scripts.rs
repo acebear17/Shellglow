@@ -3,7 +3,7 @@
 //! script here is one that came with Shellglow or one the test wrote, in a profile made for the test; none
 //! reaches a server, and every host is made up.
 
-use super::{World, world, world_with};
+use super::{CLOSE_TAB, World, connected, goes_on, question, tab_of, world, world_with};
 use crate::ScriptRow;
 use crate::content::{Closing, Content};
 use crate::doc::Doc;
@@ -306,11 +306,15 @@ fn a_script_asks_for_its_values_first_and_refuses_one_that_does_not_fit() {
 fn counting(w: &World) -> Rc<Doc> {
     listed(w);
     let doc = open(w, "Long-running work");
-    w.ui.script_run(&doc);
+    counts(w, &doc);
+    doc
+}
+/// Runs that script, and waits until it counts.
+fn counts(w: &World, doc: &Rc<Doc>) {
+    w.ui.script_run(doc);
     until(w, "its values are asked for", || form_open(w));
     w.ui.script_form_answer(1);
-    until(w, "it counts", || output(w, &doc).contains("step 1 of"));
-    doc
+    until(w, "it counts", || output(w, doc).contains("step 1 of"));
 }
 
 #[test]
@@ -345,6 +349,82 @@ fn closing_the_tab_of_a_running_script_asks_and_then_stops_it() {
     until(&w, "the run ends with its tab", || engine.get(&exec).is_ok_and(|r| r.status.is_final()));
     assert_eq!(engine.get(&exec).unwrap().status, Status::Cancelled);
     assert_eq!(w.ui.activity().scripts, 0);
+}
+
+const RUNNING: &str = "Long-running work is still running Closing the tab stops it.";
+
+/// The page of the scripts can run it again from another window, while this one asks.
+#[test]
+fn a_script_that_is_run_again_while_it_is_asked_about_is_asked_about_again() {
+    let w = world();
+    let ui = &w.ui;
+    let doc = counting(&w);
+    ui.close_tab(doc.id());
+    assert_eq!(question(ui).as_deref(), Some(RUNNING));
+    ui.script_stop(&doc);
+    over(&w, &doc);
+    counts(&w, &doc);
+    ui.prompt_done(true);
+    assert!(busy(&doc) && ui.document(doc.id()).is_some(), "nobody was asked about this run");
+    assert_eq!(question(ui).as_deref(), Some(RUNNING));
+    ui.prompt_done(false);
+    assert_eq!(question(ui), None);
+    assert!(busy(&doc));
+    // The run it was asked about: one question, and it closes.
+    ui.close_tab(doc.id());
+    ui.prompt_done(true);
+    assert_eq!(question(ui), None);
+    assert!(ui.document(doc.id()).is_none());
+}
+
+/// Don't save is about what was typed. That closing stops the run as well is said apart.
+#[test]
+fn a_running_script_with_unsaved_changes_is_asked_about_after_them() {
+    let w = world();
+    let ui = &w.ui;
+    let doc = made(&w, "Count");
+    append(&w, &doc, "\nfor n = 1, 100 do shellglow.log.info(\"step \" .. n) shellglow.sleep(0.2) end\n");
+    ui.script_run(&doc);
+    until(&w, "it counts", || output(&w, &doc).contains("step 1"));
+    assert!(doc.dirty());
+    let running = "Count is still running Closing the tab stops it.";
+    ui.close_tab(doc.id());
+    assert_eq!(ui.api().get_prompt_title(), "Save the changes to Count?");
+    ui.prompt_other();
+    assert!(busy(&doc) && ui.document(doc.id()).is_some(), "nobody said that this stops it");
+    assert_eq!(question(ui).as_deref(), Some(running));
+    ui.prompt_done(false);
+    assert_eq!(question(ui), None);
+    assert!(busy(&doc) && doc.dirty());
+    ui.close_tab(doc.id());
+    ui.prompt_other();
+    ui.prompt_done(true);
+    assert_eq!(question(ui), None);
+    assert!(ui.document(doc.id()).is_none());
+}
+
+/// A script that runs isn't what "still connected" speaks of.
+#[test]
+fn a_running_script_beside_a_connected_terminal_has_its_own_question() {
+    let w = world();
+    let ui = &w.ui;
+    let doc = counting(&w);
+    let one = connected(&w, "one");
+    ui.pick_tab(ui.tab_index(doc.id()).unwrap());
+    ui.tab_into(&tab_of(ui, &one));
+    ui.close_tab(doc.id());
+    assert_eq!(question(ui).as_deref(), Some(CLOSE_TAB));
+    ui.prompt_done(true);
+    assert!(busy(&doc) && ui.document(doc.id()).is_some(), "nobody said that this stops it");
+    assert_eq!(question(ui).as_deref(), Some(RUNNING));
+    ui.prompt_done(false);
+    assert_eq!(question(ui), None);
+    assert!(busy(&doc) && goes_on(ui, &one));
+    ui.close_tab(doc.id());
+    ui.prompt_done(true);
+    ui.prompt_done(true);
+    assert_eq!(question(ui), None);
+    assert!(ui.document(doc.id()).is_none() && ui.core.session(&one.id).is_none());
 }
 
 #[test]

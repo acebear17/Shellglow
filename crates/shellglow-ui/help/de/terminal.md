@@ -32,7 +32,8 @@ Das Zeichen eines Tabs unterscheidet sich in Form und Farbe: ein voller Punkt be
 - **Strg+T** oder die Schaltfläche **+** (**Neuer Tab**) öffnet einen neuen Tab mit Ihren Hosts, in dem Sie einen auswählen oder eine Adresse eingeben können.
 - **Strg+Umschalt+T** öffnet ein Terminal auf diesem Computer.
 - Schließen Sie einen Tab mit seinem **×** (**Tab schließen**), einem Klick mit der mittleren Maustaste oder **Schließen** in seinem Menü. Ist noch etwas verbunden, fragt Shellglow zuerst **Diesen Tab schließen?**.
-- **Strg+Umschalt+W** schließt den Bereich, in dem Sie sich befinden.
+- **Strg+Umschalt+W** schließt den Bereich, in dem Sie sich befinden, auf der Seite Terminals und in einem neuen Tab.
+- Ein Terminal auf diesem Computer gilt als verbunden, bis seine Shell endet; eine Ansicht der Befehle eines KI-Programms zählt nicht. Um ohne Nachfrage zu schließen, schalten Sie **Vor dem Schließen einer laufenden Sitzung bestätigen** in [Einstellungen › Terminal](#settings-terminal) aus.
 
 #### Zwischen Tabs wechseln
 
@@ -82,7 +83,7 @@ Jeder Bereich hat eine Titelleiste. Ziehen Sie sie:
 - auf die Tabs, um daraus einen eigenen Tab zu machen (**Eigener Tab**);
 - aus dem Fenster heraus, um ihm ein eigenes Fenster zu geben (**Eigenes Fenster**).
 
-Schließen Sie einen Bereich mit dem **×** in seiner Titelleiste. Enthält ein Tab nur einen Bereich, ist die Titelleiste ausgeblendet.
+Schließen Sie einen Bereich mit dem **×** in seiner Titelleiste. Ist sein Terminal noch verbunden, fragt Shellglow zuerst **Diesen Bereich schließen?**. Enthält ein Tab nur einen Bereich, ist die Titelleiste ausgeblendet.
 
 @index: geteilte Bereiche; Bereiche teilen; Rechts teilen; Unten teilen; vier Bereiche; Raster; Strg+Umschalt+D; Strg+Umschalt+E; Bereich verschieben; Split
 

@@ -45,7 +45,7 @@ These work anywhere in the main window.
 - **Ctrl+-**: makes terminal text smaller (on the Terminals page).
 - **Ctrl** and the mouse wheel over a terminal: makes its text bigger or smaller.
 
-The splitting, moving and resizing keys work on the Terminals page. The text size you choose this way is the **Terminal font size** setting.
+The splitting, moving and resizing keys work on the Terminals page. So does **Ctrl+Shift+W**, which also closes a new tab. The text size you choose this way is the **Terminal font size** setting.
 
 @index: tabs; panes; split; Ctrl+T; Ctrl+Tab; Alt+1; zoom; text size
 

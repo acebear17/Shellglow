@@ -578,6 +578,13 @@ macro_rules! bind_editor {
                     r
                 }
 
+                /// Reads an editor as it is at this moment. Nothing is taken in, drawn or told because of it, so
+                /// nothing happens between reading one and the next. None when there is none by that id.
+                pub fn look_at_editor<R>(&self, id: &str, f: impl FnOnce(&EditorSession) -> R) -> Option<R> {
+                    let all = self.editors.borrow();
+                    all.iter().find(|e| e.data.id == id).map(|e| f(&e.session))
+                }
+
                 pub fn with_diff<R>(
                     self: &Rc<Self>,
                     id: &str,

@@ -59,6 +59,8 @@ pub trait Sessions {
     /// Uses the session, when it is of that kind and here. What came of it is drawn afterwards, and what it
     /// said is heard afterwards too: never inside `f`.
     fn editor(&self, id: &str, f: &mut dyn FnMut(&mut EditorSession));
+    /// Reads the editor as it is at this moment: nothing is taken in, drawn or heard because of it.
+    fn look(&self, id: &str, f: &mut dyn FnMut(&EditorSession));
     fn diff(&self, id: &str, f: &mut dyn FnMut(&mut DiffSession));
     fn hex(&self, id: &str, f: &mut dyn FnMut(&mut HexSession));
     /// Takes the theme's colours again.
@@ -89,6 +91,9 @@ macro_rules! sessions {
             }
             fn editor(&self, id: &str, f: &mut dyn FnMut(&mut EditorSession)) {
                 self.with_editor(id, |s| f(s));
+            }
+            fn look(&self, id: &str, f: &mut dyn FnMut(&EditorSession)) {
+                self.look_at_editor(id, |s| f(s));
             }
             fn diff(&self, id: &str, f: &mut dyn FnMut(&mut DiffSession)) {
                 self.with_diff(id, |s| f(s));
@@ -122,6 +127,16 @@ impl dyn Sessions {
     pub fn with_editor<R>(&self, id: &str, f: impl FnOnce(&mut EditorSession) -> R) -> Option<R> {
         let (mut f, mut made) = (Some(f), None);
         self.editor(id, &mut |s| {
+            if let Some(f) = f.take() {
+                made = Some(f(s));
+            }
+        });
+        made
+    }
+    /// Reads an editor, with nothing happening because of it ([`Sessions::look`]).
+    pub fn look_at_editor<R>(&self, id: &str, f: impl FnOnce(&EditorSession) -> R) -> Option<R> {
+        let (mut f, mut made) = (Some(f), None);
+        self.look(id, &mut |s| {
             if let Some(f) = f.take() {
                 made = Some(f(s));
             }

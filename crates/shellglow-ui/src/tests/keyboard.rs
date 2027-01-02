@@ -2,8 +2,11 @@
 //! Lists, grids, tabs and what they show of their state, driven by keys alone and read the way a screen reader
 //! reads them.
 
-use super::{World, hands, labelled, press, three_tabs, titles, world};
-use crate::ui::Ui;
+use super::{
+    MASTER, World, ask_before_closing, connected, goes_on, hands, has_keyboard, labelled, press, three_tabs,
+    titles, wait_for, world,
+};
+use crate::ui::{Ui, with_ui};
 use crate::{EditConflictData, JobRow, Keys};
 use i_slint_backend_testing::{AccessibleRole, ElementHandle, ElementQuery};
 use slint::platform::{Key, WindowEvent as E};
@@ -456,8 +459,330 @@ fn tabs_are_picked_renamed_and_closed_from_the_keyboard() {
     ui.go("keys");
     tab_to(ui, &tab_element(ui, "two"));
     let _in = w._rt.enter();
+    // What closing asks has a test of its own.
+    ask_before_closing(ui, false);
     key(ui, Key::Delete);
     assert_eq!(titles(ui), ["one", "three"]);
+}
+
+/// Closing the pane in view, and nothing that is out of it.
+#[test]
+fn ctrl_shift_w_closes_only_a_terminal_in_view() {
+    let w = world();
+    let ui = &w.ui;
+    let _in = w._rt.enter();
+    three_tabs(&w);
+    // Without the question, which would keep a terminal open as well.
+    ask_before_closing(ui, false);
+    for page in ["hosts", "files", "snippets", "settings"] {
+        ui.go(page);
+        with(ui, &[Key::Control, Key::Shift], "w");
+        assert_eq!(titles(ui), ["one", "two", "three"], "on {page}");
+        // The window does hear its keys there.
+        with(ui, &[Key::Control], "k");
+        assert!(ui.api().get_palette_open(), "on {page}");
+        with(ui, &[Key::Control], "k");
+        assert!(!ui.api().get_palette_open(), "on {page}");
+    }
+    ui.go("terminal");
+    with(ui, &[Key::Control, Key::Shift], "w");
+    assert_eq!(titles(ui), ["one", "two"]);
+}
+
+/// A new tab shows the hosts, and is closed with the same keys.
+#[test]
+fn ctrl_shift_w_closes_a_new_tab() {
+    let w = world();
+    let ui = &w.ui;
+    let _in = w._rt.enter();
+    three_tabs(&w);
+    press(ui, "New tab");
+    assert_eq!((titles(ui).len(), ui.api().get_page().as_str()), (4, "hosts"));
+    // Only these: what else works on the Terminals page doesn't start here.
+    with(ui, &[Key::Control, Key::Shift], "d");
+    assert_eq!((titles(ui).len(), ui.core.sessions().len()), (4, 3));
+    with(ui, &[Key::Control, Key::Shift], "w");
+    assert_eq!(titles(ui), ["one", "two", "three"]);
+    assert_eq!(ui.api().get_page(), "terminal");
+}
+
+#[test]
+fn closing_a_connected_terminal_is_asked_about_and_answered_from_the_keyboard() {
+    let w = world();
+    let ui = &w.ui;
+    let _in = w._rt.enter();
+    let s = connected(&w, "web");
+    assert!(has_keyboard(ui, &s.id, "Terminal web"));
+    let close = || with(ui, &[Key::Control, Key::Shift], "w");
+    close();
+    assert_eq!(ui.api().get_prompt_title(), "Close this tab?");
+    assert!(ui.api().get_prompt_open());
+    // The question has the keyboard: the same keys do nothing more, and Enter isn't yes.
+    close();
+    key(ui, "\n");
+    assert!(ui.api().get_prompt_open() && goes_on(ui, &s));
+    key(ui, Key::Escape);
+    assert!(!ui.api().get_prompt_open(), "it was asked once, and Escape is no");
+    assert!(goes_on(ui, &s));
+    assert!(has_keyboard(ui, &s.id, "Terminal web"), "the terminal has the keyboard again");
+    // Delete on its tab asks as well.
+    ui.go("keys");
+    tab_to(ui, &tab_element(ui, "web"));
+    key(ui, Key::Delete);
+    assert!(ui.api().get_prompt_open() && goes_on(ui, &s));
+    ui.api().invoke_prompt_done(true);
+    assert!(titles(ui).is_empty() && ui.core.session(&s.id).is_none());
+}
+
+/// The question takes the keyboard from the tab. Away from the Terminals page no terminal takes it after that,
+/// so a tab that stays has it again: that tab, not the one in front.
+#[test]
+fn a_tab_that_stays_open_has_the_keyboard_again() {
+    let w = world();
+    let ui = &w.ui;
+    let _in = w._rt.enter();
+    let one = connected(&w, "one");
+    let two = connected(&w, "two");
+    ui.go("keys");
+    tab_to(ui, &tab_element(ui, "two"));
+    key(ui, Key::LeftArrow);
+    let ask = |when: &str| {
+        key(ui, Key::Delete);
+        assert!(ui.api().get_prompt_open(), "{when}: Delete doesn't reach the tab");
+    };
+    let kept = || !ui.api().get_prompt_open() && goes_on(ui, &one) && goes_on(ui, &two);
+    ask("at first");
+    key(ui, Key::Escape);
+    assert!(kept(), "Escape is no");
+    ask("after Escape");
+    tab_to(ui, controls(ui, "Cancel").first().unwrap());
+    key(ui, "\n");
+    assert!(kept(), "Cancel is no");
+    ask("after Cancel");
+    ui.api().invoke_prompt_done(true);
+    assert_eq!(titles(ui), ["two"], "the same tab was asked about each time");
+    assert!(goes_on(ui, &two));
+}
+
+/// A connection's question waits for the one about the tab and opens as that closes. It has the keyboard then,
+/// not the tab behind it, which has it again once that is answered too.
+#[test]
+fn a_connection_s_question_has_the_keyboard_before_the_tab_behind_it() {
+    use shellglow_core::session::Question;
+    let w = world();
+    let ui = &w.ui;
+    let a = ui.api();
+    let _in = w._rt.enter();
+    let one = connected(&w, "one");
+    let two = connected(&w, "two");
+    ui.go("keys");
+    tab_to(ui, &tab_element(ui, "two"));
+    key(ui, Key::LeftArrow);
+    let sign_in = Question::SignIn { host: "web".into(), port: 22, user: String::new(), retry: false };
+    let host_key = Question::HostKey {
+        host: "web".into(),
+        algorithm: "ed25519".into(),
+        fingerprint: "SHA256:x".into(),
+        previous: None,
+    };
+    for (what, question) in [("a sign-in", sign_in), ("a server's key", host_key)] {
+        key(ui, Key::Delete);
+        assert!(a.get_prompt_open(), "{what}: Delete doesn't reach the tab");
+        let core = ui.core.clone();
+        w._rt.spawn(async move { core.ask_for_test(question).await });
+        wait_for("the question", &|| !ui.core.questions().is_empty());
+        ui.show_question();
+        assert!(!a.get_asking(), "{what} waits");
+        key(ui, Key::Escape);
+        assert!(!a.get_prompt_open() && a.get_asking(), "{what} opens as the other closes");
+        key(ui, Key::Escape);
+        assert!(!a.get_asking(), "{what}: Escape doesn't reach it");
+        wait_for("the answer", &|| ui.core.questions().is_empty());
+        assert!(goes_on(ui, &one) && goes_on(ui, &two), "{what}");
+    }
+    key(ui, Key::Delete);
+    assert!(a.get_prompt_open(), "the tab has the keyboard again");
+    a.invoke_prompt_done(true);
+    assert_eq!(titles(ui), ["two"]);
+}
+
+/// The lock takes the question away, and the lock screen has the keyboard then, not the hidden tab.
+#[test]
+fn a_tab_whose_question_goes_with_the_lock_leaves_the_keyboard_to_the_lock_screen() {
+    let w = world();
+    let ui = &w.ui;
+    let a = ui.api();
+    let _in = w._rt.enter();
+    let one = connected(&w, "one");
+    ui.go("keys");
+    tab_to(ui, &tab_element(ui, "one"));
+    key(ui, Key::Delete);
+    assert!(a.get_prompt_open());
+    ui.cover(true);
+    a.set_lock_mode(2);
+    assert!(!labelled(ui, "Unlock").is_empty());
+    assert!(!a.get_prompt_open());
+    // Escape in its field goes from the PIN to the master password.
+    key(ui, Key::Escape);
+    assert_eq!(a.get_lock_mode(), 1, "the lock screen doesn't have the keyboard");
+    ui.cover(false);
+    window_keys_answer(ui, "unlocked");
+    assert!(goes_on(ui, &one));
+}
+
+/// An update that was ready behind the lock is offered as the lock goes. It has the keyboard then, not the tab whose
+/// question the lock took away, which has it again once the update is closed.
+#[test]
+fn an_update_offered_at_the_unlock_has_the_keyboard_before_the_tab_behind_it() {
+    use shellglow_core::engine::UpdateStep;
+    let w = world();
+    let ui = &w.ui;
+    let a = ui.api();
+    let _in = w._rt.enter();
+    ui.core.create_vault(&shellglow_core::secret::Secret::new(MASTER)).unwrap();
+    ui.pin_offered.set(true);
+    let one = connected(&w, "one");
+    ui.go("keys");
+    tab_to(ui, &tab_element(ui, "one"));
+    key(ui, Key::Delete);
+    assert!(a.get_prompt_open());
+    ui.action("lock");
+    assert!(a.get_locked() && !a.get_prompt_open());
+    ui.core.update_step_for_test(UpdateStep::Ready("update".into()));
+    a.invoke_unlock(MASTER.into());
+    assert!(!a.get_locked() && a.get_update_open(), "offered in the same step");
+    key(ui, Key::Escape);
+    assert!(!a.get_update_open(), "Escape doesn't reach the update");
+    key(ui, Key::Delete);
+    assert!(a.get_prompt_open(), "the tab has the keyboard again");
+    assert!(goes_on(ui, &one));
+}
+
+/// What opens by itself under the question about a tab has the keyboard once that is answered, not the tab behind
+/// it, which has it again once what opened is closed too.
+#[test]
+fn a_dialog_under_a_tab_s_question_has_the_keyboard_before_the_tab_behind_it() {
+    let w = world();
+    let ui = &w.ui;
+    let a = ui.api();
+    let _in = w._rt.enter();
+    let one = connected(&w, "one");
+    ui.go("keys");
+    tab_to(ui, &tab_element(ui, "one"));
+    // No script runs here: what it would ask has nothing to type in, and any answer closes it.
+    a.set_script_form_first(-1);
+    a.on_script_form_answer(|_| with_ui(|ui| ui.api().set_script_form_open(false)));
+    let conflict = EditConflictData {
+        open: true,
+        id: "edit-1".into(),
+        name: "notes.txt".into(),
+        ..EditConflictData::default()
+    };
+    let opens: [(&str, &dyn Fn()); 4] = [
+        ("a file changed on the server", &|| a.set_edit_conflict(conflict.clone())),
+        ("what a script asks", &|| a.set_script_form_open(true)),
+        ("hosts another start brings in", &|| ui.import_open()),
+        ("Proton Pass's program", &|| ui.pass_install_open()),
+    ];
+    for (what, open) in opens {
+        key(ui, Key::Delete);
+        assert!(a.get_prompt_open(), "{what}: Delete doesn't reach the tab");
+        open();
+        key(ui, Key::Escape);
+        assert!(!a.get_prompt_open() && a.get_covered(), "{what}: Escape is for the question over it");
+        key(ui, Key::Escape);
+        assert!(!a.get_covered(), "{what}: Escape doesn't reach it");
+        assert!(goes_on(ui, &one), "{what}");
+    }
+    key(ui, Key::Delete);
+    assert!(a.get_prompt_open(), "the tab has the keyboard again");
+}
+
+/// A tab's menu takes the keyboard from it as well. The question before sharing opens as the menu closes and has the
+/// keyboard then, not the tab behind it, which has it again once that is answered.
+#[test]
+fn sharing_from_a_tab_s_menu_has_the_keyboard_before_the_tab_behind_it() {
+    let w = world();
+    let ui = &w.ui;
+    let a = ui.api();
+    let _in = w._rt.enter();
+    ui.core.set_ai(true).unwrap();
+    let one = connected(&w, "one");
+    ui.go("keys");
+    tab_to(ui, &tab_element(ui, "one"));
+    with(ui, &[Key::Shift], Key::F10);
+    assert!(a.get_menu_open(), "Shift+F10 opens the tab's menu");
+    assert_eq!(a.get_menu().row_data(0).unwrap().id, "share-ai");
+    key(ui, Key::DownArrow);
+    key(ui, "\n");
+    assert!(!a.get_menu_open() && a.get_share_open(), "it opens as the menu closes");
+    key(ui, Key::Escape);
+    assert!(!a.get_share_open(), "Escape doesn't reach it");
+    key(ui, Key::Delete);
+    assert!(a.get_prompt_open(), "the tab has the keyboard again");
+    assert!(goes_on(ui, &one));
+}
+
+/// A host's sheet lies beside the tabs, and a page's own dialog can be left open on that page: neither keeps the
+/// keyboard from a tab that stays.
+#[test]
+fn a_tab_that_stays_open_has_the_keyboard_again_beside_a_host_s_sheet() {
+    let w = world();
+    let ui = &w.ui;
+    let a = ui.api();
+    let _in = w._rt.enter();
+    let one = connected(&w, "one");
+    ui.go("keys");
+    tab_to(ui, &tab_element(ui, "one"));
+    // Neither takes the keyboard here, as if the person had come from it to the tab.
+    let opens: [(&str, &dyn Fn()); 2] = [
+        ("another page's dialog", &|| a.set_forward_open(true)),
+        ("a host's sheet", &|| a.set_sheet_open(true)),
+    ];
+    for (what, open) in opens {
+        open();
+        for _ in 0..2 {
+            key(ui, Key::Delete);
+            assert!(a.get_prompt_open(), "{what}: Delete doesn't reach the tab");
+            key(ui, Key::Escape);
+            assert!(!a.get_prompt_open() && goes_on(ui, &one), "{what}");
+        }
+    }
+}
+
+/// Nothing was asked, so there is nothing to come back from: a question about something else, later, doesn't
+/// give the keyboard to a tab, where the next Delete would close it.
+#[test]
+fn a_tab_closed_at_once_gives_no_other_tab_the_keyboard_later() {
+    let w = world();
+    let ui = &w.ui;
+    let _in = w._rt.enter();
+    let (link, end) = shellglow_core::session::link();
+    let ended = ui.core.open_link("ended", link, (80, 24));
+    ui.show_session(&ended);
+    drop(end);
+    wait_for("the connection to end", &|| matches!(ended.state(), shellglow_core::live::State::Ended(_)));
+    connected(&w, "one");
+    connected(&w, "two");
+    ui.go("keys");
+    let first_closes_at_once = |why: &str, left: &[&str]| {
+        tab_to(ui, &tab_element(ui, "two"));
+        key(ui, Key::Home);
+        key(ui, Key::Delete);
+        assert!(!ui.api().get_prompt_open(), "{why}: it was asked about");
+        assert_eq!(titles(ui), left, "{why}");
+        ui.prompt("Rename this?", "", Some("old"), "Rename", false, Box::new(|_, _, _| {}));
+        shown(ui, "Rename this?");
+        key(ui, Key::Escape);
+        assert!(!ui.api().get_prompt_open(), "{why}");
+        key(ui, Key::Delete);
+        assert!(!ui.api().get_prompt_open(), "{why}: a tab has the keyboard");
+        assert_eq!(titles(ui), left, "{why}: a tab has the keyboard");
+        window_keys_answer(ui, why);
+    };
+    first_closes_at_once("nothing to lose", &["one", "two"]);
+    ask_before_closing(ui, false);
+    first_closes_at_once("told not to ask", &["two"]);
 }
 
 /// The palette and the shortcuts page offer what the tab's menu does, so a terminal's keys can't keep it away.

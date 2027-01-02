@@ -100,9 +100,10 @@ component Tab inherits Rectangle {
     in-out property <int> cursor: -1;
     property <bool> wanted: cursor == index;
     property <bool> stop: cursor >= 0 ? wanted : data.active;
-    // Its menu or a question is over it: the keyboard comes back after.
+    // Its menu or a question is over it: the keyboard comes back after. Not while what came in its place is there, the
+    // lock or another dialog. What is only beside the tabs (the host sheet) isn't waited for.
     property <bool> lent;
-    property <bool> covered: Api.menu-open || Api.prompt-open;
+    property <bool> covered: Api.locked || Api.covers-tabs;
     changed covered => { if (!root.covered && root.lent) { root.lent = false; root.cursor = root.index; keys.focus(); } }
     changed wanted => { if (root.wanted) { keys.focus(); } }
     keys := FocusScope {
@@ -129,7 +130,12 @@ component Tab inherits Rectangle {
                 Api.menu-pick("rename");
                 return accept;
             }
-            if (e.text == Key.Delete) { Api.close-tab(root.data.id); return accept; }
+            if (e.text == Key.Delete) {
+                Api.close-tab(root.data.id);
+                // Only when that asks first. Closed at once, the tab has nothing to come back to.
+                root.lent = Api.prompt-open;
+                return accept;
+            }
             if (Roving.to(e.text, root.index, root.count, root.count, 1) < 0) { return reject; }
             root.cursor = Roving.to(e.text, root.index, root.count, root.count, 1);
             accept

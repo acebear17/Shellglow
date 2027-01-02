@@ -32,7 +32,8 @@ A marca de um separador distingue-se pela forma além da cor: um ponto cheio qua
 - **Ctrl+T** ou o botão **+** (**Novo separador**) abre um novo separador com os seus servidores, pronto para escolher um ou escrever um endereço.
 - **Ctrl+Shift+T** abre um terminal neste computador.
 - Feche um separador com o seu **×** (**Fechar separador**), com o clique do botão do meio, ou com **Fechar** no seu menu. Se ainda houver algo ligado, o Shellglow pergunta primeiro **Fechar este separador?**.
-- **Ctrl+Shift+W** fecha o painel em que está.
+- **Ctrl+Shift+W** fecha o painel em que está, na página Terminais e num novo separador.
+- Um terminal neste computador conta como ligado até a sua shell terminar; uma vista dos comandos de um programa de IA não conta. Para fechar sem perguntas, desligue **Confirmar antes de fechar uma sessão em curso** em [Definições › Terminal](#settings-terminal).
 
 #### Passar de um separador para outro
 
@@ -82,7 +83,7 @@ Cada painel tem uma barra de título. Arraste-a:
 - para os separadores, para fazer dele um separador próprio (**Separador próprio**);
 - para fora da janela, para lhe dar uma janela própria (**Janela própria**).
 
-Feche um painel com o **×** da sua barra de título. Quando um separador só tem um painel, a barra de título fica escondida.
+Feche um painel com o **×** da sua barra de título. Se o terminal ainda estiver ligado, o Shellglow pergunta primeiro **Fechar este painel?**. Quando um separador só tem um painel, a barra de título fica escondida.
 
 @index: painéis divididos; dividir para a direita; dividir para baixo; quatro painéis; grelha; Ctrl+Shift+D; Ctrl+Shift+E; mover painel
 

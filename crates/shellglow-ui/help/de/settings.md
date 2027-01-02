@@ -78,7 +78,7 @@ Wie Terminals aussehen und wie sich Kopieren und Einfügen verhalten. Siehe auch
 - **Zwischenablage-Zugriff durch entfernte Programme**: ob Programme in einem Terminal Text in Ihre Zwischenablage legen dürfen. **Aus** oder **Nur kopieren** (der Standard). Lesen können sie sie nie: **Kopieren und einfügen** wirkt wie **Nur kopieren**. Remotedesktops haben eine eigene Einstellung für die Zwischenablage.
 - **Anklickbare Links**: macht Links in der Ausgabe anklickbar. Standardmäßig an.
 - **Tabs mit neuer Ausgabe markieren**: setzt eine Markierung auf Hintergrund-Tabs mit neuer Ausgabe. Standardmäßig an.
-- **Vor dem Schließen einer laufenden Sitzung bestätigen**: fragt nach, bevor ein Tab geschlossen wird, der noch verbunden ist. Standardmäßig an.
+- **Vor dem Schließen einer laufenden Sitzung bestätigen**: fragt nach, bevor ein Tab oder Bereich geschlossen wird, dessen Terminal noch verbunden ist. Standardmäßig an.
 
 @index: Schrift; Schriftart; Schriftgröße; Verlauf; Verlaufszeilen; Scrollback; Cursor; Farbschema; Kopieren und Einfügen; gefährliches Einfügen; Zwischenablage
 
