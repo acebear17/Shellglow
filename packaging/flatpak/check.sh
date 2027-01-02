@@ -30,11 +30,17 @@
 # folder is root's, and kept open from the moment after it was made. On every way out, a signal's (HUP, INT, QUIT,
 # PIPE, TERM) among them, the check takes away what it made, and only while that is still as the check left it:
 # what was changed meanwhile, or holds something else, stays, and the check fails. When it can't take something
-# away, it fails and names what is left. When it is killed outright (kill -9, another signal, the power), nothing is
-# taken away: the lock stays, and so does the file, which turns local shells off for every account while it is
-# still root's (until (c)). It refuses to run as root, where a managed policy is there
-# already, beside another Shellglow, and in an account whose Flatpak has a vault: the vault is the account's,
-# whatever the data folder. Only made-up data, on a computer or in an account that can be thrown away.
+# away, it fails and names what is left. Three ways out leave something:
+#   - killed outright (kill -9, another signal, the power), it takes nothing away;
+#   - where sudo asks for a password and the terminal is closed, sudo has nowhere to ask any more: the lock, the file
+#     and the folders stay, and nobody reads the lines that name them;
+#   - when sudo is cut off (Ctrl+C) just as it has made the lock or a folder, the check can't tell whether that is its
+#     own. It stays, with the folders it is in, and the check names them.
+# The file turns local shells off for every account while it is still root's (until (c)). docs/testing.md says how
+# to take these away by hand.
+# It refuses to run as root, where a managed policy is there already, beside another Shellglow, and in an account
+# whose Flatpak has a vault: the vault is the account's, whatever the data folder. Only made-up data, on a computer
+# or in an account that can be thrown away.
 set -eu
 app=io.github.acebear17.Shellglow
 etc=/etc/shellglow
@@ -52,7 +58,9 @@ try=""           # the try that is on
 launcher=""      # its `flatpak run`, a child of this shell, until the check is done with it
 instance=""      # the number Flatpak gave that start, once it was read
 child_pid=""     # the process Flatpak ends for that number
-locked=""        # what `pin` noted of the lock (kept open on 5), while it is this trial's
+locked=""        # what `pin` noted of the lock (kept open on 5), while it is this trial's. "unknown" if it couldn't
+unsure=""        # folders that may be the check's or somebody else's: made since it last looked, and not noted
+absent=""        # the folders for the policy that weren't there when the check last looked
 policy_pinned="" # device and inode of the policy file, kept open on descriptor 9, while the check answers for it
 policy_owner=""  # the user and group of that file as the check left it: this account's, root's, this account's again
 managed_was=""   # the folder that file is in when the file gets its name: device:inode, owner, permissions
@@ -112,6 +120,9 @@ pin() {
     [ -n "$pinned" ]
 }
 
+# Whether nothing has the name $1, seen from a folder this account may look into: elsewhere it isn't known.
+gone() { [ -x "${1%/*}" ] && [ ! -e "$1" ] && [ ! -L "$1" ]; }
+
 # As root and in one go: looks whether the name still leads to the file this trial made and keeps open, as the
 # check left it, and only then does $1 to it. As the check left it is: the user and group it gave the file, permissions
 # 644, and the very bytes it wrote, compared as they are and not through a shell's variable, which loses some.
@@ -124,6 +135,8 @@ pin() {
 # 0: done. 10: no file of that name. 11: it isn't the check's file, or isn't as the check left it. 14: the folder
 # isn't as it was. 15: it holds something else. Anything else: couldn't look, or couldn't do it. After 10 and 11
 # the check no longer answers for what has the name, and nothing later touches it.
+# A sudo that was cut off (Ctrl+C) may have done it all the same: then what is there now counts. The owner is that of
+# the file kept open, whatever has its name.
 policy_do() {
     did=0
     held=yes
@@ -158,6 +171,13 @@ policy_do() {
             if [ -e "$2" ] || [ -L "$2" ]; then exit 13; fi
             ;;
         esac' sh "$1" "$policy" "$policy_pinned" "$policy_owner" "$wanted" "$mine" "$managed" "$managed_was" || did=$?
+    if [ "$did" -gt 128 ]; then
+        now=$(stat -L -c %u:%g /dev/fd/9) || now=""
+        case "$1:$now" in
+        root:0:0 | "account:$mine") did=0 ;;
+        remove:*) if gone "$policy"; then did=0; fi ;;
+        esac
+    fi
     case "$did" in
     0)
         case "$1" in
@@ -194,8 +214,10 @@ policy_stood() {
 
 # Removes folder $1, as root and in one go, and only while it is the one `pin` noted as $2. 0: removed. 10: no
 # folder of that name. 11: another one has the name, or its owner, group or permissions aren't what they were.
-# 12: it isn't empty. Anything else: couldn't look, or couldn't remove it.
+# 12: it isn't empty. Anything else: couldn't look, or couldn't remove it. Gone after a sudo that was cut off is
+# removed, too.
 folder_away() {
+    went=0
     # shellcheck disable=SC2016 # expanded by root's shell
     sudo sh -c '
         if [ ! -e "$1" ] && [ ! -L "$1" ]; then exit 10; fi
@@ -205,7 +227,9 @@ folder_away() {
         if rmdir "$1" 2> /dev/null; then exit 0; fi
         inside=$(ls -A "$1") || exit 1
         [ -z "$inside" ] || exit 12
-        exit 1' sh "$1" "$2"
+        exit 1' sh "$1" "$2" || went=$?
+    if [ "$went" -gt 128 ] && gone "$1"; then went=0; fi
+    return "$went"
 }
 
 # The policy file and the folders this trial made, away again, and nothing else. What couldn't be taken away
@@ -258,7 +282,7 @@ policy_away() {
             ;;
         12)
             if [ -z "$policy_pinned" ] && [ -z "$kept" ]; then
-                echo "::error::$folder, which the check made, holds something that isn't the check's, or isn't as the check left it: left as it is" >&2
+                echo "::error::$folder, which the check made, holds something the check doesn't know as its own, or not as it left it: left as it is" >&2
             fi
             kept="$kept $entry"
             away=1
@@ -625,10 +649,29 @@ cleanup() {
     held=""
     signalled=""
     leaving=yes
+    # A sudo that was cut off may have given the file its name without the check noting it. The file is the one kept
+    # open, so that can be told.
+    if [ -n "$stage" ] && [ -z "$policy_owner" ] && named=$(stat -c %d:%i "$policy" 2> /dev/null) \
+        && [ "$named" = "$(stat -L -c %d:%i /dev/fd/9 2> /dev/null)" ]; then
+        policy_pinned=$named
+        policy_owner=$mine
+        echo "::warning::$policy is the check's own file: sudo was cut off once it had given the file that name" >&2
+    fi
+    # A folder it may have made in the same way can't be told from somebody else's. Until `managed_was` is set, the
+    # check is still making them.
+    if [ -z "$managed_was" ]; then
+        for folder in $absent; do
+            case " $folders_made" in
+            *" $folder="*) ;;
+            *) if [ -e "$folder" ]; then unsure="$unsure $folder"; fi ;;
+            esac
+        done
+    fi
     policy_away || [ "$code" != 0 ] || code=1
     end_app || [ "$code" != 0 ] || code=1
     probes_away || [ "$code" != 0 ] || code=1
-    if [ -n "$locked" ]; then
+    # One that couldn't be kept open is named below, like a folder.
+    if [ -n "$locked" ] && [ "$locked" != unknown ]; then
         result=0
         folder_away "$lock" "$locked" || result=$?
         case "$result" in
@@ -659,6 +702,10 @@ cleanup() {
         echo "::error::the check couldn't take away what it made. Still there, to take away by hand: $*" >&2
         [ "$code" != 0 ] || code=1
     fi
+    for folder in $unsure; do
+        echo "::error::$folder is there, and wasn't when the check last looked. Either somebody else made it, or the check did and was cut off before it could note that. It can't tell, so the folder stays. If nobody else made it: sudo rmdir $folder" >&2
+        [ "$code" != 0 ] || code=1
+    done
     if [ -n "$clock_lost" ]; then
         echo "::error::the kernel's clock (/proc/uptime) couldn't be read, so the times the check went by aren't known" >&2
         [ "$code" != 0 ] || code=1
@@ -723,23 +770,29 @@ if [ -e "$home/.var/app/$app/data/shellglow/vault.sgv" ]; then
 fi
 
 # One trial on a computer at a time: the policy is the whole computer's. /run is emptied when the computer starts.
+gone "$lock" || fail "couldn't take $lock: another trial runs on this computer, or one that was killed or cut off left the folder (then: sudo rmdir $lock)"
+made=0
 held=yes
-if sudo mkdir -m 755 "$lock"; then
+sudo mkdir -m 755 "$lock" || made=$?
+if [ "$made" = 0 ]; then
     locked=unknown
     if pin "$lock" 5; then locked=$pinned; fi
     release
     [ -n "$pinned" ] || fail "couldn't keep $lock open, so it can't be told from another trial's: take it away by hand (sudo rmdir $lock)"
 else
+    if [ "$made" -gt 128 ] && [ -e "$lock" ]; then unsure=$lock; fi
     release
-    fail "couldn't take $lock: another trial runs on this computer, a killed one left the folder (then: sudo rmdir $lock), or sudo said no"
+    fail "couldn't take $lock: another trial has just begun on this computer, or sudo said no or was cut off"
 fi
 
 # A policy that is there would change what every try shows, and isn't this check's to move. Looked at now, and
 # once more just before the check creates its own.
 policy_tree_clear() {
+    absent=""
     for part in "$etc" "$policies" "$managed"; do
         [ ! -L "$part" ] || fail "$part is a link: the Flatpak can't read a policy through one"
         [ -d "$part" ] || [ ! -e "$part" ] || fail "$part isn't a folder"
+        [ -e "$part" ] || absent="$absent $part"
     done
     if [ -d "$managed" ]; then
         found=$(sudo ls -A "$managed") || fail "couldn't look into $managed"
