@@ -53,7 +53,7 @@ Every method has a default except identity, `fill` and `close`. Implement what y
 | | `key(ui, key)`, `pointer(ui, at)`, `wheel(ui, dx, dy, x, y)` | Input, from `Api.content-key` / `content-pointer` / `content-wheel`. |
 | Clipboard | `clipboard()` | Whether Copy and Paste apply now. |
 | | `copy(ui)`, `paste(ui, text)` | Called by the generic Copy and Paste actions. |
-| Ending | `closing(ui)` | `Closing::Free`; `Closing::Unsaved { name, title, text }` when it holds changes that were never saved; or `Closing::Ask { title, text }` to confirm first, which the default makes of `ends`. |
+| Ending | `closing(ui)` | `Closing::Unsaved { name, title, text }` while it holds changes that were never saved. Otherwise what `ends()` gives, as the default does: `Closing::Ask { title, text }`, or `Closing::Free` for `None`. The question before a pane, a tab or a window closes comes from `ends()`: with an `Ask` made here alone, it closes without one. |
 | | `ends(ui)` | What closing it ends that isn't an unsaved change: an `Ending` with the question's title and words, `which` (the number of this connection or run: another one for the next) and `connected` (it is a connection, as a terminal has). Say it also while something is unsaved. `None` by default. |
 | | `save_then(ui, then)` | Asked of what answered `Closing::Unsaved`, when the person chose to save: save, then call `then` with whether it went well. `false` keeps everything open. |
 | | `close(ui)` | Release everything: connection, pictures, memory. Called once, after the pane left its tab. |

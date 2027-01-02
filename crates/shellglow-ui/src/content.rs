@@ -204,7 +204,10 @@ pub trait Content {
 
     // ---- ending ----
 
-    /// What closing takes, asked before [`Content::close`]. Not asked while the app is locked.
+    /// What closing takes, asked before [`Content::close`]. Not asked while the app is locked. Say
+    /// [`Closing::Unsaved`] here while it holds changes never saved, and otherwise what [`Content::ends`] gives,
+    /// as this default does: the question before a pane, a tab or a window closes comes from there. A
+    /// [`Closing::Ask`] made here alone is only counted when Shellglow closes.
     fn closing(&self, ui: &Ui) -> Closing {
         self.ends(ui).map_or(Closing::Free, Closing::from)
     }
