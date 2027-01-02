@@ -152,10 +152,10 @@ def installers(release: dict, version: str) -> dict[str, dict]:
     return found
 
 
-def pull_requests(get: Get, version: str, submitter: str) -> list[dict]:
-    """The catalog's pull requests that name this package, open and closed, and our own."""
+def search(get: Get) -> dict[int, dict]:
+    """The catalog's pull requests that name this package anywhere, open and closed, by number."""
     found = {}
-    # All that name it anywhere. A search only gives its first thousand.
+    # A search only gives its first thousand.
     asked = quote(f"repo:{CATALOG} is:pr {IDENTIFIER.split('.')[1]}")
     total = None
     for page in range(1, 11):
@@ -173,6 +173,19 @@ def pull_requests(get: Get, version: str, submitter: str) -> list[dict]:
             break
     if len(found) != total:
         raise Unanswered(f"the search for pull requests gave {len(found)} of {total}")
+    return found
+
+
+def pull_requests(get: Get, version: str, submitter: str) -> list[dict]:
+    """The catalog's pull requests that name this package, open and closed, and our own."""
+    found = search(get)
+    if len(found) > 100:
+        # When one leaves the results between two pages and another comes, the count stays and one is passed over. The
+        # next reading has it.
+        again = search(get)
+        if again.keys() != found.keys():
+            raise Unanswered("the search for pull requests gave others when it was asked again")
+        found = again
     # A new one can take minutes to be found by a search. Ours are found by their branches, which wingetcreate names
     # after the package and the version.
     if submitter:
@@ -192,6 +205,22 @@ def pull_requests(get: Get, version: str, submitter: str) -> list[dict]:
 def version_in(path: str) -> str | None:
     """The version of this package whose folder a file is in."""
     return path[len(FOLDER) + 1:].split("/")[0] if path.lower().startswith(FOLDER.lower() + "/") else None
+
+
+def versions_at(get: Get, commit: str) -> set[str]:
+    """The versions of this package at a commit or branch of the catalog, whatever capitals its folders are written in:
+    winget-pkgs has some in both. So each folder on the way is looked for in the one above, and not finding it there is
+    an answer."""
+    def folders(tree: str) -> list[dict]:
+        answer = there(get, f"repos/{CATALOG}/git/trees/{tree}")
+        if answer["truncated"]:
+            raise Unanswered(f"{tree} has more in it than GitHub lists")
+        return [entry for entry in answer["tree"] if entry["type"] == "tree"]
+
+    trees = [commit]
+    for part in FOLDER.split("/"):
+        trees = [entry["sha"] for tree in trees for entry in folders(tree) if entry["path"].lower() == part.lower()]
+    return {entry["path"] for tree in trees for entry in folders(tree)}
 
 
 def now() -> float:
@@ -370,11 +399,8 @@ def versions_sent(get: Get, n: int, counted: int | None = None) -> set[str]:
     if files and len({f["filename"] for f in files}) == said and counted in (None, said):
         # Taking a version out doesn't send it.
         return {v for f in files if f["status"] != "removed" and (v := version_in(f["filename"]))}
-    # What the package's folder has at its commit, then. That can be asked of any, and "nothing there" is an answer
-    # once the commit is known to be there.
-    head = there(get, f"repos/{CATALOG}/git/ref/pull/{n}/head")["object"]["sha"]
-    there(get, f"repos/{CATALOG}/git/commits/{head}")
-    return {entry["name"] for entry in get(f"repos/{CATALOG}/contents/{FOLDER}?ref={head}") or [] if entry["type"] == "dir"}
+    # What the package's folder has at its commit, then. That can be asked of any.
+    return versions_at(get, there(get, f"repos/{CATALOG}/git/ref/pull/{n}/head")["object"]["sha"])
 
 
 def reason_not_to_send(get: Get, version: str, catalog: list[str], again: bool, submitter: str) -> tuple[str | None, int]:
@@ -438,10 +464,8 @@ def plan(get: Get, repository: str, wanted: str = "", again: bool = False, submi
     name = ".".join(map(str, version))
     architectures = tuple(sorted(installers(releases[version], name)))
     before = max((v for v in releases if v < version), default=None)
-    # Nothing there is the answer for a new package, but only from a catalog that answers.
-    there(get, f"repos/{CATALOG}")
-    listed = get(f"repos/{CATALOG}/contents/{FOLDER}") or []
-    catalog = sorted((e["name"] for e in listed if e["type"] == "dir" and number(e["name"])), key=number)
+    there_now = versions_at(get, there(get, f"repos/{CATALOG}")["default_branch"])
+    catalog = sorted((v for v in there_now if number(v)), key=number)
     reason, pull = reason_not_to_send(get, name, catalog, again, submitter)
     kind = "New version" if catalog else "New package"
     return Plan(name, ".".join(map(str, before)) if before else "", architectures, reason is None,

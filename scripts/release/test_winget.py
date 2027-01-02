@@ -16,7 +16,6 @@ import zipfile
 from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
-from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import winget  # noqa: E402
@@ -89,8 +88,8 @@ class Case(unittest.TestCase):
         for patched in mock.patch.object(winget.time, "sleep"),:
             patched.start()
             self.addCleanup(patched.stop)
-        # What the package's folder has at the commit of a pull request.
-        self.heads = {}
+        # What the package's folder has at the commit of a pull request, and how the folder is written.
+        self.heads, self.folder_there, self.cut = {}, winget.FOLDER, None
 
     def get(self, path, query="", order="", first="", after="0"):
         asked = first
@@ -105,9 +104,9 @@ class Case(unittest.TestCase):
         if path.startswith(f"repos/{REPOSITORY}/releases/tags/"):
             return next((r for r in self.releases if path.endswith("/" + r["tag_name"])), None)
         if path == catalog:
-            return {"full_name": winget.CATALOG}
-        if path == f"{catalog}/contents/{winget.FOLDER}":
-            return [{"name": v, "type": "dir"} for v in self.catalog] or None
+            return {"full_name": winget.CATALOG, "default_branch": "master"}
+        if m := re.fullmatch(rf"{catalog}/git/trees/(master|head-(\d+))((?::[^:]+)*)", path):
+            return self.tree(m[1], self.heads.get(int(m[2])) if m[2] else self.catalog, m[3].split(":")[1:])
         if path.startswith("search/issues?q="):
             # A search says less than the list does.
             items = [{k: p[k] for k in ("number", "title", "state", "html_url")} | {"pull_request": {"merged_at": p["merged_at"]}}
@@ -115,10 +114,6 @@ class Case(unittest.TestCase):
             return {"items": items[first:first + 100], "incomplete_results": self.incomplete, "total_count": len(items)}
         if m := re.fullmatch(rf"{catalog}/git/ref/pull/(\d+)/head", path):
             return {"object": {"sha": f"head-{m[1]}"}} if int(m[1]) in self.heads else None
-        if m := re.fullmatch(rf"{catalog}/git/commits/head-(\d+)", path):
-            return {}
-        if m := re.fullmatch(rf"{catalog}/contents/{winget.FOLDER}\?ref=head-(\d+)", path):
-            return [{"name": v, "type": "dir"} for v in self.heads[int(m[1])]] or None
         if path == "graphql":
             self.assertEqual(query, winget.OPEN)
             listed = sorted((p for p in every.values() if p["state"] == "open"), key=lambda p: -p["number"])
@@ -144,6 +139,16 @@ class Case(unittest.TestCase):
         if whole == f"{catalog}/issues/events?per_page=100":
             return [{"id": 1, "event": "labeled", "created_at": "2020-01-01T00:00:00Z", "issue": None}]
         raise AssertionError(f"asked for {path}")
+
+    def tree(self, commit, versions, way):
+        """A folder of the catalog as GitHub gives it: what is right in it, here named by the way to it."""
+        if versions is None:
+            return None
+        parts = self.folder_there.split("/") if versions else ["manifests", "s"]
+        self.assertEqual(way, parts[:len(way)])
+        inside = [parts[len(way)]] if len(way) < len(parts) else versions if versions else []
+        return {"truncated": len(way) == self.cut, "tree": [{"path": "README.md", "type": "blob", "sha": ""}, *(
+            {"path": name, "type": "tree", "sha": ":".join([commit, *way, name])} for name in (*inside, "other"))]}
 
     def plan(self, *args, **options):
         return winget.plan(self.get, REPOSITORY, *args, **options)
@@ -241,6 +246,37 @@ class Plan(Case):
 
             with self.subTest(total=100 + len(extra)), self.assertRaises(winget.Unanswered):
                 winget.plan(get, REPOSITORY)
+
+    def test_one_that_comes_on_top_between_two_pages_of_the_search_is_not_passed_over(self):
+        # The hundredth is then on the second page too, and the different ones are as many as were counted at first.
+        older = [pull(n, version="0.4.0", state="closed") for n in range(1, 102)]
+        self.searched, self.others = older, older
+
+        def get(path, **fields):
+            if path.startswith("search/issues") and path.endswith("&page=2"):
+                self.searched = [pull(103, state="closed"), *older]
+            return self.get(path, **fields)
+
+        with self.assertRaisesRegex(winget.Unanswered, "changed from 101 to 102"):
+            winget.plan(get, REPOSITORY)
+
+    def test_one_that_leaves_the_search_as_another_comes_hides_none(self):
+        older = [pull(n, version="0.4.0", state="closed") for n in range(1, 101)]
+        closed, new = pull(101, state="closed"), pull(102, version="0.4.0", state="closed")
+        self.others = [*older, closed, new]
+        asked = []
+
+        def get(path, **fields):
+            if path.startswith("search/issues"):
+                asked.append(path)
+                # Between the two pages, once: the closed one moves to the page that was read already.
+                self.searched = [*older, closed] if len(asked) == 1 else [*older[1:], closed, new]
+            return self.get(path, **fields)
+
+        with self.assertRaisesRegex(winget.Unanswered, "gave others"):
+            winget.plan(get, REPOSITORY)
+        # The next run finds it.
+        self.assertRegex(winget.plan(get, REPOSITORY).reason, "closed without merging")
 
     def test_one_that_no_search_finds_counts(self):
         others = [pull(n, files=[("added", "manifests/o/Other/App/1.0/Other.App.yaml")]) for n in range(100, 330)]
@@ -386,6 +422,31 @@ class Plan(Case):
                 setattr(self, where, [pull(7, files=files)])
                 with self.subTest(folder, where=where):
                     self.assertEqual(self.plan().pull, 7)
+
+    def test_the_folder_is_found_however_it_is_written_there(self):
+        for folder in winget.FOLDER, winget.FOLDER.lower(), winget.FOLDER.upper():
+            self.folder_there = folder
+            with self.subTest(folder, where="catalog"):
+                self.catalog, self.others = ["0.4.0", "0.5.0"], []
+                self.assertRegex(self.plan().reason, "catalog has 0.5.0")
+            # One whose files GitHub can't list.
+            with self.subTest(folder, where="pull request"):
+                self.catalog, self.others, self.heads = ["0.4.0"], [pull(7, title="New things") | {"files": []}], {7: ["0.5.0"]}
+                self.assertEqual((self.plan().send, self.plan().pull), (False, 7))
+
+    def test_folders_in_both_spellings_count_together(self):
+        root = f"repos/{winget.CATALOG}/git/trees/"
+        def tree(**inside):
+            return {"truncated": False, "tree": [{"path": k.lstrip("v").replace("_", "."), "type": "tree", "sha": v} for k, v in inside.items()]}
+        self.answers |= {root + "master": tree(manifests="m"), root + "m": tree(s="s"), root + "s": tree(Shellglow="A", shellglow="b"),
+                         root + "A": tree(Shellglow="A1"), root + "b": tree(shellglow="b1"), root + "A1": tree(v0_4_0="x"), root + "b1": tree(v0_5_0="y")}
+        self.assertEqual(winget.versions_at(self.get, "master"), {"0.4.0", "0.5.0"})
+        self.assertRegex(self.plan().reason, "catalog has 0.5.0")
+
+    def test_a_folder_that_is_not_listed_whole_is_no_answer(self):
+        for self.cut in range(5):
+            with self.subTest(self.cut), self.assertRaisesRegex(winget.Unanswered, "more in it than GitHub lists"):
+                self.plan()
 
     def test_two_open_ones_are_for_a_person(self):
         self.searched = [pull(7), pull(8, who="someone-else")]
@@ -665,6 +726,29 @@ class Meanwhile(unittest.TestCase):
                     else:
                         self.assertEqual(world.look(page), {1})
                     self.assertGreater(len(begun), 1)
+
+    def test_a_last_look_that_ends_early_on_a_later_page_is_no_answer(self):
+        # 20 gets our files after it was read, then eight others change: it is on the third page of the last look, and
+        # the second says that it is the last. What is begun again after that is one page, and both counts are right.
+        history = [(1003, 20, World.OURS), *((1004, n, World.OTHER) for n in range(1, 6)),
+                   *((1000 + n, n, World.OTHER) for n in range(6, 9))]
+        for persistent in False, True:
+            world = World(dict.fromkeys(range(1, 21), World.OTHER), history)
+            cut = []
+
+            def fault(order, page, answer, world=world, cut=cut, persistent=persistent):
+                if order == "UPDATED_AT" and page == 2 and (persistent or not cut):
+                    cut.append([node["number"] for node in answer["nodes"]])
+                    answer["pageInfo"]["hasNextPage"] = False
+
+            world.fault = fault
+            with self.subTest(persistent=persistent):
+                if persistent:
+                    with self.assertRaisesRegex(winget.Unanswered, "only 6 of 20"):
+                        world.look()
+                else:
+                    self.assertEqual(world.look(), {20})
+                self.assertTrue(cut and 20 not in cut[0])
 
     def test_a_refresh_cannot_stop_on_a_partly_repeated_page(self):
         # The first scan saw 7 before its files changed. The refresh lists 4,6,5 then 5,3,2
