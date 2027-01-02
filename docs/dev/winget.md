@@ -11,10 +11,10 @@ The first release `winget.yml` can send is 0.4.0: up to 0.3.1 there was a separa
 
 | Job | Does | Credential |
 |---|---|---|
-| `plan` | Picks the release and asks winget-pkgs whether it has it, or a pull request for it (`scripts/release/winget.py`) | the run's own, reading only |
-| `manifests` | Takes the release's own `winget-manifests.zip` and its installers, checked against the signed `SHA256SUMS` (`scripts/release/published.sh`). Makes the manifests again from those installers, with the `packaging/winget/make.ps1` of the commit `release.yml` attested them for, and stops if the two differ in anything they say. Runs `winget validate` | the same |
+| `plan` | Picks the release and asks winget-pkgs whether it has it, or a pull request for it (`scripts/release/winget.py`). A run that is to send stops here unless the `winget` environment asks a person and is for `main` alone | the run's own, reading only |
+| `manifests` | Takes the release's own `winget-manifests.zip` and its installers, checked against the signed `SHA256SUMS` (`scripts/release/published.sh`). Makes the manifests again from those installers, with the `packaging/winget/make.ps1` of the commit `release.yml` attested them for, and stops if the two differ in anything they say. Runs `winget validate`. The jobs after it refuse any manifests but these, by their SHA-256 | the same |
 | `check` | On x64 and on ARM64, winget itself installs, updates from the release before, and removes Shellglow with them (`packaging/winget/check.ps1`). Every installer it runs was checked against its release's signed list | the same |
-| `submit` | Waits for the `winget` environment gate, asks again whether it is still needed, and opens the pull request with wingetcreate | the `winget` environment's token |
+| `submit` | Waits for the `winget` environment gate, asks again whether that gate is there and whether the release is still to be sent, and opens the pull request with wingetcreate | the `winget` environment's token |
 | `confirm` | Reads the three files of that one pull request, whole and at its commit, and compares all they say with what was checked. It has to be ours, for the catalog's main branch, and add nothing else | the run's own, reading only |
 
 It looks by itself because nothing can tell it. `release.yml` publishes with the repository's own token, and GitHub starts no workflow for what that token does, so `on: release` would never run. See [Sending sooner](#sending-sooner).
@@ -38,6 +38,8 @@ If winget-pkgs closed the pull request without merging it, scheduled runs do not
 **When `confirm` fails,** the pull request is already public in winget-pkgs and either differs from the verified manifests, targets the wrong repository or branch, adds unexpected files, or does not match `WINGET_SUBMITTER`. The run log lists the exact differences.
 
 **One at a time.** Submission runs share the `winget-submit` concurrency group without `cancel-in-progress`, so a run waiting on the `winget` environment gate queues the next one and GitHub retains at most one queued run.
+
+**Switching it off.** When `WINGET_SUBMIT` is anything but `true`, no run started after that sends. One that has started may not see the change, also while it waits at the gate: it has to be cancelled or rejected.
 
 ## Try it without sending
 

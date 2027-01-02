@@ -188,8 +188,9 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: winget-manifests, path: manifests }
-      # Asked again: days may have passed until the approval. Someone may have sent it meanwhile, a newer release may be
-      # out, or sending switched off. A run started again after it failed halfway stops here too.
+      # Asked again: days may have passed until the approval. Someone may have sent it meanwhile, or a newer release may
+      # be out. A run started again after it failed halfway stops here too. WINGET_SUBMIT is looked at once more, but a
+      # run that has started may not see that it was switched off: only cancelling or rejecting the run is sure.
       - name: Still to be sent
         id: still
         env:

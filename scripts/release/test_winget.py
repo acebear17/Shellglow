@@ -587,6 +587,22 @@ class Plan(Case):
         said = self.plan("0.5.0")
         self.assertEqual((said.send, said.pull), (False, 7))
 
+    def test_a_release_that_is_gone_when_it_is_asked_for_again_is_not_sent(self):
+        # Made a draft or a pre-release while the list was read, or left out of an answer that has nothing in it.
+        was, get = self.releases, self.get
+        for what, left in (("a draft", [*was[:-1], was[-1] | {"draft": True}]), ("a pre-release", [*was[:-1], was[-1] | {"prerelease": True}]),
+                           ("deleted", was[:-1]), ("an empty list", [])):
+            def later(path, left=left, **fields):
+                if path.startswith("search/"):
+                    self.releases = left
+                return get(path, **fields)
+
+            self.releases = was
+            with self.subTest(what):
+                said = winget.plan(later, REPOSITORY)
+                self.assertEqual((said.send, said.version), (False, "0.5.0"))
+                self.assertIn("doesn't list 0.5.0", said.reason)
+
     def test_a_release_that_comes_out_while_the_list_is_read_counts(self):
         # Reading it takes up to twenty minutes, and this answer is the last before it is sent.
         asked, get = [], self.get
@@ -1471,21 +1487,23 @@ class Workflow(unittest.TestCase):
         self.assertEqual([name for name, step in steps.items() if re.search(r"secrets\b|WINGET_CREATE_GITHUB_TOKEN", "\n".join(step))], ["The pull request"])
         self.assertNotRegex("\n".join(before), r"secrets\b|WINGET_CREATE_GITHUB_TOKEN")
         self.assertIn("          WINGET_CREATE_GITHUB_TOKEN: ${{ secrets.WINGET_CREATE_GITHUB_TOKEN }}", steps["The pull request"])
-        # And it is no action.
+        # And that step runs nothing of ours, in whatever way, nor an action.
+        self.assertNotRegex("\n".join(steps["The pull request"]), r"uses:|python|\.ps1|scripts/|packaging/")
         self.assertEqual(re.findall(r"^        (\w[\w-]*):", "\n".join(steps["The pull request"]), re.MULTILINE), ["id", "if", "env", "run"])
 
     @unittest.skipUnless(POWERSHELL or os.environ.get("CI"), "needs PowerShell")
     def test_the_step_with_the_token_runs_wingetcreate_and_nothing_else(self):
-        # What PowerShell itself reads as a command in it, so no script and no program is passed over.
+        # What PowerShell itself reads as a command in it, and as a call into .NET, which can start a program too.
         parse = ("$ast = [Management.Automation.Language.Parser]::ParseInput([IO.File]::ReadAllText($env:SCRIPT), [ref]$null, [ref]$null); "
-                 "$ast.FindAll({ $args[0] -is [Management.Automation.Language.CommandAst] }, $true) | ForEach-Object { $_.CommandElements[0].Extent.Text }")
+                 "$ast.FindAll({ $args[0] -is [Management.Automation.Language.CommandAst] }, $true) | ForEach-Object { $_.CommandElements[0].Extent.Text }; "
+                 "$ast.FindAll({ $args[0] -is [Management.Automation.Language.InvokeMemberExpressionAst] }, $true) | ForEach-Object { \"$($_.Expression.Extent.Text)::$($_.Member.Extent.Text)\" }")
         with tempfile.TemporaryDirectory() as folder:
             file = Path(folder) / "step"
             file.write_text(self.script("submit", "The pull request"), encoding="utf-8")
             done = subprocess.run([POWERSHELL, "-NoProfile", "-NonInteractive", "-Command", parse], env=os.environ | {"SCRIPT": str(file)},
                                   capture_output=True, text=True, check=True, timeout=60)
         self.assertEqual([c for c in done.stdout.split("\n") if c.strip() and c.strip() not in ("Tee-Object", "ForEach-Object", "Select-Object", "Out-File")],
-                         [r'"$env:RUNNER_TEMP\wingetcreate.exe"'])
+                         [r'"$env:RUNNER_TEMP\wingetcreate.exe"', "[regex]::Matches"])
 
     def test_no_failure_is_passed_over(self):
         # Not in the jobs before it either: `submit` needs them to have passed.
@@ -1614,6 +1632,18 @@ class Workflow(unittest.TestCase):
         self.assertNotRegex("\n".join(before), "TOKEN|github.token")
 
     @unittest.skipUnless(shutil.which("bash"), "needs bash")
+    def test_no_pull_request_is_compared_with_other_manifests(self):
+        python = 'python3() { echo "asked: $*"; [ "$2" != "$FAILS" ]; }\n'
+        for fails, asked in ("digest", ["digest"]), ("confirm", ["digest", "confirm"]), ("", ["digest", "confirm"]):
+            with self.subTest(fails), tempfile.TemporaryDirectory() as folder:
+                (Path(folder) / "step.sh").write_text(python + self.script("confirm", "As it was checked"), encoding="utf-8", newline="\n")
+                # As GitHub runs a step that names no shell.
+                done = subprocess.run([shutil.which("bash"), "-e", "step.sh"], cwd=folder, capture_output=True, text=True, check=False, env=os.environ | {
+                    "FAILS": fails, "DIGEST": "1a2b", "VERSION": "0.5.0", "PULL": "9", "SUBMITTER": SUBMITTER})
+                self.assertEqual(done.returncode != 0, fails != "", done.stderr)
+                self.assertEqual(re.findall(r"^asked: scripts/release/winget\.py (\w+)", done.stdout, re.MULTILINE), asked)
+
+    @unittest.skipUnless(shutil.which("bash"), "needs bash")
     def test_the_commit_is_the_one_the_release_was_attested_for(self):
         def run(answer, code=0):
             with tempfile.TemporaryDirectory() as folder:
@@ -1624,6 +1654,10 @@ class Workflow(unittest.TestCase):
                 output = Path(folder) / "output"
                 return done.returncode, output.read_text() if output.exists() else "", (Path(folder) / "asked").read_text()
 
+        # With these, a command that fails in the middle of a line ends the step. PowerShell, Windows' own, can't read it.
+        self.assertIn("        shell: bash", self.steps("manifests")["The commit it was made of"])
+        # To read what a release was attested for, and nothing more.
+        self.assertIn("    permissions: { contents: read, attestations: read }", self.jobs["manifests"])
         commit = "1a" * 20
         # A release whose last job ran twice is attested twice.
         for answer in f"{commit}\n", f"{commit}\n{commit}\n", f"{commit}\r\n":

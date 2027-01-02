@@ -11,13 +11,13 @@ wingetcreate is what sends (docs/dev/winget.md).
     python3 scripts/release/winget.py confirm --version 0.4.0 --manifests winget --pull 123 --submitter someone
 
 `plan` picks the newest full release, or the one named, and says whether it still has to be sent: not when the catalog
-has it, a pull request puts it there, whatever its title, or a newer one is out. It refuses a draft, a pre-release, a
-release whose files can still change, and those before 0.4.0, which had an installer for each scope (ADR 0034).
-`unpack` takes the three manifests out of the release's archive. `digest` names their content, and refuses others with
-`--same`. `verify` refuses manifests that don't name exactly the published installers, by their own addresses, with
-the SHA-256 GitHub has for them; that don't name Microsoft's runtime for every entry; or that say anything else than
-those in `--expected`. `runtime` gives the version of it they ask for, by processor. `confirm` compares one pull
-request, at its newest commit, with the manifests: whose it is, and all of its three files.
+has it, a pull request puts it there, whatever its title, or it isn't the newest one any more. It refuses a draft, a
+pre-release, a release whose files can still change, and those before 0.4.0, which had an installer for each scope
+(ADR 0034). `unpack` takes the three manifests out of the release's archive. `digest` names their content, and refuses
+others with `--same`. `verify` refuses manifests that don't name exactly the published installers, by their own
+addresses, with the SHA-256 GitHub has for them; that don't name Microsoft's runtime for every entry; or that say
+anything else than those in `--expected`. `runtime` gives the version of it they ask for, by processor. `confirm`
+compares one pull request, at its newest commit, with the manifests: whose it is, and all of its three files.
 
 Needs `gh` with a token that can read public repositories: GH_TOKEN, and GITHUB_REPOSITORY for the releases. The
 answers go to GITHUB_OUTPUT and GITHUB_STEP_SUMMARY too, where those are set.
@@ -470,10 +470,11 @@ def plan(get: Get, repository: str, wanted: str = "", again: bool = False, submi
     there_now = versions_at(get, there(get, f"repos/{CATALOG}")["default_branch"])
     catalog = sorted((v for v in there_now if number(v)), key=number)
     reason, pull = reason_not_to_send(get, name, catalog, again, submitter)
-    # Asked at the end, and again: reading that list takes minutes, in which one can come out.
-    newest = max(full_releases(get, repository), default=version)
-    if reason is None and newest > version:
-        reason = f"{'.'.join(map(str, newest))} is out, and only the newest release is sent"
+    # Asked at the end, and again: reading that list takes minutes, in which one can come out, or this one be withdrawn.
+    newest = max(full_releases(get, repository), default=())
+    if reason is None and newest != version:
+        reason = (f"{'.'.join(map(str, newest))} is out, and only the newest release is sent" if newest > version
+                  else f"GitHub doesn't list {name} as a full release any more")
     kind = "New version" if catalog else "New package"
     return Plan(name, ".".join(map(str, before)) if before else "", architectures, reason is None,
                 f"{kind}: {IDENTIFIER} version {name}", reason or f"winget's catalog doesn't have {name}", pull)
