@@ -747,6 +747,42 @@ fn shift_selection_keeps_an_explicit_first_row_anchor_after_a_ctrl_move() {
 }
 
 #[test]
+fn a_run_with_no_start_keeps_the_row_it_began_on() {
+    let w = world();
+    let shift_to = |row: i32, selected: &[&str]| {
+        w.ui.file_cursor(1, row, false, true);
+        assert_eq!(w.ui.api().get_right().cursor, row);
+        check_file_choice(&w, selected);
+    };
+
+    // Nobody has picked in this list, so the run begins on the top row. The next move with Shift keeps that row.
+    fresh_right_file_list(&w);
+    shift_to(1, &["a", "b"]);
+    shift_to(2, &["a", "b", "c"]);
+    shift_to(1, &["a", "b"]);
+
+    // The same from e, where Ctrl moved the frame.
+    fresh_right_file_list(&w);
+    w.ui.file_cursor(1, 4, true, false);
+    shift_to(3, &["d", "e"]);
+    shift_to(2, &["c", "d", "e"]);
+    shift_to(5, &["e", "f"]);
+}
+
+#[test]
+fn the_first_shift_click_in_a_list_starts_at_the_frame() {
+    let w = world();
+    fresh_right_file_list(&w);
+    w.ui.file_pick(1, 3, false, true);
+    check_file_choice(&w, &["a", "b", "c", "d"]);
+
+    fresh_right_file_list(&w);
+    w.ui.file_cursor(1, 4, true, false);
+    w.ui.file_pick(1, 3, false, true);
+    check_file_choice(&w, &["d", "e"]);
+}
+
+#[test]
 fn what_is_typed_as_permissions_is_read_strictly() {
     use crate::sides::{mode_start, parse_mode};
     assert_eq!(parse_mode("644"), Some(0o644));
