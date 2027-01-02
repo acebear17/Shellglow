@@ -55,6 +55,13 @@ ignore = [
     # curve25519-dalek 4.1: wrong results only from its AVX-512 code, which 4.1 uses only when built with
     # a nightly compiler. Shellglow is built with the stable one (rust-toolchain.toml).
     "RUSTSEC-2026-0620",
+    # Linux Secret Service still needs the 4.x line, which has no fixed release.
+    # scripts/quality/secret_service.py checks that nothing else reaches it. 0752 is a deadlock in D-Bus
+    # services; keyring and secret-service are only clients.
+    { id = "RUSTSEC-2026-0724", expiry = "2027-01-31", reason = "zbus 4.4.0 via Secret Service", allow = ["keyring@3.6.3", "secret-service@4.0.0"] },
+    { id = "RUSTSEC-2026-0740", expiry = "2027-01-31", reason = "zbus 4.4.0 via Secret Service", allow = ["keyring@3.6.3", "secret-service@4.0.0"] },
+    { id = "RUSTSEC-2026-0741", expiry = "2027-01-31", reason = "zvariant 4.2.0 via zbus 4.4.0", allow = ["zbus@4.4.0", "zbus_names@3.0.0"] },
+    { id = "RUSTSEC-2026-0752", expiry = "2027-01-31", reason = "zbus 4.4.0 via Secret Service", allow = ["keyring@3.6.3", "secret-service@4.0.0"] },
 ]
 
 [bans]
