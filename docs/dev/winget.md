@@ -99,6 +99,7 @@ A release waits for the next look, often longer than the six hours between two: 
     needs: publish
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    continue-on-error: true
     permissions: { actions: write }
     steps:
       - run: gh workflow run winget.yml --repo "$GITHUB_REPOSITORY" --ref main -f version="${GITHUB_REF_NAME#v}" -f submit=true
