@@ -29,7 +29,7 @@ use regex_automata::{Anchored, Input};
 use regex_syntax::ParserBuilder;
 use regex_syntax::hir::{Hir, Look};
 use ropey::Rope;
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::ops::{ControlFlow, Range};
 use std::sync::Arc;
@@ -514,7 +514,9 @@ impl SearchHistory {
 pub struct SearchJob<T> {
     cancel: CancelToken,
     rx: mpsc::Receiver<Result<T, SearchOutcomeError>>,
-    /// The result, or that there is none, was handed over.
+    /// The result, or that there is none, from when it was first seen until it is handed over.
+    here: RefCell<Option<Result<T, SearchOutcomeError>>>,
+    /// It was handed over.
     over: Cell<bool>,
 }
 
@@ -529,22 +531,34 @@ impl<T: Send + 'static> SearchJob<T> {
             // The receiver is gone if the job was dropped: then nobody wants the result.
             let _ = tx.send(f(&token));
         });
-        Self { cancel, rx, over: Cell::new(false) }
+        Self { cancel, rx, here: RefCell::new(None), over: Cell::new(false) }
     }
 
     /// The result, if the job has finished. It is handed over once; later calls return `None`. A job whose thread
     /// died, or never started, ends with [`SearchOutcomeError::Unavailable`].
     pub fn poll(&self) -> Option<Result<T, SearchOutcomeError>> {
-        if self.over.get() {
+        if self.over.get() || !self.is_finished() {
             return None;
         }
-        let result = match self.rx.try_recv() {
-            Ok(r) => r,
-            Err(mpsc::TryRecvError::Empty) => return None,
-            Err(mpsc::TryRecvError::Disconnected) => Err(SearchOutcomeError::Unavailable),
-        };
         self.over.set(true);
-        Some(result)
+        self.here.take()
+    }
+
+    /// Whether the job has finished. Nothing is handed over by looking: [`SearchJob::poll`] and
+    /// [`SearchJob::wait`] still give the result.
+    pub fn is_finished(&self) -> bool {
+        if self.over.get() {
+            return true;
+        }
+        let mut here = self.here.borrow_mut();
+        if here.is_none() {
+            *here = match self.rx.try_recv() {
+                Ok(r) => Some(r),
+                Err(mpsc::TryRecvError::Empty) => None,
+                Err(mpsc::TryRecvError::Disconnected) => Some(Err(SearchOutcomeError::Unavailable)),
+            };
+        }
+        here.is_some()
     }
 
     /// Asks the job to stop. It then finishes with [`SearchOutcomeError::Cancelled`] (unless it had already
@@ -559,6 +573,9 @@ impl<T: Send + 'static> SearchJob<T> {
 
     /// Waits for the result.
     pub fn wait(self) -> Result<T, SearchOutcomeError> {
+        if let Some(r) = self.here.take() {
+            return r;
+        }
         self.rx.recv().unwrap_or(Err(SearchOutcomeError::Unavailable))
     }
 }
@@ -629,6 +646,7 @@ mod tests {
             plan_replace_all(&Rope::from_str("a"), &SearchQuery::literal("a"), "b", None, cancel, 9)
         });
         wait_started.recv().unwrap();
+        assert!(!job.is_finished(), "it is still held");
         job.cancel();
         go_on.send(()).unwrap();
         assert_eq!(job.wait(), Err(SearchOutcomeError::Cancelled));
@@ -644,7 +662,7 @@ mod tests {
             std::thread::yield_now();
         };
         assert_eq!(result, Err(SearchOutcomeError::Unavailable));
-        assert!(job.poll().is_none());
+        assert!(job.is_finished() && job.poll().is_none());
     }
 
     #[test]

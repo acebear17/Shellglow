@@ -285,6 +285,28 @@ fn type_in(w: &World, doc: &Doc, typed: &str) {
     w.ui.documents_take_in();
 }
 
+/// Replaces every `one` with `two`, and comes back once that has been worked out and nothing has taken in what it
+/// did. The editor is out of every window meanwhile, as behind the lock: a window takes in whatever has finished
+/// each time its editor is used.
+fn replace_all_unseen(w: &World, doc: &Doc) {
+    let ui = &w.ui;
+    doc.locked(ui, true);
+    doc.with_editor_kept(ui, |e| {
+        e.set_find_text("one");
+        e.set_replacement("two");
+        e.replace_all();
+    })
+    .expect("the editor is kept");
+    let from = Instant::now();
+    while doc.with_editor_kept(ui, |e| e.replace_all_ready()) != Some(true) {
+        assert!(from.elapsed() < Duration::from_secs(30), "never: it is worked out");
+        std::thread::sleep(Duration::from_millis(4));
+    }
+    doc.locked(ui, false);
+    // The text itself is asked: the mark on the tab would follow it only once the window had passed that on.
+    assert!(matches!(doc.closing(ui), Closing::Free), "something took in what it did");
+}
+
 /// What the editor says above the text, and what it offers to do about it.
 fn banner(w: &World, doc: &Doc) -> Option<(&'static str, Vec<&'static str>)> {
     doc.with_editor(&w.ui, |e| e.banner().map(|b| (b.code, b.actions.clone()))).flatten()
@@ -1698,13 +1720,7 @@ fn a_replace_all_that_ends_while_the_terminal_is_asked_about_is_offered_save() {
     assert!(!ui.ask_close_window(win));
     assert_eq!(asked_in(&w, win).as_deref(), close, "nothing is changed yet");
     // The person started it before they closed the window. Here it starts after, so that the order is certain.
-    doc.with_editor(ui, |e| {
-        e.set_find_text("one");
-        e.set_replacement("two");
-        e.replace_all();
-    })
-    .expect("a window has the editor");
-    std::thread::sleep(Duration::from_millis(500));
+    replace_all_unseen(&w, &doc);
     ui.within(win, || ui.prompt_done(true));
     assert!(ui.document(doc.id()).is_some(), "nobody was asked about this change");
     assert_eq!(asked_in(&w, win).as_deref(), save);
@@ -2139,13 +2155,7 @@ fn a_replace_all_that_ends_before_an_update_closes_shellglow_is_offered_save() {
     // The person agreed to close what is open, and the update is installed.
     ui.api().set_update_agreed(true);
     ui.core.update_step_for_test(shellglow_core::engine::UpdateStep::Close);
-    doc.with_editor(ui, |e| {
-        e.set_find_text("one");
-        e.set_replacement("two");
-        e.replace_all();
-    })
-    .expect("a window has the editor");
-    std::thread::sleep(Duration::from_millis(500));
+    replace_all_unseen(&w, &doc);
     ui.refresh_update();
     let said = format!("{} {}", ui.api().get_prompt_title(), ui.api().get_prompt_note());
     assert!(said.contains("b.txt"), "nobody is asked about this change: {said}");
