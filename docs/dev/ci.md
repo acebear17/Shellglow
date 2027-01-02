@@ -21,7 +21,7 @@ This page is for whoever changes a workflow or has to read a failed one. `CONTRI
 | Check | Fails when | Run it here |
 |---|---|---|
 | **`windows`**, **`arch`**, **`debian`**, **`fedora`** | formatting, Clippy, unsafe code, generated policy files or a test | the commands in `CONTRIBUTING.md` |
-| **`deny`** | a licence, advisory or source `deny.toml` refuses. `dependencies` in `release.yml` runs the same check, so a release or a trial stops there before anything is built | `cargo deny check` |
+| **`deny`** | a licence, advisory or source `deny.toml` refuses, or a change to the dependency paths covered by the temporary Secret Service exceptions. `dependencies` in `release.yml` runs both checks before anything is built | `cargo deny --all-features check` and `python3 scripts/quality/secret_service.py` |
 | **`i18n`** | the template is out of date, a file can't be read, or a placeholder or plural differs | `python3 scripts/quality/translations.py` (needs gettext) |
 | **`openssh`** | a recorded session no longer matches a real server, or Change Directory Here fails in a terminal there | in CI only |
 | **`commits`** | a missing sign-off or a title that isn't a Conventional Commit | `git commit -s` |
@@ -43,14 +43,18 @@ This page is for whoever changes a workflow or has to read a failed one. `CONTRI
 | `performance` | `main` against the last release on one machine; only reports |
 | `advisories` | RustSec and published GitHub advisories, every night and every week even when the code is unchanged |
 
-Run `cargo deny check advisories` for the whole dependency graph. With GitHub CLI signed in,
-run `python3 scripts/quality/advisories.py` to check the upstream GitHub repositories of direct
-dependencies, including build, test and platform-specific crates. The script uses the versions
+Run `cargo deny check advisories` for the whole dependency graph. Then run
+`python3 scripts/quality/secret_service.py`: it fails when the temporary exceptions for the Linux
+keyring's D-Bus crates have ended, were widened in `deny.toml`, or `Cargo.lock` has another version of
+those crates or another way to them.
+
+With GitHub CLI signed in, run `python3 scripts/quality/advisories.py` to check the upstream GitHub
+repositories of direct dependencies, including build, test and platform-specific crates. The script uses the versions
 in the lockfile. A matching version or failed query fails the scheduled check. A warning asks
 for manual review when an upstream range is ambiguous or a crate has no GitHub repository.
 One version-specific warning covers [GHSA-hx59-ghm8-pvc8](https://github.com/RustCrypto/formats/security/advisories/GHSA-hx59-ghm8-pvc8).
 The affected CRL builder is absent from `x509-cert` 0.2.5. Shellglow uses the certificate decoder for RDP.
-Check the affected feature and call sites before updating a pin. Neither check edits dependencies.
+Check the affected feature and call sites before updating a pin. All three checks leave dependencies unchanged.
 
 Run `python3 scripts/quality/stability.py 5` locally. Set `STABILITY_LOG_DIR` to an empty directory to keep the combined Cargo output from each failed round. On Actions, download `stability-<os>` within 14 days. The table counts rounds with each failure. An incomplete round (no tests detected or Cargo failed without a named failure) fails the job separately. Ignored tests do not count as executed.
 
