@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Resizing split panes without the pointer (#82): the shortcuts, the palette, the menu and the dividers.
 
-use super::{World, click_again_at, labelled, world};
+use super::{World, click_again_at, hands, labelled, sent_to, world};
 use crate::ui::Ui;
 use shellglow_core::shortcuts::{Chord, Key as Bound};
 use shellglow_core::workspace::Toward;
@@ -250,19 +250,27 @@ fn a_divider_is_a_slider_the_keyboard_and_a_screen_reader_can_move() {
 
 #[test]
 fn escape_on_a_divider_gives_the_keyboard_to_the_terminal_in_front() {
-    let w = laid_out();
+    let w = world();
     let ui = &w.ui;
+    // Side by side, with their other ends here: what is typed into either is seen.
+    let (s, mut end) = hands::linked(&w, "front");
+    let (_beside, mut other) = hands::linked(&w, "beside");
+    let tab = ui.api().get_tabs().row_data(0).unwrap().id;
+    ui.tab_into(&tab);
+    assert_eq!((ui.active(), front(ui)), (Some(s.id.clone()), [50, 0, 50, 100]));
     // With the find bar open, a terminal doesn't take the keyboard by itself.
     ui.api().set_find_open(true);
     tab_to_the_divider(ui);
     passes(200);
     assert_eq!(ui.state.borrow().typing_in, None);
     let sizes = front(ui);
+    assert_eq!(sent_to(&mut end), b"");
     tap(ui, Key::Escape);
-    // At once: the next key isn't for the divider any more.
+    // At once: the next key isn't for the divider any more, it is for the terminal.
     passes(0);
     tap(ui, Key::RightArrow);
     assert_eq!(front(ui), sizes);
+    assert_eq!((sent_to(&mut end), sent_to(&mut other)), (b"\x1b[C".to_vec(), Vec::new()));
     passes(200);
     assert_eq!(ui.state.borrow().typing_in, ui.active());
 }

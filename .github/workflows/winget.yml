@@ -1,0 +1,271 @@
+# SPDX-License-Identifier: GPL-3.0-only
+name: winget
+# Sends a release to winget's catalog (microsoft/winget-pkgs) once it is published: docs/dev/winget.md. It looks four
+# times a day by itself, as nothing else can start it: release.yml publishes with the repository's own token, and
+# GitHub starts no workflow for what that token does.
+# Nothing is sent until the repository variable WINGET_SUBMIT is "true", and then only from main, after the manifests
+# were tried on every processor and a maintainer approved it in the `winget` environment.
+on:
+  schedule:
+    - cron: "47 1,7,13,19 * * *"
+  # By hand it is a dry run, without any credential, unless `submit` is ticked.
+  workflow_dispatch:
+    inputs:
+      version: { description: "The release, such as 0.4.0 (empty: the newest)", type: string, default: "" }
+      submit: { description: "Send it to winget-pkgs (otherwise a dry run)", type: boolean, default: false }
+      again: { description: "Send it although a pull request for it was closed without merging", type: boolean, default: false }
+  pull_request:
+    paths:
+      - "packaging/winget/**"
+      - "packaging/windows/shellglow.wxs"
+      - "packaging/windows/build.ps1"
+      - "scripts/release/winget*.py"
+      - "scripts/release/published.sh"
+      - ".github/workflows/winget.yml"
+permissions:
+  contents: read
+# One submission at a time, so two can't both find that nothing was sent. A dry run waits for nobody.
+concurrency:
+  group: winget-${{ github.event_name == 'pull_request' && github.event.pull_request.number || (github.event_name == 'schedule' || inputs.submit) && 'submit' || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  # Which release, and whether the catalog already has it or was already asked.
+  plan:
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && vars.WINGET_SUBMIT == 'true')
+    runs-on: ubuntu-latest
+    # Reading every open pull request of the catalog takes about fifteen of them.
+    timeout-minutes: 45
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      previous: ${{ steps.plan.outputs.previous }}
+      machines: ${{ steps.plan.outputs.machines }}
+      title: ${{ steps.plan.outputs.title }}
+      send: ${{ steps.plan.outputs.send }}
+      pull: ${{ steps.plan.outputs.pull }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          AGAIN: ${{ inputs.again }}
+          SUBMITTER: ${{ vars.WINGET_SUBMITTER }}
+        run: |
+          python3 scripts/release/winget.py plan --version "$VERSION" "--again=$AGAIN" "--submitter=$SUBMITTER"
+  # The release's own manifests, as its key signed them. They have to be what its published installers give, too: made
+  # again here, and compared in full. Everything after this uses this one set.
+  manifests:
+    needs: plan
+    if: needs.plan.outputs.version != '' && (needs.plan.outputs.send == 'true' || needs.plan.outputs.pull != '' || github.event_name == 'workflow_dispatch')
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: What was published
+        shell: bash
+        env:
+          SHELLGLOW_RELEASE_KEY: ${{ vars.SHELLGLOW_RELEASE_KEY }}
+          MACHINES: ${{ needs.plan.outputs.machines }}
+        run: |
+          names=(winget-manifests.zip)
+          for arch in $(jq -r '.[].arch' <<< "$MACHINES" | tr -d '\r'); do names+=("Shellglow-$VERSION-$arch.msi"); done
+          bash scripts/release/published.sh "$VERSION" published "${names[@]}"
+      - name: The manifests
+        shell: pwsh
+        run: |
+          python scripts/release/winget.py unpack --archive published/winget-manifests.zip --manifests manifests
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          winget validate --manifest manifests
+          if ($LASTEXITCODE -ne 0) { throw 'winget validate failed' }
+          ./packaging/winget/make.ps1 -Version $env:VERSION -Dist published -Out made-again
+      - name: They are for exactly the published installers
+        run: python scripts/release/winget.py verify --version $env:VERSION --manifests manifests --expected made-again
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: winget-manifests, path: manifests/*, if-no-files-found: error }
+  # winget itself installs, updates and removes the release with them, from the published addresses.
+  check:
+    needs: [plan, manifests]
+    # Not again each time the pull request is only compared.
+    if: needs.plan.outputs.send == 'true' || github.event_name == 'workflow_dispatch'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.machines) }}
+    name: check ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: winget-manifests, path: manifests }
+      - name: winget
+        shell: pwsh
+        run: ./packaging/winget/client.ps1
+      - name: Its installer, and those of the release before
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHELLGLOW_RELEASE_KEY: ${{ vars.SHELLGLOW_RELEASE_KEY }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          PREVIOUS: ${{ needs.plan.outputs.previous }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          [ -n "$PREVIOUS" ] || { echo "::error::there is no release before it to update from"; exit 1; }
+          bash scripts/release/published.sh "$VERSION" new "Shellglow-$VERSION-$ARCH.msi"
+          names=("Shellglow-$PREVIOUS-$ARCH.msi")
+          # Only 0.3.1 and earlier had -user.msi for something else: later it is the same file again (ADR 0034).
+          case $PREVIOUS in 0.[0-3].*) names+=("Shellglow-$PREVIOUS-$ARCH-user.msi") ;; esac
+          bash scripts/release/published.sh "$PREVIOUS" old "${names[@]}"
+      - name: Install, update and remove
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          ARCH: ${{ matrix.arch }}
+        run: ./packaging/winget/check.ps1 -Manifests manifests -Msi "new/Shellglow-$env:VERSION-$env:ARCH.msi" -From old
+  # The one job with a credential: a token of the `winget` environment, which only main can use and a maintainer has to
+  # approve. Only wingetcreate, Microsoft's own tool, is given it.
+  submit:
+    needs: [plan, manifests, check]
+    if: >-
+      needs.plan.outputs.send == 'true' && github.ref == 'refs/heads/main' && vars.WINGET_SUBMIT == 'true'
+      && (github.event_name == 'schedule' || inputs.submit)
+    runs-on: windows-latest
+    # The same list is read once more.
+    timeout-minutes: 60
+    environment: winget
+    outputs:
+      pull: ${{ steps.sent.outputs.pull || steps.still.outputs.pull }}
+    defaults: { run: { shell: pwsh } }
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      # Pinned, with its SHA-256: update the two together (https://github.com/microsoft/winget-create/releases).
+      WINGETCREATE: v1.28.1.0
+      WINGETCREATE_SHA256: 63D980BA79E97042395BD6EB5992C2DB9E01E9E7A8A22958A95C288F27310413
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: winget-manifests, path: manifests }
+      # Asked again: hours may have passed until the approval, and someone may have sent it meanwhile. A run started
+      # again after it failed halfway stops here too.
+      - name: Still to be sent
+        id: still
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AGAIN: ${{ inputs.again }}
+          SUBMITTER: ${{ vars.WINGET_SUBMITTER }}
+        run: |
+          if (-not $env:SUBMITTER) { throw 'WINGET_SUBMITTER is not set' }
+          python scripts/release/winget.py plan --version $env:VERSION "--again=$env:AGAIN" "--submitter=$env:SUBMITTER"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python scripts/release/winget.py verify --version $env:VERSION --manifests manifests
+          exit $LASTEXITCODE
+      - name: wingetcreate
+        if: steps.still.outputs.send == 'true'
+        run: |
+          $exe = Join-Path $env:RUNNER_TEMP 'wingetcreate.exe'
+          Invoke-WebRequest "https://github.com/microsoft/winget-create/releases/download/$env:WINGETCREATE/wingetcreate.exe" -OutFile $exe
+          $sha = (Get-FileHash -Algorithm SHA256 $exe).Hash
+          if ($sha -ne $env:WINGETCREATE_SHA256) { throw "unexpected wingetcreate $sha" }
+      - name: The pull request
+        id: sent
+        if: steps.still.outputs.send == 'true'
+        env:
+          WINGET_CREATE_GITHUB_TOKEN: ${{ secrets.WINGET_CREATE_GITHUB_TOKEN }}
+          TITLE: ${{ needs.plan.outputs.title }}
+        run: |
+          if (-not $env:WINGET_CREATE_GITHUB_TOKEN) { throw 'the winget environment has no WINGET_CREATE_GITHUB_TOKEN' }
+          & "$env:RUNNER_TEMP\wingetcreate.exe" submit --no-open --prtitle $env:TITLE manifests | Tee-Object -Variable said
+          if ($LASTEXITCODE -ne 0) { throw "wingetcreate ended with $LASTEXITCODE" }
+          # It can end well without one, when GitHub refuses it.
+          $pulls = @([regex]::Matches(($said -join "`n"), 'https://github\.com/microsoft/winget-pkgs/pull/(\d+)') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique)
+          if ($pulls.Count -ne 1) { throw "wingetcreate named $($pulls.Count) pull requests, not one" }
+          "pull=$($pulls[0])" | Out-File -Append -Encoding utf8 $env:GITHUB_OUTPUT
+  # The pull request says what was checked, all of it. Without a credential, and apart from sending: also in a run that
+  # finds a pull request already there, so neither starting again nor the next look passes over this.
+  confirm:
+    needs: [plan, manifests, submit]
+    if: >-
+      !cancelled() && needs.manifests.result == 'success'
+      && (needs.plan.outputs.pull != '' || needs.submit.outputs.pull != '')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: winget-manifests, path: manifests }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          PULL: ${{ needs.submit.outputs.pull || needs.plan.outputs.pull }}
+          SUBMITTER: ${{ vars.WINGET_SUBMITTER }}
+        run: python3 scripts/release/winget.py confirm --version "$VERSION" --manifests manifests --pull "$PULL" "--submitter=$SUBMITTER"
+  # A pull request here has no release to try. The installer's real source, around made-up programs, takes seconds to
+  # build instead of an hour, and winget can't tell: two later versions, and 0.3.1 as published to update from.
+  trial:
+    if: github.event_name == 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64, runner: windows-latest }
+          - { arch: arm64, runner: windows-11-arm }
+    name: trial ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    defaults: { run: { shell: pwsh } }
+    env:
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with: { dotnet-version: "8.0.x" }
+      - run: dotnet tool restore
+        working-directory: packaging/windows
+      - name: Installers around made-up programs
+        run: ./packaging/winget/trial.ps1 -Out "$env:RUNNER_TEMP\trial"
+      - name: The installers of 0.3.1
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHELLGLOW_RELEASE_KEY: ${{ vars.SHELLGLOW_RELEASE_KEY }}
+        run: bash scripts/release/published.sh 0.3.1 "$(cygpath -u "$RUNNER_TEMP")/trial/0.3.1" "Shellglow-0.3.1-$ARCH.msi" "Shellglow-0.3.1-$ARCH-user.msi"
+      - name: winget
+        run: ./packaging/winget/client.ps1
+      - name: Install, update and remove
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          $trial = "$env:RUNNER_TEMP\trial"
+          ./packaging/winget/make.ps1 -Version 9.0.1 -Dist "$trial\9.0.1" -Out "$trial\manifests" -Base 'https://localhost:8765/files'
+          # Until make.ps1 names Microsoft's runtime, nothing about it is tried here, but in the next step.
+          $named = Select-String -Path "$trial\manifests\*.installer.yaml" -SimpleMatch 'Dependencies:' -Quiet
+          ./packaging/winget/check.ps1 -Manifests "$trial\manifests" -Msi "$trial\9.0.1\Shellglow-9.0.1-$env:ARCH.msi" -From "$trial\0.3.1", "$trial\9.0.0" -Files "$trial\9.0.1" -NoRuntimeYet:(-not $named)
+      # The programs need Microsoft's C++ runtime, and make.ps1 doesn't name it yet. Until it does, a copy of the
+      # manifests that names it shows that this check and winget can deal with it; then the step above does.
+      - name: The same, depending on Microsoft's runtime
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          $trial = "$env:RUNNER_TEMP\trial"
+          $file = "$trial\manifests\Shellglow.Shellglow.installer.yaml"
+          $text = Get-Content -Raw -LiteralPath $file
+          if ($text -match 'Dependencies:') { Write-Output 'make.ps1 names it: tried above'; return }
+          $needs = "`$0`n  Dependencies:`n    PackageDependencies:`n    - PackageIdentifier: Microsoft.VCRedist.2015+.`$1`n      MinimumVersion: 14.52.0.0"
+          [IO.File]::WriteAllText($file, ($text -replace '(?m)^- Architecture: (\w+)$', $needs))
+          ./packaging/winget/check.ps1 -Manifests "$trial\manifests" -Msi "$trial\9.0.1\Shellglow-9.0.1-$env:ARCH.msi" -From "$trial\9.0.0" -Files "$trial\9.0.1"
+      - name: What winget and the installers were doing
+        if: failure()
+        run: |
+          Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue |
+            Where-Object DisplayName -like 'Shellglow*' | Format-List PSPath, DisplayName, DisplayVersion
+          Get-Content "$env:RUNNER_TEMP\winget-check-catalog.log*" -Tail 20 -ErrorAction SilentlyContinue
+          Get-ChildItem "$env:LOCALAPPDATA\Packages\Microsoft.DesktopAppInstaller_8wekyb3d8bbwe\LocalState\DiagOutputDir", "$env:TEMP\WinGet\defaultState" -Filter *.log -ErrorAction SilentlyContinue |
+            Sort-Object LastWriteTime | Select-Object -Last 2 | ForEach-Object { "== $($_.Name)"; Get-Content -Tail 80 -LiteralPath $_.FullName }
