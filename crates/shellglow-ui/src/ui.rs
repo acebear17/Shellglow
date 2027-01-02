@@ -93,7 +93,7 @@ pub struct Side {
     pub down: bool,
     pub busy: bool,
     pub problem: String,
-    pub last: usize,
+    pub last: Option<usize>,
     /// The entry the keyboard is on.
     pub cursor: Option<usize>,
     /// The terminal whose server this shows.
