@@ -3,7 +3,7 @@
 
 - **Status:** Accepted (2026-12-06)
 - **Date:** 2026-12-06
-- **Amended:** 2026-12-14. rPGP 0.22.1 bounds armor parsing and reports reader errors. Refuse a signed message if its signature count or inner message cannot be read.
+- **Amended:** 2026-12-14. rPGP 0.22.1 bounds armor parsing and reports reader errors. Refuse a signed message if its signature count or inner message cannot be read. 2027-01-02. curve25519-dalek 4.1.4 fixes RUSTSEC-2026-0620, so `cargo deny` no longer ignores it.
 - **Relates to:** ADR 0006 (P3, P4), ADR 0015, ADR 0020, AGENTS.md "Secrets", "Supply chain"
 
 ## Context
@@ -127,10 +127,9 @@ packages, which Passbolt publishes for exactly this, apps that integrate Passbol
 ## Consequences
 - Nothing to install for Passbolt; the settings row and the Connect dialog no longer mention a program.
 - The key and passphrase never leave Shellglow's process; before, they reached the program's environment.
-- `cargo deny` ignores three advisories reached only through rPGP, each with its reason in `deny.toml`:
-  RUSTSEC-2023-0071 (rsa 0.9 decryption timing), RUSTSEC-2026-0387 (crypto-bigint 0.5 timing),
-  RUSTSEC-2026-0620 (curve25519-dalek 4.1 AVX-512, nightly builds only). Recovering an RSA key through timing
-  takes a great many timed decryptions of chosen messages. Shellglow decrypts only when the person reads,
+- `cargo deny` ignores two advisories reached only through rPGP, each with its reason in `deny.toml`:
+  RUSTSEC-2023-0071 (rsa 0.9 decryption timing) and RUSTSEC-2026-0387 (crypto-bigint 0.5 timing).
+  Recovering an RSA key through timing takes a great many timed decryptions of chosen messages. Shellglow decrypts only when the person reads,
   lists or checks Passbolt (or connects it): a sign-in is one decryption, a read a few, a list one for each v5
   resource; the server sees roughly when each ends, and can make a check sign in again, so it does choose what
   is decrypted. What it can't do is ask for decryptions by itself, or as often as such an attack needs. Revisit
