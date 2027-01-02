@@ -471,7 +471,8 @@ class Plan(Case):
         self.incomplete = False
         real = self.get
         catalog = f"repos/{winget.CATALOG}"
-        for asked in ("search/issues", "graphql", f"repos/{FORK}/git/matching-refs", f"repos/{REPOSITORY}/releases?"):
+        for asked in ("search/issues", "graphql", f"repos/{FORK}/git/matching-refs", f"repos/{REPOSITORY}/releases?",
+                      f"{catalog}/git/trees/master", f"{catalog}/git/trees/master:manifests:s"):
             def get(path, asked=asked, **fields):
                 return None if path.startswith(asked) else real(path, **fields)
             with self.subTest(asked), self.assertRaises(winget.Unanswered):
