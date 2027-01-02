@@ -2,7 +2,7 @@
 //! Lists, grids, tabs and what they show of their state, driven by keys alone and read the way a screen reader
 //! reads them.
 
-use super::{World, labelled, press, three_tabs, titles, world};
+use super::{World, hands, labelled, press, three_tabs, titles, world};
 use crate::ui::Ui;
 use crate::{EditConflictData, JobRow, Keys};
 use i_slint_backend_testing::{AccessibleRole, ElementHandle, ElementQuery};
@@ -690,12 +690,7 @@ fn a_terminal_gets_the_keyboard_back_after_a_dialog_and_nothing_is_typed_on_the_
     let w = world();
     let ui = &w.ui;
     let a = ui.api();
-    let (link, end) = shellglow_core::session::link();
-    let s = {
-        let _in = w._rt.enter();
-        ui.core.open_link("t", link, (80, 24))
-    };
-    ui.show_session(&s);
+    let (s, end) = hands::linked(&w, "t");
     ui.go("terminal");
     // What the window does between one moment and the next: a terminal takes the keyboard a little after it
     // could, and only a window that has events makes what is newly shown.
@@ -728,6 +723,7 @@ fn a_terminal_gets_the_keyboard_back_after_a_dialog_and_nothing_is_typed_on_the_
     };
     // Made by the first, taken by its timer at the second.
     settle();
+    assert_eq!(ui.state.borrow().typing_in.as_deref(), Some(s.id.as_str()), "the terminal has the keyboard");
     assert_eq!(typed("a"), b"a");
     for how in ["Escape", "closed by the window"] {
         a.set_reservations_open(true);

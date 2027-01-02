@@ -1420,12 +1420,7 @@ fn a_program_that_changed_something_on_its_own_is_paused_from_its_line() {
     ui.core.change_setting("ai_access.max_mode", Value::Str("allow".into())).unwrap();
     ui.core.change_setting(AUTONOMY, Value::Str("full".into())).unwrap();
     ui.core.connect_program("claude", "Claude").unwrap();
-    let (l, _end) = shellglow_core::session::link();
-    let own = {
-        let _in = w._rt.enter();
-        ui.core.open_link("box", l, (80, 24))
-    };
-    ui.show_session(&own);
+    let (own, _end) = super::hands::linked(&w, "box");
     hand(&w, &own, HeldAs::Own);
     ui.go("ai");
     ui.app.show().unwrap();
