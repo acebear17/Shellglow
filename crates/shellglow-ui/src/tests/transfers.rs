@@ -707,15 +707,15 @@ fn fresh_right_file_list(w: &World) {
 #[test]
 fn the_first_shift_selection_starts_at_the_frame_after_a_ctrl_move() {
     let w = world();
-    // The current default can also mean row zero. Check that Ctrl hasn't set the anchor to e.
-    let check_default_last = || {
+    // There is a side, and no start on it: neither the top row, nor e after Ctrl.
+    let check_no_start = || {
         let last = w.ui.state.borrow().sides.get(&1).map(|side| side.last);
-        assert_eq!(last, Some(crate::ui::Side::default().last));
+        assert_eq!(last, Some(None));
     };
 
     // With the frame untouched, the first range to d includes the top row.
     fresh_right_file_list(&w);
-    check_default_last();
+    check_no_start();
     w.ui.file_cursor(1, 3, false, true);
     assert_eq!(w.ui.api().get_right().cursor, 3);
     check_file_choice(&w, &["a", "b", "c", "d"]);
@@ -725,7 +725,7 @@ fn the_first_shift_selection_starts_at_the_frame_after_a_ctrl_move() {
     w.ui.file_cursor(1, 4, true, false);
     assert_eq!(w.ui.api().get_right().cursor, 4);
     check_file_choice(&w, &[]);
-    check_default_last();
+    check_no_start();
     w.ui.file_cursor(1, 3, false, true);
     assert_eq!(w.ui.api().get_right().cursor, 3);
     check_file_choice(&w, &["d", "e"]);
