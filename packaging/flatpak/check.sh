@@ -55,7 +55,8 @@ locked=""        # set while the lock is this trial's
 policy_pinned="" # device and inode of the policy file, kept open on descriptor 9, while the check answers for it
 policy_owner=""  # the user and group of that file as the check left it: this account's, root's, this account's again
 managed_was=""   # the folder that file is in when the file gets its name: device:inode, owner, permissions
-folders_made=""  # the folders this trial made, deepest first, each as folder=device:inode (kept open on 6 to 8)
+folders_made=""  # the folders this trial made, deepest first, each as folder=device:inode:user:group:permissions
+                 # (kept open on 6 to 8)
 left_running=""  # processes the check started and couldn't see ending
 summary=""       # what to say at the end, if the way out finds nothing wrong
 wrong=""         # what a result that was read isn't
@@ -85,12 +86,15 @@ release() {
 
 # Keeps $1 open on descriptor $2 until the check ends, and leaves its device and inode in `pinned`. While a file
 # or folder is open, the file system can't give its inode to another: the same two numbers under the name later
-# mean the same one, not something put in its place.
+# mean the same one, not something put in its place. A folder's user, group and permissions are noted with them:
+# the check never changes those.
 pin() {
     pinned=""
     [ -r "$1" ] || return 1
     eval "exec $2< \"\$1\"" || return 1
-    pinned=$(stat -L -c %d:%i "/dev/fd/$2") || pinned=""
+    what=%d:%i
+    if [ -d "$1" ]; then what=%d:%i:%u:%g:%a; fi
+    pinned=$(stat -L -c "$what" "/dev/fd/$2") || pinned=""
     [ -n "$pinned" ]
 }
 
@@ -194,9 +198,11 @@ policy_away() {
             ;;
         esac
     fi
-    # Deepest first. 11: another folder has the name. 12: it isn't empty, which is no failure when what it holds
-    # is somebody else's.
+    # Deepest first. 10: no folder of that name. 11: another one has the name, or its owner, group or permissions
+    # aren't what they were. 12: it isn't empty, which is no failure when what it holds is somebody else's. A
+    # signal waits until what was removed is noted, or the way out would take it for gone.
     kept=""
+    held=yes
     for entry in $folders_made; do
         folder=${entry%%=*}
         if [ -z "${entry#*=}" ]; then
@@ -210,23 +216,27 @@ policy_away() {
         sudo sh -c '
             if [ ! -e "$1" ] && [ ! -L "$1" ]; then exit 10; fi
             if [ -L "$1" ] || [ ! -d "$1" ]; then exit 11; fi
-            now=$(stat -c %d:%i "$1") || exit 1
+            now=$(stat -c %d:%i:%u:%g:%a "$1") || exit 1
             [ "$now" = "$2" ] || exit 11
             if rmdir "$1" 2> /dev/null; then exit 0; fi
             inside=$(ls -A "$1") || exit 1
             [ -z "$inside" ] || exit 12
             exit 1' sh "$folder" "${entry#*=}" || result=$?
         case "$result" in
-        0 | 10) ;;
+        0) ;;
+        10)
+            echo "::error::$folder, which the check made, was gone before the check took it away: somebody else removed it" >&2
+            away=1
+            ;;
         11)
-            echo "::error::$folder isn't the folder the check made any more: left as it is" >&2
+            echo "::error::$folder isn't the folder the check made any more, or not as the check left it (its owner, group or permissions): left as it is" >&2
             away=1
             ;;
         12)
             if [ -n "$policy_pinned" ] || [ -n "$kept" ]; then
                 kept="$kept $entry"
             else
-                echo "::warning::$folder, which the check made, holds something that isn't the check's: left as it is" >&2
+                echo "::warning::$folder, which the check made, holds something that isn't the check's, or isn't as the check left it: left as it is" >&2
             fi
             ;;
         *)
@@ -237,6 +247,7 @@ policy_away() {
         esac
     done
     folders_made=$kept
+    release
     return "$away"
 }
 
