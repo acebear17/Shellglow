@@ -805,6 +805,25 @@ fn replacing_all_does_what_was_asked_when_it_was_asked() {
 }
 
 #[test]
+fn a_replace_all_that_is_ready_changes_nothing_until_it_is_taken_in() {
+    let mut s = opened(Arc::new(MemoryProvider::new("a.txt", "old\n")), options());
+    assert!(!s.replace_all_ready() && !s.document().is_dirty());
+    s.act("find-text", "old", 0);
+    s.act("replace-text", "new", 0);
+    s.act("replace-all", "", 0);
+    let from = Instant::now();
+    while !s.replace_all_ready() {
+        assert!(from.elapsed() < Duration::from_secs(30), "never ready");
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    assert_eq!(text(&s), "old\n");
+    assert!(s.view().find.replacing_all && !s.document().is_dirty());
+    s.pump();
+    assert_eq!(text(&s), "new\n");
+    assert!(!s.replace_all_ready() && s.document().is_dirty());
+}
+
+#[test]
 fn a_search_in_a_part_stays_in_it() {
     let mut s = session(Document::from_text("a.txt", "x x\nx x\n"), options());
     s.select(0..3);

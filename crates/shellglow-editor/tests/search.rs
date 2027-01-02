@@ -170,6 +170,24 @@ fn a_job_hands_its_result_over_once() {
 }
 
 #[test]
+fn a_job_is_seen_to_have_finished_without_taking_its_result() {
+    let finished = || {
+        let job = SearchJob::spawn_find(Rope::from_str("a b a"), SearchQuery::literal("b"), None, 10);
+        let started = Instant::now();
+        while !job.is_finished() {
+            assert!(started.elapsed() < Duration::from_secs(30), "the job never finished");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        assert!(job.is_finished(), "looked at twice, it is the same");
+        job
+    };
+    let job = finished();
+    assert_eq!(job.poll().unwrap().unwrap().matches, vec![2..3]);
+    assert!(job.is_finished() && job.poll().is_none());
+    assert_eq!(finished().wait().unwrap().matches, vec![2..3]);
+}
+
+#[test]
 fn ten_megabytes_are_searched_correctly() {
     let line = "lorem ipsum needle dolor sit amet, consectetur adipiscing elit é\n";
     let n = 10 * 1024 * 1024 / line.len() + 1;
