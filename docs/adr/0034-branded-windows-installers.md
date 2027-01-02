@@ -5,6 +5,8 @@
 - **Date:** 2026-12-11, rewritten 2026-12-13
 - **Amended:** 2026-12-20 — one MSI per architecture for both scopes, chosen on a page; the release's bills of
   materials in one archive, and the release checked as a whole (items 13 to 23).
+- **Amended:** 2026-12-26 — three winget entries per architecture instead of two, and releases sent to winget's
+  catalog by CI (items 22 and 24 to 27). Proposed.
 - **Amended:** 2026-12-27 — v0.4.0 goes out without a publisher's signature on its Windows files, for that one
   release (*Costs and risks*). ADR 0007 R3 isn't changed.
 - **Relates to:** ADR 0004 (M5 Windows packaging, M6 updates), ADR 0007 (R3 release integrity, R5 translation), ADR 0019 (updates, items 4 and 5), ADR 0021 (R9 unsafe code, R11), ADR 0067 (macOS)
@@ -146,7 +148,8 @@ when someone chooses everyone. Copies already installed must keep their way forw
     portable zips, two AppImages, two `.deb`, two `.rpm`, two Flatpaks ([ADR 0017](0017-linux-x11-first-and-desktop-integration.md) item 6), the Arch recipe, two disk images, the policy templates, the
     winget manifests, the bills of materials, `SHA256SUMS` and its signature.
 22. **winget** lists each architecture's installer twice, once per scope, with the properties that choose it, and
-    both UpgradeCodes, so winget recognises a copy installed by either old package.
+    both UpgradeCodes, so winget recognises a copy installed by either old package. **Amended 2026-12-26:** three
+    times (item 24).
 23. **Checks.** `windows.yml` builds the installer and `check.ps1` runs it on throwaway machines, x64 and ARM64. The
     workflow runs for every release, every week, and on any pull request that changes the installer. It covers:
     silent installs in each scope, with and without the properties; repair and removal; the refusals; upgrades and
@@ -155,6 +158,27 @@ when someone chooses everyone. Copies already installed must keep their way forw
     side by side; SYSTEM; an ordinary account; every page in both scopes, locked and open; repair and removal from
     the pages; installing over an open Shellglow; and the portable zip. The updater's tests check the choice of file
     against the files a release publishes, both as this version chooses and as 0.3.1 chooses.
+
+### Amended 2026-12-26 — winget's catalog
+
+24. **Three winget entries per architecture**, in this order: `user`; one without a scope, which also installs for one
+    person; `machine`. Windows Installer lists the copies for one person under HKLM too, so winget takes every copy
+    for `machine`. With two entries, `winget upgrade` ran the installer for everyone on a copy for one person, which
+    item 16 refuses: those copies could never be updated by winget. Now they are. A copy for everyone is updated with
+    `winget upgrade --scope machine`; without it the installer refuses and nothing changes. The installer itself
+    stays as it is.
+25. **CI sends releases to microsoft/winget-pkgs** as `Shellglow.Shellglow` (`winget.yml`, `docs/dev/winget.md`), from
+    0.4.0 on. ADR 0004 M5 left that to the maintainer, who now approves each one instead. Only a published, immutable
+    full release is sent, once, with the manifests it was published with. The release key's signature covers them and
+    the installers, they have to say what the installers give when they are made again, and winget has to install,
+    update and remove Shellglow with them on x64 and ARM64.
+26. **`wingetcreate submit`**, Microsoft's tool, opens the pull request, pinned with its SHA-256. The manifests stay
+    ours (`packaging/winget/make.ps1`), read from the MSIs. The tool writes them again, so the pull request is then
+    compared with what was checked, in full and without the token.
+27. **The token** is a classic one with `public_repo`, as winget-pkgs can be reached with no narrower one, of an
+    account that has nothing else. It is a secret of an environment of its own, `winget`, limited to `main` and
+    approved by a maintainer; the release key's environment isn't involved. Nothing is sent unless `WINGET_SUBMIT` is
+    set to `true`.
 
 ## Why
 It tells people what they need to know before anything is installed, and leaves the risky part to Windows Installer.
@@ -206,6 +230,11 @@ there, checked, and covered by the same signature.
     they are the same bytes, under the same signature.
   - WiX warns (WIX1008) that the scope page suppresses `FindRelatedProducts` before the scope is known. It runs once
     the scope is chosen. `wix msi validate` (ICE) passes.
+- **Amended 2026-12-26:**
+  - `winget upgrade` without `--scope machine`, `--all` included, reports a failure for a copy for everyone. Making
+    the installer find its scope by itself in a silent update would end that. It changes item 16, so it isn't done
+    here.
+  - The classic token can write to every public repository its account can: hence an account with nothing else.
 
 ## Other options
 - **A setup program of our own in place of the MSIs:** see Context.
@@ -222,3 +251,4 @@ there, checked, and covered by the same signature.
     upgrade in place, and an old MSI for one person wouldn't refuse a downgrade.
   - **Leave the bills of materials loose, or publish one per platform.** Loose was the problem. One per platform is
     still six files for something few people open.
+- **Amended 2026-12-26:** other tools for winget, and why not, are in `docs/dev/winget.md`.
