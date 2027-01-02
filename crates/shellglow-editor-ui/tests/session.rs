@@ -806,8 +806,8 @@ fn replacing_all_does_what_was_asked_when_it_was_asked() {
 
 #[test]
 fn a_replace_all_that_is_ready_changes_nothing_until_it_is_taken_in() {
-    let mut s = session(Document::from_text("a.txt", "old\n"), options());
-    assert!(!s.replace_all_ready());
+    let mut s = opened(Arc::new(MemoryProvider::new("a.txt", "old\n")), options());
+    assert!(!s.replace_all_ready() && !s.document().is_dirty());
     s.act("find-text", "old", 0);
     s.act("replace-text", "new", 0);
     s.act("replace-all", "", 0);

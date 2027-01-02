@@ -365,8 +365,8 @@ impl EditorSession {
         self.find.replace_job = Some(ReplaceAll { job, version, query, template, within, lost: false });
     }
 
-    /// Whether the work of a Replace all has ended and the next [`EditorSession::pump`] will take in what came of
-    /// it. Looking changes nothing.
+    /// Whether the work of a Replace all has ended and what came of it waits for [`EditorSession::pump`]. Looking
+    /// changes nothing.
     pub fn replace_all_ready(&self) -> bool {
         self.find.replace_job.as_ref().is_some_and(|a| a.job.is_finished())
     }
