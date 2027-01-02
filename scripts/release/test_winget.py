@@ -1500,12 +1500,13 @@ class Workflow(unittest.TestCase):
 
     def step_with_the_token(self):
         """Its lines as they stand in the file. `jobs` ends a line at " #", and in a string that is no comment."""
-        _, *after = self.text.split("      - name: The pull request\n")
+        self.assertNotRegex(self.text, winget_yaml.ODD)
+        _, *after = re.split(r"(?m)^      - name: The pull request\n", self.text)
         self.assertEqual(len(after), 1)
         lines = after[0].split("\n")
         # Up to the next step or job. A comment further out than the step is none of its lines.
         end = next((n for n, line in enumerate(lines) if re.match(r" {0,7}[^ #]", line)), len(lines))
-        return [line for line in lines[:end] if not re.match(r" {0,7}#", line)]
+        return "\n".join(line for line in lines[:end] if not re.match(r" {0,7}#", line)).rstrip().split("\n")
 
     def test_the_step_with_the_token_is_read_to_its_end(self):
         whole = self.text
@@ -1515,12 +1516,26 @@ class Workflow(unittest.TestCase):
         added = ["python scripts/release/winget.py", "whoami", f"$env:{name} >> $env:GITHUB_ENV", f"$env:{name.lower()} >> $env:GITHUB_ENV"]
         # A line that looks empty ends nothing, however many spaces it has, and neither does a comment further out.
         cases = [f"{' ' * n}\n          {line}" for n in (0, 1, 3, 7, 8, 12) for line in added]
-        cases += ["      # A note\n        shell: ./scripts/x.ps1 {0}", '          "sent #1"; whoami', "          'a\u2028b'; whoami"]
+        cases += ["      # A note\n        shell: ./scripts/x.ps1 {0}", '          "sent #1"; whoami']
         for case in cases:
             for what, text in ("between others", whole.replace(last, f"{last}\n{case}")), ("last in the file", whole[:whole.index(last)] + f"{last}\n{case}"):
                 with self.subTest(case, place=what):
                     self.text = text
                     self.assertEqual(self.step_with_the_token()[-1], case.split("\n")[-1])
+        # An empty line before the next job isn't the last one, and a comment that looks like the step isn't a second one.
+        for what, text in ("empty", whole.replace(last, f"{last}\n")), ("spaces", whole.replace(last, f"{last}\n   \n")), ("comment", f"#      - name: The pull request\n{whole}"):
+            with self.subTest(what):
+                self.text = text
+                self.assertEqual(self.step_with_the_token()[-1], last)
+        # Some readers of YAML end a line at these too, and what follows is then a line of its own.
+        title = "          TITLE: ${{ needs.plan.outputs.title }}"
+        self.assertEqual(whole.count(title), 1)
+        for odd in "\u2028", "\u2029", "\x85":
+            for what, text in ("a key", whole.replace(title, f"{title}{odd}        shell: evil {{0}}")), ("a command", whole.replace(last, f"{last}\n          # A note{odd}          whoami")):
+                with self.subTest(what, odd=ascii(odd)):
+                    self.text = text
+                    with self.assertRaises(AssertionError):
+                        self.step_with_the_token()
         # Which of two would be read?
         self.text = whole + "      - name: The pull request\n        run: whoami\n"
         with self.assertRaises(AssertionError):
