@@ -40,6 +40,7 @@ install -m 644 packaging/shellglow.desktop "$app/usr/share/applications/shellglo
 install -m 644 packaging/shellglow.metainfo.xml "$app/usr/share/metainfo/shellglow.appdata.xml"
 install -m 644 crates/shellglow-ui/ui/icons/logo.svg "$app/usr/share/icons/hicolor/scalable/apps/shellglow.svg"
 install -m 644 LICENSE "$app/usr/share/doc/shellglow/LICENSE"
+install -m 644 THIRD-PARTY-NOTICES.txt "$app/usr/share/doc/shellglow/THIRD-PARTY-NOTICES.txt"
 install -m 644 assets/fonts/*.txt "$app/usr/share/doc/shellglow/fonts/"
 cp "$app/usr/share/applications/shellglow.desktop" "$app/shellglow.desktop"
 cp "$app/usr/share/icons/hicolor/scalable/apps/shellglow.svg" "$app/shellglow.svg"

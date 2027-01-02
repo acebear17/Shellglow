@@ -56,6 +56,14 @@ function Get-Entries([string] $Scope) {
         Where-Object DisplayName -eq 'Shellglow')
 }
 
+# The notices of third-party parts in a copy of Shellglow are the repository's, byte for byte.
+function Assert-Notices([string] $Folder) {
+    $file = Join-Path $Folder 'THIRD-PARTY-NOTICES.txt'
+    if (-not (Test-Path -LiteralPath $file)) { throw "not installed: $file" }
+    $ours = Join-Path $PSScriptRoot '..\..\THIRD-PARTY-NOTICES.txt'
+    if ((Get-FileHash -LiteralPath $file).Hash -ne (Get-FileHash -LiteralPath $ours).Hash) { throw "$file isn't the repository's" }
+}
+
 function Test-Starts([string] $Exe) {
     if (-not (Test-Path -LiteralPath $Exe)) { throw "not installed: $Exe" }
     # Scripts run in the worker, which Shellglow looks for beside itself.
@@ -100,6 +108,7 @@ function Assert-Installed([string] $Scope, [string] $Version, [switch] $Legacy) 
             foreach ($file in $files) {
                 if (-not (Test-Path -LiteralPath (Join-Path $p.Folder $file))) { throw "$Scope copy: not installed: $file in $($p.Folder)" }
             }
+            if (-not $Legacy) { Assert-Notices $p.Folder }
             if (-not (Test-Path -LiteralPath $p.Menu)) { throw "$Scope copy: no Start menu shortcut at $($p.Menu)" }
             if (-not $Legacy -and (Get-ItemProperty -Path $p.Mark -ErrorAction SilentlyContinue).App -ne 1) { throw "$Scope copy: no mark at $($p.Mark)" }
             if ($entries.Count -ne 1) { throw "$Scope copy: $($entries.Count) entries in Add or Remove Programs: $($entries.DisplayVersion -join ', ')" }
@@ -398,4 +407,5 @@ Remove-Item -Recurse -Force $data
 $portable = Join-Path $logs "portable-$Arch"
 Expand-Archive -LiteralPath (Join-Path $Dist "Shellglow-$Version-windows-$Arch.zip") -DestinationPath $portable -Force
 Test-Starts (Join-Path $portable 'Shellglow\shellglow.exe')
+Assert-Notices (Join-Path $portable 'Shellglow')
 Write-Output "the $Arch installer installs, upgrades, repairs and removes for one person and for everyone; the portable copy starts"

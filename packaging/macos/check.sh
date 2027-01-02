@@ -99,6 +99,8 @@ for file in "$app/Contents/Resources/LICENSE" "$app/Contents/Resources/fonts/OFL
     "$app/Contents/Resources/fonts/LICENSE-Hack.txt" "$app/Contents/Resources/fonts/OFL-SourceCodePro.txt"; do
     [ -s "$file" ] || fail "$file is missing"
 done
+cmp THIRD-PARTY-NOTICES.txt "$app/Contents/Resources/THIRD-PARTY-NOTICES.txt" \
+    || fail "the notices of third-party parts aren't in the app as they are in the repository"
 for language in en de fr pt-PT es; do
     [ -s "$app/Contents/Resources/$language.lproj/InfoPlist.strings" ] || fail "the $language words are missing"
 done

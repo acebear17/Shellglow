@@ -87,6 +87,18 @@ jobs:
       - run: cargo cyclonedx --format json
       - run: mkdir -p dist && cp target/debian/*.deb target/generate-rpm/*.rpm dist/ && for f in crates/*/*.cdx.json; do cp "$f" "dist/linux-$(uname -m)-$(basename "$f")"; done
       - run: sh packaging/linux/appimage.sh
+      # Unpacked, not installed: a container may leave out what goes to /usr/share/doc.
+      - name: The notices of third-party parts are in each package
+        run: |
+          dist=$PWD/dist inside=$(mktemp -d)
+          image=$(find "$dist" -name '*.AppImage')
+          mkdir "$inside/deb" "$inside/rpm" "$inside/appimage"
+          (cd "$inside/deb" && ar x "$dist"/*.deb && tar -xf data.tar.*)
+          (cd "$inside/rpm" && rpm2cpio "$dist"/*.rpm | cpio -id --quiet)
+          (cd "$inside/appimage" && "$image" --appimage-extract > /dev/null)
+          for folder in deb/usr/share/doc rpm/usr/share/licenses appimage/squashfs-root/usr/share/doc; do
+            cmp THIRD-PARTY-NOTICES.txt "$inside/$folder/shellglow/THIRD-PARTY-NOTICES.txt"
+          done
       - run: cp packaging/arch/PKGBUILD dist/
         if: matrix.os == 'ubuntu-24.04'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -106,7 +118,7 @@ jobs:
     defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { sparse-checkout: "packaging\nCargo.toml", sparse-checkout-cone-mode: false }
+        with: { sparse-checkout: "packaging\nCargo.toml\nTHIRD-PARTY-NOTICES.txt", sparse-checkout-cone-mode: false }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: "linux-${{ matrix.runner }}", path: dist }
       - name: Flatpak, its builder, and the runtime from Flathub
@@ -127,6 +139,9 @@ jobs:
           flatpak install --user -y --noninteractive --bundle "$bundle"
           flatpak run io.github.acebear17.Shellglow --version
           flatpak run --command=sh io.github.acebear17.Shellglow -c 'test -x /app/bin/shellglow-mcp && test -x /app/bin/shellglow-script-worker'
+          # The notices of third-party parts are in it, as in the repository.
+          app=$(flatpak info --user --show-location io.github.acebear17.Shellglow)
+          cmp THIRD-PARTY-NOTICES.txt "$app/files/share/doc/shellglow/THIRD-PARTY-NOTICES.txt"
           # An AI app's key reaches the bridge in its environment, through `flatpak run` (item 11).
           # shellcheck disable=SC2016 # expanded inside the sandbox, not here
           SHELLGLOW_KEY=passed flatpak run --command=sh io.github.acebear17.Shellglow -c 'test "$SHELLGLOW_KEY" = passed' || { echo "::error::flatpak run didn't pass the AI app's key on"; exit 1; }
