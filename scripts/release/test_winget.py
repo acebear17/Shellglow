@@ -1500,7 +1500,31 @@ class Workflow(unittest.TestCase):
 
     def step_with_the_token(self):
         """Its lines as they stand in the file. `jobs` ends a line at " #", and in a string that is no comment."""
-        return re.search(r"^      - name: The pull request\n((?: {8}.*\n|\n)+)", self.text, re.MULTILINE)[1].splitlines()
+        _, *after = self.text.split("      - name: The pull request\n")
+        self.assertEqual(len(after), 1)
+        lines = after[0].split("\n")
+        # Up to the next step or job. A comment further out than the step is none of its lines.
+        end = next((n for n, line in enumerate(lines) if re.match(r" {0,7}[^ #]", line)), len(lines))
+        return [line for line in lines[:end] if not re.match(r" {0,7}#", line)]
+
+    def test_the_step_with_the_token_is_read_to_its_end(self):
+        whole = self.text
+        last = self.step_with_the_token()[-1]
+        self.assertIn("Out-File -Append -Encoding utf8 $env:GITHUB_OUTPUT", last)
+        name = "WINGET_CREATE_GITHUB_TOKEN"
+        added = ["python scripts/release/winget.py", "whoami", f"$env:{name} >> $env:GITHUB_ENV", f"$env:{name.lower()} >> $env:GITHUB_ENV"]
+        # A line that looks empty ends nothing, however many spaces it has, and neither does a comment further out.
+        cases = [f"{' ' * n}\n          {line}" for n in (0, 1, 3, 7, 8, 12) for line in added]
+        cases += ["      # A note\n        shell: ./scripts/x.ps1 {0}", '          "sent #1"; whoami', "          'a\u2028b'; whoami"]
+        for case in cases:
+            for what, text in ("between others", whole.replace(last, f"{last}\n{case}")), ("last in the file", whole[:whole.index(last)] + f"{last}\n{case}"):
+                with self.subTest(case, place=what):
+                    self.text = text
+                    self.assertEqual(self.step_with_the_token()[-1], case.split("\n")[-1])
+        # Which of two would be read?
+        self.text = whole + "      - name: The pull request\n        run: whoami\n"
+        with self.assertRaises(AssertionError):
+            self.step_with_the_token()
 
     @unittest.skipUnless(POWERSHELL or os.environ.get("CI"), "needs PowerShell")
     def test_the_step_with_the_token_runs_wingetcreate_and_nothing_else(self):
