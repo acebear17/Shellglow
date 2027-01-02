@@ -1484,17 +1484,23 @@ class Workflow(unittest.TestCase):
         # Not the whole job: its other steps run our scripts and fetch a program.
         block = self.jobs["submit"]
         before, steps = block[:block.index("    steps:")], self.steps("submit")
-        self.assertEqual([name for name, step in steps.items() if re.search(r"secrets\b|WINGET_CREATE_GITHUB_TOKEN", "\n".join(step))], ["The pull request"])
-        self.assertNotRegex("\n".join(before), r"secrets\b|WINGET_CREATE_GITHUB_TOKEN")
-        # It is given, and looked at once to see that it is there. Nothing prints it, keeps it or passes it on.
-        self.assertEqual([line.strip() for line in steps["The pull request"] if "WINGET_CREATE_GITHUB_TOKEN" in line], [
+        self.assertEqual([name for name, step in steps.items() if re.search(r"(?i)secrets\b|WINGET_CREATE_GITHUB_TOKEN", "\n".join(step))], ["The pull request"])
+        self.assertNotRegex("\n".join(before), r"(?i)secrets\b|WINGET_CREATE_GITHUB_TOKEN")
+        # It is given, and looked at once to see that it is there. No other line names it: Windows reads such a name in
+        # small letters too.
+        sends = self.step_with_the_token()
+        self.assertEqual([line.strip() for line in sends if "WINGET_CREATE_GITHUB_TOKEN" in line.upper()], [
             "WINGET_CREATE_GITHUB_TOKEN: ${{ secrets.WINGET_CREATE_GITHUB_TOKEN }}",
             "if (-not $env:WINGET_CREATE_GITHUB_TOKEN) { throw 'the winget environment has no WINGET_CREATE_GITHUB_TOKEN' }"])
         # What reads the step is a program too, and could be one of ours.
         self.assertIn("    defaults: { run: { shell: pwsh } }", before)
         # And that step runs nothing of ours, in whatever way, nor an action.
-        self.assertNotRegex("\n".join(steps["The pull request"]), r"uses:|python|\.ps1|scripts/|packaging/")
-        self.assertEqual(re.findall(r"^        (\w[\w-]*):", "\n".join(steps["The pull request"]), re.MULTILINE), ["id", "if", "env", "run"])
+        self.assertNotRegex("\n".join(sends), r"uses:|python|\.ps1|scripts/|packaging/")
+        self.assertEqual(re.findall(r"^        (\w[\w-]*):", "\n".join(sends), re.MULTILINE), ["id", "if", "env", "run"])
+
+    def step_with_the_token(self):
+        """Its lines as they stand in the file. `jobs` ends a line at " #", and in a string that is no comment."""
+        return re.search(r"^      - name: The pull request\n((?: {8}.*\n|\n)+)", self.text, re.MULTILINE)[1].splitlines()
 
     @unittest.skipUnless(POWERSHELL or os.environ.get("CI"), "needs PowerShell")
     def test_the_step_with_the_token_runs_wingetcreate_and_nothing_else(self):
@@ -1504,7 +1510,8 @@ class Workflow(unittest.TestCase):
                  "$ast.FindAll({ $args[0] -is [Management.Automation.Language.InvokeMemberExpressionAst] }, $true) | ForEach-Object { \"$($_.Expression.Extent.Text)::$($_.Member.Extent.Text)\" }")
         with tempfile.TemporaryDirectory() as folder:
             file = Path(folder) / "step"
-            file.write_text(self.script("submit", "The pull request"), encoding="utf-8")
+            step = self.step_with_the_token()
+            file.write_text("\n".join(line[10:] for line in step[step.index("        run: |") + 1:]), encoding="utf-8")
             done = subprocess.run([POWERSHELL, "-NoProfile", "-NonInteractive", "-Command", parse], env=os.environ | {"SCRIPT": str(file)},
                                   capture_output=True, text=True, check=True, timeout=60)
         # All of them, each as often as it is there.
