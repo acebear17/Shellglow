@@ -1225,7 +1225,9 @@ mod tests {
             assert_eq!(l.with(|t| [t.row_text(0), t.row_text(1)]), shown);
         }
     }
-    #[tokio::test]
+    /// The clock is paused: it goes on only once nobody has anything left to do, to what is due next. So the size is
+    /// told before the test looks, however long the computer stood still.
+    #[tokio::test(start_paused = true)]
     async fn many_resizes_tell_the_server_once_with_the_last_size() {
         let (l, _) = live();
         let (link, mut end) = crate::session::link();
@@ -1235,16 +1237,13 @@ mod tests {
             tokio::task::yield_now().await;
         }
         // A side panel dragged open: a new size at every step, with the session's loop running in between.
-        let began = Instant::now();
         for (i, cols) in (41..=60).enumerate() {
             l.resize(cols, 5 + i % 3);
             tokio::task::yield_now().await;
         }
         // The screen follows at once; the server only when the size stops changing.
         assert_eq!(l.with(|t| t.size().cols), 60);
-        if began.elapsed() < RESIZE_SETTLE {
-            assert!(end.rx.try_recv().is_err(), "told while still resizing");
-        }
+        assert!(end.rx.try_recv().is_err(), "told while still resizing");
         tokio::time::sleep(RESIZE_SETTLE * 3).await;
         assert_eq!(end.rx.try_recv(), Ok(ToRemote::Resize { cols: 60, rows: 6 }));
         assert!(end.rx.try_recv().is_err(), "told more than once");
@@ -1255,8 +1254,8 @@ mod tests {
         l.close();
         let _ = job.await;
     }
-    /// The window lays a terminal out while its server is still being signed in to.
-    #[tokio::test]
+    /// The window lays a terminal out while its server is still being signed in to. The clock is paused here too.
+    #[tokio::test(start_paused = true)]
     async fn only_what_changed_since_the_size_was_asked_for_is_told() {
         for changed in [false, true] {
             let (l, _) = live();
