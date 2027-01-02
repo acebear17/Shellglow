@@ -301,6 +301,20 @@ class Plan(Case):
         with self.assertRaisesRegex(winget.Unanswered, "gave 1 of 2"):
             winget.plan(lambda path, **f: real(path, **f) | {"total_count": 2} if path.startswith("search/") else real(path, **f), REPOSITORY)
 
+    def test_a_search_that_gives_more_than_it_counts_is_no_answer(self):
+        self.searched = [pull(7, version="0.4.0", state="closed")]
+        found = winget.pull_requests(self.get, "0.5.0", "")
+        self.assertEqual([p["number"] for p in found], [7])
+
+        def get(path, **fields):
+            # An inconsistent search must stop the lookup before it asks the fork.
+            self.assertTrue(path.startswith("search/issues"), path)
+            return self.get(path, **fields) | {"total_count": 0}
+
+        for submitter in ("", SUBMITTER):
+            with self.subTest(submitter), self.assertRaisesRegex(winget.Unanswered, "gave 1 of 0"):
+                winget.pull_requests(get, "0.5.0", submitter)
+
     def test_a_page_github_gives_up_on_is_asked_for_in_parts(self):
         self.others = [pull(n, files=[("added", "manifests/o/Other/App/1.0/Other.App.yaml")]) for n in range(100, 150)] + [pull(7, title="New")]
         self.most = 12

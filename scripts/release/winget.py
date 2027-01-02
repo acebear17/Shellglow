@@ -171,7 +171,7 @@ def pull_requests(get: Get, version: str, submitter: str) -> list[dict]:
             found[pull["number"]] = pull
         if page * 100 >= total:
             break
-    if len(found) < total:
+    if len(found) != total:
         raise Unanswered(f"the search for pull requests gave {len(found)} of {total}")
     # A new one can take minutes to be found by a search. Ours are found by their branches, which wingetcreate names
     # after the package and the version.
