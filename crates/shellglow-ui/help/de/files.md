@@ -205,7 +205,7 @@ Nur die gewählten Dateien ändern sich, nicht der Inhalt eines Ordners, und son
 
 #### Löschen
 
-Wählen Sie die Dateien aus und klicken Sie auf **Löschen** (die Papierkorb-Schaltfläche), oder wählen Sie **Löschen** im Menü. Shellglow fragt, ob sie endgültig gelöscht werden sollen, denn **Das kann nicht rückgängig gemacht werden.**
+Wählen Sie die Dateien aus und klicken Sie auf **Löschen** (die Papierkorb-Schaltfläche), oder wählen Sie **Löschen** im Menü. Shellglow fragt, ob sie endgültig gelöscht werden sollen, denn **Das kann nicht rückgängig gemacht werden.** Dateien, die der Filter oder die Augen-Schaltfläche in der Liste ausblendet, sind nicht ausgewählt und werden daher nicht gelöscht. Wird ein Ordner gelöscht, wird auch alles darin gelöscht, einschließlich der Dateien, die nicht angezeigt werden.
 
 @index: Berechtigungen; Rechte; chmod; 644; 755; umbenennen; neuer Ordner; Dateien löschen
 
@@ -217,7 +217,7 @@ Unter Linux und ähnlichen Systemen sind Dateien versteckt, deren Namen mit eine
 
 #### Filtern
 
-Geben Sie einen Teil eines Namens in das Feld **Filtern** ein, um nur die Dateien anzuzeigen, deren Namen ihn enthalten. Leeren Sie das Feld, um wieder alles zu sehen.
+Geben Sie einen Teil eines Namens in das Feld **Filtern** ein, um nur die Dateien anzuzeigen, deren Namen ihn enthalten. Leeren Sie das Feld, um wieder alles zu sehen. Wenn der Filter oder die Augen-Schaltfläche eine ausgewählte Datei ausblendet, ist sie nicht mehr ausgewählt, auch wenn sie wieder angezeigt wird.
 
 #### Sortieren
 

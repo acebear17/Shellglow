@@ -226,6 +226,7 @@ impl Ui {
                         s.files = files;
                         s.chosen.clear();
                         s.cursor = None;
+                        s.last = None;
                         s.busy = false;
                         s.problem.clear();
                     });
@@ -751,6 +752,9 @@ impl Ui {
                     })
                 })
                 .collect();
+            // What isn't shown isn't chosen, and no run starts there. `v` is in order only until it is sorted.
+            s.chosen.retain(|i| v.binary_search(i).is_ok());
+            s.last = s.last.filter(|i| v.binary_search(i).is_ok());
             // Folders stay on top whichever way the rest is sorted; each name is lowered once, not per comparison.
             {
                 use std::cmp::Reverse;
@@ -841,17 +845,17 @@ impl Ui {
             let i = i.max(0) as usize;
             let Some(real) = s.shown.get(i).copied() else { return };
             if shift {
-                let (a, b) = (s.last.min(i), s.last.max(i));
-                let range: Vec<usize> = s.shown.get(a..=b).unwrap_or_default().to_vec();
+                let from = run_start(s);
+                let range: Vec<usize> = s.shown.get(from.min(i)..=from.max(i)).unwrap_or_default().to_vec();
                 s.chosen.extend(range);
             } else if ctrl {
                 if !s.chosen.remove(&real) {
                     s.chosen.insert(real);
                 }
-                s.last = i;
+                s.last = Some(real);
             } else {
                 s.chosen = [real].into();
-                s.last = i;
+                s.last = Some(real);
             }
             s.cursor = Some(real);
         });
@@ -864,12 +868,12 @@ impl Ui {
             let i = (i.max(0) as usize).min(s.shown.len().saturating_sub(1));
             let Some(real) = s.shown.get(i).copied() else { return };
             if shift {
-                let from = s.last.min(s.shown.len().saturating_sub(1));
+                let from = run_start(s);
                 s.chosen =
                     s.shown.get(from.min(i)..=from.max(i)).unwrap_or_default().iter().copied().collect();
             } else if !ctrl {
                 s.chosen = [real].into();
-                s.last = i;
+                s.last = Some(real);
             }
             s.cursor = Some(real);
         });
@@ -2118,6 +2122,15 @@ pub struct CdTo {
     session: Id,
     fs: Arc<dyn FileSystem>,
     folder: String,
+}
+
+/// The row a run with Shift starts on: the file the choosing started at, wherever it is drawn now. Without one,
+/// the run begins on the row the keys are on, and keeps that file as its start.
+fn run_start(s: &mut Side) -> usize {
+    let row = |file: Option<usize>| file.and_then(|f| s.shown.iter().position(|i| *i == f));
+    let from = row(s.last).or_else(|| row(s.cursor)).unwrap_or(0);
+    s.last = s.shown.get(from).copied();
+    from
 }
 
 /// Whether a place has Unix permissions that can be changed, as far as is known: one that only trying tells is
