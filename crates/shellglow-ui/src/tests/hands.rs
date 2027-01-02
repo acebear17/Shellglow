@@ -2,10 +2,10 @@
 //! Terminals an AI program holds, and views of what one runs: what their tab and their strip say, what a
 //! person does about them, and that nothing a person types there goes anywhere.
 
-use super::{World, controls, labelled, press, sent_to, three_tabs, titles, wait_for, world};
+use super::{World, connects, controls, labelled, press, sent_to, three_tabs, titles, wait_for, world};
 use shellglow_core::access::{Grant, Handling, Mode, Scope, Tool, Why};
 use shellglow_core::engine::Event;
-use shellglow_core::live::{Held, HeldAs, Live, Notice, State};
+use shellglow_core::live::{Held, HeldAs, Live, Notice};
 use shellglow_core::session::LinkEnd;
 use slint::{ComponentHandle, Model};
 use std::sync::Arc;
@@ -19,15 +19,15 @@ fn ai_on(w: &World) -> Arc<shellglow_core::access::Gate> {
     w.ui.core.set_ai(true).unwrap();
     w.ui.core.gate().unwrap()
 }
-/// A terminal in a tab in front, whose other end the test holds.
-fn linked(w: &World, name: &str) -> (Arc<Live>, LinkEnd) {
+/// A connected terminal in a tab in front, whose other end the test holds.
+pub(super) fn linked(w: &World, name: &str) -> (Arc<Live>, LinkEnd) {
     let (l, end) = shellglow_core::session::link();
     let s = {
         let _in = w._rt.enter();
         w.ui.core.open_link(name, l, (80, 24))
     };
     w.ui.show_session(&s);
-    wait_for("the terminal", &|| s.state() == State::Ready);
+    connects(&s);
     (s, end)
 }
 /// Claude gets a terminal as its own, as a shared one, or as a view of what it runs; the window hears of it.
