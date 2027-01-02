@@ -1,0 +1,3055 @@
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# What THIRD-PARTY-NOTICES.txt says and scripts/release/notices.py can't read in the crates' archives by itself. The
+# script stops at an entry for a version, a file or a sentence that isn't there any more.
+#
+# When it stops, look at what it names and at the source of that, and write down what can be read there, in neutral words.
+# What isn't in a source has no place here, nor has a guess, or what might follow from a licence: tell the maintainer.
+#
+# The texts are in texts/<project>/<path as upstream>, unchanged but for their line ends. One that ends in .notice.txt is
+# the comment at the top of that source file. A path that starts with a slash is from the top of the repository.
+#
+# [[part]]      something in the packages that isn't a crate of its own. `read` says where it is seen: a `file` of the
+#               repository, or of a `crate`, and a `pattern`. The groups of the pattern, joined by dots, have to be
+#               `version`, or what `is` says where the version follows from something else. `crate` is name@version when
+#               each new version has to be looked at, else the name. `copyright` has the lines as they are in the texts, or
+#               in the font itself that `read` names.
+#               `systems` are needed where no crate says them, or where the part is only in some of its crate's. `inside`
+#               and `packages` are words for the file. `licence` is an expression, as in a manifest, or "public domain".
+#               `partly` lists those for some of the part. The texts have to cover them all. `alike = true` is for a `read`
+#               of a passage that the crate and the work have in common, where the crate says nothing of the work: `note`
+#               says where the passages are, and no more.
+# [[crate]]     crates that bring no text of their licence, or only a file that points to one. `commit` is the one they were
+#               published from: the script compares it with the archive. `from` is where the texts are from, when not from
+#               there. `missing` is for crates that have none anywhere.
+# [[carries]]   what a crate has in it besides Rust and other text, by the crate's name. `where` has the starts of the
+#               paths: the script stops at something elsewhere in the crate. `part` is the name of the [[part]] that says
+#               whose it is. It is enough too for a file that isn't text under a name the script doesn't know as that of
+#               source code, a page or a licence, such as "tables.py" in UTF-16: look yourself for a notice in it.
+#               `folders` is for a tool of the build, and has the starts of what it compiles into the programs: a [[part]]
+#               can be read only there. {} in them is what `built` finds, so that they follow the build. Its steps lead
+#               from where something is chosen to the name of a folder. Each has a `pattern`, for a `file` of the
+#               repository, where * is any name and ** any folders, for a `file` of a `crate`, or for the `features` cargo
+#               turns on for a crate, one on a line. It has to find one thing, its group or all of it, the same everywhere
+#               and for every target. That takes the place of {} in the next pattern. Without `folders`, `built` only
+#               shows that `what` is true.
+# [[left-out]]  files of a crate whose terms or notices aren't printed, and why. One with the name of source code, a page or
+#               a licence that isn't UTF-8, or no text at all, can only be left out: its notice is then written down as a
+#               [[part]]. For a crate that only helps to build, the reason is enough, and isn't printed.
+# [[origin]]    a sentence in a crate's source or README that says where its code is from, or its terms, quoted to its end:
+#               to its full stop, or to the end of its paragraph. The script asks for one, or for a [[part]], where a
+#               comment names another licence than the crate's. It asks beside a copyright line too: look then whether the
+#               text of that licence is here. And it asks for one more where another version of the crate has the sentence
+#               in another file. The others it doesn't find: look for them in a new crate. `here` is the crate or [[part]]
+#               that has the notices of what the sentence is about. Without it the sentence is printed in the notes: a work
+#               that isn't here yet and wants its notice kept gets a [[part]] with that notice instead. `feature` is for
+#               code that a feature of the crate adds, and the crate is name@version then. While the programs are without
+#               it, nothing is printed. Once it is on for any of them, the script stops until `here` says where the notices
+#               of that code are, for the same systems. Where the file has these words more than once, they have to be whole
+#               each time. Where it ends its lines with CR LF, a quote of two lines has "\r\n" between them, as quick-xml's.
+# [[note]]      other facts about where something is from. `read` as above.
+
+# --- Fonts, in assets/fonts ---
+
+[[part]]
+name = "Cascadia Mono"
+version = "2407.024"
+licence = "OFL-1.1"
+copyright = ["Copyright (c) 2019 - Present, Microsoft Corporation,", "© 2021 Microsoft Corporation. All Rights Reserved."]
+source = "https://github.com/microsoft/cascadia-code"
+commit = "56bcca3f2c1e4cb19458954f0e2bb4635960df91"
+texts = ["/assets/fonts/OFL-CascadiaMono.txt"]
+read = [
+  { file = "assets/fonts/CascadiaMono-Regular.ttf", pattern = 'Version (\d+\.\d+)' },
+  { file = "assets/fonts/CascadiaMono-Bold.ttf", pattern = 'Version (\d+\.\d+)' },
+]
+
+[[part]]
+name = "Fira Code"
+version = "6.002"
+licence = "OFL-1.1"
+copyright = [
+  "Copyright (c) 2014, The Fira Code Project Authors (https://github.com/tonsky/FiraCode)",
+  "Copyright 2014-2021 The Fira Code Project Authors (https://github.com/tonsky/FiraCode)",
+]
+source = "https://github.com/tonsky/FiraCode"
+commit = "eee6db993696aba61ff4eef03698e2987d79910c"
+texts = ["/assets/fonts/OFL-FiraCode.txt"]
+read = [
+  { file = "assets/fonts/FiraCode-Regular.ttf", pattern = 'Version (\d+\.\d+)' },
+  { file = "assets/fonts/FiraCode-Bold.ttf", pattern = 'Version (\d+\.\d+)' },
+]
+
+[[part]]
+name = "Hack"
+version = "3.003"
+licence = "MIT"
+partly = ["Bitstream-Vera"]
+copyright = [
+  "The work in the Hack project is Copyright 2018 Source Foundry Authors and licensed under the MIT License",
+  "Bitstream Vera Sans Mono Copyright 2003 Bitstream Inc. and licensed under the Bitstream Vera License",
+]
+source = "https://github.com/source-foundry/Hack"
+commit = "b47d21f808fbf4784565feccde2213ef2af924b3"
+texts = ["/assets/fonts/LICENSE-Hack.txt"]
+read = [
+  { file = "assets/fonts/Hack-Regular.ttf", pattern = 'Version (\d+\.\d+)' },
+  { file = "assets/fonts/Hack-Bold.ttf", pattern = 'Version (\d+\.\d+)' },
+]
+
+[[part]]
+name = "JetBrains Mono"
+version = "2.305"
+licence = "OFL-1.1"
+copyright = ["Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)"]
+source = "https://github.com/JetBrains/JetBrainsMono"
+commit = "19371302b95d218af43299bce79ddbddd0bc364d"
+note = "Not from a release: the project's own list of changes calls 2.305 unreleased."
+texts = ["/assets/fonts/OFL-JetBrainsMono.txt"]
+read = [
+  { file = "assets/fonts/JetBrainsMono-Regular.ttf", pattern = 'Version (\d+\.\d+)' },
+  { file = "assets/fonts/JetBrainsMono-Bold.ttf", pattern = 'Version (\d+\.\d+)' },
+]
+
+[[part]]
+name = "Source Code Pro"
+version = "2.042"
+licence = "OFL-1.1"
+copyright = ["© 2023 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'. All Rights Reserved."]
+source = "https://github.com/adobe-fonts/source-code-pro"
+commit = "d3f1a5962cde503f9409c21e58527611d4a19ef1"
+texts = ["/assets/fonts/OFL-SourceCodePro.txt"]
+read = [
+  { file = "assets/fonts/SourceCodePro-Regular.ttf", pattern = 'Version (\d+\.\d+)' },
+  { file = "assets/fonts/SourceCodePro-Bold.ttf", pattern = 'Version (\d+\.\d+)' },
+]
+
+# --- In crates, by others than their publishers ---
+
+[[part]]
+name = "Cantarell"
+version = "0.05"
+licence = "OFL-1.1"
+copyright = [
+  "Copyright (c) 2009-2011, Understanding Limited (dave@understandinglimited.com),",
+  "Copyright (c) 2010-2011, Jakub Steiner (jimmac@gmail.com).",
+]
+source = "https://gitlab.gnome.org/GNOME/cantarell-fonts"
+commit = "61362600e104b96c88a2fdc068e1e2c68aef4f16"
+note = "The font of the title bar where the desktop draws none."
+texts = ["cantarell-fonts/COPYING"]
+read = [
+  { crate = "sctk-adwaita", file = "src/title/Cantarell-Regular.ttf", pattern = 'Version (0\.\d+)' },
+  { crate = "sctk-adwaita", file = "src/title/ab_glyph_renderer.rs", pattern = 'Cantarell-Regular\.ttf font \(SIL Open Font Licence v1\.1\)' },
+]
+
+[[part]]
+name = "The pictures of Slint's Fluent widgets"
+licence = "MIT"
+copyright = ["Copyright (c) 2020 Microsoft Corporation"]
+source = "https://github.com/microsoft/fluentui-system-icons"
+commit = "acc9fdaa5aa29883ff9acf9b5c944c18d2eb7331"
+note = """
+The file REUSE.toml in Slint's source names this holder and licence for internal/compiler/widgets/fluent/_*.svg, at commit
+5d235f5fbf237c74d18c1c6af4dd1821fe46acd0. For the pictures of the Cupertino and Material widgets, some of which are the same, it
+names "Material Icons" and Apache-2.0."""
+texts = ["fluentui-system-icons/LICENSE"]
+read = [{ crate = "i-slint-compiler@1.19.1", file = "widgets/fluent/_dismiss.svg", pattern = "<svg" }]
+
+[[part]]
+name = "Lua"
+version = "5.4.9"
+licence = "MIT"
+copyright = ["Copyright (C) 1994-2026 Lua.org, PUC-Rio."]
+source = "https://www.lua.org/ftp/lua-5.4.9.tar.gz"
+read = [
+  { crate = "lua-src", file = "lua-5.4.9/lua.h", pattern = 'LUA_VERSION_MAJOR\s+"(\d+)"\s+#define LUA_VERSION_MINOR\s+"(\d+)"\s+#define LUA_VERSION_RELEASE\s+"(\d+)"' },
+]
+
+[[part]]
+name = "SQLite"
+version = "3.54.1"
+licence = "public domain"
+copyright = []
+source = "https://www.sqlite.org/copyright.html"
+note = 'Its source says: "The author disclaims copyright to this source code. In place of a legal notice, here is a blessing".'
+read = [
+  { crate = "libsqlite3-sys", file = "sqlite3/sqlite3.c", pattern = '#define SQLITE_VERSION\s+"([0-9.]+)"' },
+  { crate = "libsqlite3-sys", file = "sqlite3/sqlite3.c", pattern = 'The "printf" code that follows dates from the 1980.s\.  It is in\n\*\* the public domain\.' },
+  { crate = "libsqlite3-sys", file = "sqlite3/sqlite3.c", pattern = 'The author disclaims copyright to this source code\.  In place of\n\*\* a legal notice, here is a blessing:' },
+]
+
+[[part]]
+name = "BoringSSL, OpenSSL and fiat-crypto"
+licence = "Apache-2.0"
+partly = ["ISC"]
+copyright = [
+  "Copyright 1995-2016 The OpenSSL Project Authors. All Rights Reserved.",
+  "Copyright 2020 The BoringSSL Authors",
+  "Copyright (c) 2014, Google Inc.",
+  "Copyright 2015-2020 the fiat-crypto authors (see the AUTHORS file)",
+]
+source = "https://boringssl.googlesource.com/boringssl"
+note = "The crate names no revision. Its own entry has the notices of all its files, with more years and holders."
+texts = ["apache/LICENSE-2.0.txt"]
+read = [
+  { crate = "ring@0.17.14", file = "LICENSE", pattern = 'sourced from BoringSSL under the\s+Apache 2\.0 license' },
+  { crate = "ring@0.17.14", file = "third_party/fiat/LICENSE", pattern = 'the fiat-crypto authors' },
+]
+
+[[part]]
+name = "HACL*"
+licence = "MIT"
+copyright = [
+  "Copyright (c) 2016-2022 INRIA, CMU and Microsoft Corporation",
+  "Copyright (c) 2022-2023 HACL* Contributors",
+]
+source = "https://github.com/hacl-star/hacl-star"
+commit = "efbf82f29190e2aecdac8899e4f42c8cb9defc98"
+note = "A program wrote this code of the crates as Rust. The commit is the one libcrux-hacl-rs names."
+texts = ["hacl-star/dist/LICENSE.txt"]
+read = [
+  { crate = "libcrux-chacha20poly1305", file = "src/hacl/aead_chacha20poly1305.rs", pattern = 'This module contains generated hacl code' },
+  { crate = "libcrux-hkdf", file = "src/hacl.rs", pattern = 'This module contains generated hacl code' },
+  { crate = "libcrux-hmac", file = "src/hacl/hmac.rs", pattern = 'This module contains generated hacl code' },
+  { crate = "libcrux-poly1305", file = "src/hacl/mac_poly1305.rs", pattern = 'This module contains generated hacl code' },
+  { crate = "libcrux-sha2", file = "src/hacl.rs", pattern = 'This module contains generated hacl code' },
+  { crate = "libcrux-hacl-rs", file = "src/lib.rs", pattern = 'hacl-star commit: ([0-9a-f]+)', is = "efbf82f29190e2aecdac8899e4f42c8cb9defc98" },
+]
+
+[[part]]
+name = "Botan's Camellia"
+licence = "BSD-2-Clause"
+copyright = ["(C) 2012,2020 Jack Lloyd", "Copyright (C) 1999-2021 The Botan Authors"]
+source = "https://github.com/randombit/botan"
+commit = "32bf9784bd6ee29cb3ffa173f0a734e9edce2dac"
+texts = ["botan/license.txt"]
+read = [
+  { crate = "camellia", file = "src/camellia.rs", pattern = 'Botan is released under the Simplified BSD License' },
+  { crate = "camellia", file = "src/camellia.rs", pattern = 'randombit/botan\n// Revision: ([0-9a-f]+)', is = "32bf9784bd6ee29cb3ffa173f0a734e9edce2dac" },
+]
+
+[[part]]
+name = "Flutter's physics of scrolling"
+licence = "BSD-3-Clause"
+copyright = ["Copyright 2014 The Flutter Authors. All rights reserved."]
+source = "https://github.com/flutter/flutter"
+commit = "d6bed8ff6135cdd414f14edc3063f761d47ca846"
+texts = ["flutter/LICENSE"]
+read = [
+  { crate = "i-slint-core", file = "animations/simulations/bounce.rs", pattern = 'flutter/blob/([0-9a-f]+)/', is = "d6bed8ff6135cdd414f14edc3063f761d47ca846" },
+  { crate = "i-slint-core", file = "animations/simulations/android.rs", pattern = 'flutter/blob/([0-9a-f]+)/', is = "d6bed8ff6135cdd414f14edc3063f761d47ca846" },
+  { crate = "i-slint-core", file = "items/flickable/velocity_tracker.rs", pattern = 'flutter/blob/([0-9a-f]+)/', is = "d6bed8ff6135cdd414f14edc3063f761d47ca846" },
+]
+
+[[part]]
+name = "Android's OverScroller"
+version = "15.0.0_r1"
+licence = "Apache-2.0"
+copyright = ["Copyright (C) 2010 The Android Open Source Project"]
+source = "https://android.googlesource.com/platform/frameworks/base"
+texts = ["apache/LICENSE-2.0.txt"]
+read = [
+  { crate = "i-slint-core", file = "animations/simulations/android/spline.rs", pattern = 'OverScroller\.java, android-(\S+)\.\n' },
+]
+
+[[part]]
+name = "KDE's descriptions of Wayland protocols"
+licence = "LGPL-2.1-or-later"
+copyright = ["SPDX-FileCopyrightText: 2015 Martin Gräßlin", "SPDX-FileCopyrightText: 2015 Marco Martin"]
+source = "https://github.com/KDE/plasma-wayland-protocols"
+commit = "3d8327f5c8727702c5b14730c32d70b30e2ae106"
+note = """
+The two crates are under MIT. This licence is the one of 17 of KDE's files in wayland-protocols-plasma and one in
+wayland-protocols-misc. As the crates are compiled, wayland-scanner writes Rust from these files. The programs for Linux use what
+it writes from blur.xml, which names the two holders above. Those of the other files, some of which are under MIT-CMU, MIT or
+BSD-3-Clause, are in the entries of the two crates.
+
+The files are in https://static.crates.io/crates/wayland-protocols-plasma/wayland-protocols-plasma-0.3.12.crate and
+https://static.crates.io/crates/wayland-protocols-misc/wayland-protocols-misc-0.3.12.crate."""
+texts = ["plasma-wayland-protocols/LICENSES/LGPL-2.1-or-later.txt"]
+read = [
+  { crate = "wayland-protocols-misc@0.3.12", file = "protocols/server-decoration.xml", pattern = 'SPDX-License-Identifier: LGPL-2\.1-or-later' },
+  { crate = "wayland-protocols-plasma@0.3.12", file = "plasma-wayland-protocols/src/protocols/blur.xml", pattern = 'SPDX-License-Identifier: LGPL-2\.1-or-later' },
+]
+
+[[part]]
+name = "xcb-proto"
+version = "1.17.0"
+licence = "MIT"
+copyright = ["Copyright (C) 2001-2006 Bart Massey, Jamey Sharp, and Josh Triplett."]
+source = "https://github.com/psychon/x11rb"
+commit = "1b73245acc5dce4c4987c80dd7589e7b60af3532"
+note = """
+A program wrote most of the crate from these descriptions of the X11 protocol. The text has one more clause, on the use of the
+authors' names."""
+texts = ["x11rb/xcb-proto-1.17.0/COPYING"]
+read = [
+  { crate = "x11rb-protocol", file = "README.md", pattern = '\[xcb-proto-([0-9.]+)/COPYING\]' },
+]
+
+[[part]]
+name = "libxcb-cursor"
+licence = "MIT"
+copyright = ["Copyright © 2013 Michael Stapelberg", "Copyright © 2002 Keith Packard"]
+source = "https://gitlab.freedesktop.org/xorg/lib/libxcb-cursor"
+commit = "7b0fa99aa13084a9bf7be4180066f6a74b0adef1"
+note = "The text has one more clause, on the use of the authors' names."
+texts = ["libxcb-cursor/cursor/load_cursor.c.notice.txt"]
+read = [{ crate = "x11rb", file = "src/cursor/find_cursor.rs", pattern = "Based on libxcb-cursor's load_cursor\\.c which has" }]
+
+[[part]]
+name = "sha1collisiondetection"
+licence = "MIT"
+copyright = [
+  "Copyright (c) 2017: Marc Stevens Cryptology Group Centrum Wiskunde & Informatica",
+  "Dan Shumow Microsoft Research",
+]
+source = "https://github.com/cr-marcstevens/sha1collisiondetection"
+commit = "7f8db79a8785790af00d33794ba20db237929b68"
+note = "The crate says that it was translated from its C code."
+texts = ["sha1collisiondetection/LICENSE.txt"]
+read = [
+  { crate = "sha1-checked", file = "src/compress.rs", pattern = 'Direct translation of the C code found at\n//! \[sha1\.c\]' },
+  { crate = "sha1-checked", file = "src/lib.rs", pattern = 'Original license can be found in \[3\]' },
+  { crate = "sha1-checked", file = "src/ubc_check.rs", pattern = 'Direct translation of the C code found at\n//! \[ubc_check\.c\]' },
+]
+
+[[part]]
+name = "ego-tree"
+licence = "ISC"
+copyright = ["Copyright © 2016, June McEnroe <june@causal.agency>"]
+source = "https://github.com/causal-agent/ego-tree"
+commit = "a1c3a5a4a0c15a037fb0aa0919a114b9daa0410d"
+note = "The crate says that its tree is a changed version of it."
+texts = ["ego-tree/LICENSE"]
+read = [{ crate = "roxmltree", file = "src/lib.rs", pattern = 'heavily modified <https://github\.com/causal-agent/ego-tree>\nLicense: ISC\.' }]
+
+[[part]]
+name = "wide"
+licence = "Zlib"
+copyright = ['Copyright (c) 2020 Daniel "Lokathor" Gee.']
+source = "https://github.com/Lokathor/wide"
+commit = "e3a5280cbea025d9a697076243a5e732b2fd0ef5"
+note = "The crate says that six of its files are based on it."
+texts = ["wide/LICENSE-ZLIB.md"]
+read = [{ crate = "tiny-skia", file = "src/wide/f32x4_t.rs", pattern = 'Based on https://github\.com/Lokathor/wide \(Zlib\)' }]
+
+[[part]]
+name = "Go's standard library"
+licence = "BSD-3-Clause"
+copyright = ["Copyright (c) 2009 The Go Authors. All rights reserved."]
+source = "https://github.com/golang/go"
+commit = "b10849fbb97a2244c086991b4623ae9f32c212d0"
+note = """
+minimal-lexical says that src/bellerophon.rs is loosely based on it, num-bigint-dig that a function in src/prime.rs is a port
+from it and one in src/algorithms/gcd.rs based on it, and rustls-platform-verifier that src/verification/windows.rs was
+modeled on it. Comments and steps in src/hazmat/lucas.rs of crypto-primes, src/biguint/monty.rs of num-bigint,
+src/algorithms/generate.rs of rsa and other files of these three also appear in it. How they are related isn't confirmed."""
+texts = ["go/LICENSE"]
+read = [
+  { crate = "crypto-primes", file = "src/hazmat/lucas.rs", pattern = 'we can stop: we will never find a future', alike = true },
+  { crate = "minimal-lexical", file = "src/bellerophon.rs", pattern = 'golang/go/blob/b10849fbb97a2244c086991b4623ae9f32c212d0/src/strconv/extfloat\.go\)\.\n//! This code is therefore subject to a 3-clause BSD license\.' },
+  { crate = "num-bigint", file = "src/biguint/monty.rs", pattern = 'In the terminology of that paper, this is an "Almost Montgomery Multiplication":', alike = true },
+  { crate = "num-bigint-dig", file = "src/algorithms/gcd.rs", pattern = 'Based on https://github\.com/golang/go/blob/master/src/math/big/int\.go' },
+  { crate = "num-bigint-dig", file = "src/prime.rs", pattern = 'This is a port of `ProbablyPrime` from the go std lib\.' },
+  { crate = "rsa", file = "src/algorithms/generate.rs", pattern = 'Use a factor of two to ensure that key generation terminates in a', alike = true },
+  { crate = "rustls-platform-verifier", file = "src/verification/windows.rs", pattern = "This implementation was modeled on:\\n[^\\n]+\\n//! \\* Golang's \\[root_windows\\.go\\]" },
+]
+
+[[part]]
+name = "Pascal Getreuer's Gaussian blur"
+licence = "BSD-2-Clause"
+copyright = ["Copyright (c) 2011 Pascal Getreuer"]
+source = "https://github.com/FFmpeg/FFmpeg"
+commit = "d1fe9127943b4556c4b08a9da66933394a913e57"
+note = """
+The crate says that src/filter/iir_blur.rs is based on http://www.getreuer.info/home/gaussianiir, under the simplified BSD
+licence. The notice here is the one of libavfilter/vf_gblur.c in FFmpeg, which names Pascal Getreuer for 2011 and Paul B Mahol for
+2016."""
+texts = ["ffmpeg/libavfilter/vf_gblur.c.notice.txt"]
+read = [{ crate = "resvg", file = "src/filter/iir_blur.rs", pattern = "getreuer\\.info/home/gaussianiir\\n//\\n// Licensed under 'Simplified BSD License'" }]
+
+[[part]]
+name = "stb"
+licence = "MIT OR Unlicense"
+copyright = ["Copyright (c) 2017 Sean Barrett"]
+source = "https://github.com/nothings/stb"
+commit = "5c205738c191bcb0abc65c4febfa9bd25ff35234"
+note = "The crates say that some of their functions are from stb_truetype.h and stb_image.h."
+texts = ["stb/LICENSE"]
+read = [
+  { crate = "ab_glyph_rasterizer", file = "src/raster.rs", pattern = 'adapted from stb_truetype: https://github\.com/nothings/stb' },
+  { crate = "png", file = "src/filter/paeth.rs", pattern = 'nothings/stb/blob/([0-9a-f]+)/stb_image\.h', is = "5c205738c191bcb0abc65c4febfa9bd25ff35234" },
+  { crate = "zune-jpeg", file = "src/bitstream.rs", pattern = 'AC table decoding borrowed from stb_image\.h' },
+  { crate = "zune-jpeg", file = "src/mcu.rs", pattern = 'derived from stb and rewritten' },
+  { crate = "zune-jpeg", file = "src/worker.rs", pattern = 'Borrowed from stb' },
+]
+
+[[part]]
+name = "ConstTimeEncoding"
+licence = "MIT"
+copyright = ['Copyright (c) 2014 Steve "Sc00bz" Thomas (steve at tobtu dot com)']
+source = "https://github.com/Sc00bz/ConstTimeEncoding"
+commit = "3c11bb8c8b0191980b533c8f7c16e76f69808096"
+note = "The crate says that it is based on hex.cpp."
+texts = ["ConstTimeEncoding/hex.cpp.notice.txt"]
+read = [{ crate = "base16ct", file = "src/lib.rs", pattern = 'Based on code from: <https://github\.com/Sc00bz/ConstTimeEncoding/blob/master/hex\.cpp>' }]
+
+[[part]]
+name = "CRRL"
+licence = "MIT"
+copyright = ["Copyright (c) 2022 Thomas Pornin"]
+source = "https://github.com/pornin/crrl"
+commit = "4cc7cbbe8796ee8d459b815d81318603279879e4"
+note = "The crate says that much of src/sign/signing_key.rs and src/sign/verifying_key.rs is borrowed from it."
+texts = ["crrl/LICENSE"]
+read = [
+  { crate = "cx448", file = "src/sign/signing_key.rs", pattern = 'Much of this code is borrowed from [^\n]+\[CRRL Project\]\(https://github\.com/pornin/crrl/' },
+  { crate = "cx448", file = "src/sign/verifying_key.rs", pattern = 'Much of this code is borrowed from [^\n]+\[CRRL Project\]\(https://github\.com/pornin/crrl/' },
+]
+
+[[part]]
+name = "ed448-goldilocks"
+licence = "Apache-2.0 OR MIT"
+copyright = ["Copyright (c) 2020-2025 Kevaundray Wedderburn, RustCrypto Developers"]
+source = "https://github.com/RustCrypto/elliptic-curves"
+commit = "42d76c29f2663c334b344ed75310259d09223a96"
+note = """
+The crate says that it is based on pull request 1121 of this repository and on https://github.com/crate-crypto/x448/. The
+manifests of both name BSD-3-Clause. The notice here is the one that the folder ed448-goldilocks has in the repository at the
+commit above."""
+texts = ["elliptic-curves/ed448-goldilocks/LICENSE-MIT", "apache/LICENSE-2.0.txt"]
+read = [{ crate = "cx448", file = "README.md", pattern = 'This code is based on\n\n- https://github\.com/crate-crypto/x448/\n- https://github\.com/RustCrypto/elliptic-curves/pull/1121' }]
+
+[[part]]
+name = "mime"
+version = "0.3.5"
+licence = "MIT OR Apache-2.0"
+copyright = ["Copyright (c) 2014 Sean McArthur"]
+source = "https://github.com/hyperium/mime"
+commit = "69478c0889c0d193533d3adfa681ea546c2aa008"
+note = "The crate says that a table in src/mime.rs is copied from it."
+texts = ["mime/LICENSE-MIT", "apache/LICENSE-2.0.txt"]
+read = [{ crate = "data-url", file = "src/mime.rs", pattern = 'Copied from https://github\.com/hyperium/mime/blob/v([\d.]+)/' }]
+
+[[part]]
+name = "odds"
+licence = "MIT OR Apache-2.0"
+copyright = ["Copyright (c) 2016 The Odds Project Developers"]
+source = "https://github.com/bluss/odds"
+commit = "f331c3282d5c4d446f29d35cf9708c1c2fb828e4"
+note = "The crate says that src/range.rs is taken from it."
+texts = ["odds/LICENSE-MIT", "apache/LICENSE-2.0.txt"]
+read = [{ crate = "fixedbitset", file = "src/range.rs", pattern = 'Taken from https://github\.com/bluss/odds/' }]
+
+[[part]]
+name = "font-kit"
+licence = "MIT OR Apache-2.0"
+copyright = ["Copyright © 2018 The Pathfinder Project Developers."]
+source = "https://github.com/servo/font-kit"
+commit = "7da40df62c83168028db67b954e0483b42f03c95"
+note = "The crate says that the function that finds the best match is based on it."
+texts = ["font-kit/src/matching.rs.notice.txt", "font-kit/LICENSE-MIT", "apache/LICENSE-2.0.txt"]
+read = [{ crate = "fontdb", file = "src/lib.rs", pattern = 'Based on https://github\.com/servo/font-kit' }]
+
+[[part]]
+name = "Abseil's Swiss tables"
+licence = "Apache-2.0"
+copyright = ["Copyright 2018 The Abseil Authors."]
+source = "https://github.com/abseil/abseil-cpp"
+commit = "c8713eceb8a95713b52c067c735ef4dd8cdba460"
+note = "The crate says that it is a Rust port of them."
+texts = ["abseil-cpp/absl/container/internal/raw_hash_set.h.notice.txt", "apache/LICENSE-2.0.txt"]
+read = [{ crate = "hashbrown", file = "src/lib.rs", pattern = 'This crate is a Rust port of [^\n]+\[SwissTable\]' }]
+
+[[part]]
+name = "tower"
+licence = "MIT"
+copyright = ["Copyright (c) 2019 Tower Contributors"]
+source = "https://github.com/tower-rs/tower"
+commit = "df06d70dbea345facbffb5881fe8647f53bf424d"
+note = "The crate says that src/service/oneshot.rs is a copy of code in it."
+texts = ["tower/LICENSE"]
+read = [{ crate = "hyper-util", file = "src/service/oneshot.rs", pattern = 'Vendored from tower::util' }]
+
+[[part]]
+name = "libwebp"
+licence = "BSD-3-Clause"
+copyright = ["Copyright (c) 2010, Google Inc. All rights reserved."]
+source = "https://github.com/webmproject/libwebp"
+commit = "8534f53960befac04c9631e6e50d21dcb42dfeaf"
+note = "The crate says that src/alpha_blending.rs and a function in src/lossy/yuv.rs are based on it."
+texts = ["libwebp/COPYING", "libwebp/PATENTS"]
+read = [
+  { crate = "image-webp", file = "src/alpha_blending.rs", pattern = 'Optimized alpha blending routines based on libwebp' },
+  { crate = "image-webp", file = "src/lossy/yuv.rs", pattern = 'webmproject/libwebp/blob/([0-9a-f]+)/src/dsp/yuv\.h', is = "8534f53960befac04c9631e6e50d21dcb42dfeaf" },
+]
+
+[[part]]
+name = "temporal-polyfill"
+licence = "MIT"
+copyright = ["Copyright (c) 2024 Adam Shaw"]
+source = "https://github.com/fullcalendar/temporal-polyfill"
+commit = "bc1baf3875392ecd8522d40e7eecb55fa582808c"
+note = "The crate says that a function in src/span.rs is loosely based on it."
+texts = ["temporal-polyfill/LICENSE"]
+read = [{ crate = "jiff", file = "src/span.rs", pattern = 'fullcalendar/temporal-polyfill/\n[ /]+commit: ([0-9a-f]+)\n', is = "bc1baf3875392ecd8522d40e7eecb55fa582808c" }]
+
+[[part]]
+name = "fontTools"
+licence = "MIT"
+partly = ["Apache-2.0"]
+copyright = ["Copyright (c) 2017 Just van Rossum", "Copyright 2015 Google Inc. All Rights Reserved."]
+source = "https://github.com/fonttools/fonttools"
+commit = "3b9a73ff8379ab49d3ce35aaaaf04b3a7d9d1655"
+note = """
+The crate says that functions in src/cubicbez.rs are a port of cu2qu, and that src/moments.rs is derived from momentsPen."""
+texts = ["fonttools/LICENSE", "fonttools/Lib/fontTools/cu2qu/cu2qu.py.notice.txt", "apache/LICENSE-2.0.txt"]
+read = [
+  { crate = "kurbo", file = "src/cubicbez.rs", pattern = 'Rust port of cu2qu \[calc_cubic_points\]\(https://github\.com/fonttools/fonttools/blob/([0-9a-f]+)/', is = "3b9a73ff8379ab49d3ce35aaaaf04b3a7d9d1655" },
+  { crate = "kurbo", file = "src/moments.rs", pattern = 'The code below is derived from [^\n]*momentsPen' },
+]
+
+[[part]]
+name = "KMAC, for RustCrypto's MACs"
+licence = "MIT OR Apache-2.0"
+copyright = ["Copyright (c) 2026 The RustCrypto Project Developers"]
+source = "https://github.com/hoxxep/MACs"
+commit = "26f318a04b3ea1e7063bc4805bbf15ac9202ddca"
+note = "The crate says that code in src/portable/incremental/cshake.rs is from it."
+texts = ["MACs/kmac/LICENSE-MIT", "apache/LICENSE-2.0.txt"]
+read = [{ crate = "libcrux-sha3", file = "src/portable/incremental/cshake.rs", pattern = 'From https://github\.com/hoxxep/MACs/' }]
+
+[[part]]
+name = "fpfmt"
+licence = "BSD-3-Clause"
+copyright = ["Copyright (c) 2009 The Go Authors. All rights reserved."]
+source = "https://github.com/rsc/fpfmt"
+commit = "ec108cbb39e2cae8e1961d79ba34bd9cc8249f80"
+note = "SQLite's source says that the algorithm of one of its functions is adapted from it."
+texts = ["fpfmt/LICENSE"]
+read = [{ crate = "libsqlite3-sys", file = "sqlite3/sqlite3.c", pattern = 'algorithm is adapted from the work of Ross Cox at\n\*\* https://github\.com/rsc/fpfmt' }]
+
+[[part]]
+name = "fast-float-rust"
+licence = "MIT OR Apache-2.0"
+copyright = []
+source = "https://github.com/aldanor/fast-float-rust"
+commit = "83a49b8b5a530d8e950a6dbfdc11089d213b9ac9"
+note = """
+The crate says that src/lemire.rs is adapted from it. Its texts name no holder. Its manifest names Ivan Smirnov as the
+author."""
+texts = ["fast-float-rust/LICENSE-MIT", "apache/LICENSE-2.0.txt"]
+read = [{ crate = "minimal-lexical", file = "src/lemire.rs", pattern = 'This is adapted from \[fast-float-rust\]\(https://github\.com/aldanor/fast-float-rust\)' }]
+
+[[part]]
+name = "win32-darkmode"
+licence = "MIT"
+copyright = ["Copyright (c) 2019 Richard Yu"]
+source = "https://github.com/ysc3839/win32-darkmode"
+commit = "cc26549b65b25d6f3168a80238792545bd401271"
+note = """
+The crate says that src/platform_impl/windows/dark_menu_bar.rs is a port of its DarkMode.h and of a file in PPSSPP: see the
+notes."""
+texts = ["win32-darkmode/LICENSE"]
+systems = ["Windows"]
+read = [{ crate = "muda", file = "src/platform_impl/windows/dark_menu_bar.rs", pattern = 'this is a port of combination of [^\n]+ and https://github\.com/ysc3839/win32-darkmode/[^\n]+/DarkMode\.h' }]
+
+[[part]]
+name = "win32-custom-menubar-aero-theme"
+licence = "MIT"
+copyright = ["Copyright (c) 2021 adzm"]
+source = "https://github.com/adzm/win32-custom-menubar-aero-theme"
+commit = "7764b3d2e0e029e65abed6c39a62888ccf5291ad"
+note = """
+The file in PPSSPP is UAHMenuBar.cpp. UAHMenuBar.h beside it says "MIT license, see LICENSE" and "Copyright(c) 2021 adzm /
+Adam D. Walling". This is the notice of adzm's project, which has two files of these names."""
+texts = ["win32-custom-menubar-aero-theme/LICENSE"]
+systems = ["Windows"]
+read = [{ crate = "muda", file = "src/platform_impl/windows/dark_menu_bar.rs", pattern = 'this is a port of combination of https://github\.com/hrydgard/ppsspp/[^\n]+/UAHMenuBar\.cpp' }]
+
+[[part]]
+name = "The reference code of OCB 3"
+licence = "ISC"
+copyright = ["Copyright (c) 2013 Ted Krovetz."]
+source = "https://www.cs.ucdavis.edu/~rogaway/ocb/news/code/ocb.c"
+note = "The crate says that a function in src/lib.rs is adapted from it."
+texts = ["ocb/ocb.c.notice.txt"]
+read = [{ crate = "ocb3", file = "src/lib.rs", pattern = 'Adapted from https://www\.cs\.ucdavis\.edu/~rogaway/ocb/news/code/ocb\.c' }]
+
+[[part]]
+name = "lazycell"
+licence = "MIT OR Apache-2.0"
+copyright = [
+  "Original work Copyright (c) 2014 The Rust Project Developers",
+  "Modified work Copyright (c) 2016-2018 Nikita Pekin and lazycell contributors",
+]
+source = "https://github.com/indiv0/lazycell"
+commit = "b78f3f10c0d005b81d97011fd7f98fc3cdff5982"
+note = "The crate says that it is based on lazy_static and lazycell."
+texts = ["lazycell/LICENSE-MIT", "apache/LICENSE-2.0.txt"]
+read = [{ crate = "once_cell", file = "src/lib.rs", pattern = 'The implementation is based on the\n[^\n]+lazy_static[^\n]+\n[^\n]+\(https://github\.com/indiv0/lazycell/\)' }]
+
+[[part]]
+name = "addchain"
+licence = "BSD-3-Clause"
+copyright = ["Copyright (c) 2019, Michael McLoughlin"]
+source = "https://github.com/mmcloughlin/addchain"
+commit = "6c4dbba3acc1bf0269d4a90bb9cdfdf865017601"
+note = "The crate says that a function in src/arithmetic/field.rs is adapted from it."
+texts = ["addchain/LICENSE"]
+read = [{ crate = "p521@0.13.3", file = "src/arithmetic/field.rs", pattern = 'Adapted from addchain: github\.com/mmcloughlin/addchain' }]
+
+[[part]]
+name = "Boost.Thread"
+licence = "BSL-1.0"
+copyright = ["Copyright Howard Hinnant 2007-2010.", "Copyright Vicente J. Botet Escriba 2012."]
+source = "https://github.com/boostorg/thread"
+commit = "fc08c1fe2840baeeee143440fba31ef9e9a813c8"
+note = "The crate says that src/raw_rwlock.rs is based on its upgrade_mutex."
+texts = ["boost-thread/include/boost/thread/v2/shared_mutex.hpp.notice.txt", "boost/LICENSE_1_0.txt"]
+read = [{ crate = "parking_lot", file = "src/raw_rwlock.rs", pattern = 'boostorg/thread/blob/([0-9a-f]+)/include/boost/thread/v2/shared_mutex\.hpp', is = "fc08c1fe2840baeeee143440fba31ef9e9a813c8" }]
+
+[[part]]
+name = "NetworkX"
+licence = "BSD-3-Clause"
+copyright = [
+  "Copyright (c) 2004-2026, NetworkX Developers",
+  "Aric Hagberg <hagberg@lanl.gov>",
+  "Dan Schult <dschult@colgate.edu>",
+  "Pieter Swart <swart@lanl.gov>",
+]
+source = "https://github.com/networkx/networkx"
+commit = "b8ddbea92fd41f6c6086d73197922bceed6d9924"
+note = "The crate says that an algorithm in src/algo/simple_paths.rs is adapted from it."
+texts = ["networkx/LICENSE.txt"]
+read = [{ crate = "petgraph", file = "src/algo/simple_paths.rs", pattern = 'This algorithm is adapted from \[NetworkX\]' }]
+
+[[part]]
+name = "p12"
+licence = "MIT OR Apache-2.0"
+copyright = ["Copyright (c) 2021 Marc-Antoine Perennou", "Copyright (c) 2020 hjiayz"]
+source = "https://github.com/hjiayz/p12"
+commit = "0b3b2e1a141c7c2384e85f3737dcc4d4ab4e8b9c"
+note = "The crate says that a part of src/pkcs12/pbkdf1.rs is borrowed from it."
+texts = ["p12/LICENSE-MIT", "p12/LICENSE-APACHE", "apache/LICENSE-2.0.txt"]
+read = [{ crate = "picky", file = "src/pkcs12/pbkdf1.rs", pattern = 'borrowed from \[p12 crate\]\(https://github\.com/hjiayz/p12\)' }]
+
+[[part]]
+name = "oxipng"
+licence = "MIT"
+copyright = ["Copyright (c) 2016 Joshua Holmer"]
+source = "https://github.com/shssoichiro/oxipng"
+commit = "9c2238201818c30dfadd51bdeba4acf5b48e4b52"
+note = "The crate says that a function in src/filter/mod.rs is from it."
+texts = ["oxipng/LICENSE"]
+read = [{ crate = "png", file = "src/filter/mod.rs", pattern = 'implementation originally from oxipng' }]
+
+[[part]]
+name = "rust-crypto"
+licence = "MIT OR Apache-2.0"
+copyright = ["Copyright (c) 2006-2009 Graydon Hoare", "Copyright (c) 2009-2013 Mozilla Foundation"]
+source = "https://github.com/DaGenix/rust-crypto"
+commit = "cc1a5fde1ce957bd1a8a2e30169443cdb4780111"
+note = """
+The crate says that src/backend/soft.rs is from it, and was a port of Andrew Moon's poly1305-donna before. The README of that
+says "MIT or PUBLIC DOMAIN"."""
+texts = ["rust-crypto/LICENSE-MIT", "apache/LICENSE-2.0.txt"]
+read = [{ crate = "poly1305", file = "src/backend/soft.rs", pattern = 'This code originates from the rust-crypto project:\n// <https://github\.com/DaGenix/rust-crypto>' }]
+
+[[part]]
+name = "rust-subprocess"
+licence = "MIT OR Apache-2.0"
+copyright = ["Copyright (c) 2017 Hrvoje Nikšić"]
+source = "https://github.com/hniksic/rust-subprocess"
+commit = "873dfed165173e52907beb87118b2c0c05d8b8a1"
+note = "The crate says that a function in src/cmdbuilder.rs is borrowed from it."
+texts = ["rust-subprocess/LICENSE-MIT", "apache/LICENSE-2.0.txt"]
+read = [{ crate = "portable-pty", file = "src/cmdbuilder.rs", pattern = 'Borrowed from https://github\.com/hniksic/rust-subprocess/blob/([0-9a-f]+)/', is = "873dfed165173e52907beb87118b2c0c05d8b8a1" }]
+
+[[part]]
+name = "rustc-literal-escaper"
+version = "0.0.5"
+licence = "Apache-2.0 OR MIT"
+copyright = []
+source = "https://github.com/rust-lang/literal-escaper"
+commit = "f727a4df1839f0db87bd24d1aadf696ac030fe53"
+note = "The crate says that src/rustc_literal_escaper.rs is a copy of it. Its texts name no holder."
+texts = ["literal-escaper/LICENSE-MIT", "apache/LICENSE-2.0.txt"]
+read = [{ crate = "proc-macro2", file = "src/rustc_literal_escaper.rs", pattern = 'Vendored from rustc-literal-escaper v([\d.]+)\n' }]
+
+[[part]]
+name = "pdqsort"
+licence = "Zlib"
+copyright = ["Copyright (c) 2021 Orson Peters <orsonpeters@gmail.com>"]
+source = "https://github.com/orlp/pdqsort"
+commit = "b1ef26a55cdb60d236a5cb199c4234c704f46726"
+note = "The crate says that a sorting algorithm in src/slice/sort.rs is based on it."
+texts = ["pdqsort/license.txt"]
+read = [{ crate = "rayon", file = "src/slice/sort.rs", pattern = 'published at: <https://github\.com/orlp/pdqsort>' }]
+
+[[part]]
+name = "pinot"
+licence = "MIT OR Apache-2.0"
+copyright = ["Copyright (c) 2020 Chad Brokaw"]
+source = "https://github.com/dfrg/pinot"
+commit = "eff5239018ca50290fb890a84da3dd51505da364"
+note = "The crate says that a part of src/tables/name.rs is from it."
+texts = ["pinot/LICENSE-MIT", "apache/LICENSE-2.0.txt"]
+read = [{ crate = "read-fonts", file = "src/tables/name.rs", pattern = 'all this is from pinot https://github\.com/dfrg/pinot/blob/([0-9a-f]+)/', is = "eff5239018ca50290fb890a84da3dd51505da364" }]
+
+[[part]]
+name = "RE2"
+licence = "BSD-3-Clause"
+copyright = ["Copyright (c) 2009 The RE2 Authors. All rights reserved."]
+source = "https://github.com/google/re2"
+commit = "f8d59480c652c6ced3de7de5a54f43769c6feb1a"
+note = "The crate says that the module utf8 of regex-syntax was based on it."
+texts = ["re2/LICENSE"]
+read = [{ crate = "regex-automata", file = "src/nfa/thompson/range_trie.rs", pattern = 'regex-syntax::utf8 module, which\nwas based on Russ Cox\S+ code in RE2' }]
+
+[[part]]
+name = "fastblur"
+licence = "Apache-2.0 OR MIT"
+copyright = []
+source = "https://github.com/fschutt/fastblur"
+commit = "3c3b9db112ad463a8d401fbca4b4f896feb8d5e1"
+note = """
+The crate says that src/filter/box_blur.rs is based on it. Its text names no holder. Its manifest names Felix Schütt as the
+author."""
+texts = ["fastblur/LICENSE-MIT", "apache/LICENSE-2.0.txt"]
+read = [{ crate = "resvg", file = "src/filter/box_blur.rs", pattern = 'Based on https://github\.com/fschutt/fastblur' }]
+
+[[part]]
+name = "AArch64cryptolib"
+licence = "BSD-3-Clause"
+copyright = ["Copyright 2018-2019 ARM Limited."]
+source = "https://github.com/ARM-software/AArch64cryptolib"
+commit = "9267aa1d46ae5ca68ff252d96733adb03b78794e"
+note = "The crate says that crypto/fipsmodule/aes/asm/aesv8-gcm-armv8.pl, which writes code for ARM64, is derived from it."
+texts = ["AArch64cryptolib/LICENSE.md"]
+read = [{ crate = "ring", file = "crypto/fipsmodule/aes/asm/aesv8-gcm-armv8.pl", pattern = 'derived from https://github\.com/ARM-software/AArch64cryptolib' }]
+
+[[part]]
+name = "Chromium"
+licence = "BSD-3-Clause"
+copyright = ["Copyright 2015 The Chromium Authors", "Copyright 2017 The Chromium Authors"]
+source = "https://github.com/chromium/chromium"
+commit = "7795fd360b45c01efb84d41287f259d6d1fa148d"
+note = """
+rustls-platform-verifier says that portions of it were adapted from Chromium, and that src/verification/windows.rs was
+modeled on it. simd-adler32 says that src/imp/neon.rs, which is for ARM64, is converted from Chromium's zlib."""
+texts = ["chromium/LICENSE", "chromium/third_party/zlib/adler32_simd.c.notice.txt"]
+read = [
+  { crate = "rustls-platform-verifier", file = "README.md", pattern = 'implementations were adapted and referenced from Chromium' },
+  { crate = "simd-adler32", file = "src/imp/neon.rs", pattern = 'Conversion of the code from Chromium zlib:' },
+]
+
+[[part]]
+name = "Chromium's accessibility abstraction"
+licence = "BSD-3-Clause"
+copyright = [
+  "Copyright 2015 The Chromium Authors. All rights reserved.",
+  "Copyright 2017 The Chromium Authors. All rights reserved.",
+  "Copyright 2018 The Chromium Authors. All rights reserved.",
+  "Copyright 2021 The Chromium Authors. All rights reserved.",
+]
+source = "https://github.com/chromium/chromium"
+texts = ["accesskit/LICENSE.chromium"]
+read = [
+  { crate = "accesskit", file = "src/lib.rs", pattern = "Derived from Chromium's accessibility abstraction" },
+  { crate = "accesskit_atspi_common", file = "src/adapter.rs", pattern = "Derived from Chromium's accessibility abstraction" },
+  { crate = "accesskit_atspi_common", file = "src/node.rs", pattern = "Derived from Chromium's accessibility abstraction" },
+  { crate = "accesskit_consumer", file = "src/iterators.rs", pattern = "Derived from Chromium's accessibility abstraction" },
+  { crate = "accesskit_consumer", file = "src/node.rs", pattern = "Derived from Chromium's accessibility abstraction" },
+  { crate = "accesskit_macos", file = "src/node.rs", pattern = "Derived from Chromium's accessibility abstraction" },
+  { crate = "accesskit_windows", file = "src/node.rs", pattern = "Derived from Chromium's accessibility abstraction" },
+]
+
+[[part]]
+name = "librespot"
+licence = "MIT"
+copyright = ["Copyright (c) 2015 Paul Lietar"]
+source = "https://github.com/plietar/librespot"
+commit = "8971d3aa6864469a79c2640bb2afaf41c3d3728d"
+note = "The crate says that a function in src/session.rs is from it."
+texts = ["librespot/LICENSE"]
+read = [{ crate = "secret-service", file = "src/session.rs", pattern = 'from https://github\.com/plietar/librespot/' }]
+
+[[part]]
+name = "TrustKit"
+licence = "MIT"
+copyright = ["Copyright (c) 2026 Data Theorem, Inc."]
+source = "https://github.com/datatheorem/TrustKit"
+commit = "f0c2612a6a8c06d2be1e3488dd9ad4f75da17d24"
+note = "The crate says that a function in src/certificate.rs is imported from it."
+texts = ["TrustKit/LICENSE"]
+read = [{ crate = "security-framework", file = "src/certificate.rs", pattern = 'Imported from TrustKit' }]
+
+[[part]]
+name = "serial-rs"
+licence = "MIT"
+copyright = ["Copyright (c) 2015 David Cuddeback"]
+source = "https://github.com/dcuddeback/serial-rs"
+commit = "cb28b1439a5653f1777ad11d85d37f2c8074259b"
+note = "The crate says that it heavily borrows from it."
+texts = ["serial-rs/LICENSE"]
+read = [{ crate = "serialport", file = "README.md", pattern = 'wrote the original serial-rs library\nwhich this library heavily borrows from' }]
+
+[[part]]
+name = "Mbed TLS"
+licence = "Apache-2.0"
+copyright = ["Copyright The Mbed TLS Contributors"]
+source = "https://github.com/Mbed-TLS/mbedtls"
+commit = "869298bffeea13b205343361b7a7daf2b210e33d"
+note = "The crate says that its code for ARM64 is adapted from it."
+texts = ["mbedtls/library/sha256.c.notice.txt", "apache/LICENSE-2.0.txt"]
+read = [
+  { crate = "sha2@0.10.9", file = "src/sha256/aarch64.rs", pattern = 'Implementation adapted from mbedtls' },
+  { crate = "sha2@0.11.3", file = "src/sha256/aarch64_sha2.rs", pattern = 'Implementation adapted from mbedtls' },
+]
+
+[[part]]
+name = "diffy"
+licence = "MIT OR Apache-2.0"
+copyright = []
+source = "https://github.com/bmwill/diffy"
+commit = "eba5e533f3c385a9740bb446c7e0995ae50ca062"
+note = """
+The crate says that src/algorithms/compact.rs is based on it. Its texts name no holder. Its manifest names Brandon Williams
+as the author."""
+texts = ["diffy/LICENSE-MIT", "apache/LICENSE-2.0.txt"]
+read = [{ crate = "similar", file = "src/algorithms/compact.rs", pattern = 'based on the compaction logic from\n//! diffy by Brandon Williams' }]
+
+[[part]]
+name = "FreeType"
+licence = "FTL OR GPL-2.0-or-later"
+copyright = [
+  "Copyright (C) 1996-2023 by David Turner, Robert Wilhelm, and Werner Lemberg.",
+  "Copyright 2007-2014 Adobe Systems Incorporated.",
+]
+source = "https://gitlab.freedesktop.org/freetype/freetype"
+commit = "57617782464411201ce7bbc93b086c1b4d7d84a5"
+note = """
+skrifa says that functions in src/outline/autohint, src/outline/cff and src/outline/glyf/hint are based on FreeType's or are
+ports of them, and read-fonts that names in src/tables/glyf/bytecode/opcode.rs are pulled from it. FreeType's own licence asks
+for a credit in the documentation, best in these words: "Portions of this software are copyright © 2023 The FreeType Project
+(www.freetype.org). All rights reserved." The year is the one in the version that the crates name."""
+texts = [
+  "freetype/LICENSE.TXT",
+  "freetype/docs/FTL.TXT",
+  "freetype/docs/GPLv2.TXT",
+  "freetype/src/autofit/afglobal.c.notice.txt",
+  "freetype/src/base/ftcalc.c.notice.txt",
+  "freetype/src/psaux/pshints.c.notice.txt",
+]
+read = [
+  { crate = "read-fonts", file = "src/tables/glyf/bytecode/opcode.rs", pattern = 'freetype/-/blob/([0-9a-f]+)/src/truetype/ttinterp\.c', is = "57617782464411201ce7bbc93b086c1b4d7d84a5" },
+  { crate = "skrifa", file = "src/outline/autohint/style.rs", pattern = 'based on <https://gitlab\.freedesktop\.org/freetype/freetype/-/blob/([0-9a-f]+)/src/autofit/afglobal\.c', is = "57617782464411201ce7bbc93b086c1b4d7d84a5" },
+  { crate = "skrifa", file = "src/outline/glyf/hint/math.rs", pattern = 'Direct port of <https://gitlab\.freedesktop\.org/freetype/freetype/-/blob/([0-9a-f]+)/src/base/ftcalc\.c', is = "57617782464411201ce7bbc93b086c1b4d7d84a5" },
+  { crate = "skrifa", file = "src/outline/cff/hint.rs", pattern = 'Based on <https://gitlab\.freedesktop\.org/freetype/freetype/-/blob/([0-9a-f]+)/src/psaux/pshints\.c', is = "80a507a6b8e3d2906ad2c8ba69329bd2fb2a85ef" },
+]
+
+[[part]]
+name = "HarfBuzz"
+licence = "MIT-Modern-Variant"
+copyright = [
+  "Copyright © 2010-2022  Google, Inc.",
+  "Copyright © 2015-2020  Ebrahim Byagowi",
+  "Copyright © 2019,2020  Facebook, Inc.",
+  "Copyright © 2012,2015  Mozilla Foundation",
+  "Copyright © 2011  Codethink Limited",
+  "Copyright © 2008,2010  Nokia Corporation and/or its subsidiary(-ies)",
+  "Copyright © 2009  Keith Stribley",
+  "Copyright © 2011  Martin Hosken and SIL International",
+  "Copyright © 2007  Chris Wilson",
+  "Copyright © 2005,2006,2020,2021,2022,2023  Behdad Esfahbod",
+  "Copyright © 2004,2007,2008,2009,2010,2013,2021,2022,2023  Red Hat, Inc.",
+  "Copyright © 1998-2005  David Turner and Werner Lemberg",
+  "Copyright © 2016  Igalia S.L.",
+  "Copyright © 2022  Matthias Clasen",
+  "Copyright © 2018,2021  Khaled Hosny",
+  "Copyright © 2018,2019,2020  Adobe, Inc",
+  "Copyright © 2013-2015  Alexei Podtelezhnikov",
+  "Copyright © 2025 Behdad Esfahbod",
+]
+source = "https://github.com/harfbuzz/harfbuzz"
+commit = "a2ea5d28cb5387f4de2049802474b817be15ad5b"
+note = """
+skrifa says that src/decycler.rs is based on it and that a rule in src/charmap.rs is from it, ttf-parser that a function in
+src/tables/avar.rs is based on it, and swash that a table in src/shape/buffer.rs matches the one in it. A comment in
+src/charmap.rs of fontique and a table in src/internal/aat.rs of swash also appear in it. How these two crates are related to it
+isn't confirmed."""
+texts = ["harfbuzz/COPYING", "harfbuzz/src/hb-decycler.hh.notice.txt"]
+read = [
+  { crate = "fontique", file = "src/charmap.rs", pattern = 'For symbol-encoded OpenType fonts, we duplicate the', alike = true },
+  { crate = "skrifa", file = "src/charmap.rs", pattern = 'From HarfBuzz:\n[ /]+For symbol-encoded OpenType fonts, we duplicate the' },
+  { crate = "skrifa", file = "src/decycler.rs", pattern = 'harfbuzz/harfbuzz/blob/([0-9a-f]+)/src/hb-decycler\.hh', is = "a2ea5d28cb5387f4de2049802474b817be15ad5b" },
+  { crate = "swash", file = "src/internal/aat.rs", pattern = '0x10, // 1  Ax => xA', alike = true },
+  { crate = "swash", file = "src/shape/buffer.rs", pattern = 'Matches the Arabic joining table from Harfbuzz\.', alike = true },
+  { crate = "ttf-parser", file = "src/tables/avar.rs", pattern = 'This code is based on harfbuzz implementation' },
+]
+
+[[part]]
+name = "Skia"
+licence = "BSD-3-Clause"
+copyright = ["Copyright (c) 2011 Google Inc. All rights reserved."]
+source = "https://github.com/google/skia"
+commit = "21dc7d41d8e010f4cee892b8d38c4e311c440bd2"
+note = "The crate says that a table in src/string.rs is borrowed from it."
+texts = ["skia/LICENSE"]
+read = [{ crate = "skrifa", file = "src/string.rs", pattern = 'Borrowed from Skia: <https://skia\.googlesource\.com/skia/' }]
+
+[[part]]
+name = "minifb"
+licence = "MIT OR Apache-2.0"
+copyright = ["Copyright (c) 2016 Daniel Collin"]
+source = "https://github.com/emoon/rust_minifb"
+commit = "f56bee3236eb1c22230289540ac597001e6bd488"
+note = "The crate says that significant portions of its code were taken from it."
+texts = ["rust_minifb/LICENSE-MIT", "apache/LICENSE-2.0.txt"]
+read = [{ crate = "softbuffer", file = "README.md", pattern = 'Significant portions of code were taken\nfrom the minifb library' }]
+
+[[part]]
+name = "folly"
+licence = "Apache-2.0"
+copyright = ["Copyright 2011-present Facebook, Inc."]
+source = "https://github.com/facebook/folly"
+commit = "a0394d84f2d5c3e50ebfd0566f9d3acb52cfab5a"
+note = "The crate says that src/rwlock.rs is based on RWSpinLock.h."
+texts = ["folly/folly/synchronization/RWSpinLock.h.notice.txt", "apache/LICENSE-2.0.txt"]
+read = [{ crate = "spin", file = "src/rwlock.rs", pattern = 'facebook/folly/blob/([0-9a-f]+)/folly/synchronization/RWSpinLock\.h', is = "a0394d84f2d5c3e50ebfd0566f9d3acb52cfab5a" }]
+
+[[part]]
+name = "tokio-tls"
+licence = "MIT OR Apache-2.0"
+copyright = ["Copyright (c) 2016 Tokio contributors"]
+source = "https://github.com/tokio-rs/tokio-tls"
+commit = "099f80a3203e61a3a609f5749741935817124ea5"
+note = "The crate says that it started as a fork of it."
+texts = ["tokio-tls/LICENSE-MIT", "apache/LICENSE-2.0.txt"]
+read = [{ crate = "tokio-rustls", file = "README.md", pattern = 'This started as a fork of \[tokio-tls\]\(https://github\.com/tokio-rs/tokio-tls\)' }]
+
+[[part]]
+name = "rustybuzz"
+licence = "MIT"
+copyright = ["Copyright (c) HarfBuzz developers", "Copyright (c) 2020 Yevhenii Reizner"]
+source = "https://github.com/harfbuzz/rustybuzz"
+commit = "9faca967408677f17bc15366dbdc3d2b683d1489"
+note = "The crate says that src/ggg is a heavily modified port of code in it."
+texts = ["rustybuzz/LICENSE"]
+read = [{ crate = "ttf-parser", file = "src/ggg/mod.rs", pattern = 'A heavily modified port of https://github\.com/harfbuzz/rustybuzz implementation' }]
+
+[[part]]
+name = "encoding_rs"
+licence = "(Apache-2.0 OR MIT) AND BSD-3-Clause"
+copyright = ["encoding_rs is copyright Mozilla Foundation."]
+source = "https://github.com/hsivonen/encoding_rs"
+commit = "e89b7c3371bffe0c260c76a11f32b8a7b6adad4a"
+note = "The crate says that key parts of its code are from it."
+texts = ["encoding_rs/COPYRIGHT", "encoding_rs/LICENSE-MIT", "encoding_rs/LICENSE-WHATWG", "apache/LICENSE-2.0.txt"]
+read = [{ crate = "utf8_iter", file = "README.md", pattern = 'Key parts of the code are copypaste from the UTF-8 to UTF-16 conversion code\nin `encoding_rs`' }]
+
+[[part]]
+name = "Druid"
+licence = "Apache-2.0"
+copyright = ["Copyright 2020 the Druid Authors"]
+source = "https://github.com/linebender/druid"
+commit = "0f8b1195e4e073f9597f2865299c3d18f8e4005f"
+note = "The crate says that code in src/platform_impl/windows/keyboard.rs is taken from it."
+texts = ["druid/AUTHORS", "druid/druid-shell/src/backend/windows/keyboard.rs.notice.txt", "apache/LICENSE-2.0.txt"]
+systems = ["Windows"]
+read = [{ crate = "winit", file = "src/platform_impl/windows/keyboard.rs", pattern = 'This is taken from the `druid` GUI library' }]
+
+[[part]]
+name = "libXcursor"
+licence = "HPND-sell-variant"
+copyright = ["Copyright © 2002 Keith Packard"]
+source = "https://gitlab.freedesktop.org/xorg/lib/libxcursor"
+commit = "09617bcc9a0f1b5072212da5f8fede92ab85d157"
+note = "The crate says that a check in src/parser.rs is taken from src/file.c."
+texts = ["libxcursor/src/file.c.notice.txt"]
+read = [{ crate = "xcursor", file = "src/parser.rs", pattern = 'Taken from https://gitlab\.freedesktop\.org/xorg/lib/libxcursor/-/blob/([0-9a-f]+)/src/file\.c', is = "09617bcc9a0f1b5072212da5f8fede92ab85d157" }]
+
+[[part]]
+name = "wayland-kbd"
+licence = "MIT"
+copyright = ["Copyright (c) 2015 Victor Berger"]
+source = "https://github.com/Smithay/wayland-kbd"
+commit = "05e9b556ecdeb6c0d8156a5618c1018e933754da"
+note = "The crate says that src/lib.rs is an almost verbatim copy of src/ffi/mod.rs."
+texts = ["wayland-kbd/LICENSE"]
+read = [{ crate = "xkbcommon-dl", file = "README.md", pattern = 'lib\.rs is an almost verbatim copy of \[wayland-kbd' }]
+
+[[part]]
+name = "miniz"
+licence = "MIT"
+copyright = [
+  "Copyright 2013-2014 RAD Game Tools and Valve Software",
+  "Copyright 2010-2014 Rich Geldreich and Tenacious Software LLC",
+]
+source = "https://github.com/richgel999/miniz"
+commit = "347653fb1b4dec254f71cebe3b6ca40fdaeab458"
+note = "The crate says that its compressor is based heavily on it and on miniz_oxide."
+texts = ["miniz/LICENSE"]
+read = [{ crate = "yazi", file = "src/lib.rs", pattern = 'The compressor is based heavily on both \[miniz\]\(https://github\.com/richgel999/miniz\)' }]
+
+[[part]]
+name = "Agner Fog's vector class library"
+licence = "Apache-2.0"
+copyright = ["Copyright 2012-2019 Agner Fog."]
+source = "https://github.com/vectorclass/version2"
+commit = "667577495efaa36a10cbb5d6cb8c942c23913848"
+note = """
+The crate says that a function in src/adler32/avx2.rs, which is for x64, is adapted from it, and names no version. This is the text
+of version 2. Version 1 has the function too, with the same licence and holder."""
+texts = ["vectorclass/LICENSE"]
+read = [{ crate = "zlib-rs", file = "src/adler32/avx2.rs", pattern = "adapted from Agner Fog's vector library" }]
+
+[[part]]
+name = "zmij, in C++"
+licence = "MIT"
+copyright = ["Copyright (c) 2025 Victor Zverovich"]
+source = "https://github.com/vitaut/zmij"
+commit = "de5750a87bd280fe3c68720861bfb007029a46c7"
+note = "The crate says that it is a line-by-line port of it."
+texts = ["zmij/LICENSE"]
+read = [{ crate = "zmij", file = "src/lib.rs", pattern = 'This Rust implementation is a line-by-line port of' }]
+
+[[part]]
+name = "CORE-MATH"
+licence = "MIT"
+copyright = [
+  "Copyright (c) 2021-2022 Alexei Sibidanov.",
+  "Copyright (c) 2021-2023 Paul Zimmermann and Tom Hubrecht",
+  "Copyright (c) 2022 Alexei Sibidanov.",
+  "Copyright (c) 2022 INRIA and CERN. Authors: Paul Zimmermann and Tom Hubrecht.",
+  "Copyright (c) 2022-2023 Alexei Sibidanov.",
+  "Copyright (c) 2022-2024 Paul Zimmermann and Tom Hubrecht",
+  "Copyright (c) 2022-2025 Alexei Sibidanov and Paul Zimmermann",
+  "Copyright (c) 2022-2025 Alexei Sibidanov, Paul Zimmermann, Tom Hubrecht and Claude-Pierre Jeannerod.",
+  "Copyright (c) 2022-2025 Alexei Sibidanov, Paul Zimmermann.",
+  "Copyright (c) 2022-2025 Alexei Sibidanov.",
+  "Copyright (c) 2022-2025 CERN and Inria Authors: Tom Hubrecht and Paul Zimmermann",
+  "Copyright (c) 2022-2025 INRIA and CERN. Authors: Paul Zimmermann and Tom Hubrecht.",
+  "Copyright (c) 2022-2025 Paul Zimmermann and Tom Hubrecht",
+  "Copyright (c) 2022-2025 Paul Zimmermann, Tom Hubrecht and Claude-Pierre Jeannerod",
+  "Copyright (c) 2023 Alexei Sibidanov.",
+  "Copyright (c) 2023-2024 Alexei Sibidanov and Paul Zimmermann.",
+  "Copyright (c) 2023-2025 Alexei Sibidanov and Paul Zimmermann",
+  "Copyright (c) 2023-2025 Alexei Sibidanov.",
+  "Copyright (c) 2023-2025 Paul Zimmermann",
+  "Copyright (c) 2024 Alexei Sibidanov",
+  "Copyright (c) 2024-2025 Alexei Sibidanov",
+  "Copyright (c) 2024-2025 Paul Zimmermann and Alexei Sibidanov",
+  "Copyright (c) 2025 Alexei Sibidanov",
+]
+source = "https://gitlab.inria.fr/core-math/core-math"
+commit = "52a1e31149af282777f62cfc9c40f67377da0c8c"
+note = """
+Comments and tables of numbers in src/compound, src/err, src/exponents, src/hyperbolic, src/logs, src/tangent, src/triangle,
+src/pow_exec.rs, src/sincos_reduce.rs and other files of the crate also appear in it. Each file of CORE-MATH has a notice of its
+own: these are the ones for the functions that the crate has too, each wording once."""
+texts = [
+  "core-math/src/binary32/acosh/acoshf.c.notice.txt",
+  "core-math/src/binary32/acospi/acospif.c.notice.txt",
+  "core-math/src/binary32/atan2/atan2f.c.notice.txt",
+  "core-math/src/binary32/compound/compoundf.c.notice.txt",
+  "core-math/src/binary32/cos/cosf.c.notice.txt",
+  "core-math/src/binary32/exp10m1/exp10m1f.c.notice.txt",
+  "core-math/src/binary32/exp2/exp2f.c.notice.txt",
+  "core-math/src/binary32/log/logf.c.notice.txt",
+  "core-math/src/binary32/sincos/sincosf.c.notice.txt",
+  "core-math/src/binary64/acos/acos.c.notice.txt",
+  "core-math/src/binary64/acospi/acospi.c.notice.txt",
+  "core-math/src/binary64/atan2/atan2.c.notice.txt",
+  "core-math/src/binary64/atanpi/atanpi.c.notice.txt",
+  "core-math/src/binary64/cbrt/cbrt.c.notice.txt",
+  "core-math/src/binary64/erf/erf.c.notice.txt",
+  "core-math/src/binary64/erfc/erfc.c.notice.txt",
+  "core-math/src/binary64/exp/exp.c.notice.txt",
+  "core-math/src/binary64/exp2m1/exp2m1.c.notice.txt",
+  "core-math/src/binary64/expm1/expm1.c.notice.txt",
+  "core-math/src/binary64/lgamma/lgamma.c.notice.txt",
+  "core-math/src/binary64/log/log.c.notice.txt",
+  "core-math/src/binary64/log2p1/log2p1.c.notice.txt",
+  "core-math/src/binary64/pow/pow.c.notice.txt",
+  "core-math/src/binary64/sin/sin.c.notice.txt",
+  "core-math/src/binary64/sincos/sincos.c.notice.txt",
+  "core-math/src/binary64/tgamma/tgamma.c.notice.txt",
+]
+read = [
+  { crate = "pxfm", file = "src/compound/compoundf.rs", pattern = 'return the correct rounding of \(1\+x\)\^y or -1 if the rounding test failed,', alike = true },
+  { crate = "pxfm", file = "src/err/erfc.rs", pattern = 'for x >= 0x1\.b39dc41e48bfdp\+4, erfc\(x\) < 2\^-1075: rounds to 0 or 2\^-1074', alike = true },
+  { crate = "pxfm", file = "src/logs/log2p1.rs", pattern = 'This routine is adapted from cr_log1p_fast\.', alike = true },
+]
+
+[[part]]
+name = "LLVM's libc"
+licence = "Apache-2.0 WITH LLVM-exception"
+copyright = ["Copyright (c) 2007-2019 University of Illinois at Urbana-Champaign."]
+source = "https://github.com/llvm/llvm-project"
+commit = "3623fe661ae35c6c80ac221f14d85be76aa870f1"
+note = """
+Comments and tables of numbers in src/powf.rs, src/powf_tables.rs, src/asin.rs, src/acos.rs, src/sin.rs, src/logs/log1p.rs,
+src/exponents/expm1f.rs and other files of the crate also appear in it."""
+texts = ["llvm-project/libc/LICENSE.TXT"]
+read = [
+  { crate = "pxfm", file = "src/logs/log1p.rs", pattern = 'Extra constants for exact range reduction when FMA instructions are not', alike = true },
+  { crate = "pxfm", file = "src/powf.rs", pattern = 'In which 2\^mid is obtained from a look-up table of size 2\^6 = 64 elements,', alike = true },
+]
+
+[[part]]
+name = "qcms"
+licence = "MIT"
+copyright = ["Copyright (C) 2009-2024 Mozilla Corporation", "Copyright (C) 1998-2007 Marti Maria"]
+source = "https://github.com/FirefoxGraphics/qcms"
+commit = "2ee13006ac1d17d10a53fb5b89ecd6513211c1c3"
+note = """
+Comments in src/cicp.rs of the crate also appear in src/iccread.rs, and comments and steps in src/trc.rs in
+src/transform_util.rs. The crate compares its speed with that of qcms."""
+texts = ["qcms/COPYING"]
+read = [
+  { crate = "moxcms", file = "src/cicp.rs", pattern = 'United States National Television System Committee 1953 Recommendation for transmission standards for color television<br />', alike = true },
+  { crate = "moxcms", file = "src/trc.rs", pattern = "'int' Give spacing for negative values", alike = true },
+]
+
+[[part]]
+name = "Little CMS"
+licence = "MIT"
+copyright = ["Copyright (c) 2023 Marti Maria Saguer"]
+source = "https://github.com/mm2/Little-CMS"
+commit = "98220431139b5d71a9543fa8505e94846dc8fcdf"
+note = """
+The crate says that a function in src/defaults.rs is from it. Comments and steps of a function in src/lab.rs also appear in
+cmsDesaturateLab, in src/cmsgmt.c. How that function is related to it isn't confirmed."""
+texts = ["Little-CMS/LICENSE"]
+read = [
+  { crate = "moxcms", file = "src/defaults.rs", pattern = 'From lcms: `cmsWhitePointFromTemp`' },
+  { crate = "moxcms", file = "src/lab.rs", pattern = 'Is hue exactly 90\?', alike = true },
+]
+
+[[part]]
+name = "The reference implementation of Argon2"
+licence = "CC0-1.0 OR Apache-2.0"
+copyright = ["Copyright 2015 Daniel Dinu, Dmitry Khovratovich, Jean-Philippe Aumasson, and Samuel Neves"]
+source = "https://github.com/P-H-C/phc-winner-argon2"
+commit = "f57e61e19229e23c4445b85494dbf7c07de721cb"
+note = """
+The steps and comments in src/lib.rs of the crate that find the block to refer to also appear in index_alpha, in src/core.c. The
+crate points to a pull request of this project in src/params.rs."""
+texts = ["phc-winner-argon2/LICENSE"]
+read = [
+  { crate = "argon2", file = "src/lib.rs", pattern = 'to 0\.\.<reference_area_size-1> and produce', alike = true },
+  { crate = "argon2", file = "src/params.rs", pattern = 'https://github\.com/P-H-C/phc-winner-argon2/pull/173', alike = true },
+]
+
+[[part]]
+name = "libavif"
+licence = "BSD-2-Clause"
+copyright = ["Copyright 2019 Joe Drago. All rights reserved."]
+source = "https://github.com/AOMediaCodec/libavif"
+commit = "1aadfad932c98c069a1204261b1856f81f3bc199"
+note = """
+Numbers, steps and some comments of functions in src/gamma.rs of the crate also appear in src/colr.c, which says that two of its
+functions follow a change in libwebp. The first section of the text below is the one for src/colr.c."""
+texts = ["libavif/LICENSE"]
+read = [{ crate = "moxcms", file = "src/gamma.rs", pattern = 'Inverse OOTF followed by OETF see Table 5 and Note 5i in ITU-R BT\.2100-2 page 7-8\.', alike = true }]
+
+[[part]]
+name = "Neri and Schneider's algorithms for the calendar"
+licence = "MIT"
+copyright = ["SPDX-FileCopyrightText: 2022 Cassio Neri", "SPDX-FileCopyrightText: 2022 Lorenz Schneider"]
+source = "https://github.com/cassioneri/eaf"
+commit = "684d3cc32d14eee371d0abe4f683d6d6a49ed5c1"
+note = "The crate says of two functions in src/civil/date.rs that they are Neri-Schneider, and points to algorithms/neri_schneider.hpp."
+texts = ["eaf/LICENSES/MIT.txt", "eaf/algorithms/neri_schneider.hpp.notice.txt"]
+read = [{ crate = "jiff-core", file = "src/civil/date.rs", pattern = 'Ref: https://github\.com/cassioneri/eaf/blob/([0-9a-f]+)/algorithms/neri_schneider\.hpp', is = "684d3cc32d14eee371d0abe4f683d6d6a49ed5c1" }]
+
+[[part]]
+name = "mozilla::pkix"
+licence = "MPL-2.0 OR Apache-2.0"
+copyright = ["Copyright 2014 Mozilla Contributors"]
+source = "https://github.com/nss-dev/nss"
+commit = "b6ab982fbe6e7c7716317371648bab5045c5e0ec"
+note = """
+The crate says that a limit in src/verify_cert.rs is taken from it. Comments in src/subject_name/dns_name.rs also appear in
+lib/mozpkix/lib/pkixnames.cpp. How that file is related to it isn't confirmed."""
+texts = ["nss/lib/mozpkix/lib/pkixnames.cpp.notice.txt", "mozilla/MPL-2.0.txt", "apache/LICENSE-2.0.txt"]
+read = [
+  { crate = "rustls-webpki", file = "src/subject_name/dns_name.rs", pattern = 'RFC6125 says that a wildcard label may be of the form <x>\*<y>\.<DNSID>, where', alike = true },
+  { crate = "rustls-webpki", file = "src/verify_cert.rs", pattern = 'This limit is taken from mozilla::pkix, see:' },
+]
+
+[[part]]
+name = "FreeRDP"
+licence = "Apache-2.0"
+copyright = [
+  "Copyright 2014 Thincast Technologies GmbH",
+  "Copyright 2014 Hardening",
+  "Copyright 2017 Armin Novak",
+  "Copyright 2017 Thincast Technologies GmbH",
+  "Copyright 2011 Vic Lee",
+]
+source = "https://github.com/FreeRDP/FreeRDP"
+commit = "8f9b706b36396b012128da5f82bdd4ef53b8a658"
+note = """
+Comments and drawings in src/rectangle_processing.rs of the crate also appear in libfreerdp/codec/region.c, and comments in
+src/dwt.rs in libfreerdp/codec/rfx_dwt.c. The crate names FreeRDP as a reference for another file."""
+texts = [
+  "FreeRDP/libfreerdp/codec/region.c.notice.txt",
+  "FreeRDP/libfreerdp/codec/rfx_dwt.c.notice.txt",
+  "apache/LICENSE-2.0.txt",
+]
+read = [
+  { crate = "ironrdp-graphics", file = "src/dwt.rs", pattern = 'DWT in vertical direction, results in 2 sub-bands in L, H order in tmp buffer dwt\.', alike = true },
+  { crate = "ironrdp-graphics", file = "src/rectangle_processing.rs", pattern = "the current band and the next one\\. band n and n\\+1 shouldn't touch\\.", alike = true },
+]
+
+[[part]]
+name = "The Independent JPEG Group's software"
+licence = "IJG"
+copyright = [
+  "This software is copyright (C) 1991-2020, Thomas G. Lane, Guido Vollbeding.",
+  "Copyright (C) 1991-1997, Thomas G. Lane.",
+  "Copyright (C) 1999, Ken Murchison.",
+  "Copyright (C) 2009-2011, 2016, 2018-2019, 2022, D. R. Commander.",
+  "Copyright (C) 2018, Matthias Räncker.",
+]
+source = "https://github.com/libjpeg-turbo/libjpeg-turbo"
+commit = "a09e1684e478f24a7d37b2413e4e4367b0157541"
+note = """
+This software is based in part on the work of the Independent JPEG Group. image says that src/codecs/jpeg/transform.rs is a
+translation of a file of the group's libjpeg 9a, and has its terms there. libjpeg-turbo is made from the group's software too:
+zune-jpeg says of src/bitstream.rs that its fast refills are from there. Comments and steps in src/huffman.rs of zune-jpeg also
+appear in src/jdhuff.c. How these two files are related isn't confirmed."""
+texts = ["libjpeg-turbo/README.ijg", "libjpeg-turbo/src/jdhuff.c.notice.txt"]
+read = [
+  { crate = "image", file = "src/codecs/jpeg/transform.rs", pattern = "Independent JPEG Group's libjpeg version 9a" },
+  { crate = "zune-jpeg", file = "src/bitstream.rs", pattern = 'Fast refills from libjpeg-turbo' },
+  { crate = "zune-jpeg", file = "src/huffman.rs", pattern = 'then we iterate through the Huffman codes that are short enough and', alike = true },
+]
+
+[[part]]
+name = "zlib and zlib-ng"
+licence = "Zlib"
+copyright = ["(C) 1995-2024 Jean-loup Gailly and Mark Adler"]
+source = "https://github.com/zlib-ng/zlib-ng"
+commit = "34be9f8f209e524af03f738234848ec054074bad"
+note = """
+zlib-rs says that it is an implementation of zlib in Rust, names zlib-ng where the two differ, and says that code for ARM64 in
+src/crc32/acle.rs is ported from zlib. Comments in many of its files also appear in zlib-ng, which is made from zlib. So does one
+comment in src/combine.rs of crc32fast. How that file is related to them isn't confirmed."""
+texts = ["zlib-ng/LICENSE.md"]
+read = [
+  { crate = "crc32fast", file = "src/combine.rs", pattern = 'reflected\. For speed, this requires that a not be zero\.', alike = true },
+  { crate = "zlib-rs", file = "src/crc32/acle.rs", pattern = "ported from stock zlib's ARMCRC32 path" },
+  { crate = "zlib-rs", file = "src/deflate.rs", pattern = 'To speed up deflation, hash chains are never searched beyond this length\.', alike = true },
+]
+
+[[part]]
+name = "Tables made from the Unicode Character Database"
+licence = "Unicode-3.0"
+copyright = ["Copyright © 1991-2026 Unicode, Inc."]
+source = "https://www.unicode.org/license.txt"
+note = """
+The text is the one that Unicode publishes for its data files today. The tables were made from several versions of the data.
+Crates that bring a text of Unicode's terms themselves, such as those of ICU4X, have it in their own entries."""
+texts = ["unicode/license.txt"]
+read = [
+  { crate = "bstr", file = "src/unicode/fsm/grapheme_break_fwd.rs", pattern = 'GRAPHEME_BREAK_FWD' },
+  { crate = "harfrust", file = "src/hb/DoNotEmit.txt", pattern = 'For terms of use and license, see https://www\.unicode\.org/' },
+  { crate = "harfrust", file = "src/hb/ucd_table.rs", pattern = 'ucd\.nounihan\.grouped\.xml' },
+  { crate = "parley_data", file = "README.md", pattern = "packages the Unicode data that Parley's text analysis" },
+  { crate = "pulldown-cmark", file = "src/puncttable.rs", pattern = 'punctuation set based on spec and Unicode properties' },
+  { crate = "regex-automata", file = "src/util/unicode_data/perl_word.rs", pattern = 'Unicode version: ' },
+  { crate = "swash", file = "src/text/unicode_data.rs", pattern = 'generated from the Unicode version \S+ character database' },
+  { crate = "unicase", file = "src/unicode/map.rs", pattern = 'Generated by scripts/mapgen\.py' },
+  { crate = "unicode-bidi", file = "src/char_data/tables.rs", pattern = 'UNICODE_VERSION' },
+  { crate = "unicode-general-category", file = "src/tables.rs", pattern = 'Unicode version: ' },
+  { crate = "unicode-linebreak", file = "src/lib.rs", pattern = 'UNICODE_VERSION' },
+  { crate = "unicode-script", file = "src/tables.rs", pattern = 'UNICODE_VERSION' },
+  { crate = "unicode-segmentation", file = "src/tables.rs", pattern = 'UNICODE_VERSION' },
+  { crate = "unicode-vo", file = "src/lib.rs", pattern = 'VerticalOrientation-17\.txt' },
+  { crate = "unicode-width", file = "src/gen/tables.rs", pattern = 'UNICODE_VERSION' },
+]
+
+[[part]]
+name = "The names of Windows' time zones, from Unicode's CLDR"
+licence = "Unicode-3.0"
+copyright = ["Copyright © 1991-2026 Unicode, Inc."]
+source = "https://github.com/unicode-org/cldr"
+note = "The text is the one that Unicode publishes for its data files today."
+texts = ["unicode/license.txt"]
+systems = ["Windows"]
+read = [{ crate = "jiff", file = "src/tz/system/windows/mod.rs", pattern = 'common/supplemental/windowsZones\.xml' }]
+
+# --- The Rust standard library, and the crates in it: library/Cargo.lock in Rust's source ---
+
+[[part]]
+name = "The Rust standard library"
+version = "1.99.1"
+licence = "MIT OR Apache-2.0"
+partly = ["Apache-2.0 WITH LLVM-exception", "MIT", "Unicode-3.0"]
+copyright = [
+  "It is Copyright (c) The Rust Project Contributors.",
+  "Copyright (c) 2017 The Rust Project Developers",
+  "Copyright (c) 2020 The Rust Project Developers",
+  "Copyright © 1991-2024 Unicode, Inc.",
+]
+source = "https://github.com/rust-lang/rust"
+commit = "58cf8f9c35b355199727627d07ae34a4e2846d67"
+note = """
+Its file REUSE.toml names more holders: "2019 The Crossbeam Project Developers" for library/std/src/sync/mpmc and
+"2014 Alex Crichton" for library/backtrace. compiler-builtins and libm, which are in it, name theirs in their texts."""
+texts = [
+  "rust/COPYRIGHT",
+  "rust/LICENSE-APACHE",
+  "rust/LICENSE-MIT",
+  "rust/LICENSES/LLVM-exception.txt",
+  "rust/LICENSES/Unicode-3.0.txt",
+  "rust/library/compiler-builtins/LICENSE.txt",
+  "rust/library/compiler-builtins/libm/LICENSE.txt",
+  "rust/library/portable-simd/LICENSE-APACHE",
+  "rust/library/portable-simd/LICENSE-MIT",
+  "rust/library/stdarch/LICENSE-APACHE",
+  "rust/library/stdarch/LICENSE-MIT",
+]
+systems = ["Windows", "Linux", "macOS"]
+read = [{ file = "rust-toolchain.toml", pattern = 'channel = "(.+)"' }]
+
+[[part]]
+name = "cfg-if"
+inside = "the Rust standard library"
+version = "1.0.4"
+licence = "MIT OR Apache-2.0"
+copyright = ["Copyright (c) 2014 Alex Crichton"]
+source = "https://static.crates.io/crates/cfg-if/cfg-if-1.0.4.crate"
+texts = ["cfg-if/LICENSE-APACHE", "cfg-if/LICENSE-MIT"]
+systems = ["Windows", "Linux", "macOS"]
+read = [{ file = "rust-toolchain.toml", pattern = 'channel = "(.+)"', is = "1.99.1" }]
+
+[[part]]
+name = "foldhash"
+inside = "the Rust standard library"
+version = "0.2.0"
+licence = "Zlib"
+copyright = ["Copyright (c) 2024 Orson Peters"]
+source = "https://static.crates.io/crates/foldhash/foldhash-0.2.0.crate"
+texts = ["foldhash/LICENSE"]
+systems = ["Windows", "Linux", "macOS"]
+read = [{ file = "rust-toolchain.toml", pattern = 'channel = "(.+)"', is = "1.99.1" }]
+
+[[part]]
+name = "hashbrown"
+inside = "the Rust standard library"
+version = "0.17.1"
+licence = "MIT OR Apache-2.0"
+copyright = ["Copyright (c) 2016 Amanieu d'Antras"]
+source = "https://static.crates.io/crates/hashbrown/hashbrown-0.17.1.crate"
+texts = ["hashbrown/LICENSE-APACHE", "hashbrown/LICENSE-MIT"]
+systems = ["Windows", "Linux", "macOS"]
+read = [{ file = "rust-toolchain.toml", pattern = 'channel = "(.+)"', is = "1.99.1" }]
+
+[[part]]
+name = "rustc-demangle"
+inside = "the Rust standard library"
+version = "0.1.28"
+licence = "MIT OR Apache-2.0"
+copyright = ["Copyright (c) 2014 Alex Crichton"]
+source = "https://static.crates.io/crates/rustc-demangle/rustc-demangle-0.1.28.crate"
+texts = ["rustc-demangle/LICENSE-APACHE", "rustc-demangle/LICENSE-MIT"]
+systems = ["Windows", "Linux", "macOS"]
+read = [{ file = "rust-toolchain.toml", pattern = 'channel = "(.+)"', is = "1.99.1" }]
+
+[[part]]
+name = "addr2line"
+inside = "the Rust standard library"
+version = "0.27.1"
+licence = "Apache-2.0 OR MIT"
+copyright = ["Copyright (c) 2016-2018 The gimli Developers"]
+source = "https://static.crates.io/crates/addr2line/addr2line-0.27.1.crate"
+texts = ["addr2line/LICENSE-APACHE", "addr2line/LICENSE-MIT"]
+systems = ["Linux", "macOS"]
+read = [{ file = "rust-toolchain.toml", pattern = 'channel = "(.+)"', is = "1.99.1" }]
+
+[[part]]
+name = "adler2"
+inside = "the Rust standard library"
+version = "2.0.1"
+licence = "0BSD OR MIT OR Apache-2.0"
+copyright = ["Copyright (C) Jonas Schievink <jonasschievink@gmail.com>"]
+source = "https://static.crates.io/crates/adler2/adler2-2.0.1.crate"
+texts = ["adler2/LICENSE-0BSD", "adler2/LICENSE-APACHE", "adler2/LICENSE-MIT"]
+systems = ["Linux", "macOS"]
+read = [{ file = "rust-toolchain.toml", pattern = 'channel = "(.+)"', is = "1.99.1" }]
+
+[[part]]
+name = "gimli"
+inside = "the Rust standard library"
+version = "0.34.0"
+licence = "MIT OR Apache-2.0"
+copyright = ["Copyright (c) 2015 The Rust Project Developers", "Copyright 2016 The rust-dwarf Developers"]
+source = "https://static.crates.io/crates/gimli/gimli-0.34.0.crate"
+texts = ["gimli/LICENSE-APACHE", "gimli/LICENSE-MIT", "gimli/src/constants.rs.notice.txt"]
+systems = ["Linux", "macOS"]
+read = [{ file = "rust-toolchain.toml", pattern = 'channel = "(.+)"', is = "1.99.1" }]
+
+[[part]]
+name = "libc"
+inside = "the Rust standard library"
+version = "0.2.189"
+licence = "MIT OR Apache-2.0"
+copyright = ["Copyright (c) The Rust Project Developers"]
+source = "https://static.crates.io/crates/libc/libc-0.2.189.crate"
+texts = ["libc/LICENSE-APACHE", "libc/LICENSE-MIT"]
+systems = ["Linux", "macOS"]
+read = [{ file = "rust-toolchain.toml", pattern = 'channel = "(.+)"', is = "1.99.1" }]
+
+[[part]]
+name = "memchr"
+inside = "the Rust standard library"
+version = "2.8.3"
+licence = "Unlicense OR MIT"
+copyright = ["Copyright (c) 2015 Andrew Gallant"]
+source = "https://static.crates.io/crates/memchr/memchr-2.8.3.crate"
+texts = ["memchr/COPYING", "memchr/LICENSE-MIT", "memchr/UNLICENSE"]
+systems = ["Linux", "macOS"]
+read = [{ file = "rust-toolchain.toml", pattern = 'channel = "(.+)"', is = "1.99.1" }]
+
+[[part]]
+name = "miniz_oxide"
+inside = "the Rust standard library"
+version = "0.9.1"
+licence = "MIT OR Zlib OR Apache-2.0"
+copyright = [
+  "Copyright (c) 2017 Frommi",
+  "Copyright (c) 2017-2024 oyvindln",
+  "Copyright (c) 2020 Frommi",
+  "Copyright 2013-2014 RAD Game Tools and Valve Software",
+  "Copyright 2010-2014 Rich Geldreich and Tenacious Software LLC",
+]
+source = "https://static.crates.io/crates/miniz_oxide/miniz_oxide-0.9.1.crate"
+texts = [
+  "miniz_oxide/LICENSE",
+  "miniz_oxide/LICENSE-APACHE.md",
+  "miniz_oxide/LICENSE-MIT.md",
+  "miniz_oxide/LICENSE-ZLIB.md",
+]
+systems = ["Linux", "macOS"]
+read = [{ file = "rust-toolchain.toml", pattern = 'channel = "(.+)"', is = "1.99.1" }]
+
+[[part]]
+name = "object"
+inside = "the Rust standard library"
+version = "0.39.1"
+licence = "Apache-2.0 OR MIT"
+copyright = ["Copyright (c) 2015 The Gimli Developers"]
+source = "https://static.crates.io/crates/object/object-0.39.1.crate"
+texts = ["object/LICENSE-APACHE", "object/LICENSE-MIT"]
+systems = ["Linux", "macOS"]
+read = [{ file = "rust-toolchain.toml", pattern = 'channel = "(.+)"', is = "1.99.1" }]
+
+# --- The runtime at the start of an AppImage, and the libraries in it: scripts/ and patches/ in its source ---
+
+[[part]]
+name = "The AppImage runtime"
+version = "20251108"
+licence = "MIT"
+copyright = [
+  "Copyright (c) 2004-23 probonopd",
+  "Copyright (c) 2004-24 Simon Peter",
+  "Portions Copyright (c) 2007 Alexander Larsson",
+]
+source = "https://github.com/AppImage/type2-runtime"
+commit = "dd6cebedcbddde9c82f89b011e8e1d40b6e43868"
+note = """
+Its source builds it in Alpine Linux 3.21, with libfuse linked statically and with the musl, zlib, Zstandard and mimalloc of that
+system, and names no versions of these. It holds the MD5 of WjCryptLib, which its source says is in the public domain."""
+texts = ["type2-runtime/LICENSE", "type2-runtime/src/runtime/runtime.c.notice.txt"]
+systems = ["Linux"]
+packages = "the AppImage"
+read = [{ file = "packaging/linux/appimage.sh", pattern = 'type2-runtime/releases/download/(\d+)/runtime-' }]
+
+[[part]]
+name = "libfuse"
+inside = "the AppImage runtime"
+version = "3.15.0"
+licence = "LGPL-2.1-only"
+copyright = ["Copyright (C) 2001-2007  Miklos Szeredi <miklos@szeredi.hu>"]
+source = "https://github.com/libfuse/libfuse"
+commit = "6d08472ea47db895748d5ca7d3daf032c3fefcf8"
+note = "Changed by patches/libfuse/mount.c.diff in the source of the runtime."
+texts = ["libfuse/AUTHORS", "libfuse/LGPL2.txt", "libfuse/LICENSE", "libfuse/lib/fuse.c.notice.txt"]
+systems = ["Linux"]
+packages = "the AppImage"
+read = [{ file = "packaging/linux/appimage.sh", pattern = 'type2-runtime/releases/download/(\d+)/runtime-', is = "20251108" }]
+
+[[part]]
+name = "squashfuse"
+inside = "the AppImage runtime"
+version = "0.5.2"
+licence = "BSD-2-Clause"
+copyright = ["Copyright (c) 2012 Dave Vasilevsky <dave@vasilevsky.ca>", "Phillip Lougher <phillip@squashfs.org.uk>"]
+source = "https://github.com/vasi/squashfuse"
+commit = "775b4cc72ab47641637897f11ce0da15d5c1f115"
+texts = ["squashfuse/LICENSE"]
+systems = ["Linux"]
+packages = "the AppImage"
+read = [{ file = "packaging/linux/appimage.sh", pattern = 'type2-runtime/releases/download/(\d+)/runtime-', is = "20251108" }]
+
+[[part]]
+name = "musl"
+inside = "the AppImage runtime"
+licence = "MIT"
+copyright = ["Copyright © 2005-2020 Rich Felker, et al."]
+source = "https://github.com/kraj/musl"
+commit = "0784374d561435f7c787a555aeab8ede699ed298"
+note = "The text is that of 1.2.5. It has the holders and the terms of parts of musl too."
+texts = ["musl/COPYRIGHT"]
+systems = ["Linux"]
+packages = "the AppImage"
+read = [{ file = "packaging/linux/appimage.sh", pattern = 'type2-runtime/releases/download/(\d+)/runtime-', is = "20251108" }]
+
+[[part]]
+name = "zlib"
+inside = "the AppImage runtime"
+licence = "Zlib"
+copyright = ["(C) 1995-2022 Jean-loup Gailly and Mark Adler"]
+source = "https://github.com/madler/zlib"
+commit = "51b7f2abdade71cd9bb0e7a373ef2610ec6f9daf"
+note = "The text is that of 1.3.1."
+texts = ["zlib/LICENSE"]
+systems = ["Linux"]
+packages = "the AppImage"
+read = [{ file = "packaging/linux/appimage.sh", pattern = 'type2-runtime/releases/download/(\d+)/runtime-', is = "20251108" }]
+
+[[part]]
+name = "Zstandard"
+inside = "the AppImage runtime"
+licence = "BSD-3-Clause OR GPL-2.0-only"
+copyright = ["Copyright (c) Meta Platforms, Inc. and affiliates. All rights reserved."]
+source = "https://github.com/facebook/zstd"
+commit = "794ea1b0afca0f020f4e57b6732332231fb23c70"
+note = "The texts are those of 1.5.6."
+texts = ["zstd/COPYING", "zstd/LICENSE"]
+systems = ["Linux"]
+packages = "the AppImage"
+read = [{ file = "packaging/linux/appimage.sh", pattern = 'type2-runtime/releases/download/(\d+)/runtime-', is = "20251108" }]
+
+[[part]]
+name = "mimalloc"
+inside = "the AppImage runtime"
+licence = "MIT"
+copyright = ["Copyright (c) 2018-2021 Microsoft Corporation, Daan Leijen"]
+source = "https://github.com/microsoft/mimalloc"
+commit = "8c532c32c3c96e5ba1f2283e032f69ead8add00f"
+note = "The text is that of 2.1.7."
+texts = ["mimalloc/LICENSE"]
+systems = ["Linux"]
+packages = "the AppImage"
+read = [{ file = "packaging/linux/appimage.sh", pattern = 'type2-runtime/releases/download/(\d+)/runtime-', is = "20251108" }]
+
+# --- The Windows installer ---
+
+[[part]]
+name = "The WiX dialogs"
+version = "5.0.2"
+licence = "MS-RL"
+copyright = ["Copyright (c) .NET Foundation and contributors."]
+source = "https://github.com/wixtoolset/wix"
+commit = "aa65968c419420d32e3e1b647aea0082f5ca5b78"
+note = "The installer has dialogs and pictures of WiX, next to dialogs of Shellglow's own."
+texts = ["wix/LICENSE.TXT"]
+systems = ["Windows"]
+packages = "the installer (.msi)"
+read = [{ file = "packaging/windows/build.ps1", pattern = "\\$uiVersion = '([0-9.]+)'" }]
+
+# --- Crates that bring no text of their licence ---
+
+[[crate]]
+crates = [
+  "accesskit@0.25.2",
+  "accesskit_atspi_common@0.21.1",
+  "accesskit_consumer@0.39.2",
+  "accesskit_macos@0.27.2",
+  "accesskit_unix@0.24.1",
+  "accesskit_windows@0.35.2",
+  "accesskit_winit@0.34.2",
+]
+source = "https://github.com/AccessKit/accesskit"
+commit = "f3026222559c7f5f46d8f25cb7404de68eb149f0"
+texts = ["accesskit/AUTHORS", "accesskit/LICENSE-APACHE", "accesskit/LICENSE-MIT", "accesskit/LICENSE.chromium"]
+
+[[crate]]
+crates = ["clipboard-win@5.4.3"]
+source = "https://github.com/DoumanAsh/clipboard-win"
+commit = "ed27008ae5d1f10cfbb266de039f0fb35fd05a56"
+texts = ["clipboard-win/LICENSE"]
+
+[[crate]]
+crates = ["cx448@0.1.1"]
+source = "https://github.com/dignifiedquire/cx448"
+commit = "58785c9ea154f646d03ccec4185f0a1ffa1c67e5"
+missing = """
+its manifest names BSD-3-Clause. The holders that some of its files name are in its entry. Others, and its README, say that code
+is from CRRL, ed448-goldilocks, curve25519-dalek and x25519-dalek, which have entries of their own."""
+
+[[crate]]
+crates = ["dispatch@0.2.0"]
+source = "https://github.com/SSheldon/rust-dispatch"
+commit = "82d6c7a5b75dc0c71c3f46f87bb6c16a476f7748"
+missing = "its manifest names MIT."
+
+[[crate]]
+crates = [
+  "libcrux-chacha20poly1305@0.0.12",
+  "libcrux-hacl-rs@0.0.8",
+  "libcrux-hkdf@0.0.11",
+  "libcrux-hmac@0.0.11",
+  "libcrux-intrinsics@0.0.11",
+  "libcrux-poly1305@0.0.9",
+  "libcrux-secrets@0.0.9",
+  "libcrux-sha2@0.0.11",
+  "libcrux-sha3@0.0.13",
+  "libcrux-traits@0.0.11",
+]
+source = "https://github.com/celabshq/libcrux"
+commit = "764247886d3fdd0868e9f3af5fc8120c2debfd94"
+texts = ["libcrux/LICENSE", "libcrux/LICENSE-MIT"]
+
+[[crate]]
+crates = ["lyon_algorithms@1.0.22", "lyon_geom@1.0.20"]
+source = "https://github.com/nical/lyon"
+commit = "db98d26a1a90076a7a894262dcb51117eef643c8"
+texts = ["lyon/LICENSE-APACHE", "lyon/LICENSE-MIT"]
+
+[[crate]]
+crates = ["lyon_extra@1.1.0", "lyon_path@1.0.19"]
+source = "https://github.com/nical/lyon"
+commit = "56219c95c658d4f39de7b190d98e57d5773ba241"
+texts = ["lyon/LICENSE-APACHE", "lyon/LICENSE-MIT"]
+
+[[crate]]
+crates = ["mac-notification-sys@0.6.15"]
+source = "https://github.com/h4llow3En/mac-notification-sys"
+commit = "deb559683962d314a7693478476bf8d052efa84e"
+texts = ["mac-notification-sys/LICENSE-Apache", "mac-notification-sys/LICENSE-MIT"]
+
+[[crate]]
+crates = ["mlua-sys@0.14.0"]
+source = "https://github.com/mlua-rs/mlua"
+commit = "cbd45a79ffdcf424314eaf43b51dcb6807ef5297"
+texts = ["mlua/LICENSE"]
+
+[[crate]]
+crates = ["block2@0.5.1", "objc-sys@0.3.5"]
+source = "https://github.com/madsmtm/objc2"
+commit = "4fc083f1c6d6784577e38b0ee8dbd344481e2fd2"
+texts = ["objc2/LICENSE.txt"]
+
+[[crate]]
+crates = ["objc2@0.5.3"]
+source = "https://github.com/madsmtm/objc2"
+commit = "5237cbf081d04ef75a1f6a207b4018e7c1ae7438"
+texts = ["objc2/LICENSE.txt"]
+
+[[crate]]
+crates = ["objc2-app-kit@0.2.2", "objc2-foundation@0.2.2"]
+source = "https://github.com/madsmtm/objc2"
+commit = "e282618be4c3a3b9542957e0c8540e9588472ce8"
+texts = ["objc2/LICENSE.txt"]
+
+[[crate]]
+crates = ["block2@0.6.2"]
+source = "https://github.com/madsmtm/objc2"
+commit = "b4167b582b2f75f9a1be75495c41b765344fd03c"
+texts = ["objc2/LICENSE.md"]
+missing = "LICENSE.md there names MIT, with a link."
+
+[[crate]]
+crates = ["dispatch2@0.3.1"]
+source = "https://github.com/madsmtm/objc2"
+commit = "8852b424193ca41602281b3d7540d7c8ed51e49a"
+texts = ["objc2/LICENSE.md"]
+missing = "LICENSE.md there names Zlib, Apache-2.0 or MIT, with links."
+
+[[crate]]
+crates = ["objc2@0.6.5"]
+source = "https://github.com/madsmtm/objc2"
+commit = "d7d2fa23ceaa5e6096c923b081040e5d81b3b9df"
+texts = ["objc2/LICENSE.md"]
+missing = "LICENSE.md there names MIT, with a link."
+
+[[crate]]
+crates = ["objc2-encode@4.1.0"]
+source = "https://github.com/madsmtm/objc2"
+commit = "8d214f5477365ffcbcbb7de058c86ed9a518efb7"
+texts = ["objc2/LICENSE.md"]
+missing = "LICENSE.md there names MIT, with a link."
+
+[[crate]]
+crates = [
+  "objc2-app-kit@0.3.2",
+  "objc2-core-foundation@0.3.2",
+  "objc2-core-graphics@0.3.2",
+  "objc2-core-text@0.3.2",
+  "objc2-foundation@0.3.2",
+  "objc2-quartz-core@0.3.2",
+]
+source = "https://github.com/madsmtm/objc2"
+commit = "7b1abfd750a2cacaea71d6a56ecfb83cb7de560b"
+texts = ["objc2/LICENSE.md"]
+missing = "LICENSE.md there names MIT for objc2-foundation, and Zlib, Apache-2.0 or MIT for the others, with links."
+
+[[crate]]
+crates = ["pageant@0.2.5"]
+source = "https://github.com/warp-tech/russh"
+commit = "183a22e8f8f490fa09b6eb7bd044ef99d8c4414f"
+texts = ["russh/LICENSE.txt"]
+
+[[crate]]
+crates = ["russh@0.67.1"]
+source = "https://github.com/warp-tech/russh"
+commit = "44cdd087752f990b02e32ed6558c39050d3bc715"
+texts = ["russh/LICENSE.txt"]
+
+[[crate]]
+crates = ["russh-cryptovec@0.66.2"]
+source = "https://github.com/warp-tech/russh"
+commit = "783e717f416b0d57b4d85ffb64de6853fb519634"
+texts = ["russh/LICENSE.txt"]
+
+[[crate]]
+crates = ["russh-util@0.66.0"]
+source = "https://github.com/warp-tech/russh"
+commit = "407355ec6e961934e35c0da37ba3a14cf3a40068"
+texts = ["russh/LICENSE.txt"]
+
+# Its archive and its repository have only a pointer to the text.
+[[crate]]
+crates = ["serialport@4.10.1"]
+source = "https://github.com/serialport/serialport-rs"
+commit = "41496a9958aa47ff930a0ac5e659110e35d3d752"
+from = "https://www.mozilla.org/media/MPL/2.0/index.txt"
+texts = ["mozilla/MPL-2.0.txt"]
+
+[[crate]]
+crates = ["taffy@0.15.1"]
+source = "https://github.com/DioxusLabs/taffy"
+commit = "0064bd54cbe38bf1d8bcd6ec6ab0704d45fb048a"
+texts = ["taffy/LICENSE"]
+
+# --- What crates have in them besides Rust ---
+
+[[carries]]
+crate = "base64"
+where = ["icon_CLion.svg"]
+what = "A logo, for its page."
+
+[[carries]]
+crate = "bstr"
+where = ["src/unicode/fsm/"]
+what = "Tables made by regex-cli, to find characters, words, sentences and blanks."
+
+[[carries]]
+crate = "cc"
+where = ["src/detect_"]
+what = "Lines of C and C++ it compiles to ask the compiler something. A tool of the build."
+
+[[carries]]
+crate = "ecdsa"
+where = ["src/test_vectors/data/"]
+what = "An empty archive, for its own tests."
+
+[[carries]]
+crate = "enum_dispatch"
+where = ["enum_dispatch.svg"]
+what = "A logo, for its page. It runs during the build."
+
+[[carries]]
+crate = "i-slint-common"
+where = ["sharedfontique/"]
+what = "The font Inter, which sharedfontique.rs compiles in for WebAssembly and QNX only."
+built = [
+  { crate = "i-slint-common", file = "sharedfontique.rs", pattern = '#\[cfg\(any\(target_family = "wasm", target_os = "nto"\)\)\]\s+\{\s+let data = include_bytes!\("sharedfontique/Inter-' },
+]
+
+[[carries]]
+crate = "i-slint-compiler"
+where = ["widgets/"]
+what = "Slint's widgets, with pictures: a folder for each style, and what all of them share."
+folders = ["widgets/common/", "widgets/interfaces/", "widgets/{}/"]
+part = "The pictures of Slint's Fluent widgets"
+# Whatever compiles a window has to name its style there, once and in so many words. slint-build takes the last of several, and
+# without any it goes by SLINT_STYLE, or chooses one itself. So the last pattern finds the style in
+# CompilerConfiguration::new().with_style("…".into()), and nothing where these names stand in any other way, be it with a space
+# or a comment in between, or where a second style follows. The first two find nothing where slint-build has another name.
+built = [
+  { file = "Cargo.toml", pattern = '''(?m)^(slint-build)\b|\bpackage\s*=\s*["'](?:i-)?slint''' },
+  { file = "crates/*/Cargo.toml", pattern = '''(?m)^(slint-build)\b|\bpackage\s*=\s*["'](?:i-)?slint''' },
+  { file = "crates/**/*.rs", pattern = '(?s)\bwith_style\b(?:\("([\w-]+)"\.into\(\)\)(?![^;{}]*\bwith_style\b))?|\bCompilerConfiguration\b(?!::new\(\)\s*\.with_style\b)|\bslint_build\b(?!::(?:CompilerConfiguration|compile_with_config)\b)|\bi_slint_compiler\b|\bslint\b(?:\s|/\*.*?\*/|//[^\n]*\n)*+(?:!(?!=)|as\b)' },
+]
+
+[[carries]]
+crate = "ironrdp-graphics"
+where = ["src/rdp6/test_assets/", "src/zgfx/test_assets/"]
+what = "Pictures and data for its own tests."
+
+[[carries]]
+crate = "k256"
+where = ["src/test_vectors/data/"]
+what = "Wycheproof's examples of signatures, for its own tests."
+
+[[carries]]
+crate = "libsqlite3-sys"
+where = ["sqlite3/"]
+what = "SQLite."
+part = "SQLite"
+
+[[carries]]
+crate = "lua-src"
+where = ["lua-"]
+what = "Lua, a folder for each version. A feature of mlua chooses one of them, or LuaJIT."
+folders = ["{}/"]
+part = "Lua"
+built = [
+  { features = "mlua-sys", pattern = '(?m)^(lua\d\d|luajit|luau)$' },
+  { crate = "mlua-sys", file = "build/find_vendored.rs", pattern = 'feature = "{}"\)\]\s+let artifacts = lua_src::Build::new\(\)\.build\(lua_src::(\w+)\)' },
+  { crate = "lua-src", file = "src/lib.rs", pattern = '{} => "(lua-[\d.]+)"' },
+]
+
+[[carries]]
+crate = "luajit-src"
+where = ["luajit2/"]
+what = "LuaJIT, which the feature luajit of mlua compiles. The entry of lua-src stops when that is on."
+
+[[carries]]
+crate = "mac-notification-sys"
+where = ["objc/"]
+what = "Its own Objective-C."
+
+[[carries]]
+crate = "objc-sys"
+where = ["extern/exception.m"]
+what = "Its own Objective-C."
+
+[[carries]]
+crate = "p256"
+where = ["src/test_vectors/data/"]
+what = "Wycheproof's examples of signatures, for its own tests."
+
+[[carries]]
+crate = "p384"
+where = ["src/test_vectors/data/"]
+what = "Wycheproof's examples of signatures, for its own tests."
+
+[[carries]]
+crate = "p521"
+where = ["src/test_vectors/data/"]
+what = "Wycheproof's examples of signatures, for its own tests."
+
+[[carries]]
+crate = "petgraph"
+where = ["assets/images/"]
+what = "Pictures of graphs, for its page."
+
+[[carries]]
+crate = "ring"
+where = [
+  "crypto/",
+  "pregenerated/",
+  "src/data/alg-rsa-encryption.der",
+  "src/ec/curve25519/ed25519/ed25519_pkcs8_v2_template.der",
+  "src/ec/suite_b/ecdsa/ecPublicKey_",
+  "src/rsa/signature_rsa_example_",
+  "third_party/fiat/",
+]
+what = "C and assembly. In src/, the name of an algorithm and templates of keys, encoded, and a pair of keys for an example."
+part = "BoringSSL, OpenSSL and fiat-crypto"
+
+[[carries]]
+crate = "rspolib"
+where = ["tests-data/"]
+what = "Translations for its tests. A tool of the build."
+
+[[carries]]
+crate = "rustls-pki-types"
+where = ["src/data/"]
+what = "The names of algorithms, encoded as in a certificate."
+
+[[carries]]
+crate = "rustls-webpki"
+where = ["src/data/"]
+what = "The names of algorithms, and public keys it doesn't trust, encoded as in a certificate."
+
+[[carries]]
+crate = "sctk-adwaita"
+where = ["src/title/Cantarell-Regular.ttf"]
+what = "The font of the title bar."
+part = "Cantarell"
+
+[[carries]]
+crate = "signal-hook"
+where = ["src/low_level/extract.c"]
+what = "Its own C."
+
+[[carries]]
+crate = "tauri-winrt-notification"
+where = ["resources/tauri"]
+what = "Two pictures its source doesn't use."
+
+[[carries]]
+crate = "ttf-parser"
+where = ["testing-tools/font-view/"]
+what = "A tool to look at fonts, in C++, that isn't compiled."
+
+[[carries]]
+crate = "wayland-backend"
+where = ["src/sys/client_impl/log_shim.c", "src/sys/server_impl/log_shim.c"]
+what = "Its own C."
+
+[[carries]]
+crate = "widestring"
+where = ["src/example.txt", "src/test_"]
+what = "A few words in UTF-16, for its page and its tests."
+
+[[carries]]
+crate = "windows_aarch64_msvc"
+where = ["lib/windows."]
+what = "The names of the functions in Windows' libraries, for the linker."
+
+[[carries]]
+crate = "windows_x86_64_msvc"
+where = ["lib/windows."]
+what = "The names of the functions in Windows' libraries, for the linker."
+
+[[carries]]
+crate = "x25519-dalek"
+where = ["res/bubblesort-zines-secret-messages-cover.jpeg"]
+what = "The cover of a magazine, for its page."
+
+[[carries]]
+crate = "zruntime"
+where = ["data/logo."]
+what = "A logo, for its page."
+
+# --- Terms that came with a crate and aren't printed ---
+
+[[left-out]]
+crates = [
+  "i-slint-backend-selector",
+  "i-slint-backend-winit",
+  "i-slint-common",
+  "i-slint-compiler",
+  "i-slint-core",
+  "i-slint-renderer-software",
+  "slint",
+]
+files = ["LICENSES/LicenseRef-Slint-Royalty-free-2.0.md", "LICENSES/LicenseRef-Slint-Software-3.0.md"]
+why = "Shellglow uses Slint under the GNU General Public License, version 3: docs/adr/0002 in its source."
+
+[[left-out]]
+crates = ["i-slint-compiler"]
+files = ["LICENSES/CC-BY-ND-4.0.txt"]
+why = "It is for Slint's logos. No window of Shellglow shows one."
+
+[[left-out]]
+crates = ["i-slint-common"]
+files = ["sharedfontique/Inter-VariableFont.ttf.license"]
+why = "It is for the font Inter, which is compiled in for WebAssembly and QNX only."
+
+[[left-out]]
+crates = ["maybe-dangling"]
+files = ["fix-docsrs-li-details-summary.html"]
+why = "It is the style of its page on docs.rs, which isn't compiled in."
+
+[[left-out]]
+crates = ["petgraph"]
+files = ["assets/images/LICENSE.md"]
+why = "It is for the pictures of its page, which aren't compiled in."
+
+[[left-out]]
+crates = ["tiny-xlib"]
+files = ["DCO.txt"]
+why = "It is what those agree to who contribute to the crate, the Developer Certificate of Origin."
+
+# --- Sentences in a crate's source about where its code is from ---
+# Those with a `feature` are about code that the programs are without. The list has those found by reading the crates for such
+# code. More can be in a crate, or in a new version of one.
+
+[[origin]]
+crate = "accesskit_macos"
+file = "src/node.rs"
+says = "derived from objc2 0.6 `AnyObject::downcast_ref`"
+here = "objc2"
+
+[[origin]]
+crate = "accesskit_macos"
+file = "src/patch.rs"
+says = """
+The rest of this file is copied from objc2 with only minor adaptations,
+// to allow a method to be added to an existing class."""
+here = "objc2"
+
+[[origin]]
+crate = "aes"
+file = "src/armv8.rs"
+says = """
+Original C written and placed in public domain by Jeffrey Walton.
+//! Based on code from ARM, and by Johannes Schneiders, Skip Hovsmith and
+//! Barry O'Rourke for the mbedTLS project."""
+
+[[origin]]
+crate = "aes"
+file = "src/backends/fixslice/mod.rs"
+says = """
+Alexandre Adomnicai, Nanyang Technological University, Singapore
+//! <alexandre.adomnicai@ntu.edu.sg>
+//!
+//! Originally licensed MIT. Relicensed as Apache 2.0+MIT with permission."""
+
+[[origin]]
+crate = "aes"
+file = "src/soft/fixslice64.rs"
+says = """
+Alexandre Adomnicai, Nanyang Technological University, Singapore
+//! <alexandre.adomnicai@ntu.edu.sg>
+//!
+//! Originally licensed MIT. Relicensed as Apache 2.0+MIT with permission."""
+
+[[origin]]
+crate = "arboard"
+file = "README.md"
+says = "This crate started out as a fork of `rust-clipboard`."
+
+[[origin]]
+crate = "async-signal"
+file = "src/lib.rs"
+says = "Copied from https://github.com/bytecodealliance/rustix/blob/main/src/backend/linux_raw/process/types.rs#L81-L161"
+here = "rustix"
+
+[[origin]]
+crate = "atspi-proxies"
+file = "src/table.rs"
+says = """
+This code was generated by `zbus-xmlgen` `2.0.1` from `DBus` introspection data.
+//! Source: `Table.xml`."""
+
+[[origin]]
+crate = "bstr"
+file = "src/byteset/scalar.rs"
+says = "This is adapted from `fallback.rs` from rust-memchr."
+here = "memchr"
+
+[[origin]]
+crate = "calloop"
+file = "src/io.rs"
+says = "https://github.com/smol-rs/async-io/blob/6499077421495f2200d5b86918399f3a84bbe8e4/src/lib.rs#L2171-L2195"
+here = "async-io"
+
+[[origin]]
+crate = "calloop"
+file = "src/sources/signals.rs"
+says = "Code taken from async-signal"
+here = "async-signal"
+
+[[origin]]
+crate = "calloop"
+file = "src/sources/signals.rs"
+says = "Copied from https://github.com/bytecodealliance/rustix/blob/main/src/backend/linux_raw/process/types.rs#L81-L161"
+here = "rustix"
+
+[[origin]]
+crate = "chacha20"
+file = "src/backends/neon.rs"
+says = """
+Adapted from the Crypto++ `chacha_simd` implementation by Jack Lloyd and
+//! Jeffrey Walton (public domain), but uses **8-block** outer batches for
+//! bulk paths (see `ChaCha20_512_neon` in OpenSSL)."""
+
+[[origin]]
+crate = "chrono"
+file = "src/lib.rs"
+says = """
+The code for this was forked from the [tz-rs crate]
+//! by @x-hgg-x."""
+here = "tz-rs"
+
+[[origin]]
+crate = "core-graphics"
+file = "src/event.rs"
+says = """
+The next three enums are taken from:
+// [Ref](https://github.com/phracker/MacOSX-SDKs/blob/ef9fe35d5691b6dd383c8c46d867a499817a01b6/MacOSX10.15.sdk/System/Library/Frameworks/CoreGraphics.framework/Versions/A/Headers/CGEventTypes.h)"""
+
+[[origin]]
+crate = "crossbeam-channel"
+file = "src/utils.rs"
+says = """
+Author: Daniel Lemire
+            // Source: https://lemire.me/blog/2016/06/27/a-fast-alternative-to-the-modulo-reduction/"""
+
+[[origin]]
+crate = "crypto-bigint"
+file = "src/uint/mul/schoolbook.rs"
+says = """
+Translated from https://github.com/ucbrise/jedi-pairing/blob/c4bf151/include/core/bigint.hpp#L410
+    //
+    // Permission to relicense the resulting translation as Apache 2.0 + MIT was given
+    // by the original author Sam Kumar: https://github.com/RustCrypto/crypto-bigint/pull/133#discussion_r1056870411"""
+
+[[origin]]
+crate = "crypto-bigint"
+file = "src/uint/mul.rs"
+says = """
+Translated from https://github.com/ucbrise/jedi-pairing/blob/c4bf151/include/core/bigint.hpp#L410
+        //
+        // Permission to relicense the resulting translation as Apache 2.0 + MIT was given
+        // by the original author Sam Kumar: https://github.com/RustCrypto/crypto-bigint/pull/133#discussion_r1056870411"""
+
+[[origin]]
+crate = "crypto-primes"
+file = "src/hazmat/libm.rs"
+says = """
+Functions extracted from `libm` to avoid a dependency on it
+//! (which sometimes breaks builds due to linking to C libraries)."""
+here = "libm"
+
+[[origin]]
+crate = "cursor-icon"
+file = "src/lib.rs"
+says = """
+This file contains a portion of the CSS Basic User Interface Module Level 3
+// specification."""
+
+[[origin]]
+crate = "cursor-icon"
+file = "src/lib.rs"
+says = """
+This work is distributed
+// under the W3C® Software License [1] in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+// FITNESS FOR A PARTICULAR PURPOSE."""
+
+[[origin]]
+crate = "cx448"
+file = "src/field/scalar.rs"
+says = "We then use the code copied from Dalek to convert the 56 u8s to radix-16 and re-center the coefficients to be between [-16,16)"
+here = "curve25519-dalek"
+
+[[origin]]
+crate = "cx448"
+file = "src/x448.rs"
+says = "Taken from dalek-x25519"
+here = "x25519-dalek"
+
+[[origin]]
+crate = "derive_more"
+file = "src/as_dyn_error.rs"
+says = """
+The initial idea and implementation was taken from the [`thiserror`] crate and its
+//! [`AsDynError`] trait implementation, and slightly modified for usage in derive [`derive_more`].
+//!
+//! The original code was dual licensed under [Apache License, Version 2.0][APACHE] and [MIT]
+//! licenses."""
+here = "thiserror"
+
+[[origin]]
+crate = "digest@0.10.7"
+feature = "dev"
+file = "src/dev/rng.rs"
+says = "Xorshift RNG used for tests. Based on the `rand_xorshift` crate."
+
+[[origin]]
+crate = "digest@0.11.3"
+feature = "dev"
+file = "src/dev/rng.rs"
+says = "Xorshift RNG used for tests. Based on the `rand_xorshift` crate."
+
+[[origin]]
+crate = "dpi"
+file = "src/libm.rs"
+says = "This file is licensed solely under the terms discussed in LICENSE-LIBM-MIT at the crate root."
+
+[[origin]]
+crate = "fastrand"
+file = "src/lib.rs"
+says = "Adapted from: https://lemire.me/blog/2016/06/30/fast-random-shuffling/"
+
+[[origin]]
+crate = "fastrand"
+file = "src/lib.rs"
+says = "Adapted from: https://stackoverflow.com/a/28904636"
+
+[[origin]]
+crate = "fastrand"
+file = "src/lib.rs"
+says = """
+Constants for WyRand taken from: https://github.com/wangyi-fudan/wyhash/blob/master/wyhash.h#L151
+        // Updated for the final v4.2 implementation with improved constants for better entropy output."""
+
+[[origin]]
+crate = "fontdb"
+file = "src/ttf_parser/mod.rs"
+says = """
+A minimal subset of [ttf-parser](https://github.com/harfbuzz/ttf-parser),
+inlined from ttf-parser 0.25.1 (MIT / Apache-2.0)."""
+here = "ttf-parser"
+
+[[origin]]
+crate = "harfrust"
+file = "src/hb/aat/layout.rs"
+says = "Table data courtesy of Apple."
+
+[[origin]]
+crate = "hashbrown@0.17.2"
+file = "src/macros.rs"
+says = """
+Originally by @folkertdev on Zulip:
+// https://rust-lang.zulipchat.com/#narrow/channel/219381-t-libs/topic/compiler-builtins.20msrv.20policy.3F/near/606320965"""
+
+[[origin]]
+crate = "hashbrown"
+file = "src/scopeguard.rs"
+says = "Extracted from the scopeguard crate"
+here = "scopeguard"
+
+[[origin]]
+crate = "i-slint-core"
+file = "textlayout/sharedparley/accessibility/layout_accessibility.rs"
+says = "Adapted from the AccessKit integration in Parley's `editor` example."
+here = "parley"
+
+[[origin]]
+crate = "icu_provider"
+file = "src/marker.rs"
+says = """
+This code is adapted from https://github.com/rust-lang/rustc-hash,
+    // whose license text is reproduced below."""
+here = "rustc-hash"
+
+[[origin]]
+crate = "icu_segmenter@2.4.0"
+feature = "lstm"
+file = "src/complex/lstm/matrix.rs"
+says = "(Based on ndarray 0.15.6)"
+
+[[origin]]
+crate = "ironrdp-core"
+file = "src/macros.rs"
+says = "Taken from https://stackoverflow.com/a/40234666"
+
+[[origin]]
+crate = "ironrdp-core"
+file = "src/macros.rs"
+says = "From <https://docs.rs/static_assertions/1.1.0/src/static_assertions/assert_obj_safe.rs.html#72-76>"
+here = "static_assertions"
+
+[[origin]]
+crate = "ironrdp-pdu"
+file = "src/macros.rs"
+says = "From <https://docs.rs/static_assertions/1.1.0/src/static_assertions/const_assert.rs.html#51-57>"
+here = "static_assertions"
+
+[[origin]]
+crate = "jiff"
+file = "src/tz/db/metadata.rs"
+says = "Generated by `jiff-cli generate jiff-tzdb`."
+
+[[origin]]
+crate = "jiff"
+file = "src/util/escape.rs"
+says = "This was copied from `regex-automata` with a few light edits."
+here = "regex-automata"
+
+[[origin]]
+crate = "jiff"
+file = "src/util/libm.rs"
+says = "These were vendored from the [`libm`] crate."
+here = "libm"
+
+[[origin]]
+crate = "keccak@0.1.6"
+file = "src/armv8.rs"
+says = "Adapted from the Keccak-f1600 implementation in the XKCP/K12."
+
+[[origin]]
+crate = "keccak@0.2.2"
+file = "src/backends/aarch64_sha3.rs"
+says = "Adapted from the Keccak-f1600 implementation in the XKCP/K12."
+
+[[origin]]
+crate = "keyboard-types"
+file = "README.md"
+says = """
+The file `src/key.rs` and `src/code.rs` are derived from the two W3C working
+drafts:
+
+* [UI Events KeyboardEvent key Values](https://w3c.github.io/uievents-key/)
+* [UI Events KeyboardEvent code Values](https://w3c.github.io/uievents-code/)
+
+in the most recent version."""
+
+[[origin]]
+crate = "keyring"
+file = "src/windows.rs"
+says = "this code from https://stackoverflow.com/a/48587463/558006"
+
+[[origin]]
+crate = "kurbo"
+file = "README.md"
+says = "Some code has been copied from lyon_geom with adaptation, thus the author of lyon_geom, Nicolas Silva, is credited in the [AUTHORS] file."
+here = "lyon_geom"
+
+[[origin]]
+crate = "kurbo"
+file = "src/quadbez.rs"
+says = """
+Adapted from <http://www.malczak.linuxpl.com/blog/quadratic-bezier-curve-length/>
+    /// with permission."""
+
+[[origin]]
+crate = "kurbo"
+file = "src/svg.rs"
+says = "the SVG arc logic is heavily adapted from https://github.com/nical/lyon"
+here = "lyon_geom"
+
+[[origin]]
+crate = "libc"
+file = "src/macros.rs"
+says = "Taken from bytemuck, avoids accidentally calling on deref"
+here = "bytemuck"
+
+[[origin]]
+crate = "libcrux-secrets"
+file = "src/zeroization.rs"
+says = "Adapted from <https://github.com/RustCrypto/utils/blob/77d1a3e6c2e8c28f49189258abb5d4405c0f1330/zeroize/src/bulk.rs#L62-L94>"
+here = "zeroize"
+
+[[origin]]
+crate = "libm@0.2.16"
+feature = "unstable-public-internals"
+file = "src/math/support/hex_float.rs"
+says = "Adapted from https://github.com/ericseppanen/hexfloat2/blob/a5c27932f0ff/src/format.rs"
+
+[[origin]]
+crate = "libm"
+file = "src/math/support/macros.rs"
+says = """
+`libm` cannot have dependencies, so this is vendored directly from the `cfg-if` crate
+/// (with some comments stripped for compactness)."""
+here = "cfg-if"
+
+[[origin]]
+crate = "lock_api@0.4.14"
+feature = "serde"
+file = "src/mutex.rs"
+says = "Copied and modified from serde"
+
+[[origin]]
+crate = "lyon_geom"
+file = "src/cubic_bezier.rs"
+says = "This code is derived from https://www2.units.it/ipl/students_area/imm2/files/Numerical_Recipes.pdf page 184."
+
+[[origin]]
+crate = "lyon_geom"
+file = "src/cubic_bezier_intersections.rs"
+says = """
+The implementation here was originally ported from that of paper.js:
+//! https://github.com/paperjs/paper.js/blob/0deddebb2c83ea2a0c848f7c8ba5e22fa7562a4e/src/path/Curve.js#L2008
+//! See "bézier Clipping method" in
+//! https://scholarsarchive.byu.edu/facpub/1/
+//! for motivation and details of how the process works."""
+
+[[origin]]
+crate = "lyon_geom"
+file = "src/quadratic_bezier.rs"
+says = "This is ported from kurbo's implementation."
+
+[[origin]]
+crate = "mlua-sys@0.14.0"
+feature = "lua51"
+file = "src/lua51/compat.rs"
+says = "Based on github.com/keplerproject/lua-compat-5.3"
+
+[[origin]]
+crate = "mlua-sys@0.14.0"
+feature = "luajit"
+file = "src/lua51/compat.rs"
+says = "Based on github.com/keplerproject/lua-compat-5.3"
+
+[[origin]]
+crate = "mlua-sys@0.14.0"
+feature = "lua52"
+file = "src/lua52/compat.rs"
+says = "Based on github.com/keplerproject/lua-compat-5.3"
+
+[[origin]]
+crate = "mlua-sys@0.14.0"
+feature = "luau"
+file = "src/luau/compat.rs"
+says = "Based on github.com/keplerproject/lua-compat-5.3"
+
+[[origin]]
+crate = "muda"
+file = "src/icon.rs"
+says = "taken from https://github.com/rust-windowing/winit/blob/92fdf5ba85f920262a61cee4590f4a11ad5738d1/src/icon.rs"
+here = "winit"
+
+[[origin]]
+crate = "muda"
+file = "src/platform_impl/windows/icon.rs"
+says = "taken from https://github.com/rust-windowing/winit/blob/92fdf5ba85f920262a61cee4590f4a11ad5738d1/src/platform_impl/windows/icon.rs"
+here = "winit"
+
+[[origin]]
+crate = "muda"
+file = "src/platform_impl/windows/util.rs"
+says = "Copied from the `windows-core` crate."
+here = "windows-core"
+
+[[origin]]
+crate = "muda"
+file = "src/platform_impl/windows/util.rs"
+says = """
+taken from winit's code base
+// https://github.com/rust-windowing/winit/blob/ee88e38f13fbc86a7aafae1d17ad3cd4a1e761df/src/platform_impl/windows/util.rs#L138"""
+here = "winit"
+
+[[origin]]
+crate = "nix"
+file = "src/macros.rs"
+says = "Thanks to Tokio for this macro"
+here = "tokio"
+
+[[origin]]
+crate = "num-bigint@0.4.8"
+feature = "serde"
+file = "src/biguint/serde.rs"
+says = """
+`cautious` is based on the function of the same name in `serde`, but specialized to `u32`:
+// https://github.com/dtolnay/serde/blob/399ef081ecc36d2f165ff1f6debdcbf6a1dc7efb/serde/src/private/size_hint.rs#L11-L22"""
+
+[[origin]]
+crate = "num-bigint@0.5.1"
+feature = "serde"
+file = "src/biguint/serde.rs"
+says = """
+`cautious` is based on the function of the same name in `serde`, but specialized to `u32`:
+// https://github.com/dtolnay/serde/blob/399ef081ecc36d2f165ff1f6debdcbf6a1dc7efb/serde/src/private/size_hint.rs#L11-L22"""
+
+[[origin]]
+crate = "ocb3"
+file = "src/util.rs"
+says = "Adapted from https://github.com/RustCrypto/universal-hashes/blob/9b0ac5d1/polyval/src/mulx.rs#L5-L18"
+here = "polyval"
+
+[[origin]]
+crate = "once_cell"
+file = "src/lib.rs"
+says = """
+The implementation is based on the
+//! [`lazy_static`](https://github.com/rust-lang-nursery/lazy-static.rs/) and
+//! [`lazy_cell`](https://github.com/indiv0/lazycell/) crates and
+//! [`std::sync::Once`]."""
+here = "lazy_static"
+
+[[origin]]
+crate = "openssl-probe"
+file = "README.md"
+says = "with portions covered by various BSD-like licenses."
+
+[[origin]]
+crate = "os_pipe"
+file = "src/unix.rs"
+says = """
+The following code is copied from the nix crate, where it
+// works but is deprecated."""
+here = "nix"
+
+[[origin]]
+crate = "picky-asn1-der"
+file = "src/lib.rs"
+says = """
+Portions of project [serde_asn1_der](https://github.com/KizzyCode/serde_asn1_der) are held by
+//! Keziah Biermann, 2019 as part of this project."""
+
+[[origin]]
+crate = "png@0.18.1"
+feature = "unstable"
+file = "src/filter/simd.rs"
+says = """
+Paeth predictor specialized for AArch64 systems. Ported from the libpng
+/// implementation at
+/// https://github.com/pnggroup/libpng/blob/master/arm/filter_neon_intrinsics.c"""
+
+[[origin]]
+crate = "poly1305"
+file = "src/backend/avx2.rs"
+says = """
+The State struct and its logic was originally derived from Goll and Gueron's AVX2 C
+// code:
+//     [Vectorization of Poly1305 message authentication code](https://ieeexplore.ieee.org/document/7113463)
+//
+// which was sourced from Bhattacharyya and Sarkar's modified variant:
+//     [Improved SIMD Implementation of Poly1305](https://eprint.iacr.org/2019/842)
+//     https://github.com/Sreyosi/Improved-SIMD-Implementation-of-Poly1305"""
+
+[[origin]]
+crate = "polyval"
+file = "src/backend/pmull.rs"
+says = """
+Original C written and placed in public domain by Jeffrey Walton.
+//! Based on code from ARM, and by Johannes Schneiders, Skip Hovsmith and
+//! Barry O'Rourke for the mbedTLS project."""
+
+[[origin]]
+crate = "portable-atomic"
+file = "src/imp/fallback/mod.rs"
+says = "Adapted from https://github.com/crossbeam-rs/crossbeam/blob/crossbeam-utils-0.8.21/crossbeam-utils/src/atomic/atomic_cell.rs#L970-L1010."
+here = "crossbeam-utils"
+
+[[origin]]
+crate = "portable-atomic"
+file = "src/imp/fallback/seq_lock.rs"
+says = "Adapted from https://github.com/crossbeam-rs/crossbeam/blob/crossbeam-utils-0.8.21/crossbeam-utils/src/atomic/seq_lock.rs."
+here = "crossbeam-utils"
+
+[[origin]]
+crate = "portable-atomic"
+file = "src/utils.rs"
+says = "Adapted from https://github.com/BurntSushi/memchr/blob/2.4.1/src/memchr/x86/mod.rs#L9-L71."
+here = "memchr"
+
+[[origin]]
+crate = "pulldown-cmark"
+file = "src/entities.rs"
+says = """
+Expansions of HTML5 entities
+
+// Autogenerated by mk_entities.py"""
+
+[[origin]]
+crate = "pulldown-cmark"
+file = "src/utils.rs"
+says = """
+<https://github.com/BenjaminRi/Redwood-Wiki/blob/master/src/markdown_utils.rs>.
+//! Its author authorized the use of this GPL code in this project in
+//! <https://github.com/raphlinus/pulldown-cmark/issues/507>."""
+
+[[origin]]
+crate = "quick-xml@0.41.0"
+feature = "escape-html"
+file = "src/escape.rs"
+says = "imported from https://dev.w3.org/html5/html-author/charref\r\n    // match over strings are not allowed in const functions"
+
+[[origin]]
+crate = "rand"
+file = "src/distr/utils.rs"
+says = """
+This code is a translation of the __mulddi3 function in LLVM's
+// compiler-rt."""
+here = "The Rust standard library"
+
+[[origin]]
+crate = "rand"
+file = "src/distributions/utils.rs"
+says = """
+This code is a translation of the __mulddi3 function in LLVM's
+// compiler-rt."""
+here = "The Rust standard library"
+
+[[origin]]
+crate = "rand"
+file = "src/rngs/xoshiro256plusplus.rs"
+says = """
+The algorithm used here is translated from [the `xoshiro256plusplus.c`
+/// reference source code](http://xoshiro.di.unimi.it/xoshiro256plusplus.c) by
+/// David Blackman and Sebastiano Vigna."""
+
+[[origin]]
+crate = "rayon"
+file = "src/iter/interleave.rs"
+says = "taken more or less verbatim from itertools."
+here = "itertools"
+
+[[origin]]
+crate = "read-fonts@0.41.0"
+feature = "agl"
+file = "src/ps/agl.rs"
+says = "https://github.com/fonttools/fonttools/blob/8697f91cdc/Lib/fontTools/agl.py#L5200"
+
+[[origin]]
+crate = "read-fonts"
+file = "src/tables/glyf.rs"
+says = "taken from ttf_parser https://docs.rs/ttf-parser/latest/src/ttf_parser/tables/glyf.rs.html#1-677"
+here = "ttf-parser"
+
+[[origin]]
+crate = "resvg"
+file = "src/filter/box_blur.rs"
+says = "Source: https://stackoverflow.com/a/42386149/585725"
+
+[[origin]]
+crate = "ring"
+file = "crypto/curve25519/asm/x25519-asm-arm.S"
+says = """
+This file is taken from crypto_scalarmult/curve25519/neon2/scalarmult.s in
+ * SUPERCOP 20141124 (http://bench.cr.yp.to/supercop.html). That code is public
+ * domain licensed but the standard Apache 2.0 license is included above to keep
+ * licensing simple."""
+
+[[origin]]
+crate = "ring"
+file = "crypto/curve25519/curve25519.c"
+says = """
+Some of this code is taken from the ref10 version of Ed25519 in SUPERCOP
+// 20141124 (http://bench.cr.yp.to/supercop.html). That code is released as
+// public domain."""
+
+[[origin]]
+crate = "ring"
+file = "crypto/fipsmodule/aes/asm/vpaes-x86_64.pl"
+says = """
+By Mike Hamburg (Stanford University), 2009
+## Public domain."""
+
+[[origin]]
+crate = "ring"
+file = "crypto/poly1305/poly1305.c"
+says = """
+This implementation of poly1305 is by Andrew Moon
+// (https://github.com/floodyberry/poly1305-donna) and released as public
+// domain."""
+
+[[origin]]
+crate = "ring"
+file = "crypto/poly1305/poly1305_arm.c"
+says = """
+This implementation was taken from the public domain, neon2 version in
+// SUPERCOP by D. J. Bernstein and Peter Schwabe."""
+
+[[origin]]
+crate = "ring"
+file = "crypto/poly1305/poly1305_arm_asm.S"
+says = """
+This implementation was taken from the public domain, neon2 version in
+# SUPERCOP by D. J. Bernstein and Peter Schwabe."""
+
+[[origin]]
+crate = "ring"
+file = "src/aead/chacha/fallback.rs"
+says = "Adapted from the public domain, estream code by D. Bernstein."
+
+[[origin]]
+crate = "rmcp"
+file = "src/model/extension.rs"
+says = """
+This file is copied and modified from crate [http](https://github.com/hyperium/http).
+//!
+//! - Original code license: <https://github.com/hyperium/http/blob/master/LICENSE-MIT>
+//! - Original code: <https://github.com/hyperium/http/blob/master/src/extensions.rs>"""
+here = "http"
+
+[[origin]]
+crate = "russh-cryptovec"
+file = "src/cryptovec.rs"
+says = "https://github.com/RustCrypto/utils/blob/a9f3f461baa3e02f69a205c772b6b2d3eac4eda8/zeroize/src/barrier.rs"
+here = "zeroize"
+
+[[origin]]
+crate = "rustix"
+file = "src/backend/linux_raw/vdso.rs"
+says = """
+The following code is transliterated from
+//! tools/testing/selftests/vDSO/parse_vdso.c in Linux 6.12, which is licensed
+//! with Creative Commons Zero License, version 1.0,
+//! available at <https://creativecommons.org/publicdomain/zero/1.0/legalcode>"""
+
+[[origin]]
+crate = "rustix"
+file = "src/backend/linux_raw/vdso.rs"
+says = """
+The following code is transliterated from
+//! tools/testing/selftests/vDSO/parse_vdso.c in Linux 6.13, which is licensed
+//! with Creative Commons Zero License, version 1.0,
+//! available at <https://creativecommons.org/publicdomain/zero/1.0/legalcode>"""
+
+[[origin]]
+crate = "rustix"
+file = "src/types.rs"
+says = "Copied from <https://github.com/rust-lang/libc/blob/008f905256d27eb5dd416d0976678ee6c2855554/src/types.rs>"
+here = "libc"
+
+[[origin]]
+crate = "rustls-platform-verifier"
+file = "src/verification/windows.rs"
+says = """
+This implementation was modeled on:
+//! * Chromium's [cert_verify_proc_win.cc] and [x509_util_win.cc]
+//! * Golang's [root_windows.go]
+//! * [Microsoft's Documentation] and [Microsoft's Example]"""
+
+[[origin]]
+crate = "similar"
+file = "README.md"
+says = """
+It is based on the
+[pijul](https://pijul.org/) implementation of the Patience algorithm and
+inherits some ideas from there. It also incorporates the Myer's diff
+algorithm which was largely written by Brandon Williams."""
+
+[[origin]]
+crate = "smol_str@0.2.2"
+feature = "serde"
+file = "src/lib.rs"
+says = "https://github.com/serde-rs/serde/blob/629802f2abfd1a54a6072992888fea7ca5bc209f/serde/src/private/de.rs#L56-L125"
+
+[[origin]]
+crate = "smol_str@0.3.7"
+feature = "serde"
+file = "src/serde.rs"
+says = "https://github.com/serde-rs/serde/blob/629802f2abfd1a54a6072992888fea7ca5bc209f/serde/src/private/de.rs#L56-L125"
+
+[[origin]]
+crate = "spin"
+file = "src/barrier.rs"
+says = "Implementation adapted from the 'Barrier' type of the standard library."
+here = "The Rust standard library"
+
+[[origin]]
+crate = "svgtypes"
+file = "src/colors.rs"
+says = """
+A stripped down `phf` crate fork.
+//
+// https://github.com/sfackler/rust-phf"""
+here = "phf"
+
+[[origin]]
+crate = "taffy"
+file = "src/util/sys.rs"
+says = "Copied from `num-traits` crate"
+here = "num-traits"
+
+[[origin]]
+crate = "tokio"
+file = "src/util/typeid.rs"
+says = "https://github.com/dtolnay/typeid/blob/b06a3c08a0eaccc7df6091ade1ae4e3fb53609d5/src/lib.rs#L197-L222"
+here = "typeid"
+
+[[origin]]
+crate = "tray-icon"
+file = "src/icon.rs"
+says = "taken from https://github.com/rust-windowing/winit/blob/92fdf5ba85f920262a61cee4590f4a11ad5738d1/src/icon.rs"
+here = "winit"
+
+[[origin]]
+crate = "tray-icon@0.28.0"
+feature = "ksni"
+file = "src/platform_impl/ksni/util.rs"
+says = """
+taken from https://github.com/bilelmoussaoui/ashpd/blob/a849791fb9e48efbd32a9c980eb769e1250162a2/client/src/helpers.rs
+// and https://github.com/bilelmoussaoui/ashpd/blob/a849791fb9e48efbd32a9c980eb769e1250162a2/client/src/lib.rs#L72-L79"""
+
+[[origin]]
+crate = "tray-icon"
+file = "src/platform_impl/windows/icon.rs"
+says = "taken from https://github.com/rust-windowing/winit/blob/92fdf5ba85f920262a61cee4590f4a11ad5738d1/src/platform_impl/windows/icon.rs"
+here = "winit"
+
+[[origin]]
+crate = "tray-icon"
+file = "src/platform_impl/windows/util.rs"
+says = """
+taken from winit's code base
+// https://github.com/rust-windowing/winit/blob/ee88e38f13fbc86a7aafae1d17ad3cd4a1e761df/src/platform_impl/windows/util.rs#L138"""
+here = "winit"
+
+[[origin]]
+crate = "tree_magic_mini"
+file = "src/fdo_magic/builtin/runtime.rs"
+says = "Enable loading the magic database files at runtime rather than embedding the GPLed database"
+
+[[origin]]
+crate = "tree_magic_mini"
+file = "src/lib.rs"
+says = """
+As the magic database files themselves are licensed under the GPL, you must
+//! make sure your project uses a compatible license if you enable this behaviour."""
+
+[[origin]]
+crate = "ttf-parser"
+file = "src/parser.rs"
+says = "Based on https://github.com/rust-num/num-traits/blob/master/src/cast.rs"
+here = "num-traits"
+
+[[origin]]
+crate = "typenum"
+file = "src/type_operators.rs"
+says = "copied from num::pow::pow"
+here = "num-traits"
+
+[[origin]]
+crate = "usvg"
+file = "src/parser/svgtree/names.rs"
+says = """
+A stripped down `phf` crate fork.
+//
+// https://github.com/sfackler/rust-phf"""
+here = "phf"
+
+[[origin]]
+crate = "utf_types"
+file = "src/utf8.rs"
+says = """
+Any copyright to the test code below this comment is dedicated to the
+// Public Domain."""
+
+[[origin]]
+crate = "vte"
+file = "src/ansi.rs"
+says = """
+This module was originally part of the `alacritty_terminal` crate, which is
+// licensed under the Apache License, Version 2.0 and is part of the Alacritty
+// project (https://github.com/alacritty/alacritty)."""
+here = "alacritty_terminal"
+
+[[origin]]
+crate = "webbrowser"
+file = "src/unix.rs"
+says = "Adapted from https://stackoverflow.com/a/60972216"
+
+[[origin]]
+crate = "winit"
+file = "src/keyboard.rs"
+says = "This file contains a substantial portion of the UI Events Specification by the W3C."
+
+[[origin]]
+crate = "winit"
+file = "src/keyboard.rs"
+says = """
+By obtaining and/or copying this work, you (the licensee) agree that you have read, understood,
+// and will comply with the following terms and conditions."""
+
+[[origin]]
+crate = "winit"
+file = "src/keyboard.rs"
+says = """
+This work is distributed under the W3C® Software License [1] in the hope that it will
+// be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+// FITNESS FOR A PARTICULAR PURPOSE."""
+
+[[origin]]
+crate = "winnow"
+file = "src/_topic/why.rs"
+says = "`winnow` is a fork of the venerable [`nom`](https://crates.io/crates/nom)."
+here = "nom"
+
+[[origin]]
+crate = "x11-dl"
+file = "src/xlib.rs"
+says = """
+The X11 libraries are available under the MIT license.
+// These bindings are public domain."""
+
+[[origin]]
+crate = "xkeysym"
+file = "src/lib.rs"
+says = """
+The KEYSYMTAB, CodePair, Keysym::key_char, and Keysym::from_char, including
+// their comments, were taken from https://github.com/xkbcommon/libxkbcommon/blob/f3210cbf/src/keysym-utf.c
+// which are under Public domain."""
+
+[[origin]]
+crate = "yazi"
+file = "src/lib.rs"
+says = """
+The compressor is based heavily on both [miniz](https://github.com/richgel999/miniz)
+//! by Rich Geldreich and [miniz_oxide](https://github.com/Frommi/miniz_oxide)
+//! by Frommi."""
+here = "miniz_oxide"
+
+[[origin]]
+crate = "zbus-lockstep"
+file = "README.md"
+says = "This crate started out as a fork of Tait Hoyem's [zbus-xml-match](https://github.com/TTWNO/zbus-xml-match)."
+
+[[origin]]
+crate = "zbus_xml"
+file = "src/error.rs"
+says = "A copy of `quick_xml::de::DeError`, kept for backwards compatibility."
+here = "quick-xml"
+
+[[origin]]
+crate = "zlib-rs"
+file = "src/crc32/acle.rs"
+says = "3-way interleaved ARM CRC32, ported from stock zlib's ARMCRC32 path."
+here = "zlib and zlib-ng"
+
+[[origin]]
+crate = "zlib-rs"
+file = "src/deflate/sym_buf.rs"
+says = """
+taken from https://docs.rs/tokio/latest/src/tokio/io/read_buf.rs.html#23-27
+// based on https://rust-lang.github.io/rfcs/2930-read-buf.html"""
+here = "tokio"
+
+[[origin]]
+crate = "zune-jpeg"
+file = "src/unsafe_utils_avx2.rs"
+says = "This was translated from [here](https://newbedev.com/transpose-an-8x8-float-using-avx-avx2)"
+
+# --- Other facts about where something is from ---
+
+[[note]]
+title = "AT-SPI's descriptions of its interfaces"
+facts = """
+The source of atspi-proxies says of 16 of its files that they were generated from Table.xml, Text.xml and others like these. Files
+with these names are in at-spi2-core, whose COPYING is the GNU Lesser General Public License, version 2.1:
+https://gitlab.gnome.org/GNOME/at-spi2-core/-/tree/16f62e215837ed1e51977099aa21811b51961446/xml."""
+read = [{ crate = "atspi-proxies", file = "src/table.rs", pattern = 'from `DBus` introspection data\.\n//! Source: `Table\.xml`' }]
+
+[[note]]
+title = "Works that crates name as the basis of some functions"
+facts = """
+zvariant (src/value.rs) and zbus (src/wire/variant.rs) say that the function that writes a value as text is based on gvariant.c of
+GLib, which is under LGPL-2.1-or-later:
+https://gitlab.gnome.org/GNOME/glib/-/blob/e1d47f0b0d0893ac9171e24cc7bf635495376546/glib/gvariant.c.
+
+wl-clipboard-rs (src/utils.rs) says that the function is_text is based on string.c of wl-clipboard, which is under
+GPL-3.0-or-later: https://github.com/bugaevc/wl-clipboard/blob/e8082035dafe0241739d7f7d16f7ecfd2ce06172/src/util/string.c.
+
+pgp (src/crypto/sym.rs) says that two functions, which give the sizes of the blocks and keys of ciphers, are based on the folder
+cipher of libgcrypt. It was read at https://github.com/gpg/libgcrypt/tree/14d8b6a2a75f5c7c53d77aa9fb339ce71006ceb8/cipher, where
+cipher-cfb.c is under LGPL-2.1-or-later.
+
+libc (src/unix/linux_like/mod.rs) says that five functions, which make the numbers of calls to devices, are adapted from ioctl.rs of
+Linux, which is under GPL-2.0:
+https://github.com/torvalds/linux/blob/8a696a29c6905594e4abf78eaafcb62165ac61f1/rust/kernel/ioctl.rs.
+
+muda (src/platform_impl/windows/dark_menu_bar.rs) says that the dark menu bar on Windows is a port of files in win32-darkmode and in
+PPSSPP. The one in PPSSPP was read at
+https://github.com/hrydgard/ppsspp/blob/29f0a23d470b160606fe0c25f0f663baa3b8d226/Windows/W32Util/UAHMenuBar.cpp. LICENSE.TXT of
+that project is the GNU General Public License, version 2, and UAHMenuBar.h, beside that file, says "MIT license, see LICENSE". The
+two MIT notices are above.
+
+The notices at the top of gvariant.c, string.c and cipher-cfb.c follow, with the text of the GNU Lesser General Public License,
+version 2.1."""
+texts = [
+  "glib/glib/gvariant.c.notice.txt",
+  "wl-clipboard/src/util/string.c.notice.txt",
+  "libgcrypt/cipher/cipher-cfb.c.notice.txt",
+  "plasma-wayland-protocols/LICENSES/LGPL-2.1-or-later.txt",
+]
+read = [
+  { crate = "libc", file = "src/unix/linux_like/mod.rs", pattern = 'adapted from https://github\.com/torvalds/linux/blob/8a696a29c6905594e4abf78eaafcb62165ac61f1/rust/kernel/ioctl\.rs' },
+  { crate = "muda", file = "src/platform_impl/windows/dark_menu_bar.rs", pattern = 'this is a port of combination of https://github\.com/hrydgard/ppsspp/blob/master/Windows/W32Util/UAHMenuBar\.cpp' },
+  { crate = "pgp", file = "src/crypto/sym.rs", pattern = 'Based on <https://github\.com/gpg/libgcrypt/blob/master/cipher>' },
+  { crate = "wl-clipboard-rs", file = "src/utils.rs", pattern = 'Based on wl-clipboard:\n    // https://github\.com/bugaevc/wl-clipboard/blob/e8082035dafe0241739d7f7d16f7ecfd2ce06172/src/util/string\.c' },
+  { crate = "zbus@6.12.0", file = "src/wire/variant.rs", pattern = 'Implemented based on https://gitlab\.gnome\.org/GNOME/glib/-/blob/e1d47f0b0d0893ac9171e24cc7bf635495376546/glib/gvariant\.c' },
+  { crate = "zvariant", file = "src/value.rs", pattern = 'Implemented based on https://gitlab\.gnome\.org/GNOME/glib/-/blob/e1d47f0b0d0893ac9171e24cc7bf635495376546/glib/gvariant\.c' },
+]
+
+[[note]]
+title = "Code printed in specifications"
+facts = """
+image-webp says that its encoder in src/lossy/arithmetic_encoder.rs is "currently just a direct translation of the encoder given
+in the vp8 specification". RFC 6386 describes VP8, and section 7.3 of it prints an encoder: https://www.rfc-editor.org/rfc/rfc6386.
+It says: "Copyright (c) 2011 IETF Trust and the persons identified as the document authors. All rights reserved." It is subject
+to BCP 78 and the IETF Trust's Legal Provisions Relating to IETF Documents. Its section 20.26 has a BSD licence for the reference
+decoder: "Copyright (c) 2010, 2011, Google Inc. All rights reserved."
+
+Steps and comments in src/filter/turbulence.rs of resvg also appear in the code that Scalable Vector Graphics (SVG) 1.1 (Second
+Edition) prints for feTurbulence: https://www.w3.org/TR/SVG11/filters.html. How the two are related isn't confirmed. The
+specification says: "Copyright © 2011 W3C® (MIT, ERCIM, Keio), All Rights Reserved. W3C liability, trademark and document use rules
+apply.\""""
+read = [
+  { crate = "image-webp", file = "src/lossy/arithmetic_encoder.rs", pattern = 'currently just a direct translation of the encoder given in the vp8 specification' },
+  { crate = "resvg", file = "src/filter/turbulence.rs", pattern = 'When stitching tiled turbulence, the frequencies must be adjusted' },
+]
+
+[[note]]
+title = "Crates made from Linux's headers"
+facts = """
+The README of linux-raw-sys says that it "contains bindgen-generated bindings for Linux's userspace API". landlock has
+bindings made from landlock.h. libc says of its folder src/new/linux_uapi that it "maps to `include/uapi` in the Linux source
+tree". In Linux 6.12 landlock.h and btrfs.h, for two, are under "GPL-2.0 WITH Linux-syscall-note". That note says that the
+copyright of Linux "does *not* cover user programs that use kernel services by normal system calls"."""
+read = [
+  { crate = "landlock", file = "src/uapi/bindgen.sh", pattern = '/include/uapi/linux/landlock\.h' },
+  { crate = "libc", file = "src/new/linux_uapi/mod.rs", pattern = 'This directory maps to `include/uapi` in the Linux source tree\.' },
+  { crate = "linux-raw-sys", file = "README.md", pattern = "contains bindgen-generated bindings for Linux's userspace API" },
+]
+
+[[note]]
+title = "Crates made from Apple's SDKs"
+facts = """
+LICENSE.md in the repository of the objc2 crates and dispatch2 says: "the crates are (usually automatically) derived from
+Apple SDKs, and that may have implications for licensing". Of the licence of Xcode, which is at
+https://www.apple.com/legal/sla/docs/xcode.pdf, it says: "From reading the license, it is unclear whether distributing
+derived works such as these crates are allowed?\""""
+read = [
+  { crate = "dispatch2", file = "src/generated/mod.rs", pattern = "automatically generated by `objc2`'s `header-translator`" },
+  { crate = "objc2-foundation", file = "src/generated/mod.rs", pattern = "automatically generated by `objc2`'s `header-translator`" },
+]
+
+[[note]]
+title = "lyon_geom"
+facts = """
+Three sentences in its source say where code is from: paper.js, Numerical Recipes and kurbo. They are among those below. Comments
+and steps of the function in src/cubic_bezier.rs that finds the inflection points also appear in FindInflectionPoints, in
+gfx/2d/Path.cpp of Firefox, which is under the Mozilla Public License 2.0. How the two are related isn't confirmed.
+
+These are the notices of paper.js and kurbo, at the commits that the source names, and the text of Firefox's licence. The files are
+at https://github.com/paperjs/paper.js/tree/0deddebb2c83ea2a0c848f7c8ba5e22fa7562a4e,
+https://github.com/linebender/kurbo/tree/d0b956b47f219ba2303b4e2f2d904ea7b946e783 and
+https://github.com/mozilla-firefox/firefox/blob/300cd2a1df86beb0fe2708782c0862fc92b089a3/gfx/2d/Path.cpp."""
+texts = ["kurbo/LICENSE-MIT", "mozilla/MPL-2.0.txt", "paper.js/LICENSE.txt"]
+read = [
+  { crate = "lyon_geom@1.0.20", file = "src/cubic_bezier.rs", pattern = 'See www\.faculty\.idc\.ac\.il/arik/quality/appendixa\.html for an explanation' },
+  { crate = "lyon_geom@1.0.20", file = "src/cubic_bezier_intersections.rs", pattern = 'paper\.js/blob/0deddebb2c83ea2a0c848f7c8ba5e22fa7562a4e/' },
+  { crate = "lyon_geom@1.0.20", file = "src/quadratic_bezier.rs", pattern = 'kurbo/blob/d0b956b47f219ba2303b4e2f2d904ea7b946e783/' },
+]
+
+[[note]]
+title = "The outline of the title bar in sctk-adwaita"
+facts = """
+On Linux, where the desktop draws no title bar, sctk-adwaita does. Its licence is the MIT licence. About the function that makes
+the outline, rounded_headerbar_shape in src/lib.rs, its source says: 'This code is heavily "inspired" by
+https://gitlab.com/snakedye/snui/ So technically it should be licensed under MPL-2.0, sorry about that'. That project is under
+the Mozilla Public License 2.0, whose text this is. The source of the crate is
+https://static.crates.io/crates/sctk-adwaita/sctk-adwaita-0.10.1.crate."""
+texts = ["mozilla/MPL-2.0.txt"]
+read = [{ crate = "sctk-adwaita@0.10.1", file = "src/lib.rs", pattern = 'So technically it should be licensed under MPL-2\.0, sorry about that' }]
+
+[[note]]
+title = "The names of colours and the marks of systems"
+facts = """
+Shellglow's terminal has colours named after Nord, Gruvbox, Solarized, Dracula, Monokai, Tokyo Night, Catppuccin, Everforest,
+Rose Pine, Kanagawa, Ayu, Night Owl and One Dark. The marks of Windows, Linux and its distributions are drawings of Shellglow's
+own. The names and the marks belong to their owners."""
+read = [
+  { file = "crates/shellglow-core/src/terminal/theme.rs", pattern = "Solarized Dark" },
+  { file = "crates/shellglow-ui/ui/icons/os-windows.svg", pattern = "<svg" },
+]
+
+[[note]]
+title = "Texts without a name"
+facts = """
+Some texts have no copyright line, or have places to fill in, as those of vtable and const-field-offset do. They are printed as
+they came. The names in a crate's entry are the authors its manifest gives, who need not be the holders."""
+read = [
+  { crate = "const-field-offset", file = "LICENSES/MIT.txt", pattern = "<year> <copyright holders>" },
+  { crate = "vtable", file = "LICENSES/MIT.txt", pattern = "<year> <copyright holders>" },
+]
+
+[[note]]
+title = "What tools of the build add"
+facts = """
+Macros of crates, wayland-scanner, Slint's compiler and other tools write code that is compiled into the programs. Linkers add
+small pieces so that a program can start: from glibc and GCC on Linux, from Microsoft's Visual C++ library on Windows. This file
+has entries for these tools only where their own source is known to be compiled in. Cargo.lock in Shellglow's source names those that
+are crates."""
