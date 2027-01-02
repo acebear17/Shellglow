@@ -100,10 +100,14 @@ component Tab inherits Rectangle {
     in-out property <int> cursor: -1;
     property <bool> wanted: cursor == index;
     property <bool> stop: cursor >= 0 ? wanted : data.active;
-    // Its menu or a question is over it: the keyboard comes back after. Not while what came in its place is there, a
-    // connection's question or the lock. What is only beside the tabs (the host sheet) isn't waited for.
+    // Its menu or a question is over it: the keyboard comes back after. Not while what came in its place is there, the
+    // lock or another dialog over the window: all of `Api.covered-anywhere` but the host sheet, which is only beside
+    // the tabs and isn't waited for.
     property <bool> lent;
-    property <bool> covered: Api.menu-open || Api.prompt-open || Api.asking || Api.locked;
+    property <bool> covered: Api.locked || Api.menu-open || Api.prompt-open || Api.asking || Api.update-open
+        || Api.edit-conflict.open || Api.script-form-open || Api.import-step > 0 || Api.palette-open || Api.paste-open
+        || Api.passbolt-open || Api.bitwarden-open || Api.pass-install-open || Api.reservations-open || Api.ai-add-open
+        || Api.picker-open || Api.recording != "" || Api.share-open || Api.raise-open || Api.ai-full-open;
     changed covered => { if (!root.covered && root.lent) { root.lent = false; root.cursor = root.index; keys.focus(); } }
     changed wanted => { if (root.wanted) { keys.focus(); } }
     keys := FocusScope {
