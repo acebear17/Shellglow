@@ -481,6 +481,99 @@ fn a_tab_that_stays_open_has_the_keyboard_again() {
     assert!(goes_on(ui, &two));
 }
 
+/// A connection's question waits for the one about the tab and opens as that closes. It has the keyboard then,
+/// not the tab behind it, which has it again once that is answered too.
+#[test]
+fn a_connection_s_question_has_the_keyboard_before_the_tab_behind_it() {
+    use shellglow_core::session::Question;
+    let w = world();
+    let ui = &w.ui;
+    let a = ui.api();
+    let _in = w._rt.enter();
+    let one = connected(&w, "one");
+    let two = connected(&w, "two");
+    ui.go("keys");
+    tab_to(ui, &tab_element(ui, "two"));
+    key(ui, Key::LeftArrow);
+    let sign_in = Question::SignIn { host: "web".into(), port: 22, user: String::new(), retry: false };
+    let host_key = Question::HostKey {
+        host: "web".into(),
+        algorithm: "ed25519".into(),
+        fingerprint: "SHA256:x".into(),
+        previous: None,
+    };
+    for (what, question) in [("a sign-in", sign_in), ("a server's key", host_key)] {
+        key(ui, Key::Delete);
+        assert!(a.get_prompt_open(), "{what}: Delete doesn't reach the tab");
+        let core = ui.core.clone();
+        w._rt.spawn(async move { core.ask_for_test(question).await });
+        wait_for("the question", &|| !ui.core.questions().is_empty());
+        ui.show_question();
+        assert!(!a.get_asking(), "{what} waits");
+        key(ui, Key::Escape);
+        assert!(!a.get_prompt_open() && a.get_asking(), "{what} opens as the other closes");
+        key(ui, Key::Escape);
+        assert!(!a.get_asking(), "{what}: Escape doesn't reach it");
+        wait_for("the answer", &|| ui.core.questions().is_empty());
+        assert!(goes_on(ui, &one) && goes_on(ui, &two), "{what}");
+    }
+    key(ui, Key::Delete);
+    assert!(a.get_prompt_open(), "the tab has the keyboard again");
+    a.invoke_prompt_done(true);
+    assert_eq!(titles(ui), ["two"]);
+}
+
+/// The lock takes the question away, and the lock screen has the keyboard then, not the hidden tab.
+#[test]
+fn a_tab_whose_question_goes_with_the_lock_leaves_the_keyboard_to_the_lock_screen() {
+    let w = world();
+    let ui = &w.ui;
+    let a = ui.api();
+    let _in = w._rt.enter();
+    let one = connected(&w, "one");
+    ui.go("keys");
+    tab_to(ui, &tab_element(ui, "one"));
+    key(ui, Key::Delete);
+    assert!(a.get_prompt_open());
+    ui.cover(true);
+    a.set_lock_mode(2);
+    assert!(!labelled(ui, "Unlock").is_empty());
+    assert!(!a.get_prompt_open());
+    // Escape in its field goes from the PIN to the master password.
+    key(ui, Key::Escape);
+    assert_eq!(a.get_lock_mode(), 1, "the lock screen doesn't have the keyboard");
+    ui.cover(false);
+    window_keys_answer(ui, "unlocked");
+    assert!(goes_on(ui, &one));
+}
+
+/// A host's sheet lies beside the tabs, and a page's own dialog can be left open on that page: neither keeps the
+/// keyboard from a tab that stays.
+#[test]
+fn a_tab_that_stays_open_has_the_keyboard_again_beside_a_host_s_sheet() {
+    let w = world();
+    let ui = &w.ui;
+    let a = ui.api();
+    let _in = w._rt.enter();
+    let one = connected(&w, "one");
+    ui.go("keys");
+    tab_to(ui, &tab_element(ui, "one"));
+    // Neither takes the keyboard here, as if the person had come from it to the tab.
+    let opens: [(&str, &dyn Fn()); 2] = [
+        ("another page's dialog", &|| a.set_forward_open(true)),
+        ("a host's sheet", &|| a.set_sheet_open(true)),
+    ];
+    for (what, open) in opens {
+        open();
+        for _ in 0..2 {
+            key(ui, Key::Delete);
+            assert!(a.get_prompt_open(), "{what}: Delete doesn't reach the tab");
+            key(ui, Key::Escape);
+            assert!(!a.get_prompt_open() && goes_on(ui, &one), "{what}");
+        }
+    }
+}
+
 /// Nothing was asked, so there is nothing to come back from: a question about something else, later, doesn't
 /// give the keyboard to a tab, where the next Delete would close it.
 #[test]
