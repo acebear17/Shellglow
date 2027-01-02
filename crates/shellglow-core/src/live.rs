@@ -1275,7 +1275,8 @@ mod tests {
             let _ = job.await;
         }
     }
-    #[tokio::test]
+    /// The clock is paused here too, so the size finds the way full before there is room again.
+    #[tokio::test(start_paused = true)]
     async fn a_size_that_finds_the_way_full_is_sent_once_there_is_room() {
         let (l, _) = live();
         let (link, mut end) = crate::session::link();
@@ -1294,7 +1295,7 @@ mod tests {
         tokio::time::sleep(RESIZE_SETTLE * 3).await;
         // Room again: the size still goes.
         let mut got = Vec::new();
-        let began = Instant::now();
+        let began = tokio::time::Instant::now();
         while began.elapsed() < Duration::from_secs(3)
             && !got.contains(&ToRemote::Resize { cols: 70, rows: 9 })
         {
