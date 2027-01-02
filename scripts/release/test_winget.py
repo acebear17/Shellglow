@@ -2,6 +2,7 @@
 """What winget.py answers for made-up releases and pull requests, and how winget.yml guards the token."""
 import base64
 import copy
+import hashlib
 import io
 import itertools
 import os
@@ -13,7 +14,7 @@ import sys
 import tempfile
 import unittest
 import zipfile
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
@@ -27,6 +28,8 @@ REPOSITORY = "example/app"
 SUBMITTER = "example-sender"
 FORK = f"{SUBMITTER}/winget-pkgs"
 RUNTIME = "14.52.0.0"
+# What the steps on Windows run in. Windows always has the older one.
+POWERSHELL = shutil.which("pwsh") or shutil.which("powershell")
 
 
 def release(version, **changes):
@@ -202,6 +205,23 @@ class Plan(Case):
         self.releases[-1]["assets"] = []
         with self.assertRaisesRegex(winget.Refused, "no Windows installer"):
             self.plan()
+
+    def test_an_installer_without_its_hash_or_not_all_there_is_refused(self):
+        for changes in ({"digest": None}, {"digest": ""}, {"digest": "sha512:" + "b" * 64}, {"digest": "sha256:" + "b" * 63},
+                        {"state": "starter"}, {"state": None}):
+            self.releases[-1] = release("0.5.0")
+            self.releases[-1]["assets"][1] |= changes
+            with self.subTest(changes), self.assertRaisesRegex(winget.Refused, "0.5.0-arm64.msi has no SHA-256 on GitHub, or isn't complete"):
+                self.plan()
+        for key in "digest", "state":
+            self.releases[-1] = release("0.5.0")
+            del self.releases[-1]["assets"][1][key]
+            with self.subTest(missing=key), self.assertRaisesRegex(winget.Refused, "0.5.0-arm64.msi has no SHA-256"):
+                self.plan()
+        # A file winget doesn't get may lack it.
+        self.releases[-1] = release("0.5.0")
+        self.releases[-1]["assets"][3] |= {"digest": None}
+        self.assertTrue(self.plan().send)
 
     def test_what_the_catalog_has_is_not_sent_twice(self):
         self.catalog = ["0.4.0", "0.5.0"]
@@ -386,6 +406,24 @@ class Plan(Case):
             with self.assertRaises(winget.Unanswered):
                 self.plan(submitter=SUBMITTER)
 
+    def test_a_list_from_one_branch_that_reaches_the_limit_is_no_answer(self):
+        # A full last page may have another after it. One fewer, and the list has ended.
+        for count in 9_999, 10_000:
+            def get(path, count=count, **fields):
+                if path.startswith("search/issues"):
+                    return {"items": [], "incomplete_results": False, "total_count": 0}
+                if "/git/matching-refs/" in path:
+                    return [{"ref": "refs/heads/Shellglow.Shellglow-0.5.0-0a1b"}]
+                page = int(re.search(r"&per_page=100&page=(\d+)$", path)[1])
+                return [{"number": n} for n in range(100 * page - 99, min(100 * page, count) + 1)]
+
+            with self.subTest(count):
+                if count < 10_000:
+                    self.assertEqual(len(winget.pull_requests(get, "0.5.0", SUBMITTER)), count)
+                else:
+                    with self.assertRaisesRegex(winget.Unanswered, "incomplete"):
+                        winget.pull_requests(get, "0.5.0", SUBMITTER)
+
     def test_again_needs_a_closed_unmerged_pull_request(self):
         self.searched = [pull(7, state="closed")]
         path = f"repos/{winget.CATALOG}/pulls/7"
@@ -529,6 +567,56 @@ class Plan(Case):
     def test_an_older_one_than_the_catalog_has_is_not_sent(self):
         self.catalog = ["0.5.0"]
         self.assertRegex(self.plan("0.4.0").reason, "newer version: 0.5.0")
+
+    def test_one_that_is_not_the_newest_release_any_more_is_not_sent(self):
+        # Its approval came after the next release. That one is sent instead, by a run of its own.
+        for self.catalog in ["0.3.9"], []:
+            self.releases = [release("0.4.0"), release("0.5.0")]
+            self.assertTrue(self.plan("0.5.0").send)
+            self.releases.append(release("0.10.0"))
+            said = self.plan("0.5.0")
+            self.assertEqual((said.send, said.version), (False, "0.5.0"))
+            self.assertIn("0.10.0 is out", said.reason)
+            self.assertFalse(self.plan("0.5.0", again=True).send)
+        # What isn't out as a full release doesn't count.
+        self.releases[-1] |= {"draft": True}
+        self.assertTrue(self.plan("0.5.0").send)
+        # One that was sent before is still found, to be compared.
+        self.releases[-1] |= {"draft": False}
+        self.searched = [pull(7)]
+        said = self.plan("0.5.0")
+        self.assertEqual((said.send, said.pull), (False, 7))
+
+    def test_a_release_that_is_gone_when_it_is_asked_for_again_is_not_sent(self):
+        # Made a draft or a pre-release while the list was read, or left out of an answer that has nothing in it.
+        was, get = self.releases, self.get
+        for what, left in (("a draft", [*was[:-1], was[-1] | {"draft": True}]), ("a pre-release", [*was[:-1], was[-1] | {"prerelease": True}]),
+                           ("deleted", was[:-1]), ("an empty list", [])):
+            def later(path, left=left, **fields):
+                if path.startswith("search/"):
+                    self.releases = left
+                return get(path, **fields)
+
+            self.releases = was
+            with self.subTest(what):
+                said = winget.plan(later, REPOSITORY)
+                self.assertEqual((said.send, said.version), (False, "0.5.0"))
+                self.assertIn("doesn't list 0.5.0", said.reason)
+
+    def test_a_release_that_comes_out_while_the_list_is_read_counts(self):
+        # Reading it takes up to twenty minutes, and this answer is the last before it is sent.
+        asked, get = [], self.get
+
+        def later(path, **fields):
+            if path.startswith("search/"):
+                self.releases.append(release("0.6.0"))
+            asked.append(path)
+            return get(path, **fields)
+
+        said = winget.plan(later, REPOSITORY)
+        self.assertEqual((said.send, said.version), (False, "0.5.0"))
+        self.assertIn("0.6.0 is out", said.reason)
+        self.assertIn(f"repos/{REPOSITORY}/releases?", asked[-1])
 
     def test_again_is_what_the_workflow_was_given(self):
         given = []
@@ -935,6 +1023,34 @@ class Manifests(Case):
         with self.assertRaisesRegex(winget.Refused, "three files"):
             self.verify()
 
+    def test_other_manifests_than_those_checked_are_refused(self):
+        def digest(*same):
+            output = self.top / "output"
+            output.write_text("")
+            with mock.patch.dict(os.environ, {"GITHUB_OUTPUT": str(output), "GITHUB_STEP_SUMMARY": ""}), \
+                    redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as said:
+                code = winget.main(["digest", "--manifests", str(self.folder), *same])
+            return code, output.read_text() + said.getvalue()
+
+        lines = "".join(f"{hashlib.sha256((self.folder / n).read_bytes()).hexdigest()}  {n}\n" for n in winget.FILES)
+        name = hashlib.sha256(lines.encode()).hexdigest()
+        self.assertEqual(digest(), (0, f"digest={name}\n"))
+        self.assertEqual(digest(f"--same={name}")[0], 0)
+        # An output that was never written is empty. That isn't the same as not asking.
+        for other in "", "0" * 64, name[:-1], name.upper():
+            with self.subTest(other):
+                code, said = digest(f"--same={other}")
+                self.assertEqual(code, 1)
+                self.assertIn("aren't the ones", said)
+        # One more switch: everything else that is asked before they are sent lets it pass.
+        self.installer(manifest().replace("ALLUSERS=1\n", "ALLUSERS=1 TARGETDIR=X\n"))
+        winget.verify(self.get, REPOSITORY, "0.5.0", self.folder)
+        self.assertEqual(digest(f"--same={name}")[0], 1)
+        self.write(the_three())
+        self.assertEqual(digest(f"--same={name}")[0], 0)
+        (self.folder / "more.yaml").write_text("", encoding="utf-8")
+        self.assertEqual(digest(f"--same={name}")[0], 1)
+
     def test_only_the_three_come_out_of_the_archive(self):
         def pack(names):
             path = self.top / "winget-manifests.zip"
@@ -1164,6 +1280,13 @@ class Yaml(unittest.TestCase):
             with self.subTest(text), self.assertRaises(ValueError):
                 winget_yaml.read(text)
 
+    def test_a_carriage_return_alone_is_refused(self):
+        # YAML ends a line there, and this reader doesn't. Before a line feed it is part of the line's end.
+        self.assertEqual(winget_yaml.read("A: x\r\nB: |-\r\n  y\r\n"), {"A": "x", "B": "y"})
+        for text in "A: x\ry\n", "A: x\r\r\n", "A: x\r", "A: 'x\ry'\n", "A: |-\n  x\ry\n", "A:\n- x\ry\n", "# x\ry\nA: 1\n":
+            with self.subTest(text), self.assertRaisesRegex(ValueError, r"can't read the character '\\r'"):
+                winget_yaml.read(text)
+
 
 @unittest.skipUnless(shutil.which("bash") and shutil.which("openssl"), "needs bash and openssl")
 class Published(unittest.TestCase):
@@ -1353,7 +1476,164 @@ class Workflow(unittest.TestCase):
                 self.assertEqual("submit" == name, any("secrets." in line for line in block))
                 self.assertEqual("submit" == name, any(re.match(r"\s+environment:", line) for line in block))
         self.assertIn("    environment: winget", self.jobs["submit"])
-        self.assertEqual(self.text.count("secrets."), 1)
+        # Once in the whole file, however it is written: secrets['…'], toJSON(secrets), `secrets: inherit`. GitHub reads
+        # the word in capitals too.
+        self.assertEqual(len(re.findall(r"\bsecrets\b", self.text, re.IGNORECASE)), 1)
+
+    def test_only_the_step_that_sends_has_the_token(self):
+        # Not the whole job: its other steps run our scripts and fetch a program.
+        block = self.jobs["submit"]
+        before, steps = block[:block.index("    steps:")], self.steps("submit")
+        self.assertEqual([name for name, step in steps.items() if re.search(r"(?i)secrets\b|WINGET_CREATE_GITHUB_TOKEN", "\n".join(step))], ["The pull request"])
+        self.assertNotRegex("\n".join(before), r"(?i)secrets\b|WINGET_CREATE_GITHUB_TOKEN")
+        # It is given, and looked at once to see that it is there. No other line names it: Windows reads such a name in
+        # small letters too.
+        sends = self.step_with_the_token()
+        self.assertEqual([line.strip() for line in sends if "WINGET_CREATE_GITHUB_TOKEN" in line.upper()], [
+            "WINGET_CREATE_GITHUB_TOKEN: ${{ secrets.WINGET_CREATE_GITHUB_TOKEN }}",
+            "if (-not $env:WINGET_CREATE_GITHUB_TOKEN) { throw 'the winget environment has no WINGET_CREATE_GITHUB_TOKEN' }"])
+        # What reads the step is a program too, and could be one of ours.
+        self.assertIn("    defaults: { run: { shell: pwsh } }", before)
+        # And that step runs nothing of ours, in whatever way, nor an action.
+        self.assertNotRegex("\n".join(sends), r"uses:|python|\.ps1|scripts/|packaging/")
+        self.assertEqual(re.findall(r"^        (\w[\w-]*):", "\n".join(sends), re.MULTILINE), ["id", "if", "env", "run"])
+
+    def step_with_the_token(self):
+        """Its lines as they stand in the file. `jobs` ends a line at " #", and in a string that is no comment."""
+        self.assertNotRegex(self.text, winget_yaml.ODD)
+        _, *after = re.split(r"(?m)^      - name: The pull request\n", self.text)
+        self.assertEqual(len(after), 1)
+        lines = after[0].split("\n")
+        # Up to the next step or job. A comment further out than the step is none of its lines.
+        end = next((n for n, line in enumerate(lines) if re.match(r" {0,7}[^ #]", line)), len(lines))
+        return "\n".join(line for line in lines[:end] if not re.match(r" {0,7}#", line)).rstrip().split("\n")
+
+    def test_the_step_with_the_token_is_read_to_its_end(self):
+        whole = self.text
+        last = self.step_with_the_token()[-1]
+        self.assertIn("Out-File -Append -Encoding utf8 $env:GITHUB_OUTPUT", last)
+        name = "WINGET_CREATE_GITHUB_TOKEN"
+        added = ["python scripts/release/winget.py", "whoami", f"$env:{name} >> $env:GITHUB_ENV", f"$env:{name.lower()} >> $env:GITHUB_ENV"]
+        # A line that looks empty ends nothing, however many spaces it has, and neither does a comment further out.
+        cases = [f"{' ' * n}\n          {line}" for n in (0, 1, 3, 7, 8, 12) for line in added]
+        cases += ["      # A note\n        shell: ./scripts/x.ps1 {0}", '          "sent #1"; whoami']
+        for case in cases:
+            for what, text in ("between others", whole.replace(last, f"{last}\n{case}")), ("last in the file", whole[:whole.index(last)] + f"{last}\n{case}"):
+                with self.subTest(case, place=what):
+                    self.text = text
+                    self.assertEqual(self.step_with_the_token()[-1], case.split("\n")[-1])
+        # An empty line before the next job isn't the last one, and a comment that looks like the step isn't a second one.
+        for what, text in ("empty", whole.replace(last, f"{last}\n")), ("spaces", whole.replace(last, f"{last}\n   \n")), ("comment", f"#      - name: The pull request\n{whole}"):
+            with self.subTest(what):
+                self.text = text
+                self.assertEqual(self.step_with_the_token()[-1], last)
+        # Some readers of YAML end a line at these too, and what follows is then a line of its own.
+        title = "          TITLE: ${{ needs.plan.outputs.title }}"
+        self.assertEqual(whole.count(title), 1)
+        for odd in "\u2028", "\u2029", "\x85":
+            for what, text in ("a key", whole.replace(title, f"{title}{odd}        shell: evil {{0}}")), ("a command", whole.replace(last, f"{last}\n          # A note{odd}          whoami")):
+                with self.subTest(what, odd=ascii(odd)):
+                    self.text = text
+                    with self.assertRaises(AssertionError):
+                        self.step_with_the_token()
+        # Which of two would be read?
+        self.text = whole + "      - name: The pull request\n        run: whoami\n"
+        with self.assertRaises(AssertionError):
+            self.step_with_the_token()
+
+    @unittest.skipUnless(POWERSHELL or os.environ.get("CI"), "needs PowerShell")
+    def test_the_step_with_the_token_runs_wingetcreate_and_nothing_else(self):
+        # What PowerShell itself reads as a command in it, and as a call into .NET, which can start a program too.
+        parse = ("$ast = [Management.Automation.Language.Parser]::ParseInput([IO.File]::ReadAllText($env:SCRIPT), [ref]$null, [ref]$null); "
+                 "$ast.FindAll({ $args[0] -is [Management.Automation.Language.CommandAst] }, $true) | ForEach-Object { $_.CommandElements[0].Extent.Text }; "
+                 "$ast.FindAll({ $args[0] -is [Management.Automation.Language.InvokeMemberExpressionAst] }, $true) | ForEach-Object { \"$($_.Expression.Extent.Text)::$($_.Member.Extent.Text)\" }")
+        with tempfile.TemporaryDirectory() as folder:
+            file = Path(folder) / "step"
+            step = self.step_with_the_token()
+            file.write_text("\n".join(line[10:] for line in step[step.index("        run: |") + 1:]), encoding="utf-8")
+            done = subprocess.run([POWERSHELL, "-NoProfile", "-NonInteractive", "-Command", parse], env=os.environ | {"SCRIPT": str(file)},
+                                  capture_output=True, text=True, check=True, timeout=60)
+        # All of them, each as often as it is there.
+        self.assertEqual(sorted(filter(None, map(str.strip, done.stdout.split("\n")))), sorted([
+            r'"$env:RUNNER_TEMP\wingetcreate.exe"', "Tee-Object", "[regex]::Matches", "ForEach-Object", "Select-Object", "Out-File"]))
+
+    def test_no_failure_is_passed_over(self):
+        # Not in the jobs before it either: `submit` needs them to have passed.
+        self.assertNotIn("continue-on-error", self.text)
+
+    def steps(self, job):
+        """The steps of a job by name, or by their place, each with its lines."""
+        block = self.jobs[job]
+        found, name = {}, None
+        for line in block[block.index("    steps:") + 1:]:
+            if line.startswith("      - "):
+                named = re.fullmatch(r"      - name: (.+)", line)
+                name = named[1] if named else str(len(found))
+                found[name] = []
+            found[name].append(line)
+        return found
+
+    def script(self, job, name):
+        """What a step runs."""
+        step = self.steps(job)[name]
+        return "\n".join(line[10:] for line in step[step.index("        run: |") + 1:])
+
+    def run_step(self, name, before, **env):
+        """Runs what a step of `submit` runs, as GitHub does, after `before`, which stands in for what it calls."""
+        script = self.script("submit", name)
+        with tempfile.TemporaryDirectory() as folder:
+            file = Path(folder) / "step.ps1"
+            file.write_text(f"$ErrorActionPreference = 'Stop'\n{before}\n{script}\n", encoding="utf-8")
+            done = subprocess.run([POWERSHELL, "-NoProfile", "-NonInteractive", *(["-ExecutionPolicy", "Bypass"] if os.name == "nt" else []), "-File", str(file)],
+                                  env=os.environ | {"RUNNER_TEMP": folder} | env, capture_output=True, text=True, check=False, timeout=60)
+        return done.returncode, done.stdout + done.stderr
+
+    # There has to be one in CI: there it fails without.
+    @unittest.skipUnless(POWERSHELL or os.environ.get("CI"), "needs PowerShell")
+    def test_what_is_sent_is_checked_once_more_just_before(self):
+        python = "function python { Write-Output \"asked: $args\"; $global:LASTEXITCODE = if ($args[1] -eq $env:FAILS) { 3 } else { 0 } }"
+        given = {"VERSION": "0.5.0", "AGAIN": "false", "SUBMITTER": SUBMITTER, "ALLOWED": "true", "DIGEST": "1a2b"}
+        code, said = self.run_step("Still to be sent", python, FAILS="", **given)
+        self.assertEqual(code, 0, said)
+        asked = ["winget.py digest --manifests manifests --same=1a2b", "aur.py gate --environment winget",
+                 f"winget.py plan --version 0.5.0 --again=false --submitter={SUBMITTER}", "winget.py verify --version 0.5.0 --manifests manifests"]
+        self.assertEqual(re.findall(r"asked: scripts/release/(.+?)\r?\n", said), asked)
+        for n, fails in enumerate(("digest", "gate", "plan", "verify"), 1):
+            with self.subTest(fails):
+                code, said = self.run_step("Still to be sent", python, FAILS=fails, **given)
+                self.assertEqual(code, 3, said)
+                self.assertEqual(re.findall(r"asked: scripts/release/(.+?)\r?\n", said), asked[:n])
+        # Before anything is asked: whose pull request it is to be, and whether it is still switched on.
+        for changed, words in (({"SUBMITTER": ""}, "WINGET_SUBMITTER is not set"), ({"ALLOWED": "false"}, "WINGET_SUBMIT"), ({"ALLOWED": ""}, "WINGET_SUBMIT")):
+            with self.subTest(changed):
+                code, said = self.run_step("Still to be sent", python, FAILS="", **given | changed)
+                self.assertNotEqual(code, 0, said)
+                self.assertIn(words, said)
+                self.assertNotIn("asked:", said)
+        step = self.steps("submit")["Still to be sent"]
+        self.assertIn("          ALLOWED: ${{ vars.WINGET_SUBMIT == 'true' }}", step)
+        self.assertIn("          DIGEST: ${{ needs.manifests.outputs.digest }}", step)
+        # Nothing is fetched or sent when that step fails, or says that it isn't needed. And it is what was checked that is sent.
+        names = list(self.steps("submit"))
+        self.assertEqual(names[-3:], ["Still to be sent", "wingetcreate", "The pull request"])
+        for name in names[-2:]:
+            self.assertIn("        if: steps.still.outputs.send == 'true'", self.steps("submit")[name])
+        self.assertRegex("\n".join(self.steps("submit")["The pull request"]), r'wingetcreate\.exe" submit .* manifests \|')
+
+    @unittest.skipUnless(POWERSHELL or os.environ.get("CI"), "needs PowerShell")
+    def test_another_wingetcreate_is_refused(self):
+        fetch = "function Invoke-WebRequest($Uri, $OutFile) { Write-Output \"fetched: $Uri\"; [IO.File]::WriteAllText($OutFile, $env:GIVEN) }"
+        pinned = dict(re.fullmatch(r"      (WINGETCREATE\w*): (\S+)", line).groups() for line in self.jobs["submit"] if line.startswith("      WINGETCREATE"))
+        self.assertRegex(pinned["WINGETCREATE_SHA256"], r"^[0-9A-F]{64}$")
+        right = hashlib.sha256(b"the program").hexdigest().upper()
+        code, said = self.run_step("wingetcreate", fetch, GIVEN="the program", WINGETCREATE=pinned["WINGETCREATE"], WINGETCREATE_SHA256=right)
+        self.assertEqual(code, 0, said)
+        self.assertIn(f"fetched: https://github.com/microsoft/winget-create/releases/download/{pinned['WINGETCREATE']}/wingetcreate.exe", said)
+        for what, given, sha in ("another program", "another", right), ("the pinned hash", "the program", pinned["WINGETCREATE_SHA256"]), ("no hash", "the program", ""):
+            with self.subTest(what):
+                code, said = self.run_step("wingetcreate", fetch, GIVEN=given, WINGETCREATE=pinned["WINGETCREATE"], WINGETCREATE_SHA256=sha)
+                self.assertNotEqual(code, 0, said)
+                self.assertIn("unexpected wingetcreate", said)
 
     def test_it_sends_only_after_every_check_and_only_from_main(self):
         self.assertEqual(needs(self.jobs["submit"]), {"plan", "manifests", "check"})
@@ -1362,6 +1642,88 @@ class Workflow(unittest.TestCase):
                      "vars.WINGET_SUBMIT == 'true'", "github.event_name == 'schedule' || inputs.submit"):
             self.assertIn(part, condition)
         self.assertNotRegex(condition, r"always\(|failure\(|cancelled\(")
+
+    def test_a_run_that_is_to_send_first_asks_whether_a_person_is_asked(self):
+        steps = self.steps("plan")
+        names = list(steps)
+        self.assertIn("        run: python3 scripts/release/aur.py gate --environment winget", steps["Sending asks a person"])
+        # As `submit` decides it. A dry run sends nothing, and says nothing of it.
+        self.assertIn("        if: github.event_name == 'schedule' || inputs.submit", steps["Sending asks a person"])
+        self.assertLess(names.index("Sending asks a person"), names.index("The release"))
+
+    def test_every_job_after_it_has_the_manifests_that_were_compared(self):
+        block = "\n".join(self.jobs["manifests"])
+        self.assertIn("      digest: ${{ steps.manifests.outputs.digest }}", self.jobs["manifests"])
+        # Taken before anything else runs there, so nothing that runs later can have changed what it is of.
+        self.assertRegex(self.script("manifests", "The manifests"), r"(?s)winget\.py unpack .*?winget\.py digest --manifests manifests\n.*winget validate")
+        self.assertLess(block.index("winget.py digest"), block.index("make.ps1"))
+        for job, step, before in (("check", "The same manifests", "check.ps1"), ("submit", "Still to be sent", "winget.py plan"),
+                                  ("confirm", "As it was checked", "winget.py confirm")):
+            with self.subTest(job):
+                said = "\n".join(self.jobs[job])
+                self.assertIn("winget-manifests, path: manifests", said)
+                self.assertIn("          DIGEST: ${{ needs.manifests.outputs.digest }}", self.steps(job)[step])
+                self.assertRegex("\n".join(self.steps(job)[step]), r'winget\.py digest --manifests manifests "--same=\$(env:)?DIGEST"')
+                self.assertLess(said.index("winget.py digest"), said.index(before))
+                self.assertIn("manifests", needs(self.jobs[job]))
+
+    def test_they_are_made_again_as_the_release_made_them(self):
+        # A word changed on main since would otherwise stop that release for good.
+        steps = self.steps("manifests")
+        names = list(steps)
+        order = ["What was published", "The commit it was made of", "The release's own script", "The manifests", "Made again, as the release did",
+                 "They are for exactly the published installers"]
+        self.assertEqual([n for n in names if n in order], order)
+        self.assertRegex("\n".join(steps["The release's own script"]),
+                         r"actions/checkout@[0-9a-f]{40}\n.*persist-credentials: false, ref: \"\$\{\{ steps\.source\.outputs\.commit \}\}\", path: released, sparse-checkout: packaging/winget")
+        self.assertEqual([line.strip() for line in "\n".join(self.jobs["manifests"]).split("\n") if "make.ps1" in line and "#" not in line],
+                         ["run: ./released/packaging/winget/make.ps1 -Version $env:VERSION -Dist published -Out made-again"])
+        # That is another commit's code: it gets no token, and the whole job has none to give it.
+        self.assertNotRegex("\n".join(steps["Made again, as the release did"]), r"env:\s|TOKEN")
+        before = self.jobs["manifests"][:self.jobs["manifests"].index("    steps:")]
+        self.assertNotRegex("\n".join(before), "TOKEN|github.token")
+
+    @unittest.skipUnless(shutil.which("bash"), "needs bash")
+    def test_no_pull_request_is_compared_with_other_manifests(self):
+        python = 'python3() { echo "asked: $*"; [ "$2" != "$FAILS" ]; }\n'
+        for fails, asked in ("digest", ["digest"]), ("confirm", ["digest", "confirm"]), ("", ["digest", "confirm"]):
+            with self.subTest(fails), tempfile.TemporaryDirectory() as folder:
+                (Path(folder) / "step.sh").write_text(python + self.script("confirm", "As it was checked"), encoding="utf-8", newline="\n")
+                # As GitHub runs a step that names no shell.
+                done = subprocess.run([shutil.which("bash"), "-e", "step.sh"], cwd=folder, capture_output=True, text=True, check=False, env=os.environ | {
+                    "FAILS": fails, "DIGEST": "1a2b", "VERSION": "0.5.0", "PULL": "9", "SUBMITTER": SUBMITTER})
+                self.assertEqual(done.returncode != 0, fails != "", done.stderr)
+                self.assertEqual(re.findall(r"^asked: scripts/release/winget\.py (\w+)", done.stdout, re.MULTILINE), asked)
+
+    @unittest.skipUnless(shutil.which("bash"), "needs bash")
+    def test_the_commit_is_the_one_the_release_was_attested_for(self):
+        def run(answer, code=0):
+            with tempfile.TemporaryDirectory() as folder:
+                gh = 'gh() { echo "$*" >> asked; printf "%s" "$ANSWER"; return "$CODE"; }\n'
+                (Path(folder) / "step.sh").write_text(gh + self.script("manifests", "The commit it was made of"), encoding="utf-8", newline="\n")
+                done = subprocess.run([shutil.which("bash"), "--noprofile", "--norc", "-eo", "pipefail", "step.sh"], cwd=folder, capture_output=True, text=True, check=False,
+                                      env=os.environ | {"GITHUB_OUTPUT": "output", "GITHUB_REPOSITORY": REPOSITORY, "VERSION": "0.5.0", "ANSWER": answer, "CODE": str(code)})
+                output = Path(folder) / "output"
+                return done.returncode, output.read_text() if output.exists() else "", (Path(folder) / "asked").read_text()
+
+        # With these, a command that fails in the middle of a line ends the step. PowerShell, Windows' own, can't read it.
+        self.assertIn("        shell: bash", self.steps("manifests")["The commit it was made of"])
+        # To read what a release was attested for, and nothing more.
+        self.assertIn("    permissions: { contents: read, attestations: read }", self.jobs["manifests"])
+        commit = "1a" * 20
+        # A release whose last job ran twice is attested twice.
+        for answer in f"{commit}\n", f"{commit}\n{commit}\n", f"{commit}\r\n":
+            code, output, asked = run(answer)
+            self.assertEqual((code, output), (0, f"commit={commit}\n"))
+        for part in ("attestation verify published/winget-manifests.zip ", f"--repo {REPOSITORY} ", f"--signer-workflow {REPOSITORY}/.github/workflows/release.yml ",
+                     "--source-ref refs/tags/v0.5.0 ", "--deny-self-hosted-runners "):
+            self.assertIn(part, asked)
+        # An empty one would have checkout take main.
+        for answer, code in ("", 0), ("main\n", 0), (commit[:7], 0), (f"{commit}\n{'2b' * 20}\n", 0), (f"{commit}\n", 1):
+            with self.subTest(answer, code=code):
+                said = run(answer, code)
+                self.assertNotEqual(said[0], 0)
+                self.assertEqual(said[1], "")
 
     def test_both_looks_are_given_the_same(self):
         self.assertIn('"--again=$AGAIN" "--submitter=$SUBMITTER"', "\n".join(self.jobs["plan"]))
