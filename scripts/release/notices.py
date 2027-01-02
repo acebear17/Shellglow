@@ -15,17 +15,30 @@ leave out, parts that aren't crates, and what source code says about where it is
 entry.
 
 It stops when the text of a licence is missing that a crate's manifest, a file of a crate or a part in parts.toml names;
-when a crate carries something that parts.toml doesn't know: C, a picture, a font, or a file of any name that isn't text;
-when a text of a crate names another licence that parts.toml doesn't know, with a copyright line beside it or without one;
-when a feature is on that parts.toml says adds code from elsewhere, until it says too where the notices of that are; and
-when an entry is for something that isn't used any more, or that the build doesn't choose any more. A file that only points
-to a licence isn't its text, and no text counts for a licence KNOWN has no words of. It judges no licence: which are
-allowed is for deny.toml to say.
+when a crate carries something that parts.toml doesn't know: C, a picture, a font, or a file that isn't text; when a file
+isn't text that has the name of source code (SOURCE), a page (PAGE) or a licence (LICENCE, without CODE); when a text of a
+crate names another licence that parts.toml doesn't know, with a copyright line beside it or without one; when a feature is
+on that parts.toml says adds code from elsewhere, until it says too where the notices of that are; when an entry is for
+something that isn't used any more, or that the build doesn't choose any more; and when it quotes a sentence, but neither to
+its full stop nor to the end of its paragraph. A file that only points to a licence isn't its text, and no text counts for a
+licence KNOWN has no words of. It judges no licence: which are allowed is for deny.toml to say.
 
 It passes over some files of a crate without a word: the settings of cargo and of other tools (SETTINGS), and what is in a
 folder for tests, benchmarks, examples or documentation (ASIDE). In READMEs and other pages it looks for copyright and SPDX
 lines, but doesn't ask about other licences they name: they compare them. Of a tool of the build it reads the folders that
 parts.toml says go into the programs, and no others.
+
+Of source code it reads the SPDX-License-Identifier lines, wherever they stand, and the comments that start a line: with //
+or /*, or with #, ; or -- and a blank; and those in <!-- --> and <copyright>. It doesn't read a comment that stands after code
+or a form feed on its line, what follows the first */ of a nested one, one that another language starts in another way, such
+as @ in ARM's assembly or --[[ in Lua, or text that isn't in a comment, such as strings or the <desc> of an SVG.
+
+Nor does it see that a quote ends too early:
+- at a ".", "!" or "?" that isn't the sentence's, as in an abbreviation or in vec!;
+- where a paragraph ends: at a line without a word, at one that starts with TODO, FIXME or XXX, and at one that starts with
+  //, /// or //! when the line before doesn't start with the same;
+- where the sentence goes on in another comment: in a second /* */ or <!-- -->, or in // before or behind a /* */;
+- where it goes on in the next line, in source code outside of the comments the script reads.
 
 It can't find what nobody has written down. When a crate is new, or a version of it, look yourself for code from
 elsewhere, also behind the features that aren't on.
@@ -141,6 +154,7 @@ KNOWN = {
              "altered source versions must be plainly marked as such"],
 }
 HINT = "KNOWN in notices.py has no words of"
+ADVICE = f": {LIST} can only leave it out, with [[left-out]] and the reason"
 # A licence expression has names, and these between two of them. Only the GNU licences have the endings.
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9.-]*\+?")
 JOINED = ("AND", "OR", "WITH")
@@ -153,13 +167,14 @@ OTHERS = r"authors|contributors|credits|acknowledge?ments?|attributions?|notice|
 LICENCE = re.compile(r"(?i)(?:^|/)(?:licen[cs]es/.+|\.reuse/dep5|[^/]+\.license|"
                      rf"(?:(?:un)?licen[cs]e|copying|copyright|{OTHERS})[^/]*)$")
 # Source code and data about licences have such names too.
-CODE = re.compile(r"(?i)\.(?:rs|c|h|cc|cpp|s|asm|py|json|html)$")
+CODE = re.compile(r"(?i)\.(?:rs|c|h|cc|cpp|cxx|s|asm|py|json|html)$")
 # Where the text of a crate's own licence is. One deeper in the crate is for something else in it.
 OWN = re.compile(rf"(?i)(?:licen[cs]es/)?(?!{OTHERS}|[^/]*third[-_ ]?party)[^/]+")
 # Folders that aren't compiled into a program.
 ASIDE = re.compile(r"(?i)(?:^|/)(?:(?:auto)?tests?|bench(?:es)?|examples?|docs?|fuzz|test[-_]?data|ci|\.github)/")
 # Source code says something in its comments, and a page in its paragraphs. Any other text can do both.
-SOURCE = re.compile(r"\.(?:rs|c|h|cc|cpp|hpp|m|mm|[sS]|asm|inc|inl|pl|lua|js|slint|svg|xml|xsd|swift|metal|wgsl|glsl|hlsl)$")
+SOURCE = re.compile(r"(?i)\.(?:rs|c|h|cc|cpp|cxx|hpp|m|mm|s|asm|inc|inl|pl|lua|js|slint|svg|xml|xsd|swift|metal|wgsl|glsl"
+                    r"|hlsl)$")
 PAGE = re.compile(r"(?i)(?:^|/)(?:readme[^/]*|[^/]+\.md)$")
 # Settings of cargo and of other tools.
 SETTINGS = re.compile(r"(?i)(?:^|/)(?:\.[^/]+(?:/.+)?|[^/]+\.(?:toml(?:\.orig)?|lock|ya?ml))$")
@@ -172,9 +187,10 @@ COMMENT = re.compile(r"^[ \t]*/\*.*?\*/|<!--.*?--!?>|<copyright>.*?</copyright>|
                      r"|(?:^[ \t]*(?:#+|;+|--+)(?:[ \t][^\n]*)?(?:\n|\Z))+", re.S | re.M)
 MARKS = re.compile(r"^[ \t]*(?:/\*+!?|\*+/?|//+!?|<!--|<copyright>(?:<!\[CDATA\[)?|(?:#+|;+|--+)(?=[ \t]|$))"
                    r"|[ \t]*(?:\*+/|--!?>|(?:\]\]>)?</copyright>)$", re.M)
-# A copyright line, and not a sentence about one ("the above copyright notice").
+# A copyright line, and not a sentence about one ("the above copyright notice"). It can go over two lines of a comment, so it
+# is looked for without the comment's marks.
 HOLDER = re.compile(r"SPDX-FileCopyrightText:|©|\([cC]\)(?= *(?:19|20)\d\d)"
-                    r"|\b(?i:copyright)\b:? *(?i:(?:by|the) +)*(?=\([cC]\)|\d|[A-Z])"
+                    r"|\b(?i:copyright)\b[:,]?\s*(?:[-–—]+\s*)?(?i:(?:by|the)\s+)*(?=\([cC]\)|\d|[A-Z])"
                     r"(?!(?i:and|or|notices?|holders?|owners?|statements?|files?|laws?|licen[cs]es?)\b)")
 # The licence that a file names for itself: all of the line, or what comes before the end of the comment or quotation.
 TERMS = re.compile(rb"SPDX-License-Identifier:((?:(?!\*/|--!?>)[^\r\n`])*)")
@@ -203,8 +219,16 @@ UNDER = "|".join(
     [rf"{said}(?i:[cs](?:(?:ed|ing)\W+under|es?:(?!\W+see\b)){FIRST}\w)" for said in ("icen", "ICEN")]
     + [rf"{said}(?<!\w.....)(?i:(?:\W+(?:the|same))*\W+(?:terms|conditions|licen[cs]e)\W+of{FIRST}(?!licen)\w"
        rf"|{FIRST}(?!licen)(?:\w++(?:[^\w.]|\.(?=\w))++){{1,6}}?licen[cs]e\b)" for said in ("under", "Under", "UNDER")])
-# How a sentence goes on after a quote that stops too early.
-GOES_ON = re.compile(r" ?[,(a-z]")
+# A quote ends its sentence with a full stop, or right before one; what closes a bracket can stand between. The "!" of a name
+# such as "`matches!`" is none. Else words that follow in the same paragraph belong to it. A paragraph ends with a line without
+# a word, at a comment of another kind ("///" says something of the code, and "//" before it doesn't), and where something is
+# left to do.
+CLOSED = r"[\"'`)\]*_>»”’]*"
+STOP = r"(?:\.|[!?](?!`))"
+STOPPED = re.compile(rf"{STOP}{CLOSED}$")
+GOES_ON = re.compile(rf"(?!{CLOSED}{STOP}++(?![^\W_]))[\W_]*[^\W_]")
+KIND = re.compile(r"[ \t]*(//[/!]?)?")
+TO_DO = re.compile(r"(?:TODO|FIXME|XXX)\b")
 # "§", written in UTF-8 and read as if each byte were a sign of its own, is "Â§"; "’" is "â€™".
 GARBLED = re.compile("\ufffd|[ÂÃ][\u0080-\u00bf]|â€")
 
@@ -254,13 +278,20 @@ class Contents:
     foreign: list[str] = field(default_factory=list)
 
 
-def text_of(data: bytes, where: str) -> str:
-    """A text, its lines ended by LF. Refused unless it is UTF-8."""
+def decoded(data: bytes, where: str, advice: str = "") -> str:
+    """What a text says. Refused unless it is UTF-8, without the signs that only other files have."""
     try:
         text = data.decode("utf-8-sig")
     except UnicodeDecodeError as e:
-        raise Refused(f"{where} isn't UTF-8: {e}") from e
-    lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+        raise Refused(f"{where} isn't UTF-8: {e}{advice}") from e
+    if found := re.search(r"[\0-\x08\x0e-\x1a\x1c-\x1f]", text):
+        raise Refused(f"{where} isn't a text: it has the sign {found[0]!r}{advice}")
+    return text
+
+
+def text_of(data: bytes, where: str, advice: str = "") -> str:
+    """A text, its lines ended by LF."""
+    lines = decoded(data, where, advice).replace("\r\n", "\n").replace("\r", "\n").split("\n")
     return "\n".join(line.rstrip() for line in lines).strip("\n")
 
 
@@ -273,15 +304,16 @@ def sound(text: str, where: str) -> str:
 
 def plain(data: bytes) -> str:
     """What a file says, only to look something up. A font has its names in UTF-16: they read without the zeros."""
-    return data.replace(b"\0", b"").decode("utf-8", "replace")
+    return data.replace(b"\0", b"").decode("utf-8-sig", "replace")
 
 
 def is_text(data: bytes) -> bool:
-    """Whether a file can be read: it is UTF-8, without the signs that only other files have."""
+    """Whether a file can be read."""
     try:
-        return not re.search(r"[\0-\x08\x0e-\x1a\x1c-\x1f]", data.decode("utf-8-sig"))
-    except UnicodeDecodeError:
+        decoded(data, "")
+    except Refused:
         return False
+    return True
 
 
 def differs(text: str, read: dict, version: str) -> str:
@@ -390,7 +422,27 @@ def pieces(path: str, text: str, wanted: Callable[[str], object]) -> list[str]:
 
 def passages(path: str, text: str) -> list[str]:
     """What has a copyright line, without the marks of a comment."""
-    return [textwrap.dedent(MARKS.sub("", said)).strip("\n") for said in pieces(path, text, HOLDER.search)]
+    found = pieces(path, text, lambda said: HOLDER.search(MARKS.sub("", said)))
+    return [textwrap.dedent(MARKS.sub("", said)).strip("\n") for said in found]
+
+
+def after(path: str, text: str, says: str) -> list[tuple[int, str]]:
+    """The line these words end in, and what follows them in their paragraph, each time the file says them."""
+    found, comments = [], [said.span() for said in COMMENT.finditer(text)]
+    for quote in re.finditer(re.escape(says), text):
+        at = quote.end()
+        inside = [end for start, end in comments if start < at <= end]
+        first, *lines = text[at:inside[0] if inside else len(text)].split("\n")
+        if not inside and SOURCE.search(path):  # as in a comment behind code: what follows it is code again
+            first, lines = "" if says.endswith("*/") else first.partition("*/")[0], []
+        kind, rest = KIND.match(text, text.rfind("\n", 0, at) + 1)[1], [first]
+        for line in lines:
+            said = unmarked(line)
+            if not re.search(r"[^\W_]", said) or KIND.match(line)[1] != kind or TO_DO.match(said):
+                break
+            rest.append(said)
+        found.append((text.count("\n", 0, at) + 1, " ".join(rest)))
+    return found
 
 
 @cache
@@ -442,7 +494,7 @@ def look(crate: Crate, folders: list[str] | None, asked: set[str], leave: set[st
             if path in leave:
                 got.left.add(path)
             elif licence:
-                got.licences[path] = sound(text_of(archive.extractfile(member).read(), where), where)
+                got.licences[path] = sound(text_of(archive.extractfile(member).read(), where, ADVICE), where)
             elif not SETTINGS.search(path) and (SOURCE.search(path) or not FOREIGN.search(path)):
                 source = archive.extractfile(member).read()
                 if not (SOURCE.search(path) or PAGE.search(path) or is_text(source)):
@@ -450,6 +502,7 @@ def look(crate: Crate, folders: list[str] | None, asked: set[str], leave: set[st
                     continue
                 if folders is not None and not path.startswith(tuple(folders)):
                     continue
+                decoded(source, where, ADVICE)  # [[carries]] doesn't make up for source code or a page that nobody can read
                 for line in TERMS.finditer(source):
                     if expression(said := flat(plain(line[1]))):
                         got.terms.setdefault(said, path)
@@ -643,7 +696,8 @@ class Notices:
             asked = {read["file"] for row in self.rows["part"] + self.rows["note"] for read in row.get("read", [])
                      if self.names(read.get("crate"), crate)}
             asked |= {row["file"] for row in self.rows["origin"] if self.names(row["crate"], crate)}
-            leave = {file for row in self.rows["left-out"] if crate.name in row["crates"] for file in row["files"]}
+            leave = {file for row in self.rows["left-out"] for name in row["crates"]
+                     if self.names(name, crate) for file in row["files"]}
             folders = None if crate.linked else self.folders.get(crate.name, [])
             quotes = {unmarked(row["says"]) for row in self.rows["origin"] if row["crate"].split("@")[0] == crate.name}
             try:
@@ -886,11 +940,13 @@ class Notices:
                               f"notices of what it adds")
         return where
 
-    def goes_on(self, crate: Crate, row: dict) -> bool:
-        """Whether an entry quotes only the start of a sentence."""
-        every = pieces(row["file"], self.contents[crate].asked[row["file"]], lambda said: row["says"] in said)
-        after = [unmarked(said).partition(unmarked(row["says"]))[2] for said in every]
-        return row["says"][-1] not in ".!?" and any(GOES_ON.match(rest) for rest in after)
+    def goes_on(self, crate: Crate, row: dict) -> int:
+        """The line in which an entry that quotes only the start of a sentence ends, else 0."""
+        says = re.sub(r"\n[^\w\n]*$", "", row["says"])  # without the mark of a comment at its end, such as "//!"
+        rest = after(row["file"], self.contents[crate].asked[row["file"]], says)
+        # Behind a full stop only a name or a number goes on, as in "0.6".
+        goes_on = re.compile(r"[^\W_]") if STOPPED.search(unmarked(says)) else GOES_ON
+        return next((line for line, more in rest if goes_on.match(more)), 0)
 
     def sayings(self, here: bool) -> list[str]:
         """What source code says about where it is from: of something that has an entry in this file, or of anything else."""
@@ -904,8 +960,8 @@ class Notices:
                      and row["says"] in self.contents[crate].asked.get(row["file"], "")]
             if not there:
                 self.wrong.append(f"{row['crate']}: {row['file']} doesn't say {row['says']!r} any more")
-            self.wrong += [f"{crate}: {row['file']} goes on after {row['says']!r}: {LIST} has to quote the whole sentence"
-                           for crate in there if self.goes_on(crate, row)]
+            self.wrong += [f"{crate}: {row['file']} goes on after {row['says']!r} in line {line}: {LIST} has to quote the whole "
+                           "sentence, or to the end of its paragraph" for crate in there if (line := self.goes_on(crate, row))]
             if here and not self.named(row["here"]) and row["here"] not in self.placed:
                 self.wrong.append(f"{row['crate']}: {row['file']} has something from {row['here']}, which has no entry: "
                                   f"{LIST} needs a part for it")
@@ -929,9 +985,11 @@ class Notices:
         lines = []
         for row in self.rows["left-out"]:
             for name in row["crates"]:
-                there = {path for crate in self.named(name) for path in self.contents[crate].left}
+                there = {path for crate, got in self.contents.items() if self.names(name, crate) for path in got.left}
                 self.wrong += [f"{name}: has no {file} to leave out" for file in row["files"] if file not in there]
-            lines += ["", *wrapped(f"{', '.join(row['files'])} of {', '.join(row['crates'])}"), *wrapped(row["why"], "    ")]
+            # The others only help to build: no file of theirs is printed, but each has to be read.
+            if here := [name for name in row["crates"] if self.named(name)]:
+                lines += ["", *wrapped(f"{', '.join(row['files'])} of {', '.join(here)}"), *wrapped(row["why"], "    ")]
         return lines or ["", "Nothing."]
 
     def notes(self) -> list[str]:

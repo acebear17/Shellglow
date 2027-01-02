@@ -5273,10 +5273,12 @@ What source code says about where it is from, and its terms
     https://lemire.me/blog/2016/06/27/a-fast-alternative-to-the-modulo-reduction/"
     crypto-bigint 0.5.5, src/uint/mul.rs: "Translated from
     https://github.com/ucbrise/jedi-pairing/blob/c4bf151/include/core/bigint.hpp#L410 Permission to relicense
-    the resulting translation as Apache 2.0 + MIT was given by the original author Sam Kumar"
+    the resulting translation as Apache 2.0 + MIT was given by the original author Sam Kumar:
+    https://github.com/RustCrypto/crypto-bigint/pull/133#discussion_r1056870411"
     crypto-bigint 0.7.11, src/uint/mul/schoolbook.rs: "Translated from
     https://github.com/ucbrise/jedi-pairing/blob/c4bf151/include/core/bigint.hpp#L410 Permission to relicense
-    the resulting translation as Apache 2.0 + MIT was given by the original author Sam Kumar"
+    the resulting translation as Apache 2.0 + MIT was given by the original author Sam Kumar:
+    https://github.com/RustCrypto/crypto-bigint/pull/133#discussion_r1056870411"
     cursor-icon 1.2.0, src/lib.rs: "This file contains a portion of the CSS Basic User Interface Module Level
     3 specification."
     cursor-icon 1.2.0, src/lib.rs: "This work is distributed under the W3C® Software License [1] in the hope
@@ -5287,7 +5289,8 @@ What source code says about where it is from, and its terms
     fastrand 2.5.0, src/lib.rs: "Adapted from: https://lemire.me/blog/2016/06/30/fast-random-shuffling/"
     fastrand 2.5.0, src/lib.rs: "Adapted from: https://stackoverflow.com/a/28904636"
     fastrand 2.5.0, src/lib.rs: "Constants for WyRand taken from:
-    https://github.com/wangyi-fudan/wyhash/blob/master/wyhash.h#L151"
+    https://github.com/wangyi-fudan/wyhash/blob/master/wyhash.h#L151 Updated for the final v4.2 implementation
+    with improved constants for better entropy output."
     harfrust 0.12.0, src/hb/aat/layout.rs: "Table data courtesy of Apple."
     hashbrown 0.17.2, src/macros.rs: "Originally by @folkertdev on Zulip:
     https://rust-lang.zulipchat.com/#narrow/channel/219381-t-libs/topic/compiler-builtins.20msrv.20policy.3F/near/606320965"
@@ -5306,7 +5309,9 @@ What source code says about where it is from, and its terms
     https://www2.units.it/ipl/students_area/imm2/files/Numerical_Recipes.pdf page 184."
     lyon_geom 1.0.20, src/cubic_bezier_intersections.rs: "The implementation here was originally ported from
     that of paper.js:
-    https://github.com/paperjs/paper.js/blob/0deddebb2c83ea2a0c848f7c8ba5e22fa7562a4e/src/path/Curve.js#L2008"
+    https://github.com/paperjs/paper.js/blob/0deddebb2c83ea2a0c848f7c8ba5e22fa7562a4e/src/path/Curve.js#L2008
+    See "bézier Clipping method" in https://scholarsarchive.byu.edu/facpub/1/ for motivation and details of
+    how the process works."
     lyon_geom 1.0.20, src/quadratic_bezier.rs: "This is ported from kurbo's implementation."
     openssl-probe 0.2.2, README.md: "with portions covered by various BSD-like licenses."
     picky-asn1-der 0.5.9, src/lib.rs: "Portions of project

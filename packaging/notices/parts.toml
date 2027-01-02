@@ -22,8 +22,10 @@
 # [[crate]]     crates that bring no text of their licence, or only a file that points to one. `commit` is the one they were
 #               published from: the script compares it with the archive. `from` is where the texts are from, when not from
 #               there. `missing` is for crates that have none anywhere.
-# [[carries]]   what a crate has in it besides Rust and other text, by the crate's name. `where` has the starts of the paths: the script
-#               stops at something elsewhere in the crate. `part` is the name of the [[part]] that says whose it is.
+# [[carries]]   what a crate has in it besides Rust and other text, by the crate's name. `where` has the starts of the
+#               paths: the script stops at something elsewhere in the crate. `part` is the name of the [[part]] that says
+#               whose it is. It is enough too for a file that isn't text under a name the script doesn't know as that of
+#               source code, a page or a licence, such as "tables.py" in UTF-16: look yourself for a notice in it.
 #               `folders` is for a tool of the build, and has the starts of what it compiles into the programs: a [[part]]
 #               can be read only there. {} in them is what `built` finds, so that they follow the build. Its steps lead
 #               from where something is chosen to the name of a folder. Each has a `pattern`, for a `file` of the
@@ -31,17 +33,20 @@
 #               turns on for a crate, one on a line. It has to find one thing, its group or all of it, the same everywhere
 #               and for every target. That takes the place of {} in the next pattern. Without `folders`, `built` only
 #               shows that `what` is true.
-# [[left-out]]  files of a crate whose terms or notices aren't printed, and why. One that isn't UTF-8 can only be left
-#               out: its notice is then written down as a [[part]].
-# [[origin]]    a sentence in a crate's source or README that says where its code is from, or its terms, quoted to its end.
-#               The script asks for one, or for a [[part]], where a comment names another licence than the crate's. It asks
-#               beside a copyright line too: look then whether the text of that licence is here. And it asks for one more
-#               where another version of the crate has the sentence in another file. The others it doesn't find: look for
-#               them in a new crate. `here` is the crate or [[part]] that has the notices of what the sentence is about.
-#               Without it the sentence is printed in the notes: a work that isn't here yet and wants its notice kept gets a
-#               [[part]] with that notice instead. `feature` is for code that a feature of the crate adds, and the crate is
-#               name@version then. While the programs are without it, nothing is printed. Once it is on for any of them, the
-#               script stops until `here` says where the notices of that code are, for the same systems.
+# [[left-out]]  files of a crate whose terms or notices aren't printed, and why. One with the name of source code, a page or
+#               a licence that isn't UTF-8, or no text at all, can only be left out: its notice is then written down as a
+#               [[part]]. For a crate that only helps to build, the reason is enough, and isn't printed.
+# [[origin]]    a sentence in a crate's source or README that says where its code is from, or its terms, quoted to its end:
+#               to its full stop, or to the end of its paragraph. The script asks for one, or for a [[part]], where a
+#               comment names another licence than the crate's. It asks beside a copyright line too: look then whether the
+#               text of that licence is here. And it asks for one more where another version of the crate has the sentence
+#               in another file. The others it doesn't find: look for them in a new crate. `here` is the crate or [[part]]
+#               that has the notices of what the sentence is about. Without it the sentence is printed in the notes: a work
+#               that isn't here yet and wants its notice kept gets a [[part]] with that notice instead. `feature` is for
+#               code that a feature of the crate adds, and the crate is name@version then. While the programs are without
+#               it, nothing is printed. Once it is on for any of them, the script stops until `here` says where the notices
+#               of that code are, for the same systems. Where the file has these words more than once, they have to be whole
+#               each time. Where it ends its lines with CR LF, a quote of two lines has "\r\n" between them, as quick-xml's.
 # [[note]]      other facts about where something is from. `read` as above.
 
 # --- Fonts, in assets/fonts ---
@@ -2093,7 +2098,7 @@ says = """
 Translated from https://github.com/ucbrise/jedi-pairing/blob/c4bf151/include/core/bigint.hpp#L410
     //
     // Permission to relicense the resulting translation as Apache 2.0 + MIT was given
-    // by the original author Sam Kumar"""
+    // by the original author Sam Kumar: https://github.com/RustCrypto/crypto-bigint/pull/133#discussion_r1056870411"""
 
 [[origin]]
 crate = "crypto-bigint"
@@ -2102,7 +2107,7 @@ says = """
 Translated from https://github.com/ucbrise/jedi-pairing/blob/c4bf151/include/core/bigint.hpp#L410
         //
         // Permission to relicense the resulting translation as Apache 2.0 + MIT was given
-        // by the original author Sam Kumar"""
+        // by the original author Sam Kumar: https://github.com/RustCrypto/crypto-bigint/pull/133#discussion_r1056870411"""
 
 [[origin]]
 crate = "crypto-primes"
@@ -2181,7 +2186,9 @@ says = "Adapted from: https://stackoverflow.com/a/28904636"
 [[origin]]
 crate = "fastrand"
 file = "src/lib.rs"
-says = "Constants for WyRand taken from: https://github.com/wangyi-fudan/wyhash/blob/master/wyhash.h#L151"
+says = """
+Constants for WyRand taken from: https://github.com/wangyi-fudan/wyhash/blob/master/wyhash.h#L151
+        // Updated for the final v4.2 implementation with improved constants for better entropy output."""
 
 [[origin]]
 crate = "fontdb"
@@ -2351,7 +2358,10 @@ crate = "lyon_geom"
 file = "src/cubic_bezier_intersections.rs"
 says = """
 The implementation here was originally ported from that of paper.js:
-//! https://github.com/paperjs/paper.js/blob/0deddebb2c83ea2a0c848f7c8ba5e22fa7562a4e/src/path/Curve.js#L2008"""
+//! https://github.com/paperjs/paper.js/blob/0deddebb2c83ea2a0c848f7c8ba5e22fa7562a4e/src/path/Curve.js#L2008
+//! See "bézier Clipping method" in
+//! https://scholarsarchive.byu.edu/facpub/1/
+//! for motivation and details of how the process works."""
 
 [[origin]]
 crate = "lyon_geom"

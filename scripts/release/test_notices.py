@@ -242,6 +242,13 @@ class Crates(MadeUp):
                 ("a.rs", "// Copyright 2020 Ida Example\n// Be fair.\nfn a() {}\n", "Copyright 2020 Ida Example\nBe fair."),
                 ("a.rs", "    //! © Ida Example\n", "© Ida Example"),
                 ("a.rs", "// Copyright the Ida Example Authors\n", "Copyright the Ida Example Authors"),
+                ("a.rs", "// Copyright\t2020 Ida Example\n", "Copyright\t2020 Ida Example"),
+                ("a.rs", "// Copyright\n// 2020 Ida Example\n", "Copyright\n2020 Ida Example"),
+                ("a.h", "/*\n * Copyright by\n *   Ida Example\n */\n", "Copyright by\n  Ida Example"),
+                ("a.rs", "// Copyright, 2020 Ida Example\n", "Copyright, 2020 Ida Example"),
+                ("a.rs", "// Copyright - 2020 Ida Example\n", "Copyright - 2020 Ida Example"),
+                ("a.rs", "// Copyright – Ida Example\n", "Copyright – Ida Example"),
+                ("a.rs", "// Copyright — Ida Example\n", "Copyright — Ida Example"),
                 ("a.h", "/**\n * (C) 2001-2006 Ida Example\n */\nint a;\n", "(C) 2001-2006 Ida Example"),
                 ("a.pl", "#!/usr/bin/perl\n\n## Copyright: 2020 Ida Example\n", "Copyright: 2020 Ida Example"),
                 ("a.inc", "int a;\n; copyright (c) Ida Example\n", "copyright (c) Ida Example"),
@@ -256,17 +263,24 @@ class Crates(MadeUp):
 
     def test_a_sentence_about_copyright_is_not_a_notice(self):
         for sentence in ("The above copyright notice shall stay.", "BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS",
-                         "Either (a), (b) or (c) is true.", "Copyright and licence: see above.", "See copyright law."):
+                         "Either (a), (b) or (c) is true.", "Copyright and licence: see above.", "See copyright law.",
+                         "It is about copyright, and no more.", "Copyright - see the file.", "See the copyright\n// notices."):
             self.crates.clear()
             self.crate("spoken", {"LICENSE": MIT, "src/a.rs": f"// © Ida Example\n\n// {sentence}\n"})
             with self.subTest(sentence):
                 self.assertNotIn(sentence, self.make())
 
     def test_source_code_about_licences_is_source_code(self):
-        self.crate("chooser", {"LICENSE": MIT, "src/licenses/mod.rs": "// Copyright 2020 Ida Example\nfn choose() {}\n"})
-        text = self.make()
-        self.assertIn("Copyright 2020 Ida Example\n", text)
-        self.assertNotIn("fn choose", text)
+        for path in "src/licenses/mod.rs", "src/license.cxx":
+            self.crates.clear()
+            self.write(notices.LIST, "")
+            if notices.FOREIGN.search(path):
+                self.row("carries", {"crate": "chooser", "where": ["src/"], "what": "Its own."})
+            self.crate("chooser", {"LICENSE": MIT, path: "// Copyright 2020 Ida Example\nint choose;\n"})
+            with self.subTest(path):
+                text = self.make()
+                self.assertIn("Copyright 2020 Ida Example\n", text)
+                self.assertNotIn("int choose", text)
 
     def test_a_holder_named_only_in_a_table_is_named(self):
         table = "# Copyright 2002-2019 Tab Example\n# All rights reserved.\n\nA;0041\n"
@@ -555,7 +569,8 @@ class Crates(MadeUp):
 
     def test_what_is_no_text_has_to_be_named_whatever_it_is_called(self):
         for path, data in [("src/words.dfa", b"\1\0\0\0"), ("src/fonts.ttc", b"ttcf\0\2"), ("src/key.der", b"\x30\x82\x01"),
-                           ("data/words", b"\xff\xfe\xfd"), ("data/words.txt", "© Ida Example\n".encode("utf-16"))]:
+                           ("data/words", b"\xff\xfe\xfd"), ("data/words.txt", "© Ida Example\n".encode("utf-16")),
+                           ("tables.py", "# © Ida Example\n".encode("utf-16")), ("LICENSE.html", b"\xff\xfe\xfd")]:
             self.crates.clear()
             self.write(notices.LIST, "")
             self.crate("words", {"LICENSE": MIT, path: data})
@@ -563,6 +578,49 @@ class Crates(MadeUp):
                 self.refused(rf"^words 1\.0\.0: carries {re.escape(path)}: .*parts\.toml has to say what that is$")
                 self.row("carries", {"crate": "words", "where": [path], "what": "Its own tables."})
                 self.make()
+
+    def test_a_file_that_is_no_text_is_not_passed_over_under_the_name_of_one(self):
+        for path, data in [("src/a.h", "// © Ida Example\n".encode("utf-16")), ("README.md", "© Ida Example\n".encode("utf-16")),
+                           ("src/a.rs", "// Copyright 2020 Ida Example\n".encode("utf-16-le")), ("src/a.js", b"\0\1\2\3"),
+                           ("src/a.inc", b"\xff\xfe\xfd"), ("NOTICE", "Copyright 2020 Ida Example\n".encode("utf-16-le"))]:
+            self.crates.clear()
+            self.write(notices.LIST, "")
+            self.crate("words", {"LICENSE": MIT, path: data})
+            with self.subTest(path):
+                asked = (rf"^words 1\.0\.0: {re.escape(path)} isn't (?:UTF-8|a text): "
+                         r".*parts\.toml can only leave it out, with \[\[left-out\]\] and the reason$")
+                self.refused(asked)
+                # Nobody has read it, so it isn't enough to say what it is.
+                self.row("carries", {"crate": "words", "where": [path], "what": "Its own words."})
+                self.refused(asked)
+                self.write(notices.LIST, "")
+                self.row("left-out", {"crates": ["words"], "files": [path], "why": "It is in another encoding."})
+                self.make()
+
+    def test_a_licence_file_that_is_no_text_can_be_left_out_of_a_build_tool_too(self):
+        self.crate("tool", {"NOTICE": b"By Ida Example\x1a"}, linked=(), building=LINUX)
+        self.refused(r"^tool 1\.0\.0: NOTICE isn't a text: ")
+        self.row("left-out", {"crates": ["tool"], "files": ["NOTICE"], "why": "It ends with a sign of DOS."})
+        text = self.make()
+        self.assertIn("\nLEFT OUT\n--------\n\nNothing.\n", text, "it isn't in the programs")
+        self.write(notices.LIST, "")
+        self.crate("words", {"LICENSE": MIT, "NOTICE": b"By Ida Example\x1a", "CREDITS": "Ben Example\n"})
+        self.row("left-out", {"crates": ["tool", "words"], "files": ["NOTICE"], "why": "It ends with a sign of DOS."})
+        self.assertIn("\nNOTICE of words\n    It ends with a sign of DOS.\n", self.make())
+        self.row("left-out", {"crates": ["tool", "words"], "files": ["CREDITS"], "why": "It is old."})
+        self.refused(r"^tool: has no CREDITS to leave out$")
+
+    def test_source_code_is_read_however_its_ending_is_written(self):
+        for path in "a.c", "a.C", "a.cxx", "a.CPP", "a.S", "a.ASM", "a.svg", "a.SVG", "a.PL", "a.RS":
+            self.crates.clear()
+            self.write(notices.LIST, "")
+            if notices.FOREIGN.search(path):
+                self.row("carries", {"crate": "loud", "where": ["src/"], "what": "Its own."})
+            self.crate("loud", {"LICENSE": MIT, f"src/{path}": "<!-- Copyright 2020 Ida Example -->\nint a; © no holder\n"})
+            with self.subTest(path):
+                text = self.make()
+                self.assertIn("Copyright 2020 Ida Example\n", text)
+                self.assertNotIn("no holder", text)
 
     def test_something_new_in_such_a_crate_stops_it(self):
         self.entry('[[carries]]\ncrate = "zip-sys"\nwhere = ["zip/"]\nwhat = "Zip, a part of its own."')
@@ -810,7 +868,7 @@ class Features(MadeUp):
             files = {}
             for row in self.rows:
                 if row["crate"] == key:
-                    files[row["file"]] = files.get(row["file"], "") + f"// {row['says']}\n"
+                    files[row["file"]] = files.get(row["file"], "") + f"// {row['says']}\n\n"
             self.publish(key, files, "[features]\n" + "".join(f"{feature} = []\n" for feature in features))
         # A crate that asks others for theirs.
         every = [f"{self.alias(key)}/{feature}" for key, features in self.on.items() for feature in features]
@@ -1004,6 +1062,12 @@ class Entries(MadeUp):
         self.crate("fine", {"LICENSE": MIT})
         self.write("packaging/notices/texts/old/LICENSE", MIT)
         self.refused(r"texts/old/LICENSE: .*no entry")
+
+    def test_a_text_that_cannot_be_read_stops_it(self):
+        self.kept()
+        self.crate("bare", {})
+        self.write(f"{notices.KEPT}/bare/LICENSE", MIT.replace("Ada", "Félix").encode("latin-1"))
+        self.refused(r"(?m)^packaging/notices/texts/bare/LICENSE isn't UTF-8: (?!.*left-out)")  # it has to be mended
 
     def test_a_text_that_is_not_there_stops_it(self):
         self.crate("bare", {})
@@ -1210,6 +1274,13 @@ class Entries(MadeUp):
         self.assertIn("Not the option used.", text)
         self.entry('[[left-out]]\ncrates = ["ui"]\nfiles = ["LICENSES/LicenseRef-Old.md"]\nwhy = "Not the option used."')
         self.refused(r"ui: .*LicenseRef-Old\.md")
+        # One version of a crate can be named alone.
+        self.crates.clear()
+        self.write(notices.LIST, "")
+        for version in "1.0.0", "2.0.0":
+            self.crate("ui", {"LICENSE": MIT, "NOTICE": b"\xff"}, version=version)
+        self.row("left-out", {"crates": ["ui@1.0.0"], "files": ["NOTICE"], "why": "Nobody can read it."})
+        self.refused(r"^ui 2\.0\.0: NOTICE isn't UTF-8: [^\n]*$")
 
     def test_words_said_to_be_in_a_crate_are_there(self):
         self.crate("curve", {"LICENSE": MIT, "src/quad.rs": "// Ported from an example.\nfn quad() {}\n"})
@@ -1239,26 +1310,85 @@ class Entries(MadeUp):
                                  ("src/a.h", "/* From odd,\n * licensed", " but not by Ben. */\n"),
                                  ("src/a.rs", "//! From the odd crate", "\n//! (without its tests).\n"),
                                  ("src/a.rs", "// Ported from odd:", "\n// https://example.org/odd\nfn a() {}\n"),
-                                 ("README.md", "It is from the odd", "\ndrafts of Ben.\n")]:
-            says = re.sub(r"^\W*", "", said)
+                                 ("README.md", "It is from the odd", "\ndrafts of Ben.\n"),
+                                 ("src/a.rs", "// Placed in the public domain by", " Ben Example.\n"),
+                                 ("src/a.rs", "// Placed in the public domain by", "\n// Ben Example.\n"),
+                                 ("src/a.h", "/* In the public domain, by", "\n   Ben Example */\n"),
+                                 ("README.md", "It is by", " Ben.\n"),
+                                 ("src/a.rs", "// From odd", " 0.6 and even\n"),
+                                 ("src/a.rs", "// From odd 0.", "6 and even\n"),
+                                 ("src/a.rs", "// From odd", ".rs, by Ben\n"),
+                                 ("src/a.rs", "// From odd 0.6", " `Any::cast`\n"),
+                                 ("src/a.rs", "// From odd", " - Ben Example\n"),
+                                 ("src/a.rs", "// From odd", " – Ben Example\n"),
+                                 ("src/a.rs", "// From odd", "`) by Ben\n"),
+                                 ("src/a.rs", "// From odd", "\n// It is fast.\n"),
+                                 ("src/a.rs", "// From odd", "\r\n// It is fast.\n"),
+                                 # Over two paragraphs, and over two comments.
+                                 ("src/a.rs", "// From the drafts\n//\n// of 2014, by", " Ben Example\n"),
+                                 ("README.md", "From the drafts:\n\n* of 2014, by", " Ben Example\n"),
+                                 ("src/a.rs", "//! From odd\n\n// Made by", " Ben Example\n"),
+                                 # A name such as this one ends no sentence either.
+                                 ("src/a.rs", "// Taken from the `matches!`", " macro of odd, by Ben\n"),
+                                 ("src/a.rs", "// Taken from the `matches", "!` macro of odd, by Ben\n"),
+                                 ("src/a.rs", "// Taken from [`odd?`]", " by Ben\n"),
+                                 ("src/a.h", "int a; /* From odd", ", by Ben */ int b;\n"),
+                                 # The mark of a comment ends no sentence.
+                                 ("src/a.rs", "//! From odd, by\n//!", " Ben Example.\n"),
+                                 ("src/a.rs", "//! From odd, by\n//", "! Ben Example.\n"),
+                                 ("src/a.h", "/*! From odd, by\n *", " Ben Example. */\n"),
+                                 ("src/a.rs", "// From the drafts\n//\n//", " of 2014, by Ben Example\n"),
+                                 ("src/a.rs", "//! From the drafts\n//!\n//!", " of 2014, by Ben Example\n"),
+                                 # Once it is whole, once it isn't.
+                                 ("src/a.rs", "// From odd\nfn a() {}\n// From odd", " by Ben\n")]:
+            says = re.sub(r"^\W*(?:From odd\nfn a\(\) {}\n// )?", "", said)
             self.crates.clear()
             self.crate("quoted", {"LICENSE": MIT, path: said + rest})
+            line = len(said.rstrip("/!* ").splitlines())
             with self.subTest(said + rest):
                 self.write(notices.LIST, "")
                 self.row("origin", {"crate": "quoted", "file": path, "says": says})
-                self.refused(rf"^quoted 1\.0\.0: {re.escape(path)} goes on after {re.escape(repr(says))}: .*whole sentence$")
+                self.refused(rf"^quoted 1\.0\.0: {re.escape(path)} goes on after {re.escape(repr(says))} in line {line}: "
+                             r".*parts\.toml has to quote the whole sentence, or to the end of its paragraph$")
                 self.write(notices.LIST, "")
                 whole = (says + rest).removesuffix("fn a() {}\n").removesuffix(" */\n").rstrip("\n")
                 self.row("origin", {"crate": "quoted", "file": path, "says": whole})
                 self.make()
-        # What comes next is code, another sentence or another comment.
-        for says, rest in [("From odd", "\nfn a() {}\n"), ("From odd", "\n// It is fast.\n"),
-                           ("From odd", "\n\n// based on nothing\n"), ("From odd", ". see below\n"),
-                           ("From odd.", " see below\n"), ("From odd", "\n")]:
+        # What comes next is code, another sentence, another paragraph or another comment.
+        for before, says, rest in [("// ", "From odd", "\nfn a() {}\n"), ("// ", "From odd", "\n\n// based on nothing\n"),
+                                   ("// ", "From odd", "\n//\n// Based on nothing\n"), ("// ", "From odd", ". see below\n"),
+                                   ("// ", "From odd.", " see below\n"), ("// ", "From odd.", "\n// It is fast.\n"),
+                                   ("// (", "From odd", ".) It is fast.\n"), ("// **", "From odd.", "** It is fast.\n"),
+                                   ("// `", "From odd", "`. It is fast.\n"), ("// It is ", "(from odd.)", " It is fast.\n"),
+                                   ("// _", "From odd", "_\n"), ("// ", "From odd", "\n/// Adds one.\n"),
+                                   ("/// ", "From odd", "\n// Adds one.\n"), ("// ", "From odd", "\n// TODO: take the new one\n"),
+                                   ("fn a() {} // ", "From odd", "\nfn b() {}\n"), ("/* ", "From odd", " */ int a;\n"),
+                                   ("// ", "From odd", "\n"), ("//! ", "From odd.\n//!", " It is fast.\n"),
+                                   ("// ", "From odd!", " It is fast.\n"), ("// ", "From odd", "? It is fast.\n"),
+                                   ("/* ", "From odd */", " int a;\n"), ("int a; /* ", "From odd */", " int b;\n"),
+                                   ("int a; /* ", "From odd", " */ int b;\n"),
+                                   *(("// ", f"From odd.{sign}", " It is fast.\n") for sign in "\"'`)]*_>»”’"),
+                                   # What it can't see, and says so at its top.
+                                   ("fn a() {} // ", "From odd, by", "\n          // Ben Example\n"),
+                                   ("@ ", "From odd, by", "\n@ Ben Example\n"),
+                                   ("/* ", "From odd, by", " */\n/* Ben Example */\n"),
+                                   ("/* ", "From odd, by", " */\n// Ben Example\n"),
+                                   ("// ", "From odd, by", "\n/* Ben Example */\n"),
+                                   ("// ", "From odd, by", "\n// ----\n// Ben Example\n"),
+                                   ("/* ", "From odd, by", "\n// Ben Example */\n"),
+                                   ("// ", "From vec!", " of odd, by Ben Example\n")]:
             self.crates.clear()
-            self.crate("quoted", {"LICENSE": MIT, "src/a.rs": f"// {says}{rest}"})
+            self.crate("quoted", {"LICENSE": MIT, "src/a.rs": before + says + rest})
             self.write(notices.LIST, "")
             self.row("origin", {"crate": "quoted", "file": "src/a.rs", "says": says})
+            with self.subTest(before + says + rest):
+                self.make()
+        for says, rest in [("From odd", " -->\nIt is fast.\n"), ("From odd -->", "\nIt is fast.\n"),
+                           ("From odd, by", " -->\n<!-- Ben Example -->\n")]:  # it can't see this one either
+            self.crates.clear()
+            self.crate("quoted", {"LICENSE": MIT, "README.md": f"# Odd\n\n<!-- {says}{rest}"})
+            self.write(notices.LIST, "")
+            self.row("origin", {"crate": "quoted", "file": "README.md", "says": says})
             with self.subTest(says + rest):
                 self.make()
 
@@ -1276,7 +1406,7 @@ class Entries(MadeUp):
                 self.refused(asked)
                 before = (self.root / notices.LIST).read_bytes()
                 self.entry('[[origin]]\ncrate = "curve"\nfile = "src/quad/mod.rs"\nsays = "Ported from an"')
-                self.refused(r"^curve 2\.0\.0: src/quad/mod\.rs goes on after 'Ported from an': [^\n]*\n" + asked[1:])
+                self.refused(r"^curve 2\.0\.0: src/quad/mod\.rs goes on after 'Ported from an' in line 1: [^\n]*\n" + asked[1:])
                 self.write(notices.LIST, before)
                 self.entry('[[origin]]\ncrate = "curve"\nfile = "src/quad/mod.rs"\nsays = """\nPorted from an\n//! example."""')
                 text = self.make()
@@ -1377,7 +1507,8 @@ class Entries(MadeUp):
         self.refused(r"filters 1\.0\.0: src/blur\.rs .*'Simplified BSD License'(.|\n)*src/wave\.rs")
         # A sentence of it in the list will do, and so will a part that reads it. Neither speaks for another comment, or for
         # the same one in another crate.
-        self.entry('[[origin]]\ncrate = "filters"\nfile = "src/blur.rs"\nsays = "Based on https://example.org/blur"')
+        self.entry('[[origin]]\ncrate = "filters"\nfile = "src/blur.rs"\nsays = """\nBased on https://example.org/blur'
+                   "\n// Licensed under 'Simplified BSD License'.\"\"\"")
         self.refused(r"^filters 1\.0\.0: src/wave\.rs [^\n]*$")
         self.write("packaging/notices/texts/wave/LICENSE", MIT.replace("Ada", "Ben"))
         self.part(name="Wave", version="2", copyright=["Copyright (c) 2020 Ben Example"], texts=["wave/LICENSE"],
@@ -1516,6 +1647,14 @@ class Encoding(MadeUp):
         self.crate("fine", {"LICENSE": MIT})
         self.entry('[[note]]\ntitle = "Sections"\nfacts = "Â§ 3"')
         self.refused(r"parts\.toml")
+        self.write(notices.LIST, "# Félix\n".encode("latin-1"))
+        self.refused(r"^packaging/notices/parts\.toml isn't UTF-8: (?!.*left-out)")  # it has to be mended
+
+    def test_a_byte_order_mark_hides_no_comment(self):
+        self.crate("marked", {"LICENSE": MIT, "src/a.rs": "\ufeff// Licensed under the Odd License, by\n// Ben Example\n"})
+        self.refused(r"^marked 1\.0\.0: src/a\.rs names a licence that isn't the crate's: '// Licensed under the Odd License")
+        self.entry('[[origin]]\ncrate = "marked"\nfile = "src/a.rs"\nsays = "Licensed under the Odd License, by"')
+        self.refused(r"^marked 1\.0\.0: src/a\.rs goes on after 'Licensed under the Odd License, by' in line 1: ")
 
     def test_line_ends_and_marks_of_other_systems_are_taken_off(self):
         for end in ("\r\n", "\r"):
