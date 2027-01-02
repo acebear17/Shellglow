@@ -52,9 +52,6 @@ ignore = [
     "RUSTSEC-2023-0071",
     # crypto-bigint 0.5: timing in NIST-curve and X448 arithmetic, with the same bound as above.
     "RUSTSEC-2026-0387",
-    # curve25519-dalek 4.1: wrong results only from its AVX-512 code, which 4.1 uses only when built with
-    # a nightly compiler. Shellglow is built with the stable one (rust-toolchain.toml).
-    "RUSTSEC-2026-0620",
     # Linux Secret Service still needs the 4.x line, which has no fixed release.
     # scripts/quality/secret_service.py checks that nothing else reaches it. 0752 is a deadlock in D-Bus
     # services; keyring and secret-service are only clients.
