@@ -25,10 +25,11 @@ It looks by itself because nothing can tell it. `release.yml` publishes with the
 
 **Only a whole list counts.** Reading all open pull requests takes some minutes, and meanwhile others are opened, changed, closed and reopened. GitHub counts the open ones at the start and at the end, and both numbers have to be exactly those the run listed, allowing for those GitHub says were closed or reopened. At the end, the run reads again each one that changed since the start, also if it had read it before. The files of each have to be as many as GitHub counts; otherwise the run looks at what is in Shellglow's folder at that pull request's commit. If the numbers differ after three tries, or one about Shellglow was closed or merged meanwhile, the run stops and sends nothing.
 
-Two cases are left:
+Three cases are left:
 
 - Someone can open one after the last look, which is at the end of that list, and before ours, leaving two open pull requests for the same version in winget-pkgs.
 - One that was closed without merging and names Shellglow nowhere in its title, text or comments isn't found, so it doesn't stop ours.
+- One that names Shellglow nowhere either and is merged after the run read the catalog's folder, and before it lists the open pull requests, is in neither.
 
 A run that finds a pull request open sends nothing and compares it with what was checked, so a failed `confirm` isn't passed over: each look fails until the pull request is right, closed or merged. That is for the newest release only; checking an older release requires passing its `version` input.
 
