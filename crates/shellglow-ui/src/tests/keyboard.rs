@@ -3,10 +3,10 @@
 //! reads them.
 
 use super::{
-    World, ask_before_closing, connected, goes_on, has_keyboard, labelled, press, three_tabs, titles,
+    MASTER, World, ask_before_closing, connected, goes_on, has_keyboard, labelled, press, three_tabs, titles,
     wait_for, world,
 };
-use crate::ui::Ui;
+use crate::ui::{Ui, with_ui};
 use crate::{EditConflictData, JobRow, Keys};
 use i_slint_backend_testing::{AccessibleRole, ElementHandle, ElementQuery};
 use slint::platform::{Key, WindowEvent as E};
@@ -545,6 +545,74 @@ fn a_tab_whose_question_goes_with_the_lock_leaves_the_keyboard_to_the_lock_scree
     ui.cover(false);
     window_keys_answer(ui, "unlocked");
     assert!(goes_on(ui, &one));
+}
+
+/// An update that was ready behind the lock is offered as the lock goes. It has the keyboard then, not the tab whose
+/// question the lock took away, which has it again once the update is closed.
+#[test]
+fn an_update_offered_at_the_unlock_has_the_keyboard_before_the_tab_behind_it() {
+    use shellglow_core::engine::UpdateStep;
+    let w = world();
+    let ui = &w.ui;
+    let a = ui.api();
+    let _in = w._rt.enter();
+    ui.core.create_vault(&shellglow_core::secret::Secret::new(MASTER)).unwrap();
+    ui.pin_offered.set(true);
+    let one = connected(&w, "one");
+    ui.go("keys");
+    tab_to(ui, &tab_element(ui, "one"));
+    key(ui, Key::Delete);
+    assert!(a.get_prompt_open());
+    ui.action("lock");
+    assert!(a.get_locked() && !a.get_prompt_open());
+    ui.core.update_step_for_test(UpdateStep::Ready("update".into()));
+    a.invoke_unlock(MASTER.into());
+    assert!(!a.get_locked() && a.get_update_open(), "offered in the same step");
+    key(ui, Key::Escape);
+    assert!(!a.get_update_open(), "Escape doesn't reach the update");
+    key(ui, Key::Delete);
+    assert!(a.get_prompt_open(), "the tab has the keyboard again");
+    assert!(goes_on(ui, &one));
+}
+
+/// What opens by itself under the question about a tab has the keyboard once that is answered, not the tab behind
+/// it, which has it again once what opened is closed too.
+#[test]
+fn a_dialog_under_a_tab_s_question_has_the_keyboard_before_the_tab_behind_it() {
+    let w = world();
+    let ui = &w.ui;
+    let a = ui.api();
+    let _in = w._rt.enter();
+    let one = connected(&w, "one");
+    ui.go("keys");
+    tab_to(ui, &tab_element(ui, "one"));
+    // No script runs here: what it would ask has nothing to type in, and any answer closes it.
+    a.set_script_form_first(-1);
+    a.on_script_form_answer(|_| with_ui(|ui| ui.api().set_script_form_open(false)));
+    let conflict = EditConflictData {
+        open: true,
+        id: "edit-1".into(),
+        name: "notes.txt".into(),
+        ..EditConflictData::default()
+    };
+    let opens: [(&str, &dyn Fn()); 4] = [
+        ("a file changed on the server", &|| a.set_edit_conflict(conflict.clone())),
+        ("what a script asks", &|| a.set_script_form_open(true)),
+        ("hosts another start brings in", &|| ui.import_open()),
+        ("Proton Pass's program", &|| ui.pass_install_open()),
+    ];
+    for (what, open) in opens {
+        key(ui, Key::Delete);
+        assert!(a.get_prompt_open(), "{what}: Delete doesn't reach the tab");
+        open();
+        key(ui, Key::Escape);
+        assert!(!a.get_prompt_open() && a.get_covered(), "{what}: Escape is for the question over it");
+        key(ui, Key::Escape);
+        assert!(!a.get_covered(), "{what}: Escape doesn't reach it");
+        assert!(goes_on(ui, &one), "{what}");
+    }
+    key(ui, Key::Delete);
+    assert!(a.get_prompt_open(), "the tab has the keyboard again");
 }
 
 /// A host's sheet lies beside the tabs, and a page's own dialog can be left open on that page: neither keeps the
