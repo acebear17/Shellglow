@@ -717,12 +717,13 @@ async fn prompt_after(s: &Live, before: &str) {
 }
 
 /// Wait until `shell`, which just started, takes what is typed. PowerShell shows its first prompt before it reads any
-/// key, and outside Windows an Enter that comes so soon is lost. So it is sent numbered comments until the newest one
-/// has run, as then no older one is still on its way. The app has the same gap when it types there by itself, and these
-/// tests don't cover that.
+/// key, and outside Windows an Enter that comes so soon is lost. So there it is sent numbered comments until the newest
+/// one has run, as then no older one is still on its way. This needs a prompt of one line that stays the same, as its
+/// own is. The app has the same gap when it types there by itself, and these tests don't cover that.
 async fn first_prompt(s: &Live, shell: &str) {
     prompt_after(s, "").await;
-    if !shell.starts_with("PowerShell") {
+    // Windows keeps an Enter as the key it is until somebody reads it.
+    if cfg!(windows) || !shell.starts_with("PowerShell") {
         return;
     }
     let prompt = s.with(|t| t.question_text());
@@ -1263,7 +1264,7 @@ async fn a_macro_ends_a_program_and_then_changes_folder() {
         let folder = format!("{root}/{n}");
         std::fs::create_dir(&folder).unwrap();
         p.folder = Some(root.clone());
-        let s = w.core.open_program(p, (160, 30)).unwrap();
+        let s = w.core.open_program(p.clone(), (160, 30)).unwrap();
         let shown = || s.with(|t| t.all_text());
         let there = async |to: &str| w.core.session_folder(&s.id).await.is_some_and(|f| real(&f) == real(to));
         let goes = async |to: &str| {
@@ -1282,6 +1283,7 @@ async fn a_macro_ends_a_program_and_then_changes_folder() {
             let waits = || s.with(|t| t.cursor_text() == "Reads:") && s.quiet_for() > QUIET;
             until_so(&s, "it reads", async || waits()).await;
         };
+        first_prompt(&s, &p.label).await;
         goes(&root).await;
         runs().await;
         w.core.record_macro(&s.id, true).unwrap();
