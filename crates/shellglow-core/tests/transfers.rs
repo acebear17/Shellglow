@@ -437,14 +437,18 @@ fn cancelling_between_two_servers_cleans_up_and_leaves_both_usable() {
 fn keeping_transfers_can_be_turned_on_later() {
     use shellglow_policy::Value;
     let root = root();
-    let rt = runtime();
-    let core = app(&root, &rt);
+    let first = runtime();
+    let core = app(&root, &first);
     core.settings.set("transfer.keep_queue", Value::Bool(false)).unwrap();
     core.transfers.close();
     drop(core);
+    // What the app began at its start can have it, and so the open file, a little longer, and Windows deletes no
+    // open file. This waits until all of that has ended.
+    drop(first);
     let file = root.join("profile/transfers/queue.db");
     std::fs::remove_dir_all(root.join("profile/transfers")).unwrap();
 
+    let rt = runtime();
     let core = app(&root, &rt);
     assert!(!file.exists(), "nothing is made while nothing may be kept");
     std::fs::write(root.join("a"), "a").unwrap();
