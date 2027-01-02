@@ -615,6 +615,31 @@ fn a_dialog_under_a_tab_s_question_has_the_keyboard_before_the_tab_behind_it() {
     assert!(a.get_prompt_open(), "the tab has the keyboard again");
 }
 
+/// A tab's menu takes the keyboard from it as well. The question before sharing opens as the menu closes and has the
+/// keyboard then, not the tab behind it, which has it again once that is answered.
+#[test]
+fn sharing_from_a_tab_s_menu_has_the_keyboard_before_the_tab_behind_it() {
+    let w = world();
+    let ui = &w.ui;
+    let a = ui.api();
+    let _in = w._rt.enter();
+    ui.core.set_ai(true).unwrap();
+    let one = connected(&w, "one");
+    ui.go("keys");
+    tab_to(ui, &tab_element(ui, "one"));
+    with(ui, &[Key::Shift], Key::F10);
+    assert!(a.get_menu_open(), "Shift+F10 opens the tab's menu");
+    assert_eq!(a.get_menu().row_data(0).unwrap().id, "share-ai");
+    key(ui, Key::DownArrow);
+    key(ui, "\n");
+    assert!(!a.get_menu_open() && a.get_share_open(), "it opens as the menu closes");
+    key(ui, Key::Escape);
+    assert!(!a.get_share_open(), "Escape doesn't reach it");
+    key(ui, Key::Delete);
+    assert!(a.get_prompt_open(), "the tab has the keyboard again");
+    assert!(goes_on(ui, &one));
+}
+
 /// A host's sheet lies beside the tabs, and a page's own dialog can be left open on that page: neither keeps the
 /// keyboard from a tab that stays.
 #[test]
