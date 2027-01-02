@@ -21,7 +21,7 @@
 10. **The vault's binding** (ADR 0020 D4): `systemd-creds` and `busctl` are the computer's, at the same fixed system paths, started outside the sandbox as in item 7; the Secret Service is reached over the session bus (`org.freedesktop.secrets`), the whole keyring as for a native install, not the narrower portal, since the binding speaks to the Secret Service itself.
 11. **AI apps reach Shellglow** through `flatpak run --command=shellglow-mcp io.github.acebear17.Shellglow`, which is what Shellglow writes into their settings, and the socket lives in the app's runtime folder that Flatpak shares between its instances (ADR 0010).
 12. **The desktop** knows it by its app id: the window, notices, the launcher and the AppStream file carry `io.github.acebear17.Shellglow` in the Flatpak, `shellglow` elsewhere (item 2). The tray and notices use their D-Bus names (`org.kde.StatusNotifierWatcher`, `org.freedesktop.Notifications`).
-13. **Checks.** `packages.yml` builds each bundle on its own kind of machine, installs it, starts it, takes its picture, and runs a program outside the sandbox from inside it. The parts that change what is started or read are unit tested on every system.
+13. **Checks.** `packages.yml` builds each bundle on its own kind of machine, installs it, starts it, takes its picture, and runs a program outside the sandbox from inside it. The parts that change what is started or read are unit tested on every system. (2026-12-27: the installed program itself is tried as well, its shell, the computer's policy and the ending of what a tab started, as far as `packaging/flatpak/check.sh` can show them.)
 
 ### Amended 2026-12-27 — the Arch User Repository
 
