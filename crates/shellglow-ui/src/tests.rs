@@ -425,12 +425,13 @@ fn settings_change_and_bad_values_are_refused() {
     assert!(ui.app.global::<Theme>().get_still());
 }
 
-/// Three sessions, each in its own tab.
+/// Three connected sessions, each in its own tab.
 fn three_tabs(w: &World) -> Vec<String> {
     let _in = w._rt.enter();
     for t in ["one", "two", "three"] {
         let link = shellglow_core::session::replay(vec![(0, t.into()), (9_000_000, Vec::new())]);
         let s = w.ui.core.open_link(t, link, (80, 24));
+        connects(&s);
         w.ui.show_session(&s);
     }
     titles(&w.ui)
