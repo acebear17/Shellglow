@@ -377,6 +377,16 @@ class Plan(Case):
         self.answers[path] = detail
         self.assertTrue(winget.plan(get, REPOSITORY, again=True).send)
 
+    def test_the_folder_counts_in_capitals_and_small_letters(self):
+        # Windows takes them for one folder, and so does winget-pkgs.
+        for folder in winget.FOLDER.lower(), winget.FOLDER.upper():
+            files = [("added", f"{folder}/0.5.0/{name}") for name in winget.FILES]
+            for where in "searched", "others":
+                self.searched, self.others = [], []
+                setattr(self, where, [pull(7, files=files)])
+                with self.subTest(folder, where=where):
+                    self.assertEqual(self.plan().pull, 7)
+
     def test_two_open_ones_are_for_a_person(self):
         self.searched = [pull(7), pull(8, who="someone-else")]
         with self.assertRaisesRegex(winget.Refused, "more than one"):
@@ -777,6 +787,17 @@ class Manifests(Case):
                 self.installer(manifest().replace(old, new))
                 self.verify()
 
+    def test_the_published_installers_are_compared_without_another_set_too(self):
+        # As the job that sends calls it: nothing else would notice another file or address there.
+        whole = manifest()
+        for what, text in {"hash": whole.replace("A" * 64, "C" * 64), "hash of one entry": whole.replace("A" * 64, "C" * 64, 1),
+                           "hash of the other processor": whole.replace("A" * 64, "B" * 64),
+                           "address": whole.replace("/v0.5.0/", "/latest/"), "address of one entry": whole.replace("/v0.5.0/", "/latest/", 1),
+                           "host": whole.replace("https://github.com/example", "https://example.com")}.items():
+            self.installer(text)
+            with self.subTest(what), self.assertRaisesRegex(winget.Refused, "don't name exactly the published installers"):
+                winget.verify(self.get, REPOSITORY, "0.5.0", self.folder)
+
     def test_what_the_installers_do_not_give_is_refused(self):
         whole = manifest()
         entry = whole[whole.index("- Architecture"):whole.index("- Architecture", whole.index("- Architecture") + 1)]
@@ -858,12 +879,21 @@ class Manifests(Case):
         with self.assertRaisesRegex(winget.Refused, "ZIP"):
             winget.unpack(self.top / "winget-manifests.zip", self.top / "other")
 
-    def confirm(self, texts=None, tries=1, **changes):
+    def confirm(self, texts=None, tries=1, submitter=SUBMITTER, **changes):
         self.others = [pull(9) | changes]
         for file, text in zip(self.others[0]["files"], (texts or the_three()).values()):
-            self.answers[f"repos/{FORK}/contents/{file['filename']}?ref=c0ffee"] = {
+            self.answers[f"repos/{submitter}/winget-pkgs/contents/{file['filename']}?ref=c0ffee"] = {
                 "sha": file["sha"], "content": base64.b64encode(text.encode()).decode()}
-        return winget.confirm(self.get, "0.5.0", self.folder, 9, SUBMITTER, tries, lambda _: None)
+        return winget.confirm(self.get, "0.5.0", self.folder, 9, submitter, tries, lambda _: None)
+
+    def test_an_account_is_the_same_in_capitals(self):
+        # GitHub's names don't tell capitals apart, and it answers with them as the account wrote them.
+        head = pull(9)["head"]
+        for what, given in {"account": {"user": {"login": SUBMITTER.title()}},
+                            "fork": {"head": head | {"repo": {"full_name": FORK.title()}}},
+                            "the one asked for": {"submitter": SUBMITTER.title()}}.items():
+            with self.subTest(what):
+                self.assertEqual(self.confirm(**given), "https://example.com/9 at c0ffee")
 
     def test_the_pull_request_holds_what_was_checked(self):
         # wingetcreate writes them again: its own quotes, a line on top, keys in another order.
