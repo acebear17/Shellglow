@@ -27,11 +27,12 @@
 # It asks sudo for a lock (/run/shellglow-check.lock: one trial on a computer at a time) and for (b) and (c), which
 # need /etc/shellglow/policies/managed/check.json and the folders missing for it. The file is made by this account
 # and kept open from then on; root gives it its name, which fails where anything has that name, and its owner. A
-# folder is root's, and kept open from the moment after it was made. On every way out the check takes away what
-# it made, and only while that is still as the check left it: what was changed meanwhile stays, and the check
-# fails. When it can't take something away, it fails and names what is left. When it is killed outright (kill -9,
-# the power), nothing is taken away: the lock stays, and so does the file, which turns local shells off for every
-# account while it is still root's (until (c)). It refuses to run as root, where a managed policy is there
+# folder is root's, and kept open from the moment after it was made. On every way out, a signal's (HUP, INT, QUIT,
+# PIPE, TERM) among them, the check takes away what it made, and only while that is still as the check left it:
+# what was changed meanwhile, or holds something else, stays, and the check fails. When it can't take something
+# away, it fails and names what is left. When it is killed outright (kill -9, another signal, the power), nothing is
+# taken away: the lock stays, and so does the file, which turns local shells off for every account while it is
+# still root's (until (c)). It refuses to run as root, where a managed policy is there
 # already, beside another Shellglow, and in an account whose Flatpak has a vault: the vault is the account's,
 # whatever the data folder. Only made-up data, on a computer or in an account that can be thrown away.
 set -eu
@@ -51,7 +52,7 @@ try=""           # the try that is on
 launcher=""      # its `flatpak run`, a child of this shell, until the check is done with it
 instance=""      # the number Flatpak gave that start, once it was read
 child_pid=""     # the process Flatpak ends for that number
-locked=""        # set while the lock is this trial's
+locked=""        # what `pin` noted of the lock (kept open on 5), while it is this trial's
 policy_pinned="" # device and inode of the policy file, kept open on descriptor 9, while the check answers for it
 policy_owner=""  # the user and group of that file as the check left it: this account's, root's, this account's again
 managed_was=""   # the folder that file is in when the file gets its name: device:inode, owner, permissions
@@ -75,13 +76,26 @@ fail() {
     exit 1
 }
 
+# From here on no signal counts: the check is leaving.
+deaf() { trap '' HUP INT QUIT PIPE TERM; }
+
+# The way out is called, not left to `exit`: a signal that comes when the shell is leaving already, before the way
+# out ignores them, would end it there, and the shell doesn't start it a second time.
 on_signal() {
-    if [ -n "$held" ]; then signalled=$1; else exit "$1"; fi
+    if [ -n "$held" ]; then
+        signalled=$1
+    else
+        deaf
+        cleanup "$1"
+    fi
 }
 
 release() {
     held=""
-    if [ -n "$signalled" ]; then exit "$signalled"; fi
+    if [ -n "$signalled" ]; then
+        deaf
+        cleanup "$signalled"
+    fi
 }
 
 # Keeps $1 open on descriptor $2 until the check ends, and leaves its device and inode in `pinned`. While a file
@@ -102,13 +116,14 @@ pin() {
 # check left it, and only then does $1 to it. As the check left it is: the user and group it gave the file, permissions
 # 644, and the very bytes it wrote, compared as they are and not through a shell's variable, which loses some.
 # Except for `remove`, the folder the file is in has to be as it was when the file got its name, too: the same
-# folder, owner and permissions. The app passes over a file for its permissions, its contents or its folder as
-# well as for its owner, so a try shows something about the owner only when the rest is as it should be. The
-# group is compared because it is the check's to leave as it was; the app doesn't look at it.
+# folder, owner and permissions, with nothing else in it. The app passes over a file for its permissions, its
+# contents or its folder as well as for its owner, and reads every file there, so a try shows something about the
+# owner only when the rest is as it should be. The group is compared because it is the check's to leave as it was;
+# the app doesn't look at it.
 # `root` and `account` give the file to root or to this account; `remove`; `look` does nothing more.
 # 0: done. 10: no file of that name. 11: it isn't the check's file, or isn't as the check left it. 14: the folder
-# isn't as it was. Anything else: couldn't look, or couldn't do it. After 10 and 11 the check no longer answers
-# for what has the name, and nothing later touches it.
+# isn't as it was. 15: it holds something else. Anything else: couldn't look, or couldn't do it. After 10 and 11
+# the check no longer answers for what has the name, and nothing later touches it.
 policy_do() {
     did=0
     held=yes
@@ -132,6 +147,8 @@ policy_do() {
         if [ "$1" != remove ]; then
             folder=$(stat -c "%d:%i %u %a" "$7") || exit 12
             [ "$folder" = "$8" ] || exit 14
+            inside=$(ls -A "$7") || exit 12
+            [ "$inside" = "${2##*/}" ] || exit 15
         fi
         case "$1" in
         root) chown 0:0 "$2" || exit 13 ;;
@@ -162,6 +179,7 @@ policy_failed() {
     11) fail "($1) $policy wasn't the file the check made, or not as the check left it (its owner or group, its permissions or its bytes), $3, so the try shows nothing: left as it is" ;;
     13) fail "($1) couldn't change the owner of $policy $3" ;;
     14) fail "($1) $managed wasn't as it was when the file got its name (another folder, owner or permissions) $3, so the try shows nothing" ;;
+    15) fail "($1) $managed held something else than the check's file $3, so the try shows nothing" ;;
     *) fail "($1) couldn't look at $policy $3, so the try shows nothing" ;;
     esac
 }
@@ -172,6 +190,22 @@ policy_stood() {
     result=0
     policy_do look || result=$?
     [ "$result" = 0 ] || policy_failed "$1" "$result" "when the try was over"
+}
+
+# Removes folder $1, as root and in one go, and only while it is the one `pin` noted as $2. 0: removed. 10: no
+# folder of that name. 11: another one has the name, or its owner, group or permissions aren't what they were.
+# 12: it isn't empty. Anything else: couldn't look, or couldn't remove it.
+folder_away() {
+    # shellcheck disable=SC2016 # expanded by root's shell
+    sudo sh -c '
+        if [ ! -e "$1" ] && [ ! -L "$1" ]; then exit 10; fi
+        if [ -L "$1" ] || [ ! -d "$1" ]; then exit 11; fi
+        now=$(stat -c %d:%i:%u:%g:%a "$1") || exit 1
+        [ "$now" = "$2" ] || exit 11
+        if rmdir "$1" 2> /dev/null; then exit 0; fi
+        inside=$(ls -A "$1") || exit 1
+        [ -z "$inside" ] || exit 12
+        exit 1' sh "$1" "$2"
 }
 
 # The policy file and the folders this trial made, away again, and nothing else. What couldn't be taken away
@@ -198,9 +232,8 @@ policy_away() {
             ;;
         esac
     fi
-    # Deepest first. 10: no folder of that name. 11: another one has the name, or its owner, group or permissions
-    # aren't what they were. 12: it isn't empty, which is no failure when what it holds is somebody else's. A
-    # signal waits until what was removed is noted, or the way out would take it for gone.
+    # Deepest first. One that isn't empty stays, and is the check's own left behind, whoever filled it. A signal
+    # waits until what was removed is noted, or the way out would take it for gone.
     kept=""
     held=yes
     for entry in $folders_made; do
@@ -212,16 +245,7 @@ policy_away() {
             continue
         fi
         result=0
-        # shellcheck disable=SC2016 # expanded by root's shell
-        sudo sh -c '
-            if [ ! -e "$1" ] && [ ! -L "$1" ]; then exit 10; fi
-            if [ -L "$1" ] || [ ! -d "$1" ]; then exit 11; fi
-            now=$(stat -c %d:%i:%u:%g:%a "$1") || exit 1
-            [ "$now" = "$2" ] || exit 11
-            if rmdir "$1" 2> /dev/null; then exit 0; fi
-            inside=$(ls -A "$1") || exit 1
-            [ -z "$inside" ] || exit 12
-            exit 1' sh "$folder" "${entry#*=}" || result=$?
+        folder_away "$folder" "${entry#*=}" || result=$?
         case "$result" in
         0) ;;
         10)
@@ -233,11 +257,11 @@ policy_away() {
             away=1
             ;;
         12)
-            if [ -n "$policy_pinned" ] || [ -n "$kept" ]; then
-                kept="$kept $entry"
-            else
-                echo "::warning::$folder, which the check made, holds something that isn't the check's, or isn't as the check left it: left as it is" >&2
+            if [ -z "$policy_pinned" ] && [ -z "$kept" ]; then
+                echo "::error::$folder, which the check made, holds something that isn't the check's, or isn't as the check left it: left as it is" >&2
             fi
+            kept="$kept $entry"
+            away=1
             ;;
         *)
             echo "::error::couldn't remove $folder" >&2
@@ -588,19 +612,39 @@ probes_away() {
     return "$away"
 }
 
+# The way out. $1: the exit code, when a signal is the reason.
 cleanup() {
-    code=$?
-    set +e
+    code=${1:-$?}
+    # Nothing interrupts the way out, and every wait in it has an end. Where nobody reads what it says any more, a
+    # line it can't write fails, and the next step is made.
+    deaf
     trap - EXIT
-    # Nothing interrupts the way out, and every wait in it has an end.
-    trap '' INT TERM HUP
+    set +e
+    # A signal may have come while the shell's own messages were turned away for a moment.
+    exec 2>&4
     held=""
     signalled=""
     leaving=yes
     policy_away || [ "$code" != 0 ] || code=1
     end_app || [ "$code" != 0 ] || code=1
     probes_away || [ "$code" != 0 ] || code=1
-    if [ -n "$locked" ] && sudo rmdir "$lock"; then locked=""; fi
+    if [ -n "$locked" ]; then
+        result=0
+        folder_away "$lock" "$locked" || result=$?
+        case "$result" in
+        0) locked="" ;;
+        10)
+            echo "::error::$lock was gone before the check took it away: somebody else removed it, so another trial may have run beside this one" >&2
+            locked=""
+            [ "$code" != 0 ] || code=1
+            ;;
+        11)
+            echo "::error::$lock isn't the one the check made any more, or not as the check left it: left as it is, it may be another trial's" >&2
+            locked=""
+            [ "$code" != 0 ] || code=1
+            ;;
+        esac
+    fi
     remains=""
     if [ -n "$policy_pinned" ]; then remains="$remains $policy"; fi
     for entry in $folders_made; do remains="$remains ${entry%%=*}"; done
@@ -622,10 +666,13 @@ cleanup() {
     if [ "$code" = 0 ] && [ -n "$summary" ]; then echo "$summary"; fi
     exit "$code"
 }
+exec 4>&2
 trap cleanup EXIT
-trap 'on_signal 130' INT
-trap 'on_signal 143' TERM
 trap 'on_signal 129' HUP
+trap 'on_signal 130' INT
+trap 'on_signal 131' QUIT
+trap 'on_signal 141' PIPE
+trap 'on_signal 143' TERM
 
 [ "$me" != 0 ] || fail "run it as the account the Flatpak is installed for, not as root: it asks sudo itself"
 command -v flatpak > /dev/null || fail "flatpak isn't installed"
@@ -678,8 +725,10 @@ fi
 # One trial on a computer at a time: the policy is the whole computer's. /run is emptied when the computer starts.
 held=yes
 if sudo mkdir -m 755 "$lock"; then
-    locked=yes
+    locked=unknown
+    if pin "$lock" 5; then locked=$pinned; fi
     release
+    [ -n "$pinned" ] || fail "couldn't keep $lock open, so it can't be told from another trial's: take it away by hand (sudo rmdir $lock)"
 else
     release
     fail "couldn't take $lock: another trial runs on this computer, a killed one left the folder (then: sudo rmdir $lock), or sudo said no"
@@ -720,7 +769,7 @@ EOF
 
 # Starts the app in the background with a new data folder. $1: the name of the try, then what it is to do.
 # Flatpak writes the number of the instance it starts to descriptor 3, which is how the check knows its own.
-# What the check keeps open for itself (6 to 9) isn't handed on.
+# What the check keeps open for itself (4 to 9) isn't handed on.
 start() {
     try=$1
     shift
@@ -728,7 +777,7 @@ start() {
     mkdir "$work/profile-$try"
     held=yes
     flatpak run --instance-id-fd=3 "$app" --profile "$work/profile-$try" "$@" \
-        > "$work/$try.log" 2>&1 3> "$work/$try.instance" 6<&- 7<&- 8<&- 9<&- &
+        > "$work/$try.log" 2>&1 3> "$work/$try.instance" 4>&- 5<&- 6<&- 7<&- 8<&- 9<&- &
     launcher=$!
     release
 }
