@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 # Shellglow in winget
 
-How a release reaches winget's catalog, [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs). The decision is in [ADR 0034](../adr/0034-branded-windows-installers.md), items 22 and 24 to 27.
+How a release reaches winget's catalog, [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs). [ADR 0034](../adr/0034-branded-windows-installers.md), items 22 and 24 to 27, describes it.
 
 The first release `winget.yml` can send is 0.4.0: up to 0.3.1 there was a separate installer for each scope.
 
