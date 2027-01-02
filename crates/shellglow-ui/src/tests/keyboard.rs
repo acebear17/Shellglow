@@ -163,6 +163,89 @@ fn columns_are_sorted_from_the_keyboard_and_rows_say_they_are_selected() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// Delete pressed in the file list: the question it opens, answered with Escape.
+fn delete_asks(ui: &Ui) -> String {
+    key(ui, Key::Delete);
+    assert!(ui.api().get_prompt_open(), "Delete asks first");
+    let title = ui.api().get_prompt_title().to_string();
+    key(ui, Key::Escape);
+    assert!(!ui.api().get_prompt_open());
+    title
+}
+
+/// The same folder with three more files in it, whose names start with a dot, all of them shown.
+fn files_with_dots(w: &World) -> std::path::PathBuf {
+    let dir = files(w);
+    let _in = w._rt.enter();
+    let ui = &w.ui;
+    for name in [".x", ".y", ".z"] {
+        std::fs::write(dir.join(name), name).unwrap();
+    }
+    let path = dir.to_string_lossy().replace('\\', "/");
+    let listed = w._rt.block_on(ui.core.local_files().list(&path)).unwrap();
+    ui.state.borrow_mut().sides.entry(0).or_default().files = listed;
+    ui.file_hidden(0);
+    assert!(ui.api().get_left().hidden);
+    dir
+}
+
+#[test]
+fn what_a_filter_hides_is_no_longer_chosen() {
+    let w = world();
+    let ui = &w.ui;
+    let dir = files(&w);
+    tab_to(ui, &file_list(ui));
+    key(ui, Key::DownArrow);
+    with(ui, &[Key::Shift], Key::DownArrow);
+    with(ui, &[Key::Shift], Key::DownArrow);
+    assert_eq!(chosen(ui), ["a.txt", "b.txt", "c.txt"]);
+    // Only the folder is left to see. Nothing is chosen, so Delete takes the row the keys are on.
+    ui.file_filter(0, "sub");
+    assert_eq!(delete_asks(ui), ui.say("remove-files", "sub", ""));
+    ui.file_filter(0, "");
+    assert_eq!(chosen(ui), ["sub"]);
+    assert_eq!(ui.api().get_left().chosen, 1);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn what_a_filter_still_shows_stays_chosen() {
+    let w = world();
+    let ui = &w.ui;
+    let dir = files(&w);
+    tab_to(ui, &file_list(ui));
+    key(ui, Key::DownArrow);
+    with(ui, &[Key::Shift], Key::DownArrow);
+    assert_eq!(chosen(ui), ["a.txt", "b.txt"]);
+    // "sub" and "b.txt" are left. The keys go to the folder, and Delete still means the chosen file.
+    ui.file_filter(0, "b");
+    with(ui, &[Key::Control], Key::UpArrow);
+    assert_eq!(ui.api().get_left().cursor, 0);
+    assert_eq!(delete_asks(ui), ui.say("remove-files", "b.txt", ""));
+    ui.file_filter(0, "");
+    assert_eq!(chosen(ui), ["b.txt"]);
+    assert_eq!(ui.api().get_left().chosen, 1);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn dot_files_hidden_again_are_no_longer_chosen() {
+    let w = world();
+    let ui = &w.ui;
+    let dir = files_with_dots(&w);
+    tab_to(ui, &file_list(ui));
+    key(ui, Key::DownArrow);
+    with(ui, &[Key::Shift], Key::DownArrow);
+    with(ui, &[Key::Shift], Key::DownArrow);
+    assert_eq!(chosen(ui), [".x", ".y", ".z"]);
+    ui.file_hidden(0);
+    assert_eq!(delete_asks(ui), ui.say("remove-files", "sub", ""));
+    ui.file_hidden(0);
+    assert_eq!(chosen(ui), ["sub"]);
+    assert_eq!(ui.api().get_left().chosen, 1);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 fn hosts(w: &World, names: &[&str]) {
     let _in = w._rt.enter();
     for name in names {

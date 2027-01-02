@@ -154,6 +154,635 @@ fn permissions_of_several_items_start_from_what_they_share_and_are_set_on_each()
 }
 
 #[test]
+fn permissions_and_copy_leave_filtered_files_alone() {
+    let w = world();
+    let dir = Folder::new();
+    let a = w.ui.api();
+    two_sides(&w, &dir);
+
+    // Permissions: sort downwards first so pruning runs while visible indices are still in order, then
+    // filter to a non-zero entry; only that visible file is asked about and changed.
+    let entries = vec![file("a", 0o100644), file("b", 0o100644), file("c", 0o100755)];
+    let fs = chosen_on(&w, &dir.0.join("right"), true, entries);
+    w.ui.file_sort(1, 0);
+    w.ui.file_filter(1, "c");
+    w.ui.side_action(1, "mode");
+    assert!(a.get_prompt_open());
+    assert_eq!(a.get_prompt_title(), "Permissions");
+    assert_eq!(a.get_prompt_text(), "755");
+    assert_eq!(a.get_right().chosen, 1);
+    super::answer(&w.ui, "600", true);
+    // Install the next fixture so side 1 drops `fs` and the wait covers the whole worker loop.
+    let all = chosen_on(&w, &dir.0.join("right"), true, vec![file("a", 0o100644), file("b", 0o100644)]);
+    super::wait_until(|| Arc::strong_count(&fs) == 1);
+    let set = fs.set.lock().unwrap().clone();
+    assert_eq!(set, vec![(dir.at("right/c"), 0o600)]);
+
+    // Control: without a filter, permissions still apply to every chosen file even when sorted downwards.
+    w.ui.file_filter(1, "");
+    assert_eq!(a.get_right().chosen, 2);
+    w.ui.side_action(1, "mode");
+    assert!(a.get_prompt_open());
+    assert_eq!(a.get_prompt_title(), "Permissions of 2 items");
+    assert_eq!(a.get_prompt_text(), "644");
+    super::answer(&w.ui, "600", true);
+    // Install the copy fixture so side 1 drops `all` and the wait covers the whole worker loop.
+    chosen_on(&w, &dir.0.join("right"), true, vec![file("a", 0o100644), file("b", 0o100755)]);
+    super::wait_until(|| Arc::strong_count(&all) == 1);
+    let set = all.set.lock().unwrap().clone();
+    assert_eq!(set, vec![(dir.at("right/a"), 0o600), (dir.at("right/b"), 0o600)]);
+
+    // Copy: with a filter active on a later entry, only the matching chosen file is queued.
+    w.ui.file_filter(1, "b");
+    assert_eq!(a.get_right().chosen, 1);
+    w.ui.file_copy(1);
+    assert_eq!(targets(&w), vec![dir.at("left/b")]);
+
+    // Clearing the filter brings hidden rows back without restoring them to the choice.
+    chosen_on(&w, &dir.0.join("right"), true, vec![file("a", 0o100644), file("b", 0o100755)]);
+    w.ui.file_filter(1, "b");
+    w.ui.file_filter(1, "");
+    assert_eq!(a.get_right().files.row_count(), 2);
+    assert_eq!(a.get_right().chosen, 1);
+    let chosen: Vec<String> =
+        a.get_right().files.iter().filter(|f| f.chosen).map(|f| f.name.to_string()).collect();
+    assert_eq!(chosen, ["b"]);
+
+    // Control: without a filter, copy queues every chosen file.
+    chosen_on(&w, &dir.0.join("right"), true, vec![file("c", 0o100644), file("d", 0o100755)]);
+    w.ui.file_filter(1, "");
+    assert_eq!(a.get_right().chosen, 2);
+    w.ui.file_copy(1);
+    assert_eq!(targets(&w), vec![dir.at("left/b"), dir.at("left/c"), dir.at("left/d")]);
+    w.ui.core.transfers.close();
+}
+
+#[test]
+fn shift_selection_follows_the_anchor_file_after_sorting() {
+    let w = world();
+    let dir = Folder::new();
+    let a = w.ui.api();
+    let rows = || a.get_right().files.iter().map(|f| f.name.to_string()).collect::<Vec<_>>();
+    let chosen =
+        || a.get_right().files.iter().filter(|f| f.chosen).map(|f| f.name.to_string()).collect::<Vec<_>>();
+    let entries = ["f", "e", "d", "c", "a", "b"].into_iter().map(|n| file(n, 0o100644)).collect();
+    chosen_on(&w, &dir.0.join("right"), true, entries);
+    w.ui.show_side(1);
+    assert_eq!(rows(), ["a", "b", "c", "d", "e", "f"]);
+
+    // Select "b" at ascending row 1 (backing index 5), then reverse the sort so "e" occupies row 1
+    // while "b" moves to row 4; Shift-selecting "d" at row 2 must span "d".."b" and leave "e" out.
+    w.ui.file_pick(1, 1, false, false);
+    assert_eq!(a.get_right().chosen, 1);
+    assert_eq!(chosen(), ["b"]);
+    w.ui.file_sort(1, 0);
+    assert_eq!(rows(), ["f", "e", "d", "c", "b", "a"]);
+    assert_eq!(a.get_right().chosen, 1);
+    assert_eq!(chosen(), ["b"]);
+    w.ui.file_pick(1, 2, false, true);
+    assert_eq!(a.get_right().chosen, 3);
+    assert_eq!(chosen(), ["d", "c", "b"]);
+
+    // Control: a plain click in the reversed list sets a fresh anchor for a later Shift-click.
+    w.ui.file_pick(1, 1, false, false);
+    assert_eq!(a.get_right().chosen, 1);
+    assert_eq!(chosen(), ["e"]);
+    w.ui.file_pick(1, 3, false, true);
+    assert_eq!(a.get_right().chosen, 3);
+    assert_eq!(chosen(), ["e", "d", "c"]);
+}
+
+#[test]
+fn keyboard_selection_keeps_its_anchor_across_sorting_and_ctrl_moves() {
+    let w = world();
+    let dir = Folder::new();
+    let a = w.ui.api();
+    let rows = || a.get_right().files.iter().map(|f| f.name.to_string()).collect::<Vec<_>>();
+    let check = |cursor: i32, expected: &[&str]| {
+        let side = a.get_right();
+        assert_eq!(side.cursor, cursor);
+        let chosen: Vec<_> = side.files.iter().filter(|f| f.chosen).map(|f| f.name.to_string()).collect();
+        assert_eq!(chosen.as_slice(), expected, "cursor at row {cursor}");
+        assert_eq!(side.chosen, expected.len() as i32);
+    };
+    let entries = ["f", "e", "d", "c", "a", "b"].into_iter().map(|n| file(n, 0o100644)).collect();
+    chosen_on(&w, &dir.0.join("right"), true, entries);
+    w.ui.show_side(1);
+    assert_eq!(rows(), ["a", "b", "c", "d", "e", "f"]);
+    w.ui.file_cursor(1, 1, false, false);
+    check(1, &["b"]);
+    w.ui.file_sort(1, 0);
+    assert_eq!(rows(), ["f", "e", "d", "c", "b", "a"]);
+    check(4, &["b"]);
+
+    // Ctrl-Up frames "c". Shift-Up still starts at "b", whose old row now holds "e".
+    w.ui.file_cursor(1, 3, true, false);
+    check(3, &["b"]);
+    w.ui.file_cursor(1, 2, false, true);
+    check(2, &["d", "c", "b"]);
+    w.ui.file_cursor(1, 1, false, true);
+    check(1, &["e", "d", "c", "b"]);
+    w.ui.file_cursor(1, 2, false, true);
+    check(2, &["d", "c", "b"]);
+
+    // Plain End starts a new range at "a". Ctrl-Up moves the frame back to the old anchor.
+    w.ui.file_cursor(1, 5, false, false);
+    check(5, &["a"]);
+    w.ui.file_cursor(1, 4, true, false);
+    check(4, &["a"]);
+    w.ui.file_cursor(1, 3, false, true);
+    check(3, &["c", "b", "a"]);
+}
+
+#[test]
+fn shift_click_starts_at_the_frame_when_a_filter_hides_the_anchor() {
+    let w = world();
+    let dir = Folder::new();
+    let a = w.ui.api();
+    let rows = || a.get_right().files.iter().map(|f| f.name.to_string()).collect::<Vec<_>>();
+    let check = |cursor: i32, expected: &[&str]| {
+        let side = a.get_right();
+        assert_eq!(side.cursor, cursor);
+        let chosen: Vec<_> = side.files.iter().filter(|f| f.chosen).map(|f| f.name.to_string()).collect();
+        assert_eq!(chosen.as_slice(), expected, "cursor at row {cursor}");
+        assert_eq!(side.chosen, expected.len() as i32);
+    };
+    let all = ["a.txt", "b.log", "c.txt", "d.txt", "e.txt", "f.txt", "g.txt", "h.txt"];
+    let entries = all.into_iter().rev().map(|name| file(name, 0o100644)).collect();
+    chosen_on(&w, &dir.0.join("right"), true, entries);
+    w.ui.show_side(1);
+    let hide_anchor = || {
+        assert_eq!(rows(), all);
+        w.ui.file_pick(1, 1, false, false);
+        check(1, &["b.log"]);
+        w.ui.file_cursor(1, 6, true, false);
+        check(6, &["b.log"]);
+        w.ui.file_filter(1, ".txt");
+        assert_eq!(rows(), ["a.txt", "c.txt", "d.txt", "e.txt", "f.txt", "g.txt", "h.txt"]);
+        check(5, &[]);
+    };
+
+    // The frame follows "g.txt". Starting at the old row 1 would select "c.txt" through "e.txt".
+    hide_anchor();
+    w.ui.file_pick(1, 3, false, true);
+    check(3, &["e.txt", "f.txt", "g.txt"]);
+    w.ui.file_filter(1, "");
+    check(4, &["e.txt", "f.txt", "g.txt"]);
+
+    // Bring "b.log" back before Shift-clicking. The frame can still move freely with Ctrl.
+    let hide_then_clear = || {
+        hide_anchor();
+        w.ui.file_filter(1, "");
+        assert_eq!(rows(), all);
+        check(6, &[]);
+    };
+    hide_then_clear();
+    w.ui.file_cursor(1, 5, true, false);
+    check(5, &[]);
+    w.ui.file_pick(1, 3, false, true);
+    check(3, &["d.txt", "e.txt", "f.txt"]);
+
+    // Click the old filtered row 5 from "h.txt". A stale row anchor would choose only "f.txt".
+    hide_then_clear();
+    w.ui.file_cursor(1, 7, true, false);
+    check(7, &[]);
+    w.ui.file_pick(1, 5, false, true);
+    check(5, &["f.txt", "g.txt", "h.txt"]);
+}
+
+fn right_file_names(w: &World) -> Vec<String> {
+    w.ui.api().get_right().files.iter().map(|f| f.name.to_string()).collect()
+}
+
+fn files_with_dotfile(w: &World, dir: &Folder) {
+    let names = [".draft", "skip.log", "a.txt", "keep.txt"];
+    let entries = names.into_iter().map(|name| file(name, 0o100644)).collect();
+    chosen_on(w, &dir.0.join("right"), true, entries);
+    w.ui.file_hidden(1);
+    assert!(w.ui.api().get_right().hidden);
+    assert_eq!(right_file_names(w), [".draft", "a.txt", "keep.txt", "skip.log"]);
+}
+
+fn check_file_choice(w: &World, expected: &[&str]) {
+    let side = w.ui.api().get_right();
+    let chosen: Vec<_> = side.files.iter().filter(|f| f.chosen).map(|f| f.name.to_string()).collect();
+    assert_eq!(chosen.as_slice(), expected);
+    assert_eq!(side.chosen, expected.len() as i32);
+}
+
+// Capture and cancel even a prompt that should never have opened.
+fn cancel_file_prompt(w: &World) -> Option<(String, Option<String>, bool)> {
+    let a = w.ui.api();
+    if !a.get_prompt_open() {
+        return None;
+    }
+    let title = a.get_prompt_title().to_string();
+    let field = a.get_prompt_field().then(|| a.get_prompt_text().to_string());
+    let danger = a.get_prompt_danger();
+    w.ui.prompt_done(false);
+    assert!(!a.get_prompt_open());
+    Some((title, field, danger))
+}
+
+fn expected_rename_prompt(w: &World, name: &str) -> (String, Option<String>, bool) {
+    (w.ui.say("rename", "", ""), Some(name.to_string()), false)
+}
+
+fn check_delete_and_rename(w: &World, target: Option<&str>) {
+    let a = w.ui.api();
+    assert!(!a.get_prompt_open());
+    let count_before_actions = a.get_right().chosen;
+    w.ui.file_remove(1);
+    let delete = cancel_file_prompt(w);
+    w.ui.side_action(1, "rename");
+    let rename = cancel_file_prompt(w);
+    let expected_delete = target.map(|name| {
+        let title = w.ui.say("remove-files", name, "");
+        assert!(title.contains(name), "the translated question {title:?} must name {name:?}");
+        (title, None, true)
+    });
+    let expected_rename = target.map(|name| expected_rename_prompt(w, name));
+    assert_eq!((delete, rename), (expected_delete, expected_rename));
+    assert_eq!(count_before_actions, target.as_slice().len() as i32);
+    check_file_choice(w, target.as_slice());
+}
+
+#[test]
+fn delete_and_rename_keep_only_the_visible_choice_when_dotfiles_are_hidden() {
+    let w = world();
+    let dir = Folder::new();
+    files_with_dotfile(&w, &dir);
+    w.ui.file_pick(1, 2, false, false);
+    w.ui.file_pick(1, 0, true, false);
+    check_file_choice(&w, &[".draft", "keep.txt"]);
+
+    // The frame falls back to "a.txt" when ".draft" disappears. Only "keep.txt" was also chosen.
+    w.ui.file_hidden(1);
+    assert_eq!(right_file_names(&w), ["a.txt", "keep.txt", "skip.log"]);
+    assert_eq!(w.ui.api().get_right().cursor, 0);
+    check_delete_and_rename(&w, Some("keep.txt"));
+    w.ui.file_hidden(1);
+    assert_eq!(right_file_names(&w), [".draft", "a.txt", "keep.txt", "skip.log"]);
+    check_file_choice(&w, &["keep.txt"]);
+}
+
+#[test]
+fn delete_and_rename_ask_nothing_when_the_only_choice_is_hidden() {
+    let w = world();
+    let dir = Folder::new();
+    files_with_dotfile(&w, &dir);
+    w.ui.file_pick(1, 0, false, false);
+    check_file_choice(&w, &[".draft"]);
+    w.ui.file_hidden(1);
+    assert_eq!(right_file_names(&w), ["a.txt", "keep.txt", "skip.log"]);
+    check_delete_and_rename(&w, None);
+    w.ui.file_hidden(1);
+    assert_eq!(right_file_names(&w), [".draft", "a.txt", "keep.txt", "skip.log"]);
+    check_file_choice(&w, &[]);
+}
+
+#[test]
+fn delete_and_rename_keep_the_selected_match_when_filtering() {
+    let w = world();
+    let dir = Folder::new();
+    files_with_dotfile(&w, &dir);
+    w.ui.file_pick(1, 2, false, false);
+    w.ui.file_filter(1, ".txt");
+    assert_eq!(right_file_names(&w), ["a.txt", "keep.txt"]);
+    check_delete_and_rename(&w, Some("keep.txt"));
+
+    // Repeat with a second chosen file that the filter excludes.
+    w.ui.file_filter(1, "");
+    w.ui.file_pick(1, 3, true, false);
+    check_file_choice(&w, &["keep.txt", "skip.log"]);
+    w.ui.file_filter(1, ".txt");
+    assert_eq!(right_file_names(&w), ["a.txt", "keep.txt"]);
+    check_delete_and_rename(&w, Some("keep.txt"));
+    w.ui.file_filter(1, "");
+    assert_eq!(right_file_names(&w), [".draft", "a.txt", "keep.txt", "skip.log"]);
+    check_file_choice(&w, &["keep.txt"]);
+
+    // "skip.log" is visible again but has lost its selection. Now hide the only remaining choice.
+    w.ui.file_filter(1, ".log");
+    assert_eq!(right_file_names(&w), ["skip.log"]);
+    check_delete_and_rename(&w, None);
+}
+
+// Exercise Rename before any other action can change the selection or the frame.
+fn check_rename_first(w: &World, target: Option<&str>) {
+    let a = w.ui.api();
+    assert!(!a.get_prompt_open());
+    let count_before = a.get_right().chosen;
+    w.ui.side_action(1, "rename");
+    let rename = cancel_file_prompt(w);
+    assert_eq!(rename, target.map(|name| expected_rename_prompt(w, name)));
+    assert_eq!(count_before, target.as_slice().len() as i32);
+    check_file_choice(w, target.as_slice());
+}
+
+#[test]
+fn rename_uses_the_visible_choice_after_hiding_dotfiles() {
+    let w = world();
+    let dir = Folder::new();
+    files_with_dotfile(&w, &dir);
+    w.ui.file_pick(1, 2, false, false);
+    w.ui.file_pick(1, 0, true, false);
+    check_file_choice(&w, &[".draft", "keep.txt"]);
+    w.ui.file_hidden(1);
+    assert_eq!(right_file_names(&w), ["a.txt", "keep.txt", "skip.log"]);
+    assert_eq!(w.ui.api().get_right().cursor, 0);
+    check_rename_first(&w, Some("keep.txt"));
+}
+
+#[test]
+fn rename_asks_nothing_after_hiding_the_only_chosen_dotfile() {
+    let w = world();
+    let dir = Folder::new();
+    files_with_dotfile(&w, &dir);
+    w.ui.file_pick(1, 0, false, false);
+    check_file_choice(&w, &[".draft"]);
+    w.ui.file_hidden(1);
+    assert_eq!(right_file_names(&w), ["a.txt", "keep.txt", "skip.log"]);
+    check_rename_first(&w, None);
+}
+
+#[test]
+fn rename_uses_the_selected_match_after_filtering_out_another_choice() {
+    let w = world();
+    let dir = Folder::new();
+    files_with_dotfile(&w, &dir);
+    w.ui.file_pick(1, 2, false, false);
+    w.ui.file_pick(1, 3, true, false);
+    check_file_choice(&w, &["keep.txt", "skip.log"]);
+    w.ui.file_filter(1, ".txt");
+    assert_eq!(right_file_names(&w), ["a.txt", "keep.txt"]);
+    assert_eq!(w.ui.api().get_right().cursor, 0);
+    check_rename_first(&w, Some("keep.txt"));
+}
+
+#[test]
+fn rename_asks_nothing_after_filtering_out_the_only_choice() {
+    let w = world();
+    let dir = Folder::new();
+    files_with_dotfile(&w, &dir);
+    w.ui.file_pick(1, 2, false, false);
+    check_file_choice(&w, &["keep.txt"]);
+    w.ui.file_filter(1, ".log");
+    assert_eq!(right_file_names(&w), ["skip.log"]);
+    check_rename_first(&w, None);
+
+    // The same filtered row can be renamed when it was explicitly chosen.
+    w.ui.file_filter(1, "");
+    check_file_choice(&w, &[]);
+    w.ui.file_pick(1, 3, false, false);
+    check_file_choice(&w, &["skip.log"]);
+    w.ui.file_filter(1, ".log");
+    assert_eq!(right_file_names(&w), ["skip.log"]);
+    check_rename_first(&w, Some("skip.log"));
+}
+
+#[test]
+fn shift_up_starts_at_the_frame_after_hiding_the_anchor_dotfile() {
+    let w = world();
+    let dir = Folder::new();
+    let a = w.ui.api();
+    files_with_dotfile(&w, &dir);
+    w.ui.file_cursor(1, 0, false, false);
+    check_file_choice(&w, &[".draft"]);
+    w.ui.file_cursor(1, 3, true, false);
+    assert_eq!(a.get_right().cursor, 3);
+    check_file_choice(&w, &[".draft"]);
+
+    w.ui.file_hidden(1);
+    assert_eq!(right_file_names(&w), ["a.txt", "keep.txt", "skip.log"]);
+    assert_eq!(a.get_right().cursor, 2);
+
+    // Shift-Up starts at "skip.log". The old anchor row now holds "a.txt".
+    w.ui.file_cursor(1, 1, false, true);
+    assert_eq!(a.get_right().cursor, 1);
+    check_file_choice(&w, &["keep.txt", "skip.log"]);
+}
+
+#[test]
+fn copy_queues_only_matching_files_when_names_are_sorted_descending() {
+    let w = world();
+    let dir = Folder::new();
+    two_sides(&w, &dir);
+    let entries = vec![file("a.txt", 0o100644), file("b.log", 0o100644), file("c.txt", 0o100644)];
+    chosen_on(&w, &dir.0.join("right"), true, entries);
+    w.ui.file_sort(1, 0);
+    w.ui.file_filter(1, ".txt");
+    let shown = right_file_names(&w);
+
+    w.ui.file_copy(1);
+    let queued = targets(&w);
+    w.ui.core.transfers.close();
+
+    // The visible rows refer to entries 2 and 0. Copy queues them in the original file order.
+    assert_eq!(queued, vec![dir.at("left/a.txt"), dir.at("left/c.txt")]);
+    assert_eq!(shown, ["c.txt", "a.txt"]);
+}
+
+#[test]
+fn permissions_change_only_matching_files_when_names_are_sorted_descending() {
+    let w = world();
+    let dir = Folder::new();
+    let right = dir.0.join("right");
+    let entries = vec![file("a.txt", 0o100644), file("b.log", 0o100644), file("c.txt", 0o100644)];
+    let fs = chosen_on(&w, &right, true, entries);
+    w.ui.file_sort(1, 0);
+    w.ui.file_filter(1, ".txt");
+    let shown = right_file_names(&w);
+
+    w.ui.side_action(1, "mode");
+    super::answer(&w.ui, "600", true);
+
+    // Drop the side's reference and wait for the worker to finish every chmod before reading the log.
+    chosen_on(&w, &right, true, Vec::new());
+    super::wait_until(|| Arc::strong_count(&fs) == 1);
+    // A poisoned log means the fake failed while recording a call.
+    let set = fs.set.lock().unwrap().clone();
+    assert_eq!(set, vec![(dir.at("right/a.txt"), 0o600), (dir.at("right/c.txt"), 0o600)]);
+    assert_eq!(shown, ["c.txt", "a.txt"]);
+}
+
+#[test]
+fn filtering_enables_edit_only_for_one_visible_choice() {
+    let w = world();
+    let dir = Folder::new();
+    let entries = vec![file("a.log", 0o100644), file("b.txt", 0o100644)];
+    chosen_on(&w, &dir.0.join("right"), true, entries);
+    w.ui.show_side(1);
+    let both = ["a.log", "b.txt"];
+    let filter = |text: &str, visible: &[&str]| {
+        w.ui.file_filter(1, text);
+        assert_eq!(right_file_names(&w).as_slice(), visible);
+        let side = w.ui.api().get_right();
+        let chosen: Vec<_> = side.files.iter().filter(|f| f.chosen).map(|f| f.name.to_string()).collect();
+        (side.can_edit, side.chosen, chosen)
+    };
+
+    check_file_choice(&w, &both);
+    assert!(!w.ui.api().get_right().can_edit);
+    let kept = filter(".txt", &["b.txt"]);
+    let kept_after_clear = filter("", &both);
+
+    // Choose only a.log, then hide it with the same filter. The remaining row is unselected.
+    w.ui.file_pick(1, 0, false, false);
+    check_file_choice(&w, &["a.log"]);
+    assert!(w.ui.api().get_right().can_edit);
+    let hidden = filter(".txt", &["b.txt"]);
+    let hidden_after_clear = filter("", &both);
+
+    let one = (true, 1, vec!["b.txt".to_string()]);
+    let none = (false, 0, Vec::<String>::new());
+    assert_eq!(kept, one);
+    assert_eq!(kept_after_clear, one);
+    assert_eq!(hidden, none);
+    assert_eq!(hidden_after_clear, none);
+}
+
+#[test]
+fn filtering_out_the_chosen_folder_removes_the_terminal_destination() {
+    let w = world();
+    let dir = Folder::new();
+    let folder = |name| Entry { kind: EntryKind::Folder, ..file(name, 0o40755) };
+    chosen_on(&w, &dir.0.join("right"), true, vec![folder("docs"), folder("logs")]);
+    // The destination lookup only needs a session ID. No terminal is opened.
+    w.ui.state.borrow_mut().sides.entry(1).or_default().session = Some(shellglow_core::model::new_id());
+    w.ui.show_side(1);
+    assert_eq!(right_file_names(&w), ["docs", "logs"]);
+    w.ui.file_pick(1, 0, false, false);
+    check_file_choice(&w, &["docs"]);
+    assert!(w.ui.cd_to(1).is_some());
+
+    w.ui.file_filter(1, "logs");
+    assert_eq!(right_file_names(&w), ["logs"]);
+    let filtered = w.ui.cd_to(1);
+    w.ui.file_filter(1, "");
+    assert_eq!(right_file_names(&w), ["docs", "logs"]);
+    let after_clear = w.ui.cd_to(1);
+    assert!(filtered.is_none());
+    assert!(after_clear.is_none());
+    check_file_choice(&w, &[]);
+}
+
+#[test]
+fn shift_selection_keeps_a_visible_anchor_when_filtering_moves_it() {
+    let w = world();
+    let dir = Folder::new();
+    let names = ["a.log", "b.log", "b.txt", "c.txt", "d.txt", "e.txt", "f.txt", "g.txt"];
+    let entries = names.into_iter().map(|name| file(name, 0o100644)).collect();
+    chosen_on(&w, &dir.0.join("right"), true, entries);
+    w.ui.show_side(1);
+    assert_eq!(right_file_names(&w), names);
+    let check = |cursor: i32, selected: &[&str]| {
+        assert_eq!(w.ui.api().get_right().cursor, cursor);
+        check_file_choice(&w, selected);
+    };
+
+    w.ui.file_cursor(1, 3, false, false);
+    check(3, &["c.txt"]);
+    w.ui.file_cursor(1, 6, true, false);
+    check(6, &["c.txt"]);
+    w.ui.file_filter(1, ".txt");
+    assert_eq!(right_file_names(&w), ["b.txt", "c.txt", "d.txt", "e.txt", "f.txt", "g.txt"]);
+    check(4, &["c.txt"]);
+
+    // Shift-Up starts at c.txt on row 1. Row 0 holds b.txt and the old anchor row 3 holds e.txt.
+    w.ui.file_cursor(1, 3, false, true);
+    check(3, &["c.txt", "d.txt", "e.txt"]);
+}
+
+fn fresh_right_file_list(w: &World) {
+    let files = ["f", "e", "d", "c", "b", "a"].into_iter().map(|name| file(name, 0o100644)).collect();
+    let side = crate::ui::Side { files, ..Default::default() };
+    w.ui.state.borrow_mut().sides.insert(1, side);
+    w.ui.show_side(1);
+    assert_eq!(right_file_names(w), ["a", "b", "c", "d", "e", "f"]);
+    assert_eq!(w.ui.api().get_right().cursor, 0);
+    check_file_choice(w, &[]);
+}
+
+#[test]
+fn the_first_shift_selection_starts_at_the_frame_after_a_ctrl_move() {
+    let w = world();
+    // There is a side, and no start on it: neither the top row, nor e after Ctrl.
+    let check_no_start = || {
+        let last = w.ui.state.borrow().sides.get(&1).map(|side| side.last);
+        assert_eq!(last, Some(None));
+    };
+
+    // With the frame untouched, the first range to d includes the top row.
+    fresh_right_file_list(&w);
+    check_no_start();
+    w.ui.file_cursor(1, 3, false, true);
+    assert_eq!(w.ui.api().get_right().cursor, 3);
+    check_file_choice(&w, &["a", "b", "c", "d"]);
+
+    // Ctrl moves the frame to e without choosing a file. Shift-Up to d starts at e.
+    fresh_right_file_list(&w);
+    w.ui.file_cursor(1, 4, true, false);
+    assert_eq!(w.ui.api().get_right().cursor, 4);
+    check_file_choice(&w, &[]);
+    check_no_start();
+    w.ui.file_cursor(1, 3, false, true);
+    assert_eq!(w.ui.api().get_right().cursor, 3);
+    check_file_choice(&w, &["d", "e"]);
+}
+
+#[test]
+fn shift_selection_keeps_an_explicit_first_row_anchor_after_a_ctrl_move() {
+    let w = world();
+    fresh_right_file_list(&w);
+    w.ui.file_cursor(1, 0, false, false);
+    assert_eq!(w.ui.api().get_right().cursor, 0);
+    check_file_choice(&w, &["a"]);
+    w.ui.file_cursor(1, 4, true, false);
+    assert_eq!(w.ui.api().get_right().cursor, 4);
+    check_file_choice(&w, &["a"]);
+    w.ui.file_cursor(1, 3, false, true);
+    assert_eq!(w.ui.api().get_right().cursor, 3);
+    check_file_choice(&w, &["a", "b", "c", "d"]);
+}
+
+#[test]
+fn a_run_with_no_start_keeps_the_row_it_began_on() {
+    let w = world();
+    let shift_to = |row: i32, selected: &[&str]| {
+        w.ui.file_cursor(1, row, false, true);
+        assert_eq!(w.ui.api().get_right().cursor, row);
+        check_file_choice(&w, selected);
+    };
+
+    // Nobody has picked in this list, so the run begins on the top row. The next move with Shift keeps that row.
+    fresh_right_file_list(&w);
+    shift_to(1, &["a", "b"]);
+    shift_to(2, &["a", "b", "c"]);
+    shift_to(1, &["a", "b"]);
+
+    // The same from e, where Ctrl moved the frame.
+    fresh_right_file_list(&w);
+    w.ui.file_cursor(1, 4, true, false);
+    shift_to(3, &["d", "e"]);
+    shift_to(2, &["c", "d", "e"]);
+    shift_to(5, &["e", "f"]);
+}
+
+#[test]
+fn the_first_shift_click_in_a_list_starts_at_the_frame() {
+    let w = world();
+    fresh_right_file_list(&w);
+    w.ui.file_pick(1, 3, false, true);
+    check_file_choice(&w, &["a", "b", "c", "d"]);
+
+    fresh_right_file_list(&w);
+    w.ui.file_cursor(1, 4, true, false);
+    w.ui.file_pick(1, 3, false, true);
+    check_file_choice(&w, &["d", "e"]);
+}
+
+#[test]
 fn what_is_typed_as_permissions_is_read_strictly() {
     use crate::sides::{mode_start, parse_mode};
     assert_eq!(parse_mode("644"), Some(0o644));
