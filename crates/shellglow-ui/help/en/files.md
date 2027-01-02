@@ -205,7 +205,7 @@ Only the files you chose change, not what is inside a folder, and nothing else a
 
 #### Deleting
 
-Choose the files and click **Delete** (the bin button), or choose **Delete** in the menu. Shellglow asks whether to delete them for good, because **This can't be undone.** Files hidden from the list aren't chosen, so they aren't deleted.
+Choose the files and click **Delete** (the bin button), or choose **Delete** in the menu. Shellglow asks whether to delete them for good, because **This can't be undone.** Files that the filter or the eye button hides from the list aren't chosen, so they aren't deleted. When a folder is deleted, everything in it is deleted too, including files that aren't shown.
 
 @index: permissions; chmod; 644; 755; rename; new folder; delete files
 

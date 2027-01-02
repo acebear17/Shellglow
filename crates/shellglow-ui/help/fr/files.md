@@ -205,7 +205,7 @@ Seuls les fichiers choisis changent, pas le contenu d'un dossier, et rien d'autr
 
 #### Supprimer
 
-Choisissez les fichiers et cliquez sur **Supprimer** (le bouton en forme de corbeille), ou choisissez **Supprimer** dans le menu. Shellglow demande s'il faut les supprimer définitivement, car **Cette action est irréversible.** Les fichiers masqués dans la liste ne sont pas choisis, ils ne sont donc pas supprimés.
+Choisissez les fichiers et cliquez sur **Supprimer** (le bouton en forme de corbeille), ou choisissez **Supprimer** dans le menu. Shellglow demande s'il faut les supprimer définitivement, car **Cette action est irréversible.** Les fichiers que le filtre ou le bouton en forme d'œil masque dans la liste ne sont pas choisis, ils ne sont donc pas supprimés. Quand un dossier est supprimé, tout ce qu'il contient l'est aussi, y compris les fichiers qui ne sont pas affichés.
 
 @index: permissions; droits; chmod; 644; 755; renommer; nouveau dossier; supprimer des fichiers
 

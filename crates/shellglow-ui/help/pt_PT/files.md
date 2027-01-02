@@ -205,7 +205,7 @@ Só mudam os ficheiros escolhidos, não o que está dentro de uma pasta, e nada 
 
 #### Eliminar
 
-Escolha os ficheiros e clique em **Eliminar** (o botão do caixote do lixo), ou escolha **Eliminar** no menu. O Shellglow pergunta se os quer eliminar definitivamente, porque **Não é possível anular.** Os ficheiros escondidos da lista não estão escolhidos, por isso não são eliminados.
+Escolha os ficheiros e clique em **Eliminar** (o botão do caixote do lixo), ou escolha **Eliminar** no menu. O Shellglow pergunta se os quer eliminar definitivamente, porque **Não é possível anular.** Os ficheiros que o filtro ou o botão do olho esconde na lista não estão escolhidos, por isso não são eliminados. Quando uma pasta é eliminada, tudo o que está dentro dela também é eliminado, incluindo os ficheiros que não são mostrados.
 
 @index: permissões; chmod; 644; 755; mudar o nome; nova pasta; eliminar ficheiros
 
