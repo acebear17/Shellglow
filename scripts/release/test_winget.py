@@ -220,6 +220,28 @@ class Plan(Case):
         self.searched = [*others, pull(7)]
         self.assertEqual(self.plan().pull, 7)
 
+    def test_a_change_in_the_search_total_can_hide_a_closed_submission(self):
+        older = [pull(n, version="0.4.0", state="closed") for n in range(1, 103)]
+        first = older[:100]
+        closed = pull(103, state="closed")
+        self.searched = [*first, closed]
+        self.assertRegex(self.plan().reason, "closed without merging")
+        self.assertTrue(self.plan(again=True).send)
+
+        # One result drops out, moving the closed submission onto the page already read.
+        # Even if two new results appear at the end, the distinct numbers add up to the new total.
+        for extra in ([], older[100:]):
+            self.searched = [*first, closed]
+            self.others = first[:1]  # Still available by number even after it leaves the search.
+
+            def get(path, **fields):
+                if path.startswith("search/issues") and path.endswith("&page=2"):
+                    self.searched = [*first[1:], closed, *extra]
+                return self.get(path, **fields)
+
+            with self.subTest(total=100 + len(extra)), self.assertRaises(winget.Unanswered):
+                winget.plan(get, REPOSITORY)
+
     def test_one_that_no_search_finds_counts(self):
         others = [pull(n, files=[("added", "manifests/o/Other/App/1.0/Other.App.yaml")]) for n in range(100, 330)]
         unnamed = pull(7, title="New things", branch="patch-1", who="someone-else")

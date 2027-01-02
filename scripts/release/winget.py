@@ -157,16 +157,22 @@ def pull_requests(get: Get, version: str, submitter: str) -> list[dict]:
     found = {}
     # All that name it anywhere. A search only gives its first thousand.
     asked = quote(f"repo:{CATALOG} is:pr {IDENTIFIER.split('.')[1]}")
+    total = None
     for page in range(1, 11):
         answer = there(get, f"search/issues?q={asked}&per_page=100&page={page}")
         if answer["incomplete_results"] or answer["total_count"] > 1000:
             raise Unanswered("the search for pull requests stopped before its end")
+        # A change can move a closed pull request onto a page already read, even if the final count adds up.
+        if total is None:
+            total = answer["total_count"]
+        elif answer["total_count"] != total:
+            raise Unanswered(f"the search for pull requests changed from {total} to {answer['total_count']} results")
         for pull in answer["items"]:
             found[pull["number"]] = pull
-        if page * 100 >= answer["total_count"]:
+        if page * 100 >= total:
             break
-    if len(found) < answer["total_count"]:
-        raise Unanswered(f"the search for pull requests gave {len(found)} of {answer['total_count']}")
+    if len(found) < total:
+        raise Unanswered(f"the search for pull requests gave {len(found)} of {total}")
     # A new one can take minutes to be found by a search. Ours are found by their branches, which wingetcreate names
     # after the package and the version.
     if submitter:
