@@ -133,9 +133,11 @@ class Case(unittest.TestCase):
                     "totalCount": p.get("changed_files", len(p["files"])),
                     "nodes": [{"path": f["filename"], "changeType": kinds[f["status"]]} for f in p["files"][:10]]}} for p in some]}}}}
         if m := re.fullmatch(rf"repos/{FORK}/git/matching-refs/heads/(.+)", path):
-            return [{"ref": f"refs/heads/{p['head']['ref']}"} for p in self.ours if p["head"]["ref"].startswith(m[1])]
+            return [{"ref": f"refs/heads/{ref}"} for ref in sorted({p["head"]["ref"] for p in self.ours}) if ref.startswith(m[1])]
         if path.startswith(f"{catalog}/pulls?state=all&head="):
-            return [p for p in self.ours if winget.quote(f"{SUBMITTER}:{p['head']['ref']}") == path.split("head=")[1]]
+            head, _, size = whole.split("head=")[1].partition("&per_page=")
+            matching = [p for p in self.ours if winget.quote(f"{SUBMITTER}:{p['head']['ref']}") == head]
+            return matching[first:first + int(size or 30)]
         if m := re.fullmatch(rf"{catalog}/pulls/(\d+)(/files\?per_page=100)?", whole):
             one = every[int(m[1])]
             return one["files"][first:first + 100] if m[2] else {"changed_files": len(one["files"])} | one
@@ -299,6 +301,45 @@ class Plan(Case):
         self.assertRegex(self.plan(submitter=SUBMITTER).reason, "closed without merging")
         self.ours = [pull(8, version="0.5.0.1", branch="Shellglow.Shellglow-0.5.0.1-0a1b")]
         self.assertTrue(self.plan(submitter=SUBMITTER).send)
+
+    def test_a_closed_submission_on_a_later_fork_page_counts(self):
+        branch = "Shellglow.Shellglow-0.5.0-0a1b"
+        self.ours = [pull(n, state="closed", branch=branch, version="0.4.0") for n in range(1, 101)]
+        self.ours.append(pull(101, state="closed", branch=branch))
+        self.assertRegex(self.plan(submitter=SUBMITTER).reason, "closed without merging")
+        self.assertTrue(self.plan(submitter=SUBMITTER, again=True).send)
+        path = f"repos/{winget.CATALOG}/pulls?state=all&head={winget.quote(f'{SUBMITTER}:{branch}')}&per_page=100&page=2"
+        for bad in (None, self.ours[:1]):
+            self.answers[path] = bad
+            with self.assertRaises(winget.Unanswered):
+                self.plan(submitter=SUBMITTER)
+
+    def test_again_needs_a_closed_unmerged_pull_request(self):
+        self.searched = [pull(7, state="closed")]
+        path = f"repos/{winget.CATALOG}/pulls/7"
+        detail = self.get(path)
+        real = self.get
+
+        def get(path, **fields):
+            answer = real(path, **fields)
+            if path.startswith("search/issues"):
+                del answer["items"][0]["pull_request"]
+            return answer
+
+        self.answers[path] = detail | {"merged_at": "2027-01-01T00:00:00Z"}
+        self.assertFalse(winget.plan(get, REPOSITORY, again=True).send)
+        for changes in ({"state": "open"}, {"number": 8}, {"merged_at": ""}, {"merged": True}, {}):
+            self.answers[path] = detail | changes
+            if not changes:
+                del self.answers[path]["merged_at"]
+            with self.subTest(changes), self.assertRaises(winget.Unanswered):
+                winget.plan(get, REPOSITORY, again=True)
+        # Even an explicit null in search cannot override missing evidence on the pull request itself.
+        self.answers[path] = {k: v for k, v in detail.items() if k != "merged_at"}
+        with self.assertRaises(winget.Unanswered):
+            self.plan(again=True)
+        self.answers[path] = detail
+        self.assertTrue(winget.plan(get, REPOSITORY, again=True).send)
 
     def test_two_open_ones_are_for_a_person(self):
         self.searched = [pull(7), pull(8, who="someone-else")]
@@ -579,6 +620,30 @@ class Meanwhile(unittest.TestCase):
                         self.assertEqual(world.look(page), {1})
                     self.assertGreater(len(begun), 1)
 
+    def test_a_refresh_cannot_stop_on_a_partly_repeated_page(self):
+        # The first scan saw 7 before its files changed. The refresh lists 4,6,5 then 5,3,2
+        # instead of 7,3,2. That page crosses the time cutoff, with both counts still right.
+        for persistent in (False, True):
+            world = World(dict.fromkeys(range(1, 8), World.OTHER),
+                          [(1002, 7, World.OURS), (1003, 6, World.OTHER),
+                           (1003, 5, World.OTHER), (1004, 4, World.OTHER)])
+            repeated = None
+
+            def fault(order, page, answer):
+                nonlocal repeated
+                if order == "UPDATED_AT" and (persistent or len(world.asked) == 2):
+                    if page == 1:
+                        repeated = answer["nodes"][-1]
+                    elif page == 2:
+                        answer["nodes"][0] = repeated
+
+            world.fault = fault
+            if persistent:
+                with self.assertRaises(winget.Unanswered):
+                    world.look()
+            else:
+                self.assertEqual(world.look(), {7})
+
     def test_events_that_stop_are_no_answer(self):
         with self.assertRaisesRegex(winget.Unanswered, "stopped before its end"):
             winget.changes_since(lambda path: [], winget.stamp(0))
@@ -703,6 +768,22 @@ class Manifests(Case):
             with self.subTest(what), self.assertRaisesRegex(winget.Refused, "installer [1-6] "):
                 self.verify()
 
+    def test_runtime_minimums_follow_each_processor_through_verify_and_confirm(self):
+        name = winget.FILES[0]
+        x64, arm64 = manifest().split("- Architecture: arm64", 1)
+        texts = the_three() | {name: x64 + "- Architecture: arm64" + arm64.replace(RUNTIME, "14.53.0.0")}
+        for folder in self.folder, self.expected:
+            self.write(texts, folder)
+        self.verify()
+        self.confirm(texts)
+        self.assertEqual(winget.runtime(winget.manifests(self.folder)[name]), {"x64": RUNTIME, "arm64": "14.53.0.0"})
+        # All three entries for ARM64 agree, but ask for less than its installer does.
+        with self.assertRaisesRegex(winget.Refused, "Dependencies"):
+            self.confirm(the_three())
+        self.write(the_three())
+        with self.assertRaisesRegex(winget.Refused, "Dependencies"):
+            self.verify()
+
     def test_a_file_more_or_a_prerelease_is_refused(self):
         self.releases[-1]["prerelease"] = True
         with self.assertRaisesRegex(winget.Refused, "full release"):
@@ -776,6 +857,33 @@ class Manifests(Case):
                 self.confirm(the_three() | {name: the_three()[name].replace(old, new)})
         with self.assertRaisesRegex(winget.Refused, "can't read"):
             self.confirm(the_three() | {winget.FILES[0]: whole.replace("Custom: ALLUSERS=1", "Custom: &a ALLUSERS=1")})
+
+    def test_verify_and_confirm_read_the_same_bytes(self):
+        name = winget.FILES[1]
+        text = the_three()[name].replace("Some people", "|-\n  Some people\n  and more")
+        for what, value, valid in (
+            ("LF", text, True), ("CRLF", text.replace("\n", "\r\n"), True),
+            ("mixed LF and CRLF", text.replace("\n", "\r\n", 1), True),
+            ("bare CR", text.replace("\n", "\r"), False),
+            ("mixed with bare CR", text.replace("\n", "\r", 1), False),
+            ("literal without final newline", text.rstrip("\n"), False),
+            ("plain without final newline", the_three()[name].rstrip("\n"), True),
+        ):
+            texts = the_three() | {name: value}
+            for folder in self.folder, self.expected:
+                (folder / name).write_bytes(value.encode())
+            with self.subTest(what, by="verify"):
+                if valid:
+                    self.verify()
+                else:
+                    with self.assertRaisesRegex(winget.Refused, "can't read"):
+                        self.verify()
+            with self.subTest(what, by="confirm"):
+                if valid:
+                    self.confirm(texts)
+                else:
+                    with self.assertRaisesRegex(winget.Refused, "can't read"):
+                        self.confirm(texts)
 
     def test_no_text_is_lost_on_the_way(self):
         name, plain = winget.FILES[1], the_three()[winget.FILES[1]]

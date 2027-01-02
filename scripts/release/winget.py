@@ -162,7 +162,7 @@ def pull_requests(get: Get, version: str, submitter: str) -> list[dict]:
         if answer["incomplete_results"] or answer["total_count"] > 1000:
             raise Unanswered("the search for pull requests stopped before its end")
         for pull in answer["items"]:
-            found[pull["number"]] = {**pull, "merged_at": (pull.get("pull_request") or {}).get("merged_at")}
+            found[pull["number"]] = pull
         if page * 100 >= answer["total_count"]:
             break
     if len(found) < answer["total_count"]:
@@ -173,7 +173,12 @@ def pull_requests(get: Get, version: str, submitter: str) -> list[dict]:
         ours = f"{submitter}/{CATALOG.split('/')[1]}"
         for branch in there(get, f"repos/{ours}/git/matching-refs/heads/{IDENTIFIER}-{version}-"):
             head = quote(f"{submitter}:{branch['ref'].removeprefix('refs/heads/')}")
-            for pull in there(get, f"repos/{CATALOG}/pulls?state=all&head={head}"):
+            # A reused branch can have many closed pull requests. At the limit a full page may have another after it.
+            limit = 100
+            matches = pages(get, f"repos/{CATALOG}/pulls?state=all&head={head}", limit)
+            if len(matches) >= limit * 100 or len({p["number"] for p in matches}) != len(matches):
+                raise Unanswered(f"the list of pull requests from {head} is incomplete or repeats itself")
+            for pull in matches:
                 found[pull["number"]] = pull
     return [found[n] for n in sorted(found)]
 
@@ -217,17 +222,23 @@ def open_page(get: Get, order: str, after: str) -> dict:
 def open_pages(get: Get, order: str) -> Iterator[dict]:
     """The catalog's open pull requests page by page, the newest or the last changed first. A list that repeats itself
     is no answer."""
-    after, seen = "", set()
+    after, cursors, seen = "", set(), set()
     while True:
         listed = open_page(get, order, after)
-        yield listed
-        if not listed["pageInfo"]["hasNextPage"]:
-            return
+        # Check before yielding: the reader may stop on this very page at its time cutoff.
         numbers = {node["number"] for node in listed["nodes"]}
-        after = listed["pageInfo"]["endCursor"]
-        if not after or after in seen or numbers <= seen:
-            raise Unanswered("the list of the catalog's open pull requests doesn't go on")
-        seen |= numbers | {after}
+        if numbers & seen:
+            raise Unanswered("the list of the catalog's open pull requests repeats a pull request")
+        seen.update(numbers)
+        more = listed["pageInfo"]["hasNextPage"]
+        if more:
+            after = listed["pageInfo"]["endCursor"]
+            if not after or after in cursors:
+                raise Unanswered("the list of the catalog's open pull requests doesn't go on")
+            cursors.add(after)
+        yield listed
+        if not more:
+            return
 
 
 def changes_since(get: Get, moment: str) -> dict[int, list[tuple[str, str]]]:
@@ -369,10 +380,10 @@ def reason_not_to_send(get: Get, version: str, catalog: list[str], again: bool, 
             if (sent := versions_sent(get, p["number"]))}
     for p, sent in every_open_one(get):
         seen[p["number"]] = (p, sent)
-    return reason_among(list(seen.values()), version, catalog, again)
+    return reason_among(get, list(seen.values()), version, catalog, again)
 
 
-def reason_among(pulls: list[tuple[dict, set[str]]], version: str, catalog: list[str], again: bool) -> tuple[str | None, int]:
+def reason_among(get: Get, pulls: list[tuple[dict, set[str]]], version: str, catalog: list[str], again: bool) -> tuple[str | None, int]:
     """The same, from these pull requests with the versions each puts into the catalog."""
     same = [p for p, sent in pulls if version in sent]
     is_open = [p for p in same if p["state"] == "open"]
@@ -381,8 +392,16 @@ def reason_among(pulls: list[tuple[dict, set[str]]], version: str, catalog: list
     if is_open:
         return f"a pull request for {version} is open: {is_open[0]['html_url']}", is_open[0]["number"]
     for pull in same:
-        if pull["merged_at"]:
+        # Search can omit merge information. Before retrying, check the pull request itself after the open scan.
+        info = pull.get("pull_request") or pull
+        if not info.get("merged_at") and (again or "merged_at" not in info):
+            info = there(get, f"repos/{CATALOG}/pulls/{pull['number']}")
+            if info.get("number") != pull["number"] or info.get("state") != "closed":
+                raise Unanswered(f"can't confirm that {pull['html_url']} is closed")
+        if info.get("merged_at"):
             return f"the pull request for {version} was merged: {pull['html_url']}", 0
+        if "merged_at" not in info or info["merged_at"] is not None or info.get("merged", False) is not False:
+            raise Unanswered(f"can't confirm that {pull['html_url']} was closed without merging")
     if same and not again:
         return f"the pull request for {version} was closed without merging: {same[-1]['html_url']}", 0
     newer = [v for v in catalog if (number(v) or ()) > (number(version) or ())]
@@ -442,9 +461,9 @@ def unpack(archive: Path, folder: Path) -> None:
         raise Refused(f"{archive.name} isn't a ZIP file: {e}") from None
 
 
-def understood(name: str, text: str) -> dict:
+def understood(name: str, content: bytes) -> dict:
     try:
-        said = winget_yaml.read(text)
+        said = winget_yaml.read(content.decode("utf-8"))
     except ValueError as e:
         raise Refused(f"{name}: {e}") from None
     if not isinstance(said, dict):
@@ -457,7 +476,7 @@ def manifests(folder: Path) -> dict[str, dict]:
     names = tuple(sorted(p.name for p in folder.iterdir()))
     if names != FILES:
         raise Refused(f"not the three files of a manifest: {', '.join(names)}")
-    return {name: understood(name, (folder / name).read_text(encoding="utf-8")) for name in names}
+    return {name: understood(name, (folder / name).read_bytes()) for name in names}
 
 
 def entries(installer: dict) -> list[dict]:
@@ -565,7 +584,7 @@ def confirm(get: Get, version: str, folder: Path, wanted: int, submitter: str, t
         if blob["sha"] != file["sha"]:
             raise Refused(f"{where} changed while it was read")
         name = paths[file["filename"]]
-        theirs[name] = understood(name, base64.b64decode(blob["content"]).decode("utf-8"))
+        theirs[name] = understood(name, base64.b64decode(blob["content"]))
     if different := differences(manifests(folder), theirs):
         raise Refused(f"{where} doesn't say what was checked: {'; '.join(different)}")
     after = there(get, f"repos/{CATALOG}/pulls/{wanted}")
