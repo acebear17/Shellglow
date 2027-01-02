@@ -10,7 +10,8 @@
     python3 scripts/release/aur.py check --version 0.4.0 recipes/*
     python3 scripts/release/aur.py compare --ours recipes/shellglow --published <clone of the AUR's repository>
 
-`gate` refuses unless the environment that holds the AUR's key asks a person and is for `main` alone.
+`gate` refuses unless the environment that holds the AUR's key asks a person and is for `main` alone. winget.yml asks
+the same about its own, with `--environment winget`.
 `select` says which release and which packages: only the newest stable release, never a draft or a pre-release. With
 `--publish` it asks the AUR and leaves out what is there already. With `--expect` it refuses any other release than the
 one the recipes were made of.
@@ -97,35 +98,35 @@ def ask_github(path: str) -> dict:
     return json.loads(subprocess.check_output(["gh", "api", path], timeout=90))
 
 
-def gated(environments: list[dict], branches: list[dict]) -> None:
+def gated(environments: list[dict], branches: list[dict], name: str = ENVIRONMENT) -> None:
     """The environment with the key asks a person each time, and only `main` can use it. Its name in the workflow
     promises neither: GitHub makes an environment without any rule when a job names one that isn't there."""
-    found = next((e for e in environments if e["name"] == ENVIRONMENT), None)
+    found = next((e for e in environments if e["name"] == name), None)
     if found is None:
-        raise Refused(f"there is no environment {ENVIRONMENT!r}")
+        raise Refused(f"there is no environment {name!r}")
     rules = found.get("protection_rules") or []
     if not any(r["type"] == "required_reviewers" and r.get("reviewers") for r in rules):
-        raise Refused(f"the environment {ENVIRONMENT!r} has no required reviewer")
+        raise Refused(f"the environment {name!r} has no required reviewer")
     if found.get("can_admins_bypass") is not False:
-        raise Refused(f"the environment {ENVIRONMENT!r} lets administrators skip its rules")
+        raise Refused(f"the environment {name!r} lets administrators skip its rules")
     if [(b["name"], b["type"]) for b in branches] != [("main", "branch")]:
-        raise Refused(f"the environment {ENVIRONMENT!r} isn't for the branch main alone")
+        raise Refused(f"the environment {name!r} isn't for the branch main alone")
 
 
 def gate(args: argparse.Namespace) -> None:
     there = f"repos/{REPOSITORY}/environments"
     environments = ask_github(f"{there}?per_page=100")["environments"]
-    named = next((e for e in environments if e["name"] == ENVIRONMENT), {})
+    named = next((e for e in environments if e["name"] == args.environment), {})
     own = (named.get("deployment_branch_policy") or {}).get("custom_branch_policies")
-    branches = ask_github(f"{there}/{ENVIRONMENT}/deployment-branch-policies")["branch_policies"] if own else []
+    branches = ask_github(f"{there}/{args.environment}/deployment-branch-policies")["branch_policies"] if own else []
     try:
-        gated(environments, branches)
+        gated(environments, branches, args.environment)
     except Refused as e:
         if not args.trial:
             raise
         print(f"::notice::nothing could be published now: {e}")
         return
-    print(f"the environment {ENVIRONMENT!r} asks a person, and is for main alone")
+    print(f"the environment {args.environment!r} asks a person, and is for main alone")
 
 
 # select ---------------------------------------------------------------------------------------------------------------
@@ -548,6 +549,7 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     commands = parser.add_subparsers(dest="command", required=True)
     zero = commands.add_parser("gate", help="whether publishing asks a person")
+    zero.add_argument("--environment", default=ENVIRONMENT, help="the one that holds the credential")
     zero.add_argument("--trial", action="store_true", help="only say what is missing")
     one = commands.add_parser("select", help="which release, and which packages")
     one.add_argument("--tag", default="", help="refuse unless this is the newest stable release")

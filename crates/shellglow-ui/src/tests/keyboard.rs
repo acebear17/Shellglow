@@ -2,7 +2,7 @@
 //! Lists, grids, tabs and what they show of their state, driven by keys alone and read the way a screen reader
 //! reads them.
 
-use super::{World, labelled, press, three_tabs, titles, world};
+use super::{World, hands, labelled, press, three_tabs, titles, world};
 use crate::ui::Ui;
 use crate::{EditConflictData, JobRow, Keys};
 use i_slint_backend_testing::{AccessibleRole, ElementHandle, ElementQuery};
@@ -157,6 +157,89 @@ fn columns_are_sorted_from_the_keyboard_and_rows_say_they_are_selected() {
     let at = ui.api().get_left().files.iter().position(|f| f.name == "a.txt").unwrap();
     ui.file_pick(0, at as i32, false, false);
     assert_eq!(row().accessible_item_selected(), Some(true));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Delete pressed in the file list: the question it opens, answered with Escape.
+fn delete_asks(ui: &Ui) -> String {
+    key(ui, Key::Delete);
+    assert!(ui.api().get_prompt_open(), "Delete asks first");
+    let title = ui.api().get_prompt_title().to_string();
+    key(ui, Key::Escape);
+    assert!(!ui.api().get_prompt_open());
+    title
+}
+
+/// The same folder with three more files in it, whose names start with a dot, all of them shown.
+fn files_with_dots(w: &World) -> std::path::PathBuf {
+    let dir = files(w);
+    let _in = w._rt.enter();
+    let ui = &w.ui;
+    for name in [".x", ".y", ".z"] {
+        std::fs::write(dir.join(name), name).unwrap();
+    }
+    let path = dir.to_string_lossy().replace('\\', "/");
+    let listed = w._rt.block_on(ui.core.local_files().list(&path)).unwrap();
+    ui.state.borrow_mut().sides.entry(0).or_default().files = listed;
+    ui.file_hidden(0);
+    assert!(ui.api().get_left().hidden);
+    dir
+}
+
+#[test]
+fn what_a_filter_hides_is_no_longer_chosen() {
+    let w = world();
+    let ui = &w.ui;
+    let dir = files(&w);
+    tab_to(ui, &file_list(ui));
+    key(ui, Key::DownArrow);
+    with(ui, &[Key::Shift], Key::DownArrow);
+    with(ui, &[Key::Shift], Key::DownArrow);
+    assert_eq!(chosen(ui), ["a.txt", "b.txt", "c.txt"]);
+    // Only the folder is left to see. Nothing is chosen, so Delete takes the row the keys are on.
+    ui.file_filter(0, "sub");
+    assert_eq!(delete_asks(ui), ui.say("remove-files", "sub", ""));
+    ui.file_filter(0, "");
+    assert_eq!(chosen(ui), ["sub"]);
+    assert_eq!(ui.api().get_left().chosen, 1);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn what_a_filter_still_shows_stays_chosen() {
+    let w = world();
+    let ui = &w.ui;
+    let dir = files(&w);
+    tab_to(ui, &file_list(ui));
+    key(ui, Key::DownArrow);
+    with(ui, &[Key::Shift], Key::DownArrow);
+    assert_eq!(chosen(ui), ["a.txt", "b.txt"]);
+    // "sub" and "b.txt" are left. The keys go to the folder, and Delete still means the chosen file.
+    ui.file_filter(0, "b");
+    with(ui, &[Key::Control], Key::UpArrow);
+    assert_eq!(ui.api().get_left().cursor, 0);
+    assert_eq!(delete_asks(ui), ui.say("remove-files", "b.txt", ""));
+    ui.file_filter(0, "");
+    assert_eq!(chosen(ui), ["b.txt"]);
+    assert_eq!(ui.api().get_left().chosen, 1);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn dot_files_hidden_again_are_no_longer_chosen() {
+    let w = world();
+    let ui = &w.ui;
+    let dir = files_with_dots(&w);
+    tab_to(ui, &file_list(ui));
+    key(ui, Key::DownArrow);
+    with(ui, &[Key::Shift], Key::DownArrow);
+    with(ui, &[Key::Shift], Key::DownArrow);
+    assert_eq!(chosen(ui), [".x", ".y", ".z"]);
+    ui.file_hidden(0);
+    assert_eq!(delete_asks(ui), ui.say("remove-files", "sub", ""));
+    ui.file_hidden(0);
+    assert_eq!(chosen(ui), ["sub"]);
+    assert_eq!(ui.api().get_left().chosen, 1);
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -690,12 +773,7 @@ fn a_terminal_gets_the_keyboard_back_after_a_dialog_and_nothing_is_typed_on_the_
     let w = world();
     let ui = &w.ui;
     let a = ui.api();
-    let (link, end) = shellglow_core::session::link();
-    let s = {
-        let _in = w._rt.enter();
-        ui.core.open_link("t", link, (80, 24))
-    };
-    ui.show_session(&s);
+    let (s, end) = hands::linked(&w, "t");
     ui.go("terminal");
     // What the window does between one moment and the next: a terminal takes the keyboard a little after it
     // could, and only a window that has events makes what is newly shown.
@@ -728,6 +806,7 @@ fn a_terminal_gets_the_keyboard_back_after_a_dialog_and_nothing_is_typed_on_the_
     };
     // Made by the first, taken by its timer at the second.
     settle();
+    assert_eq!(ui.state.borrow().typing_in.as_deref(), Some(s.id.as_str()), "the terminal has the keyboard");
     assert_eq!(typed("a"), b"a");
     for how in ["Escape", "closed by the window"] {
         a.set_reservations_open(true);

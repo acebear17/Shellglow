@@ -372,9 +372,9 @@ class Gate(Folder):
 
     MAIN = [{"name": "main", "type": "branch"}]
 
-    def environment(self, **changed):
+    def environment(self, name="aur", **changed):
         return [{"name": "release"}, {
-            "name": "aur", "can_admins_bypass": False,
+            "name": name, "can_admins_bypass": False,
             "protection_rules": [{"type": "required_reviewers", "reviewers": [{"type": "User"}]},
                                  {"type": "branch_policy"}], **changed}]
 
@@ -392,6 +392,28 @@ class Gate(Folder):
         ):
             with self.subTest(words):
                 self.refused(words, aur.gated, environments, branches)
+
+    def test_another_workflow_asks_about_its_own_environment(self):
+        asked = []
+
+        def github(path):
+            asked.append(path)
+            return {"branch_policies": self.MAIN} if path.endswith("-policies") else {"environments": there}
+
+        own = {"deployment_branch_policy": {"custom_branch_policies": True}}
+        # This one is as it should be: it doesn't stand for the other.
+        aurs = self.environment(**own)
+        for there, code, words in (
+            (aurs, 1, "there is no environment 'winget'"),
+            (aurs + self.environment("winget", protection_rules=[], **own), 1, "'winget' has no required reviewer"),
+            (aurs + self.environment("winget"), 1, "'winget' isn't for the branch main alone"),
+            (aurs + self.environment("winget", **own), 0, "the environment 'winget' asks a person"),
+        ):
+            with self.subTest(words), unittest.mock.patch.object(aur, "ask_github", github), \
+                    redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(aur.main(["gate", "--environment", "winget"]), code)
+                self.assertIn(words, out.getvalue() + err.getvalue())
+        self.assertEqual(asked[-1], f"repos/{aur.REPOSITORY}/environments/winget/deployment-branch-policies")
 
     def test_it_is_only_a_word_in_a_trial(self):
         for args, code in ((["gate"], 1), (["gate", "--trial"], 0)):

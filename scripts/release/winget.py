@@ -5,16 +5,18 @@ wingetcreate is what sends (docs/dev/winget.md).
 
     python3 scripts/release/winget.py plan [--version 0.4.0] [--again=true] [--submitter someone]
     python3 scripts/release/winget.py unpack --archive winget-manifests.zip --manifests winget
+    python3 scripts/release/winget.py digest --manifests winget [--same <an earlier answer>]
     python3 scripts/release/winget.py verify --version 0.4.0 --manifests winget [--expected made-again]
     python3 scripts/release/winget.py runtime --manifests winget
     python3 scripts/release/winget.py confirm --version 0.4.0 --manifests winget --pull 123 --submitter someone
 
 `plan` picks the newest full release, or the one named, and says whether it still has to be sent: not when the catalog
-has it or a pull request puts it there, whatever its title. It refuses a draft, a pre-release, a release whose files
-can still change, and those before 0.4.0, which had an installer for each scope (ADR 0034). `unpack` takes the three
-manifests out of the release's archive. `verify` refuses manifests that don't name exactly the published installers, by
-their own addresses, with the SHA-256 GitHub has for them; that don't name Microsoft's runtime for every entry; or that
-say anything else than those in `--expected`. `runtime` gives the version of it they ask for, by processor. `confirm`
+has it, a pull request puts it there, whatever its title, or it isn't the newest one any more. It refuses a draft, a
+pre-release, a release whose files can still change, and those before 0.4.0, which had an installer for each scope
+(ADR 0034). `unpack` takes the three manifests out of the release's archive. `digest` names their content, and refuses
+others with `--same`. `verify` refuses manifests that don't name exactly the published installers, by their own
+addresses, with the SHA-256 GitHub has for them; that don't name Microsoft's runtime for every entry; or that say
+anything else than those in `--expected`. `runtime` gives the version of it they ask for, by processor. `confirm`
 compares one pull request, at its newest commit, with the manifests: whose it is, and all of its three files.
 
 Needs `gh` with a token that can read public repositories: GH_TOKEN, and GITHUB_REPOSITORY for the releases. The
@@ -27,6 +29,7 @@ answers go to GITHUB_OUTPUT and GITHUB_STEP_SUMMARY too, where those are set.
 
 import argparse
 import base64
+import hashlib
 import json
 import os
 import re
@@ -467,6 +470,11 @@ def plan(get: Get, repository: str, wanted: str = "", again: bool = False, submi
     there_now = versions_at(get, there(get, f"repos/{CATALOG}")["default_branch"])
     catalog = sorted((v for v in there_now if number(v)), key=number)
     reason, pull = reason_not_to_send(get, name, catalog, again, submitter)
+    # Asked at the end, and again: reading that list takes minutes, in which one can come out, or this one be withdrawn.
+    newest = max(full_releases(get, repository), default=())
+    if reason is None and newest != version:
+        reason = (f"{'.'.join(map(str, newest))} is out, and only the newest release is sent" if newest > version
+                  else f"GitHub doesn't list {name} as a full release any more")
     kind = "New version" if catalog else "New package"
     return Plan(name, ".".join(map(str, before)) if before else "", architectures, reason is None,
                 f"{kind}: {IDENTIFIER} version {name}", reason or f"winget's catalog doesn't have {name}", pull)
@@ -507,6 +515,13 @@ def manifests(folder: Path) -> dict[str, dict]:
     if names != FILES:
         raise Refused(f"not the three files of a manifest: {', '.join(names)}")
     return {name: understood(name, (folder / name).read_bytes()) for name in names}
+
+
+def digest(folder: Path) -> str:
+    """The content of the three manifests, as `sha256sum *.yaml | sha256sum` says it."""
+    manifests(folder)  # these three and nothing else
+    lines = "".join(f"{hashlib.sha256((folder / name).read_bytes()).hexdigest()}  {name}\n" for name in FILES)
+    return hashlib.sha256(lines.encode()).hexdigest()
 
 
 def entries(installer: dict) -> list[dict]:
@@ -647,9 +662,11 @@ def main(argv: list[str]) -> int:
     five = commands.add_parser("confirm", help="a pull request against the manifests")
     five.add_argument("--pull", required=True, type=int)
     five.add_argument("--submitter", required=True)
+    six = commands.add_parser("digest", help="the content of the manifests, as one SHA-256")
+    six.add_argument("--same", help="refuse unless it is this")
     for command in (three, five):
         command.add_argument("--version", required=True)
-    for command in (two, three, four, five):
+    for command in (two, three, four, five, six):
         command.add_argument("--manifests", required=True, type=Path)
     args = parser.parse_args(argv)
     repository = os.environ.get("GITHUB_REPOSITORY", "acebear17/Shellglow")
@@ -669,6 +686,14 @@ def main(argv: list[str]) -> int:
         elif args.command == "unpack":
             unpack(args.archive, args.manifests)
             said = f"{args.manifests} has the manifests of {args.archive.name}"
+        elif args.command == "digest":
+            found = digest(args.manifests)
+            # Given but empty is an answer that got lost, not a question that wasn't asked.
+            if args.same is not None and args.same != found:
+                raise Refused(f"the manifests aren't the ones that were compared with the release: {found}, not '{args.same}'")
+            tell("GITHUB_OUTPUT", f"digest={found}")
+            print(f"digest={found}")
+            return 0
         elif args.command == "runtime":
             print(json.dumps(runtime(manifests(args.manifests)[FILES[0]])))
             return 0

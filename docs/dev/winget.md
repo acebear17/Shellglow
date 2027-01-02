@@ -11,24 +11,25 @@ The first release `winget.yml` can send is 0.4.0: up to 0.3.1 there was a separa
 
 | Job | Does | Credential |
 |---|---|---|
-| `plan` | Picks the release and asks winget-pkgs whether it has it, or a pull request for it (`scripts/release/winget.py`) | the run's own, reading only |
-| `manifests` | Takes the release's own `winget-manifests.zip` and its installers, checked against the signed `SHA256SUMS` (`scripts/release/published.sh`). Makes the manifests again from those installers (`packaging/winget/make.ps1`) and stops if the two differ in anything they say. Runs `winget validate` | the same |
+| `plan` | Picks the release and asks winget-pkgs whether it has it, or a pull request for it (`scripts/release/winget.py`). A run that is to send stops here unless the `winget` environment asks a person and is for `main` alone | the run's own, reading only |
+| `manifests` | Takes the release's own `winget-manifests.zip` and its installers, checked against the signed `SHA256SUMS` (`scripts/release/published.sh`). Makes the manifests again from those installers, with the `packaging/winget/make.ps1` of the commit `release.yml` attested them for, and stops if the two differ in anything they say. Runs `winget validate`. The jobs after it refuse any manifests but these, by their SHA-256 | the same |
 | `check` | On x64 and on ARM64, winget itself installs, updates from the release before, and removes Shellglow with them (`packaging/winget/check.ps1`). Every installer it runs was checked against its release's signed list | the same |
-| `submit` | Waits for the `winget` environment gate, asks again whether it is still needed, and opens the pull request with wingetcreate | the `winget` environment's token |
+| `submit` | Waits for the `winget` environment gate, asks again whether that gate is there and whether the release is still to be sent, and opens the pull request with wingetcreate | the `winget` environment's token |
 | `confirm` | Reads the three files of that one pull request, whole and at its commit, and compares all they say with what was checked. It has to be ours, for the catalog's main branch, and add nothing else | the run's own, reading only |
 
 It looks by itself because nothing can tell it. `release.yml` publishes with the repository's own token, and GitHub starts no workflow for what that token does, so `on: release` would never run. See [Sending sooner](#sending-sooner).
 
-**What is never sent:** a draft, a pre-release, a release GitHub doesn't mark immutable, one before 0.4.0, one without an installer for each processor, one older than the catalog's newest, one that is there already, or one whose manifests don't name Microsoft's runtime (see [Dependencies](#dependencies)). Each has a test in `scripts/release/test_winget.py`.
+**What is never sent:** a draft, a pre-release, a release GitHub doesn't mark immutable, one before 0.4.0, one without an installer for each processor, one older than the newest release or than the catalog's newest, one that is there already, or one whose manifests don't name Microsoft's runtime (see [Dependencies](#dependencies)). Each has a test in `scripts/release/test_winget.py`.
 
 **Idempotent runs.** Re-running a failed run or starting a new run stops if the version or a pull request for it is already present. Whether it is there is decided by the files of a pull request, not by its title, and in whatever capitals the folder is written: winget-pkgs has some folders in two spellings. `winget.py` combines matching pull requests that name Shellglow or come from our fork (covering closed and merged ones) with a scan of every open pull request in winget-pkgs, which takes fifteen to twenty minutes, whenever the version is not yet in the catalog. A search of more than one page is read twice, and both readings have to give the same pull requests. When `WINGET_SUBMITTER` is set, `plan` queries `<submitter>/winget-pkgs` for matching branches and fails with an unanswered error if that fork repository does not exist. `submit` runs that check again after the environment gate.
 
 **Only a whole list counts.** Reading all open pull requests takes some minutes, and meanwhile others are opened, changed, closed and reopened. GitHub counts the open ones at the start and at the end, and both numbers have to be exactly those the run listed, allowing for those GitHub says were closed or reopened. At the end, the run reads again each one that changed since the start, also if it had read it before. The files of each have to be as many as GitHub counts; otherwise the run looks at what is in Shellglow's folder at that pull request's commit. If the numbers differ after three tries, or one about Shellglow was closed or merged meanwhile, the run stops and sends nothing.
 
-Two cases are left:
+Three cases are left:
 
 - Someone can open one after the last look, which is at the end of that list, and before ours, leaving two open pull requests for the same version in winget-pkgs.
 - One that was closed without merging and names Shellglow nowhere in its title, text or comments isn't found, so it doesn't stop ours.
+- One that names Shellglow nowhere either and is merged after the run read the catalog's folder, and before it lists the open pull requests, is in neither.
 
 A run that finds a pull request open sends nothing and compares it with what was checked, so a failed `confirm` isn't passed over: each look fails until the pull request is right, closed or merged. That is for the newest release only; checking an older release requires passing its `version` input.
 
@@ -37,6 +38,8 @@ If winget-pkgs closed the pull request without merging it, scheduled runs do not
 **When `confirm` fails,** the pull request is already public in winget-pkgs and either differs from the verified manifests, targets the wrong repository or branch, adds unexpected files, or does not match `WINGET_SUBMITTER`. The run log lists the exact differences.
 
 **One at a time.** Submission runs share the `winget-submit` concurrency group without `cancel-in-progress`, so a run waiting on the `winget` environment gate queues the next one and GitHub retains at most one queued run.
+
+**Switching it off.** When `WINGET_SUBMIT` is anything but `true`, in small letters or capitals, no run started after that sends. One that has started may not see the change, also while it waits at the gate or when it is started again: it has to be cancelled or rejected.
 
 ## Try it without sending
 
@@ -90,7 +93,7 @@ Shellglow's programs need Microsoft's Visual C++ runtime, and winget shows no in
 
 ## Sending sooner
 
-A release waits up to six hours for the next look. To start at once, `release.yml` can start the workflow itself after `publish`: starting a workflow is the one thing GitHub lets a run's own token do that starts another. That file is shared, so this is a proposal and not part of it:
+A release waits for the next look, often longer than the six hours between two: GitHub starts scheduled runs late, and may leave one out. To start at once, `release.yml` can start the workflow itself after `publish`: starting a workflow is the one thing GitHub lets a run's own token do that starts another. That file is shared, so this is a proposal and not part of it:
 
 ```yaml
   winget:
@@ -98,6 +101,7 @@ A release waits up to six hours for the next look. To start at once, `release.ym
     needs: publish
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    continue-on-error: true
     permissions: { actions: write }
     steps:
       - run: gh workflow run winget.yml --repo "$GITHUB_REPOSITORY" --ref main -f version="${GITHUB_REF_NAME#v}" -f submit=true

@@ -411,15 +411,16 @@ async fn failed_upload_and_queue_cancellation_preserve_changes_and_retry() {
 
     // Queue cancellation while an upload is running preserves unsent changes and allows retry
     let big = vec![b'x'; CHUNK * 3];
-    env.remote.set_delay(Duration::from_millis(30));
+    // So slow that not even its first piece goes: the upload can't be over before it is cancelled.
+    env.queue.set_bandwidth(Bandwidth { total: 1, ..Bandwidth::default() });
     write_distinct(&info.local_path, &big);
-    env.until(&info.id, |e| matches!(e.state, EditState::Uploading { .. } | EditState::UploadQueued { .. }))
-        .await;
+    let runs = |job| env.queue.status(job).is_ok_and(|s| s.state == JobState::Running);
+    env.until(&info.id, |e| e.active_job.is_some_and(runs)).await;
     env.manager.cancel_upload(&info.id).await.unwrap();
-    env.remote.set_delay(Duration::ZERO);
     let after_cancel = env.until(&info.id, |e| matches!(e.state, EditState::Failed { .. })).await;
     assert!(after_cancel.has_unsent_changes);
     assert_eq!(env.unsent.count(), 1);
+    env.queue.set_bandwidth(Bandwidth::default());
     env.manager.retry(&info.id).await.unwrap();
     env.until(&info.id, |e| e.state == EditState::Synced).await;
     assert_eq!(env.remote.get("/retry.txt").unwrap(), big);
