@@ -247,6 +247,7 @@ class Crates(MadeUp):
                 ("a.inc", "int a;\n; copyright (c) Ida Example\n", "copyright (c) Ida Example"),
                 ("a.lua", "-- Copyright by Ida Example\nreturn 1\n", "Copyright by Ida Example"),
                 ("a.xml", "<x><!-- SPDX-FileCopyrightText: Ida Example --></x>\n", "SPDX-FileCopyrightText: Ida Example"),
+                ("a.xml", "<x><!-- Copyright 2020 Ida Example --!></x>\n", "Copyright 2020 Ida Example"),
                 ("a.xml", "<copyright><![CDATA[\n  Copyright © Ida Example\n]]></copyright>\n", "Copyright © Ida Example")]:
             self.crates.clear()
             self.crate("written", {"LICENSE": MIT, f"src/{path}": source})
@@ -281,6 +282,33 @@ class Crates(MadeUp):
         self.assertIn("The MIT License.\nCopyright (c) 2014 Cleo Example.\n", text)
         self.assertNotIn("It is fast.", text)
         self.assertNotIn("It was tested.", text)
+
+    def test_a_holder_named_in_any_other_text_is_named(self):
+        said = "Copyright (c) 2014 Cleo Example."
+        for path, text in [("tools/tables.py", f"# {said}\nimport sys\n"), ("tools/tables.py", f'"""{said}"""\n\nimport sys\n'),
+                           ("data/names.json", f'{{"notice": "{said}"}}\n'), ("data/names.txt", f"{said}\n\nA;0041\n"),
+                           ("data/names", f"{said}\n"), ("LICENSE.html", f"<p>{said}</p>\n"), ("src/a.h.in", f"/* {said} */\n"),
+                           ("CHANGELOG.md", f"# 1.0.0\n\nIt is fast.\n\n{said}\n")]:
+            self.crates.clear()
+            self.crate("tables", {"LICENSE": MIT, path: text})
+            with self.subTest(path, text=text):
+                made = self.make()
+                self.assertIn(said, made)
+                self.assertRegex(made, rf"(?m)^    [0-9a-f]{{8}}  {re.escape(path)}$")
+                for other in ("import sys", "0041", "It is fast."):
+                    self.assertNotIn(other, made)
+
+    def test_a_holder_in_a_comment_of_another_text_is_named_once(self):
+        self.crate("tables", {"LICENSE": MIT, "tables.py": "# Copyright 2014 Cleo Example.\nimport sys\n"})
+        self.assertEqual(self.make().count("Cleo"), 1)
+
+    def test_settings_of_tools_are_not_read(self):
+        """They are the only files that nothing is said about, with the folders that aren't compiled."""
+        odd = "# Copyright 2014 Cleo Example. Under the GPL.\n"
+        self.crate("fine", {"LICENSE": MIT, **{path: odd for path in (
+            "Cargo.toml", "Cargo.toml.orig", "Cargo.lock", "deny.toml", ".gitignore", ".cargo/config", ".travis.yml", "ci.yaml",
+            "tests/a.py", "examples/a.json")}})
+        self.assertNotIn("Cleo", self.make())
 
     def test_files_with_terms_or_names_are_read_whatever_they_are_called(self):
         for path in ("ACKNOWLEDGEMENTS.md", "acknowledgments.txt", "AUTHORS", "CONTRIBUTORS.md", "Credits", "ATTRIBUTION.txt",
@@ -524,6 +552,17 @@ class Crates(MadeUp):
         self.refused(r"zip-sys 1\.0\.0: .*zip/zip\.c")
         self.entry('[[carries]]\ncrate = "zip-sys"\nwhere = ["zip/"]\nwhat = "Zip, a part of its own."')
         self.make()
+
+    def test_what_is_no_text_has_to_be_named_whatever_it_is_called(self):
+        for path, data in [("src/words.dfa", b"\1\0\0\0"), ("src/fonts.ttc", b"ttcf\0\2"), ("src/key.der", b"\x30\x82\x01"),
+                           ("data/words", b"\xff\xfe\xfd"), ("data/words.txt", "© Ida Example\n".encode("utf-16"))]:
+            self.crates.clear()
+            self.write(notices.LIST, "")
+            self.crate("words", {"LICENSE": MIT, path: data})
+            with self.subTest(path):
+                self.refused(rf"^words 1\.0\.0: carries {re.escape(path)}: .*parts\.toml has to say what that is$")
+                self.row("carries", {"crate": "words", "where": [path], "what": "Its own tables."})
+                self.make()
 
     def test_something_new_in_such_a_crate_stops_it(self):
         self.entry('[[carries]]\ncrate = "zip-sys"\nwhere = ["zip/"]\nwhat = "Zip, a part of its own."')
@@ -1011,7 +1050,7 @@ class Entries(MadeUp):
                            ("MIT AND curl", r"is under MIT AND curl \(KNOWN [^\n]* of curl\), and no text here says that"),
                            ("MIT, with parts under curl", f"{another} MIT, with parts under curl'"),
                            ("MIT Apache-2.0", f"{another} MIT Apache-2.0'"), ("", f"{another}'")]:
-            for comment in ("// {}\n", "/* {} */\n", "<!-- {} -->\n", "//! It starts with `{}`.\n"):
+            for comment in ("// {}\n", "/* {} */\n", "<!-- {} -->\n", "<!-- {} --!>\n", "//! It starts with `{}`.\n"):
                 self.crates.clear()
                 self.crate("says", {"LICENSE": MIT, "src/a.rs": comment.format(f"SPDX-License-Identifier: {said}")})
                 with self.subTest(said, comment=comment):
@@ -1119,6 +1158,19 @@ class Entries(MadeUp):
         self.part(copyright=["Copyright (C) 1994-2024 Lua.org, PUC-Rio."])
         self.refused(r"Lua 5\.4\.9: .*1994-2024")
 
+    def test_a_copyright_line_can_stand_in_the_font_alone(self):
+        says = "© 2021 Ida Example. All Rights Reserved."
+        self.crate("fine", {"LICENSE": MIT})
+        self.write("assets/fonts/OFL-Round.txt", TEXTS["OFL-1.1"])
+        font = {"licence": "OFL-1.1", "version": "2.1", "texts": ["/assets/fonts/OFL-Round.txt"],
+                "read": [{"file": "assets/fonts/Round.ttf", "pattern": r"Version (\d\.\d)"}]}
+        line = TEXTS["OFL-1.1"].splitlines()[0]
+        self.part(name="Round", copyright=[line, says], **font)
+        self.write("assets/fonts/Round.ttf", b"\0\1\0\0" + f"{says}Version 2.1".encode("utf-16-be"))
+        self.assertIn(f"\nRound 2.1 (OFL-1.1): Windows, Linux, macOS\n    {line}\n    {says}\n    from ", self.make())
+        self.write("assets/fonts/Round.ttf", b"\0\1\0\0" + "© 2022 Ida Example. Version 2.1".encode("utf-16-be"))
+        self.refused(r"^Round 2\.1: none of its texts says '© 2021 Ida Example\. All Rights Reserved\.'$")
+
     def test_a_part_read_from_the_repository_names_its_systems_and_packages(self):
         self.crate("fine", {"LICENSE": MIT})
         self.write("packaging/linux/appimage.sh", 'fetch "https://example.org/runtime/20251108/runtime"\n')
@@ -1181,6 +1233,35 @@ class Entries(MadeUp):
         self.assertIn('curve 1.0.0, src/quad.rs: "Ported from an example."', said)
         self.assertIn('curve 1.0.0, src/line.rs: "Ported from a book."', said)
 
+    def test_words_stop_where_their_sentence_does(self):
+        for path, said, rest in [("src/a.rs", "// It is from the odd", "\n// drafts of Ben.\n"),
+                                 ("src/a.rs", "// From odd", ", by Ben.\n"),
+                                 ("src/a.h", "/* From odd,\n * licensed", " but not by Ben. */\n"),
+                                 ("src/a.rs", "//! From the odd crate", "\n//! (without its tests).\n"),
+                                 ("src/a.rs", "// Ported from odd:", "\n// https://example.org/odd\nfn a() {}\n"),
+                                 ("README.md", "It is from the odd", "\ndrafts of Ben.\n")]:
+            says = re.sub(r"^\W*", "", said)
+            self.crates.clear()
+            self.crate("quoted", {"LICENSE": MIT, path: said + rest})
+            with self.subTest(said + rest):
+                self.write(notices.LIST, "")
+                self.row("origin", {"crate": "quoted", "file": path, "says": says})
+                self.refused(rf"^quoted 1\.0\.0: {re.escape(path)} goes on after {re.escape(repr(says))}: .*whole sentence$")
+                self.write(notices.LIST, "")
+                whole = (says + rest).removesuffix("fn a() {}\n").removesuffix(" */\n").rstrip("\n")
+                self.row("origin", {"crate": "quoted", "file": path, "says": whole})
+                self.make()
+        # What comes next is code, another sentence or another comment.
+        for says, rest in [("From odd", "\nfn a() {}\n"), ("From odd", "\n// It is fast.\n"),
+                           ("From odd", "\n\n// based on nothing\n"), ("From odd", ". see below\n"),
+                           ("From odd.", " see below\n"), ("From odd", "\n")]:
+            self.crates.clear()
+            self.crate("quoted", {"LICENSE": MIT, "src/a.rs": f"// {says}{rest}"})
+            self.write(notices.LIST, "")
+            self.row("origin", {"crate": "quoted", "file": "src/a.rs", "says": says})
+            with self.subTest(says + rest):
+                self.make()
+
     def test_words_that_another_version_has_in_another_file_need_an_entry(self):
         for name in "curve", "curve@1.0.0":
             self.crates.clear()
@@ -1193,8 +1274,10 @@ class Entries(MadeUp):
                 self.crate("curve", {"LICENSE": MIT, "src/quad/mod.rs": "//! Ported from an\n//! example.\n"}, version="2.0.0")
                 asked = r"^curve 2\.0\.0: src/quad/mod\.rs says 'Ported from an example\.', and .*parts\.toml names another file"
                 self.refused(asked)
+                before = (self.root / notices.LIST).read_bytes()
                 self.entry('[[origin]]\ncrate = "curve"\nfile = "src/quad/mod.rs"\nsays = "Ported from an"')
-                self.refused(asked)
+                self.refused(r"^curve 2\.0\.0: src/quad/mod\.rs goes on after 'Ported from an': [^\n]*\n" + asked[1:])
+                self.write(notices.LIST, before)
                 self.entry('[[origin]]\ncrate = "curve"\nfile = "src/quad/mod.rs"\nsays = """\nPorted from an\n//! example."""')
                 text = self.make()
                 self.assertIn('curve 1.0.0, src/quad.rs: "Ported from an example."', text)
@@ -1303,6 +1386,17 @@ class Entries(MadeUp):
         self.crate("sounds", files)
         self.refused(r"^sounds 1\.0\.0: src/blur\.rs [^\n]*\nsounds 1\.0\.0: src/wave\.rs [^\n]*$")
 
+    def test_a_copyright_line_does_not_speak_for_the_licence_beside_it(self):
+        """The line is printed. That the text of the licence is here too has to be looked at."""
+        said = "// Copyright 2020 Ida Example\n// Use of this is governed by a BSD-style license, see LICENSE.odd\n"
+        self.crate("spoken", {"LICENSE": MIT, "src/a.rs": said, "tables.py": said.replace("//", "#")})
+        asked = r"names a licence that isn't the crate's: '[^\n]*a BSD-style license[^\n]*"
+        self.refused(rf"^spoken 1\.0\.0: src/a\.rs {asked}\nspoken 1\.0\.0: tables\.py {asked}$")
+        self.write(f"{notices.KEPT}/odd/LICENSE", TEXTS["BSD-3-Clause"])
+        self.part(name="Odd", version="2", licence="BSD-3-Clause", copyright=["Copyright 2020 Ida Example"],
+                  texts=["odd/LICENSE"], read=[{"crate": "spoken", "file": "src/a.rs", "pattern": "LICENSE.odd", "is": "2"}])
+        self.assertIn("\nOdd 2 (BSD-3-Clause): Windows, Linux, macOS\n    Copyright 2020 Ida Example\n", self.make())
+
     def test_a_licence_is_known_by_what_comments_call_it(self):
         for said in ("Apache 2.0", "BSD-3-Clause", "a 3-clause BSD thing", "a BSD-style licence", "BSD license",
                      "the Boost Software License", "CC0", "Creative Commons", "in the public\n * domain", "Public Domain",
@@ -1322,7 +1416,8 @@ class Entries(MadeUp):
     def test_a_comment_about_nothing_new_is_not_asked_about(self):
         words = "RISC, the LIMIT of 0xCC0, SMPL, PROFL, CC01, ISCSI, MITM, MPLS, OFLAG, SIGPLAN, f(Format::Zlib), FreeBSD"
         files = {"LICENSE": MIT, "LICENSE-BSD": TEXTS["BSD-2-Clause"], "LICENSE-UNICODE": UNICODE,
-                 "README.md": "# Unlike others, not under the GPL\n", "tests/a.rs": "// From a GPL program.\n"}
+                 "README.md": "# Unlike others, not under the GPL\n", "CHANGELOG.md": "No longer under the GPL.\n",
+                 "tests/a.rs": "// From a GPL program.\n"}
         for licence, comment in [
                 ("MIT OR Apache-2.0", "Licensed under the MIT license or the Apache License, Version 2.0, at your option."),
                 ("MIT OR Apache-2.0", "licensed under either of Apache-2.0 or MIT"),
@@ -1332,7 +1427,6 @@ class Entries(MadeUp):
                 ("MIT", "Distributed under the MIT licence, and under the terms of the MIT license. License: MIT."),
                 ("MIT", "What is under the cursor. The licence is elsewhere. Thunder of the odd licence."),
                 ("MIT", "Under the terms of this licence, see the file LICENSE."),
-                ("", "Copyright 2020 Ida Example. Under the GPL."),
                 ("", "SPDX-License-Identifier: BSD-2-Clause"),
                 ("", words)]:
             self.crates.clear()

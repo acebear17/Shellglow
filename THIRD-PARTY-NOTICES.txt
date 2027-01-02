@@ -25,11 +25,13 @@ PARTS THAT AREN'T CRATES
 
 Cascadia Mono 2407.024 (OFL-1.1): Windows, Linux, macOS
     Copyright (c) 2019 - Present, Microsoft Corporation,
+    © 2021 Microsoft Corporation. All Rights Reserved.
     from https://github.com/microsoft/cascadia-code at 56bcca3f2c1e4cb19458954f0e2bb4635960df91
     d58a1a68  assets/fonts/OFL-CascadiaMono.txt
 
 Fira Code 6.002 (OFL-1.1): Windows, Linux, macOS
     Copyright (c) 2014, The Fira Code Project Authors (https://github.com/tonsky/FiraCode)
+    Copyright 2014-2021 The Fira Code Project Authors (https://github.com/tonsky/FiraCode)
     from https://github.com/tonsky/FiraCode at eee6db993696aba61ff4eef03698e2987d79910c
     18ae489d  assets/fonts/OFL-FiraCode.txt
 
@@ -470,6 +472,19 @@ Chromium (BSD-3-Clause): Windows, Linux, macOS
     is converted from Chromium's zlib.
     e2dc144f  chromium/LICENSE
     796e69f1  chromium/third_party/zlib/adler32_simd.c.notice.txt
+
+Chromium's accessibility abstraction (BSD-3-Clause): Windows, Linux, macOS
+    Copyright 2015 The Chromium Authors. All rights reserved.
+    Copyright 2017 The Chromium Authors. All rights reserved.
+    Copyright 2018 The Chromium Authors. All rights reserved.
+    Copyright 2021 The Chromium Authors. All rights reserved.
+    in accesskit 0.25.2, accesskit_atspi_common 0.21.1, accesskit_consumer 0.39.2, accesskit_macos 0.27.2,
+    accesskit_windows 0.35.2
+    from https://github.com/chromium/chromium
+    19041fb5  accesskit/LICENSE.chromium
+    70063d20  src/adapter.rs
+    854f83f2  src/lib.rs
+    b5720d00  src/node.rs
 
 librespot (MIT): Linux
     Copyright (c) 2015 Paul Lietar
@@ -2153,6 +2168,7 @@ i-slint-core 1.19.1 (GPL-3.0-only OR LicenseRef-Slint-Royalty-free-2.0 OR Licens
     f637584f  animations/simulations/android/spline.rs
     3b5d3580  animations/simulations/bounce.rs
     379666e7  animations/simulations/spring.rs
+    07a154dc  gdb_pretty_printers.py
     f2ef82a9  items/flickable/velocity_tracker.rs
     36fe8009  items/flickable/velocity_tracker/fling.rs
     ea1b5afa  items/flickable/velocity_tracker/ios.rs
@@ -3615,7 +3631,7 @@ seccompiler 0.5.0 (Apache-2.0 OR BSD-3-Clause): Linux
     by Amazon Firecracker Team
     0ffddef9  LICENSE-APACHE
     bee6a594  LICENSE-BSD-3-Clause
-    5ea80f87  src/backend/bpf.rs and 8 more
+    5ea80f87  src/backend/bpf.rs and 9 more
     9d84506f  src/syscall_table/aarch64.rs and 2 more
 
 secret-service 4.0.0 (MIT OR Apache-2.0): Linux
@@ -4149,6 +4165,8 @@ unicode-normalization 0.1.26 ((MIT OR Apache-2.0) AND Unicode-3.0): Windows, Lin
     0ffddef9  LICENSE-APACHE
     d1442c3b  LICENSE-MIT
     21b7ffe4  LICENSE-UNICODE
+    9e889526  scripts/unicode.py
+    0130a2e4  scripts/unicode.py
     aff67bd6  src/decompose.rs and 5 more
     482a6e03  src/lookups.rs and 1 more
     c224c2e0  src/tables.rs
@@ -4157,6 +4175,8 @@ unicode-script 0.5.9 (MIT OR Apache-2.0): Windows, Linux, macOS
     by Manish Goregaokar
     38259a1e  LICENSE-APACHE
     8f72d5c0  LICENSE-MIT
+    80b41582  scripts/unicode.py
+    9de77ecd  scripts/unicode.py
     c224c2e0  src/tables.rs
 
 unicode-segmentation 1.13.3 (MIT OR Apache-2.0): Windows, Linux, macOS
@@ -4194,6 +4214,7 @@ universal-hash 0.6.1 (MIT OR Apache-2.0): Windows, Linux, macOS
 untrusted 0.9.0 (ISC): Windows, Linux, macOS
     by Brian Smith
     d6a918d9  LICENSE.txt
+    ccc3c3f3  mk/cargo.sh and 1 more
     7338c6c4  src/input.rs and 2 more
 
 url 2.5.9 (MIT OR Apache-2.0): Windows, Linux, macOS
@@ -4322,7 +4343,7 @@ wayland-protocols 0.32.13 (MIT): Linux
 wayland-protocols-experimental 20250721.0.1 (MIT): Linux
     by Elinor Berger
     a38abdc9  LICENSE.txt
-    8e13b7b7  protocols/xx-input-method/xx-input-method-v2.xml
+    8e13b7b7  protocols/xx-input-method/xx-input-method-v2.xml and 1 more
     5d473f0f  protocols/xx-session-management/xx-session-management-v1.xml
 
 wayland-protocols-misc 0.3.12 (MIT): Linux
@@ -4342,7 +4363,8 @@ wayland-protocols-plasma 0.3.12 (MIT): Linux
     84d60de3  plasma-wayland-protocols/LICENSES/LGPL-2.1-or-later.txt
     3480c603  plasma-wayland-protocols/LICENSES/MIT-CMU.txt
     92f4f774  plasma-wayland-protocols/LICENSES/MIT.txt
-    98ec12f7  plasma-wayland-protocols/CMakeLists.txt and 1 more
+    98ec12f7  plasma-wayland-protocols/CMakeLists.txt and 2 more
+    bdcdef62  plasma-wayland-protocols/cmake/Modules/FindWaylandProtocols.cmake
     fe08fc07  plasma-wayland-protocols/src/protocols/appmenu.xml and 1 more
     3ed95cb9  plasma-wayland-protocols/src/protocols/blur.xml and 2 more
     6e2a92b6  plasma-wayland-protocols/src/protocols/dpms.xml and 4 more
@@ -4625,6 +4647,7 @@ xkeysym 0.2.1 (MIT OR Apache-2.0 OR Zlib): Linux
     46cb3e29  LICENSE-APACHE
     eb513a9c  LICENSE-MIT
     6f59834b  LICENSE-ZLIB
+    705c2c48  Justfile
     c4be9f8e  src/automatically_generated.rs
     c52523c1  src/lib.rs
     bc4d6d74  src/lib.rs
@@ -4712,8 +4735,12 @@ zerocopy 0.8.66 (BSD-2-Clause OR Apache-2.0 OR MIT): Windows, Linux, macOS
     534e8240  LICENSE-APACHE
     25c95a7b  LICENSE-BSD
     bc6715c4  LICENSE-MIT
+    dc269b4b  AGENTS.md
+    075230e6  CHANGELOG.md and 1 more
     75f643f9  README.md
     2ad2dce3  build.rs and 6 more
+    194197d3  cargo.sh
+    84d5afe5  rustdoc/style.css
     318137f5  src/byte_slice.rs and 2 more
     f4c75b15  src/byteorder.rs
     3483a8ab  src/doctests.rs and 1 more
@@ -4721,6 +4748,7 @@ zerocopy 0.8.66 (BSD-2-Clause OR Apache-2.0 OR MIT): Windows, Linux, macOS
     38d3193f  src/pointer/mod.rs and 4 more
     27f538a9  src/pointer/transmute.rs
     1e0f5cfb  src/util/macro_util.rs
+    f3430dbf  win-cargo.bat
 
 zerofrom 0.1.8 (Unicode-3.0): Windows, Linux, macOS
     by The ICU4X Project Developers
@@ -4789,7 +4817,7 @@ name of that entry stands at the end: its notices are there.
 
     accesskit_macos 0.27.2, src/node.rs: "derived from objc2 0.6 `AnyObject::downcast_ref`" (objc2)
     accesskit_macos 0.27.2, src/patch.rs: "The rest of this file is copied from objc2 with only minor
-    adaptations," (objc2)
+    adaptations, to allow a method to be added to an existing class." (objc2)
     async-signal 0.2.14, src/lib.rs: "Copied from
     https://github.com/bytecodealliance/rustix/blob/main/src/backend/linux_raw/process/types.rs#L81-L161"
     (rustix)
@@ -4804,11 +4832,11 @@ name of that entry stands at the end: its notices are there.
     calloop 0.14.5, src/sources/signals.rs: "Copied from
     https://github.com/bytecodealliance/rustix/blob/main/src/backend/linux_raw/process/types.rs#L81-L161"
     (rustix)
-    chrono 0.4.45, src/lib.rs: "The code for this was forked from the [tz-rs crate]" (tz-rs)
-    crypto-primes 0.7.2, src/hazmat/libm.rs: "Functions extracted from `libm` to avoid a dependency on it"
-    (libm)
+    chrono 0.4.45, src/lib.rs: "The code for this was forked from the [tz-rs crate] by @x-hgg-x." (tz-rs)
+    crypto-primes 0.7.2, src/hazmat/libm.rs: "Functions extracted from `libm` to avoid a dependency on it
+    (which sometimes breaks builds due to linking to C libraries)." (libm)
     cx448 0.1.1, src/field/scalar.rs: "We then use the code copied from Dalek to convert the 56 u8s to
-    radix-16" (curve25519-dalek)
+    radix-16 and re-center the coefficients to be between [-16,16)" (curve25519-dalek)
     cx448 0.1.1, src/x448.rs: "Taken from dalek-x25519" (x25519-dalek)
     derive_more 2.1.1, src/as_dyn_error.rs: "The initial idea and implementation was taken from the
     [`thiserror`] crate and its [`AsDynError`] trait implementation, and slightly modified for usage in derive
@@ -4823,6 +4851,8 @@ name of that entry stands at the end: its notices are there.
     hashbrown 0.17.2, src/scopeguard.rs: "Extracted from the scopeguard crate" (scopeguard)
     i-slint-core 1.19.1, textlayout/sharedparley/accessibility/layout_accessibility.rs: "Adapted from the
     AccessKit integration in Parley's `editor` example." (parley)
+    icu_provider 2.4.0, src/marker.rs: "This code is adapted from https://github.com/rust-lang/rustc-hash,
+    whose license text is reproduced below." (rustc-hash)
     ironrdp-core 0.1.5, src/macros.rs: "From
     <https://docs.rs/static_assertions/1.1.0/src/static_assertions/assert_obj_safe.rs.html#72-76>"
     (static_assertions)
@@ -4841,23 +4871,25 @@ name of that entry stands at the end: its notices are there.
     <https://github.com/RustCrypto/utils/blob/77d1a3e6c2e8c28f49189258abb5d4405c0f1330/zeroize/src/bulk.rs#L62-L94>"
     (zeroize)
     libm 0.2.16, src/math/support/macros.rs: "`libm` cannot have dependencies, so this is vendored directly
-    from the `cfg-if` crate" (cfg-if)
+    from the `cfg-if` crate (with some comments stripped for compactness)." (cfg-if)
     muda 0.21.2, src/icon.rs: "taken from
     https://github.com/rust-windowing/winit/blob/92fdf5ba85f920262a61cee4590f4a11ad5738d1/src/icon.rs" (winit)
     muda 0.21.2, src/platform_impl/windows/icon.rs: "taken from
     https://github.com/rust-windowing/winit/blob/92fdf5ba85f920262a61cee4590f4a11ad5738d1/src/platform_impl/windows/icon.rs"
     (winit)
-    muda 0.21.2, src/platform_impl/windows/util.rs: "Copied from the `windows-core` crate. Remove this
-    compatibility shim once `Owned` and `Free`" (windows-core)
-    muda 0.21.2, src/platform_impl/windows/util.rs: "taken from winit's code base" (winit)
+    muda 0.21.2, src/platform_impl/windows/util.rs: "Copied from the `windows-core` crate." (windows-core)
+    muda 0.21.2, src/platform_impl/windows/util.rs: "taken from winit's code base
+    https://github.com/rust-windowing/winit/blob/ee88e38f13fbc86a7aafae1d17ad3cd4a1e761df/src/platform_impl/windows/util.rs#L138"
+    (winit)
     muda 0.22.1, src/icon.rs: "taken from
     https://github.com/rust-windowing/winit/blob/92fdf5ba85f920262a61cee4590f4a11ad5738d1/src/icon.rs" (winit)
     muda 0.22.1, src/platform_impl/windows/icon.rs: "taken from
     https://github.com/rust-windowing/winit/blob/92fdf5ba85f920262a61cee4590f4a11ad5738d1/src/platform_impl/windows/icon.rs"
     (winit)
-    muda 0.22.1, src/platform_impl/windows/util.rs: "Copied from the `windows-core` crate. Remove this
-    compatibility shim once `Owned` and `Free`" (windows-core)
-    muda 0.22.1, src/platform_impl/windows/util.rs: "taken from winit's code base" (winit)
+    muda 0.22.1, src/platform_impl/windows/util.rs: "Copied from the `windows-core` crate." (windows-core)
+    muda 0.22.1, src/platform_impl/windows/util.rs: "taken from winit's code base
+    https://github.com/rust-windowing/winit/blob/ee88e38f13fbc86a7aafae1d17ad3cd4a1e761df/src/platform_impl/windows/util.rs#L138"
+    (winit)
     nix 0.26.4, src/macros.rs: "Thanks to Tokio for this macro" (tokio)
     nix 0.28.0, src/macros.rs: "Thanks to Tokio for this macro" (tokio)
     nix 0.29.0, src/macros.rs: "Thanks to Tokio for this macro" (tokio)
@@ -4866,8 +4898,9 @@ name of that entry stands at the end: its notices are there.
     https://github.com/RustCrypto/universal-hashes/blob/9b0ac5d1/polyval/src/mulx.rs#L5-L18" (polyval)
     once_cell 1.21.4, src/lib.rs: "The implementation is based on the
     [`lazy_static`](https://github.com/rust-lang-nursery/lazy-static.rs/) and
-    [`lazy_cell`](https://github.com/indiv0/lazycell/) crates" (lazy_static)
-    os_pipe 1.2.3, src/unix.rs: "The following code is copied from the nix crate, where it" (nix)
+    [`lazy_cell`](https://github.com/indiv0/lazycell/) crates and [`std::sync::Once`]." (lazy_static)
+    os_pipe 1.2.3, src/unix.rs: "The following code is copied from the nix crate, where it works but is
+    deprecated." (nix)
     portable-atomic 1.15.0, src/imp/fallback/mod.rs: "Adapted from
     https://github.com/crossbeam-rs/crossbeam/blob/crossbeam-utils-0.8.21/crossbeam-utils/src/atomic/atomic_cell.rs#L970-L1010."
     (crossbeam-utils)
@@ -4887,12 +4920,15 @@ name of that entry stands at the end: its notices are there.
     https://docs.rs/ttf-parser/latest/src/ttf_parser/tables/glyf.rs.html#1-677" (ttf-parser)
     rmcp 3.14.0, src/model/extension.rs: "This file is copied and modified from crate
     [http](https://github.com/hyperium/http). - Original code license:
-    <https://github.com/hyperium/http/blob/master/LICENSE-MIT>" (http)
+    <https://github.com/hyperium/http/blob/master/LICENSE-MIT> - Original code:
+    <https://github.com/hyperium/http/blob/master/src/extensions.rs>" (http)
     russh-cryptovec 0.66.2, src/cryptovec.rs:
     "https://github.com/RustCrypto/utils/blob/a9f3f461baa3e02f69a205c772b6b2d3eac4eda8/zeroize/src/barrier.rs"
     (zeroize)
     rustix 1.1.7, src/types.rs: "Copied from
     <https://github.com/rust-lang/libc/blob/008f905256d27eb5dd416d0976678ee6c2855554/src/types.rs>" (libc)
+    spin 0.9.9, src/barrier.rs: "Implementation adapted from the 'Barrier' type of the standard library." (The
+    Rust standard library)
     svgtypes 0.16.2, src/colors.rs: "A stripped down `phf` crate fork. https://github.com/sfackler/rust-phf"
     (phf)
     taffy 0.15.1, src/util/sys.rs: "Copied from `num-traits` crate" (num-traits)
@@ -4904,7 +4940,9 @@ name of that entry stands at the end: its notices are there.
     tray-icon 0.28.0, src/platform_impl/windows/icon.rs: "taken from
     https://github.com/rust-windowing/winit/blob/92fdf5ba85f920262a61cee4590f4a11ad5738d1/src/platform_impl/windows/icon.rs"
     (winit)
-    tray-icon 0.28.0, src/platform_impl/windows/util.rs: "taken from winit's code base" (winit)
+    tray-icon 0.28.0, src/platform_impl/windows/util.rs: "taken from winit's code base
+    https://github.com/rust-windowing/winit/blob/ee88e38f13fbc86a7aafae1d17ad3cd4a1e761df/src/platform_impl/windows/util.rs#L138"
+    (winit)
     ttf-parser 0.25.1, src/parser.rs: "Based on
     https://github.com/rust-num/num-traits/blob/master/src/cast.rs" (num-traits)
     typenum 1.20.1, src/type_operators.rs: "copied from num::pow::pow" (num-traits)
@@ -4925,7 +4963,8 @@ name of that entry stands at the end: its notices are there.
     zlib-rs 0.6.9, src/crc32/acle.rs: "3-way interleaved ARM CRC32, ported from stock zlib's ARMCRC32 path."
     (zlib and zlib-ng)
     zlib-rs 0.6.9, src/deflate/sym_buf.rs: "taken from
-    https://docs.rs/tokio/latest/src/tokio/io/read_buf.rs.html#23-27" (tokio)
+    https://docs.rs/tokio/latest/src/tokio/io/read_buf.rs.html#23-27 based on
+    https://rust-lang.github.io/rfcs/2930-read-buf.html" (tokio)
 
 
 WORKS WITH PASSAGES IN COMMON
@@ -5055,8 +5094,14 @@ LICENSES/CC-BY-ND-4.0.txt of i-slint-compiler
 sharedfontique/Inter-VariableFont.ttf.license of i-slint-common
     It is for the font Inter, which is compiled in for WebAssembly and QNX only.
 
+fix-docsrs-li-details-summary.html of maybe-dangling
+    It is the style of its page on docs.rs, which isn't compiled in.
+
 assets/images/LICENSE.md of petgraph
     It is for the pictures of its page, which aren't compiled in.
+
+DCO.txt of tiny-xlib
+    It is what those agree to who contribute to the crate, the Developer Certificate of Origin.
 
 
 NOTES
@@ -5220,7 +5265,8 @@ What source code says about where it is from, and its terms
     atspi-proxies 0.13.0, src/table.rs: "This code was generated by `zbus-xmlgen` `2.0.1` from `DBus`
     introspection data. Source: `Table.xml`."
     chacha20 0.10.2, src/backends/neon.rs: "Adapted from the Crypto++ `chacha_simd` implementation by Jack
-    Lloyd and Jeffrey Walton (public domain)"
+    Lloyd and Jeffrey Walton (public domain), but uses **8-block** outer batches for bulk paths (see
+    `ChaCha20_512_neon` in OpenSSL)."
     core-graphics 0.23.2, src/event.rs: "The next three enums are taken from:
     [Ref](https://github.com/phracker/MacOSX-SDKs/blob/ef9fe35d5691b6dd383c8c46d867a499817a01b6/MacOSX10.15.sdk/System/Library/Frameworks/CoreGraphics.framework/Versions/A/Headers/CGEventTypes.h)"
     crossbeam-channel 0.5.17, src/utils.rs: "Author: Daniel Lemire Source:
@@ -5231,35 +5277,51 @@ What source code says about where it is from, and its terms
     crypto-bigint 0.7.11, src/uint/mul/schoolbook.rs: "Translated from
     https://github.com/ucbrise/jedi-pairing/blob/c4bf151/include/core/bigint.hpp#L410 Permission to relicense
     the resulting translation as Apache 2.0 + MIT was given by the original author Sam Kumar"
+    cursor-icon 1.2.0, src/lib.rs: "This file contains a portion of the CSS Basic User Interface Module Level
+    3 specification."
+    cursor-icon 1.2.0, src/lib.rs: "This work is distributed under the W3C® Software License [1] in the hope
+    that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+    FITNESS FOR A PARTICULAR PURPOSE."
+    dpi 0.1.2, src/libm.rs: "This file is licensed solely under the terms discussed in LICENSE-LIBM-MIT at the
+    crate root."
     fastrand 2.5.0, src/lib.rs: "Adapted from: https://lemire.me/blog/2016/06/30/fast-random-shuffling/"
     fastrand 2.5.0, src/lib.rs: "Adapted from: https://stackoverflow.com/a/28904636"
     fastrand 2.5.0, src/lib.rs: "Constants for WyRand taken from:
     https://github.com/wangyi-fudan/wyhash/blob/master/wyhash.h#L151"
     harfrust 0.12.0, src/hb/aat/layout.rs: "Table data courtesy of Apple."
-    hashbrown 0.17.2, src/macros.rs: "Originally by @folkertdev on Zulip:"
+    hashbrown 0.17.2, src/macros.rs: "Originally by @folkertdev on Zulip:
+    https://rust-lang.zulipchat.com/#narrow/channel/219381-t-libs/topic/compiler-builtins.20msrv.20policy.3F/near/606320965"
     ironrdp-core 0.1.5, src/macros.rs: "Taken from https://stackoverflow.com/a/40234666"
     jiff 1.1.0, src/tz/db/metadata.rs: "Generated by `jiff-cli generate jiff-tzdb`."
     keccak 0.1.6, src/armv8.rs: "Adapted from the Keccak-f1600 implementation in the XKCP/K12."
     keccak 0.2.2, src/backends/aarch64_sha3.rs: "Adapted from the Keccak-f1600 implementation in the
     XKCP/K12."
     keyboard-types 0.8.3, README.md: "The file `src/key.rs` and `src/code.rs` are derived from the two W3C
-    working"
+    working drafts: [UI Events KeyboardEvent key Values](https://w3c.github.io/uievents-key/) [UI Events
+    KeyboardEvent code Values](https://w3c.github.io/uievents-code/) in the most recent version."
     keyring 3.6.3, src/windows.rs: "this code from https://stackoverflow.com/a/48587463/558006"
     kurbo 0.13.1, src/quadbez.rs: "Adapted from
     <http://www.malczak.linuxpl.com/blog/quadratic-bezier-curve-length/> with permission."
     lyon_geom 1.0.20, src/cubic_bezier.rs: "This code is derived from
     https://www2.units.it/ipl/students_area/imm2/files/Numerical_Recipes.pdf page 184."
     lyon_geom 1.0.20, src/cubic_bezier_intersections.rs: "The implementation here was originally ported from
-    that of paper.js:"
+    that of paper.js:
+    https://github.com/paperjs/paper.js/blob/0deddebb2c83ea2a0c848f7c8ba5e22fa7562a4e/src/path/Curve.js#L2008"
     lyon_geom 1.0.20, src/quadratic_bezier.rs: "This is ported from kurbo's implementation."
     openssl-probe 0.2.2, README.md: "with portions covered by various BSD-like licenses."
     picky-asn1-der 0.5.9, src/lib.rs: "Portions of project
     [serde_asn1_der](https://github.com/KizzyCode/serde_asn1_der) are held by Keziah Biermann, 2019 as part of
     this project."
     poly1305 0.8.0, src/backend/avx2.rs: "The State struct and its logic was originally derived from Goll and
-    Gueron's AVX2 C"
+    Gueron's AVX2 C code: [Vectorization of Poly1305 message authentication
+    code](https://ieeexplore.ieee.org/document/7113463) which was sourced from Bhattacharyya and Sarkar's
+    modified variant: [Improved SIMD Implementation of Poly1305](https://eprint.iacr.org/2019/842)
+    https://github.com/Sreyosi/Improved-SIMD-Implementation-of-Poly1305"
     poly1305 0.9.1, src/backend/avx2.rs: "The State struct and its logic was originally derived from Goll and
-    Gueron's AVX2 C"
+    Gueron's AVX2 C code: [Vectorization of Poly1305 message authentication
+    code](https://ieeexplore.ieee.org/document/7113463) which was sourced from Bhattacharyya and Sarkar's
+    modified variant: [Improved SIMD Implementation of Poly1305](https://eprint.iacr.org/2019/842)
+    https://github.com/Sreyosi/Improved-SIMD-Implementation-of-Poly1305"
     polyval 0.6.2, src/backend/pmull.rs: "Original C written and placed in public domain by Jeffrey Walton.
     Based on code from ARM, and by Johannes Schneiders, Skip Hovsmith and Barry O'Rourke for the mbedTLS
     project."
@@ -5268,15 +5330,19 @@ What source code says about where it is from, and its terms
     "<https://github.com/BenjaminRi/Redwood-Wiki/blob/master/src/markdown_utils.rs>. Its author authorized the
     use of this GPL code in this project in <https://github.com/raphlinus/pulldown-cmark/issues/507>."
     rand 0.10.4, src/rngs/xoshiro256plusplus.rs: "The algorithm used here is translated from [the
-    `xoshiro256plusplus.c`"
+    `xoshiro256plusplus.c` reference source code](http://xoshiro.di.unimi.it/xoshiro256plusplus.c) by David
+    Blackman and Sebastiano Vigna."
     rand 0.8.8, src/rngs/xoshiro256plusplus.rs: "The algorithm used here is translated from [the
-    `xoshiro256plusplus.c`"
+    `xoshiro256plusplus.c` reference source code](http://xoshiro.di.unimi.it/xoshiro256plusplus.c) by David
+    Blackman and Sebastiano Vigna."
     rand 0.9.5, src/rngs/xoshiro256plusplus.rs: "The algorithm used here is translated from [the
-    `xoshiro256plusplus.c`"
+    `xoshiro256plusplus.c` reference source code](http://xoshiro.di.unimi.it/xoshiro256plusplus.c) by David
+    Blackman and Sebastiano Vigna."
     resvg 0.49.0, src/filter/box_blur.rs: "Source: https://stackoverflow.com/a/42386149/585725"
     ring 0.17.14, crypto/curve25519/asm/x25519-asm-arm.S: "This file is taken from
     crypto_scalarmult/curve25519/neon2/scalarmult.s in SUPERCOP 20141124
-    (http://bench.cr.yp.to/supercop.html). That code is public domain licensed"
+    (http://bench.cr.yp.to/supercop.html). That code is public domain licensed but the standard Apache 2.0
+    license is included above to keep licensing simple."
     ring 0.17.14, crypto/curve25519/curve25519.c: "Some of this code is taken from the ref10 version of
     Ed25519 in SUPERCOP 20141124 (http://bench.cr.yp.to/supercop.html). That code is released as public
     domain."
@@ -5285,13 +5351,16 @@ What source code says about where it is from, and its terms
     ring 0.17.14, crypto/poly1305/poly1305.c: "This implementation of poly1305 is by Andrew Moon
     (https://github.com/floodyberry/poly1305-donna) and released as public domain."
     ring 0.17.14, crypto/poly1305/poly1305_arm.c: "This implementation was taken from the public domain, neon2
-    version in"
+    version in SUPERCOP by D. J. Bernstein and Peter Schwabe."
+    ring 0.17.14, crypto/poly1305/poly1305_arm_asm.S: "This implementation was taken from the public domain,
+    neon2 version in SUPERCOP by D. J. Bernstein and Peter Schwabe."
+    ring 0.17.14, src/aead/chacha/fallback.rs: "Adapted from the public domain, estream code by D. Bernstein."
     rustix 0.38.44, src/backend/linux_raw/vdso.rs: "The following code is transliterated from
     tools/testing/selftests/vDSO/parse_vdso.c in Linux 6.12, which is licensed with Creative Commons Zero
-    License, version 1.0"
+    License, version 1.0, available at <https://creativecommons.org/publicdomain/zero/1.0/legalcode>"
     rustix 1.1.7, src/backend/linux_raw/vdso.rs: "The following code is transliterated from
     tools/testing/selftests/vDSO/parse_vdso.c in Linux 6.13, which is licensed with Creative Commons Zero
-    License, version 1.0"
+    License, version 1.0, available at <https://creativecommons.org/publicdomain/zero/1.0/legalcode>"
     rustls-platform-verifier 0.6.2, src/verification/windows.rs: "This implementation was modeled on: *
     Chromium's [cert_verify_proc_win.cc] and [x509_util_win.cc] * Golang's [root_windows.go] * [Microsoft's
     Documentation] and [Microsoft's Example]"
@@ -5305,8 +5374,18 @@ What source code says about where it is from, and its terms
     utf_types 1.0.0, src/utf8.rs: "Any copyright to the test code below this comment is dedicated to the
     Public Domain."
     webbrowser 1.2.8, src/unix.rs: "Adapted from https://stackoverflow.com/a/60972216"
+    winit 0.30.13, src/keyboard.rs: "By obtaining and/or copying this work, you (the licensee) agree that you
+    have read, understood, and will comply with the following terms and conditions."
+    winit 0.30.13, src/keyboard.rs: "This file contains a substantial portion of the UI Events Specification
+    by the W3C."
+    winit 0.30.13, src/keyboard.rs: "This work is distributed under the W3C® Software License [1] in the hope
+    that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+    FITNESS FOR A PARTICULAR PURPOSE."
     x11-dl 2.21.0, src/xlib.rs: "The X11 libraries are available under the MIT license. These bindings are
     public domain."
+    xkeysym 0.2.1, src/lib.rs: "The KEYSYMTAB, CodePair, Keysym::key_char, and Keysym::from_char, including
+    their comments, were taken from https://github.com/xkbcommon/libxkbcommon/blob/f3210cbf/src/keysym-utf.c
+    which are under Public domain."
     zbus-lockstep 0.5.2, README.md: "This crate started out as a fork of Tait Hoyem's
     [zbus-xml-match](https://github.com/TTWNO/zbus-xml-match)."
     zune-jpeg 0.5.15, src/unsafe_utils_avx2.rs: "This was translated from
@@ -5550,6 +5629,18 @@ BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN
 ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+======================================== 0130a2e4 ========================================
+
+PREAMBLE = """// Copyright 2012-2018 The Rust Project Developers. See the COPYRIGHT
+ file at the top-level directory of this distribution and at
+ http://rust-lang.org/COPYRIGHT.
+
+ Licensed under the Apache License, Version 2.0 <LICENSE-APACHE or
+ http://www.apache.org/licenses/LICENSE-2.0> or the MIT license
+ <LICENSE-MIT or http://opensource.org/licenses/MIT>, at your
+ option. This file may not be copied, modified, or distributed
+ except according to those terms.
 
 ======================================== 01650db4 ========================================
 
@@ -6372,6 +6463,10 @@ Copyright 2020 Yevhenii Reizner
 Use of this source code is governed by a BSD-style license that can be
 found in the LICENSE file.
 
+======================================== 075230e6 ========================================
+
+Copyright 2023 The Fuchsia Authors
+
 ======================================== 075c3581 ========================================
 
 Copyright (c) 2019 Carl Lerche
@@ -6421,6 +6516,11 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+======================================== 07a154dc ========================================
+
+Copyright © Klarälvdalens Datakonsult AB, a KDAB Group company, info@kdab.com, author David Faure <david.faure@kdab.com>
+SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-Slint-Royalty-free-2.0 OR LicenseRef-Slint-Software-3.0
 
 ======================================== 07c929c1 ========================================
 
@@ -8651,6 +8751,16 @@ CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
+
+======================================== 194197d3 ========================================
+
+Copyright 2024 The Fuchsia Authors
+
+Licensed under a BSD-style license <LICENSE-BSD>, Apache License, Version 2.0
+<LICENSE-APACHE or https://www.apache.org/licenses/LICENSE-2.0>, or the MIT
+license <LICENSE-MIT or https://opensource.org/licenses/MIT>, at your option.
+This file may not be copied, modified, or distributed except according to
+those terms.
 
 ======================================== 194d6cf9 ========================================
 
@@ -23033,6 +23143,26 @@ Copyright 2017 The Chromium Authors. All rights reserved.
 Use of this source code is governed by a BSD-style license that can be
 found in the LICENSE.chromium file.
 
+======================================== 705c2c48 ========================================
+
+SPDX-License-Identifier: MIT OR Apache-2.0 OR Zlib
+Copyright 2022-2023 John Nunley
+
+Licensed under the Apache License, Version 2.0, the MIT License, and
+the Zlib license ("the Licenses"), you may not use this file except in
+compliance with one of the the Licenses, at your option. You may obtain
+ a copy of the Licenses at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+    http://opensource.org/licenses/MIT
+    http://opensource.org/licenses/Zlib
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the Licenses is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the Licenses for the specific language governing permissions and
+limitations under the Licenses.
+
 ======================================== 712f19e8 ========================================
 
 Argon2 reference source code package - reference C implementations
@@ -25924,6 +26054,18 @@ GNU General Public License for more details.
 You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
+======================================== 80b41582 ========================================
+
+Copyright 2011-2015 The Rust Project Developers. See the COPYRIGHT
+file at the top-level directory of this distribution and at
+http://rust-lang.org/COPYRIGHT.
+
+Licensed under the Apache License, Version 2.0 <LICENSE-APACHE or
+http://www.apache.org/licenses/LICENSE-2.0> or the MIT license
+<LICENSE-MIT or http://opensource.org/licenses/MIT>, at your
+option. This file may not be copied, modified, or distributed
+except according to those terms.
+
 ======================================== 80cc4f12 ========================================
 
 Copyright 2013 The Servo Project Developers. See the COPYRIGHT
@@ -26243,6 +26385,16 @@ CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
+
+======================================== 84d5afe5 ========================================
+
+Copyright 2026 The Fuchsia Authors
+
+Licensed under a BSD-style license <LICENSE-BSD>, Apache License, Version 2.0
+<LICENSE-APACHE or https://www.apache.org/licenses/LICENSE-2.0>, or the MIT
+license <LICENSE-MIT or https://opensource.org/licenses/MIT>, at your option.
+This file may not be copied, modified, or distributed except according to
+those terms.
 
 ======================================== 84d60de3 ========================================
 
@@ -30546,6 +30698,18 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
+======================================== 9de77ecd ========================================
+
+preamble = '''// Copyright 2012-2018 The Rust Project Developers. See the COPYRIGHT
+ file at the top-level directory of this distribution and at
+ http://rust-lang.org/COPYRIGHT.
+
+ Licensed under the Apache License, Version 2.0 <LICENSE-APACHE or
+ http://www.apache.org/licenses/LICENSE-2.0> or the MIT license
+ <LICENSE-MIT or http://opensource.org/licenses/MIT>, at your
+ option. This file may not be copied, modified, or distributed
+ except according to those terms.
+
 ======================================== 9decf321 ========================================
 
 Copyright 2022 the Resvg Authors
@@ -30559,6 +30723,18 @@ This file is part of curve25519-dalek.
 Copyright (c) 2016-2021 isis lovecruft
 Copyright (c) 2016-2019 Henry de Valence
 See LICENSE for licensing information.
+
+======================================== 9e889526 ========================================
+
+Copyright 2011-2018 The Rust Project Developers. See the COPYRIGHT
+file at the top-level directory of this distribution and at
+http://rust-lang.org/COPYRIGHT.
+
+Licensed under the Apache License, Version 2.0 <LICENSE-APACHE or
+http://www.apache.org/licenses/LICENSE-2.0> or the MIT license
+<LICENSE-MIT or http://opensource.org/licenses/MIT>, at your
+option. This file may not be copied, modified, or distributed
+except according to those terms.
 
 ======================================== 9eb789bc ========================================
 
@@ -33766,6 +33942,12 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
+======================================== bdcdef62 ========================================
+
+SPDX-FileCopyrightText: 2019 Vlad Zahorodnii <vlad.zahorodnii@kde.org>
+
+SPDX-License-Identifier: BSD-3-Clause
+
 ======================================== be1847dc ========================================
 
 Copyright (c) 2016 Alex Crichton
@@ -35136,6 +35318,22 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
+======================================== ccc3c3f3 ========================================
+
+Copyright 2020 Brian Smith.
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHORS DISCLAIM ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHORS BE LIABLE FOR ANY
+SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION
+OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN
+CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
 ======================================== cccb6ba0 ========================================
 
 SPDX-FileCopyrightText: 2019 Aleix Pol Gonzalez <aleixpol@kde.org>
@@ -36459,6 +36657,10 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+
+======================================== dc269b4b ========================================
+
+Copyright 2025 The Fuchsia Authors
 
 ======================================== dc4a152e ========================================
 
@@ -39825,6 +40027,10 @@ http://www.apache.org/licenses/LICENSE-2.0> or the MIT license
 <LICENSE-MIT or http://opensource.org/licenses/MIT>, at your
 option. This file may not be copied, modified, or distributed
 except according to those terms.
+
+======================================== f3430dbf ========================================
+
+@rem Copyright 2024 The Fuchsia Authors
 
 ======================================== f3697a98 ========================================
 

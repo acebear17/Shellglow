@@ -9,17 +9,23 @@ Run it when the version, a dependency, one of its features or packaging/notices 
 compiled; cargo downloads the crates it hasn't got.
 
 `cargo tree` says which crates are compiled into the programs, and with which features, for each target in deny.toml.
-Their archives are read, if they are the ones Cargo.lock names: files with a licence or with the names of others, in any
-folder, and what has a copyright line in source code, tables and READMEs. packaging/notices/parts.toml has what the
-archives don't say: texts some crates leave out, parts that aren't crates, and what source code says about where it is
-from. Its own comments say how to write an entry.
+Their archives are read, if they are the ones Cargo.lock names: files with a licence or with the names of others, and what
+has a copyright line in any other text. packaging/notices/parts.toml has what the archives don't say: texts some crates
+leave out, parts that aren't crates, and what source code says about where it is from. Its own comments say how to write an
+entry.
 
 It stops when the text of a licence is missing that a crate's manifest, a file of a crate or a part in parts.toml names;
-when a crate carries something other than Rust, or a comment names another licence, that parts.toml doesn't know; when a
-feature is on that parts.toml says adds code from elsewhere, until it says too where the notices of that are; and when an
-entry is for something that isn't used any more, or that the build doesn't choose any more. A file that only points to a
-licence isn't its text, and no text counts for a licence KNOWN has no words of. It judges no licence: which are allowed
-is for deny.toml to say.
+when a crate carries something that parts.toml doesn't know: C, a picture, a font, or a file of any name that isn't text;
+when a text of a crate names another licence that parts.toml doesn't know, with a copyright line beside it or without one;
+when a feature is on that parts.toml says adds code from elsewhere, until it says too where the notices of that are; and
+when an entry is for something that isn't used any more, or that the build doesn't choose any more. A file that only points
+to a licence isn't its text, and no text counts for a licence KNOWN has no words of. It judges no licence: which are
+allowed is for deny.toml to say.
+
+It passes over some files of a crate without a word: the settings of cargo and of other tools (SETTINGS), and what is in a
+folder for tests, benchmarks, examples or documentation (ASIDE). In READMEs and other pages it looks for copyright and SPDX
+lines, but doesn't ask about other licences they name: they compare them. Of a tool of the build it reads the folders that
+parts.toml says go into the programs, and no others.
 
 It can't find what nobody has written down. When a crate is new, or a version of it, look yourself for code from
 elsewhere, also behind the features that aren't on.
@@ -36,6 +42,7 @@ import tarfile
 import textwrap
 import tomllib
 from collections import Counter
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from functools import cache
@@ -151,24 +158,26 @@ CODE = re.compile(r"(?i)\.(?:rs|c|h|cc|cpp|s|asm|py|json|html)$")
 OWN = re.compile(rf"(?i)(?:licen[cs]es/)?(?!{OTHERS}|[^/]*third[-_ ]?party)[^/]+")
 # Folders that aren't compiled into a program.
 ASIDE = re.compile(r"(?i)(?:^|/)(?:(?:auto)?tests?|bench(?:es)?|examples?|docs?|fuzz|test[-_]?data|ci|\.github)/")
-# What else can have a copyright line: source code, tables, and the README.
-SOURCE = re.compile(r"\.(?:rs|c|h|cc|cpp|hpp|m|mm|[sS]|asm|inc|inl|pl|lua|js|slint|svg|xml|xsd|swift|metal|wgsl|glsl|hlsl"
-                    r"|txt)$")
-README = re.compile(r"(?i)(?:^|/)readme[^/]*$")
-# More than Rust: C, compiled code, fonts, pictures. It is often somebody else's, and no manifest says so.
+# Source code says something in its comments, and a page in its paragraphs. Any other text can do both.
+SOURCE = re.compile(r"\.(?:rs|c|h|cc|cpp|hpp|m|mm|[sS]|asm|inc|inl|pl|lua|js|slint|svg|xml|xsd|swift|metal|wgsl|glsl|hlsl)$")
+PAGE = re.compile(r"(?i)(?:^|/)(?:readme[^/]*|[^/]+\.md)$")
+# Settings of cargo and of other tools.
+SETTINGS = re.compile(r"(?i)(?:^|/)(?:\.[^/]+(?:/.+)?|[^/]+\.(?:toml(?:\.orig)?|lock|ya?ml))$")
+# More than Rust: C, compiled code, fonts, pictures. It is often somebody else's, and no manifest says so. So is a file with
+# another name that isn't text.
 FOREIGN = re.compile(r"(?i)\.(?:c|cc|cpp|cxx|m|mm|s|asm|a|lib|dll|so|dylib|o|obj|wasm|ttf|otf|woff2?|svg|png|jpe?g|gif|webp|ico"
                      r"|icns|slint)$")
 
-COMMENT = re.compile(r"^[ \t]*/\*.*?\*/|<!--.*?-->|<copyright>.*?</copyright>|(?:^[ \t]*//[^\n]*(?:\n|\Z))+"
+COMMENT = re.compile(r"^[ \t]*/\*.*?\*/|<!--.*?--!?>|<copyright>.*?</copyright>|(?:^[ \t]*//[^\n]*(?:\n|\Z))+"
                      r"|(?:^[ \t]*(?:#+|;+|--+)(?:[ \t][^\n]*)?(?:\n|\Z))+", re.S | re.M)
 MARKS = re.compile(r"^[ \t]*(?:/\*+!?|\*+/?|//+!?|<!--|<copyright>(?:<!\[CDATA\[)?|(?:#+|;+|--+)(?=[ \t]|$))"
-                   r"|[ \t]*(?:\*+/|-->|(?:\]\]>)?</copyright>)$", re.M)
+                   r"|[ \t]*(?:\*+/|--!?>|(?:\]\]>)?</copyright>)$", re.M)
 # A copyright line, and not a sentence about one ("the above copyright notice").
 HOLDER = re.compile(r"SPDX-FileCopyrightText:|©|\([cC]\)(?= *(?:19|20)\d\d)"
                     r"|\b(?i:copyright)\b:? *(?i:(?:by|the) +)*(?=\([cC]\)|\d|[A-Z])"
                     r"(?!(?i:and|or|notices?|holders?|owners?|statements?|files?|laws?|licen[cs]es?)\b)")
 # The licence that a file names for itself: all of the line, or what comes before the end of the comment or quotation.
-TERMS = re.compile(rb"SPDX-License-Identifier:((?:(?!\*/|-->)[^\r\n`])*)")
+TERMS = re.compile(rb"SPDX-License-Identifier:((?:(?!\*/|--!?>)[^\r\n`])*)")
 MAY_HOLD = re.compile(rb"opyright|OPYRIGHT|\xc2\xa9|\([cC]\) *(?:19|20)\d\d")
 # What comments call the licences, by a word of the name a manifest has for them. One that isn't the crate's own may be of
 # code from elsewhere. Each way starts with plain letters: so all the source is searched in a second.
@@ -194,6 +203,8 @@ UNDER = "|".join(
     [rf"{said}(?i:[cs](?:(?:ed|ing)\W+under|es?:(?!\W+see\b)){FIRST}\w)" for said in ("icen", "ICEN")]
     + [rf"{said}(?<!\w.....)(?i:(?:\W+(?:the|same))*\W+(?:terms|conditions|licen[cs]e)\W+of{FIRST}(?!licen)\w"
        rf"|{FIRST}(?!licen)(?:\w++(?:[^\w.]|\.(?=\w))++){{1,6}}?licen[cs]e\b)" for said in ("under", "Under", "UNDER")])
+# How a sentence goes on after a quote that stops too early.
+GOES_ON = re.compile(r" ?[,(a-z]")
 # "§", written in UTF-8 and read as if each byte were a sign of its own, is "Â§"; "’" is "â€™".
 GARBLED = re.compile("\ufffd|[ÂÃ][\u0080-\u00bf]|â€")
 
@@ -237,7 +248,7 @@ class Contents:
     left: set[str] = field(default_factory=set)  # the files left out
     said: list[tuple[str, str]] = field(default_factory=list)  # the passages with a copyright line
     terms: dict[str, str] = field(default_factory=dict)  # each licence a source file names, and the first that does
-    others: list[tuple[str, str, str]] = field(default_factory=list)  # what else names another: path, comment, words
+    others: list[tuple[str, str, str]] = field(default_factory=list)  # what else names another: path, passage, words
     asked: dict[str, str] = field(default_factory=dict)  # the files an entry reads
     quoted: dict[str, str] = field(default_factory=dict)  # the words an entry quotes, and the first file that says them
     foreign: list[str] = field(default_factory=list)
@@ -263,6 +274,14 @@ def sound(text: str, where: str) -> str:
 def plain(data: bytes) -> str:
     """What a file says, only to look something up. A font has its names in UTF-16: they read without the zeros."""
     return data.replace(b"\0", b"").decode("utf-8", "replace")
+
+
+def is_text(data: bytes) -> bool:
+    """Whether a file can be read: it is UTF-8, without the signs that only other files have."""
+    try:
+        return not re.search(r"[\0-\x08\x0e-\x1a\x1c-\x1f]", data.decode("utf-8-sig"))
+    except UnicodeDecodeError:
+        return False
 
 
 def differs(text: str, read: dict, version: str) -> str:
@@ -355,10 +374,23 @@ def graph(root: Path) -> list[Crate]:
 
 # --- What the archives hold ---
 
+def pieces(path: str, text: str, wanted: Callable[[str], object]) -> list[str]:
+    """The comments or paragraphs of a file that say what is wanted. In a text that is neither source code nor a page, those
+    are its comments, and the paragraphs that say it outside of them."""
+    paragraphs = re.split(r"\n\s*\n", text)
+    if PAGE.search(path):
+        return [said for said in paragraphs if wanted(said)]
+    found = [said for said in COMMENT.findall(text) if wanted(said)]
+    if SOURCE.search(path):
+        return found
+    # The blanks stay, so that both fall into the same paragraphs.
+    bare = re.split(r"\n\s*\n", COMMENT.sub(lambda said: re.sub(r"\S", "#", said[0]), text))
+    return found + [said for said, without in zip(paragraphs, bare, strict=True) if wanted(without)]
+
+
 def passages(path: str, text: str) -> list[str]:
-    """What has a copyright line: comments of source code, paragraphs of a README. Without the marks of a comment."""
-    every = re.split(r"\n\s*\n", text) if README.search(path) else [found[0] for found in COMMENT.finditer(text)]
-    return [textwrap.dedent(MARKS.sub("", said)).strip("\n") for said in every if HOLDER.search(said)]
+    """What has a copyright line, without the marks of a comment."""
+    return [textwrap.dedent(MARKS.sub("", said)).strip("\n") for said in pieces(path, text, HOLDER.search)]
 
 
 @cache
@@ -370,14 +402,17 @@ def names_of_others(licence: str) -> re.Pattern[bytes]:
     return re.compile("|".join([*ways, UNDER.replace("OWN", "|".join(own) or "(?!)")]).encode())
 
 
-def others(source: bytes, licence: str) -> list[tuple[str, str]]:
-    """The comments that name another licence than this, each with the words it does it with. One that has a copyright line
-    is printed, so nobody has to be asked about it."""
+def others(path: str, source: bytes, licence: str) -> list[tuple[str, str]]:
+    """What names another licence than this, each with the words it does it with. A copyright line in it is printed, but says
+    nothing of that licence's text."""
     names, found = names_of_others(licence), []
-    for comment in COMMENT.findall(plain(source)) if names.search(source) else []:
-        text = TERMS.sub(b"", comment.encode("utf-8"))
-        if not HOLDER.search(comment) and (name := names.search(text)):
-            found.append((comment, flat(plain(text[max(0, name.start() - 40):name.end() + 20]))))
+
+    def other(said: str) -> re.Match[bytes] | None:
+        return names.search(TERMS.sub(b"", said.encode("utf-8")))
+
+    for said in pieces(path, plain(source), other) if names.search(source) else []:
+        name = other(said)
+        found.append((said, flat(plain(name.string[max(0, name.start() - 40):name.end() + 20]))))
     return found
 
 
@@ -408,8 +443,13 @@ def look(crate: Crate, folders: list[str] | None, asked: set[str], leave: set[st
                 got.left.add(path)
             elif licence:
                 got.licences[path] = sound(text_of(archive.extractfile(member).read(), where), where)
-            elif (SOURCE.search(path) or README.search(path)) and (folders is None or path.startswith(tuple(folders))):
+            elif not SETTINGS.search(path) and (SOURCE.search(path) or not FOREIGN.search(path)):
                 source = archive.extractfile(member).read()
+                if not (SOURCE.search(path) or PAGE.search(path) or is_text(source)):
+                    got.foreign.append(path)
+                    continue
+                if folders is not None and not path.startswith(tuple(folders)):
+                    continue
                 for line in TERMS.finditer(source):
                     if expression(said := flat(plain(line[1]))):
                         got.terms.setdefault(said, path)
@@ -417,8 +457,8 @@ def look(crate: Crate, folders: list[str] | None, asked: set[str], leave: set[st
                         got.others.append((path, plain(line[0]), flat(plain(line[0]))))
                 if MAY_HOLD.search(source):
                     got.said += [(path, sound(said, where)) for said in passages(path, text_of(source, where))]
-                if SOURCE.search(path):  # a README compares licences
-                    got.others += [(path, *other) for other in others(source, crate.licence)]
+                if not PAGE.search(path):  # a page compares licences
+                    got.others += [(path, *other) for other in others(path, source, crate.licence)]
                 text = plain(source) if quotes else ""
                 for quote in quotes:  # its longest word first, to be fast
                     if max(quote.split(), key=len) in text and quote in unmarked(text):
@@ -749,9 +789,13 @@ class Notices:
             here = {target for system in asked for target in of.get(system, ())}
             self.placed.setdefault(row["name"], set()).update(here)
             kept = [(path.lstrip("/"), self.kept(path)) for path in row.get("texts", [])]
+            files = [self.root / read["file"] for read in row["read"] if "crate" not in read]
+            fonts = [path.read_bytes() for path in files if FOREIGN.search(path.name) and path.is_file()]
             for line in row["copyright"]:
-                # Its own text first; else the crate's file that has the line.
+                # Its own text first; else the crate's file that has the line. A font has its names in UTF-16.
                 has = [(path, text) for path, text in [*kept, *found] if flat(line) in flat(text)]
+                if not has and any(line.encode("utf-16-be") in font for font in fonts):
+                    continue
                 if not has:
                     self.wrong.append(f"{name}: none of its texts says {line!r}")
                 elif has[0] not in kept:
@@ -842,6 +886,12 @@ class Notices:
                               f"notices of what it adds")
         return where
 
+    def goes_on(self, crate: Crate, row: dict) -> bool:
+        """Whether an entry quotes only the start of a sentence."""
+        every = pieces(row["file"], self.contents[crate].asked[row["file"]], lambda said: row["says"] in said)
+        after = [unmarked(said).partition(unmarked(row["says"]))[2] for said in every]
+        return row["says"][-1] not in ".!?" and any(GOES_ON.match(rest) for rest in after)
+
     def sayings(self, here: bool) -> list[str]:
         """What source code says about where it is from: of something that has an entry in this file, or of anything else."""
         said = []
@@ -854,6 +904,8 @@ class Notices:
                      and row["says"] in self.contents[crate].asked.get(row["file"], "")]
             if not there:
                 self.wrong.append(f"{row['crate']}: {row['file']} doesn't say {row['says']!r} any more")
+            self.wrong += [f"{crate}: {row['file']} goes on after {row['says']!r}: {LIST} has to quote the whole sentence"
+                           for crate in there if self.goes_on(crate, row)]
             if here and not self.named(row["here"]) and row["here"] not in self.placed:
                 self.wrong.append(f"{row['crate']}: {row['file']} has something from {row['here']}, which has no entry: "
                                   f"{LIST} needs a part for it")

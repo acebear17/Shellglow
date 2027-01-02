@@ -12,7 +12,8 @@
 # [[part]]      something in the packages that isn't a crate of its own. `read` says where it is seen: a `file` of the
 #               repository, or of a `crate`, and a `pattern`. The groups of the pattern, joined by dots, have to be
 #               `version`, or what `is` says where the version follows from something else. `crate` is name@version when
-#               each new version has to be looked at, else the name. `copyright` has the lines as they are in the texts.
+#               each new version has to be looked at, else the name. `copyright` has the lines as they are in the texts, or
+#               in the font itself that `read` names.
 #               `systems` are needed where no crate says them, or where the part is only in some of its crate's. `inside`
 #               and `packages` are words for the file. `licence` is an expression, as in a manifest, or "public domain".
 #               `partly` lists those for some of the part. The texts have to cover them all. `alike = true` is for a `read`
@@ -21,7 +22,7 @@
 # [[crate]]     crates that bring no text of their licence, or only a file that points to one. `commit` is the one they were
 #               published from: the script compares it with the archive. `from` is where the texts are from, when not from
 #               there. `missing` is for crates that have none anywhere.
-# [[carries]]   what a crate has in it besides Rust, by the crate's name. `where` has the starts of the paths: the script
+# [[carries]]   what a crate has in it besides Rust and other text, by the crate's name. `where` has the starts of the paths: the script
 #               stops at something elsewhere in the crate. `part` is the name of the [[part]] that says whose it is.
 #               `folders` is for a tool of the build, and has the starts of what it compiles into the programs: a [[part]]
 #               can be read only there. {} in them is what `built` finds, so that they follow the build. Its steps lead
@@ -32,14 +33,15 @@
 #               shows that `what` is true.
 # [[left-out]]  files of a crate whose terms or notices aren't printed, and why. One that isn't UTF-8 can only be left
 #               out: its notice is then written down as a [[part]].
-# [[origin]]    a sentence in a crate's source or README that says where its code is from, or its terms, with no copyright
-#               line beside it. The script asks for one, or for a [[part]], where a comment names another licence than the
-#               crate's, and for one more where another version of the crate has the sentence in another file. The others it
-#               doesn't find: look for them in a new crate. `here` is the crate or [[part]] that has the notices of what the
-#               sentence is about. Without it the sentence is printed in the notes: a work that isn't here yet and wants its
-#               notice kept gets a [[part]] with that notice instead. `feature` is for code that a feature of the crate adds,
-#               and the crate is name@version then. While the programs are without it, nothing is printed. Once it is on for
-#               any of them, the script stops until `here` says where the notices of that code are, for the same systems.
+# [[origin]]    a sentence in a crate's source or README that says where its code is from, or its terms, quoted to its end.
+#               The script asks for one, or for a [[part]], where a comment names another licence than the crate's. It asks
+#               beside a copyright line too: look then whether the text of that licence is here. And it asks for one more
+#               where another version of the crate has the sentence in another file. The others it doesn't find: look for
+#               them in a new crate. `here` is the crate or [[part]] that has the notices of what the sentence is about.
+#               Without it the sentence is printed in the notes: a work that isn't here yet and wants its notice kept gets a
+#               [[part]] with that notice instead. `feature` is for code that a feature of the crate adds, and the crate is
+#               name@version then. While the programs are without it, nothing is printed. Once it is on for any of them, the
+#               script stops until `here` says where the notices of that code are, for the same systems.
 # [[note]]      other facts about where something is from. `read` as above.
 
 # --- Fonts, in assets/fonts ---
@@ -48,7 +50,7 @@
 name = "Cascadia Mono"
 version = "2407.024"
 licence = "OFL-1.1"
-copyright = ["Copyright (c) 2019 - Present, Microsoft Corporation,"]
+copyright = ["Copyright (c) 2019 - Present, Microsoft Corporation,", "© 2021 Microsoft Corporation. All Rights Reserved."]
 source = "https://github.com/microsoft/cascadia-code"
 commit = "56bcca3f2c1e4cb19458954f0e2bb4635960df91"
 texts = ["/assets/fonts/OFL-CascadiaMono.txt"]
@@ -61,7 +63,10 @@ read = [
 name = "Fira Code"
 version = "6.002"
 licence = "OFL-1.1"
-copyright = ["Copyright (c) 2014, The Fira Code Project Authors (https://github.com/tonsky/FiraCode)"]
+copyright = [
+  "Copyright (c) 2014, The Fira Code Project Authors (https://github.com/tonsky/FiraCode)",
+  "Copyright 2014-2021 The Fira Code Project Authors (https://github.com/tonsky/FiraCode)",
+]
 source = "https://github.com/tonsky/FiraCode"
 commit = "eee6db993696aba61ff4eef03698e2987d79910c"
 texts = ["/assets/fonts/OFL-FiraCode.txt"]
@@ -215,6 +220,7 @@ source = "https://github.com/randombit/botan"
 commit = "32bf9784bd6ee29cb3ffa173f0a734e9edce2dac"
 texts = ["botan/license.txt"]
 read = [
+  { crate = "camellia", file = "src/camellia.rs", pattern = 'Botan is released under the Simplified BSD License' },
   { crate = "camellia", file = "src/camellia.rs", pattern = 'randombit/botan\n// Revision: ([0-9a-f]+)', is = "32bf9784bd6ee29cb3ffa173f0a734e9edce2dac" },
 ]
 
@@ -733,6 +739,27 @@ texts = ["chromium/LICENSE", "chromium/third_party/zlib/adler32_simd.c.notice.tx
 read = [
   { crate = "rustls-platform-verifier", file = "README.md", pattern = 'implementations were adapted and referenced from Chromium' },
   { crate = "simd-adler32", file = "src/imp/neon.rs", pattern = 'Conversion of the code from Chromium zlib:' },
+]
+
+[[part]]
+name = "Chromium's accessibility abstraction"
+licence = "BSD-3-Clause"
+copyright = [
+  "Copyright 2015 The Chromium Authors. All rights reserved.",
+  "Copyright 2017 The Chromium Authors. All rights reserved.",
+  "Copyright 2018 The Chromium Authors. All rights reserved.",
+  "Copyright 2021 The Chromium Authors. All rights reserved.",
+]
+source = "https://github.com/chromium/chromium"
+texts = ["accesskit/LICENSE.chromium"]
+read = [
+  { crate = "accesskit", file = "src/lib.rs", pattern = "Derived from Chromium's accessibility abstraction" },
+  { crate = "accesskit_atspi_common", file = "src/adapter.rs", pattern = "Derived from Chromium's accessibility abstraction" },
+  { crate = "accesskit_atspi_common", file = "src/node.rs", pattern = "Derived from Chromium's accessibility abstraction" },
+  { crate = "accesskit_consumer", file = "src/iterators.rs", pattern = "Derived from Chromium's accessibility abstraction" },
+  { crate = "accesskit_consumer", file = "src/node.rs", pattern = "Derived from Chromium's accessibility abstraction" },
+  { crate = "accesskit_macos", file = "src/node.rs", pattern = "Derived from Chromium's accessibility abstraction" },
+  { crate = "accesskit_windows", file = "src/node.rs", pattern = "Derived from Chromium's accessibility abstraction" },
 ]
 
 [[part]]
@@ -1717,9 +1744,19 @@ where = ["icon_CLion.svg"]
 what = "A logo, for its page."
 
 [[carries]]
+crate = "bstr"
+where = ["src/unicode/fsm/"]
+what = "Tables made by regex-cli, to find characters, words, sentences and blanks."
+
+[[carries]]
 crate = "cc"
 where = ["src/detect_"]
 what = "Lines of C and C++ it compiles to ask the compiler something. A tool of the build."
+
+[[carries]]
+crate = "ecdsa"
+where = ["src/test_vectors/data/"]
+what = "An empty archive, for its own tests."
 
 [[carries]]
 crate = "enum_dispatch"
@@ -1749,6 +1786,16 @@ built = [
   { file = "crates/*/Cargo.toml", pattern = '''(?m)^(slint-build)\b|\bpackage\s*=\s*["'](?:i-)?slint''' },
   { file = "crates/**/*.rs", pattern = '(?s)\bwith_style\b(?:\("([\w-]+)"\.into\(\)\)(?![^;{}]*\bwith_style\b))?|\bCompilerConfiguration\b(?!::new\(\)\s*\.with_style\b)|\bslint_build\b(?!::(?:CompilerConfiguration|compile_with_config)\b)|\bi_slint_compiler\b|\bslint\b(?:\s|/\*.*?\*/|//[^\n]*\n)*+(?:!(?!=)|as\b)' },
 ]
+
+[[carries]]
+crate = "ironrdp-graphics"
+where = ["src/rdp6/test_assets/", "src/zgfx/test_assets/"]
+what = "Pictures and data for its own tests."
+
+[[carries]]
+crate = "k256"
+where = ["src/test_vectors/data/"]
+what = "Wycheproof's examples of signatures, for its own tests."
 
 [[carries]]
 crate = "libsqlite3-sys"
@@ -1784,15 +1831,53 @@ where = ["extern/exception.m"]
 what = "Its own Objective-C."
 
 [[carries]]
+crate = "p256"
+where = ["src/test_vectors/data/"]
+what = "Wycheproof's examples of signatures, for its own tests."
+
+[[carries]]
+crate = "p384"
+where = ["src/test_vectors/data/"]
+what = "Wycheproof's examples of signatures, for its own tests."
+
+[[carries]]
+crate = "p521"
+where = ["src/test_vectors/data/"]
+what = "Wycheproof's examples of signatures, for its own tests."
+
+[[carries]]
 crate = "petgraph"
 where = ["assets/images/"]
 what = "Pictures of graphs, for its page."
 
 [[carries]]
 crate = "ring"
-where = ["crypto/", "pregenerated/", "third_party/fiat/"]
-what = "C and assembly."
+where = [
+  "crypto/",
+  "pregenerated/",
+  "src/data/alg-rsa-encryption.der",
+  "src/ec/curve25519/ed25519/ed25519_pkcs8_v2_template.der",
+  "src/ec/suite_b/ecdsa/ecPublicKey_",
+  "src/rsa/signature_rsa_example_",
+  "third_party/fiat/",
+]
+what = "C and assembly. In src/, the name of an algorithm and templates of keys, encoded, and a pair of keys for an example."
 part = "BoringSSL, OpenSSL and fiat-crypto"
+
+[[carries]]
+crate = "rspolib"
+where = ["tests-data/"]
+what = "Translations for its tests. A tool of the build."
+
+[[carries]]
+crate = "rustls-pki-types"
+where = ["src/data/"]
+what = "The names of algorithms, encoded as in a certificate."
+
+[[carries]]
+crate = "rustls-webpki"
+where = ["src/data/"]
+what = "The names of algorithms, and public keys it doesn't trust, encoded as in a certificate."
 
 [[carries]]
 crate = "sctk-adwaita"
@@ -1819,6 +1904,11 @@ what = "A tool to look at fonts, in C++, that isn't compiled."
 crate = "wayland-backend"
 where = ["src/sys/client_impl/log_shim.c", "src/sys/server_impl/log_shim.c"]
 what = "Its own C."
+
+[[carries]]
+crate = "widestring"
+where = ["src/example.txt", "src/test_"]
+what = "A few words in UTF-16, for its page and its tests."
 
 [[carries]]
 crate = "windows_aarch64_msvc"
@@ -1866,9 +1956,19 @@ files = ["sharedfontique/Inter-VariableFont.ttf.license"]
 why = "It is for the font Inter, which is compiled in for WebAssembly and QNX only."
 
 [[left-out]]
+crates = ["maybe-dangling"]
+files = ["fix-docsrs-li-details-summary.html"]
+why = "It is the style of its page on docs.rs, which isn't compiled in."
+
+[[left-out]]
 crates = ["petgraph"]
 files = ["assets/images/LICENSE.md"]
 why = "It is for the pictures of its page, which aren't compiled in."
+
+[[left-out]]
+crates = ["tiny-xlib"]
+files = ["DCO.txt"]
+why = "It is what those agree to who contribute to the crate, the Developer Certificate of Origin."
 
 # --- Sentences in a crate's source about where its code is from ---
 # Those with a `feature` are about code that the programs are without. The list has those found by reading the crates for such
@@ -1883,7 +1983,9 @@ here = "objc2"
 [[origin]]
 crate = "accesskit_macos"
 file = "src/patch.rs"
-says = "The rest of this file is copied from objc2 with only minor adaptations,"
+says = """
+The rest of this file is copied from objc2 with only minor adaptations,
+// to allow a method to be added to an existing class."""
 here = "objc2"
 
 [[origin]]
@@ -1959,12 +2061,15 @@ crate = "chacha20"
 file = "src/backends/neon.rs"
 says = """
 Adapted from the Crypto++ `chacha_simd` implementation by Jack Lloyd and
-//! Jeffrey Walton (public domain)"""
+//! Jeffrey Walton (public domain), but uses **8-block** outer batches for
+//! bulk paths (see `ChaCha20_512_neon` in OpenSSL)."""
 
 [[origin]]
 crate = "chrono"
 file = "src/lib.rs"
-says = "The code for this was forked from the [tz-rs crate]"
+says = """
+The code for this was forked from the [tz-rs crate]
+//! by @x-hgg-x."""
 here = "tz-rs"
 
 [[origin]]
@@ -2002,13 +2107,31 @@ Translated from https://github.com/ucbrise/jedi-pairing/blob/c4bf151/include/cor
 [[origin]]
 crate = "crypto-primes"
 file = "src/hazmat/libm.rs"
-says = "Functions extracted from `libm` to avoid a dependency on it"
+says = """
+Functions extracted from `libm` to avoid a dependency on it
+//! (which sometimes breaks builds due to linking to C libraries)."""
 here = "libm"
+
+[[origin]]
+crate = "cursor-icon"
+file = "src/lib.rs"
+says = """
+This file contains a portion of the CSS Basic User Interface Module Level 3
+// specification."""
+
+[[origin]]
+crate = "cursor-icon"
+file = "src/lib.rs"
+says = """
+This work is distributed
+// under the W3C® Software License [1] in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+// FITNESS FOR A PARTICULAR PURPOSE."""
 
 [[origin]]
 crate = "cx448"
 file = "src/field/scalar.rs"
-says = "We then use the code copied from Dalek to convert the 56 u8s to radix-16"
+says = "We then use the code copied from Dalek to convert the 56 u8s to radix-16 and re-center the coefficients to be between [-16,16)"
 here = "curve25519-dalek"
 
 [[origin]]
@@ -2041,6 +2164,11 @@ file = "src/dev/rng.rs"
 says = "Xorshift RNG used for tests. Based on the `rand_xorshift` crate."
 
 [[origin]]
+crate = "dpi"
+file = "src/libm.rs"
+says = "This file is licensed solely under the terms discussed in LICENSE-LIBM-MIT at the crate root."
+
+[[origin]]
 crate = "fastrand"
 file = "src/lib.rs"
 says = "Adapted from: https://lemire.me/blog/2016/06/30/fast-random-shuffling/"
@@ -2071,7 +2199,9 @@ says = "Table data courtesy of Apple."
 [[origin]]
 crate = "hashbrown@0.17.2"
 file = "src/macros.rs"
-says = "Originally by @folkertdev on Zulip:"
+says = """
+Originally by @folkertdev on Zulip:
+// https://rust-lang.zulipchat.com/#narrow/channel/219381-t-libs/topic/compiler-builtins.20msrv.20policy.3F/near/606320965"""
 
 [[origin]]
 crate = "hashbrown"
@@ -2084,6 +2214,14 @@ crate = "i-slint-core"
 file = "textlayout/sharedparley/accessibility/layout_accessibility.rs"
 says = "Adapted from the AccessKit integration in Parley's `editor` example."
 here = "parley"
+
+[[origin]]
+crate = "icu_provider"
+file = "src/marker.rs"
+says = """
+This code is adapted from https://github.com/rust-lang/rustc-hash,
+    // whose license text is reproduced below."""
+here = "rustc-hash"
 
 [[origin]]
 crate = "icu_segmenter@2.4.0"
@@ -2138,7 +2276,14 @@ says = "Adapted from the Keccak-f1600 implementation in the XKCP/K12."
 [[origin]]
 crate = "keyboard-types"
 file = "README.md"
-says = "The file `src/key.rs` and `src/code.rs` are derived from the two W3C working"
+says = """
+The file `src/key.rs` and `src/code.rs` are derived from the two W3C working
+drafts:
+
+* [UI Events KeyboardEvent key Values](https://w3c.github.io/uievents-key/)
+* [UI Events KeyboardEvent code Values](https://w3c.github.io/uievents-code/)
+
+in the most recent version."""
 
 [[origin]]
 crate = "keyring"
@@ -2185,7 +2330,9 @@ says = "Adapted from https://github.com/ericseppanen/hexfloat2/blob/a5c27932f0ff
 [[origin]]
 crate = "libm"
 file = "src/math/support/macros.rs"
-says = "`libm` cannot have dependencies, so this is vendored directly from the `cfg-if` crate"
+says = """
+`libm` cannot have dependencies, so this is vendored directly from the `cfg-if` crate
+/// (with some comments stripped for compactness)."""
 here = "cfg-if"
 
 [[origin]]
@@ -2202,7 +2349,9 @@ says = "This code is derived from https://www2.units.it/ipl/students_area/imm2/f
 [[origin]]
 crate = "lyon_geom"
 file = "src/cubic_bezier_intersections.rs"
-says = "The implementation here was originally ported from that of paper.js:"
+says = """
+The implementation here was originally ported from that of paper.js:
+//! https://github.com/paperjs/paper.js/blob/0deddebb2c83ea2a0c848f7c8ba5e22fa7562a4e/src/path/Curve.js#L2008"""
 
 [[origin]]
 crate = "lyon_geom"
@@ -2248,13 +2397,15 @@ here = "winit"
 [[origin]]
 crate = "muda"
 file = "src/platform_impl/windows/util.rs"
-says = "Copied from the `windows-core` crate. Remove this compatibility shim once `Owned` and `Free`"
+says = "Copied from the `windows-core` crate."
 here = "windows-core"
 
 [[origin]]
 crate = "muda"
 file = "src/platform_impl/windows/util.rs"
-says = "taken from winit's code base"
+says = """
+taken from winit's code base
+// https://github.com/rust-windowing/winit/blob/ee88e38f13fbc86a7aafae1d17ad3cd4a1e761df/src/platform_impl/windows/util.rs#L138"""
 here = "winit"
 
 [[origin]]
@@ -2291,7 +2442,8 @@ file = "src/lib.rs"
 says = """
 The implementation is based on the
 //! [`lazy_static`](https://github.com/rust-lang-nursery/lazy-static.rs/) and
-//! [`lazy_cell`](https://github.com/indiv0/lazycell/) crates"""
+//! [`lazy_cell`](https://github.com/indiv0/lazycell/) crates and
+//! [`std::sync::Once`]."""
 here = "lazy_static"
 
 [[origin]]
@@ -2302,7 +2454,9 @@ says = "with portions covered by various BSD-like licenses."
 [[origin]]
 crate = "os_pipe"
 file = "src/unix.rs"
-says = "The following code is copied from the nix crate, where it"
+says = """
+The following code is copied from the nix crate, where it
+// works but is deprecated."""
 here = "nix"
 
 [[origin]]
@@ -2324,7 +2478,14 @@ Paeth predictor specialized for AArch64 systems. Ported from the libpng
 [[origin]]
 crate = "poly1305"
 file = "src/backend/avx2.rs"
-says = "The State struct and its logic was originally derived from Goll and Gueron's AVX2 C"
+says = """
+The State struct and its logic was originally derived from Goll and Gueron's AVX2 C
+// code:
+//     [Vectorization of Poly1305 message authentication code](https://ieeexplore.ieee.org/document/7113463)
+//
+// which was sourced from Bhattacharyya and Sarkar's modified variant:
+//     [Improved SIMD Implementation of Poly1305](https://eprint.iacr.org/2019/842)
+//     https://github.com/Sreyosi/Improved-SIMD-Implementation-of-Poly1305"""
 
 [[origin]]
 crate = "polyval"
@@ -2372,7 +2533,7 @@ says = """
 crate = "quick-xml@0.41.0"
 feature = "escape-html"
 file = "src/escape.rs"
-says = "imported from https://dev.w3.org/html5/html-author/charref"
+says = "imported from https://dev.w3.org/html5/html-author/charref\r\n    // match over strings are not allowed in const functions"
 
 [[origin]]
 crate = "rand"
@@ -2393,7 +2554,10 @@ here = "The Rust standard library"
 [[origin]]
 crate = "rand"
 file = "src/rngs/xoshiro256plusplus.rs"
-says = "The algorithm used here is translated from [the `xoshiro256plusplus.c`"
+says = """
+The algorithm used here is translated from [the `xoshiro256plusplus.c`
+/// reference source code](http://xoshiro.di.unimi.it/xoshiro256plusplus.c) by
+/// David Blackman and Sebastiano Vigna."""
 
 [[origin]]
 crate = "rayon"
@@ -2424,7 +2588,8 @@ file = "crypto/curve25519/asm/x25519-asm-arm.S"
 says = """
 This file is taken from crypto_scalarmult/curve25519/neon2/scalarmult.s in
  * SUPERCOP 20141124 (http://bench.cr.yp.to/supercop.html). That code is public
- * domain licensed"""
+ * domain licensed but the standard Apache 2.0 license is included above to keep
+ * licensing simple."""
 
 [[origin]]
 crate = "ring"
@@ -2452,7 +2617,21 @@ This implementation of poly1305 is by Andrew Moon
 [[origin]]
 crate = "ring"
 file = "crypto/poly1305/poly1305_arm.c"
-says = "This implementation was taken from the public domain, neon2 version in"
+says = """
+This implementation was taken from the public domain, neon2 version in
+// SUPERCOP by D. J. Bernstein and Peter Schwabe."""
+
+[[origin]]
+crate = "ring"
+file = "crypto/poly1305/poly1305_arm_asm.S"
+says = """
+This implementation was taken from the public domain, neon2 version in
+# SUPERCOP by D. J. Bernstein and Peter Schwabe."""
+
+[[origin]]
+crate = "ring"
+file = "src/aead/chacha/fallback.rs"
+says = "Adapted from the public domain, estream code by D. Bernstein."
 
 [[origin]]
 crate = "rmcp"
@@ -2460,7 +2639,8 @@ file = "src/model/extension.rs"
 says = """
 This file is copied and modified from crate [http](https://github.com/hyperium/http).
 //!
-//! - Original code license: <https://github.com/hyperium/http/blob/master/LICENSE-MIT>"""
+//! - Original code license: <https://github.com/hyperium/http/blob/master/LICENSE-MIT>
+//! - Original code: <https://github.com/hyperium/http/blob/master/src/extensions.rs>"""
 here = "http"
 
 [[origin]]
@@ -2475,7 +2655,8 @@ file = "src/backend/linux_raw/vdso.rs"
 says = """
 The following code is transliterated from
 //! tools/testing/selftests/vDSO/parse_vdso.c in Linux 6.12, which is licensed
-//! with Creative Commons Zero License, version 1.0"""
+//! with Creative Commons Zero License, version 1.0,
+//! available at <https://creativecommons.org/publicdomain/zero/1.0/legalcode>"""
 
 [[origin]]
 crate = "rustix"
@@ -2483,7 +2664,8 @@ file = "src/backend/linux_raw/vdso.rs"
 says = """
 The following code is transliterated from
 //! tools/testing/selftests/vDSO/parse_vdso.c in Linux 6.13, which is licensed
-//! with Creative Commons Zero License, version 1.0"""
+//! with Creative Commons Zero License, version 1.0,
+//! available at <https://creativecommons.org/publicdomain/zero/1.0/legalcode>"""
 
 [[origin]]
 crate = "rustix"
@@ -2522,6 +2704,12 @@ file = "src/serde.rs"
 says = "https://github.com/serde-rs/serde/blob/629802f2abfd1a54a6072992888fea7ca5bc209f/serde/src/private/de.rs#L56-L125"
 
 [[origin]]
+crate = "spin"
+file = "src/barrier.rs"
+says = "Implementation adapted from the 'Barrier' type of the standard library."
+here = "The Rust standard library"
+
+[[origin]]
 crate = "svgtypes"
 file = "src/colors.rs"
 says = """
@@ -2552,7 +2740,9 @@ here = "winit"
 crate = "tray-icon@0.28.0"
 feature = "ksni"
 file = "src/platform_impl/ksni/util.rs"
-says = "taken from https://github.com/bilelmoussaoui/ashpd/blob/a849791fb9e48efbd32a9c980eb769e1250162a2/client/src/helpers.rs"
+says = """
+taken from https://github.com/bilelmoussaoui/ashpd/blob/a849791fb9e48efbd32a9c980eb769e1250162a2/client/src/helpers.rs
+// and https://github.com/bilelmoussaoui/ashpd/blob/a849791fb9e48efbd32a9c980eb769e1250162a2/client/src/lib.rs#L72-L79"""
 
 [[origin]]
 crate = "tray-icon"
@@ -2563,7 +2753,9 @@ here = "winit"
 [[origin]]
 crate = "tray-icon"
 file = "src/platform_impl/windows/util.rs"
-says = "taken from winit's code base"
+says = """
+taken from winit's code base
+// https://github.com/rust-windowing/winit/blob/ee88e38f13fbc86a7aafae1d17ad3cd4a1e761df/src/platform_impl/windows/util.rs#L138"""
 here = "winit"
 
 [[origin]]
@@ -2621,6 +2813,26 @@ file = "src/unix.rs"
 says = "Adapted from https://stackoverflow.com/a/60972216"
 
 [[origin]]
+crate = "winit"
+file = "src/keyboard.rs"
+says = "This file contains a substantial portion of the UI Events Specification by the W3C."
+
+[[origin]]
+crate = "winit"
+file = "src/keyboard.rs"
+says = """
+By obtaining and/or copying this work, you (the licensee) agree that you have read, understood,
+// and will comply with the following terms and conditions."""
+
+[[origin]]
+crate = "winit"
+file = "src/keyboard.rs"
+says = """
+This work is distributed under the W3C® Software License [1] in the hope that it will
+// be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+// FITNESS FOR A PARTICULAR PURPOSE."""
+
+[[origin]]
 crate = "winnow"
 file = "src/_topic/why.rs"
 says = "`winnow` is a fork of the venerable [`nom`](https://crates.io/crates/nom)."
@@ -2632,6 +2844,14 @@ file = "src/xlib.rs"
 says = """
 The X11 libraries are available under the MIT license.
 // These bindings are public domain."""
+
+[[origin]]
+crate = "xkeysym"
+file = "src/lib.rs"
+says = """
+The KEYSYMTAB, CodePair, Keysym::key_char, and Keysym::from_char, including
+// their comments, were taken from https://github.com/xkbcommon/libxkbcommon/blob/f3210cbf/src/keysym-utf.c
+// which are under Public domain."""
 
 [[origin]]
 crate = "yazi"
@@ -2662,7 +2882,9 @@ here = "zlib and zlib-ng"
 [[origin]]
 crate = "zlib-rs"
 file = "src/deflate/sym_buf.rs"
-says = "taken from https://docs.rs/tokio/latest/src/tokio/io/read_buf.rs.html#23-27"
+says = """
+taken from https://docs.rs/tokio/latest/src/tokio/io/read_buf.rs.html#23-27
+// based on https://rust-lang.github.io/rfcs/2930-read-buf.html"""
 here = "tokio"
 
 [[origin]]
