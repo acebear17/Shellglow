@@ -1236,10 +1236,11 @@ mod tests {
         while l.state() != State::Ready {
             tokio::task::yield_now().await;
         }
-        // A side panel dragged open: a new size at every step, with the session's loop running in between.
+        // A side panel dragged open: a new size at every step, before the last one has settled, with the session's loop
+        // running in between.
         for (i, cols) in (41..=60).enumerate() {
             l.resize(cols, 5 + i % 3);
-            tokio::task::yield_now().await;
+            tokio::time::sleep(RESIZE_SETTLE / 2).await;
         }
         // The screen follows at once; the server only when the size stops changing.
         assert_eq!(l.with(|t| t.size().cols), 60);
