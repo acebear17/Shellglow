@@ -239,7 +239,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - run: bash scripts/ci-apt.sh libfontconfig1-dev libxkbcommon-dev libxkbcommon-x11-0 libx11-xcb1 libxcursor1 libxi6 xvfb dbus
-      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+      - uses: taiki-e/install-action@72c3ce8c13229c05980c8b8d810f42bc12148908 # v2.91.12
         with: { tool: cargo-mutants@27.1.0, fallback: none }
       - name: mutate
         run: |
@@ -274,7 +274,7 @@ jobs:
           desktop-file-validate packaging/shellglow.desktop
           # Accepted: the id is `shellglow`, not a reversed domain. Software centres know the app by it.
           appstreamcli validate --no-net --override=cid-desktopapp-is-not-rdns=info packaging/shellglow.metainfo.xml
-      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+      - uses: taiki-e/install-action@72c3ce8c13229c05980c8b8d810f42bc12148908 # v2.91.12
         if: success() || failure()
         with: { tool: cargo-machete@0.10.1, fallback: none }
       - name: dependencies

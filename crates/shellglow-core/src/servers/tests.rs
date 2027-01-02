@@ -1593,14 +1593,58 @@ pub(super) fn port_of_its_own() -> u16 {
 }
 
 /// Whether nothing has `port`, asked without listening there. A program that another test starts just then holds a
-/// copy of the socket asked with until it runs (between fork and exec). On Unix a copy that never listened and lets
-/// its address be used again keeps no server from the port; one that listened would.
+/// copy of every open socket until it runs (between fork and exec).
+///
+/// - On Linux: asks with a socket bound to `0.0.0.0:port` with `SO_REUSEADDR` and never listening; a leftover copy
+///   that never listened keeps no server from the port, whereas one that listened would.
+/// - On macOS: `SO_REUSEADDR` alone does not let a second socket bind the same address and port, listening or not,
+///   so a leftover copy of a bound socket turns the server away; instead, asks by trying to connect to
+///   `127.0.0.1:port` and takes `ConnectionRefused` as free, leaving no socket bound to `port`.
+/// - On Windows: binds `0.0.0.0:port` without `SO_REUSEADDR`, since `SO_REUSEADDR` there would let the port be
+///   taken from a running server, and a refused loopback connect takes seconds.
 fn can_be_had(port: u16) -> bool {
+    ask_for(port).is_some()
+}
+
+/// What `port` was asked with, if nothing has it.
+#[cfg(not(target_os = "macos"))]
+fn ask_for(port: u16) -> Option<impl Sized> {
     let socket = tokio::net::TcpSocket::new_v4().unwrap();
     // On Windows this would let the port be taken from a server that has it.
     #[cfg(unix)]
     socket.set_reuseaddr(true).unwrap();
-    socket.bind((Ipv4Addr::UNSPECIFIED, port).into()).is_ok()
+    socket.bind((Ipv4Addr::UNSPECIFIED, port).into()).ok()?;
+    Some(socket)
+}
+
+/// What `port` was asked with, if nothing has it: on macOS, a loopback connect probe so no socket is bound to
+/// `port`.
+#[cfg(target_os = "macos")]
+fn ask_for(port: u16) -> Option<impl Sized> {
+    match std::net::TcpStream::connect((Ipv4Addr::LOCALHOST, port)) {
+        Err(err) if err.kind() == std::io::ErrorKind::ConnectionRefused => Some(()),
+        _ => None,
+    }
+}
+
+/// Held here for as long as the server starts, as a program that another test starts may hold its copy. Not on
+/// Windows, where no program gets a copy, and listening for other computers makes Windows ask about the test.
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread")]
+async fn what_a_port_was_asked_with_keeps_no_server_from_it() {
+    let place = Place::new();
+    let port = port_of_its_own();
+    let _copy = ask_for(port).expect("the port was free a moment ago");
+    let mut config = place.config(ServerKind::Http);
+    // On every address, as in the tests that need such a port.
+    (config.bind, config.port) = (IpAddr::V4(Ipv4Addr::UNSPECIFIED), port);
+    match start(config, for_others()).await {
+        Ok(server) => {
+            assert!(!can_be_had(port), "a port a server listens on is taken");
+            server.stop().await;
+        }
+        Err(refused) => panic!("{refused}"),
+    }
 }
 
 /// Everyone may connect, whatever happened meanwhile.

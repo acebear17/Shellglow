@@ -426,12 +426,13 @@ fn settings_change_and_bad_values_are_refused() {
     assert!(ui.app.global::<Theme>().get_still());
 }
 
-/// Three sessions, each in its own tab.
+/// Three connected sessions, each in its own tab.
 fn three_tabs(w: &World) -> Vec<String> {
     let _in = w._rt.enter();
     for t in ["one", "two", "three"] {
         let link = shellglow_core::session::replay(vec![(0, t.into()), (9_000_000, Vec::new())]);
         let s = w.ui.core.open_link(t, link, (80, 24));
+        connects(&s);
         w.ui.show_session(&s);
     }
     titles(&w.ui)
@@ -6705,6 +6706,12 @@ fn wait_for(what: &str, f: &dyn Fn() -> bool) {
     }
 }
 
+/// Waits until a terminal just opened is connected. It can be in its tab before that, and a key pressed by then has
+/// nowhere to go and is dropped (#256). So a test that types into it, or goes by its state, waits for this first.
+fn connects(s: &shellglow_core::live::Live) {
+    wait_for("the terminal to connect", &|| s.state() == shellglow_core::live::State::Ready);
+}
+
 impl<'a> Played<'a> {
     /// Assist on with the fake app, for the local terminal, and a terminal with room for this many rows. One of
     /// them is kept free for remarks.
@@ -7914,12 +7921,7 @@ fn sent_to(end: &mut shellglow_core::session::LinkEnd) -> Vec<u8> {
 fn command_is_never_typed_into_a_session_and_the_terminal_s_ctrl_makes_control_characters() {
     let w = world();
     let ui = &w.ui;
-    let (l, mut end) = shellglow_core::session::link();
-    let s = {
-        let _in = w._rt.enter();
-        ui.core.open_link("t", l, (40, 6))
-    };
-    ui.show_session(&s);
+    let (s, mut end) = hands::linked(&w, "t");
     // Command on a Mac (any key the app doesn't use there) never reaches the shell, on any system.
     for k in ["k", "w", "l", "q", "t"] {
         assert!(!ui.key(&s.id, k, false, false, false, true), "Command+{k} is the app's");
@@ -7939,12 +7941,7 @@ fn command_is_never_typed_into_a_session_and_the_terminal_s_ctrl_makes_control_c
 fn command_c_copies_only_while_copy_keeps_the_keys_it_ships_with() {
     let w = world();
     let ui = &w.ui;
-    let (l, _end) = shellglow_core::session::link();
-    let s = {
-        let _in = w._rt.enter();
-        ui.core.open_link("t", l, (40, 6))
-    };
-    ui.show_session(&s);
+    let (s, mut end) = hands::linked(&w, "t");
     assert!(ui.key(&s.id, "c", false, false, false, true), "Command+C copies, as everywhere on a Mac");
     assert!(
         !ui.key(&s.id, "c", true, false, false, true),
@@ -7953,6 +7950,7 @@ fn command_c_copies_only_while_copy_keeps_the_keys_it_ships_with() {
     let other = shellglow_core::shortcuts::Chord::parse("Ctrl+Shift+B").unwrap();
     ui.core.change_shortcuts(|k| k.set("terminal.copy", other, false)).unwrap();
     assert!(!ui.key(&s.id, "c", false, false, false, true), "moved elsewhere, Copy is only where it was put");
+    assert_eq!(sent_to(&mut end), b"", "and none of them was typed");
 }
 
 #[test]

@@ -58,6 +58,8 @@ struct Far {
     closed: AtomicBool,
     /// It takes its time: nothing that is read of it or written to it arrives until this is over.
     waits: AtomicBool,
+    /// Something was to be written to it and had to wait for that.
+    writing: AtomicBool,
 }
 impl Far {
     fn new(w: &World, name: &str) -> Arc<Self> {
@@ -67,7 +69,12 @@ impl Far {
             refuses: AtomicBool::new(false),
             closed: AtomicBool::new(false),
             waits: AtomicBool::new(false),
+            writing: AtomicBool::new(false),
         })
+    }
+    fn hold(self: &Arc<Self>) -> Hold {
+        self.waits.store(true, Ordering::SeqCst);
+        Hold(self.clone())
     }
     fn gone<T: Send + 'static>(&self) -> Option<BoxFuture<'static, Result<T>>> {
         self.closed
@@ -144,6 +151,7 @@ impl FileSystem for Far {
         }
         Box::pin(async move {
             while self.waits.load(Ordering::SeqCst) {
+                self.writing.store(true, Ordering::SeqCst);
                 tokio::time::sleep(Duration::from_millis(2)).await;
             }
             self.inner.write(path, offset, data).await
@@ -184,6 +192,15 @@ impl FileSystem for Far {
             return gone;
         }
         self.inner.version(path)
+    }
+}
+
+/// Its files take their time for as long as this is there. It goes with a test that fails too, so that no save is
+/// left waiting for good.
+struct Hold(Arc<Far>);
+impl Drop for Hold {
+    fn drop(&mut self) {
+        self.0.waits.store(false, Ordering::SeqCst);
     }
 }
 
@@ -2047,11 +2064,12 @@ fn installing_an_update_asks_about_what_isn_t_saved_first() {
     assert!(!ui.api().get_update_open() && !ui.api().get_update_agreed());
     assert!(doc.dirty());
     assert_eq!(text(&w, &doc), "xone\n");
-    // Save: written first, and only then does the update go on.
+    // Save: written first, and only then does the update go on. A quick disk can be done with it by now; the next
+    // test holds the write.
     ui.api().set_update_open(true);
     ui.update_install_now();
     ui.prompt_done(true);
-    assert!(!ui.api().get_update_open(), "not before it is saved");
+    assert!(!ui.api().get_update_open() || !doc.dirty(), "not before it is saved");
     until(&w, "it is saved", || !doc.dirty());
     assert_eq!(std::fs::read(&path).unwrap(), b"xone\n");
     assert!(ui.api().get_update_open(), "the update goes on where it was");
@@ -2069,6 +2087,42 @@ fn installing_an_update_asks_about_what_isn_t_saved_first() {
     assert!(!asks(), "what the person said to lose");
     type_in(&w, &doc, "z");
     assert!(asks(), "what was typed since");
+}
+
+/// An update that waits for a save goes on once that has ended, however long it takes. The write is held here until
+/// everything was looked at, so how fast this computer is decides nothing.
+#[test]
+fn an_update_goes_on_only_once_the_save_it_waits_for_has_ended() {
+    let w = world();
+    let ui = &w.ui;
+    let dir = Folder::new();
+    let path = dir.file("a.txt", b"one\n");
+    let far = Far::new(&w, "web1");
+    let doc = open(&w, far.file(&dir, "a.txt"), Open::Edit);
+    type_in(&w, &doc, "x");
+    until(&w, "the change is known", || doc.dirty());
+    ui.api().set_update_open(true);
+    ui.update_install_now();
+    assert_eq!(asked(&w).as_deref(), Some("Save the changes to a.txt · web1?"));
+    let held = far.hold();
+    ui.prompt_done(true);
+    until(&w, "the write has begun", || far.writing.load(Ordering::SeqCst));
+    // What is finished is taken in once more, now that the write is known to be held.
+    ui.documents_take_in();
+    assert_eq!(doc.with_editor(ui, |e| e.busy()), Some(true), "it is being saved");
+    assert_eq!(std::fs::read(&path).unwrap(), b"one\n");
+    // Unsaved by the tab's mark, by the text itself, and for whoever closes Shellglow now.
+    assert!(doc.dirty());
+    assert_eq!(doc.with_editor(ui, |e| e.document().is_dirty()), Some(true));
+    assert!(!ui.closing_loses_nothing());
+    assert_eq!(asked(&w), None, "nothing is asked again before it is saved");
+    assert!(!ui.api().get_update_open() && !ui.api().get_update_agreed(), "not before it is saved");
+    drop(held);
+    until(&w, "it is saved", || !doc.dirty());
+    assert_eq!(std::fs::read(&path).unwrap(), b"xone\n");
+    assert!(ui.closing_loses_nothing());
+    assert_eq!(asked(&w), None);
+    assert!(ui.api().get_update_open(), "the update goes on where it was");
 }
 
 /// The last look before Shellglow closes for an update. A Replace all can have ended just before it, with nothing
